@@ -733,7 +733,7 @@ public class DashboardTool implements ToolModule {
     // ------------------------------------------------------------- actions
 
     private void newScan() {
-        // The wizard: scan type, URLs, configuration, login, resource pool.
+        // The scan wizard: scan type, URLs, configuration, login, resource pool.
         NewScanWizard w = new NewScanWizard(ctx, ctx == null ? null : ctx.frame());
         w.setVisible(true);
         if (!w.started()) return;

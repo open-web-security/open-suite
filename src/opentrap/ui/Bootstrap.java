@@ -9,7 +9,7 @@ public final class Bootstrap {
     private Bootstrap() {}
 
     public static void registerTools(SuiteContext ctx, SuiteFrame frame, Path home) throws Exception {
-        // Top-level tabs correspond to the main tools. WebSockets lives
+        // Top-level tabs, one per tool. WebSockets lives
         // under Proxy; session handling is a window from the menu; CSRF PoC and
         // content discovery are right-click engagement tools (registered below).
         frame.register(new opentrap.dashboard.DashboardTool());

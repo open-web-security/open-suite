@@ -16,7 +16,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * The shared request/response viewer and editor, laid out with: a
+ * The shared request/response viewer and editor: a
  * Pretty (syntax-highlighted) / Raw / Hex (+ Render) tab set, an Inspector panel
  * docked on the right with collapsible parameter and header sections, and a
  * search bar along the bottom.
@@ -32,7 +32,7 @@ public class MessageEditor extends JPanel {
 
     public interface ActionProvider { void contribute(JPopupMenu menu); }
 
-    // Syntax colours for the message views.
+    // Syntax colours for request and response highlighting.
     private static final Color C_HEADER_NAME = new Color(0x33, 0x33, 0x8D);
     private static final Color C_STARTLINE   = new Color(0x8A, 0x1F, 0x1F);
     private static final Color C_STRING      = new Color(0x1A, 0x7F, 0x37);
@@ -634,7 +634,7 @@ public class MessageEditor extends JPanel {
         boolean haveRequest = (flags & REQUEST) != 0 || relatedRequest != null;
         boolean haveMessage = message != null && message.raw().length > 0;
 
-        // "Send to <tool>" for the standard tools (with shortcuts for some).
+        // "Send to <tool>" for the standard tools, with keyboard shortcuts.
         boolean anySend = false;
         for (String tool : ctx.sinkNames()) {
             if (Engagement.isEngagement(tool)) continue; // engagement tools go in their submenu

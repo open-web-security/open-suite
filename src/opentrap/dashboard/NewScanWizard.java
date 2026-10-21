@@ -173,7 +173,7 @@ public class NewScanWizard extends JDialog {
         JScrollPane sp = Ui.scroll(urls);
         sp.setPreferredSize(new Dimension(500, 260));
         body.add(sp, BorderLayout.CENTER);
-        body.add(Ui.note("The scan will begin crawling from these URLs, and by default includes "
+        body.add(Ui.note("OpenTRAP will begin crawling from these URLs, and by default includes "
                 + "everything beneath the specified URLs' folders. One URL per line."), BorderLayout.SOUTH);
         return stepPanel("URLs to scan", "Define the URLs to scan.", body);
     }

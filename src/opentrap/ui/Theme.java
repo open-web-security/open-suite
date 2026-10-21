@@ -40,7 +40,7 @@ public final class Theme {
     /** The accent: orange, used on primary buttons and the active tab. */
     public static Color ACCENT       = new Color(0xDB, 0x61, 0x2F);
     public static Color ACCENT_DARK  = new Color(0xC0, 0x4E, 0x20);
-    /** Row selection: a light blue selection, kept even with the orange accent. */
+    /** Row selection: a light blue selection that stays legible against the orange accent. */
     public static Color ACCENT_LIGHT = new Color(0xCA, 0xDA, 0xF0);
     public static Color ACCENT_FAINT = new Color(0xF7, 0xF7, 0xF7);
 
