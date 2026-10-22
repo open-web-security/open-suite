@@ -6,9 +6,10 @@ will be added.
 
 ## Maintainers
 
-- Project maintainer - reviews and merges contributions, maintains releases.
+- open-web-security - project maintainer; reviews and merges contributions, maintains releases.
 
 ## Contributors
 
 <!-- Add new contributors below, one per line: Name (or handle) - what they worked on. -->
 
+- codesec-ops - the project startup and welcome screen; the guided new scan wizard; live passive scanning of proxy traffic; the request and response inspector in the message editor; WebSocket capture; the organizer, sequencer and decoder work; and the refreshed screenshots and project site
