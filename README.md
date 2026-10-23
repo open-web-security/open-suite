@@ -1,9 +1,6 @@
 <div align="center">
 
-<picture>
-<source media="(prefers-color-scheme: dark)" srcset="icon/wordmark-dark.svg">
 <img src="icon/wordmark.svg" alt="OpenTRAP" height="56">
-</picture>
 
 <p><strong>Open Traffic Replay and Analysis Proxy</strong><br>
 A free and open-source web security testing suite, built on the trusted OWASP ZAP engine.</p>
