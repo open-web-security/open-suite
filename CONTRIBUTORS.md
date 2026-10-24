@@ -12,4 +12,4 @@ will be added.
 
 <!-- Add new contributors below, one per line: Name (or handle) - what they worked on. -->
 
-- codesec-ops - the project startup and welcome screen; the guided new scan wizard; live passive scanning of proxy traffic; the request and response inspector in the message editor; WebSocket capture; the organizer, sequencer and decoder work; and the refreshed screenshots and project site
+- codesec-ops - the project startup and welcome screen; the guided new scan wizard; live passive scanning of proxy traffic; the request and response inspector in the message editor; WebSocket capture; the organizer, sequencer and decoder work; the refreshed screenshots and project site; the tiered scan configurations with a Custom settings screen wired to real engine options; task controls on the dashboard; responsive scan handling that stops cleanly and keeps memory bounded; and the response render view
