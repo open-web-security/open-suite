@@ -26,10 +26,15 @@ public class LoggerTool implements ToolModule {
 
     @Override public String name() { return "logger"; }
 
+    private volatile boolean loggingOn = true;
+    private final JLabel viewFilterLabel = Ui.label("View filter: showing all items");
+
     @Override public void init(SuiteContext ctx) {
         this.ctx = ctx;
         ctx.store().addListener(new MessageStore.Listener() {
-            @Override public void entryAdded(LogEntry e)   { SwingUtilities.invokeLater(() -> model.add(e)); }
+            @Override public void entryAdded(LogEntry e) {
+                if (loggingOn) SwingUtilities.invokeLater(() -> model.add(e));
+            }
             @Override public void entryUpdated(LogEntry e) { SwingUtilities.invokeLater(() -> model.updated(e)); }
         });
     }
@@ -37,8 +42,8 @@ public class LoggerTool implements ToolModule {
     @Override public Tab[] tabs() {
         table = new JTable(model);
         Ui.styleTable(table);
-        // #, time, tool, method, host, path, query, status, length, MIME, title
-        Ui.distributeWidths(table, 45, 95, 70, 55, 160, 240, 160, 55, 70, 80, 150);
+        // #, time, tool, method, host, path, query, params, status, length, timer, comment
+        Ui.distributeWidths(table, 45, 95, 70, 55, 160, 240, 160, 80, 75, 70, 120, 150);
         Ui.centerCells(table);
         table.setRowSorter(new TableRowSorter<>(model));
 
@@ -46,19 +51,29 @@ public class LoggerTool implements ToolModule {
         respView = new MessageEditor(ctx, MessageEditor.RESPONSE, false);
         table.getSelectionModel().addListSelectionListener(e -> showSelected());
 
+        // View-filter bar: what is shown on the left, the
+        // search box, the logging toggle and the actions on the right.
         JPanel bar = new JPanel(new BorderLayout());
         bar.setBorder(BorderFactory.createCompoundBorder(Ui.pad(2, 2, 3, 2),
                 BorderFactory.createLineBorder(Ui.GRID)));
         JPanel left = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 2));
-        left.add(Ui.bold("filter:"));
-        JTextField search = Ui.field("", 24);
-        search.getDocument().addDocumentListener(new SimpleDoc(() -> { filter = search.getText(); model.reapply(); }));
-        left.add(search);
+        left.setOpaque(false);
+        left.add(viewFilterLabel);
         bar.add(left, BorderLayout.WEST);
         JPanel right = new JPanel(new FlowLayout(FlowLayout.RIGHT, 6, 2));
-        JButton export = Ui.button("export", "export the filtered traffic as CSV or HAR");
+        right.setOpaque(false);
+        right.add(Ui.label("Search"));
+        JTextField search = Ui.field("", 22);
+        search.setToolTipText("show only entries containing this text");
+        search.getDocument().addDocumentListener(new SimpleDoc(() -> { filter = search.getText(); model.reapply(); }));
+        right.add(search);
+        JCheckBox logging = Ui.check("Logging on", true);
+        logging.setToolTipText("stop or resume recording new traffic here");
+        logging.addActionListener(e -> loggingOn = logging.isSelected());
+        right.add(logging);
+        JButton export = Ui.button("Export", "export the filtered traffic as CSV or HAR");
         export.addActionListener(e -> exportTraffic());
-        JButton clear = Ui.button("clear logs");
+        JButton clear = Ui.button("Clear", "remove every logged entry");
         clear.addActionListener(e -> model.clear());
         right.add(export);
         right.add(clear);
@@ -111,8 +126,8 @@ public class LoggerTool implements ToolModule {
     }
 
     private final class Model extends AbstractTableModel {
-        private final String[] cols = {"#", "Time", "Tool", "Method", "Host", "Path",
-                "Query", "Status", "Length", "MIME type", "Title"};
+        private final String[] cols = {"#", "Time", "Tool", "Method", "Host", "Path", "Query",
+                "Param count", "Status code", "Length", "Start response timer", "Comment"};
         private final List<LogEntry> all = new ArrayList<>();
         private final List<LogEntry> shown = new ArrayList<>();
         private final DateFormat fmt = DateFormat.getTimeInstance(DateFormat.MEDIUM);
@@ -120,6 +135,7 @@ public class LoggerTool implements ToolModule {
         void add(LogEntry e) {
             all.add(e);
             if (matches(e)) { shown.add(e); fireTableRowsInserted(shown.size() - 1, shown.size() - 1); }
+            refreshFilterLabel();
         }
         void updated(LogEntry e) {
             int i = shown.indexOf(e);
@@ -130,8 +146,14 @@ public class LoggerTool implements ToolModule {
             shown.clear();
             for (LogEntry e : all) if (matches(e)) shown.add(e);
             fireTableDataChanged();
+            refreshFilterLabel();
         }
-        void clear() { all.clear(); shown.clear(); fireTableDataChanged(); }
+        void clear() { all.clear(); shown.clear(); fireTableDataChanged(); refreshFilterLabel(); }
+        private void refreshFilterLabel() {
+            viewFilterLabel.setText(filter.isEmpty()
+                    ? "View filter: showing all items"
+                    : "View filter: showing " + shown.size() + " of " + all.size() + " items");
+        }
         LogEntry at(int r) { return (r >= 0 && r < shown.size()) ? shown.get(r) : null; }
 
         @Override public int getRowCount() { return shown.size(); }
@@ -148,10 +170,12 @@ public class LoggerTool implements ToolModule {
                 case 4 -> e.service() == null ? "" : e.service().url();
                 case 5 -> e.request() == null ? "" : e.request().path();
                 case 6 -> e.request() == null ? "" : e.request().query();
-                case 7 -> e.status() == 0 ? "" : String.valueOf(e.status());
-                case 8 -> e.responseLen() == 0 ? "" : String.valueOf(e.responseLen());
-                case 9 -> e.mimeType();
-                default -> e.title();
+                case 7 -> e.request() == null ? "" : String.valueOf(e.request().parameters().size());
+                case 8 -> e.status() == 0 ? "" : String.valueOf(e.status());
+                case 9 -> e.responseLen() == 0 ? "" : String.valueOf(e.responseLen());
+                case 10 -> e.durationMillis() < 0 ? "" : String.valueOf(e.durationMillis());
+                case 11 -> e.notes() == null ? "" : e.notes();
+                default -> "";
             };
         }
     }
