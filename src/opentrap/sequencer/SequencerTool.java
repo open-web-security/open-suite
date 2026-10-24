@@ -45,7 +45,6 @@ public class SequencerTool implements ToolModule {
     private volatile HttpService baseService;
     private volatile HttpMessage baseRequest;
     private volatile HttpMessage baseResponse;
-    private JTextArea requestInfo;
     private JComboBox<String> cookieCombo;
     private JComboBox<String> formCombo;
     private JRadioButton rCookie, rForm, rManual;
@@ -92,6 +91,43 @@ public class SequencerTool implements ToolModule {
 
     @Override public void shutdown() {
         capturing = false;
+    }
+
+    // ---- the requests sent here, listed for live capture ----
+
+    private record Received(HttpService svc, HttpMessage req, HttpMessage resp) {}
+
+    private JTable requestTable;
+    private RequestListModel requestModel;
+
+    private static final class RequestListModel extends javax.swing.table.AbstractTableModel {
+        private final List<Received> rows = new ArrayList<>();
+        private final String[] cols = {"#", "Host", "Request"};
+        void add(Received r) { rows.add(r); fireTableRowsInserted(rows.size() - 1, rows.size() - 1); }
+        void remove(int i) { if (i >= 0 && i < rows.size()) { rows.remove(i); fireTableDataChanged(); } }
+        void clear() { rows.clear(); fireTableDataChanged(); }
+        Received at(int i) { return (i >= 0 && i < rows.size()) ? rows.get(i) : null; }
+        @Override public int getRowCount() { return rows.size(); }
+        @Override public int getColumnCount() { return cols.length; }
+        @Override public String getColumnName(int c) { return cols[c]; }
+        @Override public Object getValueAt(int r, int c) {
+            Received x = rows.get(r);
+            return switch (c) {
+                case 0 -> r + 1;
+                case 1 -> x.svc() == null ? "" : x.svc().url();
+                default -> x.req() == null ? "" : x.req().startLine();
+            };
+        }
+    }
+
+    /** Make the chosen request the one a live capture will replay. */
+    private void selectReceived(int viewRow) {
+        Received r = viewRow < 0 ? null : requestModel.at(requestTable.convertRowIndexToModel(viewRow));
+        baseService = r == null ? null : r.svc();
+        baseRequest = r == null ? null : r.req();
+        baseResponse = r == null ? null : r.resp();
+        populateCombos(baseResponse);
+        startCaptureButton.setEnabled(baseRequest != null && baseService != null);
     }
 
     // ================================================================
@@ -255,54 +291,74 @@ public class SequencerTool implements ToolModule {
         JPanel panel = new JPanel(new BorderLayout());
         panel.setBorder(Ui.pad(10, 10, 10, 10));
 
-        // --- North: request selection ---
-        JPanel north = new JPanel(new BorderLayout(0, 5));
-        north.setOpaque(false);
-        north.setBorder(Ui.pad(0, 0, 15, 0));
-        north.add(Ui.bold("select request"), BorderLayout.NORTH);
+        // --- Select live capture request ---
+        requestModel = new RequestListModel();
+        requestTable = new JTable(requestModel);
+        Ui.styleTable(requestTable);
+        Ui.distributeWidths(requestTable, 40, 240, 700);
+        requestTable.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
+        requestTable.getSelectionModel().addListSelectionListener(e -> {
+            if (!e.getValueIsAdjusting()) selectReceived(requestTable.getSelectedRow());
+        });
+        requestTable.setToolTipText("find a request within the application which returns a token "
+            + "whose randomness you want to analyse, and send it here");
+        JScrollPane reqScroll = Ui.scroll(requestTable);
+        reqScroll.setPreferredSize(new Dimension(10, 120));
+        JButton remove = Ui.button("Remove", "remove the selected request");
+        JButton clearReq = Ui.button("Clear", "remove every request");
+        remove.addActionListener(e -> {
+            int r = requestTable.getSelectedRow();
+            if (r >= 0) requestModel.remove(requestTable.convertRowIndexToModel(r));
+            selectReceived(requestTable.getSelectedRow());
+        });
+        clearReq.addActionListener(e -> { requestModel.clear(); selectReceived(-1); });
+        JPanel reqRow = new JPanel(new BorderLayout(8, 0));
+        reqRow.setOpaque(false);
+        reqRow.add(Ui.buttonColumn(remove, clearReq), BorderLayout.WEST);
+        reqRow.add(reqScroll, BorderLayout.CENTER);
+        reqRow.setMaximumSize(new Dimension(Integer.MAX_VALUE, 130));
 
-        requestInfo = Ui.note("send requests here from other tools to configure a live capture");
-        requestInfo.setBorder(Ui.pad(30, 10, 30, 10));
-        JScrollPane reqScroll = Ui.scroll(requestInfo);
-        reqScroll.setPreferredSize(new Dimension(10, 110));
-        reqScroll.setToolTipText("find a request within the application which returns a token "
-            + "whose randomness you want to analyse");
-        north.add(reqScroll, BorderLayout.CENTER);
-        panel.add(north, BorderLayout.NORTH);
-
-        // --- Center: identify token + tabs ---
-        JPanel centre = new JPanel(new BorderLayout(0, 5));
-        centre.setOpaque(false);
-        centre.add(Ui.bold("identify token in response"), BorderLayout.NORTH);
-
-        JTabbedPane configTabs = new JTabbedPane();
-        configTabs.addTab("token location", buildTokenLocation());
-        configTabs.addTab("capture options", buildCaptureOptions());
-        centre.add(configTabs, BorderLayout.CENTER);
-        panel.add(centre, BorderLayout.CENTER);
-
-        // --- South: start capture + status ---
-        startCaptureButton = Ui.button("start capture");
+        startCaptureButton = Ui.button("Start live capture");
         startCaptureButton.setFont(Ui.BOLD);
         startCaptureButton.setEnabled(false);
         startCaptureButton.addActionListener(e -> toggleCapture());
-
         captureStatus = Ui.label(" ");
+        JPanel startRow = Ui.row(startCaptureButton, captureStatus);
 
-        JPanel south = new JPanel(new BorderLayout());
-        south.setOpaque(false);
-        south.setBorder(Ui.pad(15, 0, 0, 0));
-        south.add(captureStatus, BorderLayout.WEST);
-        south.add(startCaptureButton, BorderLayout.EAST);
-        panel.add(south, BorderLayout.SOUTH);
+        JTextArea selectNote = Ui.note("Send requests here from other tools to configure a live "
+            + "capture. Select the request to use, configure the other options below, then click "
+            + "\"Start live capture\".");
+        selectNote.setMaximumSize(new Dimension(Integer.MAX_VALUE, 40));
+        JTextArea tokenNote = Ui.note("Select the location in the response where the token appears.");
+        tokenNote.setMaximumSize(new Dimension(Integer.MAX_VALUE, 24));
 
-        return panel;
+        JPanel body = Ui.vbox(
+            Ui.heading("Select live capture request"),
+            Box.createVerticalStrut(4),
+            selectNote,
+            Box.createVerticalStrut(8),
+            reqRow,
+            Box.createVerticalStrut(8),
+            startRow,
+            Box.createVerticalStrut(18),
+            Ui.heading("Token location within response"),
+            Box.createVerticalStrut(4),
+            tokenNote,
+            Box.createVerticalStrut(8),
+            buildTokenLocation(),
+            Box.createVerticalStrut(18),
+            Ui.heading("Live capture options"),
+            Box.createVerticalStrut(4),
+            buildCaptureOptions());
+
+        panel.add(body, BorderLayout.NORTH);
+        return Ui.scroll(panel);
     }
 
     private JComponent buildTokenLocation() {
-        rCookie = Ui.radio("cookie:", false);
-        rForm   = Ui.radio("form field:", false);
-        rManual = Ui.radio("manual selection:", true);
+        rCookie = Ui.radio("Cookie:", false);
+        rForm   = Ui.radio("Form field:", false);
+        rManual = Ui.radio("Custom location:", true);
         ButtonGroup g = new ButtonGroup();
         g.add(rCookie); g.add(rForm); g.add(rManual);
         rCookie.setEnabled(false);
@@ -312,41 +368,34 @@ public class SequencerTool implements ToolModule {
         formCombo   = Ui.combo(new String[0]);
         cookieCombo.setEnabled(false);
         formCombo.setEnabled(false);
+        cookieCombo.setPreferredSize(new Dimension(320, cookieCombo.getPreferredSize().height));
+        formCombo.setPreferredSize(new Dimension(320, formCombo.getPreferredSize().height));
 
-        JPanel locLeft = new JPanel(new GridLayout(3, 0, 0, 5));
-        locLeft.setOpaque(false);
-        locLeft.add(rCookie);
-        locLeft.add(rForm);
-        locLeft.add(rManual);
+        startDelim = Ui.field("", 14);
+        endDelim   = Ui.field("", 14);
+        startDelim.setToolTipText("the token starts after this expression");
+        endDelim.setToolTipText("the token ends at this delimiter");
+        JPanel custom = Ui.row(Ui.label("starts after"), startDelim, Ui.label("ends at"), endDelim);
 
-        JPanel locRight = new JPanel(new GridLayout(3, 0, 0, 5));
-        locRight.setOpaque(false);
-        locRight.add(cookieCombo);
-        locRight.add(formCombo);
-        locRight.add(Ui.label(" (uses delimiters below)"));
-
-        JPanel loc = new JPanel(new BorderLayout(10, 0));
-        loc.setOpaque(false);
-        loc.add(locLeft, BorderLayout.WEST);
-        loc.add(locRight, BorderLayout.CENTER);
-
-        startDelim = Ui.field("", 16);
-        endDelim   = Ui.field("", 16);
-
-        JPanel delims = Ui.vbox(
-            Ui.bold("token starts:"),
-            Ui.row(Ui.label("after expression:"), startDelim),
-            Box.createVerticalStrut(8),
-            Ui.bold("token ends:"),
-            Ui.row(Ui.label("at delimiter:"), endDelim)
-        );
-        delims.setBorder(Ui.pad(10, 0, 0, 10));
-
+        // Three aligned rows: a radio on the left and its
+        // chooser on the right.
+        JPanel grid = new JPanel(new GridBagLayout());
+        grid.setOpaque(false);
+        GridBagConstraints c = new GridBagConstraints();
+        c.insets = new Insets(2, 0, 2, 10);
+        c.anchor = GridBagConstraints.LINE_START;
+        Component[][] rows = {{rCookie, cookieCombo}, {rForm, formCombo}, {rManual, custom}};
+        for (int r = 0; r < rows.length; r++) {
+            c.gridy = r;
+            c.gridx = 0; c.weightx = 0; c.fill = GridBagConstraints.NONE;
+            grid.add(rows[r][0], c);
+            c.gridx = 1; c.weightx = 1; c.fill = GridBagConstraints.NONE;
+            grid.add(rows[r][1], c);
+        }
         JPanel panel = new JPanel(new BorderLayout());
         panel.setOpaque(false);
-        panel.setBorder(Ui.pad(10, 10, 15, 15));
-        panel.add(loc, BorderLayout.NORTH);
-        panel.add(delims, BorderLayout.CENTER);
+        panel.setBorder(Ui.pad(0, 16, 0, 0));
+        panel.add(grid, BorderLayout.WEST);
         return panel;
     }
 
@@ -355,31 +404,22 @@ public class SequencerTool implements ToolModule {
         throttleField = Ui.field("0", 6);
 
         JPanel body = Ui.vbox(
-            Ui.row(Ui.label("threads:"), threadsField),
-            Ui.row(Ui.label("throttle (millis):"), throttleField)
+            Ui.row(Ui.label("Number of threads:"), threadsField),
+            Ui.row(Ui.label("Throttle between requests (milliseconds):"), throttleField)
         );
-        body.setBorder(Ui.pad(10, 10, 10, 10));
+        body.setBorder(Ui.pad(0, 16, 0, 0));
 
         JPanel panel = new JPanel(new BorderLayout());
         panel.setOpaque(false);
-        panel.add(body, BorderLayout.NORTH);
+        panel.add(body, BorderLayout.WEST);
         return panel;
     }
 
-    /** "send to sequencer" lands here. */
+    /** "send to sequencer" lands here: list the request and select it. */
     private void receive(HttpService svc, HttpMessage req, HttpMessage resp) {
-        this.baseService = svc;
-        this.baseRequest = req;
-        this.baseResponse = resp;
-
-        StringBuilder sb = new StringBuilder();
-        if (svc != null) sb.append(svc.url());
-        if (req != null) sb.append("  ").append(req.startLine());
-        requestInfo.setText(sb.length() == 0 ? "(request received)" : sb.toString());
-        requestInfo.setBorder(Ui.pad(10, 10, 10, 10));
-
-        populateCombos(resp);
-        startCaptureButton.setEnabled(baseRequest != null && baseService != null);
+        requestModel.add(new Received(svc, req, resp));
+        int last = requestTable.convertRowIndexToView(requestModel.getRowCount() - 1);
+        requestTable.setRowSelectionInterval(last, last);
     }
 
     private void populateCombos(HttpMessage resp) {
@@ -431,7 +471,7 @@ public class SequencerTool implements ToolModule {
         liveRequests.set(0);
         liveErrors.set(0);
         capturing = true;
-        startCaptureButton.setText("stop capture");
+        startCaptureButton.setText("Stop live capture");
 
         captureCounter++;
         String id = "[live capture #" + captureCounter + ": "
@@ -534,7 +574,7 @@ public class SequencerTool implements ToolModule {
 
     private void stopCapture() {
         capturing = false;
-        startCaptureButton.setText("start capture");
+        startCaptureButton.setText("Start live capture");
         for (Thread t : captureThreads) t.interrupt();
         captureThreads.clear();
         if (liveWindow != null) liveWindow.setTokens(new ArrayList<>(liveTokens));
