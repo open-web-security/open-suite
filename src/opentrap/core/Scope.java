@@ -2,22 +2,29 @@ package opentrap.core;
 
 import java.io.Serializable;
 import java.util.List;
+import java.util.Locale;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.regex.Pattern;
 import java.util.regex.PatternSyntaxException;
 
 /**
- * Suite-wide target scope: include and exclude rules over protocol, host,
- * port and file, each a regex. Consulted by every tool, so it lives once here.
+ * Suite-wide target scope: include and exclude rules, consulted by every tool,
+ * so it lives once here.
+ *
+ * <p>A rule is one of two kinds. A <b>prefix</b> rule holds a URL prefix such as
+ * {@code https://example.com/app} and matches every URL under it, optionally
+ * on subdomains too; it is what the site map's "add to scope" and the simple
+ * scope table create. An <b>advanced</b> rule holds a regex for each of the
+ * protocol, host, port and file.
  *
  * <p>Read on proxy connection threads, scan threads and crawler threads while
  * being edited on the event dispatch thread, so the rule lists are copy-on-write.
  * They were plain lists, which meant editing scope while traffic flowed could
  * throw inside a connection and drop the request.
  *
- * <p>Each rule caches its compiled patterns. The scope is consulted several
- * times per request by the proxy, the passive scanner and the crawler, and
- * recompiling three regexes every time was measurable.
+ * <p>Each advanced rule caches its compiled patterns. The scope is consulted
+ * several times per request by the proxy, the passive scanner and the crawler,
+ * and recompiling three regexes every time was measurable.
  */
 public class Scope implements Serializable {
     private static final long serialVersionUID = 1L;
@@ -30,6 +37,11 @@ public class Scope implements Serializable {
         public String port = "";
         public String file = "";
 
+        // A prefix rule: the URL prefix, and whether subdomains of its host count.
+        // Null for an advanced (regex) rule.
+        public String prefix;
+        public boolean subdomains;
+
         // Compiled forms of the three patterns, rebuilt when the text changes.
         private transient Pattern hostPattern;
         private transient Pattern portPattern;
@@ -38,13 +50,31 @@ public class Scope implements Serializable {
         private transient String compiledPort;
         private transient String compiledFile;
 
+        // The parsed prefix, rebuilt when the text changes.
+        private transient String parsedFor;
+        private transient String pScheme, pHost, pPath;
+        private transient int pPort;
+
         public Rule() {}
         public Rule(String protocol, String host, String port, String file) {
             this.protocol = protocol; this.host = host; this.port = port; this.file = file;
         }
 
+        /** A prefix rule over {@code prefix}, normalised. Returns null for text that is not a URL. */
+        public static Rule prefix(String prefix, boolean subdomains) {
+            String p = normalisePrefix(prefix);
+            if (p == null) return null;
+            Rule r = new Rule();
+            r.prefix = p;
+            r.subdomains = subdomains;
+            return r;
+        }
+
+        public boolean isPrefix() { return prefix != null; }
+
         boolean matches(HttpService svc, String path) {
             if (!enabled) return false;
+            if (prefix != null) return matchesPrefix(svc, path);
             if (!"any".equalsIgnoreCase(protocol)) {
                 boolean wantSecure = "https".equalsIgnoreCase(protocol);
                 if (svc.secure() != wantSecure) return false;
@@ -53,6 +83,37 @@ public class Scope implements Serializable {
             if (!matchPort(String.valueOf(svc.port()))) return false;
             if (!matchFile(path == null ? "" : path)) return false;
             return true;
+        }
+
+        private synchronized boolean matchesPrefix(HttpService svc, String path) {
+            if (!prefix.equals(parsedFor)) parsePrefix();
+            if (pHost == null) return false;
+            if (pScheme != null && svc.secure() != "https".equals(pScheme)) return false;
+            String h = svc.host().toLowerCase(Locale.ROOT);
+            if (!h.equals(pHost) && !(subdomains && h.endsWith("." + pHost))) return false;
+            if (pPort > 0 && svc.port() != pPort) return false;
+            if (pPath.isEmpty() || pPath.equals("/")) return true;
+            // A plain prefix: /app covers /app,
+            // /app/login and /application alike.
+            return (path == null ? "/" : path).startsWith(pPath);
+        }
+
+        private void parsePrefix() {
+            parsedFor = prefix;
+            pScheme = null; pHost = null; pPath = ""; pPort = 0;
+            try {
+                String s = prefix;
+                boolean hasScheme = s.contains("://");
+                java.net.URI u = new java.net.URI(hasScheme ? s : "http://" + s);
+                if (u.getHost() == null) return;
+                if (hasScheme && u.getScheme() != null) pScheme = u.getScheme().toLowerCase(Locale.ROOT);
+                pHost = u.getHost().toLowerCase(Locale.ROOT);
+                pPort = u.getPort() > 0 ? u.getPort()
+                        : (pScheme == null ? 0 : ("https".equals(pScheme) ? 443 : 80));
+                pPath = u.getRawPath() == null ? "" : u.getRawPath();
+            } catch (Exception e) {
+                pHost = null;
+            }
         }
 
         private synchronized boolean matchHost(String value) {
@@ -94,7 +155,45 @@ public class Scope implements Serializable {
             return compiled.matcher(value).find();
         }
 
-        @Override public String toString() { return protocol + " " + host + " " + port + " " + file; }
+        /**
+         * The rule in one readable line: the prefix itself, or for an advanced
+         * rule the parts it constrains, such as {@code file matches logout}.
+         */
+        public String describe() {
+            if (prefix != null) return prefix;
+            StringBuilder b = new StringBuilder();
+            if (!"any".equalsIgnoreCase(protocol)) b.append(protocol).append(" ");
+            if (host != null && !host.isBlank()) b.append("host matches ").append(display(host)).append("; ");
+            if (port != null && !port.isBlank()) b.append("port ").append(display(port)).append("; ");
+            if (file != null && !file.isBlank()) b.append("file matches ").append(display(file)).append("; ");
+            String s = b.toString().trim();
+            if (s.endsWith(";")) s = s.substring(0, s.length() - 1);
+            return s.isEmpty() ? "any URL" : s;
+        }
+
+        @Override public String toString() { return describe(); }
+    }
+
+    /**
+     * Tidy a typed prefix: trim, add {@code https://} when no scheme was given,
+     * lower-case the host and drop a default port. Null when it is not a URL.
+     */
+    public static String normalisePrefix(String text) {
+        if (text == null) return null;
+        String s = text.trim();
+        if (s.isEmpty()) return null;
+        try {
+            java.net.URI u = new java.net.URI(s.contains("://") ? s : "https://" + s);
+            if (u.getHost() == null || u.getHost().isEmpty()) return null;
+            String scheme = u.getScheme() == null ? "https" : u.getScheme().toLowerCase(Locale.ROOT);
+            int port = u.getPort();
+            boolean defaultPort = port <= 0 || (scheme.equals("https") && port == 443) || (scheme.equals("http") && port == 80);
+            String path = u.getRawPath() == null ? "" : u.getRawPath();
+            if (path.equals("/")) path = "";
+            return scheme + "://" + u.getHost().toLowerCase(Locale.ROOT) + (defaultPort ? "" : ":" + port) + path;
+        } catch (Exception e) {
+            return null;
+        }
     }
 
     private final List<Rule> include = new CopyOnWriteArrayList<>();
@@ -141,14 +240,17 @@ public class Scope implements Serializable {
         return e != null && isInScope(e.service(), e.request() == null ? "/" : e.request().path());
     }
 
+    /** The prefix that names a host, or a path below it, as a rule would hold it. */
+    public static String prefixFor(HttpService svc, String path, boolean wholeHost) {
+        return normalisePrefix(svc.url() + (wholeHost || path == null ? "" : path));
+    }
+
     /** Add an include rule covering a host, or a path prefix below it. */
     public void includeUrl(HttpService svc, String path, boolean wholeHost) {
-        Rule r = new Rule();
-        r.protocol = svc.secure() ? "https" : "http";
-        r.host = "^" + Pattern.quote(svc.host()) + "$";
-        r.port = "^" + svc.port() + "$";
-        r.file = wholeHost ? "" : "^" + Pattern.quote(path);
-        include.add(r);
+        String p = prefixFor(svc, path, wholeHost);
+        if (p == null) return;
+        for (Rule r : include) if (p.equals(r.prefix)) { r.enabled = true; return; }
+        include.add(Rule.prefix(p, false));
     }
 
     /**
@@ -160,21 +262,31 @@ public class Scope implements Serializable {
      * crawler fell back from https to http.
      */
     public void includeHost(HttpService svc) {
+        // A prefix with no scheme matches any scheme and any port.
+        String p = svc.host().toLowerCase(Locale.ROOT);
+        for (Rule r : include) if (p.equals(r.prefix)) { r.enabled = true; return; }
         Rule r = new Rule();
-        r.protocol = "any";
-        r.host = "^" + Pattern.quote(svc.host()) + "$";
-        r.port = "";   // any port, so 80 and 443 both match
-        r.file = "";
+        r.prefix = p;
         include.add(r);
     }
 
     public void excludeUrl(HttpService svc, String path, boolean wholeHost) {
-        Rule r = new Rule();
-        r.protocol = svc.secure() ? "https" : "http";
-        r.host = "^" + Pattern.quote(svc.host()) + "$";
-        r.port = "^" + svc.port() + "$";
-        r.file = wholeHost ? "" : "^" + Pattern.quote(path);
-        exclude.add(r);
+        String p = prefixFor(svc, path, wholeHost);
+        if (p == null) return;
+        for (Rule r : exclude) if (p.equals(r.prefix)) { r.enabled = true; return; }
+        exclude.add(Rule.prefix(p, false));
+    }
+
+    /**
+     * Take a host or path out of scope the way the site map menu means it: an
+     * include rule for exactly that prefix is removed; otherwise, when it is
+     * in scope through a wider rule, an exclude rule for it is added.
+     */
+    public void removeUrl(HttpService svc, String path, boolean wholeHost) {
+        String p = prefixFor(svc, path, wholeHost);
+        if (p == null) return;
+        boolean removed = include.removeIf(r -> p.equals(r.prefix));
+        if (!removed && isInScope(svc, wholeHost ? "/" : path)) excludeUrl(svc, path, wholeHost);
     }
 
     public void removeIncludeFor(HttpService svc, String path) {
