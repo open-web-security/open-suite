@@ -13,7 +13,7 @@ will be added.
 <!-- Add new contributors below, one per line: Name (or handle) - what they worked on. -->
 
 - codesec-ops - the project startup and welcome screen; the guided new scan wizard; live passive scanning of proxy traffic; the request and response inspector in the message editor; WebSocket capture; the organizer, sequencer and decoder work; the refreshed screenshots and project site; the tiered scan configurations with a Custom settings screen wired to real engine options; task controls on the dashboard; responsive scan handling that stops cleanly and keeps memory bounded; the response render view; the interface parity pass with a single-row tab strip, top-bar tools and a Settings dialog; the Discover tab with the project roadmap; the not-yet-implemented contribution dialogs; the Extensions tab; wider scan coverage with the beta rule packs; and uniform form alignment across the tools
-- BradMyrick - fixed blank windows on non-reparenting compositors (sway, i3, Hyprland, river, dwl, bspwm, labwc) by setting the Java window-manager hint at launch
+- BradMyrick - fixed blank windows on non-reparenting compositors (sway, i3, Hyprland, river, dwl, bspwm, labwc) by setting the Java window-manager hint at launch; fixed the crash when a response held a long JSON string, by colouring JSON with a linear scan and containing any colouring failure, with A/B tests that prove it
 
 ## Issue reporters
 
