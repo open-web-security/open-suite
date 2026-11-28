@@ -263,6 +263,10 @@ public class MessageEditor extends JPanel {
 
         installPopup(prettyPane);
         installPopup(rawArea);
+
+        // Editor shortcuts: undo/redo and delete-line.
+        EditorKeys.install(rawArea);
+        EditorKeys.install(prettyPane);
     }
 
     private JToggleButton wrapToggle;
