@@ -200,17 +200,17 @@ public class MessageEditor extends JPanel {
         prettyPane.setEditorKit(new CharWrapKit());
         prettyPane.setFont(Ui.MONO);
         prettyPane.setEditable(editable);
-        prettyPane.setBackground(Theme.BG);   // white, like the other request/response editors
+        prettyPane.setBackground(Theme.CONTENT);   // white, as request/response editors are
 
         rawArea.setFont(Ui.MONO);
         rawArea.setEditable(editable);
         rawArea.setLineWrap(true);
         rawArea.setWrapStyleWord(false);
         rawArea.setTabSize(4);
-        rawArea.setBackground(Theme.BG);
+        rawArea.setBackground(Theme.CONTENT);
 
         renderPane.setEditable(false);
-        renderPane.setBackground(Theme.BG);
+        renderPane.setBackground(Theme.CONTENT);
         renderPane.setEditorKit(Theme.htmlKit());   // page colours from the theme, not black on white
 
         views.setFont(Ui.PLAIN);
