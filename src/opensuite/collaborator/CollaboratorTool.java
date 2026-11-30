@@ -93,7 +93,7 @@ public class CollaboratorTool implements ToolModule {
         table.setRowSorter(sorter);
         Ui.newestFirst(table, 0);
         Ui.distributeWidths(table, 40, 150, 70, 380, 160, 160);
-        table.getSelectionModel().addListSelectionListener(e -> showSelected());
+        opensuite.ui.RowSelection.watch(table, model::at, this::showSelected);
 
         // Detail area as tabs, rebuilt per interaction so the set matches the
         // protocol of each interaction: a DNS lookup shows the query, an
