@@ -312,6 +312,26 @@ public class IntruderTool implements ToolModule {
     }
 
     @Override public void restoreState(java.io.Serializable state) {
+        // restoreToolStates() runs on the project-restore thread while the
+        // window is still laying out. Setting the positions text there takes
+        // the document's write lock; its listener then gives a combo box item
+        // its font, which needs the AWT tree lock. Layout holds that lock while
+        // it waits for the document's read lock, so the two threads deadlock.
+        // Doing the work on the event thread makes both locks the same
+        // thread's, which cannot deadlock.
+        if (!SwingUtilities.isEventDispatchThread()) {
+            try {
+                SwingUtilities.invokeAndWait(() -> restoreState(state));
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            } catch (java.lang.reflect.InvocationTargetException e) {
+                Throwable cause = e.getCause();
+                if (cause instanceof RuntimeException re) throw re;
+                if (cause instanceof Error err) throw err;
+                throw new RuntimeException(cause);
+            }
+            return;
+        }
         if (state instanceof String marked) {
             // A project saved before Intruder had tabs holds one marked request.
             AttackTab t = current() != null ? current() : newTab(null);

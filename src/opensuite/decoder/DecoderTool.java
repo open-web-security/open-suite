@@ -63,7 +63,23 @@ public class DecoderTool implements ToolModule {
 
     @Override public void restoreState(java.io.Serializable state) {
         // Setting the first stage's text fires its listener, which re-runs the
-        // whole decode pipeline.
+        // whole decode pipeline and so rebuilds Swing components. Do it on the
+        // event thread: restoreToolStates() runs on the project-restore thread
+        // while layout may hold the AWT tree lock, and mutating a document off
+        // that thread can deadlock the two.
+        if (!SwingUtilities.isEventDispatchThread()) {
+            try {
+                SwingUtilities.invokeAndWait(() -> restoreState(state));
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            } catch (java.lang.reflect.InvocationTargetException e) {
+                Throwable cause = e.getCause();
+                if (cause instanceof RuntimeException re) throw re;
+                if (cause instanceof Error err) throw err;
+                throw new RuntimeException(cause);
+            }
+            return;
+        }
         if (state instanceof String s && !stages.isEmpty()) stages.get(0).area.setText(s);
     }
 
