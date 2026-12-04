@@ -53,7 +53,6 @@ public final class Unbuilt {
     public static final Unbuilt EXT_STORE = of("OT-EXT-STORE", "Extensions > Store > Installing an add-on from inside the suite");
     public static final Unbuilt EXT_SCANCHECK = of("OT-EXT-SCANCHECK", "Extensions > Custom scan checks > Running saved checks during an audit");
     public static final Unbuilt EXT_SCRIPTS = of("OT-EXT-SCRIPTS", "Extensions > Script library > Running saved scripts from the tools");
-    public static final Unbuilt DECODER_BROTLI = of("OT-DECODER-BROTLI", "Decoder > Encoding as brotli");
 
     // A built-in Android device: planned, and not in the interface yet. It is driven by the standard
     // Android Emulator with its free rootable images, fetched on first use.

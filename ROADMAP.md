@@ -15,12 +15,6 @@ This file is generated from the registry in `src/opensuite/ui/Unbuilt.java`, whi
 | Custom scan checks > Running saved checks during an audit | `OT-EXT-SCANCHECK` |
 | Script library > Running saved scripts from the tools | `OT-EXT-SCRIPTS` |
 
-## Decoder
-
-| Feature | Reference |
-|---|---|
-| Encoding as brotli | `OT-DECODER-BROTLI` |
-
 ## Android device
 
 Planned, and not in the interface yet: an Android device inside Open Suite, for testing mobile apps without a phone. It runs the standard Android Emulator with its free rootable images, and comes up already set to send its traffic through the proxy.
@@ -58,4 +52,4 @@ All of these are on one page: Dashboard > New scan > Scan configuration, with Cu
 | Discovery logic > Click all pointer clickable elements, and Application uses fragments for routing | `OT-SCAN-CLICKS` |
 | JavaScript analysis > Static analysis, missing site resources and the two time limits | `OT-SCAN-JAVASCRIPT` |
 
-28 open items.
+27 open items.

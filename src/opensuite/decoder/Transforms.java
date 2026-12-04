@@ -130,7 +130,7 @@ final class Transforms {
             case "binary"    -> toBase(data, 2, 8, " ");
             case "gzip"      -> gzip(data);
             case "deflate"   -> deflate(data);
-            case "brotli"    -> throw new Failure("brotli encoding is not supported (decode only)");
+            case "brotli"    -> BrotliEncoder.encode(data);
             default          -> data;
         };
     }
