@@ -239,12 +239,13 @@ public final class ExtensionLoader {
 
     private void loadOnThread(LoadedExtension x) throws Exception {
         if (!x.file.isFile()) { fail(x, "File not found", "No such file: " + x.file); return; }
-        if (!"Java".equals(x.type)) {
-            fail(x, "Failed", x.type + " extensions need a " + x.type + " runtime; set its location under Settings > Extensions.");
-            return;
-        }
-        Entry entry;
-        try (JarFile jar = new JarFile(x.file)) { entry = findEntryPoint(jar); }
+        ScriptRuntime runtime = ScriptRuntime.of(x.type);
+        File code = x.file;     // what the class path starts with
+        Entry entry = null;
+        if (runtime != null) {
+            try { code = runtime.jar(ctx.settings()); }
+            catch (IOException e) { fail(x, "Failed: no " + x.type + " runtime", e.getMessage()); return; }
+        } else try (JarFile jar = new JarFile(x.file)) { entry = findEntryPoint(jar); }
         catch (java.util.zip.ZipException e) {
             // No end to the zip: empty, cut short in copying, or turned into text on the way here.
             fail(x, "Failed: not a complete jar", x.file.getName() + " is " + x.file.length() + " bytes and is not a complete jar ("
@@ -254,19 +255,24 @@ public final class ExtensionLoader {
             fail(x, "Failed: " + e, x.file.getName() + " could not be read: " + e);
             return;
         }
-        if (entry.name() == null) { fail(x, "No entry point", entry.problem()); return; }
+        if (entry != null && entry.name() == null) { fail(x, "No entry point", entry.problem()); return; }
 
-        ExtensionClassLoader loader = new ExtensionClassLoader(classPath(x));
+        ExtensionClassLoader loader = new ExtensionClassLoader(classPath(x, code));
         x.loader = loader;
-        x.entryClass = entry.name().replace('/', '.');
+        x.entryClass = entry == null ? x.file.getName() : entry.name().replace('/', '.');
         ExtensionThread thread = new ExtensionThread(x, ctx);
         loader.bind(thread);
         x.thread = thread;
         thread.onTerminated = () -> threadEnded(x, thread);
         ensureWatchdog();
 
+        // An interpreter takes several seconds to start.
+        Duration limit = timeouts.load().multipliedBy(runtime == null ? 1 : 6);
         ExtensionThread.Attempt<Object> made = thread.call("loading " + x.entryClass,
-                () -> Class.forName(x.entryClass, true, loader).getDeclaredConstructor().newInstance(), timeouts.load().toMillis());
+                () -> runtime == null ? Class.forName(x.entryClass, true, loader).getDeclaredConstructor().newInstance()
+                        : runtime.load(x, loader, ctx.settings()),
+                limit.toMillis());
+        if (made.timedOut()) { disable(x, "loading " + x.entryClass + " did not finish in " + duration(limit)); return; }
         if (!made.ok()) { giveUp(x, made, "loading " + x.entryClass); return; }
         if (!(made.value() instanceof ToolModule target)) {
             fail(x, "Failed: not a tool", x.entryClass + " does not implement opensuite.core.ToolModule.");
@@ -596,10 +602,10 @@ public final class ExtensionLoader {
     /** Settings > Extensions > Java environment: a folder of library jars every extension has on its class path. */
     public static final String JAVA_LIBS = "ext.javaLibs";
 
-    /** The extension's own jar, then every jar of the library folder, by name. */
-    private URL[] classPath(LoadedExtension x) throws IOException {
+    /** The extension's own jar, or its interpreter, then every jar of the library folder, by name. */
+    private URL[] classPath(LoadedExtension x, File code) throws IOException {
         List<URL> urls = new ArrayList<>();
-        urls.add(x.file.toURI().toURL());
+        urls.add(code.toURI().toURL());
         String folder = ctx.settings().get(JAVA_LIBS, "");
         if (!folder.isBlank()) {
             File[] jars = new File(folder).listFiles((dir, name) -> name.endsWith(".jar"));

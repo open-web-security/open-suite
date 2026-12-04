@@ -134,7 +134,8 @@ public final class InstalledPanel extends JPanel {
         find.setColumns(0);
         Ui.sized(find, Ui.fontGrowth() > 0 ? 230 : 233);
         JButton help = Ui.helpButton("Extensions",
-                "An extension is a jar whose classes implement the suite's tool-module contract. "
+                "An extension is a jar whose classes implement the suite's tool-module contract, or a Python or Ruby file "
+                + "that sets extension (in Ruby, $extension) to an object that does. "
                 + "Loading an extension runs its entry point and adds the tabs and menus it declares.");
         help.setIcon(Glyphs.help(Ui.fontGrowth() > 0 ? 22 : 21, Theme.TEXT));
         help.setBorder(Ui.fontGrowth() > 0 ? Ui.pad(0, 0, 0, 1) : null);

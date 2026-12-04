@@ -49,7 +49,6 @@ public final class Unbuilt {
     // ---- Registry of unbuilt features = the roadmap ------------------------
     // Declaration order is the order shown on the roadmap, grouped by tool.
 
-    public static final Unbuilt EXT_RUNTIMES = of("OT-EXT-RUNTIMES", "Extensions > Installed > Python and Ruby extensions");
     public static final Unbuilt EXT_SCANCHECK = of("OT-EXT-SCANCHECK", "Extensions > Custom scan checks > Running saved checks during an audit");
     public static final Unbuilt EXT_SCRIPTS = of("OT-EXT-SCRIPTS", "Extensions > Script library > Running saved scripts from the tools");
 

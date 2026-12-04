@@ -5,7 +5,8 @@ import java.util.List;
 /**
  * Tells an extension's code from the suite's own when it registers something.
  * The frames on the stack are walked for the first class loaded by an
- * {@link ExtensionCode} loader. This holds from any thread, the event thread
+ * {@link ExtensionCode} loader, or by one made under it, as the interpreter of
+ * a Python or Ruby extension does for the classes it makes while it runs. This holds from any thread, the event thread
  * included, so a listener registered from one of the extension's own
  * components is still known to be its own.
  */
@@ -19,11 +20,14 @@ final class ExtensionCaller {
     /** The extension whose code is calling into the suite, or null when the caller is the suite's own code. */
     static ExtensionRunner calling() {
         return WALKER.walk(s -> s.map(StackWalker.StackFrame::getDeclaringClass)
-                .map(Class::getClassLoader)
-                .filter(ExtensionCode.class::isInstance)
-                .map(l -> ((ExtensionCode) l).runner())
+                .map(c -> runnerOf(c.getClassLoader()))
                 .filter(r -> r != null)
                 .findFirst()).orElse(null);
+    }
+
+    private static ExtensionRunner runnerOf(ClassLoader l) {
+        for (; l != null; l = l.getParent()) if (l instanceof ExtensionCode code) return code.runner();
+        return null;
     }
 
     /**

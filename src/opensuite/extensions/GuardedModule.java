@@ -62,7 +62,7 @@ final class GuardedModule implements ToolModule {
         ExtensionThread thread = ext.thread;
         if (thread == null) return null;
         ExtensionThread.Attempt<java.io.Serializable> made =
-                thread.call("saveState()", target::saveState, loader.timeouts().save().toMillis());
+                thread.call("saveState()", () -> ScriptRuntime.of(ext.type) == null ? target.saveState() : ScriptRuntime.plain(target.saveState()), loader.timeouts().save().toMillis());
         if (!made.ok()) return null;
         try {
             return ProjectObjectFilter.copyForSnapshot(made.value());

@@ -187,7 +187,9 @@ final class ExtensionThread implements opensuite.core.ExtensionRunner {
     @Override public SuiteContext.MessageSink sink(SuiteContext.MessageSink sink) {
         // Read here and now, on the extension's own thread, since the menus ask for it without waiting.
         boolean single = false;
-        try { single = sink.singleItem(); }
+        // A Python or Ruby function given as the sink is a stand-in for receive alone, and cannot be asked anything else.
+        boolean function = ScriptRuntime.of(ext.type) != null && java.lang.reflect.Proxy.isProxyClass(sink.getClass());
+        try { single = !function && sink.singleItem(); }
         catch (Throwable t) { ext.error("singleItem() threw", t); }
         final boolean takesOne = single;
         SuiteContext.MessageSink standIn = new SuiteContext.MessageSink() {

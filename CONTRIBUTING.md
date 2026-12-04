@@ -181,6 +181,38 @@ A library an extension needs can go in its jar, or in the folder under
 Settings > Extensions > Java environment, which is on every extension's class
 path. An extension's own copy of a library is used before the suite's.
 
+## Python and Ruby extensions
+
+An extension can also be a single Python or Ruby file. Open Suite does not
+include the interpreters: download the Jython standalone JAR for Python, or the
+JRuby complete JAR for Ruby, and set its location under Settings > Extensions.
+Then add the file under Extensions > Installed (Add) and choose its type.
+
+The file builds a `ToolModule` and leaves it in a variable: `extension` in
+Python, `$extension` in Ruby. A complete Python extension:
+
+```python
+from opensuite.core import ToolModule
+from javax.swing import JPanel, JLabel
+
+class Hello(ToolModule):
+    def name(self): return "hello"
+    def tabs(self):
+        p = JPanel()
+        p.add(JLabel("Hello from Python."))
+        return [ToolModule.Tab("hello", p)]
+
+extension = Hello()
+```
+
+Jython runs Python 2.7. The interpreter is loaded by the extension's own class
+loader, so everything above holds for these extensions too: their own thread,
+their listeners kept apart, and the same limits, except that loading may take a
+minute, since an interpreter is slow to start. The file's folder is on the
+module path, as is the folder under Settings > Extensions > Python environment.
+A saved state made of the language's own strings, numbers, lists and maps is
+turned into Java's, so a project file can hold it.
+
 ## Good first areas
 
 - **Anything on the roadmap.** [ROADMAP.md](ROADMAP.md) lists every feature that

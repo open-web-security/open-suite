@@ -201,7 +201,7 @@ and the report lists the findings site by site.
 | **Organizer** | Stash and annotate interesting requests for later |
 | **Sequencer** | Token randomness analysis with entropy tests |
 | **Decoder / Comparer** | Chained encode/decode/hash transforms, and item diffs |
-| **Extensions** | Load a Java extension from a jar and run it as a tool, browse the engine's add-on catalogue, read the module API, and keep a library of scripts and custom scan checks; running scripts is on the roadmap |
+| **Extensions** | Load a Java extension from a jar, or a Python or Ruby one with your own copy of Jython or JRuby, and run it as a tool, browse and install the engine's add-ons, read the module API, and keep a library of scripts and custom scan checks; running scripts is on the roadmap |
 | **Discover** | A getting-started guide and the live roadmap |
 
 Right-click any request or response to send it between tools. Settings for every
