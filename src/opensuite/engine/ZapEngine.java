@@ -210,13 +210,100 @@ public final class ZapEngine {
      * ascanrules). Empty when the engine has not been unpacked yet.
      */
     public java.util.Set<String> addons() {
-        java.util.Set<String> ids = new java.util.TreeSet<>();
-        Path dir = jar != null ? Path.of(jar).resolveSibling("plugin") : extractDir().resolve("plugin");
-        if (!Files.isDirectory(dir)) return ids;
+        return idsIn(jar != null ? Path.of(jar).resolveSibling("plugin") : extractDir().resolve("plugin"));
+    }
+
+    // ---- add-ons the user installs ----
+
+    /** Where add-ons from the store are kept: the engine's own working folder goes when it stops. */
+    static Path addonStore() { return Path.of(System.getProperty("user.home", "."), ".opensuite", "engine-addons"); }
+
+    private boolean installer;      // started only to install an add-on: no scan uses it
+
+    /** The add-ons installed from the store, by identifier. */
+    public static java.util.Set<String> installedAddons() { return idsIn(addonStore()); }
+
+    /** The scan checks an installed add-on brings, active and passive, as its own description lists them; null when it is not installed. */
+    public static int[] addonChecks(String id) {
+        try {
+            for (Path f : addonFiles(addonStore())) {
+                if (!idOf(f).equals(id)) continue;
+                try (java.util.zip.ZipFile zip = new java.util.zip.ZipFile(f.toFile())) {
+                    java.util.zip.ZipEntry e = zip.getEntry("ZapAddOn.xml");
+                    if (e == null || e.getSize() > 1_000_000) return new int[2];
+                    String xml = new String(zip.getInputStream(e).readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
+                    return new int[] { count(xml, "<ascanrule>"), count(xml, "<pscanrule>") };
+                }
+            }
+        } catch (IOException ignore) { /* not readable: not known */ }
+        return null;
+    }
+
+    private static int count(String text, String tag) {
+        int n = 0;
+        for (int i = text.indexOf(tag); i >= 0; i = text.indexOf(tag, i + 1)) n++;
+        return n;
+    }
+
+    /** Whether the engine scans use is running: it takes up new add-ons when it next starts. */
+    public boolean running() { return pid() != -1; }
+
+    /**
+     * Install an add-on from the ZAP marketplace, and keep it. An engine of its
+     * own is started for this, so that scans under way are not disturbed.
+     */
+    public static synchronized void installAddon(String id) throws Exception {
+        ZapEngine e = locate();
+        if (e == null) throw new IOException("The scan engine is not installed. Run ./fetch-zap.sh to add it.");
+        e.installer = true;
+        try {
+            e.start();
+            if (e.api.marketplaceSize() == 0) throw new IOException("The ZAP marketplace could not be reached.");
+            try { e.api.installAddon(id); }
+            catch (Exception x) {
+                boolean unknown = String.valueOf(x.getMessage()).toLowerCase(java.util.Locale.ROOT).replace('_', ' ').contains("does not exist");
+                throw unknown ? new IOException("The ZAP marketplace has no add-on called " + id + " for this engine.") : x;
+            }
+            keepAddons(e.home.resolve("plugin"), addonStore());
+        } finally {
+            e.shutdown();
+        }
+    }
+
+    /** Take an add-on that came from the store away again. */
+    public static void removeAddon(String id) throws IOException { deleteOthers(addonStore(), id, null); }
+
+    /** Copy the add-ons of a working folder to the store, in place of other versions of the same ones. */
+    static void keepAddons(Path from, Path store) throws IOException {
+        Files.createDirectories(store);
+        for (Path f : addonFiles(from)) {
+            String name = f.getFileName().toString();
+            Path part = store.resolve(name + ".part");
+            Files.copy(f, part, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+            Files.move(part, store.resolve(name), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+            deleteOthers(store, idOf(f), name);
+        }
+    }
+
+    private static void deleteOthers(Path dir, String id, String keep) throws IOException {
+        for (Path f : addonFiles(dir)) if (idOf(f).equals(id) && !f.getFileName().toString().equals(keep)) Files.delete(f);
+    }
+
+    private static String idOf(Path f) {
+        String n = f.getFileName().toString();
+        return n.substring(0, n.indexOf('-'));
+    }
+
+    private static List<Path> addonFiles(Path dir) throws IOException {
+        if (!Files.isDirectory(dir)) return List.of();
         try (var s = Files.list(dir)) {
-            s.map(p -> p.getFileName().toString()).filter(n -> n.endsWith(".zap") && n.indexOf('-') > 0)
-                    .forEach(n -> ids.add(n.substring(0, n.indexOf('-'))));
-        } catch (IOException ignore) { /* none to report */ }
+            return s.filter(p -> p.getFileName().toString().matches("[^-]+-.*\\.zap")).toList();
+        }
+    }
+
+    private static java.util.Set<String> idsIn(Path dir) {
+        java.util.Set<String> ids = new java.util.TreeSet<>();
+        try { for (Path f : addonFiles(dir)) ids.add(idOf(f)); } catch (IOException ignore) { /* none to report */ }
         return ids;
     }
 
@@ -241,6 +328,11 @@ public final class ZapEngine {
         imported.set(0);   // a fresh engine process starts with an empty history
         apiKey = Long.toHexString(new java.security.SecureRandom().nextLong());
         Path home = this.home = workFolder();
+        // The add-ons the user installed. Without one that cannot be copied the engine still starts.
+        try {
+            Path plugins = Files.createDirectories(home.resolve("plugin"));
+            for (Path f : addonFiles(addonStore())) Files.copy(f, plugins.resolve(f.getFileName()));
+        } catch (IOException e) { Debug.error("could not give the engine its installed add-ons", e); }
 
         List<String> cmd = new ArrayList<>(List.of(javaBin()));
         cmd.addAll(javaOptions());
@@ -302,7 +394,7 @@ public final class ZapEngine {
         base = "http://127.0.0.1:" + port;
         api = new ZapApi(base, apiKey);
 
-        if (!hookInstalled) {
+        if (!hookInstalled && !installer) {
             Runtime.getRuntime().addShutdownHook(new Thread(this::shutdown, "zap-engine-shutdown"));
             hookInstalled = true;
         }
@@ -311,6 +403,7 @@ public final class ZapEngine {
         while (System.currentTimeMillis() < deadline) {
             if (!proc.isAlive()) throw new IOException("Scan engine exited during start-up");
             if (responds()) {
+                if (installer) return;
                 // The login add-on's notes on how a login works are not findings about the target.
                 try { api.disablePassiveChecks(EngineLogin.OWN_CHECKS); } catch (Exception ignore) { }
                 // Its browsers start so that the Live crawl view can show their pages.

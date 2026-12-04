@@ -36,6 +36,7 @@ public final class RunTests {
         new opensuite.discovery.DiscoveryTest().run();
         new opensuite.engagement.EngagementToolsTest().run();
         new opensuite.decoder.DecoderTransformsTest().run();
+        new opensuite.engine.AddonStoreTest().run();
         new opensuite.ui.MessageEditorJsonTest().run();
         new opensuite.ui.EditorMenuTest().run();
         new opensuite.ui.RecentProjectsTest().run();

@@ -29,12 +29,63 @@ public final class Catalogue {
                         String source, String impact, List<String> features,
                         List<String> usage, String note) {
         public String page() {
-            return "https://www.zaproxy.org/docs/desktop/addons/" + id.replace('_', '-') + "/";
+            String known = PAGES.get(id);
+            return known != null ? known : "https://www.zaproxy.org/docs/desktop/addons/" + id.replace('_', '-') + "/";
         }
     }
 
     private static final String TEAM = "ZAP Dev Team";
     private static final String SRC = "https://github.com/zaproxy/zap-extensions";
+
+    /** Pages whose address is not made from the add-on's identifier, as ZAP's marketplace list (ZapVersions) gives them. */
+    private static final Map<String, String> PAGES = Map.ofEntries(
+            Map.entry("accessControl", "https://www.zaproxy.org/docs/desktop/addons/access-control-testing/"),
+            Map.entry("ascanrules", "https://www.zaproxy.org/docs/desktop/addons/active-scan-rules/"),
+            Map.entry("ascanrulesAlpha", "https://www.zaproxy.org/docs/desktop/addons/active-scan-rules-alpha/"),
+            Map.entry("ascanrulesBeta", "https://www.zaproxy.org/docs/desktop/addons/active-scan-rules-beta/"),
+            Map.entry("attacksurfacedetector", "https://github.com/secdec/attack-surface-detector-zap/wiki"),
+            Map.entry("authhelper", "https://www.zaproxy.org/docs/desktop/addons/authentication-helper/"),
+            Map.entry("automation", "https://www.zaproxy.org/docs/desktop/addons/automation-framework/"),
+            Map.entry("bugtracker", "https://www.zaproxy.org/docs/desktop/addons/bug-tracker/"),
+            Map.entry("callhome", "https://www.zaproxy.org/docs/desktop/addons/call-home/"),
+            Map.entry("custompayloads", "https://www.zaproxy.org/docs/desktop/addons/custom-payloads/"),
+            Map.entry("directorylistv2_3", "https://www.zaproxy.org/docs/desktop/addons/directory-list-v2.3/"),
+            Map.entry("domxss", "https://www.zaproxy.org/docs/desktop/addons/dom-xss-active-scan-rule/"),
+            Map.entry("encoder", "https://www.zaproxy.org/docs/desktop/addons/encode-decode-hash/"),
+            Map.entry("evalvillain", "https://www.zaproxy.org/docs/desktop/addons/eval-villain/"),
+            Map.entry("exim", "https://www.zaproxy.org/docs/desktop/addons/import-export/"),
+            Map.entry("fileupload", "https://www.zaproxy.org/blog/2021-08-20-zap-fileupload-addon/"),
+            Map.entry("formhandler", "https://www.zaproxy.org/docs/desktop/addons/value-generator/"),
+            Map.entry("fuzz", "https://www.zaproxy.org/docs/desktop/addons/fuzzer/"),
+            Map.entry("graphql", "https://www.zaproxy.org/docs/desktop/addons/graphql-support/"),
+            Map.entry("imagelocationscanner", "https://www.zaproxy.org/docs/desktop/addons/image-location-and-privacy-scanner/"),
+            Map.entry("invoke", "https://www.zaproxy.org/docs/desktop/addons/invoke-applications/"),
+            Map.entry("jwt", "https://github.com/SasanLabs/owasp-zap-jwt-addon/"),
+            Map.entry("openapi", "https://www.zaproxy.org/docs/desktop/addons/openapi-support/"),
+            Map.entry("postman", "https://www.zaproxy.org/docs/desktop/addons/postman-support/"),
+            Map.entry("pscanrules", "https://www.zaproxy.org/docs/desktop/addons/passive-scan-rules/"),
+            Map.entry("pscanrulesAlpha", "https://www.zaproxy.org/docs/desktop/addons/passive-scan-rules-alpha/"),
+            Map.entry("pscanrulesBeta", "https://www.zaproxy.org/docs/desktop/addons/passive-scan-rules-beta/"),
+            Map.entry("quickstart", "https://www.zaproxy.org/docs/desktop/addons/quick-start/"),
+            Map.entry("regextester", "https://www.zaproxy.org/docs/desktop/addons/regular-expression-tester/"),
+            Map.entry("reports", "https://www.zaproxy.org/docs/desktop/addons/report-generation/"),
+            Map.entry("retire", "https://www.zaproxy.org/docs/desktop/addons/retire.js/"),
+            Map.entry("scripts", "https://www.zaproxy.org/docs/desktop/addons/script-console/"),
+            Map.entry("sequence", "https://www.zaproxy.org/docs/desktop/addons/sequence-scanner/"),
+            Map.entry("soap", "https://www.zaproxy.org/docs/desktop/addons/soap-support/"),
+            Map.entry("spiderAjax", "https://www.zaproxy.org/docs/desktop/addons/ajax-spider/"),
+            Map.entry("sse", "https://www.zaproxy.org/docs/desktop/addons/server-sent-events/"),
+            Map.entry("svndigger", "https://www.zaproxy.org/docs/desktop/addons/svn-digger-files/"),
+            Map.entry("tips", "https://www.zaproxy.org/docs/desktop/addons/tips-and-tricks/"),
+            Map.entry("tokengen", "https://www.zaproxy.org/docs/desktop/addons/token-generator/"),
+            Map.entry("wappalyzer", "https://www.zaproxy.org/docs/desktop/addons/technology-detection/"),
+            Map.entry("websocket", "https://www.zaproxy.org/docs/desktop/addons/websockets/")
+    );
+
+    /** An add-on made outside the zap-extensions repository, by its own authors. */
+    private static Entry e(String id, String name, String desc, String authors, String source) {
+        return new Entry(id, name, authors, desc, "", "", 0, 0, source, "", List.of(), List.of(), "");
+    }
 
     private static Entry e(String id, String name, String desc) {
         return new Entry(id, name, TEAM, desc, "", "", 0, 0, SRC, "", List.of(), List.of(), "");
@@ -59,7 +110,6 @@ public final class Catalogue {
             e("fuzz", "Fuzzer", "Sends many variations of a request with payloads from built-in or custom lists."),
             e("websocket", "WebSockets", "Intercepts, views and fuzzes WebSocket traffic."),
             e("spiderAjax", "AJAX spider", "Crawls JavaScript applications with a real browser."),
-            e("portscan", "Port scan", "Scans the target host for open ports."),
             e("replacer", "Replacer", "Match-and-replace rules applied to requests and responses as they pass through."),
             e("scripts", "Script console", "Runs user scripts at defined points: proxy, active/passive scan, authentication, and more."),
             e("zest", "Zest", "Records and replays scripted sequences of requests, with assertions."),
@@ -70,13 +120,13 @@ public final class Catalogue {
             e("reports", "Report generation", "Generates HTML, Markdown, JSON, XML and PDF reports of findings."),
             e("automation", "Automation framework", "Runs end-to-end scans from a YAML plan, for CI pipelines."),
             e("encoder", "Encoder", "Encodes, decodes and hashes text in many formats."),
-            e("jwt", "JWT support", "Finds and tests JSON Web Tokens for weaknesses."),
+            e("jwt", "JWT support", "Finds and tests JSON Web Tokens for weaknesses.", "KSASAN", "https://github.com/SasanLabs/owasp-zap-jwt-addon"),
             e("evalvillain", "Eval Villain", "Hooks sinks in the browser to surface DOM XSS at run time."),
-            e("fileupload", "File upload", "Tests file upload functionality for unsafe handling."),
+            e("fileupload", "File upload", "Tests file upload functionality for unsafe handling.", "KSASAN", "https://github.com/SasanLabs/owasp-zap-fileupload-addon"),
             e("custompayloads", "Custom payloads", "Adds custom payloads to the scan rules that support them."),
             e("formhandler", "Form handler", "Supplies values for form fields encountered by the crawler."),
             e("imagelocationscanner", "Image location and privacy scanner", "Finds location and privacy metadata in images."),
-            e("attacksurfacedetector", "Attack surface detector", "Discovers endpoints and parameters from application source code."),
+            e("attacksurfacedetector", "Attack surface detector", "Discovers endpoints and parameters from application source code.", "Secure Decisions (Matthew DeLetto)", "https://github.com/secdec/attack-surface-detector-zap"),
             e("directorylistv2_3", "Directory list v2.3", "Word lists for forced browsing and content discovery."),
             e("svndigger", "SVN Digger files", "Word lists harvested from open-source repositories for content discovery."),
             e("tokengen", "Token generator", "Collects and analyses session tokens for randomness."),
@@ -85,13 +135,9 @@ public final class Catalogue {
             e("regextester", "Regular expression tester", "Tests regular expressions against sample text."),
             e("requester", "Requester", "Edits and resends individual requests."),
             e("reveal", "Reveal", "Shows hidden form fields and enables disabled ones in the browser."),
-            e("saverawmessage", "Save raw message", "Saves a request or response to disk exactly as sent."),
-            e("treetools", "Tree tools", "Additional actions for the site tree."),
-            e("tlsdebug", "TLS debug", "Diagnoses TLS connection problems to a host."),
             e("sse", "Server-sent events", "Views and intercepts server-sent event streams."),
-            e("amf", "AMF support", "Decodes Adobe Message Format messages."),
             e("selenium", "Selenium", "Launches and drives browsers for the crawler and DOM scanners."),
-            e("hud", "HUD", "An in-browser heads-up display over the application under test."),
+            e("hud", "HUD", "An in-browser heads-up display over the application under test.", "ZAP Dev Team", "https://github.com/zaproxy/zap-hud"),
             e("quickstart", "Quick start", "One-click automated scan of a URL."),
             e("bugtracker", "Bug tracker", "Raises findings as issues in GitHub or Bugzilla."),
             e("callhome", "Call home", "Checks for engine and add-on updates."),

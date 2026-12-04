@@ -482,6 +482,16 @@ public final class ZapApi {
         call("script", "action", "clearGlobalVar", p("varKey", key));
     }
 
+    /** How many add-ons the marketplace offers this engine; 0 when it could not be reached. */
+    public int marketplaceSize() throws Exception {
+        return arr(call("autoupdate", "view", "marketplaceAddons", null), "marketplaceAddons").size();
+    }
+
+    /** Download an add-on from the marketplace, with whatever it needs, and install it in this engine. The engine checks each file's hash. */
+    public void installAddon(String id) throws Exception {
+        checked(call("autoupdate", "action", "installAddon", p("id", id)));
+    }
+
     private volatile int gateVersion = -1;
 
     /**

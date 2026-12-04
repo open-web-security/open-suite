@@ -22,7 +22,11 @@ public final class StorePanel extends JPanel {
 
     private final List<Catalogue.Entry> all = Catalogue.load();
     private final List<Catalogue.Entry> shown = new ArrayList<>(all);
-    private final java.util.Set<String> installed = new java.util.HashSet<>();
+    /** The add-ons the engine carries, and those the user installed besides. */
+    private final java.util.Set<String> included = new java.util.HashSet<>(), installed = new java.util.HashSet<>();
+    /** The add-on being installed, or null. */
+    private String installing;
+    private final java.util.Map<String, String> outcomes = new java.util.HashMap<>();
     private final ListModel model = new ListModel();
     private final JTable list = new JTable(model);
     private final JPanel detail = new JPanel(new BorderLayout());
@@ -30,11 +34,7 @@ public final class StorePanel extends JPanel {
     public StorePanel() {
         super(new BorderLayout());
         setOpaque(false);
-        // What is marked as installed is what the engine really carries.
-        try {
-            opensuite.engine.ZapEngine engine = opensuite.engine.ZapEngine.shared();
-            if (engine != null) installed.addAll(engine.addons());
-        } catch (RuntimeException ignore) { /* no engine: nothing is installed */ }
+        readInstalled();
 
         // ---- left: search + name list ----
         JTextField search = Ui.field("");
@@ -143,15 +143,26 @@ public final class StorePanel extends JPanel {
         rate.setForeground(Theme.MUTED);
         rate.addActionListener(e -> JOptionPane.showMessageDialog(this,
                 "Ratings are collected on the add-on's marketplace page.", "Submit rating", JOptionPane.INFORMATION_MESSAGE));
-        boolean isInstalled = installed.contains(x.id());
-        JButton install = Ui.primaryButton(isInstalled ? "Installed" : "Install",
-                isInstalled ? "This add-on is included with the engine" : "Open the add-on's page; installation from within the suite is not yet supported");
-        install.setEnabled(!isInstalled);
-        install.addActionListener(e -> install(x, install));
+        boolean busy = x.id().equals(installing);
         actions.add(rate);
-        actions.add(install);
+        if (included.contains(x.id())) {
+            JButton b = Ui.primaryButton("Included", "This add-on is included with the engine");
+            b.setEnabled(false);
+            actions.add(b);
+        } else if (installed.contains(x.id())) {
+            JButton b = Ui.button("Remove", "Remove this add-on from the engine");
+            b.addActionListener(e -> remove(x));
+            actions.add(b);
+        } else {
+            JButton b = Ui.primaryButton(busy ? "Installing..." : "Install", "Download this add-on from the ZAP marketplace and add it to the engine");
+            b.setEnabled(installing == null);
+            b.addActionListener(e -> install(x));
+            actions.add(b);
+        }
         title.add(actions, BorderLayout.EAST);
         add(col, title);
+        String outcome = busy ? "Downloading from the ZAP marketplace. Scans can carry on meanwhile." : outcomes.get(x.id());
+        if (outcome != null) add(col, para(outcome));
 
         // Authors line.
         if (!x.authors().isBlank()) {
@@ -176,6 +187,7 @@ public final class StorePanel extends JPanel {
 
         // Description, note.
         if (!x.description().isBlank()) add(col, para(x.description()));
+        add(col, para(inSuite(x)));
         if (!x.note().isBlank()) {
             JTextArea n = para("Note: " + x.note());
             n.setForeground(Ui.ERROR_RED);
@@ -222,17 +234,82 @@ public final class StorePanel extends JPanel {
         return col;
     }
 
-    private void install(Catalogue.Entry x, JButton button) {
-        try {
-            if (Desktop.isDesktopSupported() && Desktop.getDesktop().isSupported(Desktop.Action.BROWSE)) {
-                Desktop.getDesktop().browse(java.net.URI.create(x.page()));
+    private void install(Catalogue.Entry x) {
+        if (installing != null) return;
+        // Its code runs in the engine, so it is asked first, as for an extension.
+        int answer = JOptionPane.showConfirmDialog(this, "Download " + x.name() + " from the ZAP marketplace and add it to the scan engine?\n"
+                + "Anything it needs is downloaded too. Its code runs with your account's access.", "Install add-on",
+                JOptionPane.OK_CANCEL_OPTION, JOptionPane.QUESTION_MESSAGE);
+        if (answer != JOptionPane.OK_OPTION) return;
+        installing = x.id();
+        outcomes.remove(x.id());
+        refresh();
+        Thread t = new Thread(() -> {
+            String outcome;
+            try {
+                opensuite.engine.ZapEngine.installAddon(x.id());
+                outcome = "Installed." + whenUsed();
+            } catch (Exception e) {
+                outcome = "Could not install it: " + e.getMessage();
             }
-        } catch (Exception ignore) {
-            // fall through to the message
+            String said = outcome;
+            SwingUtilities.invokeLater(() -> {
+                installing = null;
+                outcomes.put(x.id(), said);
+                refresh();
+            });
+        }, "addon-install");
+        t.setDaemon(true);
+        t.start();
+    }
+
+    private void readInstalled() {
+        included.clear();
+        installed.clear();
+        try {
+            opensuite.engine.ZapEngine engine = opensuite.engine.ZapEngine.shared();
+            if (engine != null) included.addAll(engine.addons());
+            installed.addAll(opensuite.engine.ZapEngine.installedAddons());
+        } catch (RuntimeException ignore) { /* no engine: nothing is installed */ }
+    }
+
+    private void remove(Catalogue.Entry x) {
+        try {
+            opensuite.engine.ZapEngine.removeAddon(x.id());
+            outcomes.put(x.id(), "Removed." + whenUsed());
+        } catch (java.io.IOException e) {
+            outcomes.put(x.id(), "Could not remove it: " + e.getMessage());
         }
-        // Nothing was installed, so nothing is marked as installed: the add-on's
-        // page is opened, and the feature says of itself that it is not built yet.
-        opensuite.ui.Unbuilt.EXT_STORE.showDialog(this);
+        refresh();
+    }
+
+    /**
+     * What the add-on adds that Open Suite shows. An add-on is code for the scan
+     * engine: its checks run in scans, while windows, menus and settings pages
+     * it has for ZAP's own window have nowhere to appear.
+     */
+    private String inSuite(Catalogue.Entry x) {
+        String rest = "Anything it adds to ZAP's own window, such as menus, tools or settings pages, does not appear in Open Suite.";
+        int[] checks = installed.contains(x.id()) ? opensuite.engine.ZapEngine.addonChecks(x.id()) : null;
+        if (checks == null) return "In Open Suite, an add-on works inside the scan engine: any scan checks it brings run in your scans, "
+                + "and are listed under Settings > Scanner. " + rest;
+        if (checks[0] + checks[1] == 0) return "In Open Suite: it brings no scan checks of its own; other add-ons may use it. " + rest;
+        List<String> parts = new ArrayList<>();
+        if (checks[0] > 0) parts.add(checks[0] + (checks[0] == 1 ? " active scan check, listed under Settings > Scanner > active policy" : " active scan checks, listed under Settings > Scanner > active policy"));
+        if (checks[1] > 0) parts.add(checks[1] + (checks[1] == 1 ? " passive scan check, listed under Settings > Scanner > passive" : " passive scan checks, listed under Settings > Scanner > passive"));
+        return "In Open Suite: it adds " + String.join(", and ", parts) + ". They run in your scans. " + rest;
+    }
+
+    /** A running engine keeps the add-ons it started with. */
+    private static String whenUsed() {
+        opensuite.engine.ZapEngine engine = opensuite.engine.ZapEngine.shared();
+        return engine != null && engine.running() ? " The engine is running, so this takes effect when Open Suite is next started." : "";
+    }
+
+    private void refresh() {
+        readInstalled();
+        list.repaint();
+        showSelected();
     }
 
     // ---- small layout helpers ----
@@ -312,7 +389,7 @@ public final class StorePanel extends JPanel {
         @Override public String getColumnName(int c) { return c == 0 ? "" : "Name"; }
         @Override public Object getValueAt(int r, int c) {
             Catalogue.Entry x = shown.get(r);
-            return c == 0 ? installed.contains(x.id()) : x.name();
+            return c == 0 ? included.contains(x.id()) || installed.contains(x.id()) : x.name();
         }
     }
 }
