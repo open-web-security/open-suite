@@ -63,5 +63,12 @@ public final class EditorSearchTest {
             Expect.equal(MessageEditor.encodeSelection("a b", "URL"), "a%20b", "URL re-encoded");
             Expect.equal(MessageEditor.detectSelectionCodec("plain words"), "None", "plain text");
         });
+
+        Harness.test("a chain of decoding steps round-trips in reverse", () -> {
+            String base64 = MessageEditor.encodeSelection("keep-alive", "Base64");
+            String url = MessageEditor.encodeSelection(base64, "URL");
+            String decoded = MessageEditor.decodeSelection(MessageEditor.decodeSelection(url, "URL"), "Base64");
+            Expect.equal(decoded, "keep-alive", "URL then Base64 decoded, re-encoded Base64 then URL");
+        });
     }
 }
