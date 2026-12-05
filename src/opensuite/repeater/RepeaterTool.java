@@ -494,6 +494,18 @@ public class RepeaterTool implements ToolModule {
             }
             reqEditor.setTargetSetter(this::useTarget);
             reqEditor.setMessage(svc, req);
+            // The hotkey dispatcher carries an action out by finding a menu item of
+            // its name in the focused editor's menu. Repeater sends from a button, so
+            // give both editors the item "Send Repeater request" (Ctrl+Space by
+            // default), which keeps the key working wherever focus is in the tab.
+            MessageEditor.ActionProvider sendRepeater = menu -> {
+                JMenuItem send = new JMenuItem("Send Repeater request");
+                send.setFont(Ui.PLAIN);
+                send.addActionListener(e -> send());
+                menu.add(send);
+            };
+            reqEditor.addActionProvider(sendRepeater);
+            respEditor.addActionProvider(sendRepeater);
             // "Default to HTTP/2 if the server supports it": asked off the event thread, and
             // only applied while the tab is still on the protocol it opened with.
             if (svc != null && svc.secure() && ctx.settings().getBool(NetworkConfig.HTTP2_DEFAULT, true)) {
