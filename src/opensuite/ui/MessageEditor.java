@@ -324,8 +324,8 @@ public class MessageEditor extends JPanel {
         };
         prettyPane.getDocument().addDocumentListener(edit);
         rawArea.getDocument().addDocumentListener(edit);
-        rawArea.addCaretListener(e -> updateSelectionLabel());
-        prettyPane.addCaretListener(e -> updateSelectionLabel());
+        rawArea.addCaretListener(e -> selectionChanged());
+        prettyPane.addCaretListener(e -> selectionChanged());
 
         installPopup(prettyPane);
         installPopup(rawArea);
@@ -353,6 +353,10 @@ public class MessageEditor extends JPanel {
     private boolean hideWhenEmpty;
     private MessageEditor paired;
     private final List<Runnable> messageListeners = new ArrayList<>();
+    private final List<Runnable> selectionListeners = new ArrayList<>();
+
+    /** Hear of a new selection here, so a pair's Inspector can describe it. */
+    public void addSelectionListener(Runnable listener) { selectionListeners.add(listener); }
 
     /**
      * Show only the heading while there is no message: no view tabs and no
@@ -378,6 +382,7 @@ public class MessageEditor extends JPanel {
     public void pairWith(MessageEditor request) {
         paired = request;
         request.messageListeners.add(inspector::rebuild);
+        request.addSelectionListener(inspector::selectionChanged);
         inspector.rebuild();
     }
 
@@ -1061,6 +1066,37 @@ public class MessageEditor extends JPanel {
         return views.getSelectedComponent() == prettyScroll() ? prettyPane : rawArea;
     }
 
+    /** The text selected in this editor's current view, or empty when nothing is selected. */
+    private String ownSelectedText() {
+        String sel = activeText().getSelectedText();
+        return sel == null ? "" : sel;
+    }
+
+    /**
+     * The editor holding the selection the Inspector describes. In a pair that
+     * is the editor with the focus, so selecting text in either side shows it;
+     * otherwise whichever side still holds a selection.
+     */
+    private MessageEditor selectionOwner() {
+        if (paired == null) return this;
+        if (paired.activeText().isFocusOwner()) return paired;
+        if (activeText().isFocusOwner()) return this;
+        return !paired.ownSelectedText().isEmpty() ? paired : this;
+    }
+
+    private String selectedText() { return selectionOwner().ownSelectedText(); }
+
+    /** Replace the current selection in this editor, when it may be edited, keeping its replacement selected. */
+    private void replaceSelection(String text) {
+        if (!editable) return;
+        JTextComponent a = activeText();
+        int start = a.getSelectionStart(), end = a.getSelectionEnd();
+        if (start == end) return;
+        a.replaceSelection(text);
+        a.select(start, Math.min(a.getDocument().getLength(), start + text.length()));
+        a.requestFocusInWindow();
+    }
+
     private Component prettyScroll() { return prettyView; }
 
     private JScrollPane prettyView, rawView, renderView;
@@ -1371,6 +1407,13 @@ public class MessageEditor extends JPanel {
         } catch (Exception e) {
             renderPane.setText("<html><body><i>Could not render this response.</i></body></html>");
         }
+    }
+
+    /** Keep the footer's count and the Inspector's Selection widget in step with the caret. */
+    private void selectionChanged() {
+        updateSelectionLabel();
+        inspector.selectionChanged();
+        for (Runnable listener : selectionListeners) listener.run();
     }
 
     private void updateSelectionLabel() {
@@ -1697,31 +1740,117 @@ public class MessageEditor extends JPanel {
     }
 
     /**
-     * What a selection decodes to, for the tip shown when the pointer rests on
-     * it: URL encoding first, then HTML entities, then Base64 that comes out as
-     * readable text. Null when the selection is already plain.
+     * Every common decoding of a selected string that changes it, in the order
+     * the Inspector lists them: URL first, then HTML entities, then Base64
+     * (plain or URL form) that comes out as readable text.
      */
-    static String hoverDecode(String selection) {
-        if (selection == null) return null;
+    static List<String[]> selectionDecodings(String selection) {
+        List<String[]> out = new ArrayList<>();
+        if (selection == null) return out;
         String sel = selection.strip();
-        if (sel.length() < 3 || sel.length() > 4096) return null;
+        if (sel.length() < 3 || sel.length() > 4096) return out;
         try {
             if (sel.matches("(?s).*%[0-9A-Fa-f]{2}.*")) {
                 String d = Convert.urlDecode(sel);
-                if (!d.equals(sel)) return d;
+                if (!d.equals(sel)) out.add(new String[]{"URL-decoded", d});
             }
             if (sel.matches("(?s).*&(#\\d+|#[xX][0-9A-Fa-f]+|[A-Za-z]+);.*")) {
                 String d = Convert.htmlDecode(sel);
-                if (!d.equals(sel)) return d;
+                if (!d.equals(sel)) out.add(new String[]{"HTML-decoded", d});
             }
             if (sel.length() >= 8 && sel.length() % 4 != 1 && sel.matches("[A-Za-z0-9+/_-]+={0,2}")) {
-                String d = sel.indexOf('-') >= 0 || sel.indexOf('_') >= 0 ? Convert.base64UrlDecode(sel) : Convert.base64Decode(sel);
-                if (!d.isEmpty() && d.chars().allMatch(c -> c == '\n' || c == '\r' || c == '\t' || (c >= 0x20 && c < 0x7F))) return d;
+                boolean url = sel.indexOf('-') >= 0 || sel.indexOf('_') >= 0;
+                String d = url ? Convert.base64UrlDecode(sel) : Convert.base64Decode(sel);
+                if (!d.isEmpty() && d.chars().allMatch(c -> c == '\n' || c == '\r' || c == '\t' || (c >= 0x20 && c < 0x7F)))
+                    out.add(new String[]{url ? "Base64 URL-decoded" : "Base64-decoded", d});
             }
+        } catch (RuntimeException ignored) { }
+        return out;
+    }
+
+    /**
+     * What a selection decodes to, for the tip shown when the pointer rests on
+     * it. Null when the selection is already plain.
+     */
+    static String hoverDecode(String selection) {
+        List<String[]> decodings = selectionDecodings(selection);
+        return decodings.isEmpty() ? null : decodings.get(0)[1];
+    }
+
+    /** The ways a selection can be decoded and re-encoded, in menu order. */
+    static final String[] SELECTION_CODECS = {"None", "URL", "HTML", "Base64", "Base64 URL"};
+
+    /** The first decoding the Inspector would apply to a selection, or None. */
+    static String detectSelectionCodec(String selection) {
+        List<String[]> decodings = selectionDecodings(selection);
+        if (decodings.isEmpty()) return "None";
+        return switch (decodings.get(0)[0]) {
+            case "URL-decoded" -> "URL";
+            case "HTML-decoded" -> "HTML";
+            case "Base64 URL-decoded" -> "Base64 URL";
+            case "Base64-decoded" -> "Base64";
+            default -> "None";
+        };
+    }
+
+    /** Decode a selection with one of {@link #SELECTION_CODECS}. */
+    static String decodeSelection(String text, String codec) {
+        if (text == null) return "";
+        try {
+            return switch (codec) {
+                case "URL" -> Convert.urlDecode(text);
+                case "HTML" -> Convert.htmlDecode(text);
+                case "Base64" -> Convert.base64Decode(text);
+                case "Base64 URL" -> Convert.base64UrlDecode(text);
+                default -> text;
+            };
         } catch (RuntimeException e) {
-            return null;
+            return text;
         }
-        return null;
+    }
+
+    /** Re-encode an edited decoded selection with one of {@link #SELECTION_CODECS}. */
+    static String encodeSelection(String text, String codec) {
+        if (text == null) text = "";
+        return switch (codec) {
+            case "URL" -> Convert.urlEncodeKey(text);
+            case "HTML" -> Convert.htmlEncodeKey(text);
+            case "Base64" -> Convert.base64Encode(text);
+            case "Base64 URL" -> Convert.base64UrlEncode(text);
+            default -> text;
+        };
+    }
+
+    /** The rows of the Inspector's Selection widget: the text, its code point, or its decodings. */
+    static List<String[]> selectionRows(String selection) {
+        List<String[]> out = new ArrayList<>();
+        if (selection == null || selection.isEmpty()) return out;
+        out.add(new String[]{"Selection", selectionDisplay(selection)});
+        if (selection.length() == 1) {
+            int code = selection.charAt(0);
+            out.add(new String[]{"Code point", code + " (0x" + Integer.toHexString(code) + ")"});
+        } else {
+            for (String[] d : selectionDecodings(selection)) out.add(new String[]{d[0], selectionDisplay(d[1])});
+        }
+        return out;
+    }
+
+    /** The selection as the Inspector shows it: non-printing characters spelled out. */
+    static String selectionDisplay(String s) {
+        StringBuilder b = new StringBuilder(s.length());
+        for (int i = 0; i < s.length(); i++) {
+            char c = s.charAt(i);
+            switch (c) {
+                case '\r' -> b.append("\\r");
+                case '\n' -> b.append("\\n");
+                case '\t' -> b.append("\\t");
+                default -> {
+                    if (c < 0x20 || c == 0x7F) b.append(String.format("\\x%02x", (int) c));
+                    else b.append(c);
+                }
+            }
+        }
+        return b.toString();
     }
 
     /** Show what the selection decodes to while the pointer is over it, unless Settings says to hide it. */
@@ -1775,6 +1904,9 @@ public class MessageEditor extends JPanel {
 
         private final List<Runnable> toggles = new ArrayList<>();
         private final List<JComponent> bodies = new ArrayList<>();
+        /** The live Selection widget, when something is selected. */
+        private SelectionBody selectionBody;
+        private JLabel selectionCount;
 
         /** Open or close every section. */
         void expandAll(boolean open) {
@@ -1783,10 +1915,23 @@ public class MessageEditor extends JPanel {
             }
         }
 
+        /** Show or hide the Selection widget as the caret moves, without rebuilding the other sections. */
+        void selectionChanged() {
+            MessageEditor owner = selectionOwner();
+            String sel = owner.ownSelectedText();
+            boolean have = !sel.isEmpty(), shown = selectionBody != null;
+            if (have != shown) { rebuild(); return; }
+            if (!have) return;
+            selectionBody.setSelection(sel, owner);
+            if (selectionCount != null) selectionCount.setText(String.valueOf(sel.length()));
+        }
+
         void rebuild() {
             stack.removeAll();
             toggles.clear();
             bodies.clear();
+            selectionBody = null;
+            selectionCount = null;
             // One inspector for the pair: request sections (from the shown request
             // or its related request) then response sections.
             HttpMessage req = message.isRequest() ? message : relatedRequest;
@@ -1802,6 +1947,12 @@ public class MessageEditor extends JPanel {
             String[] all = opensuite.ui.settings.InterfacePages.INSPECTOR_WIDGETS;
             boolean haveReq = req != null && req.raw().length > 0, haveResp = resp != null && resp.raw().length > 0;
             for (String widget : st == null ? List.of(all) : opensuite.ui.settings.InterfacePages.ordered(st, "inspector.order", all)) {
+                // The Selection widget is locked on in Settings and appears only with a selection.
+                if ("Selection".equals(widget)) {
+                    String sel = selectedText();
+                    if (!sel.isEmpty()) addSelectionSection(sel);
+                    continue;
+                }
                 if (st != null && !st.getBool(opensuite.ui.settings.InterfacePages.inspectorKey(widget, "show"), true)) continue;
                 switch (widget) {
                     case "Request attributes" -> { if (haveReq) addSection(widget, attributeRows(req, true)); }
@@ -1847,6 +1998,20 @@ public class MessageEditor extends JPanel {
             // Open as it was left; a section not yet touched follows "Open by default".
             Boolean left = opened.get(titleText);
             boolean open = left != null ? left : st != null && st.getBool(opensuite.ui.settings.InterfacePages.inspectorKey(titleText, "open"), false);
+            addSection(titleText, body, data.size(), open);
+        }
+
+        /** The Selection widget: the highlighted text and what it decodes to. */
+        private void addSelectionSection(String sel) {
+            MessageEditor owner = selectionOwner();
+            SelectionBody body = new SelectionBody(owner);
+            body.setSelection(sel, owner);
+            selectionBody = body;
+            selectionCount = addSection("Selection", body, sel.length(), true);
+        }
+
+        /** Add a section's header and body; returns the count pill, so it can be updated in place. */
+        private JLabel addSection(String titleText, JComponent body, int count, boolean open) {
             body.setVisible(open);
 
             JLabel chevron = new JLabel(Glyphs.chevron(22, Theme.TEXT, open ? 2 : 1, 1.3f));
@@ -1856,7 +2021,8 @@ public class MessageEditor extends JPanel {
 
             JPanel right = new JPanel(new FlowLayout(FlowLayout.RIGHT, 0, 0));
             right.setOpaque(false);
-            right.add(countPill(data.size()));
+            JLabel pill = countPill(count);
+            right.add(pill);
             right.add(Box.createHorizontalStrut(19));
             right.add(chevron);
 
@@ -1889,10 +2055,199 @@ public class MessageEditor extends JPanel {
             header.setMaximumSize(new Dimension(Integer.MAX_VALUE, header.getPreferredSize().height));
             stack.add(header);
             stack.add(body);
+            return pill;
+        }
+
+        /** The Selection widget's body: the selected text, its decoding, and an editable result. */
+        private final class SelectionBody extends JPanel {
+            private final JTextField selectedField = Ui.field("");
+            private final JTextField decodedField = Ui.field("");
+            private final JPanel steps = new JPanel();
+            private final List<JComboBox<String>> codecs = new ArrayList<>();
+            private final JButton cancel = Ui.button("Cancel");
+            private final JButton apply = Ui.button("Apply changes");
+            private MessageEditor owner;
+            private String selected = "";
+            private String baseline = "";
+            private boolean updating;
+
+            SelectionBody(MessageEditor owner) {
+                super();
+                this.owner = owner;
+                setBackground(Theme.BG);
+                setBorder(BorderFactory.createMatteBorder(0, 0, 1, 0, Ui.GRID));
+                setLayout(new BoxLayout(this, BoxLayout.Y_AXIS));
+
+                selectedField.setFont(Ui.MONO);
+                selectedField.setEditable(false);
+                selectedField.setBackground(Theme.SURFACE);
+
+                decodedField.setFont(Ui.MONO);
+                decodedField.setEditable(owner != null && owner.editable);
+
+                JPanel selectedBox = new JPanel(new BorderLayout(0, 3));
+                selectedBox.setOpaque(false);
+                selectedBox.setBorder(Ui.pad(7, 8, 0, 8));
+                selectedBox.add(Ui.bold("Selected text"), BorderLayout.NORTH);
+                selectedBox.add(selectedField, BorderLayout.CENTER);
+                selectedBox.setAlignmentX(LEFT_ALIGNMENT);
+                selectedBox.setMaximumSize(new Dimension(Integer.MAX_VALUE, selectedBox.getPreferredSize().height));
+                add(selectedBox);
+
+                steps.setLayout(new BoxLayout(steps, BoxLayout.Y_AXIS));
+                steps.setOpaque(false);
+                steps.setAlignmentX(LEFT_ALIGNMENT);
+                steps.setMaximumSize(new Dimension(Integer.MAX_VALUE, steps.getPreferredSize().height));
+                add(steps);
+
+                JPanel decodedBox = new JPanel(new BorderLayout());
+                decodedBox.setOpaque(false);
+                decodedBox.setBorder(Ui.pad(3, 8, 0, 8));
+                decodedBox.add(decodedField, BorderLayout.CENTER);
+                decodedBox.setAlignmentX(LEFT_ALIGNMENT);
+                decodedBox.setMaximumSize(new Dimension(Integer.MAX_VALUE, decodedBox.getPreferredSize().height));
+                add(decodedBox);
+
+                JPanel buttons = new JPanel(new FlowLayout(FlowLayout.RIGHT, 6, 0));
+                buttons.setOpaque(false);
+                buttons.setBorder(Ui.pad(7, 8, 7, 8));
+                buttons.add(cancel);
+                buttons.add(apply);
+                buttons.setAlignmentX(LEFT_ALIGNMENT);
+                buttons.setMaximumSize(new Dimension(Integer.MAX_VALUE, buttons.getPreferredSize().height));
+                add(buttons);
+                Ui.sameSize(cancel, apply);
+
+                if (owner == null || !owner.editable) {
+                    apply.setToolTipText("Send this message to Repeater to edit it");
+                    cancel.setToolTipText("Send this message to Repeater to edit it");
+                }
+
+                decodedField.getDocument().addDocumentListener(new DocumentListener() {
+                    public void insertUpdate(DocumentEvent e) { changed(); }
+                    public void removeUpdate(DocumentEvent e) { changed(); }
+                    public void changedUpdate(DocumentEvent e) { changed(); }
+                });
+                cancel.addActionListener(e -> reset());
+                apply.addActionListener(e -> apply());
+                apply.setEnabled(false);
+                cancel.setEnabled(false);
+            }
+
+            void setSelection(String sel, MessageEditor owner) {
+                this.owner = owner;
+                selected = sel == null ? "" : sel;
+                selectedField.setText(selected);
+                decodedField.setEditable(owner != null && owner.editable);
+                updating = true;
+                codecs.clear();
+                codecs.add(codec(detectSelectionCodec(selected)));
+                updating = false;
+                rebuildSteps();
+                reset();
+            }
+
+            /** A decoder chooser for one step in the chain. */
+            private JComboBox<String> codec(String initial) {
+                JComboBox<String> c = Ui.combo(SELECTION_CODECS);
+                c.setSelectedItem(initial);
+                c.addActionListener(e -> { if (!updating) reset(); });
+                return c;
+            }
+
+            /** Lay the decoding steps out afresh, with the plus on the last and a cross on each removable one. */
+            private void rebuildSteps() {
+                steps.removeAll();
+                for (int i = 0; i < codecs.size(); i++) {
+                    JComboBox<String> combo = codecs.get(i);
+                    int index = i;
+
+                    JPanel actions = new JPanel(new FlowLayout(FlowLayout.RIGHT, 0, 0));
+                    actions.setOpaque(false);
+                    if (i == codecs.size() - 1) {
+                        actions.add(Glyphs.button(Glyphs.plus(14, Theme.MUTED), "Add a decoding step", () -> addStep(index)));
+                    }
+                    if (codecs.size() > 1) {
+                        actions.add(Glyphs.button(Glyphs.cross(14, Theme.MUTED), "Remove this decoding step", () -> removeStep(index)));
+                    }
+
+                    JPanel row = new JPanel(new BorderLayout(5, 0));
+                    row.setOpaque(false);
+                    row.setBorder(Ui.pad(i == 0 ? 7 : 4, 8, 0, 8));
+                    row.add(Ui.label("Decoded from:"), BorderLayout.WEST);
+                    row.add(combo, BorderLayout.CENTER);
+                    row.add(actions, BorderLayout.EAST);
+                    row.setAlignmentX(LEFT_ALIGNMENT);
+                    row.setMaximumSize(new Dimension(Integer.MAX_VALUE, row.getPreferredSize().height));
+                    steps.add(row);
+                }
+                steps.setMaximumSize(new Dimension(Integer.MAX_VALUE, steps.getPreferredSize().height));
+                steps.revalidate();
+                steps.repaint();
+                revalidate();
+            }
+
+            /** Add a step after this one, starting at whatever the text decodes to next. */
+            private void addStep(int after) {
+                String next = detectSelectionCodec(decodedText());
+                updating = true;
+                codecs.add(after + 1, codec(next));
+                updating = false;
+                rebuildSteps();
+                reset();
+            }
+
+            private void removeStep(int index) {
+                if (codecs.size() <= 1) return;
+                updating = true;
+                codecs.remove(index);
+                updating = false;
+                rebuildSteps();
+                reset();
+            }
+
+            /** The selection after every decoding step in turn. */
+            private String decodedText() {
+                String text = selected;
+                for (JComboBox<String> c : codecs) text = decodeSelection(text, String.valueOf(c.getSelectedItem()));
+                return text;
+            }
+
+            /** Re-encode an edited value by undoing every decoding step in reverse order. */
+            private String encodedText(String text) {
+                for (int i = codecs.size() - 1; i >= 0; i--) {
+                    text = encodeSelection(text, String.valueOf(codecs.get(i).getSelectedItem()));
+                }
+                return text;
+            }
+
+            /** Put the decoded value back to what the selection decodes to, discarding edits. */
+            private void reset() {
+                updating = true;
+                baseline = decodedText();
+                decodedField.setText(baseline);
+                updating = false;
+                apply.setEnabled(false);
+                cancel.setEnabled(false);
+                revalidate();
+            }
+
+            private void changed() {
+                if (updating) return;
+                boolean edited = !decodedField.getText().equals(baseline);
+                boolean can = owner != null && owner.editable;
+                apply.setEnabled(edited && can);
+                cancel.setEnabled(edited && can);
+            }
+
+            private void apply() {
+                if (owner == null || !owner.editable) return;
+                owner.replaceSelection(encodedText(decodedField.getText()));
+            }
         }
 
         /** A small rounded grey count badge. */
-        private JComponent countPill(int n) {
+        private JLabel countPill(int n) {
             JLabel l = new JLabel(String.valueOf(n)) {
                 @Override protected void paintComponent(Graphics g) {
                     Graphics2D g2 = (Graphics2D) g.create();

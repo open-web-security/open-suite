@@ -39,5 +39,36 @@ public final class EditorSearchTest {
             Expect.isNull(MessageEditor.hoverDecode("ab"), "too short to mean anything");
             Expect.isNull(MessageEditor.hoverDecode(null), "nothing selected");
         });
+
+        Harness.test("the Inspector's Selection widget names each decoding", () -> {
+            List<String[]> rows = MessageEditor.selectionRows("a%20b%3Dc");
+            Expect.equal(rows.get(0)[0], "Selection", "the selection comes first");
+            Expect.equal(rows.get(0)[1], "a%20b%3Dc", "shown as selected");
+            Expect.equal(rows.get(1)[0], "URL-decoded", "the decoding step is named");
+            Expect.equal(rows.get(1)[1], "a b=c", "and its result shown");
+
+            List<String[]> one = MessageEditor.selectionRows("\n");
+            Expect.equal(one.get(0)[1], "\\n", "non-printing characters are spelled out");
+            Expect.equal(one.get(1)[0], "Code point", "a single character is a code point");
+
+            Expect.isTrue(MessageEditor.selectionRows("").isEmpty(), "no selection, no widget");
+        });
+
+        Harness.test("the Inspector re-encodes what it decoded", () -> {
+            Expect.equal(MessageEditor.detectSelectionCodec("a2VlcC1hbGl2ZQ=="), "Base64", "Base64 detected");
+            Expect.equal(MessageEditor.decodeSelection("a2VlcC1hbGl2ZQ==", "Base64"), "keep-alive", "decoded");
+            Expect.equal(MessageEditor.encodeSelection("keep-alive", "Base64"), "a2VlcC1hbGl2ZQ==", "round trip");
+            Expect.equal(MessageEditor.detectSelectionCodec("a%20b"), "URL", "URL detected");
+            Expect.equal(MessageEditor.decodeSelection("a%20b", "URL"), "a b", "URL decoded");
+            Expect.equal(MessageEditor.encodeSelection("a b", "URL"), "a%20b", "URL re-encoded");
+            Expect.equal(MessageEditor.detectSelectionCodec("plain words"), "None", "plain text");
+        });
+
+        Harness.test("a chain of decoding steps round-trips in reverse", () -> {
+            String base64 = MessageEditor.encodeSelection("keep-alive", "Base64");
+            String url = MessageEditor.encodeSelection(base64, "URL");
+            String decoded = MessageEditor.decodeSelection(MessageEditor.decodeSelection(url, "URL"), "Base64");
+            Expect.equal(decoded, "keep-alive", "URL then Base64 decoded, re-encoded Base64 then URL");
+        });
     }
 }
