@@ -1271,6 +1271,9 @@ public class MessageEditor extends JPanel {
         } else {
             rawArea.setText(text);
         }
+        // Loading a message is not an edit the user made: Ctrl+Z must not undo it.
+        EditorKeys.forgetHistory(prettyPane);
+        EditorKeys.forgetHistory(rawArea);
         prettyPane.setCaretPosition(0);
         rawArea.setCaretPosition(0);
         updating = false;
@@ -1311,6 +1314,7 @@ public class MessageEditor extends JPanel {
             if (!prettyPane.getText().equals(lf(text))) {
                 prettyPane.setText(text);
                 prettyPane.setCaretPosition(0);
+                EditorKeys.forgetHistory(prettyPane);   // a view fill is not an edit
             }
             // Lines the formatting added carry no number; the message's own lines keep theirs.
             if (prettyGutter != null) prettyGutter.setNumbers(PrettyPrint.sourceLines(textOf(message), text));
@@ -1320,6 +1324,7 @@ public class MessageEditor extends JPanel {
             if (!rawArea.getText().equals(text)) {
                 rawArea.setText(text);
                 rawArea.setCaretPosition(0);
+                EditorKeys.forgetHistory(rawArea);      // a view fill is not an edit
             }
         }
         updating = false;
