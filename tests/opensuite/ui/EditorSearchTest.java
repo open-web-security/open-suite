@@ -58,17 +58,48 @@ public final class EditorSearchTest {
             Expect.equal(MessageEditor.detectSelectionCodec("a2VlcC1hbGl2ZQ=="), "Base64", "Base64 detected");
             Expect.equal(MessageEditor.decodeSelection("a2VlcC1hbGl2ZQ==", "Base64"), "keep-alive", "decoded");
             Expect.equal(MessageEditor.encodeSelection("keep-alive", "Base64"), "a2VlcC1hbGl2ZQ==", "round trip");
-            Expect.equal(MessageEditor.detectSelectionCodec("a%20b"), "URL", "URL detected");
-            Expect.equal(MessageEditor.decodeSelection("a%20b", "URL"), "a b", "URL decoded");
-            Expect.equal(MessageEditor.encodeSelection("a b", "URL"), "a%20b", "URL re-encoded");
-            Expect.equal(MessageEditor.detectSelectionCodec("plain words"), "None", "plain text");
+            Expect.equal(MessageEditor.detectSelectionCodec("a%20b"), "URL encoding", "URL detected");
+            Expect.equal(MessageEditor.decodeSelection("a%20b", "URL encoding"), "a b", "URL decoded");
+            Expect.equal(MessageEditor.encodeSelection("a b", "URL encoding"), "a%20b", "URL re-encoded");
+            Expect.equal(MessageEditor.detectSelectionCodec("plain words"), "URL encoding", "plain text starts on URL encoding");
+            Expect.equal(MessageEditor.decodeSelection("xhtml+xml", "URL encoding"), "xhtml xml", "a plus reads as a space");
+            Expect.equal(MessageEditor.selectionBadge(31), "31 (0x1f)", "the count, then in hexadecimal");
+            Expect.equal(MessageEditor.decodeSelection("text/html,application/xhtml+xml", "Base64"),
+                    "text/html,application/xhtml+xml", "text that is not Base64 is left as it is");
+            Expect.equal(MessageEditor.encodeSelection("text/html,application/xhtml+xml1", "Base64"),
+                    "dGV4dC9odG1sLGFwcGxpY2F0aW9uL3hodG1sK3htbDE=", "an edit is put back as Base64");
+            Expect.equal(String.join(",", MessageEditor.selectionChain("dGV4dC9odG1sLGFwcGxpY2F0aW9uL3hodG1sK3htbDE=")),
+                    "Base64,URL encoding", "Base64 of text holding a plus decodes in two steps");
+            Expect.equal(String.join(",", MessageEditor.selectionChain("plain words")), "URL encoding", "plain text has the one step");
+            Expect.equal(String.join(",", MessageEditor.SELECTION_CODECS), "URL encoding,HTML encoding,Base64,Base64 URL", "the choices");
         });
 
         Harness.test("a chain of decoding steps round-trips in reverse", () -> {
             String base64 = MessageEditor.encodeSelection("keep-alive", "Base64");
-            String url = MessageEditor.encodeSelection(base64, "URL");
-            String decoded = MessageEditor.decodeSelection(MessageEditor.decodeSelection(url, "URL"), "Base64");
+            String url = MessageEditor.encodeSelection(base64, "URL encoding");
+            String decoded = MessageEditor.decodeSelection(MessageEditor.decodeSelection(url, "URL encoding"), "Base64");
             Expect.equal(decoded, "keep-alive", "URL then Base64 decoded, re-encoded Base64 then URL");
+        });
+
+        Harness.test("a selection at the end of the text is replaced, not lost", () -> {
+            String[] got = new String[1];
+            try {
+                javax.swing.SwingUtilities.invokeAndWait(() -> {
+                    javax.swing.JTextPane pane = new javax.swing.JTextPane();
+                    pane.setText("Host: a.test\nabc");
+                    pane.select(13, 16);
+                    // A listener that reads the selection while the old text is being removed,
+                    // as the Inspector does, must not stop the new text going in.
+                    pane.getDocument().addDocumentListener(new javax.swing.event.DocumentListener() {
+                        public void insertUpdate(javax.swing.event.DocumentEvent e) { MessageEditor.selectedTextOf(pane); }
+                        public void removeUpdate(javax.swing.event.DocumentEvent e) { MessageEditor.selectedTextOf(pane); }
+                        public void changedUpdate(javax.swing.event.DocumentEvent e) { }
+                    });
+                    pane.replaceSelection("wxyz");
+                    got[0] = pane.getText();
+                });
+            } catch (Exception e) { throw new RuntimeException(e); }
+            Expect.equal(got[0], "Host: a.test\nwxyz", "the replacement is in the text");
         });
     }
 }

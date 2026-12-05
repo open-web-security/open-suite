@@ -91,6 +91,13 @@ public final class Glyphs {
     }
 
     /** A plus sign in a ring, the "new item" badge used on primary buttons. */
+    /** A minus in a ring, the partner of {@link #plusRing}. */
+    public static Icon minusRing(int size, Color c) {
+        return make(size, c, (g, s) -> {
+            g.draw(new Ellipse2D.Double(1, 1, s - 2.5, s - 2.5));
+            g.draw(new Line2D.Double(s * 0.28, s / 2.0, s * 0.72, s / 2.0));
+        });
+    }
     public static Icon plusRing(int size, Color c) {
         return make(size, c, (g, s) -> {
             g.draw(new Ellipse2D.Double(1, 1, s - 2.5, s - 2.5));
