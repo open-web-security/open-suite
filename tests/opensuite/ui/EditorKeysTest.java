@@ -32,5 +32,37 @@ public final class EditorKeysTest {
             Expect.equal(EditorKeys.deleteLine("", 0).text(), "", "empty text stays empty");
             Expect.equal(EditorKeys.deleteLine(null, 5).text(), "", "null is handled");
         });
+
+        Harness.test("one undo takes back the text edit, not the colouring applied after it", () -> {
+            try {
+                javax.swing.SwingUtilities.invokeAndWait(() -> {
+                    javax.swing.JTextPane pane = new javax.swing.JTextPane();
+                    EditorKeys.install(pane);
+                    try { pane.getDocument().insertString(0, "abc", null); }
+                    catch (javax.swing.text.BadLocationException e) { throw new RuntimeException(e); }
+                    // Syntax colouring changes attributes; it must not become an undo step.
+                    javax.swing.text.SimpleAttributeSet red = new javax.swing.text.SimpleAttributeSet();
+                    javax.swing.text.StyleConstants.setForeground(red, java.awt.Color.RED);
+                    pane.getStyledDocument().setCharacterAttributes(0, 3, red, false);
+                    javax.swing.Action undo = pane.getActionMap().get("opensuite-undo");
+                    undo.actionPerformed(new java.awt.event.ActionEvent(pane, 0, "opensuite-undo"));
+                    Expect.equal(pane.getText(), "", "the typed text is gone after one undo");
+                });
+            } catch (Exception e) { throw new RuntimeException(e); }
+        });
+
+        Harness.test("a view filled from code leaves nothing to undo", () -> {
+            try {
+                javax.swing.SwingUtilities.invokeAndWait(() -> {
+                    javax.swing.JTextPane pane = new javax.swing.JTextPane();
+                    EditorKeys.install(pane);
+                    pane.setText("loaded");
+                    EditorKeys.forgetHistory(pane);
+                    pane.getActionMap().get("opensuite-undo")
+                        .actionPerformed(new java.awt.event.ActionEvent(pane, 0, "opensuite-undo"));
+                    Expect.equal(pane.getText(), "loaded", "the loaded text stays");
+                });
+            } catch (Exception e) { throw new RuntimeException(e); }
+        });
     }
 }

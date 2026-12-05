@@ -41,6 +41,11 @@ public final class EditorKeys {
         }
     }
 
+    /** Forget a component's undo history, after its text is replaced from code rather than by the user. */
+    static void forgetHistory(JTextComponent c) {
+        if (c.getClientProperty(UNDO) instanceof UndoManager undo) undo.discardAllEdits();
+    }
+
     /** Install undo/redo (Ctrl+Z / Ctrl+Y) and delete-line (Ctrl+D) on an editable component. */
     public static void install(JTextComponent c) {
         if (!c.isEditable()) return;
@@ -48,6 +53,11 @@ public final class EditorKeys {
         UndoManager undo = new UndoManager();
         undo.setLimit(500);
         c.getDocument().addUndoableEditListener(e -> {
+            // Attribute changes are the syntax colouring, not edits the user
+            // made. Kept, they sit at the top of the history hidden from view,
+            // so Ctrl+Z would seem to do nothing until each was undone.
+            if (e.getEdit() instanceof javax.swing.event.DocumentEvent de
+                    && de.getType() == javax.swing.event.DocumentEvent.EventType.CHANGE) return;
             if (c.getClientProperty(GROUP) instanceof CompoundEdit group) group.addEdit(e.getEdit());
             else undo.addEdit(e.getEdit());
         });
