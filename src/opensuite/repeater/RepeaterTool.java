@@ -180,6 +180,7 @@ public class RepeaterTool implements ToolModule {
                 s.secure = rt.sslBox.isSelected();
                 s.req = rt.reqEditor.message().raw();
                 s.resp = rt.respEditor.message().raw();
+                s.next = counter.get();
                 out.add(s);
             }
         }
@@ -190,20 +191,31 @@ public class RepeaterTool implements ToolModule {
         if (!(state instanceof java.util.List<?> list) || list.isEmpty()) return;
         restoring = true;
         try { tabs.removeAll(); } finally { restoring = false; }
+        int next = 0;
         for (Object o : list) {
             if (!(o instanceof TabState s)) continue;
             HttpService svc = new HttpService(s.host == null ? "127.0.0.1" : s.host, s.port, s.secure);
             newTab(svc, new HttpMessage(s.req == null ? new byte[0] : s.req), s.title);
+            // Continue numbering where the project left off. A project saved
+            // before the counter was kept falls back to its numbered titles.
+            next = Math.max(next, s.next);
+            if (s.title != null) {
+                try { next = Math.max(next, Integer.parseInt(s.title.trim())); }
+                catch (NumberFormatException renamed) { }
+            }
             if (tabs.getComponentAt(tabs.getTabCount() - 1) instanceof RepeaterTab rt
                     && s.resp != null && s.resp.length > 0) {
                 rt.respEditor.setMessage(svc, new HttpMessage(s.resp), rt.reqEditor.message());
             }
         }
+        counter.accumulateAndGet(next, Math::max);
     }
 
     private static final class TabState implements java.io.Serializable {
         private static final long serialVersionUID = 1L;
         String title; String host; int port; boolean secure; byte[] req; byte[] resp;
+        /** The tab counter as it stood, so numbering continues when the project is opened again. */
+        int next;
     }
 
     @Override public boolean alwaysTabbed() { return false; }
