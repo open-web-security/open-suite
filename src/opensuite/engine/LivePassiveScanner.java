@@ -48,6 +48,9 @@ public final class LivePassiveScanner {
     /** Turn live passive scanning on or off. Starts the engine lazily on first enable. */
     public synchronized void setEnabled(boolean on) {
         enabled = on;
+        // The custom scan checks read the proxy's traffic themselves, so they do not wait for the engine
+        // and are not turned off when it cannot start.
+        ctx.scanChecks().live(on);
         if (on && zapProxy == null) startEngine();
         // Disabling stops the poller: without this it kept polling all engine
         // alerts every 3 s for the rest of the session, whether live scanning
@@ -65,7 +68,7 @@ public final class LivePassiveScanner {
         Thread t = new Thread(() -> {
             ZapEngine ze = ZapEngine.shared();
             if (ze == null || !ze.available()) {
-                ctx.alert("scanner", "Live passive scanning requires the scan engine (run ./fetch-zap.sh)");
+                ctx.alert("scanner", "Live passive scanning requires the scan engine (run ./fetch-zap.sh); custom scan checks still run");
                 enabled = false;
                 return;
             }
@@ -81,7 +84,7 @@ public final class LivePassiveScanner {
                 ctx.alert("scanner", "Live passive scanning is active (traffic routed through the engine)");
                 startPoller();
             } catch (Exception e) {
-                ctx.alert("scanner", "Could not start live passive scanning: " + e.getMessage());
+                ctx.alert("scanner", "Could not start live passive scanning: " + e.getMessage() + "; custom scan checks still run");
                 enabled = false;
             }
         }, "live-passive-start");

@@ -1422,7 +1422,7 @@ public final class ZapScanner {
                 for (JsonValue m : batch) {
                     String tool = toolFor(ZapApi.str(m, "type"), phase);
                     if (tool == null) continue;
-                    if (importMessage(m, tool, "crawl".equals(tool)) && tool.equals(phase)) added++;
+                    if (importMessage(m, tool, "crawl".equals(tool), task) && tool.equals(phase)) added++;
                 }
                 imported.addAndGet(batch.size());
             }
@@ -1451,7 +1451,7 @@ public final class ZapScanner {
             for (JsonValue m : h.messages()) {
                 String tool = toolFor(ZapApi.str(m, "type"), phase);
                 if (tool == null) continue;
-                if (importMessage(m, tool, "crawl".equals(tool)) && tool.equals(phase)) added++;
+                if (importMessage(m, tool, "crawl".equals(tool), task) && tool.equals(phase)) added++;
             }
             if (h.skipped() > 0) {
                 unreadable += h.skipped();
@@ -1479,7 +1479,16 @@ public final class ZapScanner {
         };
     }
 
-    private boolean importMessage(JsonValue m, String tool, boolean toSiteMap) {
+    /**
+     * The source a scan's message is checked as by the custom scan checks, or null when it
+     * is not checked: the engine's attack requests are not, they are not the application's own traffic.
+     */
+    static String checkSource(String tool, ScanTask task) {
+        if (opensuite.core.ProjectOptions.AUDIT_TOOL.equals(tool)) return null;
+        return task == null ? "Scan" : "Scan " + task.number;
+    }
+
+    boolean importMessage(JsonValue m, String tool, boolean toSiteMap, ScanTask task) {
         String reqH = ZapApi.str(m, "requestHeader");
         if (reqH == null || reqH.isEmpty()) return false;
         String target = requestTargetUrl(reqH);
@@ -1501,6 +1510,8 @@ public final class ZapScanner {
         if (res != null) e.setResponse(res);
         ctx.store().add(e);
         if (toSiteMap) ctx.siteMapChanged(e);
+        String checkedAs = checkSource(tool, task);
+        if (checkedAs != null) ctx.scanChecks().submit(e, checkedAs);
         return true;
     }
 
