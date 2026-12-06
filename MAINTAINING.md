@@ -73,7 +73,7 @@ Test a local build by hand (`./package-appimage.sh` makes
 
 ```
 ./publish.sh <notes.md>               # drafts the release and starts the three builds
-./publish.sh --publish <timestamp>    # makes the draft public once all three files are attached
+./publish.sh --publish <timestamp>    # adds the checksums and makes the draft public once all three files are attached
 ```
 
 - The first command names the release by the time (`20261019-085441`), makes it
@@ -85,7 +85,14 @@ Test a local build by hand (`./package-appimage.sh` makes
   through the browser crawl, and no engine or browser left running once the app
   is killed) and attaches the file to the draft. A build that fails its test
   attaches nothing; look at the failure and run that workflow again.
-- Each build prints its file's sha256 in its summary: put the three in the notes.
+- The draft is made for the commit that was pushed, and each build is told to
+  build that commit and refuses to attach a file built from any other. A build
+  run again by hand needs the same commit: `-f commit=<sha>`.
+- Leave a `## Checksums (SHA-256)` heading in the notes. The second command
+  reads each file's sha256 from GitHub's own record of it, fills that section
+  in, and attaches a `SHA256SUMS` file. It stops without publishing if a file
+  or its digest is missing. Each build still prints its file's sha256 in its
+  summary, to compare by eye.
 - The second command refuses while a file is missing, makes the release public
   and latest, and verifies that the permanent links
   `https://github.com/open-web-security/open-suite/releases/latest/download/<file>`
