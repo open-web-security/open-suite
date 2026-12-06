@@ -32,7 +32,7 @@ If you cannot use that channel, open a regular issue containing no details and s
 ## Trust boundaries and safe usage
 
 - **The proxy CA is a credential.** Open Suite's CA lives in `~/.opensuite/ca/` and is generated locally on first use; it is never transmitted anywhere. Anyone who can read that file can intercept the machine's proxied TLS traffic, so treat a copy of it as a credential and do not share it.
-- **Per-host CA.** The Proxy tool offers certificate authority handling per host. Only add hosts you intend to intercept.
+- **Local CA certificates.** From the single local CA generated in `~/.opensuite/ca/`, the proxy signs a leaf certificate automatically for each host as it is visited rather than maintaining a manual allowlist of hosts. Only send traffic you are authorised to intercept through the proxy.
 - **The proxy sees everything.** Traffic through Open Suite is recorded in full, including request and response bodies, and is kept in the project you save. Be mindful of secrets and personal data in that traffic and in the project file you share.
 - **An embedded scan engine.** The OWASP ZAP engine runs headless as its own process, driven over a local API, and a small Open Suite add-on extends it where its API falls short. All detection comes from ZAP.
 - **An embedded browser profile.** The testing browser uses an isolated profile under `~/.opensuite/browser`, already routed through the proxy and trusting the CA. That profile contains the session state used for browsing and scans; protect it as you would any logged-in browser profile.
@@ -41,4 +41,4 @@ If you cannot use that channel, open a regular issue containing no details and s
 
 ## Verify your download
 
-Download only from the project's official GitHub releases, and check the asset digest before running it. The macOS disk image is ad hoc signed and not notarised, and the Windows ZIP is not signed, so checksums and other published evidence matter. See [Verify a download]({{ site.baseurl }}/docs/verify/) for the commands and for what checksums, signatures, attestations and reproducible builds each prove.
+Download only from the project's official GitHub releases, and check the checksum against both the release notes and GitHub's asset digest before running it. The macOS disk image is ad hoc signed and not notarised, and the Windows ZIP is not signed. See [Verify a download]({{ site.baseurl }}/docs/verify/) for the commands and for what checksums do and do not prove.

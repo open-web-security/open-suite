@@ -16,7 +16,7 @@ It is built for penetration testers, bug bounty hunters, AppSec engineers and st
 
 Open Suite ships one self-contained download per supported platform:
 
-- **Linux x86-64**: an AppImage (`opensuite-x86_64.appimage`) needing glibc 2.17 or newer.
+- **Linux x86-64**: an AppImage (`opensuite-x86_64.appimage`) needing glibc 2.25 or newer.
 - **macOS 12 or later on Apple Silicon**: a disk image (`opensuite-macos-arm64.dmg`).
 - **Windows 10 or 11, 64-bit**: a portable ZIP (`opensuite-windows-x64.zip`).
 

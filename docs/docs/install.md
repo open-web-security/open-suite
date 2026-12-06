@@ -16,7 +16,7 @@ Get the files from the [download page]({{ site.baseurl }}/download/) or from the
 
 | Platform | Package | Asset | Requirements |
 |----------|---------|-------|--------------|
-| Linux x86-64 | AppImage | `opensuite-x86_64.appimage` | glibc 2.17 or newer |
+| Linux x86-64 | AppImage | `opensuite-x86_64.appimage` | glibc 2.25 or newer |
 | macOS 12 or later, Apple Silicon | Disk image | `opensuite-macos-arm64.dmg` | Apple Silicon (arm64) |
 | Windows 10 or 11, 64-bit | Portable ZIP | `opensuite-windows-x64.zip` | 64-bit Windows |
 

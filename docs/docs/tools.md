@@ -16,7 +16,7 @@ Open Suite is a shell that hosts independent tools around one shared context. Tr
 |------|--------------|
 | **Dashboard** | Live tasks, issues and an event log. Starts a scan from a guided wizard, with a configuration from Lightweight to Deep or a Custom one. |
 | **Target** | Site map tree with a padlock per host, a full filter and the suite-wide scope (URL prefixes or regex rules) that governs every tool and binds the scan engine. |
-| **Proxy** | Intercept, filtered HTTP history, WebSocket capture, HTTP and WebSocket match and replace, and a per-host certificate authority. |
+| **Proxy** | Intercept, filtered HTTP history, WebSocket capture, HTTP and WebSocket match and replace, and a local certificate authority that signs a certificate per host as visited. |
 | **Scanner** | Crawl and audit a target, or audit a single request from any history. Scan checks are configured under **Settings > Tools > Scanner** rather than on the top tab strip. Scans stay logged in with your browser's session or a login of their own, watched with session checks you verify against the application. A live view shows the crawl and the rules run on each address; active and passive engine rules can be enabled, disabled or given a threshold. |
 | **Logger** | A complete record of every request Open Suite and the engine make, newest first and tagged by the tool that sent it. |
 | **Intruder** | Four attack types with payload sets and processing. |

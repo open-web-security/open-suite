@@ -35,7 +35,7 @@ lead: Open Suite is a shell that hosts independent tools around one shared conte
   <figcaption>The application, the embedded browser and the scan engine run as separate processes started by the bundled Java runtime.</figcaption>
 </figure>
 
-<p>The scan engine runs headless in its own JVM from <code>~/.opensuite/engine</code>, extracted once from the release jar. A small add-on of Open Suite's own, built by <code>tools/build-gate.sh</code>, runs inside the engine for what its API does not offer, such as holding a paused scan's requests. The testing browser is a pinned Chromium build in an isolated profile, already routed through the proxy and already trusting Open Suite's per-host certificate authority. The UI drives the engine over ZAP's internal HTTP API (<code>opensuite.engine.ZapApi</code>), while Open Suite also exposes its own loopback REST API (<code>opensuite.core.RestApi</code> on <code>127.0.0.1:1337/v0.1</code> when enabled in settings) that the end-to-end smoke tests use against local fixtures.</p>
+<p>The scan engine runs headless in its own JVM from <code>~/.opensuite/engine</code>, extracted once from the release jar. A small add-on of Open Suite's own, built by <code>tools/build-gate.sh</code>, runs inside the engine for what its API does not offer, such as holding a paused scan's requests. The testing browser is a pinned Chromium build in an isolated profile, already routed through the proxy and already trusting Open Suite's single local certificate authority (which signs a certificate per host as it is visited). The UI drives the engine over ZAP's internal HTTP API (<code>opensuite.engine.ZapApi</code>), while Open Suite also exposes its own loopback REST API (<code>opensuite.core.RestApi</code> on <code>127.0.0.1:1337/v0.1</code> when enabled in settings) that the end-to-end smoke tests use against local fixtures.</p>
 
 <h2>Project storage and extensions</h2>
 
@@ -58,8 +58,8 @@ lead: Open Suite is a shell that hosts independent tools around one shared conte
 <h2>Release integrity</h2>
 
 <figure class="figure">
-  <img src="{{ site.baseurl }}/assets/diagrams/release-integrity.svg" alt="Diagram of built artifacts producing a SHA256SUMS manifest, a CycloneDX SBOM and a provenance attestation, which users verify against a draft release, with an independent rebuild comparison shown as a separate step" loading="lazy">
-  <figcaption>Checksums show integrity, an SBOM shows the inventory, an attestation shows provenance, and a reproducible build is an independent comparison.</figcaption>
+  <img src="{{ site.baseurl }}/assets/diagrams/release-integrity.svg" alt="Diagram of built artifacts passing smoke tests, a published release showing a Checksums (SHA-256) section in its release notes alongside each GitHub asset digest, and users checking a local SHA-256 hash against both" loading="lazy">
+  <figcaption>Each release publishes a Checksums (SHA-256) list in its notes beside the digest GitHub displays on each asset.</figcaption>
 </figure>
 
-<p>See <a href="{{ site.baseurl }}/docs/verify/">verify a download</a> for what each of these means and how to use them. Today every GitHub release asset carries a SHA-256 digest on the release page; when a release also attaches a <code>SHA256SUMS</code> manifest, SBOM or provenance attestation, those checks layer on top. Only artifacts that have passed their smoke tests are attached to a draft release, and the maintainer decides when to publish.</p>
+<p>See <a href="{{ site.baseurl }}/docs/verify/">verify a download</a> for the exact commands and what checksums prove. Only artifacts that have passed their end-to-end smoke tests are attached to a draft release, and the maintainer decides when to publish.</p>

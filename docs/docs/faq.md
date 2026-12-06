@@ -18,7 +18,7 @@ Open Suite uses the OWASP ZAP engine for crawling and scanning and puts a famili
 
 ## Which tools and platforms does it support?
 
-The toolset includes Dashboard, Target, Proxy, Logger, Intruder, Repeater, Collaborator, Sequencer, Decoder, Comparer, Organizer, Extensions and Discover (with Scanner checks under Settings). It runs on Linux x86-64 (glibc 2.17 or newer), macOS 12 or later on Apple Silicon, and 64-bit Windows 10 or 11. There are no Linux ARM64, Intel Mac or 32-bit builds. See [Tools]({{ site.baseurl }}/docs/tools/) and [Install]({{ site.baseurl }}/docs/install/).
+The toolset includes Dashboard, Target, Proxy, Logger, Intruder, Repeater, Collaborator, Sequencer, Decoder, Comparer, Organizer, Extensions and Discover (with Scanner checks under Settings). It runs on Linux x86-64 (glibc 2.25 or newer), macOS 12 or later on Apple Silicon, and 64-bit Windows 10 or 11. There are no Linux ARM64, Intel Mac or 32-bit builds. See [Tools]({{ site.baseurl }}/docs/tools/) and [Install]({{ site.baseurl }}/docs/install/).
 
 ## What is bundled with a download?
 

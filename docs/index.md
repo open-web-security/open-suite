@@ -92,7 +92,7 @@ description: Free and open-source web security testing - an intercepting proxy a
     <div class="download-grid">
       <div class="tile">
         <h3>{% include os-linux.html %} Linux</h3>
-        <p class="meta">64-bit x86, glibc 2.17 or newer. One AppImage.</p>
+        <p class="meta">64-bit x86, glibc 2.25 or newer. One AppImage.</p>
         <a class="btn btn-primary" href="{{ site.baseurl }}/download/#linux">Linux download</a>
       </div>
       <div class="tile">

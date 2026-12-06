@@ -16,7 +16,7 @@ description: Download Open Suite for Linux, macOS or Windows, with system requir
     <div class="download-grid">
       <div class="tile" id="linux">
         <h2>{% include os-linux.html %} Linux x86-64</h2>
-        <p class="meta">AppImage. glibc 2.17 or newer, 64-bit x86.</p>
+        <p class="meta">AppImage. glibc 2.25 or newer, 64-bit x86.</p>
         <ul>
           <li>Portable single file, no installation</li>
           <li>Runs across mainstream distributions</li>
@@ -60,7 +60,7 @@ description: Download Open Suite for Linux, macOS or Windows, with system requir
         <table>
           <thead><tr><th>System</th><th>Package</th><th>Minimum</th></tr></thead>
           <tbody>
-            <tr><td>Linux x86-64</td><td><code>opensuite-x86_64.appimage</code></td><td>glibc 2.17 or newer; desktop with FUSE or AppImage extraction; about 2 GB of free disk space for runtime components</td></tr>
+            <tr><td>Linux x86-64</td><td><code>opensuite-x86_64.appimage</code></td><td>glibc 2.25 or newer; desktop with FUSE or AppImage extraction</td></tr>
             <tr><td>macOS Apple Silicon</td><td><code>opensuite-macos-arm64.dmg</code></td><td>macOS 12 or later on Apple Silicon</td></tr>
             <tr><td>Windows x64</td><td><code>opensuite-windows-x64.zip</code></td><td>64-bit Windows 10 or 11</td></tr>
           </tbody>
@@ -84,7 +84,7 @@ description: Download Open Suite for Linux, macOS or Windows, with system requir
       <p>Unpack the zip anywhere and run <code>OpenSuite.exe</code> in the <code>OpenSuite</code> folder. The program is not signed, so SmartScreen may ask once: choose <strong>More info</strong>, then <strong>Run anyway</strong>.</p>
 
       <h2>Verify your download</h2>
-      <p>Downloads come from the <a href="https://github.com/open-web-security/open-suite/releases">official GitHub releases</a>, where every asset lists a SHA-256 digest. When a release also includes a <code>SHA256SUMS</code> manifest, a CycloneDX SBOM or a build provenance attestation, verification steps for every platform are in <a href="{{ site.baseurl }}/docs/verify/">verify a download</a>.</p>
+      <p>Downloads come from the <a href="https://github.com/open-web-security/open-suite/releases">official GitHub releases</a>, where each release lists a <em>Checksums (SHA-256)</em> section in its notes alongside the SHA-256 digest GitHub displays for each asset. Verification steps for every platform are in <a href="{{ site.baseurl }}/docs/verify/">verify a download</a>.</p>
 
       <h2>Release notes and older releases</h2>
       <p>The <a href="https://github.com/open-web-security/open-suite/releases">releases page</a> lists every version with its notes and all assets, including older builds. The <code>latest/download</code> links above always resolve to the newest release; check the tag on the releases page when you need a specific build. Updating and removing each format is covered in <a href="{{ site.baseurl }}/docs/update-uninstall/">update and uninstall</a>.</p>

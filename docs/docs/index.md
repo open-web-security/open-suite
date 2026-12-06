@@ -26,7 +26,7 @@ New to Open Suite? Follow this path:
 - [Install]({{ site.baseurl }}/docs/install/) - supported packages, installation on Linux, macOS and Windows, and common startup problems.
 - [Tools]({{ site.baseurl }}/docs/tools/) - every tool and its purpose, projects, settings, scan configurations, extensions and data storage.
 - [Update and uninstall]({{ site.baseurl }}/docs/update-uninstall/) - identify your version, replace a release, remove the app and keep your work.
-- [Verify a download]({{ site.baseurl }}/docs/verify/) - checksums, SBOMs, attestations and what each one actually proves.
+- [Verify a download]({{ site.baseurl }}/docs/verify/) - release notes checksums, GitHub asset digests and what they prove.
 - [Security]({{ site.baseurl }}/docs/security/) - how to report a problem privately and how to use the suite safely.
 - [Architecture]({{ site.baseurl }}/docs/architecture/) - diagrams of the components, shared context, engine and browser processes, project storage and release flow.
 - [FAQ]({{ site.baseurl }}/docs/faq/) - short answers to the questions people ask most.

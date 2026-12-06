@@ -64,7 +64,7 @@
   <path d="M 1060 240 L 1080 240 L 1080 495 L 240 495 L 240 482" fill="none" stroke="#6b7c93" stroke-width="1.6" marker-end="url(#arrow)"/>
   <text x="600" y="514" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="12" fill="#52657c">Chromium traffic goes through the proxy</text>
   <path d="M 910 480 L 910 545 L 190 545 L 190 482" fill="none" stroke="#6b7c93" stroke-width="1.6" stroke-dasharray="5 4" marker-end="url(#arrow)"/>
-  <text x="550" y="563" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="12" fill="#52657c">the CA issues per-host certificates for TLS interception</text>
+  <text x="550" y="563" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="12" fill="#52657c">the single CA issues a certificate per host for TLS interception</text>
 
   <text x="40" y="612" font-family="Arial, Helvetica, sans-serif" font-size="13" fill="#52657c">The engine is extracted once to ~/.opensuite/engine; a watchdog kills the engine tree when Open Suite exits.</text>
   <text x="40" y="636" font-family="Arial, Helvetica, sans-serif" font-size="13" fill="#52657c">The browser needs no certificate install: it trusts only leaves under this CA through the SPKI list.</text>
