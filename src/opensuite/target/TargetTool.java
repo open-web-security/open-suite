@@ -1099,7 +1099,7 @@ public class TargetTool implements ToolModule {
         menu.add(view);
         addItem(menu, "Show new site map window", this::newWindow);
         menu.addSeparator();
-        addItem(menu, "Site map documentation", () -> opensuite.ui.AboutDialog.open(opensuite.ui.Unbuilt.PROJECT_URL + "#readme"));
+        addItem(menu, "Site map documentation", () -> opensuite.ui.AboutDialog.open(opensuite.ui.Unbuilt.DOCS_URL));
         return menu;
     }
 

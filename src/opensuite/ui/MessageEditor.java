@@ -2696,8 +2696,8 @@ public class MessageEditor extends JPanel {
         }
 
         menu.addSeparator();
-        addItem(menu, "Message editor documentation", null, e -> AboutDialog.open(Unbuilt.PROJECT_URL + "#readme"));
-        if (toolDocs != null) addItem(menu, toolDocs + " documentation", null, e -> AboutDialog.open(Unbuilt.PROJECT_URL + "#readme"));
+        addItem(menu, "Message editor documentation", null, e -> AboutDialog.open(Unbuilt.DOCS_URL));
+        if (toolDocs != null) addItem(menu, toolDocs + " documentation", null, e -> AboutDialog.open(Unbuilt.DOCS_URL));
 
         if (!providers.isEmpty()) {
             menu.addSeparator();

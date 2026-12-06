@@ -28,6 +28,8 @@ public final class Unbuilt {
 
     /** The canonical project that contributions (pull requests) go to. */
     public static final String PROJECT_URL = "https://github.com/open-web-security/open-suite";
+    /** The documentation site, where every "documentation" link in the application leads. */
+    public static final String DOCS_URL = "https://open-web-security.github.io/open-suite/docs/";
 
     private static final List<Unbuilt> ALL = new ArrayList<>();
 

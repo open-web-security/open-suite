@@ -106,7 +106,7 @@ public class DiscoverTool implements ToolModule {
         JPanel cards = new JPanel(new GridLayout(1, 5, 16, 0));
         cards.setOpaque(false);
         cards.setBorder(Ui.pad(16, 24, 16, 24));
-        cards.add(resource("Documentation", "README and guides", Glyphs.book(28, Theme.ICON), Unbuilt.PROJECT_URL + "#readme"));
+        cards.add(resource("Documentation", "README and guides", Glyphs.book(28, Theme.ICON), Unbuilt.DOCS_URL));
         cards.add(resource("Roadmap", "planned features", Glyphs.arrow(28, Theme.ICON, 0), Unbuilt.PROJECT_URL + "/blob/main/ROADMAP.md"));
         cards.add(resource("Issues", "report a bug or request a feature", Glyphs.help(28, Theme.ICON), Unbuilt.PROJECT_URL + "/issues"));
         cards.add(resource("Releases", "download the latest build", Glyphs.export(28, Theme.ICON), Unbuilt.PROJECT_URL + "/releases"));

@@ -59,7 +59,7 @@ final class StartPage {
          .append("</div></div></div>");
         b.append("<div class=\"cols\">");
         column(b, "Documentation", "Learn what each tool does and how to use it, with the guide that is kept up to date with every release.",
-                "Read the documentation", HOME + "#readme");
+                "Read the documentation", opensuite.ui.Unbuilt.DOCS_URL);
         column(b, "Latest release", "See what is new in Open Suite and download the newest version for your machine.",
                 "Get the latest release", HOME + "/releases/latest");
         column(b, "Report a problem", "Found a fault, or missing something you need? Tell us about it and follow its progress.",

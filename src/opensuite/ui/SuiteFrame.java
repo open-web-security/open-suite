@@ -501,7 +501,7 @@ public class SuiteFrame extends JFrame implements ToolHost {
 
         JMenu help = new JMenu("Help");
         help.setFont(Ui.PLAIN);
-        addItem(help, "Open Suite documentation", e -> AboutDialog.open(Unbuilt.PROJECT_URL + "#readme"));
+        addItem(help, "Open Suite documentation", e -> AboutDialog.open(Unbuilt.DOCS_URL));
         addItem(help, "Getting started", e -> showProxyHelp());
         addItem(help, "Using Open Suite", e -> selectTool("discover"));
         help.addSeparator();
