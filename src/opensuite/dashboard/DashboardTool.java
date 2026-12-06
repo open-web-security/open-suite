@@ -658,6 +658,15 @@ public class DashboardTool implements ToolModule {
         summaryTable.setRowSorter(new opensuite.ui.NumberSorter<>(summaryTable.getModel()));
         Ui.distributeWidths(summaryTable, 260, 230, 170);
         summaryIssueIconColumn(summaryTable, 0);   // glyph icon before the issue type
+        // Clicking an issue here opens it: the Issues tab comes forward with that issue selected.
+        summaryTable.addMouseListener(new java.awt.event.MouseAdapter() {
+            @Override public void mouseClicked(java.awt.event.MouseEvent e) {
+                if (!SwingUtilities.isLeftMouseButton(e)) return;
+                int row = summaryTable.rowAtPoint(e.getPoint());
+                if (row < 0) return;
+                showIssue(summaryModel.issueAt(summaryTable.convertRowIndexToModel(row)));
+            }
+        });
 
         JTable added = new JTable(addedModel);
         Ui.styleTable(added);
@@ -868,6 +877,22 @@ public class DashboardTool implements ToolModule {
             case LIVE_ACTIVE  -> "Crawl";
             case AUDIT        -> "Audit";
         };
+    }
+
+    /** Bring the Issues tab forward with this issue selected and in view. */
+    private void showIssue(Issue issue) {
+        if (issue == null) return;
+        selectIssuesTab();
+        if (issuesTable == null) return;
+        for (int m = 0; m < issuesModel.getRowCount(); m++) {
+            if (issuesModel.issueAt(m) != issue) continue;
+            int v = issuesTable.convertRowIndexToView(m);
+            if (v < 0) return;
+            issuesTable.setRowSelectionInterval(v, v);
+            issuesTable.scrollRectToVisible(issuesTable.getCellRect(v, 0, true));
+            issuesTable.requestFocusInWindow();
+            return;
+        }
     }
 
     private void selectIssuesTab() {
