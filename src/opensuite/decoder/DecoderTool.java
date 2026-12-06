@@ -406,7 +406,7 @@ public class DecoderTool implements ToolModule {
 
         void showError(String message) {
             error.setText(message);
-            error.setToolTipText(message);
+            error.setToolTipText(opensuite.ui.Untrusted.text(message));
         }
 
         void clearError() {

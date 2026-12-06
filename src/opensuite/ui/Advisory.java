@@ -160,9 +160,10 @@ public final class Advisory {
      * past the edge of the panel; here it may be any width, and the run breaks.
      */
     private static final class WrappingKit extends javax.swing.text.html.HTMLEditorKit {
-        private final javax.swing.text.ViewFactory factory = new HTMLFactory() {
+        private final javax.swing.text.ViewFactory factory = new javax.swing.text.ViewFactory() {
+            // An advisory quotes what a site sent, so it loads nothing either.
             @Override public javax.swing.text.View create(javax.swing.text.Element e) {
-                javax.swing.text.View v = super.create(e);
+                javax.swing.text.View v = Untrusted.views().create(e);
                 if (!(v instanceof javax.swing.text.html.ParagraphView)) return v;
                 return new javax.swing.text.html.ParagraphView(e) {
                     @Override protected javax.swing.SizeRequirements calculateMinorAxisRequirements(int axis, javax.swing.SizeRequirements r) {
@@ -173,7 +174,8 @@ public final class Advisory {
                 };
             }
         };
-        WrappingKit() { setStyleSheet(Theme.htmlKit().getStyleSheet()); }
+        WrappingKit() { setStyleSheet(Theme.htmlKit().getStyleSheet()); setAutoFormSubmission(false); }
+        @Override public javax.swing.text.Document createDefaultDocument() { return Untrusted.document(this); }
         @Override public javax.swing.text.ViewFactory getViewFactory() { return factory; }
     }
 

@@ -88,7 +88,7 @@ final class SessionCheckDialog {
         // What the result line says, and how: plainly, or as a test that passed or failed.
         java.util.function.BiConsumer<String, Color> say = (words, colour) -> {
             result.setText(words);
-            result.setToolTipText(words);
+            result.setToolTipText(opensuite.ui.Untrusted.text(words));
             result.setForeground(colour);
         };
         add.setEnabled(false);

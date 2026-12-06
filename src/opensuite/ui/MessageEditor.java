@@ -226,7 +226,7 @@ public class MessageEditor extends JPanel {
 
         renderPane.setEditable(false);
         renderPane.setBackground(Theme.CONTENT);
-        renderPane.setEditorKit(Theme.htmlKit());   // page colours from the theme, not black on white
+        renderPane.setEditorKit(Untrusted.kit());   // page colours from the theme; a rendered page loads nothing
 
         views.setFont(Ui.PLAIN);
         // Never wrap onto a second row: the toolbar marks share the tab line, so
@@ -1399,9 +1399,10 @@ public class MessageEditor extends JPanel {
                 renderPane.setCaretPosition(0);
                 return;
             }
+            // Scripts are taken out so their text is not shown. Nothing the page names is
+            // fetched, whatever its address or quoting: the kit loads nothing (see Untrusted).
             body = body.replaceAll("(?is)<script.*?</script>", "")
-                       .replaceAll("(?i)<link[^>]*>", "")
-                       .replaceAll("(?i)src\\s*=\\s*\"https?://[^\"]*\"", "");
+                       .replaceAll("(?i)<link[^>]*>", "");
             // Reset the document before each render. Reusing the previous
             // HTMLDocument makes JEditorPane keep showing the earlier page (or
             // nothing at all) on the next setText, which is why most responses

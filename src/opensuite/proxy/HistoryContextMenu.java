@@ -168,7 +168,7 @@ public class HistoryContextMenu {
         JMenu highlight = sub("Highlight");
         for (String[] c : new String[][]{{"", "none"}, {"#ff6b6b", "red"}, {"#ffa94d", "orange"}, {"#ffe066", "yellow"}, {"#8ce99a", "green"},
                 {"#66d9e8", "cyan"}, {"#74c0fc", "blue"}, {"#faa2c1", "pink"}, {"#e599f7", "magenta"}, {"#ced4da", "grey"}}) {
-            JMenuItem mi = new JMenuItem(first.service().host());
+            JMenuItem mi = new JMenuItem(opensuite.ui.Untrusted.text(first.service().host()));
             mi.setFont(Ui.PLAIN);
             if (!c[0].isEmpty()) { mi.setOpaque(true); mi.setBackground(Color.decode(c[0])); }
             else mi.setBorder(BorderFactory.createDashedBorder(Theme.BORDER));

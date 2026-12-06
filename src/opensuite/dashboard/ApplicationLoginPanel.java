@@ -475,7 +475,7 @@ public final class ApplicationLoginPanel extends JPanel {
                 loginSession = got;
                 loginRequests = requests;
                 loginResult.setText(shown);
-                loginResult.setToolTipText(shown);
+                loginResult.setToolTipText(opensuite.ui.Untrusted.text(shown));
                 button.setEnabled(true);
                 showCheck();
             });
@@ -854,7 +854,7 @@ public final class ApplicationLoginPanel extends JPanel {
                     : "Not monitored: " + String.join("; ", bare) + ". Add a check on a request that requires it, or its expiry will not be detected.";
         }
         checkNote.setText(text);
-        checkNote.setToolTipText(text);
+        checkNote.setToolTipText(opensuite.ui.Untrusted.text(text));
     }
 
     /** The headers a check is sent with now: the browser's ticked ones, or the ones a Test login received. */

@@ -106,6 +106,7 @@ public final class RunTests {
         new opensuite.core.TaskScheduleTest().run();
         new opensuite.ui.FontSizingTest().run();
         new opensuite.ui.EditorSearchTest().run();
+        new opensuite.ui.UntrustedTest().run();
         new opensuite.target.IssueDefinitionsTest().run();
         new opensuite.target.SiteMapDiffTest().run();
         new opensuite.intruder.AttackConfigTextTest().run();

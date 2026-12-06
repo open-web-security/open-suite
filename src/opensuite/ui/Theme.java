@@ -555,6 +555,7 @@ public final class Theme {
         d.put("CheckBoxMenuItem.border", BorderFactory.createEmptyBorder(3, 24, 3, 0));
         d.put("RadioButtonMenuItem.border", BorderFactory.createEmptyBorder(3, 24, 3, 0));
         d.put("PopupMenuSeparatorUI", MenuRule.class.getName());
+        Untrusted.install(d);   // text from elsewhere is shown as written, never drawn as a page
         d.put("CheckBoxMenuItem.checkIcon", new MenuTick());
         d.put("RadioButtonMenuItem.checkIcon", new MenuTick());
         d.put("CheckBoxMenuItem.background", bg);

@@ -48,6 +48,7 @@ public final class CommandPalette {
         list.setFont(Ui.PLAIN);
         list.setFixedCellHeight(30);
         list.setCellRenderer(new DefaultListCellRenderer() {
+            { Untrusted.markup(this); }   // the rows are the application's own commands, set in two colours
             @Override public Component getListCellRendererComponent(JList<?> l, Object v, int i, boolean sel, boolean f) {
                 super.getListCellRendererComponent(l, "", i, sel, f);
                 Entry en = (Entry) v;

@@ -2495,7 +2495,7 @@ public class DashboardTool implements ToolModule {
             } else {
                 // Active task, or a finished one: show the status word next to a
                 // small state icon. A finished task reads in green.
-                JLabel st = Ui.label(statusText(finished, crawl));
+                JLabel st = opensuite.ui.Untrusted.markup(Ui.label(statusText(finished, crawl)));   // the words are escaped below
                 // A scan at work carries the scan mark; any other state its own.
                 boolean working = !finished && task.state() == ScanTask.State.RUNNING && task != liveCrawl;
                 st.setIcon(working ? NewScanWizard.scanMarkIcon(null, 1.2f) : statusIcon(task.state()));
@@ -2509,14 +2509,14 @@ public class DashboardTool implements ToolModule {
                     st.setText("<html>" + escapeHtml(lead) + (lead.isEmpty() ? "" : lead.endsWith(":") ? " " : ", ")
                             + "<font color='#C0392B'>" + escapeHtml(among[1]) + "</font></html>");
                 }
-                st.setToolTipText(task.note().isEmpty() ? null : task.note());
+                st.setToolTipText(task.note().isEmpty() ? null : opensuite.ui.Untrusted.text(task.note()));
                 // A part of the scan that did not run is said in red, whatever else the card says.
                 if (!task.caution().isEmpty()) {
                     String lead = st.getText().startsWith("<html>") ? st.getText().replace("<html>", "").replace("</html>", "")
                             : escapeHtml(st.getText());
                     st.setText("<html>" + lead + (lead.isEmpty() ? "" : ", ") + "<font color='#C0392B'>" + escapeHtml(task.caution()) + "</font></html>");
                     st.setForeground(Theme.TEXT);
-                    st.setToolTipText(task.cautionDetail());
+                    st.setToolTipText(opensuite.ui.Untrusted.text(task.cautionDetail()));
                 }
                 stateRow.add(st);
             }
