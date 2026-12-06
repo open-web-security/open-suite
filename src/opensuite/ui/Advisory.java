@@ -62,17 +62,28 @@ public final class Advisory {
      * few unless expanded); ungrouped, each place is an item of its own.
      */
     static String render(Issue i, boolean withLocation, boolean grouped, boolean expanded) {
+        return render(i, withLocation, grouped, expanded, true);
+    }
+
+    /** The compact advisory without its title, for a panel that shows the title in a heading of its own. */
+    public static String renderBody(Issue i) {
+        return render(i, false, grouped.getAsBoolean(), expanded.getAsBoolean(), false);
+    }
+
+    private static String render(Issue i, boolean withLocation, boolean grouped, boolean expanded, boolean withTitle) {
         if (i == null) return "<html><body></body></html>";
         StringBuilder b = new StringBuilder(1024);
         b.append("<html><body style='font-family:sans-serif;font-size:11px;padding:6px;color:")
          .append(hex(Theme.TEXT)).append("'>");
-        b.append("<h2 style='margin:0 0 6px 0'>").append(esc(i.title())).append("</h2>");
+        // The advisory: the title, then plain rows for severity, confidence
+        // and the address, a rule, and the sections under their headings.
+        if (withTitle) b.append("<div style='font-size:13px;font-weight:bold;margin:2px 0 12px 0'>").append(esc(i.title())).append("</div>");
 
-        b.append("<table cellpadding=2>");
+        b.append("<table cellpadding=0 cellspacing=0>");
         row(b, "Severity", i.falsePositive() ? "<span style='color:#888888'>False positive</span> <i>(reported as "
-                + esc(i.severity().label()) + ")</i>"
-                : "<span style='color:" + colourFor(i.severity()) + "'>" + esc(i.severity().label()) + "</span>");
+                + esc(i.severity().label()) + ")</i>" : esc(i.severity().label()));
         row(b, "Confidence", esc(i.confidence().label()));
+        if (!withLocation && i.service() != null) row(b, "URL", esc(i.service().url() + (i.path() == null ? "" : i.path())));
         if (withLocation) {
             row(b, "Host", esc(i.service() == null ? "" : i.service().url()));
             if (i.locationCount() > 1) row(b, "Path", esc(i.path()) + "  <i>(+" + (i.locationCount() - 1) + " more below)</i>");
@@ -83,11 +94,16 @@ public final class Advisory {
         // Classification, only the parts the raising module supplied.
         if (i.moduleId() > 0) row(b, "Module", String.valueOf(i.moduleId()));
         b.append("</table>");
+        // A hairline rule: the HTML view draws its own rules heavy and dark.
+        b.append("<table width='100%' cellpadding=0 cellspacing=0 style='margin:10px 0 0 0'><tr><td height=1 style='font-size:1px;line-height:1px' bgcolor='")
+         .append(hex(Ui.GRID)).append("'></td></tr></table>");
 
         String host = i.service() == null ? "" : i.service().url();
         List<String> places = i.locations();
-        String shown = i.evidence().isBlank() ? "" : "<pre style='font-family:monospace;font-size:11px;background:" + hex(Theme.SURFACE_2)
-                + ";padding:4px;white-space:pre-wrap'>" + esc(trim(i.evidence(), 2000)) + "</pre>";
+        // Evidence is wrapped to the panel: the HTML view never wraps preformatted text, so it is
+        // set as an ordinary block in the fixed-width face, with its own line breaks kept.
+        String shown = i.evidence().isBlank() ? "" : "<div style='font-family:monospace;font-size:11px;background:" + hex(Theme.SURFACE_2)
+                + ";padding:6px'>" + esc(trim(i.evidence(), 2000)).replace("\n", "<br>") + "</div>";
         if (withLocation && places.size() > 1 && !grouped) {
             // One item to a place; the evidence text was captured at the first.
             for (int n = 0; n < places.size(); n++) {
@@ -106,8 +122,8 @@ public final class Advisory {
             if (!shown.isEmpty()) b.append("<h3>Evidence</h3>").append(shown);
         }
         section(b, "Issue detail", i.detail());
-        section(b, "Issue background", i.background());
-        section(b, "Remediation", i.remediation());
+        section(b, "Issue description", i.background());
+        section(b, "Issue remediation", i.remediation());
 
         List<String> refs = opensuite.core.Classifications.references(i);
         if (!refs.isEmpty()) {
@@ -123,6 +139,42 @@ public final class Advisory {
         }
         b.append("</body></html>");
         return b.toString();
+    }
+
+    /**
+     * The pane an advisory is shown in. It is as wide as its panel and wraps to
+     * it, so it scrolls down and never across: a run with no space in it, such
+     * as a long address in the evidence, is carried over to the next line.
+     */
+    public static javax.swing.JEditorPane pane() {
+        javax.swing.JEditorPane pane = new javax.swing.JEditorPane() {
+            @Override public boolean getScrollableTracksViewportWidth() { return true; }
+        };
+        pane.setEditorKit(new WrappingKit());
+        return pane;
+    }
+
+    /**
+     * The application's HTML kit, with one change. A paragraph is normally as
+     * wide as its longest unbroken run at least, which pushes the whole block
+     * past the edge of the panel; here it may be any width, and the run breaks.
+     */
+    private static final class WrappingKit extends javax.swing.text.html.HTMLEditorKit {
+        private final javax.swing.text.ViewFactory factory = new HTMLFactory() {
+            @Override public javax.swing.text.View create(javax.swing.text.Element e) {
+                javax.swing.text.View v = super.create(e);
+                if (!(v instanceof javax.swing.text.html.ParagraphView)) return v;
+                return new javax.swing.text.html.ParagraphView(e) {
+                    @Override protected javax.swing.SizeRequirements calculateMinorAxisRequirements(int axis, javax.swing.SizeRequirements r) {
+                        javax.swing.SizeRequirements out = super.calculateMinorAxisRequirements(axis, r);
+                        out.minimum = 0;
+                        return out;
+                    }
+                };
+            }
+        };
+        WrappingKit() { setStyleSheet(Theme.htmlKit().getStyleSheet()); }
+        @Override public javax.swing.text.ViewFactory getViewFactory() { return factory; }
     }
 
     /** Make the links in an advisory pane open in the system browser. */
@@ -146,14 +198,14 @@ public final class Advisory {
     }
 
     private static void row(StringBuilder b, String label, String value) {
-        b.append("<tr><td valign='top'><b>").append(label).append(":</b></td><td>")
+        b.append("<tr><td valign='top' style='padding:1px 22px 1px 0'>").append(label).append(":</td><td style='padding:1px 0'>")
          .append(value).append("</td></tr>");
     }
 
     private static void section(StringBuilder b, String heading, String body) {
         if (body == null || body.isBlank()) return;
-        b.append("<h3>").append(heading).append("</h3><p>")
-         .append(esc(body).replace("\n", "<br>")).append("</p>");
+        b.append("<div style='font-weight:bold;margin:14px 0 8px 0'>").append(heading).append("</div><div>")
+         .append(esc(body).replace("\n", "<br>")).append("</div>");
     }
 
     private static String trim(String s, int max) {

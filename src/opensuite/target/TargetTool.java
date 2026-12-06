@@ -511,9 +511,8 @@ public class TargetTool implements ToolModule {
             }
         });
 
-        issueAdvisory = new javax.swing.JEditorPane();
+        issueAdvisory = opensuite.ui.Advisory.pane();
         issueAdvisory.setEditable(false);
-        issueAdvisory.setEditorKit(Theme.htmlKit());
         issueReq = new MessageEditor(ctx, MessageEditor.REQUEST, false);
         issueResp = new MessageEditor(ctx, MessageEditor.RESPONSE, false);
 

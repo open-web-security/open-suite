@@ -232,8 +232,8 @@ public class DashboardTool implements ToolModule {
 
         issueRequest  = newEditor(MessageEditor.REQUEST);
         issueResponse = newEditor(MessageEditor.RESPONSE);
-        issueSplit.setTopComponent(issueRequest);
-        issueSplit.setBottomComponent(issueResponse);
+        issueRequestTab.add(issueRequest, BorderLayout.CENTER);
+        issueResponseTab.add(issueResponse, BorderLayout.CENTER);
 
         // The two default tasks the dashboard starts with: a live passive
         // crawl and a live passive audit, both capturing from the Proxy. Scans
@@ -268,7 +268,52 @@ public class DashboardTool implements ToolModule {
 
     // ----------------------------------------------------------------- layout
 
-    private JSplitPane issueSplit;
+    /** The Request and Response tabs under the Issues list; their editors are made once the context exists. */
+    private final JPanel issueRequestTab = new JPanel(new BorderLayout()), issueResponseTab = new JPanel(new BorderLayout());
+    /** The heading over the advisory: the issue's badge and name. */
+    private final JLabel issueHeading = new JLabel(" ");
+    /** The Log tab under the Issues list: what has happened to the chosen issue. */
+    private final javax.swing.table.DefaultTableModel issueLogModel =
+            new javax.swing.table.DefaultTableModel(new Object[]{ "Time", "Source", "Action", "Comment" }, 0) {
+                @Override public boolean isCellEditable(int r, int c) { return false; }
+            };
+    private static final int[] ISSUE_COLUMN_WIDTHS = { 150, 75, 300, 150, 300, 150, 110, 110, 125 };
+
+    /** A choice in the Issues filter: a name in a rounded outline, fainter while it is off. */
+    private static JToggleButton filterChip(String text, boolean on, java.util.function.Consumer<Boolean> changed) {
+        JToggleButton b = new JToggleButton(text, on) {
+            @Override protected void paintComponent(Graphics g) {
+                Graphics2D g2 = (Graphics2D) g.create();
+                g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                Theme.textSmoothing(g2);
+                int h = getHeight() - 1;
+                g2.setColor(isSelected() ? Theme.CONTENT : Theme.BG);
+                g2.fillRoundRect(0, 0, getWidth() - 1, h, h, h);
+                g2.setColor(Ui.GRID);
+                g2.drawRoundRect(0, 0, getWidth() - 1, h, h, h);
+                g2.setFont(isSelected() ? Ui.BOLD : Ui.PLAIN);
+                g2.setColor(isSelected() ? Theme.TEXT : Theme.MUTED);
+                FontMetrics fm = g2.getFontMetrics();
+                g2.drawString(getText(), 8, (getHeight() - fm.getHeight()) / 2 + fm.getAscent());
+                g2.dispose();
+            }
+            @Override public Dimension getPreferredSize() {
+                FontMetrics fm = getFontMetrics(Ui.BOLD);
+                return new Dimension(fm.stringWidth(getText()) + 17, fm.getHeight() + 6);
+            }
+            @Override public Dimension getMaximumSize() { return getPreferredSize(); }
+        };
+        b.setBorder(null);
+        b.setFocusable(false);
+        b.setContentAreaFilled(false);
+        b.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        b.setAlignmentX(Component.LEFT_ALIGNMENT);
+        b.addActionListener(e -> changed.accept(b.isSelected()));
+        return b;
+    }
+
+    /** Where an issue came from, as the Issues filter names it. */
+    private static String originOf(Issue i) { return "Manual".equals(i.source()) ? "Manually generated" : "Scan checks"; }
 
     private void buildUi() {
         JSplitPane split = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT,
@@ -1240,39 +1285,220 @@ public class DashboardTool implements ToolModule {
     private JComponent buildIssuesTab() {
         issuesTable = new JTable(issuesModel);
         Ui.styleTable(issuesTable);
-        Ui.distributeWidths(issuesTable, 95, 70, 190, 140, 130, 110, 80, 80, 110);
+        Ui.distributeWidths(issuesTable, ISSUE_COLUMN_WIDTHS);
         Ui.severityColumn(issuesTable, 6);           // Severity column
         Ui.severityIconColumn(issuesTable, 2, 6, 7);  // the issue badge before the issue type
         issuesTable.getSelectionModel().addListSelectionListener(this::onIssueRowSelected);
-        opensuite.ui.IssueMenu.install(issuesTable, ctx, r -> issuesModel.issueAt(r));
+        opensuite.ui.IssueMenu.install(issuesTable, ctx, r -> issuesModel.issueAt(issuesTable.convertRowIndexToModel(r)));
 
-        issueDetail = new JEditorPane();
-        issueDetail.setEditorKit(Theme.htmlKit());
+        // Newest first; the Time column sorts by the moment, not its text.
+        javax.swing.table.TableRowSorter<IssueTableModel> sorter = new javax.swing.table.TableRowSorter<>(issuesModel);
+        sorter.setComparator(0, (x, y) -> Long.compare(IssueTableModel.moment(x), IssueTableModel.moment(y)));
+        issuesTable.setRowSorter(sorter);
+        sorter.setSortKeys(java.util.List.of(new javax.swing.RowSorter.SortKey(0, javax.swing.SortOrder.DESCENDING)));
+
+        // Filter state shared by the Filter popup and the Search box.
+        final java.util.Set<Issue.Severity> enabled = java.util.EnumSet.allOf(Issue.Severity.class);
+        final java.util.Set<Issue.Confidence> sure = java.util.EnumSet.allOf(Issue.Confidence.class);
+        final java.util.Set<String> origins = new java.util.HashSet<>(java.util.List.of("Scan checks", "Manually generated"));
+        final String[] query = { "" };
+        final Runnable apply = () -> sorter.setRowFilter(new RowFilter<IssueTableModel, Integer>() {
+            @Override public boolean include(Entry<? extends IssueTableModel, ? extends Integer> e) {
+                Issue is = issuesModel.issueAt(e.getIdentifier());
+                if (is != null && (!enabled.contains(is.severity()) || !sure.contains(is.confidence())
+                        || !origins.contains(originOf(is)))) return false;
+                String q = query[0].toLowerCase();
+                if (q.isEmpty()) return true;
+                for (int c = 0; c < e.getValueCount(); c++) {
+                    Object v = e.getValue(c);
+                    if (v != null && v.toString().toLowerCase().contains(q)) return true;
+                }
+                return false;
+            }
+        });
+
+        JButton filter = new JButton("Filter", funnelIcon());
+        filter.setFont(Ui.PLAIN);
+        filter.setFocusPainted(false);
+        filter.setContentAreaFilled(false);
+        filter.setBorder(Ui.pad(3, 2, 3, 6));
+        filter.addActionListener(e -> {
+            // Three groups of choices, each a rounded name: severity, confidence, and where the issue came from.
+            JPanel chips = new JPanel();
+            chips.setLayout(new BoxLayout(chips, BoxLayout.Y_AXIS));
+            chips.setBackground(Theme.CONTENT);
+            chips.setBorder(Ui.pad(8, 6, 8, 8));
+            for (Issue.Severity sev : Issue.Severity.values()) {
+                chips.add(filterChip(sev == Issue.Severity.INFORMATION ? "Info" : sev.label(), enabled.contains(sev), on -> {
+                    if (on) enabled.add(sev); else enabled.remove(sev);
+                    apply.run();
+                }));
+                chips.add(Box.createVerticalStrut(7));
+            }
+            chips.add(filterRule());
+            for (Issue.Confidence conf : Issue.Confidence.values()) {
+                chips.add(filterChip(conf.label(), sure.contains(conf), on -> {
+                    if (on) sure.add(conf); else sure.remove(conf);
+                    apply.run();
+                }));
+                chips.add(Box.createVerticalStrut(7));
+            }
+            chips.add(filterRule());
+            for (String origin : new String[]{ "Scan checks", "Manually generated" }) {
+                chips.add(filterChip(origin, origins.contains(origin), on -> {
+                    if (on) origins.add(origin); else origins.remove(origin);
+                    apply.run();
+                }));
+                chips.add(Box.createVerticalStrut(7));
+            }
+            JPopupMenu m = new JPopupMenu();
+            m.setBorder(BorderFactory.createLineBorder(Ui.GRID));
+            m.add(chips);
+            m.show(filter, 60, filter.getHeight());
+        });
+        JPanel filterSide = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
+        filterSide.setOpaque(false);
+        filterSide.add(filter);
+        filterSide.add(new JLabel(opensuite.ui.Glyphs.chevron(14, Theme.TEXT, 1)));
+
+        JTextField search = Ui.field("", 12);
+        search.setBorder(null);
+        search.setOpaque(false);
+        search.putClientProperty("JTextField.placeholderText", "Search");
+        search.getDocument().addDocumentListener(new DocumentListener() {
+            private void upd() { query[0] = search.getText().trim(); apply.run(); }
+            @Override public void insertUpdate(DocumentEvent e) { upd(); }
+            @Override public void removeUpdate(DocumentEvent e) { upd(); }
+            @Override public void changedUpdate(DocumentEvent e) { upd(); }
+        });
+        JPanel searchWrap = new JPanel(new BorderLayout(6, 0));
+        searchWrap.setBackground(Theme.CONTENT);
+        searchWrap.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createLineBorder(Ui.GRID), Ui.pad(2, 8, 2, 6)));
+        searchWrap.add(search, BorderLayout.CENTER);
+        searchWrap.add(new JLabel(magnifierIcon()), BorderLayout.EAST);
+
+        issueDetail = opensuite.ui.Advisory.pane();   // wraps to its panel: it scrolls down, never across
         opensuite.ui.Advisory.clickable(issueDetail);
         issueDetail.setEditable(false);
         issueDetail.setFont(Ui.PLAIN);
 
-        // Request/response editors are created in init() once ctx exists.
-        issueSplit = new JSplitPane(JSplitPane.VERTICAL_SPLIT);
-        issueSplit.setBorder(null);
-        Ui.balance(issueSplit, 0.5);
+        // Request and Response each have a tab of their own.
+        // The advisory under its heading: the issue's badge and name, and a button that copies the advisory.
+        issueHeading.setFont(Ui.BOLD.deriveFont(Ui.BOLD.getSize2D() + 2f));
+        issueHeading.setIconTextGap(9);
+        JButton copyAdvisory = opensuite.ui.Glyphs.button(opensuite.ui.Glyphs.copy(), "Copy the advisory", () -> {
+            try {
+                String text = issueHeading.getText() + "\n\n" + issueDetail.getDocument().getText(0, issueDetail.getDocument().getLength()).strip();
+                Toolkit.getDefaultToolkit().getSystemClipboard().setContents(new java.awt.datatransfer.StringSelection(text), null);
+            } catch (javax.swing.text.BadLocationException | IllegalStateException ignored) { }
+        });
+        JPanel heading = new JPanel(new BorderLayout());
+        heading.setBackground(Theme.BG);
+        heading.setBorder(BorderFactory.createCompoundBorder(Ui.pad(12, 16, 0, 16),
+                BorderFactory.createCompoundBorder(BorderFactory.createMatteBorder(0, 0, 1, 0, Ui.GRID), Ui.pad(0, 0, 10, 0))));
+        heading.add(issueHeading, BorderLayout.CENTER);
+        heading.add(copyAdvisory, BorderLayout.EAST);
+        JScrollPane advisoryScroll = Ui.scroll(issueDetail);
+        advisoryScroll.setBorder(null);
+        JPanel advisory = new JPanel(new BorderLayout());
+        advisory.add(heading, BorderLayout.NORTH);
+        advisory.add(advisoryScroll, BorderLayout.CENTER);
 
+        // How the scanner reached the issue. The engine does not record a path, so this says so.
+        JTable noPath = new JTable(new javax.swing.table.DefaultTableModel(0, 0));
+        noPath.setTableHeader(null);
+        JScrollPane pathTab = framed(noPath, "No path available", "No modified requests were recorded for this issue.");
+        pathTab.setBorder(null);
+
+        JTable issueLog = new JTable(issueLogModel);
+        Ui.styleTable(issueLog);
+        Ui.distributeWidths(issueLog, 450, 225, 340, 450);
+
+        // Request and Response each have a tab of their own.
         JTabbedPane detailTabs = new JTabbedPane();
-        detailTabs.addTab("Advisory", Ui.scroll(issueDetail));
-        detailTabs.addTab("Request / response", issueSplit);
+        detailTabs.setFont(Ui.PLAIN);
+        detailTabs.addTab("Advisory", advisory);
+        detailTabs.addTab("Path to issue", pathTab);
+        detailTabs.addTab("Log", Ui.scroll(issueLog));
+        detailTabs.addTab("Request", issueRequestTab);
+        detailTabs.addTab("Response", issueResponseTab);
 
-        JButton exportReport = Ui.button("export report", "Save all findings as an HTML or XML report");
-        exportReport.addActionListener(e -> exportIssuesReport());
-        JPanel issuesBar = new JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.LEFT, 6, 3));
-        issuesBar.add(exportReport);
         JPanel issuesPanel = new JPanel(new BorderLayout());
+        JSplitPane split = new JSplitPane(JSplitPane.VERTICAL_SPLIT, issuesPanel, detailTabs);
+
+        // The menu of the three dots, and the list beside or above the detail.
+        JButton more = opensuite.ui.Glyphs.button(opensuite.ui.Glyphs.kebab(), "More actions", null);
+        // Which columns show, and putting the list back as it was. A column that is hidden
+        // keeps its place at no width, so the others keep their numbers.
+        more.addActionListener(e -> {
+            JPopupMenu m = new JPopupMenu();
+            javax.swing.table.TableColumnModel cm = issuesTable.getColumnModel();
+            for (int c = 0; c < issuesModel.getColumnCount(); c++) {
+                javax.swing.table.TableColumn col = cm.getColumn(issuesTable.convertColumnIndexToView(c));
+                int width = ISSUE_COLUMN_WIDTHS[c];
+                JCheckBoxMenuItem it = new JCheckBoxMenuItem(issuesModel.getColumnName(c), col.getMaxWidth() > 0);
+                it.setFont(Ui.PLAIN);
+                it.addActionListener(a -> showColumn(col, it.isSelected(), width));
+                m.add(it);
+            }
+            m.addSeparator();
+            JMenuItem restore = new JMenuItem("Restore default layout");
+            restore.setFont(Ui.PLAIN);
+            restore.addActionListener(a -> {
+                for (int c = 0; c < issuesModel.getColumnCount(); c++) {
+                    showColumn(cm.getColumn(issuesTable.convertColumnIndexToView(c)), true, ISSUE_COLUMN_WIDTHS[c]);
+                }
+                sorter.setSortKeys(java.util.List.of(new javax.swing.RowSorter.SortKey(0, javax.swing.SortOrder.DESCENDING)));
+            });
+            m.add(restore);
+            m.show(more, more.getWidth() - m.getPreferredSize().width, more.getHeight());
+        });
+        JComponent layout = opensuite.ui.LayoutIcons.createPair(1, mode -> {
+            split.setOrientation(mode == 0 ? JSplitPane.HORIZONTAL_SPLIT : JSplitPane.VERTICAL_SPLIT);
+            split.setDividerLocation(mode == 0 ? 0.5 : 0.4);
+        });
+        JPanel tools = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
+        tools.setOpaque(false);
+        tools.add(searchWrap);
+        tools.add(more);
+        tools.add(layout);
+
+        JPanel issuesBar = new JPanel(new BorderLayout());
+        issuesBar.setOpaque(false);
+        issuesBar.setBorder(Ui.pad(8, 8, 8, 8));
+        issuesBar.add(filterSide, BorderLayout.WEST);
+        issuesBar.add(tools, BorderLayout.EAST);
         issuesPanel.add(issuesBar, BorderLayout.NORTH);
         issuesPanel.add(Ui.scroll(issuesTable), BorderLayout.CENTER);
 
-        JSplitPane split = new JSplitPane(JSplitPane.VERTICAL_SPLIT, issuesPanel, detailTabs);
         split.setBorder(null);
         Ui.balance(split, 0.4);
         return split;
+    }
+
+    /** A hairline between the groups of the Issues filter. */
+    private static JComponent filterRule() {
+        JPanel rule = new JPanel();
+        rule.setBackground(Ui.GRID);
+        rule.setAlignmentX(Component.LEFT_ALIGNMENT);
+        rule.setMaximumSize(new Dimension(Integer.MAX_VALUE, 1));
+        rule.setPreferredSize(new Dimension(10, 1));
+        JPanel spaced = new JPanel(new BorderLayout());
+        spaced.setOpaque(false);
+        spaced.setBorder(Ui.pad(4, 0, 11, 0));
+        spaced.setAlignmentX(Component.LEFT_ALIGNMENT);
+        spaced.add(rule, BorderLayout.CENTER);
+        spaced.setMaximumSize(new Dimension(Integer.MAX_VALUE, 16));
+        return spaced;
+    }
+
+    /** Show or hide one column of a table in place. */
+    private static void showColumn(javax.swing.table.TableColumn col, boolean show, int width) {
+        col.setMinWidth(show ? 15 : 0);
+        col.setMaxWidth(show ? Integer.MAX_VALUE : 0);
+        col.setPreferredWidth(show ? width : 0);
+        col.setResizable(show);
     }
 
     private void exportIssuesReport() {
@@ -1899,7 +2125,7 @@ public class DashboardTool implements ToolModule {
         private final List<AuditItem> all = new ArrayList<>();       // every address audit traffic was seen for, in order
         private final java.util.Map<String, AuditItem> byKey = new java.util.HashMap<>();
         private List<AuditItem> rows = new ArrayList<>();            // the selected task's own addresses
-        private final java.text.DateFormat fmt = new java.text.SimpleDateFormat("HH:mm:ss dd MMM yyyy");
+        private final java.text.DateFormat fmt = new java.text.SimpleDateFormat("HH:mm:ss d MMM yyyy");
         private ScanTask shown;
         private boolean byRules;
         private int listed, drawn = -1, issuesDrawn = -1;
@@ -2883,12 +3109,17 @@ public class DashboardTool implements ToolModule {
     private void onIssueRowSelected(ListSelectionEvent e) {
         if (e.getValueIsAdjusting()) return;
         int viewRow = issuesTable.getSelectedRow();
-        if (viewRow < 0 || viewRow >= issuesModel.getRowCount()) return;
-        Issue is = issuesModel.issueAt(viewRow);
+        if (viewRow < 0) return;
+        Issue is = issuesModel.issueAt(issuesTable.convertRowIndexToModel(viewRow));
         if (is == null) return;
 
-        issueDetail.setText(opensuite.ui.Advisory.renderCompact(is));
+        issueHeading.setText(is.title());
+        issueHeading.setIcon(issueGlyphIcon(is.severity(), is.confidence()));
+        issueDetail.setText(opensuite.ui.Advisory.renderBody(is));
         issueDetail.setCaretPosition(0);
+        issueLogModel.setRowCount(0);
+        issueLogModel.addRow(new Object[]{ new java.text.SimpleDateFormat("HH:mm:ss d MMM yyyy").format(new java.util.Date(is.time())),
+                is.source(), "Issue found", is.comment() });
 
         // Findings on the same engine message now share one request/response
         // pair, so hand the viewer its own copy: the editors are read-only here,
@@ -3293,7 +3524,16 @@ public class DashboardTool implements ToolModule {
         private final boolean full;   // the Issues tab: the full column set
         private List<Issue> rows = new ArrayList<>();
         private final java.text.DateFormat fmt = java.text.DateFormat.getTimeInstance(java.text.DateFormat.MEDIUM);
-        private final java.text.DateFormat dateFmt = new java.text.SimpleDateFormat("HH:mm:ss dd MMM yyyy");
+        private final java.text.DateFormat dateFmt = new java.text.SimpleDateFormat("HH:mm:ss d MMM yyyy");
+
+        /** The moment a Time cell stands for, so the column sorts by time and not by its text. */
+        static long moment(Object cell) {
+            try { return new java.text.SimpleDateFormat("HH:mm:ss d MMM yyyy").parse(String.valueOf(cell)).getTime(); }
+            catch (java.text.ParseException e) { return 0; }
+        }
+
+        /** The host as it is written: with its scheme. */
+        private static String site(Issue i) { return i.service() == null ? i.host() : i.service().url(); }
 
         IssueTableModel(String[] columns) {
             this.columns = columns;
@@ -3323,10 +3563,10 @@ public class DashboardTool implements ToolModule {
             Issue i = rows.get(r);
             if (full) {
                 return switch (c) {
-                    case 0 -> fmt.format(new java.util.Date(i.time()));
+                    case 0 -> dateFmt.format(new java.util.Date(i.time()));
                     case 1 -> i.source();
                     case 2 -> i.title();
-                    case 3 -> i.host();
+                    case 3 -> site(i);
                     case 4 -> i.path();
                     case 5 -> i.param() == null ? "" : i.param();
                     case 6 -> i.severityLabel();
@@ -3336,7 +3576,7 @@ public class DashboardTool implements ToolModule {
             }
             return switch (c) {
                 case 0 -> i.title();
-                case 1 -> i.host();
+                case 1 -> site(i);
                 case 2 -> dateFmt.format(new java.util.Date(i.time()));
                 default -> "";
             };

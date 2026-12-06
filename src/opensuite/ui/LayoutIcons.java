@@ -21,6 +21,11 @@ public final class LayoutIcons {
         return new Pill(new int[] { 0, 1, 2 }, new String[] { "Side by side", "Stacked", "One at a time" }, 0, onChoose);
     }
 
+    /** Side by side or stacked, for a list and its detail; {@code initial} is 0 or 1. */
+    public static JComponent createPair(int initial, IntConsumer onChoose) {
+        return new Pill(new int[] { 0, 1 }, new String[] { "Side by side", "Stacked" }, initial, onChoose);
+    }
+
     /**
      * Which edge a side panel stands at: 0 for the left, 1 for the right.
      *

@@ -38,7 +38,7 @@ public final class IssuesPanel extends JPanel {
         }
     };
     private final JTable table = new JTable(model);
-    private final JEditorPane advisory = new JEditorPane();
+    private final JEditorPane advisory = Advisory.pane();
 
     public IssuesPanel(SuiteContext ctx) {
         super(new BorderLayout());
@@ -48,7 +48,6 @@ public final class IssuesPanel extends JPanel {
         Ui.severityColumn(table, 5);
         Ui.severityIconColumn(table, 2, 5, 6);
         advisory.setEditable(false);
-        advisory.setEditorKit(Theme.htmlKit());
         Advisory.clickable(advisory);
         IssueMenu.install(table, ctx, r -> rows.get(table.convertRowIndexToModel(r)));
         table.getSelectionModel().addListSelectionListener(e -> {
