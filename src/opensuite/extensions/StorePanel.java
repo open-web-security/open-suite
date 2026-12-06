@@ -15,8 +15,10 @@ import java.util.Locale;
 /**
  * Extensions > Store: a searchable list of the engine's marketplace add-ons on
  * the left and the selected add-on's detail card on the right: name and authors,
- * rating, popularity, version and update date (when known), description,
- * features, usage, source and estimated system impact, with Install at the top.
+ * version and update date (when known), description, features, usage, source
+ * and estimated system impact, with Install at the top. Laid out as the
+ * fields above are listed. Ratings and popularity are left out: the marketplace
+ * publishes neither. An installed add-on is removed on the Installed tab.
  */
 public final class StorePanel extends JPanel {
 
@@ -36,9 +38,8 @@ public final class StorePanel extends JPanel {
         setOpaque(false);
         readInstalled();
 
-        // ---- left: search + name list ----
-        JTextField search = Ui.field("");
-        search.putClientProperty("JTextField.placeholderText", "Search");
+        // ---- left: search and help above the list ----
+        JTextField search = Ui.searchField(18);
         search.getDocument().addDocumentListener(new javax.swing.event.DocumentListener() {
             public void insertUpdate(javax.swing.event.DocumentEvent e) { filter(search.getText()); }
             public void removeUpdate(javax.swing.event.DocumentEvent e) { filter(search.getText()); }
@@ -47,11 +48,14 @@ public final class StorePanel extends JPanel {
         Ui.styleTable(list);
         list.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
         list.setShowGrid(false);
-        list.getColumnModel().getColumn(0).setMaxWidth(24);
-        list.getColumnModel().getColumn(0).setCellRenderer(new DefaultTableCellRenderer() {
+        list.setRowSorter(new javax.swing.table.TableRowSorter<>(model));
+        list.getColumnModel().getColumn(0).setPreferredWidth(190);
+        list.getColumnModel().getColumn(1).setPreferredWidth(150);
+        list.getColumnModel().getColumn(2).setPreferredWidth(70);
+        list.getColumnModel().getColumn(2).setCellRenderer(new DefaultTableCellRenderer() {
             @Override public Component getTableCellRendererComponent(JTable t, Object v, boolean sel, boolean f, int r, int c) {
                 super.getTableCellRendererComponent(t, "", sel, f, r, c);
-                setIcon(Boolean.TRUE.equals(v) ? Glyphs.bookmark(14, Ui.ACCENT, true) : null);
+                setIcon(Boolean.TRUE.equals(v) ? Glyphs.tick(14, Theme.TEXT) : null);
                 setHorizontalAlignment(CENTER);
                 return this;
             }
@@ -62,13 +66,21 @@ public final class StorePanel extends JPanel {
         JPanel left = new JPanel(new BorderLayout(0, 6));
         left.setOpaque(false);
         left.setBorder(Ui.pad(10, 10, 10, 6));
-        JPanel searchRow = new JPanel(new BorderLayout());
+        JButton help = Ui.helpButton("Store",
+                "The store lists the scan engine's add-ons from the ZAP marketplace. Install downloads one, with anything it needs, "
+                + "and adds it to the engine; Reinstall fetches its latest version again. An add-on you installed is removed on the Installed tab.");
+        JPanel searchRow = new JPanel(new BorderLayout(8, 0));
         searchRow.setOpaque(false);
         searchRow.add(search, BorderLayout.CENTER);
+        searchRow.add(help, BorderLayout.EAST);
         left.add(searchRow, BorderLayout.NORTH);
         JScrollPane sp = Ui.scroll(list);
-        sp.setPreferredSize(new Dimension(260, 10));
+        sp.setPreferredSize(new Dimension(410, 10));
         left.add(sp, BorderLayout.CENTER);
+        // What is installed can change on the Installed tab while this one is hidden.
+        addHierarchyListener(e -> {
+            if ((e.getChangeFlags() & java.awt.event.HierarchyEvent.SHOWING_CHANGED) != 0 && isShowing()) refresh();
+        });
 
         // ---- right: detail card ----
         detail.setOpaque(false);
@@ -78,7 +90,7 @@ public final class StorePanel extends JPanel {
         JSplitPane split = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, left, detail);
         split.setDividerSize(1);
         split.setBorder(null);
-        split.setDividerLocation(290);
+        split.setDividerLocation(440);
         add(split, BorderLayout.CENTER);
         if (!shown.isEmpty()) list.setRowSelectionInterval(0, 0);
     }
@@ -97,7 +109,9 @@ public final class StorePanel extends JPanel {
 
     private Catalogue.Entry selected() {
         int r = list.getSelectedRow();
-        return r < 0 || r >= shown.size() ? null : shown.get(r);
+        if (r < 0) return null;
+        int m = list.convertRowIndexToModel(r);
+        return m < 0 || m >= shown.size() ? null : shown.get(m);
     }
 
     private void showEmpty() {
@@ -128,69 +142,59 @@ public final class StorePanel extends JPanel {
         col.setOpaque(false);
         col.setBorder(Ui.pad(4, 6, 20, 6));
 
-        // Title row: icon + name, Submit rating + Install on the right.
-        JPanel title = new JPanel(new BorderLayout(10, 0));
+        // Heading: a large bookmark, the name over the authors, and the one button at the right.
+        JPanel title = new JPanel(new BorderLayout(12, 0));
         title.setOpaque(false);
-        JLabel name = new JLabel(x.name(), Glyphs.bolt(18, Ui.ACCENT), SwingConstants.LEADING);
-        name.setFont(new Font("Dialog", Font.BOLD, 17));
-        name.setIconTextGap(10);
-        title.add(name, BorderLayout.WEST);
-        JPanel actions = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
+        JLabel mark = new JLabel(Glyphs.bookmark(40, Theme.TEXT, false));
+        mark.setVerticalAlignment(SwingConstants.TOP);
+        title.add(mark, BorderLayout.WEST);
+        JPanel names = new JPanel();
+        names.setLayout(new BoxLayout(names, BoxLayout.Y_AXIS));
+        names.setOpaque(false);
+        JLabel name = new JLabel(x.name());
+        name.setFont(new Font("Dialog", Font.BOLD, 19));
+        names.add(name);
+        if (!x.authors().isBlank()) {
+            JLabel by = Ui.label(x.authors());
+            by.setFont(Ui.PLAIN.deriveFont(Ui.PLAIN.getSize2D() + 2f));
+            by.setBorder(Ui.pad(4, 0, 0, 0));
+            names.add(by);
+        }
+        title.add(names, BorderLayout.CENTER);
+        JPanel actions = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 4));
         actions.setOpaque(false);
-        JButton rate = Glyphs.button(Glyphs.star(14, Theme.MUTED, false), "Rate this extension", null);
-        rate.setText("Submit rating");
-        rate.setFont(Ui.PLAIN);
-        rate.setForeground(Theme.MUTED);
-        rate.addActionListener(e -> JOptionPane.showMessageDialog(this,
-                "Ratings are collected on the add-on's marketplace page.", "Submit rating", JOptionPane.INFORMATION_MESSAGE));
         boolean busy = x.id().equals(installing);
-        actions.add(rate);
         if (included.contains(x.id())) {
             JButton b = Ui.primaryButton("Included", "This add-on is included with the engine");
             b.setEnabled(false);
             actions.add(b);
-        } else if (installed.contains(x.id())) {
-            // An installed item's button reads Reinstall. Remove sits beside it,
-            // since these add-ons are not listed on the Installed tab, where other add-ons are removed.
-            JButton remove = Ui.button("Remove", "Remove this add-on from the engine");
-            remove.setEnabled(installing == null);
-            remove.addActionListener(e -> remove(x));
-            actions.add(remove);
-            JButton b = Ui.primaryButton(busy ? "Installing..." : "Reinstall", "Download this add-on from the ZAP marketplace again, in its latest version");
-            b.setEnabled(installing == null);
-            b.addActionListener(e -> install(x));
-            actions.add(b);
         } else {
-            JButton b = Ui.primaryButton(busy ? "Installing..." : "Install", "Download this add-on from the ZAP marketplace and add it to the engine");
+            // Install, and Reinstall once installed. Removing is done on the Installed tab.
+            boolean have = installed.contains(x.id());
+            JButton b = Ui.primaryButton(busy ? "Installing..." : have ? "Reinstall" : "Install", have
+                    ? "Download this add-on from the ZAP marketplace again, in its latest version"
+                    : "Download this add-on from the ZAP marketplace and add it to the engine");
             b.setEnabled(installing == null);
             b.addActionListener(e -> install(x));
             actions.add(b);
         }
         title.add(actions, BorderLayout.EAST);
         add(col, title);
-        String outcome = busy ? "Downloading from the ZAP marketplace. Scans can carry on meanwhile." : outcomes.get(x.id());
-        if (outcome != null) add(col, para(outcome));
+        add(col, rule());
 
-        // Authors line.
-        if (!x.authors().isBlank()) {
-            JLabel by = Ui.label(x.authors());
-            by.setForeground(Theme.MUTED);
-            by.setBorder(Ui.pad(2, 28, 0, 0));
-            add(col, by);
-        }
-        add(col, Box.createVerticalStrut(10));
-
-        // Stats row: rating | popularity | version | updated. Only facts we have.
+        // Version and update date, between two rules. Only facts we have: an installed add-on's version is its file's.
+        String version = installed.contains(x.id()) ? opensuite.engine.ZapEngine.addonVersion(x.id()) : "";
+        if (version.isBlank()) version = x.version();
         JPanel stats = new JPanel(new GridLayout(1, 0, 20, 0));
         stats.setOpaque(false);
-        if (x.rating() > 0) stats.add(stat("Rating:", stars(x.rating())));
-        if (x.popularity() > 0) stats.add(stat("Popularity:", meter(x.popularity())));
-        if (!x.version().isBlank()) stats.add(stat("Version:", Ui.label(x.version())));
+        if (!version.isBlank()) stats.add(stat("Version:", Ui.label(version)));
         if (!x.updated().isBlank()) stats.add(stat("Updated:", Ui.label(x.updated())));
         if (stats.getComponentCount() > 0) {
             add(col, stats);
             add(col, rule());
         }
+        String outcome = busy ? "Downloading from the ZAP marketplace. Scans can carry on meanwhile." : outcomes.get(x.id());
+        if (outcome != null) add(col, para(outcome));
 
         // Description, note.
         if (!x.description().isBlank()) add(col, para(x.description()));
@@ -280,18 +284,6 @@ public final class StorePanel extends JPanel {
         } catch (RuntimeException ignore) { /* no engine: nothing is installed */ }
     }
 
-    private void remove(Catalogue.Entry x) {
-        try {
-            java.util.Set<String> also = opensuite.engine.ZapEngine.removeAddon(x.id());
-            outcomes.put(x.id(), (also.isEmpty() ? "Removed." : "Removed, with " + String.join(", ", also)
-                    + (also.size() == 1 ? ", which was installed for it and which nothing else needs." : ", which were installed for it and which nothing else needs."))
-                    + whenUsed());
-        } catch (java.io.IOException e) {
-            outcomes.put(x.id(), "Could not remove it: " + e.getMessage());
-        }
-        refresh();
-    }
-
     /**
      * What the add-on adds that Open Suite shows. An add-on is code for the scan
      * engine: its checks run in scans, while windows, menus and settings pages
@@ -318,7 +310,7 @@ public final class StorePanel extends JPanel {
     private void refresh() {
         readInstalled();
         list.repaint();
-        showSelected();
+        if (selected() != null) showSelected();
     }
 
     // ---- small layout helpers ----
@@ -338,22 +330,6 @@ public final class StorePanel extends JPanel {
         p.add(Ui.bold(label));
         p.add(value);
         return p;
-    }
-
-    private static JComponent stars(double rating) {
-        JPanel p = new JPanel(new FlowLayout(FlowLayout.LEFT, 1, 0));
-        p.setOpaque(false);
-        for (int i = 1; i <= 5; i++) p.add(new JLabel(Glyphs.star(14, Ui.ACCENT, i <= Math.round(rating))));
-        return p;
-    }
-
-    private static JComponent meter(int pct) {
-        JProgressBar bar = new JProgressBar(0, 100);
-        bar.setValue(Math.max(0, Math.min(100, pct)));
-        bar.setPreferredSize(new Dimension(110, 6));
-        bar.setBorderPainted(false);
-        bar.setForeground(Ui.ACCENT);
-        return bar;
     }
 
     private static JComponent rule() {
@@ -394,11 +370,13 @@ public final class StorePanel extends JPanel {
 
     private final class ListModel extends AbstractTableModel {
         @Override public int getRowCount() { return shown.size(); }
-        @Override public int getColumnCount() { return 2; }
-        @Override public String getColumnName(int c) { return c == 0 ? "" : "Name"; }
+        // The columns, less the ones there is nothing to fill with: rating, popularity, last updated, detail.
+        @Override public int getColumnCount() { return 3; }
+        @Override public String getColumnName(int c) { return c == 0 ? "Name" : c == 1 ? "Author" : "Installed"; }
+        @Override public Class<?> getColumnClass(int c) { return c == 2 ? Boolean.class : String.class; }
         @Override public Object getValueAt(int r, int c) {
             Catalogue.Entry x = shown.get(r);
-            return c == 0 ? included.contains(x.id()) || installed.contains(x.id()) : x.name();
+            return c == 0 ? x.name() : c == 1 ? x.authors() : (Boolean) (included.contains(x.id()) || installed.contains(x.id()));
         }
     }
 }

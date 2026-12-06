@@ -26,13 +26,15 @@ public final class InstalledPanel extends JPanel {
     private final ExtensionLoader loader;
     /** The entries the table's rows show, in row order; replaced whenever the loader's list changes. */
     private List<LoadedExtension> rows = new ArrayList<>();
+    /** The engine add-ons installed from the Store, by identifier: the rows after the extensions' own. */
+    private List<String> addons = new ArrayList<>();
     private boolean syncing;
 
     private final DefaultTableModel model = new DefaultTableModel(COLUMNS, 0) {
         @Override public Class<?> getColumnClass(int c) {
             return (c == 0 || c == 4) ? Boolean.class : c == 3 ? Integer.class : String.class;
         }
-        @Override public boolean isCellEditable(int r, int c) { return c == 0 || c == 4; }
+        @Override public boolean isCellEditable(int r, int c) { return r < rows.size() && (c == 0 || c == 4); }
     };
     private final JTable table = new JTable(model);
     private final DefaultTableModel details = new DefaultTableModel(new Object[]{"Item", "Detail"}, 0) {
@@ -54,7 +56,7 @@ public final class InstalledPanel extends JPanel {
         JButton up = Ui.button("Up");
         JButton down = Ui.button("Down");
         // Nothing to remove or move until a row is picked.
-        Runnable picked = () -> { boolean on = selected() != null; remove.setEnabled(on); up.setEnabled(on); down.setEnabled(on);
+        Runnable picked = () -> { boolean on = selected() != null; remove.setEnabled(on || selectedAddon() != null); up.setEnabled(on); down.setEnabled(on);
             LoadedExtension x = selected(); resume.setEnabled(x != null && x.unresponsive && x.module != null); };
         add.addActionListener(e -> {
             LoadExtensionDialog.Result r = LoadExtensionDialog.show(this);
@@ -64,7 +66,14 @@ public final class InstalledPanel extends JPanel {
             if (!trusted(r.file())) return;
             select(loader.add(r.type(), r.file(), true));
         });
-        remove.addActionListener(e -> { LoadedExtension x = selected(); if (x != null) loader.remove(x); });
+        remove.addActionListener(e -> {
+            LoadedExtension x = selected();
+            if (x != null) loader.remove(x); else removeAddon(selectedAddon());
+        });
+        // What the Store installed while this tab was hidden is listed when it shows again.
+        addHierarchyListener(e -> {
+            if ((e.getChangeFlags() & java.awt.event.HierarchyEvent.SHOWING_CHANGED) != 0 && isShowing()) changed();
+        });
         up.addActionListener(e -> { LoadedExtension x = selected(); if (x != null) loader.move(x, -1); });
         down.addActionListener(e -> { LoadedExtension x = selected(); if (x != null) loader.move(x, 1); });
         resume.addActionListener(e -> { LoadedExtension x = selected(); if (x != null) loader.resume(x); });
@@ -386,6 +395,34 @@ public final class InstalledPanel extends JPanel {
         return m >= 0 && m < rows.size() ? rows.get(m) : null;
     }
 
+    /** The engine add-on of the selected row, or null when the row is an extension or nothing is selected. */
+    private String selectedAddon() {
+        int r = table.getSelectedRow();
+        if (r < 0) return null;
+        int m = table.convertRowIndexToModel(r) - rows.size();
+        return m >= 0 && m < addons.size() ? addons.get(m) : null;
+    }
+
+    /** Take an add-on the Store installed away again, with what was installed for it and nothing else needs. */
+    private void removeAddon(String id) {
+        if (id == null) return;
+        try {
+            java.util.Set<String> also = opensuite.engine.ZapEngine.removeAddon(id);
+            opensuite.engine.ZapEngine engine = opensuite.engine.ZapEngine.shared();
+            String said = (also.isEmpty() ? "" : "Removed with it, since nothing else needs " + (also.size() == 1 ? "it" : "them") + ": " + String.join(", ", also) + ". ")
+                    + (engine != null && engine.running() ? "The engine is running, so this takes effect when Open Suite is next started." : "");
+            if (!said.isBlank()) JOptionPane.showMessageDialog(this, said.strip(), "Remove add-on", JOptionPane.INFORMATION_MESSAGE);
+        } catch (java.io.IOException | RuntimeException e) {
+            JOptionPane.showMessageDialog(this, "Could not remove it: " + e.getMessage(), "Remove add-on", JOptionPane.ERROR_MESSAGE);
+        }
+        changed();
+    }
+
+    private static String addonName(String id) {
+        for (Catalogue.Entry x : Catalogue.load()) if (x.id().equals(id)) return x.name();
+        return id;
+    }
+
     private void select(LoadedExtension x) {
         int r = viewRow(x);
         if (r >= 0) table.setRowSelectionInterval(r, r);
@@ -408,12 +445,18 @@ public final class InstalledPanel extends JPanel {
         syncing = true;
         try {
             List<LoadedExtension> now = loader.items();
-            boolean same = now.size() == rows.size();
+            List<String> stored;
+            try { stored = new ArrayList<>(opensuite.engine.ZapEngine.installedAddons()); }
+            catch (RuntimeException e) { stored = new ArrayList<>(); }
+            boolean same = now.size() == rows.size() && stored.equals(addons);
             if (same) for (int i = 0; i < now.size(); i++) if (now.get(i) != rows.get(i)) { same = false; break; }
             if (!same) {
                 model.setRowCount(0);
                 rows = now;
+                addons = stored;
                 for (LoadedExtension x : rows) model.addRow(values(x));
+                // An add-on is in use whenever the engine runs: it has no switch of its own.
+                for (String id : addons) model.addRow(new Object[]{ true, "Add-on", addonName(id), 0, false });
             } else {
                 for (int i = 0; i < rows.size(); i++) {
                     Object[] v = values(rows.get(i));
@@ -433,6 +476,22 @@ public final class InstalledPanel extends JPanel {
         output.setText("");
         errors.setText("");
         LoadedExtension x = selected();
+        String addon = selectedAddon();
+        if (addon != null) {
+            loadedBox.setEnabled(false);
+            loadedBox.setSelected(true);
+            resume.setEnabled(false);
+            details.addRow(new Object[]{"Name", addonName(addon)});
+            details.addRow(new Object[]{"Type", "Add-on for the scan engine, installed from the Store"});
+            java.nio.file.Path f = opensuite.engine.ZapEngine.addonFile(addon);
+            if (f != null) details.addRow(new Object[]{"File", f.toAbsolutePath().toString()});
+            String v = opensuite.engine.ZapEngine.addonVersion(addon);
+            if (!v.isBlank()) details.addRow(new Object[]{"Version", v});
+            int[] checks = opensuite.engine.ZapEngine.addonChecks(addon);
+            if (checks != null) details.addRow(new Object[]{"Scan checks", checks[0] + " active, " + checks[1] + " passive"});
+            details.addRow(new Object[]{"Loaded", "With the scan engine, each time it starts"});
+            return;
+        }
         loadedBox.setEnabled(x != null);
         resume.setEnabled(x != null && x.unresponsive && x.module != null);
         loadedBox.setSelected(x != null && x.loaded);

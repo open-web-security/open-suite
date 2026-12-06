@@ -223,6 +223,23 @@ public final class ZapEngine {
     /** The add-ons installed from the store, by identifier. */
     public static java.util.Set<String> installedAddons() { return idsIn(addonStore()); }
 
+    /** The file of an add-on installed from the store, or null when it is not installed. */
+    public static Path addonFile(String id) {
+        try { for (Path f : addonFiles(addonStore())) if (idOf(f).equals(id)) return f; }
+        catch (IOException ignore) { /* not readable: not known */ }
+        return null;
+    }
+
+    /** The version of an add-on installed from the store, as its file is named (identifier-status-version.zap); empty when not known. */
+    public static String addonVersion(String id) {
+        Path f = addonFile(id);
+        if (f == null) return "";
+        String n = f.getFileName().toString();
+        n = n.substring(0, n.length() - ".zap".length());
+        int a = n.indexOf('-'), b = n.indexOf('-', a + 1);
+        return b < 0 ? "" : n.substring(b + 1);
+    }
+
     /** The scan checks an installed add-on brings, active and passive, as its own description lists them; null when it is not installed. */
     public static int[] addonChecks(String id) {
         try {
