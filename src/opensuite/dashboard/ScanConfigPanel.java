@@ -991,14 +991,18 @@ public final class ScanConfigPanel extends JPanel {
             col.setOpaque(false);
             JLabel icon = new JLabel(Glyphs.bolt(48, Ui.ACCENT));
             JLabel h = Ui.heading("Extend the scanner with custom scan checks");
-            JTextArea t = Ui.note("A custom check runs against every audit item. Custom checks are stored in the Script library under Extensions.");
+            JTextArea t = Ui.note("Enabled custom checks read each response a scan crawls, and proxied responses while live audit is on, in scope. They never send requests. Custom checks are stored in the Script library under Extensions.");
             Ui.sizeNote(t, 420);
             JButton learn = Ui.button("Learn more");
             learn.addActionListener(e -> opensuite.ui.Unbuilt.openProject(this));
             JButton go = Ui.primaryButton("Go to custom scan checks", "Open Extensions > Custom scan checks");
             go.addActionListener(e -> {
                 java.awt.Window w = SwingUtilities.getWindowAncestor(this);
-                for (java.awt.Frame f : java.awt.Frame.getFrames()) if (f instanceof opensuite.ui.SuiteFrame sf) { sf.selectTool("extensions"); break; }
+                for (java.awt.Frame f : java.awt.Frame.getFrames()) if (f instanceof opensuite.ui.SuiteFrame sf) {
+                    sf.selectTool("extensions");
+                    sf.context().scripts().openScanChecks();
+                    break;
+                }
                 if (w instanceof JDialog d) d.toBack();
             });
             for (JComponent c : new JComponent[]{icon, h, t, Ui.row(learn, go)}) { c.setAlignmentX(Component.CENTER_ALIGNMENT); col.add(c); col.add(Box.createVerticalStrut(10)); }

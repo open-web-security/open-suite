@@ -141,6 +141,7 @@ public final class RunTests {
         new opensuite.ui.CustomActionRunTest().run();
         new opensuite.extensions.ScriptLibraryCheckTest().run();
         new opensuite.extensions.ScriptRuntimeTest().run();
+        new opensuite.extensions.ScanCheckTabTest().run();
 
         System.exit(Harness.report());
     }
