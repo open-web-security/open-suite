@@ -7,9 +7,12 @@ import opensuite.core.SuiteContext;
 import opensuite.testkit.Expect;
 import opensuite.testkit.Harness;
 
+import javax.swing.JMenuItem;
+import javax.swing.JPopupMenu;
 import javax.swing.JTabbedPane;
 import javax.swing.SwingUtilities;
 import java.lang.reflect.Field;
+import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -20,6 +23,12 @@ public final class RepeaterTabsTest {
         Field f = RepeaterTool.class.getDeclaredField("tabs");
         f.setAccessible(true);
         return (JTabbedPane) f.get(tool);
+    }
+
+    private static JPopupMenu plusMenuOf(RepeaterTool tool) throws Exception {
+        Method m = RepeaterTool.class.getDeclaredMethod("plusMenu");
+        m.setAccessible(true);
+        return (JPopupMenu) m.invoke(tool);
     }
 
     /** The tab captions, read on the event thread. */
@@ -73,6 +82,31 @@ public final class RepeaterTabsTest {
             } catch (Exception e) { throw new RuntimeException(e); }
             List<String> titles = titlesOf(second[0]);
             Expect.isTrue(titles.contains("3"), "the new tab continues the numbering: " + titles);
+            Expect.isTrue(titles.contains("+"), "the + tab survives opening a project: " + titles);
+        });
+
+        Harness.test("the + menu offers new HTTP, close all and reopen, each with an icon", () -> {
+            List<String> labels = new ArrayList<>();
+            boolean[] reopenEnabled = new boolean[1];
+            boolean[] missingIcon = new boolean[1];
+            try {
+                SwingUtilities.invokeAndWait(() -> {
+                    try {
+                        RepeaterTool tool = new RepeaterTool();
+                        tool.init(new SuiteContext());
+                        tool.tabs();
+                        for (java.awt.Component c : plusMenuOf(tool).getComponents()) {
+                            if (!(c instanceof JMenuItem mi)) continue;
+                            labels.add(mi.getText());
+                            if (mi.getIcon() == null) missingIcon[0] = true;
+                            if (mi.getText().equals("Reopen closed tab")) reopenEnabled[0] = mi.isEnabled();
+                        }
+                    } catch (Exception e) { throw new RuntimeException(e); }
+                });
+            } catch (Exception e) { throw new RuntimeException(e); }
+            Expect.equal(labels, List.of("New HTTP tab", "Close all tabs", "Reopen closed tab"), "items");
+            Expect.isFalse(reopenEnabled[0], "nothing to reopen before a tab is closed");
+            Expect.isFalse(missingIcon[0], "every item carries an icon");
         });
     }
 }
