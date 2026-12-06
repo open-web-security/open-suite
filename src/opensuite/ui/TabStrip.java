@@ -223,6 +223,15 @@ public final class TabStrip {
      * runs when the "+" tab is chosen; the new tab is expected to select itself.
      */
     public static JComponent wrap(JTabbedPane tabs, Runnable onNew) {
+        return wrap(tabs, onNew, null);
+    }
+
+    /**
+     * As {@link #wrap(JTabbedPane, Runnable)}, but when {@code plusMenu} is
+     * given, choosing "+" shows its menu instead of opening a tab, and the item
+     * chosen does the work. The tab that was in front is selected again.
+     */
+    public static JComponent wrap(JTabbedPane tabs, Runnable onNew, java.util.function.Supplier<JPopupMenu> plusMenu) {
         // The "+" tab stays last; choosing it opens a new tab instead.
         JPanel plusBody = new JPanel();
         tabs.addTab("+", plusBody);
@@ -234,21 +243,33 @@ public final class TabStrip {
         JLabel plus = new JLabel(Glyphs.trimmed(Glyphs.plus(15, Theme.TEXT)));
         plus.setBorder(BorderFactory.createEmptyBorder(0, 4, 0, 4));
         tabs.setTabComponentAt(tabs.getTabCount() - 1, plus);
+        // What was in front before "+" was chosen, so a menu can put it back.
+        Component[] wasInFront = new Component[1];
         tabs.addChangeListener(e -> {
             int i = tabs.getSelectedIndex();
-            if (i >= 0 && tabs.getComponentAt(i) == plusBody) {
-                SwingUtilities.invokeLater(() -> {
-                    onNew.run();
-                    // Keep "+" last.
+            if (i < 0) return;
+            if (tabs.getComponentAt(i) != plusBody) { wasInFront[0] = tabs.getComponentAt(i); return; }
+            Component back = wasInFront[0];
+            SwingUtilities.invokeLater(() -> {
+                if (plusMenu != null) {
                     int p = tabs.indexOfComponent(plusBody);
-                    if (p >= 0 && p != tabs.getTabCount() - 1) {
-                        tabs.remove(p);
-                        tabs.addTab("+", plusBody);
-                        tabs.setTabComponentAt(tabs.getTabCount() - 1, plus);
-                    }
-                    if (tabs.getSelectedComponent() == plusBody && tabs.getTabCount() > 1) tabs.setSelectedIndex(tabs.getTabCount() - 2);
-                });
-            }
+                    java.awt.Rectangle r = p < 0 ? null : tabs.getBoundsAt(p);
+                    JPopupMenu m = plusMenu.get();
+                    if (m != null && r != null && tabs.isShowing()) m.show(tabs, r.x, r.y + r.height);
+                    // Opening the menu adds nothing: go back to the tab that was shown.
+                    if (back != null && back.getParent() == tabs) tabs.setSelectedComponent(back);
+                } else {
+                    onNew.run();
+                }
+                // Keep "+" last.
+                int p = tabs.indexOfComponent(plusBody);
+                if (p >= 0 && p != tabs.getTabCount() - 1) {
+                    tabs.remove(p);
+                    tabs.addTab("+", plusBody);
+                    tabs.setTabComponentAt(tabs.getTabCount() - 1, plus);
+                }
+                if (tabs.getSelectedComponent() == plusBody && tabs.getTabCount() > 1) tabs.setSelectedIndex(tabs.getTabCount() - 2);
+            });
         });
         // Any tab added later also keeps "+" at the end.
         tabs.addContainerListener(new java.awt.event.ContainerAdapter() {

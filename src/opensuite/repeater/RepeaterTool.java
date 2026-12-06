@@ -58,6 +58,25 @@ public class RepeaterTool implements ToolModule {
         if (c != null) newTab(c.svc(), new HttpMessage(c.request()), null);
     }
 
+    /** The menu of the "+" tab: what can be opened, and what can be done to the strip. */
+    private JPopupMenu plusMenu() {
+        JPopupMenu m = new JPopupMenu();
+        add(m, "New HTTP tab", Glyphs.plusRing(15, Theme.ICON), this::newBlankTab);
+        m.addSeparator();
+        add(m, "Close all tabs", Glyphs.cross(15, Theme.ICON), this::closeAllTabs);
+        JMenuItem reopen = add(m, "Reopen closed tab", Glyphs.arrow(15, Theme.ICON, 3), this::reopenClosed);
+        reopen.setEnabled(!closed.isEmpty());
+        return m;
+    }
+
+    /** Close every request tab, leaving one blank one, as the "+" menu's item does. */
+    private void closeAllTabs() {
+        for (int i = tabs.getTabCount() - 1; i >= 0; i--) {
+            if (tabs.getComponentAt(i) instanceof RepeaterTab) tabs.remove(i);
+        }
+        newBlankTab();
+    }
+
     /** Every request tab, in order (the "+" tab is not one). */
     private java.util.List<RepeaterTab> requestTabs() {
         java.util.List<RepeaterTab> out = new java.util.ArrayList<>();
@@ -138,13 +157,21 @@ public class RepeaterTool implements ToolModule {
         return mi;
     }
 
+    private static JMenuItem add(JPopupMenu m, String text, Icon icon, Runnable action) {
+        JMenuItem mi = new JMenuItem(text, icon);
+        mi.setFont(Ui.PLAIN);
+        mi.addActionListener(e -> action.run());
+        m.add(mi);
+        return mi;
+    }
+
     @Override public Tab[] tabs() {
         tabs.setFont(Ui.PLAIN);
         // Before anything has been sent here the page that says how to begin is in front.
         boolean fresh = tabs.getTabCount() == 0 && ctx != null && !ctx.settings().getBool(INTRO_HIDDEN, false);
         if (tabs.getTabCount() == 0) newBlankTab();
         pages.setOpaque(false);
-        pages.add(opensuite.ui.TabStrip.wrap(tabs, () -> newBlankTab()), "tabs");
+        pages.add(opensuite.ui.TabStrip.wrap(tabs, () -> newBlankTab(), this::plusMenu), "tabs");
         pages.add(new opensuite.ui.ToolIntro("Repeater",
                 "Modify and resend individual requests to test how the server's response changes based on your input.",
                 opensuite.ui.ToolIntro.arrows(), 51, 268, this::closeIntro, () -> {
@@ -180,6 +207,7 @@ public class RepeaterTool implements ToolModule {
                 s.secure = rt.sslBox.isSelected();
                 s.req = rt.reqEditor.message().raw();
                 s.resp = rt.respEditor.message().raw();
+                s.next = counter.get();
                 out.add(s);
             }
         }
@@ -189,21 +217,38 @@ public class RepeaterTool implements ToolModule {
     @Override public void restoreState(java.io.Serializable state) {
         if (!(state instanceof java.util.List<?> list) || list.isEmpty()) return;
         restoring = true;
-        try { tabs.removeAll(); } finally { restoring = false; }
+        try {
+            // Keep the "+" tab: it belongs to the strip, not to the project.
+            for (int i = tabs.getTabCount() - 1; i >= 0; i--) {
+                if (!"+".equals(tabs.getTitleAt(i))) tabs.remove(i);
+            }
+        } finally { restoring = false; }
+        int next = 0;
         for (Object o : list) {
             if (!(o instanceof TabState s)) continue;
             HttpService svc = new HttpService(s.host == null ? "127.0.0.1" : s.host, s.port, s.secure);
             newTab(svc, new HttpMessage(s.req == null ? new byte[0] : s.req), s.title);
-            if (tabs.getComponentAt(tabs.getTabCount() - 1) instanceof RepeaterTab rt
+            // Continue numbering where the project left off. A project saved
+            // before the counter was kept falls back to its numbered titles.
+            next = Math.max(next, s.next);
+            if (s.title != null) {
+                try { next = Math.max(next, Integer.parseInt(s.title.trim())); }
+                catch (NumberFormatException renamed) { }
+            }
+            // The tab just made is the one in front; the "+" may follow it.
+            if (tabs.getSelectedComponent() instanceof RepeaterTab rt
                     && s.resp != null && s.resp.length > 0) {
                 rt.respEditor.setMessage(svc, new HttpMessage(s.resp), rt.reqEditor.message());
             }
         }
+        counter.accumulateAndGet(next, Math::max);
     }
 
     private static final class TabState implements java.io.Serializable {
         private static final long serialVersionUID = 1L;
         String title; String host; int port; boolean secure; byte[] req; byte[] resp;
+        /** The tab counter as it stood, so numbering continues when the project is opened again. */
+        int next;
     }
 
     @Override public boolean alwaysTabbed() { return false; }
