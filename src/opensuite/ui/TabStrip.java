@@ -10,6 +10,49 @@ import java.awt.*;
  */
 public final class TabStrip {
 
+    /** Marks a tab whose component is a tab group's block rather than a request. */
+    public static final String GROUP_HEADER = "opensuite.groupHeader";
+
+    /** Set on a tab's header while it belongs to a group: the colour its pill is painted. */
+    public static final String GROUP_COLOR = "opensuite.groupColor";
+
+    /**
+     * Paint a tab's pill as a member of a group, in the group's colour, or put
+     * it back to the ordinary grey when {@code color} is null. The title and
+     * the close mark switch to a colour that reads on the fill.
+     */
+    public static void setGroupColor(Component head, Color color) {
+        if (!(head instanceof JComponent jc)) return;
+        jc.putClientProperty(GROUP_COLOR, color);
+        Color fg = color == null ? Theme.TAB_TEXT_ON : contrastOn(color);
+        Icon mark = Glyphs.trimmed(Glyphs.cross(13, color == null ? Theme.TEXT : fg));
+        for (Component c : jc.getComponents()) {
+            if (c instanceof JLabel l) l.setForeground(fg);
+            if (c instanceof JButton b) b.setIcon(mark);
+        }
+        jc.repaint();
+    }
+
+    /** The group colour a tab's header is painted in, or null when it is not in a group. */
+    public static Color groupColorOf(Component head) {
+        if (!(head instanceof JComponent jc)) return null;
+        Object v = jc.getClientProperty(GROUP_COLOR);
+        return v instanceof Color c ? c : null;
+    }
+
+    /** Black or white, whichever reads better on {@code c}. */
+    public static Color contrastOn(Color c) {
+        double l = 0.299 * c.getRed() + 0.587 * c.getGreen() + 0.114 * c.getBlue();
+        return l > 150 ? new Color(0x1A, 0x1A, 0x1A) : Color.WHITE;
+    }
+
+    /** Whether the tab at {@code index} is a tab group's block. */
+    public static boolean isGroupHeader(JTabbedPane tabs, int index) {
+        if (index < 0 || index >= tabs.getTabCount()) return false;
+        Component c = tabs.getTabComponentAt(index);
+        return c instanceof JComponent jc && Boolean.TRUE.equals(jc.getClientProperty(GROUP_HEADER));
+    }
+
     /** The shallow upward chevron that folds the strip away: 11 by 7. */
     private static final Icon FOLD = new Icon() {
         @Override public int getIconWidth() { return 11; }
@@ -209,12 +252,14 @@ public final class TabStrip {
         tabs.repaint();
     }
 
-    /** The number of tabs, not counting the "+" tab. */
+    /** The number of request tabs, not counting the "+" tab or a group's block. */
     public static int count(JTabbedPane tabs) { return realTabCount(tabs); }
 
     private static int realTabCount(JTabbedPane tabs) {
         int n = 0;
-        for (int i = 0; i < tabs.getTabCount(); i++) if (!"+".equals(tabs.getTitleAt(i))) n++;
+        for (int i = 0; i < tabs.getTabCount(); i++) {
+            if (!"+".equals(tabs.getTitleAt(i)) && !isGroupHeader(tabs, i)) n++;
+        }
         return n;
     }
 

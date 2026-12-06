@@ -85,7 +85,7 @@ public final class RepeaterTabsTest {
             Expect.isTrue(titles.contains("+"), "the + tab survives opening a project: " + titles);
         });
 
-        Harness.test("the + menu offers new HTTP, close all and reopen, each with an icon", () -> {
+        Harness.test("the + menu offers new HTTP, a new group, close all and reopen, each with an icon", () -> {
             List<String> labels = new ArrayList<>();
             boolean[] reopenEnabled = new boolean[1];
             boolean[] missingIcon = new boolean[1];
@@ -104,7 +104,7 @@ public final class RepeaterTabsTest {
                     } catch (Exception e) { throw new RuntimeException(e); }
                 });
             } catch (Exception e) { throw new RuntimeException(e); }
-            Expect.equal(labels, List.of("New HTTP tab", "Close all tabs", "Reopen closed tab"), "items");
+            Expect.equal(labels, List.of("New HTTP tab", "New tab group", "Close all tabs", "Reopen closed tab"), "items");
             Expect.isFalse(reopenEnabled[0], "nothing to reopen before a tab is closed");
             Expect.isFalse(missingIcon[0], "every item carries an icon");
         });

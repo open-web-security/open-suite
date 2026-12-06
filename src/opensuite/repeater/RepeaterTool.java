@@ -38,10 +38,28 @@ public class RepeaterTool implements ToolModule {
         // Remember a closed tab's request so it can be reopened.
         tabs.addContainerListener(new java.awt.event.ContainerAdapter() {
             @Override public void componentRemoved(java.awt.event.ContainerEvent e) {
-                if (restoring || !(e.getChild() instanceof RepeaterTab t)) return;
-                closed.push(new Closed(t.service(), t.reqEditor.bytes()));
-                while (closed.size() > 20) closed.removeLast();
+                // A tab being moved or folded away is not one the user closed.
+                if (restoring || movingTab || groupChanging) return;
+                Component child = e.getChild();
+                if (child instanceof RepeaterTab t) {
+                    TabGroup g = groupOf.remove(child);
+                    if (g != null) {
+                        g.members.remove(child);
+                        forgetHidden(g, child);
+                        updateGroupHeader(g);
+                        if (g.members.isEmpty()) removeGroup(g);
+                    }
+                    closed.push(new Closed(t.service(), t.reqEditor.bytes()));
+                    while (closed.size() > 20) closed.removeLast();
+                }
             }
+        });
+        // A group's block is not a page: choosing it by keyboard opens its first tab.
+        tabs.addChangeListener(e -> {
+            TabGroup g = headerGroup.get(tabs.getSelectedComponent());
+            if (g == null || g.collapsed || selectingHeader) return;
+            selectingHeader = true;
+            try { selectFirstMember(g); } finally { selectingHeader = false; }
         });
     }
 
@@ -49,6 +67,46 @@ public class RepeaterTool implements ToolModule {
     private record Closed(HttpService svc, byte[] request) {}
     private final java.util.ArrayDeque<Closed> closed = new java.util.ArrayDeque<>();
     private boolean restoring;
+
+    /** A named set of tabs, shown as one coloured block in the strip. */
+    static final class TabGroup {
+        String name;
+        Color color;
+        boolean collapsed;
+        final java.util.List<Component> members = new java.util.ArrayList<>();
+        /** Members taken out of the strip while the group is folded away. */
+        final java.util.List<Hidden> hidden = new java.util.ArrayList<>();
+        JPanel headerBody;
+        GroupHeader header;
+        JLabel note;
+        TabGroup(String name, Color color) { this.name = name; this.color = color; }
+    }
+
+    /** A member's title and header, kept while its group is folded away. */
+    private static final class Hidden {
+        final String title;
+        final Component tab;
+        final Component tabComponent;
+        final String tooltip;
+        Hidden(String title, Component tab, Component tabComponent, String tooltip) {
+            this.title = title; this.tab = tab; this.tabComponent = tabComponent; this.tooltip = tooltip;
+        }
+    }
+
+    /** Colours new groups take, in turn. */
+    private static final Color[] GROUP_COLORS = {
+            new Color(0xEC, 0x67, 0x3A), new Color(0x26, 0x64, 0x9D), new Color(0x2E, 0x7D, 0x32),
+            new Color(0x7B, 0x1F, 0xA2), new Color(0xB0, 0x6A, 0x00), new Color(0x00, 0x83, 0x8F),
+            new Color(0xC6, 0x28, 0x28), new Color(0x5D, 0x40, 0x37)};
+
+    private final java.util.List<TabGroup> tabGroups = new java.util.ArrayList<>();
+    private final java.util.Map<Component, TabGroup> groupOf = new java.util.HashMap<>();
+    private final java.util.Map<Component, TabGroup> headerGroup = new java.util.HashMap<>();
+    /** A tab is being reordered, not closed. */
+    private boolean movingTab;
+    /** A group is folding or unfolding, not closing its tabs. */
+    private boolean groupChanging;
+    private boolean selectingHeader;
 
     /** Rename a tab in the tab itself. */
     private void renameTab(int i) { opensuite.ui.TabStrip.editTitle(tabs, i); }
@@ -63,6 +121,7 @@ public class RepeaterTool implements ToolModule {
         JPopupMenu m = new JPopupMenu();
         // The marks: a plain plus, a bin, a curved arrow; a rule above and below Close all tabs.
         add(m, "New HTTP tab", Glyphs.plus(15, Theme.ICON), this::newBlankTab);
+        add(m, "New tab group", Glyphs.tabGroup(15, Theme.ICON), () -> newGroupDialog(null));
         m.addSeparator();
         add(m, "Close all tabs", Glyphs.trash(15, Theme.ICON), this::closeAllTabs);
         m.addSeparator();
@@ -73,10 +132,594 @@ public class RepeaterTool implements ToolModule {
 
     /** Close every request tab, leaving one blank one, as the "+" menu's item does. */
     private void closeAllTabs() {
-        for (int i = tabs.getTabCount() - 1; i >= 0; i--) {
-            if (tabs.getComponentAt(i) instanceof RepeaterTab) tabs.remove(i);
+        groupChanging = true;
+        try {
+            java.util.Set<Component> remembered = new java.util.HashSet<>();
+            // A folded-away tab is not in the strip, but it is still one to close.
+            for (TabGroup g : tabGroups) {
+                for (Component m : g.members) {
+                    if (m instanceof RepeaterTab t && remembered.add(m)) rememberClosed(t);
+                }
+            }
+            for (int i = tabs.getTabCount() - 1; i >= 0; i--) {
+                if ("+".equals(tabs.getTitleAt(i)) && !TabStrip.isGroupHeader(tabs, i)) continue;
+                Component c = tabs.getComponentAt(i);
+                if (c instanceof RepeaterTab t && remembered.add(c)) rememberClosed(t);
+                tabs.remove(i);
+            }
+            tabGroups.clear();
+            groupOf.clear();
+            headerGroup.clear();
+        } finally {
+            groupChanging = false;
         }
         newBlankTab();
+    }
+
+    // ---------------- tab groups ----------------
+
+    /** The index just before "+", or the end when the strip is not wrapped yet. */
+    private int beforePlusIndex() {
+        for (int i = 0; i < tabs.getTabCount(); i++) {
+            if ("+".equals(tabs.getTitleAt(i))) return i;
+        }
+        return tabs.getTabCount();
+    }
+
+    private int firstIndex(java.util.List<Component> members) {
+        int first = -1;
+        for (Component m : members) {
+            int i = tabs.indexOfComponent(m);
+            if (i >= 0 && (first < 0 || i < first)) first = i;
+        }
+        return first;
+    }
+
+    private int lastMemberIndex(TabGroup g) {
+        int last = -1;
+        for (Component m : g.members) {
+            int i = tabs.indexOfComponent(m);
+            if (i > last) last = i;
+        }
+        return last;
+    }
+
+    /** Open the "Create new group" window; {@code seed} is ticked beforehand. */
+    private void newGroupDialog(Component seed) { groupDialog(null, seed); }
+
+    /** Open the same window for an existing group. */
+    private void editGroupDialog(TabGroup g) { groupDialog(g, null); }
+
+    /**
+     * "Create new group": a name, a tick list of the tabs to add, and a row of
+     * colours. The same window edits an existing group.
+     */
+    private void groupDialog(TabGroup editing, Component seed) {
+        JTextField name = Ui.field(editing != null ? editing.name : "Group " + (tabGroups.size() + 1));
+        java.util.LinkedHashMap<JCheckBox, Component> choices = new java.util.LinkedHashMap<>();
+        JPanel list = new JPanel();
+        list.setLayout(new BoxLayout(list, BoxLayout.Y_AXIS));
+        list.setOpaque(false);
+        for (Object[] row : logicalTabs()) {
+            Component tab = (Component) row[0];
+            String title = (String) row[1];
+            JCheckBox box = Ui.check(title,
+                    editing != null ? groupOf.get(tab) == editing : tab == seed);
+            box.setOpaque(false);
+            box.setFont(Ui.PLAIN);
+            choices.put(box, tab);
+            list.add(box);
+        }
+        JScrollPane scroll = new JScrollPane(list);
+        scroll.setBorder(BorderFactory.createEmptyBorder());
+        scroll.setPreferredSize(new Dimension(330, Math.min(190, Math.max(48, choices.size() * 24 + 8))));
+
+        JPanel colors = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 2));
+        colors.setOpaque(false);
+        ButtonGroup colorChoice = new ButtonGroup();
+        int pick = editing != null ? nearestColor(editing.color) : tabGroups.size() % GROUP_COLORS.length;
+        JToggleButton[] swatches = new JToggleButton[GROUP_COLORS.length];
+        for (int k = 0; k < GROUP_COLORS.length; k++) {
+            JToggleButton b = new JToggleButton();
+            b.setIcon(swatch(GROUP_COLORS[k], false));
+            b.setSelectedIcon(swatch(GROUP_COLORS[k], true));
+            b.setSelected(k == pick);
+            b.setToolTipText("Colour " + (k + 1));
+            b.setContentAreaFilled(false);
+            b.setBorderPainted(false);
+            b.setFocusPainted(false);
+            b.setPreferredSize(new Dimension(26, 26));
+            colorChoice.add(b);
+            colors.add(b);
+            swatches[k] = b;
+        }
+
+        JPanel form = Ui.vbox(
+                Ui.form("Name:", name),
+                Box.createVerticalStrut(8),
+                Ui.bold("Tabs to add"),
+                Box.createVerticalStrut(3),
+                scroll,
+                Box.createVerticalStrut(8),
+                Ui.bold("Colour"),
+                Box.createVerticalStrut(2),
+                colors);
+        String title = editing == null ? "Create new group" : "Edit group";
+        String[] options = { "Cancel", "OK" };
+        int chosen = JOptionPane.showOptionDialog(ctx == null ? null : ctx.frame(), form, title,
+                JOptionPane.DEFAULT_OPTION, JOptionPane.PLAIN_MESSAGE, null, options, options[1]);
+        if (chosen != 1) return;
+        String groupName = name.getText().trim();
+        if (groupName.isEmpty()) {
+            JOptionPane.showMessageDialog(ctx == null ? null : ctx.frame(),
+                    "A tab group needs a name.", title, JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+        for (TabGroup other : tabGroups) {
+            if (other != editing && other.name.equalsIgnoreCase(groupName)) {
+                JOptionPane.showMessageDialog(ctx == null ? null : ctx.frame(),
+                        "There is already a tab group called \"" + other.name + "\".", title, JOptionPane.WARNING_MESSAGE);
+                return;
+            }
+        }
+        int colorIndex = 0;
+        for (int k = 0; k < swatches.length; k++) if (swatches[k].isSelected()) colorIndex = k;
+        java.util.List<Component> members = new java.util.ArrayList<>();
+        for (java.util.Map.Entry<JCheckBox, Component> e : choices.entrySet()) {
+            if (e.getKey().isSelected()) members.add(e.getValue());
+        }
+        if (members.isEmpty()) {
+            JOptionPane.showMessageDialog(ctx == null ? null : ctx.frame(),
+                    "Tick at least one tab to put in the group.", title, JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+        if (editing == null) createGroup(groupName, GROUP_COLORS[colorIndex], members);
+        else applyGroup(editing, groupName, GROUP_COLORS[colorIndex], members);
+    }
+
+    /** Create a group and put its block in the strip where the first tab was. */
+    TabGroup createGroup(String name, Color color, java.util.List<Component> members) {
+        TabGroup g = new TabGroup(name, color);
+        tabGroups.add(g);
+        ensureHeader(g, firstIndex(members));
+        for (Component m : members) joinGroup(g, m);
+        updateGroupHeader(g);
+        return g;
+    }
+
+    /** Apply the "Edit group" window: rename, recolour and change the members. */
+    private void applyGroup(TabGroup g, String name, Color color, java.util.List<Component> chosen) {
+        g.name = name;
+        g.color = color;
+        for (Component m : new java.util.ArrayList<>(g.members)) {
+            if (!chosen.contains(m)) detach(g, m);
+        }
+        for (Component m : chosen) {
+            if (groupOf.get(m) != g) joinGroup(g, m);
+        }
+        if (g.headerBody == null) ensureHeader(g, -1);
+        updateGroupHeader(g);
+        int i = tabs.indexOfComponent(g.headerBody);
+        if (i >= 0) tabs.setTitleAt(i, g.name);
+    }
+
+    /** Put a tab in a group, keeping the group's tabs together after its block. */
+    void joinGroup(TabGroup g, Component tab) {
+        if (g == null || tab == null || groupOf.get(tab) == g) return;
+        TabGroup old = groupOf.get(tab);
+        if (old != null) {
+            detach(old, tab);
+            if (old.members.isEmpty()) removeGroup(old);
+        }
+        if (g.collapsed) {
+            int i = tabs.indexOfComponent(tab);
+            if (i >= 0) {
+                Hidden h = new Hidden(tabs.getTitleAt(i), tab, tabs.getTabComponentAt(i), tabs.getToolTipTextAt(i));
+                movingTab = true;
+                try { tabs.remove(i); } finally { movingTab = false; }
+                g.hidden.add(h);
+            }
+            g.members.add(tab);
+            groupOf.put(tab, g);
+            updateGroupHeader(g);
+            return;
+        }
+        if (g.headerBody == null) ensureHeader(g, tabs.indexOfComponent(tab));
+        int last = lastMemberIndex(g);
+        int target = last >= 0 ? last + 1 : tabs.indexOfComponent(g.headerBody) + 1;
+        moveTab(tab, target);
+        g.members.add(tab);
+        groupOf.put(tab, g);
+        updateGroupHeader(g);
+    }
+
+    /** Take a tab out of its group and leave the group in place. */
+    private void leaveGroup(Component tab) {
+        TabGroup g = groupOf.get(tab);
+        if (g == null) return;
+        detach(g, tab);
+        if (g.members.isEmpty()) removeGroup(g);
+    }
+
+    private void detach(TabGroup g, Component tab) {
+        groupOf.remove(tab);
+        g.members.remove(tab);
+        Hidden hidden = takeHidden(g, tab);
+        if (hidden != null) {
+            // A folded-away tab that leaves its group comes back into the strip.
+            int at = tabs.indexOfComponent(g.headerBody) + 1;
+            movingTab = true;
+            try {
+                tabs.insertTab(hidden.title, null, hidden.tab, hidden.tooltip, at);
+                tabs.setTabComponentAt(at, hidden.tabComponent);
+            } finally { movingTab = false; }
+        }
+        if (g.collapsed) moveTab(tab, beforePlusIndex());
+        else if (!g.members.isEmpty()) {
+            int last = lastMemberIndex(g);
+            if (last >= 0) moveTab(tab, last + 1);
+        }
+        updateGroupHeader(g);
+    }
+
+    /** Remove every tab's membership and the group's block, leaving the tabs. */
+    private void ungroup(TabGroup g) {
+        int at = g.headerBody == null ? -1 : tabs.indexOfComponent(g.headerBody);
+        if (g.collapsed) {
+            int insert = at < 0 ? beforePlusIndex() : at + 1;
+            groupChanging = true;
+            try {
+                for (Hidden h : g.hidden) {
+                    tabs.insertTab(h.title, null, h.tab, h.tooltip, insert);
+                    tabs.setTabComponentAt(insert, h.tabComponent);
+                    insert++;
+                }
+            } finally { groupChanging = false; }
+            g.hidden.clear();
+            g.collapsed = false;
+        }
+        for (Component m : g.members) groupOf.remove(m);
+        g.members.clear();
+        removeGroup(g);
+    }
+
+    /** Close every tab of a group, and the group itself. */
+    private void closeGroup(TabGroup g) {
+        groupChanging = true;
+        try {
+            for (Component m : g.members) {
+                int i = tabs.indexOfComponent(m);
+                if (i >= 0) {
+                    if (m instanceof RepeaterTab t) rememberClosed(t);
+                    tabs.remove(i);
+                } else if (m instanceof RepeaterTab t) {
+                    // Folded away, so it is not in the strip, but it is still a tab to close.
+                    rememberClosed(t);
+                }
+            }
+            g.members.clear();
+            g.hidden.clear();
+            removeGroup(g);
+        } finally { groupChanging = false; }
+        if (TabStrip.count(tabs) == 0) newBlankTab();
+    }
+
+    private void rememberClosed(RepeaterTab t) {
+        closed.push(new Closed(t.service(), t.reqEditor.bytes()));
+        while (closed.size() > 20) closed.removeLast();
+    }
+
+    /** Remove a group's block and forget it; its tabs are left ungrouped. */
+    private void removeGroup(TabGroup g) {
+        for (Component m : g.members) groupOf.remove(m);
+        g.members.clear();
+        g.hidden.clear();
+        int i = g.headerBody == null ? -1 : tabs.indexOfComponent(g.headerBody);
+        if (i >= 0) tabs.remove(i);
+        headerGroup.remove(g.headerBody);
+        tabGroups.remove(g);
+        applyGroupColors(g);   // anything left standalone goes back to a plain pill
+    }
+
+    /** Add a group's block, unless it is already there. */
+    private void ensureHeader(TabGroup g, int at) {
+        if (g.headerBody != null) { updateGroupHeader(g); return; }
+        GroupHeader head = new GroupHeader(g);
+        head.putClientProperty(TabStrip.GROUP_HEADER, Boolean.TRUE);
+        JPanel body = new JPanel(new BorderLayout());
+        body.setBackground(Theme.BG);
+        JLabel note = Ui.label("");
+        note.setHorizontalAlignment(SwingConstants.CENTER);
+        body.add(note, BorderLayout.CENTER);
+        g.headerBody = body;
+        g.header = head;
+        g.note = note;
+        headerGroup.put(body, g);
+        if (at < 0 || at > tabs.getTabCount()) at = beforePlusIndex();
+        tabs.insertTab(g.name, null, body, "Tab group: " + g.name, at);
+        tabs.setTabComponentAt(at, head);
+        updateGroupHeader(g);
+    }
+
+    /** Repaint every member of a group, and the standalone look of anything no longer in it. */
+    private void applyGroupColors(TabGroup g) {
+        for (int i = 0; i < tabs.getTabCount(); i++) {
+            Component c = tabs.getComponentAt(i);
+            if (TabStrip.isGroupHeader(tabs, i)) continue;
+            TabGroup owner = groupOf.get(c);
+            TabStrip.setGroupColor(tabs.getTabComponentAt(i), owner == null ? null : owner.color);
+        }
+        tabs.repaint();
+    }
+
+    private void updateGroupHeader(TabGroup g) {
+        applyGroupColors(g);
+        int i = g.headerBody == null ? -1 : tabs.indexOfComponent(g.headerBody);
+        if (i >= 0) {
+            tabs.setTitleAt(i, g.name);
+            tabs.setToolTipTextAt(i, "Tab group: " + g.name
+                    + " (" + g.members.size() + (g.members.size() == 1 ? " tab)" : " tabs)"));
+        }
+        if (g.header != null) {
+            g.header.setToolTipText("Tab group: " + g.name);
+            g.header.invalidate();
+            g.header.revalidate();
+            g.header.repaint();
+        }
+        if (g.note != null) {
+            g.note.setText(g.collapsed
+                    ? "Group \"" + g.name + "\" is folded away. Click its block in the tab strip to unfold it."
+                    : "Group \"" + g.name + "\"");
+        }
+    }
+
+    /** Fold a group's tabs away, or bring them back. */
+    void setGroupCollapsed(TabGroup g, boolean collapsed) {
+        if (g == null || g.collapsed == collapsed) return;
+        Component selected = tabs.getSelectedComponent();
+        boolean selectedInside = g.members.contains(selected);
+        groupChanging = true;
+        try {
+            if (collapsed) {
+                g.hidden.clear();
+                for (Component m : g.members) {
+                    int i = tabs.indexOfComponent(m);
+                    if (i < 0) continue;
+                    g.hidden.add(new Hidden(tabs.getTitleAt(i), m, tabs.getTabComponentAt(i), tabs.getToolTipTextAt(i)));
+                    tabs.remove(i);
+                }
+                g.collapsed = true;
+            } else {
+                int at = tabs.indexOfComponent(g.headerBody) + 1;
+                for (Hidden h : g.hidden) {
+                    tabs.insertTab(h.title, null, h.tab, h.tooltip, at);
+                    tabs.setTabComponentAt(at, h.tabComponent);
+                    at++;
+                }
+                g.hidden.clear();
+                g.collapsed = false;
+            }
+        } finally { groupChanging = false; }
+        updateGroupHeader(g);
+        if (collapsed) {
+            if (selectedInside) selectNearestVisible(g);
+        } else if (selectedInside || tabs.getSelectedComponent() == g.headerBody) {
+            selectFirstMember(g);
+        }
+        tabs.revalidate();
+        tabs.repaint();
+    }
+
+    private void selectFirstMember(TabGroup g) {
+        for (Component m : g.members) {
+            if (tabs.indexOfComponent(m) >= 0) { tabs.setSelectedComponent(m); return; }
+        }
+    }
+
+    /** With a group folded away, choose the closest tab still shown. */
+    private void selectNearestVisible(TabGroup g) {
+        int h = g.headerBody == null ? -1 : tabs.indexOfComponent(g.headerBody);
+        for (int i = h + 1; i >= 0 && i < tabs.getTabCount(); i++) {
+            if (tabs.getComponentAt(i) instanceof RepeaterTab) { tabs.setSelectedComponent(tabs.getComponentAt(i)); return; }
+        }
+        for (int i = h - 1; i >= 0; i--) {
+            if (tabs.getComponentAt(i) instanceof RepeaterTab) { tabs.setSelectedComponent(tabs.getComponentAt(i)); return; }
+        }
+        if (h >= 0) tabs.setSelectedComponent(g.headerBody);
+    }
+
+    /** Move a tab within the strip without its counting as closed. */
+    private void moveTab(Component tab, int target) {
+        int from = tabs.indexOfComponent(tab);
+        if (from < 0) return;
+        if (target > from) target--;
+        if (target < 0) target = 0;
+        if (target > tabs.getTabCount()) target = tabs.getTabCount();
+        if (target == from) return;
+        String title = tabs.getTitleAt(from);
+        String tip = tabs.getToolTipTextAt(from);
+        Component head = tabs.getTabComponentAt(from);
+        boolean selected = tabs.getSelectedComponent() == tab;
+        movingTab = true;
+        try {
+            tabs.remove(from);
+            tabs.insertTab(title, null, tab, tip, target);
+            tabs.setTabComponentAt(target, head);
+        } finally { movingTab = false; }
+        if (selected) tabs.setSelectedComponent(tab);
+        tabs.revalidate();
+    }
+
+    private Hidden takeHidden(TabGroup g, Component tab) {
+        for (java.util.Iterator<Hidden> it = g.hidden.iterator(); it.hasNext();) {
+            Hidden h = it.next();
+            if (h.tab == tab) { it.remove(); return h; }
+        }
+        return null;
+    }
+
+    /** Forget a folded-away member that was closed for good. */
+    private void forgetHidden(TabGroup g, Component tab) {
+        for (java.util.Iterator<Hidden> it = g.hidden.iterator(); it.hasNext();) {
+            if (it.next().tab == tab) it.remove();
+        }
+    }
+
+    /** Every tab in the order it should be saved, whether folded away or not. */
+    private java.util.List<Object[]> logicalTabs() {
+        java.util.List<Object[]> out = new java.util.ArrayList<>();
+        java.util.Set<Component> seen = new java.util.HashSet<>();
+        for (int i = 0; i < tabs.getTabCount(); i++) {
+            Component c = tabs.getComponentAt(i);
+            TabGroup g = headerGroup.get(c);
+            if (g != null) {
+                for (Component m : g.members) {
+                    if (seen.add(m)) out.add(new Object[]{m, titleOf(g, m), g});
+                }
+            } else if (!"+".equals(tabs.getTitleAt(i)) && !groupOf.containsKey(c)) {
+                if (seen.add(c)) out.add(new Object[]{c, tabs.getTitleAt(i), null});
+            }
+        }
+        for (TabGroup g : tabGroups) {
+            for (Component m : g.members) {
+                if (seen.add(m)) out.add(new Object[]{m, titleOf(g, m), g});
+            }
+        }
+        return out;
+    }
+
+    private String titleOf(TabGroup g, Component tab) {
+        int i = tabs.indexOfComponent(tab);
+        if (i >= 0) return tabs.getTitleAt(i);
+        for (Hidden h : g.hidden) if (h.tab == tab) return h.title;
+        return "";
+    }
+
+    /** Look at a group from a test or another part of the tool. */
+    TabGroup groupOfTab(Component tab) { return groupOf.get(tab); }
+    java.util.List<TabGroup> groups() { return java.util.Collections.unmodifiableList(tabGroups); }
+    Component headerOf(TabGroup g) { return g.header; }
+
+    private static int nearestColor(Color c) {
+        for (int i = 0; i < GROUP_COLORS.length; i++) if (GROUP_COLORS[i].equals(c)) return i;
+        return 0;
+    }
+
+    private static Color contrast(Color c) { return TabStrip.contrastOn(c); }
+
+    /**
+     * The block a tab group shows in the strip: its colour, its name, how many
+     * tabs it holds, and a chevron that folds it away.
+     */
+    private final class GroupHeader extends JPanel {
+        private final TabGroup group;
+
+        GroupHeader(TabGroup group) {
+            this.group = group;
+            setOpaque(false);
+            setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+            setToolTipText("Tab group: " + group.name);
+            addMouseListener(new java.awt.event.MouseAdapter() {
+                @Override public void mousePressed(java.awt.event.MouseEvent e) {
+                    if (e.isPopupTrigger()) { showMenu(e); return; }
+                    if (!SwingUtilities.isLeftMouseButton(e)) return;
+                    if (chevronArea().contains(e.getPoint()) || group.collapsed) {
+                        setGroupCollapsed(group, !group.collapsed);
+                        return;
+                    }
+                    // Choosing the block brings the group's first tab to the front.
+                    int i = tabs.indexOfComponent(group.headerBody);
+                    if (i >= 0) tabs.setSelectedIndex(i);
+                }
+
+                @Override public void mouseReleased(java.awt.event.MouseEvent e) {
+                    if (e.isPopupTrigger()) showMenu(e);
+                }
+
+                private void showMenu(java.awt.event.MouseEvent e) {
+                    groupMenu(group).show(e.getComponent(), e.getX(), e.getY());
+                }
+            });
+        }
+
+        /** The right-hand part of the block where the chevron is drawn. */
+        private Rectangle chevronArea() {
+            return new Rectangle(Math.max(0, getWidth() - 26), 0, 26, getHeight());
+        }
+
+        @Override public Dimension getPreferredSize() {
+            FontMetrics fm = getFontMetrics(groupFont());
+            String count = String.valueOf(group.members.size());
+            int w = 10 + fm.stringWidth(group.name) + 6 + fm.stringWidth(count) + 8 + 12 + 8;
+            return new Dimension(Math.max(52, w), 30);
+        }
+
+        @Override public Dimension getMinimumSize() { return getPreferredSize(); }
+
+        @Override protected void paintComponent(Graphics g0) {
+            Graphics2D g = (Graphics2D) g0.create();
+            g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+            g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+            int w = getWidth(), h = getHeight();
+            g.setColor(group.color);
+            g.fillRoundRect(0, 0, Math.max(0, w), Math.max(0, h), 10, 10);
+            // An open group's tabs continue the block on the right, so that edge is square.
+            if (!group.collapsed && !group.members.isEmpty()) {
+                g.fillRect(Math.max(0, w - 10), 0, Math.min(10, w), h);
+            }
+
+            g.setColor(contrast(group.color));
+            g.setFont(groupFont());
+            FontMetrics fm = g.getFontMetrics();
+            int y = (h - fm.getHeight()) / 2 + fm.getAscent();
+            g.drawString(group.name, 9, y);
+            int nameEnd = 9 + fm.stringWidth(group.name);
+            g.setColor(new Color(contrast(group.color).getRed(), contrast(group.color).getGreen(),
+                    contrast(group.color).getBlue(), 170));
+            String count = String.valueOf(group.members.size());
+            g.drawString(count, nameEnd + 6, y);
+
+            // The chevron points down when the group is open and right when folded.
+            int cx = w - 17, cy = h / 2;
+            java.awt.geom.Path2D p = new java.awt.geom.Path2D.Double();
+            if (group.collapsed) {
+                p.moveTo(cx - 2, cy - 4);
+                p.lineTo(cx + 3, cy);
+                p.lineTo(cx - 2, cy + 4);
+            } else {
+                p.moveTo(cx - 4, cy - 2);
+                p.lineTo(cx, cy + 3);
+                p.lineTo(cx + 4, cy - 2);
+            }
+            g.setColor(contrast(group.color));
+            g.setStroke(new BasicStroke(1.8f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+            g.draw(p);
+            g.dispose();
+        }
+    }
+
+    private static Font groupFont() {
+        return Ui.PLAIN.deriveFont(Font.BOLD, Ui.PLAIN.getSize2D());
+    }
+
+    private static Icon swatch(Color c, boolean selected) {
+        return new Icon() {
+            @Override public int getIconWidth() { return 20; }
+            @Override public int getIconHeight() { return 20; }
+            @Override public void paintIcon(Component comp, Graphics g0, int x, int y) {
+                Graphics2D g = (Graphics2D) g0.create();
+                g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                g.setColor(c);
+                g.fillRoundRect(x + 1, y + 1, 18, 18, 6, 6);
+                if (selected) {
+                    g.setColor(contrast(c));
+                    g.setStroke(new BasicStroke(2f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+                    g.drawLine(x + 6, y + 11, x + 9, y + 14);
+                    g.drawLine(x + 9, y + 14, x + 15, y + 6);
+                }
+                g.dispose();
+            }
+        };
     }
 
     /** Every request tab, in order (the "+" tab is not one). */
@@ -126,8 +769,10 @@ public class RepeaterTool implements ToolModule {
 
     /** The right-click menu of one tab's header. */
     private JPopupMenu tabMenu(Component c) {
+        TabGroup header = headerGroup.get(c);
+        if (header != null) return groupMenu(header);
         JPopupMenu m = new JPopupMenu();
-        if (!(c instanceof RepeaterTab tab)) return m;
+        if (!(c instanceof RepeaterTab tab)) { addGroupMenu(m, c); return m; }
         int index = tabs.indexOfComponent(tab);
         add(m, "Rename tab", () -> renameTab(index));
         add(m, "Duplicate tab", () -> newTab(tab.service(), new HttpMessage(tab.reqEditor.bytes()), null));
@@ -148,6 +793,42 @@ public class RepeaterTool implements ToolModule {
         left.setEnabled(index > 0);
         right.setEnabled(index < requestTabs().size() - 1);
         reopen.setEnabled(!closed.isEmpty());
+        addGroupMenu(m, tab);
+        return m;
+    }
+
+    /**
+     * "Add tab to group", always offered on a tab, with a new group first.
+     * A tab belongs to one group at a time.
+     */
+    private void addGroupMenu(JPopupMenu m, Component tab) {
+        if (m.getComponentCount() > 0) m.addSeparator();
+        JMenu join = new JMenu("Add tab to group");
+        join.setFont(Ui.PLAIN);
+        JMenuItem fresh = new JMenuItem("New tab group");
+        fresh.setFont(Ui.PLAIN);
+        fresh.addActionListener(e -> newGroupDialog(tab));
+        join.add(fresh);
+        if (!tabGroups.isEmpty()) join.addSeparator();
+        for (TabGroup g : tabGroups) {
+            JCheckBoxMenuItem mi = new JCheckBoxMenuItem(g.name, groupOf.get(tab) == g);
+            mi.setFont(Ui.PLAIN);
+            mi.addActionListener(e -> joinGroup(g, tab));
+            join.add(mi);
+        }
+        m.add(join);
+        TabGroup mine = groupOf.get(tab);
+        if (mine != null) add(m, "Remove from tab group", () -> leaveGroup(tab));
+    }
+
+    /** The right-click menu of a group's block. */
+    private JPopupMenu groupMenu(TabGroup g) {
+        JPopupMenu m = new JPopupMenu();
+        add(m, g.collapsed ? "Expand group" : "Collapse group", () -> setGroupCollapsed(g, !g.collapsed));
+        add(m, "Edit group", () -> editGroupDialog(g));
+        m.addSeparator();
+        add(m, "Ungroup tabs", () -> ungroup(g));
+        add(m, "Close group", () -> closeGroup(g));
         return m;
     }
 
@@ -199,37 +880,83 @@ public class RepeaterTool implements ToolModule {
     }
 
     @Override public java.io.Serializable saveState() {
-        java.util.ArrayList<TabState> out = new java.util.ArrayList<>();
-        for (int i = 0; i < tabs.getTabCount(); i++) {
-            if (tabs.getComponentAt(i) instanceof RepeaterTab rt) {
-                TabState s = new TabState();
-                s.title = tabs.getTitleAt(i);
-                s.host = rt.hostField.getText();
-                try { s.port = Integer.parseInt(rt.portField.getText().trim()); } catch (Exception e) { s.port = 80; }
-                s.secure = rt.sslBox.isSelected();
-                s.req = rt.reqEditor.message().raw();
-                s.resp = rt.respEditor.message().raw();
-                s.next = counter.get();
-                out.add(s);
-            }
+        java.util.ArrayList<TabState> rows = new java.util.ArrayList<>();
+        for (Object[] row : logicalTabs()) {
+            if (!(row[0] instanceof RepeaterTab rt)) continue;
+            TabGroup g = (TabGroup) row[2];
+            TabState s = new TabState();
+            s.title = (String) row[1];
+            s.group = g == null ? null : g.name;
+            s.host = rt.hostField.getText();
+            try { s.port = Integer.parseInt(rt.portField.getText().trim()); } catch (Exception e) { s.port = 80; }
+            s.secure = rt.sslBox.isSelected();
+            s.req = rt.reqEditor.message().raw();
+            s.resp = rt.respEditor.message().raw();
+            s.next = counter.get();
+            rows.add(s);
         }
-        return out.isEmpty() ? null : out;
+        java.util.ArrayList<GroupState> groups = new java.util.ArrayList<>();
+        for (TabGroup g : tabGroups) {
+            if (g.members.isEmpty()) continue;
+            GroupState gs = new GroupState();
+            gs.name = g.name;
+            gs.rgb = g.color.getRGB();
+            gs.collapsed = g.collapsed;
+            groups.add(gs);
+        }
+        if (rows.isEmpty() && groups.isEmpty()) return null;
+        // With no groups the tab list is all there is, so it is saved in the
+        // shape earlier builds already read: a group-free project still opens
+        // in a build that has no tab groups at all.
+        if (groups.isEmpty()) return rows;
+        Snapshot snap = new Snapshot();
+        snap.tabs = rows;
+        snap.groups = groups;
+        return snap;
     }
 
     @Override public void restoreState(java.io.Serializable state) {
-        if (!(state instanceof java.util.List<?> list) || list.isEmpty()) return;
+        java.util.List<?> rows;
+        java.util.List<?> savedGroups = java.util.Collections.emptyList();
+        if (state instanceof Snapshot snap) {
+            rows = snap.tabs == null ? java.util.Collections.emptyList() : snap.tabs;
+            savedGroups = snap.groups == null ? java.util.Collections.emptyList() : snap.groups;
+        } else if (state instanceof java.util.List<?> list) {
+            // A project saved before tab groups existed.
+            rows = list;
+        } else {
+            return;
+        }
+        if (rows.isEmpty() && savedGroups.isEmpty()) return;
+
         restoring = true;
+        groupChanging = true;
         try {
             // Keep the "+" tab: it belongs to the strip, not to the project.
             for (int i = tabs.getTabCount() - 1; i >= 0; i--) {
-                if (!"+".equals(tabs.getTitleAt(i))) tabs.remove(i);
+                if ("+".equals(tabs.getTitleAt(i)) && !TabStrip.isGroupHeader(tabs, i)) continue;
+                tabs.remove(i);
             }
-        } finally { restoring = false; }
+            tabGroups.clear();
+            groupOf.clear();
+            headerGroup.clear();
+        } finally {
+            restoring = false;
+            groupChanging = false;
+        }
+
         int next = 0;
-        for (Object o : list) {
+        java.util.List<Component> madeTabs = new java.util.ArrayList<>();
+        java.util.List<String> groupNames = new java.util.ArrayList<>();
+        for (Object o : rows) {
             if (!(o instanceof TabState s)) continue;
             HttpService svc = new HttpService(s.host == null ? "127.0.0.1" : s.host, s.port, s.secure);
-            newTab(svc, new HttpMessage(s.req == null ? new byte[0] : s.req), s.title);
+            RepeaterTab rt = newTab(svc, new HttpMessage(s.req == null ? new byte[0] : s.req), s.title);
+            if (s.resp != null && s.resp.length > 0) {
+                rt.respEditor.setMessage(svc, new HttpMessage(s.resp), rt.reqEditor.message());
+            }
+            madeTabs.add(rt);
+            groupNames.add(s.group);
             // Continue numbering where the project left off. A project saved
             // before the counter was kept falls back to its numbered titles.
             next = Math.max(next, s.next);
@@ -237,13 +964,34 @@ public class RepeaterTool implements ToolModule {
                 try { next = Math.max(next, Integer.parseInt(s.title.trim())); }
                 catch (NumberFormatException renamed) { }
             }
-            // The tab just made is the one in front; the "+" may follow it.
-            if (tabs.getSelectedComponent() instanceof RepeaterTab rt
-                    && s.resp != null && s.resp.length > 0) {
-                rt.respEditor.setMessage(svc, new HttpMessage(s.resp), rt.reqEditor.message());
+        }
+
+        java.util.Map<String, TabGroup> byName = new java.util.LinkedHashMap<>();
+        for (Object o : savedGroups) {
+            if (!(o instanceof GroupState gs) || gs.name == null || gs.name.isBlank()) continue;
+            TabGroup g = new TabGroup(gs.name, new Color(gs.rgb, true));
+            tabGroups.add(g);
+            byName.put(gs.name, g);
+        }
+        for (int i = 0; i < madeTabs.size(); i++) {
+            TabGroup g = groupNames.get(i) == null ? null : byName.get(groupNames.get(i));
+            if (g != null) joinGroup(g, madeTabs.get(i));
+        }
+        for (TabGroup g : tabGroups) if (g.headerBody == null) ensureHeader(g, -1);
+        for (Object o : savedGroups) {
+            if (o instanceof GroupState gs && gs.collapsed) {
+                TabGroup g = byName.get(gs.name);
+                if (g != null) setGroupCollapsed(g, true);
             }
         }
         counter.accumulateAndGet(next, Math::max);
+    }
+
+    /** The state of one project: its request tabs and the groups that hold them. */
+    private static final class Snapshot implements java.io.Serializable {
+        private static final long serialVersionUID = 1L;
+        java.util.List<TabState> tabs;
+        java.util.List<GroupState> groups;
     }
 
     private static final class TabState implements java.io.Serializable {
@@ -251,6 +999,16 @@ public class RepeaterTool implements ToolModule {
         String title; String host; int port; boolean secure; byte[] req; byte[] resp;
         /** The tab counter as it stood, so numbering continues when the project is opened again. */
         int next;
+        /** The group this tab belonged to, or null when it stood on its own. */
+        String group;
+    }
+
+    /** A tab group as the project keeps it: its name, colour and whether it was folded away. */
+    private static final class GroupState implements java.io.Serializable {
+        private static final long serialVersionUID = 1L;
+        String name;
+        int rgb;
+        boolean collapsed;
     }
 
     @Override public boolean alwaysTabbed() { return false; }
@@ -305,15 +1063,17 @@ public class RepeaterTool implements ToolModule {
         newTab(new HttpService("", 80, false), new HttpMessage(new byte[0]), null);
     }
 
-    private void newTab(HttpService svc, HttpMessage req, String caption) {
+    private RepeaterTab newTab(HttpService svc, HttpMessage req, String caption) {
         if (svc == null) svc = new HttpService("127.0.0.1", 80, false);
         if (req == null) req = new HttpMessage(Bytes.bytes("GET / HTTP/1.1\r\nHost: " + svc.host() + "\r\n\r\n"));
         RepeaterTab tab = new RepeaterTab(svc, req);
         String title = caption != null && !caption.isBlank() ? caption : String.valueOf(counter.incrementAndGet());
         closeIntro();
-        tabs.addTab(title, tab);
+        // Keep the "+" tab last.
+        tabs.insertTab(title, null, tab, null, beforePlusIndex());
         opensuite.ui.TabStrip.closable(tabs, tabs.indexOfComponent(tab));
         tabs.setSelectedComponent(tab);
+        return tab;
     }
 
     private class RepeaterTab extends JPanel {
