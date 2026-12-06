@@ -4,8 +4,11 @@ import javax.net.ssl.*;
 import java.io.*;
 import java.net.*;
 import java.security.cert.X509Certificate;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Locale;
 import java.util.zip.GZIPInputStream;
+import java.util.zip.Inflater;
 import java.util.zip.InflaterInputStream;
 
 /**
@@ -661,7 +664,66 @@ public class HttpClient {
         return Bytes.str(b.toByteArray());
     }
 
-    /** Replace a compressed body with its plaintext, dropping the header. */
+    /** Thrown by {@link #decodeBody} when the decoded body would be longer than the limit it was given. */
+    public static final class BodyTooLarge extends IOException {
+        public BodyTooLarge() { super("the decoded body is over the limit"); }
+        @Override public synchronized Throwable fillInStackTrace() { return this; }   // an expected outcome, not worth a trace
+    }
+
+    /**
+     * The body with its Content-Encoding undone: gzip, deflate (with or without the zlib wrapper), brotli,
+     * and several of them stacked, last applied first undone. Reading stops at {@code max} decoded bytes, so
+     * a small body that expands enormously cannot use up memory.
+     *
+     * @return the plain body, or null when there is nothing to undo or an encoding is not one known here
+     * @throws BodyTooLarge when the decoded body is longer than {@code max}
+     * @throws IOException  when the body does not decode
+     */
+    public static byte[] decodeBody(String contentEncoding, byte[] body, int max) throws IOException {
+        if (contentEncoding == null) return null;
+        List<String> encodings = new ArrayList<>();
+        for (String part : contentEncoding.split(",")) {
+            String e = part.strip().toLowerCase(Locale.ROOT);
+            if (!e.isEmpty() && !e.equals("identity")) encodings.add(e);
+        }
+        if (encodings.isEmpty()) return null;
+        byte[] now = body;
+        for (int i = encodings.size() - 1; i >= 0; i--) {
+            switch (encodings.get(i)) {
+                case "gzip", "x-gzip" -> now = readAll(new GZIPInputStream(new ByteArrayInputStream(now)), max);
+                case "deflate" -> {
+                    try {
+                        now = readAll(new InflaterInputStream(new ByteArrayInputStream(now)), max);
+                    } catch (BodyTooLarge e) {
+                        throw e;
+                    } catch (IOException zlibFailed) {
+                        // Some servers send the raw stream, without the zlib wrapper that the standard asks for.
+                        Inflater raw = new Inflater(true);
+                        try { now = readAll(new InflaterInputStream(new ByteArrayInputStream(now), raw), max); }
+                        finally { raw.end(); }
+                    }
+                }
+                case "br" -> now = readAll(new org.brotli.dec.BrotliInputStream(new ByteArrayInputStream(now)), max);
+                default -> { return null; }
+            }
+        }
+        return now;
+    }
+
+    /** All of a stream, or a BodyTooLarge when it holds more than {@code max} bytes. */
+    private static byte[] readAll(InputStream in, int max) throws IOException {
+        try (in) {
+            ByteArrayOutputStream out = new ByteArrayOutputStream();
+            byte[] buf = new byte[8192];
+            int k;
+            while ((k = in.read(buf)) > 0) {
+                if ((long) out.size() + k > max) throw new BodyTooLarge();
+                out.write(buf, 0, k);
+            }
+            return out.toByteArray();
+        }
+    }
+
     /** The most a compressed body is unpacked to; the default leaves room for several at once. */
     public static volatile long unpackLimitBytes = 0;
 
@@ -670,36 +732,22 @@ public class HttpClient {
         return set > 0 ? set : Math.min(512L << 20, Math.max(16L << 20, Runtime.getRuntime().maxMemory() / 8));
     }
 
+    /** Replace a compressed body with its plaintext, dropping the header. Past the limit it is left as it was received. */
     public static void unpack(HttpMessage m) {
         String ce = m.header("Content-Encoding");
-        if (ce == null) return;
-        String enc = ce.trim().toLowerCase(Locale.ROOT);
-        byte[] body = m.body();
-        if (body.length == 0) return;
+        if (ce == null || m.body().length == 0) return;
         try {
-            InputStream src = new ByteArrayInputStream(body);
-            InputStream dec;
-            if (enc.contains("gzip")) dec = new GZIPInputStream(src);
-            else if (enc.contains("deflate")) dec = new InflaterInputStream(src);
-            else if (enc.contains("br")) dec = new org.brotli.dec.BrotliInputStream(src);
-            else return;
-            ByteArrayOutputStream out = new ByteArrayOutputStream();
-            byte[] buf = new byte[8192];
-            int k;
-            long cap = unpackLimit();
-            while ((k = dec.read(buf)) > 0) {
-                // A small body can unpack to any size its sender likes. Past the limit it is left as it was received.
-                if (out.size() + (long) k > cap) throw new IOException("it unpacks to more than " + (cap >> 20) + " MB, so it is left encoded");
-                out.write(buf, 0, k);
-            }
+            // A small body can unpack to any size its sender likes.
+            byte[] plain = decodeBody(ce, m.body(), (int) Math.min(unpackLimit(), Integer.MAX_VALUE));
+            if (plain == null) return;
             m.removeHeader("Content-Encoding");
-            m.setBody(out.toByteArray());
-            m.setHeader("Content-Length", String.valueOf(out.size()));
+            m.setBody(plain);
+            m.setHeader("Content-Length", String.valueOf(plain.length));
         } catch (Exception | LinkageError e) {
             // A body that will not decode stays as received; trace it rather
             // than dropping the failure silently. LinkageError covers a
             // missing decoder jar, which must not kill the calling thread.
-            Debug.log("could not decode " + enc + " body: " + e);
+            Debug.log("could not decode " + ce.trim().toLowerCase(Locale.ROOT) + " body: " + e);
         }
     }
 }

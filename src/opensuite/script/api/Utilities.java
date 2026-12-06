@@ -32,6 +32,26 @@ public final class Utilities {
     /** @param clipboard where {@link #clipboard(String)} puts its text */
     public Utilities(Consumer<String> clipboard) { this.clipboard = clipboard; }
 
+    /**
+     * The first match of {@code regex} in {@code text}, or null. Unlike a plain
+     * {@code Matcher}, the search ends with a CancellationException when the
+     * thread is interrupted, so a pattern that backtracks for ever can be stopped.
+     */
+    public String find(String regex, String text) {
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile(regex).matcher(new Interruptible(text));
+        return m.find() ? m.group() : null;
+    }
+
+    private record Interruptible(CharSequence text) implements CharSequence {
+        @Override public int length() { return text.length(); }
+        @Override public char charAt(int i) {
+            if (Thread.currentThread().isInterrupted()) throw new java.util.concurrent.CancellationException("interrupted");
+            return text.charAt(i);
+        }
+        @Override public CharSequence subSequence(int from, int to) { return new Interruptible(text.subSequence(from, to)); }
+        @Override public String toString() { return text.toString(); }
+    }
+
     /** Add a line to the action's output; a line past the limit is kept up to it. */
     public synchronized void log(Object value) {
         if (cut || log.size() >= MAX_LINES) { cut = true; return; }

@@ -204,6 +204,7 @@ public final class Report {
                  .append("<tr><td>Host:</td><td><b>").append(esc(siteOf(i))).append("</b></td></tr>")
                  .append("<tr><td>Path:</td><td><b>").append(esc(i.path())).append("</b></td></tr>");
                 if (i.param() != null && !i.param().isBlank()) b.append("<tr><td>Parameter:</td><td><b>").append(esc(i.param())).append("</b></td></tr>");
+                if (i.check() != null) b.append("<tr><td>Raised by:</td><td><b>custom check ").append(esc(i.check())).append("</b></td></tr>");
                 b.append("</table>\n");
                 if (i.locationCount() > 1) {
                     b.append("<h4>Affected locations (").append(i.locationCount()).append(")</h4>\n<ul>");
@@ -321,6 +322,7 @@ public final class Report {
             el(b, "host", siteOf(i));
             el(b, "path", i.path());
             el(b, "parameter", i.param());
+            if (i.check() != null) el(b, "raisedBy", "custom check " + i.check());
             el(b, "severity", SEV[sevIndex(i)]);
             el(b, "confidence", i.confidence().label());
             if (i.locationCount() > 1) {

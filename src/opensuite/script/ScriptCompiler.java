@@ -4,7 +4,9 @@ import java.io.ByteArrayOutputStream;
 import java.io.OutputStream;
 import java.io.StringWriter;
 import java.lang.classfile.ClassFile;
+import java.lang.classfile.ClassModel;
 import java.lang.classfile.CodeElement;
+import java.lang.classfile.Instruction;
 import java.lang.classfile.MethodModel;
 import java.lang.classfile.instruction.InvokeInstruction;
 import java.lang.classfile.instruction.LineNumber;
@@ -43,23 +45,29 @@ import opensuite.core.Bytes;
 public final class ScriptCompiler {
 
     private static final String PACKAGE = "opensuite.script.gen";
-    private static final String HEADER_TEMPLATE = "package " + PACKAGE + ";\n"
-            + "import opensuite.script.api.*;\n"
-            + "import opensuite.script.CustomActionFn;\n"
-            + "import java.util.*;\n"
-            + "import java.nio.charset.*;\n"
-            + "public final class %s implements CustomActionFn {\n"
-            + "public void action(HttpRequestResponse requestResponse, Utilities utilities) throws Exception {\n";
-    /** Lines the generated class has before the script's first line. */
-    static final int HEADER_LINES = (int) HEADER_TEMPLATE.chars().filter(c -> c == '\n').count();
+    /** The generated class around a script of a kind: the one method it is the body of, in a class of the kind's interface. */
+    private static String header(ScriptKind kind) {
+        return "package " + PACKAGE + ";\n"
+                + "import opensuite.script.api.*;\n"
+                + "import " + kind.function.getName() + ";\n"
+                + "import java.util.*;\n"
+                + "import java.nio.charset.*;\n"
+                + "public final class %s implements " + kind.function.getSimpleName() + " {\n"
+                + "public " + kind.signature + " throws Exception {\n";
+    }
+
+    /** Lines the generated class has before the script's first line; the same for every kind. */
+    static final int HEADER_LINES = (int) header(ScriptKind.CUSTOM_ACTION).chars().filter(c -> c == '\n').count();
+
     private static final int CACHE_SIZE = 32;
     static final String EXIT_MESSAGE = "a script may not exit Open Suite (System.exit / Runtime.halt)";
+    static final String STRUCTURE_MESSAGE = "a script is the body of one method: it cannot add fields, methods or initialisers";
     static final String NO_COMPILER = "no Java compiler is available in this runtime";
 
     private final JavaCompiler compiler;
     private StandardJavaFileManager files;   // one for every compile, under the compiler's lock
-    private final Map<String, Compiled> cache = new LinkedHashMap<>(16, 0.75f, true) {
-        @Override protected boolean removeEldestEntry(Map.Entry<String, Compiled> eldest) { return size() > CACHE_SIZE; }
+    private final Map<String, Compiled<?>> cache = new LinkedHashMap<>(16, 0.75f, true) {
+        @Override protected boolean removeEldestEntry(Map.Entry<String, Compiled<?>> eldest) { return size() > CACHE_SIZE; }
     };
 
     /** @param compiler the JDK compiler, or null when the runtime has none */
@@ -68,16 +76,34 @@ public final class ScriptCompiler {
     public boolean available() { return compiler != null; }
 
     /** Compile a custom action, or take it from the cache. */
-    public Compiled compileCustomAction(String source) {
-        String key = sha256(source);
+    @SuppressWarnings("unchecked")
+    public Compiled<CustomActionFn> compileCustomAction(String source) { return (Compiled<CustomActionFn>) compile(ScriptKind.CUSTOM_ACTION, source); }
+
+    /** Compile a scan check, or take it from the cache. */
+    @SuppressWarnings("unchecked")
+    public Compiled<CheckFn> compileCheck(String source) { return (Compiled<CheckFn>) compile(ScriptKind.SCAN_CHECK, source); }
+
+    /**
+     * Compile a script of a kind, or take it from the cache. The typed methods above are the entry points
+     * for the kinds there are, and give the function its type; this is the one path they all take, and the one
+     * a new kind joins. Its result holds the function of the kind's interface, which {@link ScriptKind} names.
+     *
+     * @throws IllegalArgumentException for a kind that cannot be run yet
+     */
+    public Compiled<?> compile(ScriptKind kind, String source) {
+        if (!kind.runnable()) throw new IllegalArgumentException(kind.label + " scripts cannot be run yet");
+        String key = kind.prefix + sha256(source);
         synchronized (cache) {
-            Compiled hit = cache.get(key);
+            Compiled<?> hit = cache.get(key);
             if (hit != null) return hit;
         }
-        Compiled c = compile(source, key);
+        Compiled<?> c = build(kind, source, sha256(source));
         synchronized (cache) { cache.put(key, c); }
         return c;
     }
+
+    /** The line of the script that a line of the generated class is, kept within the script. */
+    private static long userLine(long generated, int scriptLines) { return Math.max(1, Math.min(scriptLines, generated - HEADER_LINES)); }
 
     /** The script line of the first frame of {@code className} in a stack trace, or -1. */
     static int scriptLine(String className, StackTraceElement[] trace) {
@@ -91,10 +117,11 @@ public final class ScriptCompiler {
         return -1;
     }
 
-    private Compiled compile(String source, String key) {
-        if (compiler == null) return new Compiled(null, null, List.of(NO_COMPILER));
-        String className = PACKAGE + ".S" + key.substring(0, 16);
-        String full = String.format(HEADER_TEMPLATE, className.substring(PACKAGE.length() + 1)) + source + "\n}}\n";
+    @SuppressWarnings("unchecked")
+    private <T> Compiled<T> build(ScriptKind kind, String source, String hash) {
+        if (compiler == null) return new Compiled<>(null, null, List.of(NO_COMPILER));
+        String className = PACKAGE + "." + kind.prefix + hash.substring(0, 16);
+        String full = String.format(header(kind), className.substring(PACKAGE.length() + 1)) + source + "\n}}\n";
         int scriptLines = Math.max(1, (int) source.lines().count());
 
         DiagnosticCollector<JavaFileObject> diagnostics = new DiagnosticCollector<>();
@@ -110,23 +137,48 @@ public final class ScriptCompiler {
             Set<String> errors = new LinkedHashSet<>();
             for (Diagnostic<? extends JavaFileObject> d : diagnostics.getDiagnostics()) {
                 if (d.getKind() != Diagnostic.Kind.ERROR) continue;
-                long line = Math.max(1, Math.min(scriptLines, d.getLineNumber() - HEADER_LINES));
-                errors.add("line " + line + ": " + summary(d.getMessage(Locale.ROOT)));
+                errors.add("line " + userLine(d.getLineNumber(), scriptLines) + ": " + summary(d.getMessage(Locale.ROOT)));
             }
             if (errors.isEmpty()) errors.add("line 1: the script did not compile");
-            return new Compiled(null, null, List.copyOf(errors));
+            return new Compiled<>(null, null, List.copyOf(errors));
         }
+        int extraAt = extraMember(classes.get(className), kind.entry());
+        if (extraAt > 0) return new Compiled<>(null, null, List.of("line " + userLine(extraAt, scriptLines) + ": " + STRUCTURE_MESSAGE));
         int exitAt = exitCall(classes.values());
-        if (exitAt > 0) {
-            return new Compiled(null, null, List.of("line " + Math.max(1, Math.min(scriptLines, exitAt - HEADER_LINES)) + ": " + EXIT_MESSAGE));
-        }
+        if (exitAt > 0) return new Compiled<>(null, null, List.of("line " + userLine(exitAt, scriptLines) + ": " + EXIT_MESSAGE));
         try {
             ClassLoader loader = new MemoryLoader(classes, ScriptCompiler.class.getClassLoader());
-            CustomActionFn fn = (CustomActionFn) loader.loadClass(className).getDeclaredConstructor().newInstance();
-            return new Compiled(fn, className, List.of());
+            T fn = (T) kind.function.cast(loader.loadClass(className).getDeclaredConstructor().newInstance());
+            return new Compiled<>(fn, className, List.of());
         } catch (ReflectiveOperationException | LinkageError e) {
-            return new Compiled(null, null, List.of("line 1: the script could not be loaded: " + e));
+            return new Compiled<>(null, null, List.of("line 1: the script could not be loaded: " + e));
         }
+    }
+
+    /**
+     * The generated line of the first thing in the script's class beyond the one method it is the body of, or 0.
+     * Anything of that kind (a static or instance initialiser, a field, another method) would run when the class
+     * is loaded, which a check does when the user only asks to compile it. Lambdas are the script's own.
+     */
+    private static int extraMember(ByteArrayOutputStream main, String entry) {
+        if (main == null) return 0;
+        ClassModel model = ClassFile.of().parse(main.toByteArray());
+        if (!model.fields().isEmpty()) return 1;
+        for (MethodModel m : model.methods()) {
+            String name = m.methodName().stringValue();
+            if (name.equals(entry) || name.startsWith("lambda$")) continue;
+            int instructions = 0, line = 0;
+            if (m.code().isPresent()) {
+                for (CodeElement e : m.code().get()) {
+                    if (e instanceof LineNumber ln && line == 0) line = ln.line();
+                    if (e instanceof Instruction) instructions++;
+                }
+            }
+            // The constructor the compiler makes is three instructions: it only calls the superclass.
+            if (name.equals("<init>") && instructions <= 3) continue;
+            return Math.max(1, line);
+        }
+        return 0;
     }
 
     /**
@@ -165,7 +217,7 @@ public final class ScriptCompiler {
         return first;
     }
 
-    private static String sha256(String s) {
+    static String sha256(String s) {
         try {
             return Bytes.toHex(MessageDigest.getInstance("SHA-256").digest(s.getBytes(StandardCharsets.UTF_8)));
         } catch (NoSuchAlgorithmException e) {

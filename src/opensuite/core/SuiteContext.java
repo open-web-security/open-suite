@@ -69,6 +69,18 @@ public class SuiteContext {
     // and the collaborator tab so one registration and one poll loop serve both.
     private final opensuite.oast.Collaborator collaborator = new opensuite.oast.Collaborator(settings);
     private final opensuite.script.ScriptEngine scripts = new opensuite.script.ScriptEngine();
+    // The custom scan checks: scripts of the library that run on scan, live and history messages.
+    private final opensuite.script.ScanChecks scanChecks = new opensuite.script.ScanChecks(
+            scripts.compiler(), new opensuite.script.ScriptLibrary(opensuite.script.ScriptKind.SCAN_CHECK.dir(opensuite.script.ScriptKind.root())),
+            new opensuite.script.EnabledScripts(settings, opensuite.script.ScriptKind.SCAN_CHECK),
+            new opensuite.script.ScanChecks.Findings(this::addIssue, this::countIssuesWhere, this::removeIssuesWhere),
+            m -> alert("scanner", m), (svc, path) -> scope.isEmpty() || scope.isInScope(svc, path), store, 2000, 1000, 1000);
+    // A project that is opened replaces the history; work queued for the old one is dropped.
+    { store.addListener(new MessageStore.Listener() {
+        @Override public void entryAdded(LogEntry e) { }
+        @Override public void entryUpdated(LogEntry e) { }
+        @Override public void reloaded(List<LogEntry> all) { scanChecks.generationChanged(); }
+    }); }
     // Session handling: the cookie jar, macros and rules, shared by every tool
     // that sends through the HttpClient session hook.
     private final opensuite.session.SessionManager sessions = new opensuite.session.SessionManager(this);
@@ -159,6 +171,7 @@ public class SuiteContext {
     public opensuite.oast.Collaborator collaborator() { return collaborator; }
     /** Compiles and runs the script library's scripts, one run at a time. */
     public opensuite.script.ScriptEngine scripts() { return scripts; }
+    public opensuite.script.ScanChecks scanChecks() { return scanChecks; }
     public opensuite.session.SessionManager sessions() { return sessions; }
     public UpstreamProxyManager upstreamProxies() { return upstreamProxies; }
     public opensuite.organizer.OrganizerStore organizer() { return organizer; }
@@ -391,6 +404,13 @@ public class SuiteContext {
     /** The issue already held for the same finding as {@code i}, or null. */
     public Issue existingIssue(Issue i) {
         return i == null ? null : issueByKey.get(i.dedupeKey());
+    }
+
+    /** How many issues match {@code p}; the set is not copied. */
+    public int countIssuesWhere(java.util.function.Predicate<Issue> p) {
+        int n = 0;
+        synchronized (issues) { for (Issue i : issues) if (p.test(i)) n++; }
+        return n;
     }
 
     /** Remove the issues matching {@code p}; returns how many were removed. */

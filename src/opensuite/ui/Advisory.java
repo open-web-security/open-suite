@@ -90,6 +90,7 @@ public final class Advisory {
             else row(b, "Path", esc(i.path()));
         }
         if (i.param() != null && !i.param().isBlank()) row(b, "Parameter", esc(i.param()));
+        if (i.check() != null) row(b, "Raised by", "custom check " + esc(i.check()));
 
         // Classification, only the parts the raising module supplied.
         if (i.moduleId() > 0) row(b, "Module", String.valueOf(i.moduleId()));

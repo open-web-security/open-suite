@@ -1,36 +1,77 @@
 package opensuite.script;
 
+import java.util.concurrent.Callable;
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.TimeUnit;
 import java.util.function.BooleanSupplier;
 
 /**
  * Runs a script on a thread of its own within a time limit. At the limit, or
  * on a stop, the thread is interrupted; one that ignores that cannot be
- * ended, so it is left running and counted.
+ * ended, so it is left running and counted, and no longer counted when it ends.
+ *
+ * <p>This is the one place that knows how to run a script and say what became
+ * of it; custom actions and scan checks (and kinds to come) each hold a runner
+ * of their own, so that a runaway script of one kind uses up only that kind's
+ * allowance of {@link #MAX_ABANDONED} threads.
  */
 final class ScriptRunner {
 
     static final int MAX_ABANDONED = 3;
-    private static final long GRACE_MILLIS = 1000;
+    private static final long DEFAULT_GRACE_MILLIS = 1000;
+    private static final int RUNNING = 0, FINISHED = 1, ABANDONED = 2;
 
     enum Outcome { DONE, TIMEOUT, STOPPED }
 
-    private final long timeoutMillis;
-    private volatile int abandoned;
+    /** How a run ended, and whether this run left a thread behind that would not stop. */
+    record Ran(Outcome outcome, boolean abandoned) {}
 
-    ScriptRunner(long timeoutMillis) { this.timeoutMillis = timeoutMillis; }
+    /** What a script returned or threw, and how its run ended. */
+    record Result<R>(Outcome outcome, R value, Throwable thrown, boolean abandoned, long millis) {}
 
-    long timeoutMillis() { return timeoutMillis; }
+    private final long timeoutMillis, graceMillis;
+    private final AtomicInteger abandoned = new AtomicInteger();
 
-    /** Scripts that were stopped but would not end. */
-    int abandoned() { return abandoned; }
+    ScriptRunner(long timeoutMillis) { this(timeoutMillis, DEFAULT_GRACE_MILLIS); }
+
+    /** @param graceMillis how long a script is given to end after it is interrupted */
+    ScriptRunner(long timeoutMillis, long graceMillis) {
+        this.timeoutMillis = timeoutMillis;
+        this.graceMillis = graceMillis;
+    }
+
+    /** The time limit in whole seconds, at least one, for a message. */
+    long timeoutSeconds() { return Math.max(1, (timeoutMillis + 999) / 1000); }
+
+    /** Scripts that were stopped, would not end, and are still running. */
+    int abandoned() { return abandoned.get(); }
 
     /** Run {@code body} and wait for it, until the limit or until {@code stopped} is true. */
-    Outcome run(Runnable body, BooleanSupplier stopped) {
+    Outcome run(Runnable body, BooleanSupplier stopped) { return execute(body, stopped).outcome(); }
+
+    /** Run {@code body}, which may throw, and give what it returned or threw with the outcome. Never throws. */
+    <R> Result<R> call(Callable<R> body, BooleanSupplier stopped) {
+        Object[] box = new Object[2];
+        long start = System.nanoTime();
+        Ran ran = execute(() -> {
+            try { box[0] = body.call(); } catch (Throwable t) { box[1] = t; }
+        }, stopped);
+        @SuppressWarnings("unchecked") R value = (R) box[0];
+        return new Result<>(ran.outcome(), value, (Throwable) box[1], ran.abandoned(), (System.nanoTime() - start) / 1_000_000);
+    }
+
+    private Ran execute(Runnable body, BooleanSupplier stopped) {
         CountDownLatch done = new CountDownLatch(1);
+        AtomicInteger state = new AtomicInteger(RUNNING);
         Thread t = new Thread(() -> {
-            try { body.run(); } finally { done.countDown(); }
+            try {
+                body.run();
+            } finally {
+                done.countDown();
+                // Given up on earlier: it is not running on without anyone's knowledge any more.
+                if (!state.compareAndSet(RUNNING, FINISHED)) abandoned.decrementAndGet();
+            }
         }, "opensuite-script");
         t.setDaemon(true);
         t.start();
@@ -41,15 +82,21 @@ final class ScriptRunner {
                 boolean stop = stopped.getAsBoolean();
                 if (stop || System.nanoTime() >= deadline) {
                     t.interrupt();
-                    if (!done.await(GRACE_MILLIS, TimeUnit.MILLISECONDS)) abandoned++;
-                    return stop ? Outcome.STOPPED : Outcome.TIMEOUT;
+                    boolean left = false;
+                    if (!done.await(graceMillis, TimeUnit.MILLISECONDS)) {
+                        // Counted first, so that a script ending at this moment cannot leave the count below zero for good.
+                        abandoned.incrementAndGet();
+                        left = state.compareAndSet(RUNNING, ABANDONED);
+                        if (!left) abandoned.decrementAndGet();
+                    }
+                    return new Ran(stop ? Outcome.STOPPED : Outcome.TIMEOUT, left);
                 }
             }
         } catch (InterruptedException e) {
             t.interrupt();
             Thread.currentThread().interrupt();
-            return Outcome.STOPPED;
+            return new Ran(Outcome.STOPPED, false);
         }
-        return Outcome.DONE;
+        return new Ran(Outcome.DONE, false);
     }
 }
