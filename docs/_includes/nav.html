@@ -2,7 +2,21 @@
   <nav class="nav" aria-label="Primary">
     <div class="wrap nav-inner">
       <a class="brand" href="{{ site.baseurl }}/" aria-label="Open Suite home">
-        <img src="{{ site.baseurl }}/images/opensuite.svg" alt="" aria-hidden="true" width="28" height="28">
+        <svg class="brand-mark" viewBox="0 0 400 400" width="28" height="28" aria-hidden="true" focusable="false">
+          <defs>
+            <g id="os-brand-cloud" transform="translate(0 2.5)">
+              <circle cx="92" cy="248" r="62"/>
+              <circle cx="142" cy="190" r="58"/>
+              <circle cx="211" cy="180" r="95"/>
+              <circle cx="300" cy="241" r="69"/>
+              <rect x="92" y="200" width="208" height="110"/>
+            </g>
+            <clipPath id="os-brand-left"><rect x="0" y="0" width="140" height="400"/></clipPath>
+            <clipPath id="os-brand-right"><rect x="152" y="0" width="248" height="400"/></clipPath>
+          </defs>
+          <use href="#os-brand-cloud" fill="var(--brand-left, #414143)" clip-path="url(#os-brand-left)"/>
+          <use href="#os-brand-cloud" fill="#EC673A" clip-path="url(#os-brand-right)"/>
+        </svg>
         <span>Open Suite</span>
       </a>
 
@@ -16,6 +30,20 @@
         <a href="{{ site.baseurl }}/docs/"{% if page.url == '/docs/' %} aria-current="page"{% elsif page.url contains '/docs/' %} aria-current="true"{% endif %}>Docs</a>
         <a href="{{ site.baseurl }}/search/"{% if page.url == '/search/' %} aria-current="page"{% endif %}>Search</a>
         <a href="https://github.com/open-web-security/open-suite">GitHub</a>
+        <div class="theme-switch" role="group" aria-label="Color theme">
+          <button type="button" data-theme-option="system" aria-pressed="true">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/></svg>
+            <span>System</span>
+          </button>
+          <button type="button" data-theme-option="light" aria-pressed="false">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg>
+            <span>Light</span>
+          </button>
+          <button type="button" data-theme-option="dark" aria-pressed="false">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M21 12.79A9 9 0 1 1 11.21 3a7 7 0 0 0 9.79 9.79z"/></svg>
+            <span>Dark</span>
+          </button>
+        </div>
         <a class="btn btn-primary nav-cta" href="{{ site.baseurl }}/download/"{% if page.url == '/download/' %} aria-current="page"{% endif %}>Download</a>
       </div>
     </div>
