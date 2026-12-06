@@ -120,6 +120,81 @@ public final class TabStrip {
         tabs.putClientProperty(RENAME_KEY, onDoubleClick);
     }
 
+    /**
+     * Rename a closable tab where it stands: its title
+     * becomes a text box in the tab itself. Enter, or a click elsewhere, keeps
+     * the new name; Escape, or an empty name, keeps the old one.
+     */
+    public static void editTitle(JTabbedPane tabs, int index) {
+        if (index < 0 || index >= tabs.getTabCount()) return;
+        if (!(tabs.getTabComponentAt(index) instanceof JPanel head)) return;
+        JLabel label = null;
+        for (Component c : head.getComponents()) {
+            if (c instanceof JTextField) return;            // already being renamed
+            if (c instanceof JLabel l && label == null) label = l;
+        }
+        if (label == null) return;
+        JLabel l = label;
+        Component tab = tabs.getComponentAt(index);
+        String before = tabs.getTitleAt(index);
+        // The tab keeps its look: the name alone becomes
+        // editable, with no box round it, and the close mark stays where it is.
+        JTextField f = new JTextField(before);
+        f.setFont(l.getFont());
+        f.setForeground(l.getForeground());
+        f.setOpaque(false);
+        f.setBorder(BorderFactory.createEmptyBorder());
+        Runnable place = () -> {
+            Dimension d = l.getPreferredSize();
+            f.setBounds(l.getX(), l.getY(), d.width + 3, d.height);
+        };
+        java.awt.event.ComponentAdapter follow = new java.awt.event.ComponentAdapter() {
+            @Override public void componentResized(java.awt.event.ComponentEvent e) { head.doLayout(); place.run(); }
+        };
+        boolean[] done = { false };
+        java.util.function.Consumer<Boolean> finish = keep -> {
+            if (done[0]) return;
+            done[0] = true;
+            head.removeComponentListener(follow);
+            head.remove(f);
+            l.setVisible(true);
+            String name = f.getText().trim();
+            int i = tabs.indexOfComponent(tab);
+            if (i >= 0) rename(tabs, i, keep && !name.isEmpty() ? name : before);
+            head.repaint();
+        };
+        // The tab grows and shrinks with what is typed: its width follows the label under the box.
+        f.getDocument().addDocumentListener(new javax.swing.event.DocumentListener() {
+            private void typed() {
+                if (done[0]) return;
+                l.setText(f.getText().isEmpty() ? " " : f.getText());
+                head.revalidate();
+                tabs.revalidate();
+                SwingUtilities.invokeLater(() -> { if (!done[0]) { head.doLayout(); place.run(); } });
+            }
+            public void insertUpdate(javax.swing.event.DocumentEvent e) { typed(); }
+            public void removeUpdate(javax.swing.event.DocumentEvent e) { typed(); }
+            public void changedUpdate(javax.swing.event.DocumentEvent e) { }
+        });
+        f.addActionListener(e -> finish.accept(true));
+        f.addFocusListener(new java.awt.event.FocusAdapter() {
+            @Override public void focusLost(java.awt.event.FocusEvent e) { finish.accept(true); }
+        });
+        f.getInputMap().put(KeyStroke.getKeyStroke(java.awt.event.KeyEvent.VK_ESCAPE, 0), "cancel-rename");
+        f.getActionMap().put("cancel-rename", new AbstractAction() {
+            @Override public void actionPerformed(java.awt.event.ActionEvent e) { finish.accept(false); }
+        });
+        head.add(f, 0);
+        head.addComponentListener(follow);
+        head.doLayout();
+        place.run();
+        l.setVisible(false);
+        head.revalidate();
+        head.repaint();
+        f.selectAll();
+        SwingUtilities.invokeLater(f::requestFocusInWindow);
+    }
+
     /** Rename a closable tab: the title and the label drawn in its header. */
     public static void rename(JTabbedPane tabs, int index, String title) {
         if (index < 0 || index >= tabs.getTabCount()) return;

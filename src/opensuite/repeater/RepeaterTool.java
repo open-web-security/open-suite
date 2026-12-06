@@ -50,11 +50,8 @@ public class RepeaterTool implements ToolModule {
     private final java.util.ArrayDeque<Closed> closed = new java.util.ArrayDeque<>();
     private boolean restoring;
 
-    private void renameTab(int i) {
-        if (i < 0) return;
-        String name = JOptionPane.showInputDialog(ctx.frame(), "Enter the new tab name", tabs.getTitleAt(i));
-        if (name != null && !name.isBlank()) opensuite.ui.TabStrip.rename(tabs, i, name.trim());
-    }
+    /** Rename a tab in the tab itself. */
+    private void renameTab(int i) { opensuite.ui.TabStrip.editTitle(tabs, i); }
 
     private void reopenClosed() {
         Closed c = closed.poll();
@@ -354,26 +351,40 @@ public class RepeaterTool implements ToolModule {
             JTextField host = Ui.field(known);
             host.addAncestorListener(new javax.swing.event.AncestorListener() {
                 @Override public void ancestorAdded(javax.swing.event.AncestorEvent e) {
-                    SwingUtilities.invokeLater(() -> { host.requestFocusInWindow(); host.selectAll(); });
+                    // After the window has given the focus to its default button.
+                    javax.swing.Timer focus = new javax.swing.Timer(120, t -> { host.requestFocusInWindow(); host.selectAll(); });
+                    focus.setRepeats(false);
+                    focus.start();
                 }
                 @Override public void ancestorRemoved(javax.swing.event.AncestorEvent e) {}
                 @Override public void ancestorMoved(javax.swing.event.AncestorEvent e) {}
             });
             JCheckBox sni = Ui.check("Override SNI", overrideSni);
-            JTextField port = Ui.shortField(portField.getText());
+            JTextField port = Ui.field(portField.getText());
             JCheckBox https = Ui.check("Use HTTPS", sslBox.isSelected());
             https.addActionListener(e -> {
                 String p = port.getText().trim();
                 if (p.equals("80") && https.isSelected()) port.setText("443");
                 else if (p.equals("443") && !https.isSelected()) port.setText("80");
             });
+            // Laid out to a fixed measure: the note on two lines, a gap, the
+            // two inputs at one width with their tick boxes set in under them, and
+            // room above the buttons.
             JTextArea about = Ui.note("Specify the details of the server to which the request will be sent.");
-            Ui.sizeNote(about, 420);
-            JPanel form = Ui.vbox(about,
-                    Ui.form("Host:", host), sni, Ui.form("Port:", port), https);
-            form.setBorder(Ui.pad(10, 10, 10, 10));
-            int ok = JOptionPane.showConfirmDialog(this, form, "Configure target details", JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE);
-            if (ok != JOptionPane.OK_OPTION) return;
+            Ui.sizeNote(about, 290);
+            for (JCheckBox box : new JCheckBox[]{ sni, https }) {
+                box.setBorder(BorderFactory.createCompoundBorder(Ui.pad(0, 8, 0, 0), box.getBorder()));
+            }
+            JPanel form = Ui.vbox(about, Box.createVerticalStrut(16),
+                    Ui.form("Host:", host), sni, Box.createVerticalStrut(8), Ui.form("Port:", port), https);
+            form.setBorder(Ui.pad(0, 0, 22, 0));
+            form.setPreferredSize(new Dimension(291, form.getPreferredSize().height));
+            // OK comes first here and Cancel after it. Option windows lay their
+            // buttons out last to first, so the choices are given in that order.
+            String[] choices = { "Cancel", "OK" };
+            int chosen = JOptionPane.showOptionDialog(this, form, "Configure target details", JOptionPane.DEFAULT_OPTION,
+                    JOptionPane.PLAIN_MESSAGE, null, choices, choices[1]);
+            if (chosen != 1) return;
             hostField.setText(host.getText().trim());
             portField.setText(port.getText().trim());
             sslBox.setSelected(https.isSelected());

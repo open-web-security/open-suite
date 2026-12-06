@@ -216,11 +216,8 @@ public class IntruderTool implements ToolModule {
         return out;
     }
 
-    private void renameTab(int i) {
-        if (i < 0) return;
-        String name = JOptionPane.showInputDialog(ctx.frame(), "Enter the new tab name", tabs.getTitleAt(i));
-        if (name != null && !name.isBlank()) opensuite.ui.TabStrip.rename(tabs, i, name.trim());
-    }
+    /** Rename a tab in the tab itself. */
+    private void renameTab(int i) { opensuite.ui.TabStrip.editTitle(tabs, i); }
 
     private void closeTabs(java.util.function.Predicate<AttackTab> which) {
         for (AttackTab t : attackTabs()) {
