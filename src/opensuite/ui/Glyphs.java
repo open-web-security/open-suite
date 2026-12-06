@@ -106,6 +106,21 @@ public final class Glyphs {
         });
     }
 
+    /** A folder: a tab group. */
+    public static Icon tabGroup(int size, Color c) {
+        return make(size, c, (g, s) -> {
+            Path2D p = new Path2D.Double();
+            p.moveTo(s * 0.08, s * 0.78);
+            p.lineTo(s * 0.08, s * 0.26);
+            p.lineTo(s * 0.38, s * 0.26);
+            p.lineTo(s * 0.48, s * 0.38);
+            p.lineTo(s * 0.92, s * 0.38);
+            p.lineTo(s * 0.92, s * 0.78);
+            p.closePath();
+            g.draw(p);
+        });
+    }
+
     /** A pencil: edit. */
     public static Icon pencil() { return pencil(SIZE, null); }
     public static Icon pencil(int size, Color c) {

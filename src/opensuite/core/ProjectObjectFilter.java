@@ -108,7 +108,9 @@ public final class ProjectObjectFilter {
             "opensuite.session.Extraction$From",
             "opensuite.organizer.OrganizerItem",
             "opensuite.proxy.HistoryFilter",
-            "opensuite.repeater.RepeaterTool$TabState"
+            "opensuite.repeater.RepeaterTool$TabState",
+            "opensuite.repeater.RepeaterTool$GroupState",
+            "opensuite.repeater.RepeaterTool$Snapshot"
     );
 
     private static final Set<String> ARCHIVE_ALLOWED = union(SNAPSHOT_ALLOWED, Set.of(
