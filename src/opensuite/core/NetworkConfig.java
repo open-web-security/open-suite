@@ -102,6 +102,12 @@ public final class NetworkConfig {
         return prefer(lookup(host, s.getInt(DNS_TIMEOUT, 300)), s.get(DNS_MODE, "system"));
     }
 
+    /** Whether Settings > Network > DNS gives this hostname an address of the user's choosing. */
+    public static boolean overridden(String host) {
+        Settings s = settings;
+        return s != null && host != null && override(s.get(DNS_OVERRIDES, ""), host) != null;
+    }
+
     /** The IP an override row gives a hostname, or null. Rows are: enabled, hostname, IP address. */
     static String override(String rows, String host) {
         for (String line : rows.split("\n")) {

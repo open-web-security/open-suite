@@ -779,6 +779,7 @@ public class RepeaterTool implements ToolModule {
                         int redirs = r.redirectsFollowed;
                         String statusText = "Done" + (redirs > 0 ? " (followed " + redirs + " redirect"
                                 + (redirs == 1 ? "" : "s") + ")" : "");
+                        if (!r.note.isEmpty()) statusText += ". " + r.note;
                         String size = String.format("%,d bytes | %,d millis", r.response.length(), ms);
                         status.setText(statusText);
                         lengthLabel.setText(size);

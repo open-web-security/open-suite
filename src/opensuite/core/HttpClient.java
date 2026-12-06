@@ -70,6 +70,8 @@ public class HttpClient {
         /** Milliseconds from the request being written to the first byte of the response; -1 when not measured. */
         public long firstByteMillis = -1;
         public String error = "";
+        /** Something the user should be told about how the request was sent; empty when there is nothing. */
+        public String note = "";
         public int redirectsFollowed;
         /** A 100 Continue the server sent before the response, when it is kept rather than removed. */
         public byte[] interim;
@@ -263,6 +265,7 @@ public class HttpClient {
             r.sentAt = one.sentAt;
             r.firstByteMillis = one.firstByteMillis;
             r.error = one.error;
+            if (!one.note.isEmpty()) r.note = one.note;
             r.response = one.response;
             if (one.interim != null) r.interim = one.interim;
             r.finalService = cur;
@@ -285,7 +288,11 @@ public class HttpClient {
                 HttpService to = new HttpService(next.getHost(), port, sec);
                 if (opt.redirectFilter != null && !opt.redirectFilter.test(cur, to)) break;
                 if (!opt.modeAcrossHosts && !to.host().equalsIgnoreCase(cur.host())) mode = HttpMode.HTTP_1;
-                String carried = opt.cookiesInRedirects ? mergeCookies(req.header("Cookie"), one.response) : null;
+                // A redirect that leaves the host, the port or the scheme leads somewhere the request's
+                // credentials were never meant for: they are not sent there, and neither are cookies,
+                // the request's own or ones the redirecting host has just set.
+                boolean elsewhere = !sameOrigin(cur, to);
+                String carried = opt.cookiesInRedirects && !elsewhere ? mergeCookies(req.header("Cookie"), one.response) : null;
                 cur = to;
                 String target = (next.getRawPath() == null || next.getRawPath().isEmpty()) ? "/" : next.getRawPath();
                 if (next.getRawQuery() != null) target += "?" + next.getRawQuery();
@@ -298,6 +305,7 @@ public class HttpClient {
                 }
                 nr.setRequestTarget(target);
                 nr.setHeader("Host", cur.defaultPort() ? cur.host() : cur.host() + ":" + cur.port());
+                if (elsewhere) for (String h : CREDENTIAL_HEADERS) nr.removeHeader(h);
                 if (carried != null && !carried.isEmpty()) nr.setHeader("Cookie", carried);
                 req = nr;
                 r.redirectsFollowed++;
@@ -331,6 +339,25 @@ public class HttpClient {
     }
 
     /** The request's cookies with the ones the response sets laid over them, as a Cookie header value. */
+    /** The headers that carry a request's credentials: none of them follows a redirect to another origin. */
+    static final String[] CREDENTIAL_HEADERS = { "Authorization", "Proxy-Authorization", "Cookie" };
+
+    /** Whether two services are the same host, port and scheme. */
+    static boolean sameOrigin(HttpService a, HttpService b) {
+        return a.host().equalsIgnoreCase(b.host()) && a.port() == b.port() && a.secure() == b.secure();
+    }
+
+    /**
+     * Whether the user's network settings send this host's traffic somewhere other than straight to
+     * its own address: an upstream proxy, the SOCKS proxy, or a DNS override. Only the HTTP/1 path
+     * applies those, so such a host is not spoken to over HTTP/2.
+     */
+    static boolean rerouted(HttpService svc) {
+        ProxyProvider p = proxyProvider;
+        if (p != null && p.proxyFor(svc) != null) return true;
+        return NetworkConfig.socksFor(svc.host()) != null || NetworkConfig.overridden(svc.host());
+    }
+
     static String mergeCookies(String existing, HttpMessage response) {
         java.util.Map<String, String> jar = new java.util.LinkedHashMap<>();
         if (existing != null) for (String pair : existing.split(";")) {
@@ -362,6 +389,14 @@ public class HttpClient {
     }
 
     private Result sendOnce(HttpService svc, HttpMessage request, Options opt, HttpMode mode) {
+        // The HTTP/2 client connects straight to the host. Where the settings route the host through a proxy
+        // or to another address, HTTP/1 is used, so the request goes the way the user set, and the result says so.
+        boolean routed = mode != null && mode != HttpMode.HTTP_1 && rerouted(svc);
+        if (routed) {
+            Result viaSettings = sendOnce(svc, request, opt, HttpMode.HTTP_1);
+            viaSettings.note = "Sent as HTTP/1: HTTP/2 is not used through an upstream proxy, the SOCKS proxy or a DNS override.";
+            return viaSettings;
+        }
         if (mode != null && mode != HttpMode.HTTP_1) {
             if (mode == opt.mode) return Http2Client.send(svc, request, opt);
             Options other = new Options();
@@ -627,6 +662,14 @@ public class HttpClient {
     }
 
     /** Replace a compressed body with its plaintext, dropping the header. */
+    /** The most a compressed body is unpacked to; the default leaves room for several at once. */
+    public static volatile long unpackLimitBytes = 0;
+
+    static long unpackLimit() {
+        long set = unpackLimitBytes;
+        return set > 0 ? set : Math.min(512L << 20, Math.max(16L << 20, Runtime.getRuntime().maxMemory() / 8));
+    }
+
     public static void unpack(HttpMessage m) {
         String ce = m.header("Content-Encoding");
         if (ce == null) return;
@@ -643,7 +686,12 @@ public class HttpClient {
             ByteArrayOutputStream out = new ByteArrayOutputStream();
             byte[] buf = new byte[8192];
             int k;
-            while ((k = dec.read(buf)) > 0) out.write(buf, 0, k);
+            long cap = unpackLimit();
+            while ((k = dec.read(buf)) > 0) {
+                // A small body can unpack to any size its sender likes. Past the limit it is left as it was received.
+                if (out.size() + (long) k > cap) throw new IOException("it unpacks to more than " + (cap >> 20) + " MB, so it is left encoded");
+                out.write(buf, 0, k);
+            }
             m.removeHeader("Content-Encoding");
             m.setBody(out.toByteArray());
             m.setHeader("Content-Length", String.valueOf(out.size()));

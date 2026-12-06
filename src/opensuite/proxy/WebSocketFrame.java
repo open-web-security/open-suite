@@ -16,6 +16,9 @@ public final class WebSocketFrame {
     public byte[] payload = new byte[0];
 
     /** Read one frame, returning null at end of stream. Payload is returned unmasked. */
+    /** The largest payload one frame may declare. Longer messages are sent as several frames. */
+    public static final long MAX_PAYLOAD = 64L << 20;
+
     public static WebSocketFrame read(InputStream in) throws IOException {
         int b0 = in.read();
         if (b0 < 0) return null;
@@ -31,7 +34,8 @@ public final class WebSocketFrame {
             len = 0;
             for (int i = 0; i < 8; i++) len = (len << 8) | readByte(in);
         }
-        if (len < 0 || len > Integer.MAX_VALUE - 8) throw new IOException("frame too large");
+        // The length is the sender's word alone, and room is made for it before a byte of it arrives.
+        if (len < 0 || len > MAX_PAYLOAD) throw new IOException("frame too large: it declares " + len + " bytes");
         byte[] mask = new byte[4];
         if (masked) readFully(in, mask);
         byte[] p = new byte[(int) len];
