@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1100 650" width="1100" height="650" role="img" aria-labelledby="title desc">
+  <title id="title">Release integrity verification</title>
+  <desc id="desc">Workflows build and smoke-test the AppImage, macOS disk image and Windows zip, then attach them to a draft release. Each published release carries a Checksums (SHA-256) section in its release notes alongside the SHA-256 digest GitHub displays beside each asset, and users compare a local SHA-256 calculation against both.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M 0 1 L 9 5 L 0 9 z" fill="#6b7c93"/>
+    </marker>
+  </defs>
+  <rect x="1" y="1" width="1098" height="648" rx="14" fill="#fbfcfe" stroke="#ccd5e0" stroke-width="1.5"/>
+  <text x="40" y="50" font-family="Arial, Helvetica, sans-serif" font-size="24" font-weight="bold" fill="#1b2a3a">Release integrity</text>
+  <text x="40" y="74" font-family="Arial, Helvetica, sans-serif" font-size="13" fill="#52657c">Every release asset is smoke-tested first and verified with two published SHA-256 references.</text>
+
+  <rect x="40" y="108" width="1020" height="68" rx="10" fill="#e6eef7" stroke="#3f5b78" stroke-width="1.6"/>
+  <text x="58" y="136" font-family="Arial, Helvetica, sans-serif" font-size="16" font-weight="bold" fill="#1b2a3a">Built and smoke-tested artifacts</text>
+  <text x="58" y="159" font-family="Arial, Helvetica, sans-serif" font-size="12.5" fill="#52657c">opensuite-x86_64.appimage, opensuite-macos-arm64.dmg and opensuite-windows-x64.zip built with pinned inputs</text>
+
+  <rect x="40" y="210" width="490" height="110" rx="10" fill="#f4f7fb" stroke="#6b7c93" stroke-width="1.5"/>
+  <text x="58" y="240" font-family="Arial, Helvetica, sans-serif" font-size="15" font-weight="bold" fill="#1b2a3a">Release notes: Checksums (SHA-256)</text>
+  <text x="58" y="264" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="bold" fill="#a85232">INTEGRITY REFERENCE 1</text>
+  <text x="58" y="288" font-family="Arial, Helvetica, sans-serif" font-size="12.5" fill="#1b2a3a">One SHA-256 line per file printed by the workflow summary</text>
+  <text x="58" y="309" font-family="Arial, Helvetica, sans-serif" font-size="12" fill="#52657c">Written into the release notes before the draft is published</text>
+
+  <rect x="570" y="210" width="490" height="110" rx="10" fill="#f4f7fb" stroke="#6b7c93" stroke-width="1.5"/>
+  <text x="588" y="240" font-family="Arial, Helvetica, sans-serif" font-size="15" font-weight="bold" fill="#1b2a3a">GitHub asset digest</text>
+  <text x="588" y="264" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="bold" fill="#a85232">INTEGRITY REFERENCE 2</text>
+  <text x="588" y="288" font-family="Arial, Helvetica, sans-serif" font-size="12.5" fill="#1b2a3a">SHA-256 computed and shown beside each uploaded asset</text>
+  <text x="588" y="309" font-family="Arial, Helvetica, sans-serif" font-size="12" fill="#52657c">Displayed by GitHub on the official release page</text>
+
+  <path d="M 285 176 L 285 206" fill="none" stroke="#6b7c93" stroke-width="1.6" marker-end="url(#arrow)"/>
+  <path d="M 815 176 L 815 206" fill="none" stroke="#6b7c93" stroke-width="1.6" marker-end="url(#arrow)"/>
+
+  <rect x="40" y="352" width="1020" height="68" rx="10" fill="#f4f7fb" stroke="#6b7c93" stroke-width="1.5"/>
+  <text x="58" y="381" font-family="Arial, Helvetica, sans-serif" font-size="15" font-weight="bold" fill="#1b2a3a">Published release on github.com/open-web-security/open-suite</text>
+  <text x="58" y="404" font-family="Arial, Helvetica, sans-serif" font-size="12.5" fill="#52657c">Maintainer checks all three assets and publishes the draft; /releases/latest/download/ serves the fixed filenames</text>
+
+  <path d="M 285 320 L 285 348" fill="none" stroke="#6b7c93" stroke-width="1.6" marker-end="url(#arrow)"/>
+  <path d="M 815 320 L 815 348" fill="none" stroke="#6b7c93" stroke-width="1.6" marker-end="url(#arrow)"/>
+
+  <rect x="40" y="452" width="320" height="110" rx="10" fill="#f4f7fb" stroke="#6b7c93" stroke-width="1.5"/>
+  <text x="58" y="482" font-family="Arial, Helvetica, sans-serif" font-size="14" font-weight="bold" fill="#1b2a3a">1. Download officially</text>
+  <text x="58" y="508" font-family="Arial, Helvetica, sans-serif" font-size="12.5" fill="#1b2a3a">Use github.com/open-web-security/open-suite</text>
+  <text x="58" y="532" font-family="Arial, Helvetica, sans-serif" font-size="12" fill="#52657c">Check which release tag latest resolves to</text>
+
+  <rect x="390" y="452" width="320" height="110" rx="10" fill="#f4f7fb" stroke="#6b7c93" stroke-width="1.5"/>
+  <text x="408" y="482" font-family="Arial, Helvetica, sans-serif" font-size="14" font-weight="bold" fill="#1b2a3a">2. Hash locally</text>
+  <text x="408" y="508" font-family="Arial, Helvetica, sans-serif" font-size="11.5" fill="#1b2a3a">sha256sum / shasum -a 256</text>
+  <text x="408" y="532" font-family="Arial, Helvetica, sans-serif" font-size="11.5" fill="#52657c">certutil -hashfile / Get-FileHash</text>
+
+  <rect x="740" y="452" width="320" height="110" rx="10" fill="#e6eef7" stroke="#3f5b78" stroke-width="1.5"/>
+  <text x="758" y="482" font-family="Arial, Helvetica, sans-serif" font-size="14" font-weight="bold" fill="#1b2a3a">3. Match both references</text>
+  <text x="758" y="508" font-family="Arial, Helvetica, sans-serif" font-size="12.5" fill="#1b2a3a">Release notes list matches local hash</text>
+  <text x="758" y="532" font-family="Arial, Helvetica, sans-serif" font-size="12" fill="#52657c">GitHub asset digest matches local hash</text>
+
+  <path d="M 200 420 L 200 448" fill="none" stroke="#6b7c93" stroke-width="1.6" marker-end="url(#arrow)"/>
+  <path d="M 550 420 L 550 448" fill="none" stroke="#6b7c93" stroke-width="1.6" marker-end="url(#arrow)"/>
+  <path d="M 900 420 L 900 448" fill="none" stroke="#6b7c93" stroke-width="1.6" marker-end="url(#arrow)"/>
+
+  <text x="40" y="596" font-family="Arial, Helvetica, sans-serif" font-size="12.5" fill="#52657c">Checksums verify file integrity against download corruption or mirror tampering; packages are not signed for developer identity.</text>
+  <text x="40" y="620" font-family="Arial, Helvetica, sans-serif" font-size="12.5" fill="#52657c">Tool versions and hashes are pinned in tools/versions, though byte-for-byte reproduction is not claimed.</text>
+</svg>
