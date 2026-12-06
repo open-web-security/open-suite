@@ -61,10 +61,12 @@ public class RepeaterTool implements ToolModule {
     /** The menu of the "+" tab: what can be opened, and what can be done to the strip. */
     private JPopupMenu plusMenu() {
         JPopupMenu m = new JPopupMenu();
-        add(m, "New HTTP tab", Glyphs.plusRing(15, Theme.ICON), this::newBlankTab);
+        // The marks: a plain plus, a bin, a curved arrow; a rule above and below Close all tabs.
+        add(m, "New HTTP tab", Glyphs.plus(15, Theme.ICON), this::newBlankTab);
         m.addSeparator();
-        add(m, "Close all tabs", Glyphs.cross(15, Theme.ICON), this::closeAllTabs);
-        JMenuItem reopen = add(m, "Reopen closed tab", Glyphs.arrow(15, Theme.ICON, 3), this::reopenClosed);
+        add(m, "Close all tabs", Glyphs.trash(15, Theme.ICON), this::closeAllTabs);
+        m.addSeparator();
+        JMenuItem reopen = add(m, "Reopen closed tab", Glyphs.restore(15, Theme.ICON), this::reopenClosed);
         reopen.setEnabled(!closed.isEmpty());
         return m;
     }

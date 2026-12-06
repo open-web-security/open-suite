@@ -255,7 +255,8 @@ public final class TabStrip {
                     int p = tabs.indexOfComponent(plusBody);
                     java.awt.Rectangle r = p < 0 ? null : tabs.getBoundsAt(p);
                     JPopupMenu m = plusMenu.get();
-                    if (m != null && r != null && tabs.isShowing()) m.show(tabs, r.x, r.y + r.height);
+                    // The menu opens over the "+" itself.
+                    if (m != null && r != null && tabs.isShowing()) m.show(tabs, r.x, r.y);
                     // Opening the menu adds nothing: go back to the tab that was shown.
                     if (back != null && back.getParent() == tabs) tabs.setSelectedComponent(back);
                 } else {
