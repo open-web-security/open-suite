@@ -28,7 +28,6 @@ VOID_TAGS = {
     "meta", "param", "source", "track", "wbr",
 }
 FRONT_MATTER_KEY = re.compile(r"^([A-Za-z][A-Za-z0-9_-]*)\s*:\s*(.*)$")
-CSS_RULE_BLOCK = re.compile(r"([^{}]*)\{([^{}]*)\}")
 TEXT_VARS = (
     "--ink", "--text", "--fg", "--foreground", "--text-color", "--color-text",
     "--body-text", "--body-color", "--font-color",
@@ -481,6 +480,33 @@ def check_accessibility(
                 problems.append("index.html: #nav-toggle needs aria-controls=\"primary-nav\"")
         if "primary-nav" not in index.ids:
             problems.append("index.html: #primary-nav is missing (the nav-toggle target)")
+        switches = [e for e in elements if "theme-switch" in e.attrs.get("class", "").split()]
+        if not switches:
+            problems.append("index.html: .theme-switch theme switcher group is missing")
+        else:
+            switch_attrs = switches[0].attrs
+            if switch_attrs.get("role", "").strip() != "group":
+                problems.append("index.html: .theme-switch needs role=\"group\"")
+            if not switch_attrs.get("aria-label", "").strip():
+                problems.append("index.html: .theme-switch needs a non-empty aria-label")
+        theme_buttons = [
+            e for e in elements if e.tag == "button" and "data-theme-option" in e.attrs
+        ]
+        found_options = {b.attrs.get("data-theme-option", "").strip() for b in theme_buttons}
+        if len(theme_buttons) != 3 or found_options != {"system", "light", "dark"}:
+            problems.append(
+                "index.html: .theme-switch needs 3 buttons for system, light and dark themes"
+            )
+        else:
+            pressed_values = [b.attrs.get("aria-pressed", "").strip() for b in theme_buttons]
+            if any(value not in ("true", "false") for value in pressed_values):
+                problems.append(
+                    "index.html: every theme switcher button needs aria-pressed=\"true\" or \"false\""
+                )
+            elif pressed_values.count("true") != 1:
+                problems.append(
+                    "index.html: exactly one theme switcher button should start with aria-pressed=\"true\""
+                )
     search = pages.get(site / "search/index.html")
     if search is None:
         problems.append("search/index.html was not parsed; cannot check search page markers")
@@ -618,22 +644,101 @@ def contrast_ratio(first: tuple[int, int, int], second: tuple[int, int, int]) ->
     return (high + 0.05) / (low + 0.05)
 
 
+def iter_css_rule_blocks(
+    css_text: str, media_context: str = ""
+) -> list[tuple[str, str, str]]:
+    """Extract (media_context, selector, body) tuples while respecting @media nesting."""
+    blocks: list[tuple[str, str, str]] = []
+    index = 0
+    length = len(css_text)
+    header_start = 0
+    quote = ""
+    while index < length:
+        char = css_text[index]
+        if quote:
+            if char == "\\" and index + 1 < length:
+                index += 2
+                continue
+            if char == quote:
+                quote = ""
+            index += 1
+            continue
+        if char in ("'", '"'):
+            quote = char
+            index += 1
+            continue
+        if char == ";":
+            header_start = index + 1
+            index += 1
+            continue
+        if char == "{":
+            header = " ".join(css_text[header_start:index].split())
+            depth = 1
+            body_start = index + 1
+            cursor = body_start
+            inner_quote = ""
+            while cursor < length and depth > 0:
+                inner = css_text[cursor]
+                if inner_quote:
+                    if inner == "\\" and cursor + 1 < length:
+                        cursor += 2
+                        continue
+                    if inner == inner_quote:
+                        inner_quote = ""
+                    cursor += 1
+                    continue
+                if inner in ("'", '"'):
+                    inner_quote = inner
+                elif inner == "{":
+                    depth += 1
+                elif inner == "}":
+                    depth -= 1
+                    if depth == 0:
+                        break
+                cursor += 1
+            body = css_text[body_start:cursor]
+            lower = header.lower()
+            if lower.startswith("@media"):
+                nested_media = f"{media_context} {header}".strip() if media_context else header
+                blocks.extend(iter_css_rule_blocks(body, nested_media))
+            elif lower.startswith(("@supports", "@layer")):
+                blocks.extend(iter_css_rule_blocks(body, media_context))
+            elif not lower.startswith("@"):
+                blocks.append((media_context, header, body))
+            index = cursor + 1
+            header_start = index
+            continue
+        index += 1
+    return blocks
+
+
 def css_palette_groups(css_text: str) -> list[tuple[str, dict[str, list[str]]]]:
-    """Collect palette variables per :root rule block."""
+    """Collect palette variables per :root rule block, including @media rules."""
     without_comments = re.sub(r"/\*.*?\*/", "", css_text, flags=re.S)
-    all_variables = css_variables(without_comments)
-    groups: list[tuple[str, dict[str, list[str]]]] = []
-    for match in CSS_RULE_BLOCK.finditer(without_comments):
-        selector = " ".join(match.group(1).split())
+    matched_blocks: list[tuple[str, str, dict[str, list[str]]]] = []
+    for media_context, selector, body in iter_css_rule_blocks(without_comments):
         if ":root" not in selector:
             continue
-        local = css_variables(match.group(2))
+        local = css_variables(body)
         if not any(name in local for name in BG_VARS):
             continue
-        variables = {name: list(values) for name, values in all_variables.items()}
+        matched_blocks.append((media_context, selector, local))
+
+    base_variables: dict[str, list[str]] = {}
+    for media_context, selector, local in matched_blocks:
+        if not media_context and "dark" not in selector.lower():
+            base_variables = {name: list(values) for name, values in local.items()}
+            break
+    if not base_variables and matched_blocks:
+        base_variables = {name: list(values) for name, values in matched_blocks[0][2].items()}
+
+    groups: list[tuple[str, dict[str, list[str]]]] = []
+    for media_context, selector, local in matched_blocks:
+        label = f"{media_context} {selector}".strip() if media_context else selector
+        variables = {name: list(values) for name, values in base_variables.items()}
         for name, values in local.items():
             variables[name] = list(values)
-        groups.append((selector, variables))
+        groups.append((label, variables))
     return groups
 
 
@@ -648,6 +753,21 @@ def check_contrast(reporter: Reporter, css_text: str) -> None:
         )
         return
     problems: list[str] = []
+    has_light = any(":root" in label.lower() and "dark" not in label.lower() for label, _ in groups)
+    has_dark_attr = any(
+        'data-theme="dark"' in label.lower() or "data-theme='dark'" in label.lower()
+        for label, _ in groups
+    )
+    has_dark_media = any(
+        "prefers-color-scheme" in label.lower() and "dark" in label.lower()
+        for label, _ in groups
+    )
+    if not has_light:
+        problems.append("no light :root palette group found")
+    if not has_dark_attr:
+        problems.append('no :root[data-theme="dark"] palette group found')
+    if not has_dark_media:
+        problems.append("no @media (prefers-color-scheme: dark) :root palette group found")
     ratios: list[str] = []
     skipped: list[str] = []
     for label, variables in groups:

@@ -1,5 +1,32 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<script>
+(function () {
+  var root = document.documentElement;
+  try {
+    root.classList.add('js');
+    var stored = null;
+    try {
+      stored = window.localStorage.getItem('opensuite-theme');
+    } catch (e) {}
+    var mode = (stored === 'light' || stored === 'dark' || stored === 'system') ? stored : 'system';
+    var theme = mode;
+    if (mode === 'system') {
+      var prefersDark = false;
+      try {
+        prefersDark = !!(window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
+      } catch (e) {}
+      theme = prefersDark ? 'dark' : 'light';
+    }
+    root.setAttribute('data-theme-mode', mode);
+    root.setAttribute('data-theme', theme);
+  } catch (e) {
+    root.setAttribute('data-theme-mode', 'system');
+    root.setAttribute('data-theme', 'light');
+  }
+})();
+</script>
 <title>{% if page.title == site.title %}{{ page.title }} - free, open-source web security testing{% else %}{{ page.title }} - Open Suite{% endif %}</title>
 <meta name="description" content="{{ page.description | default: site.description | escape }}">
 <link rel="canonical" href="{{ site.url }}{{ site.baseurl }}{{ page.url }}">
