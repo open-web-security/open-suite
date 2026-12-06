@@ -51,6 +51,7 @@ public final class RunTests {
         new opensuite.proxy.TlsPassThroughTest().run();
         new opensuite.proxy.InterceptExclusionTest().run();
         new opensuite.proxy.WebSocketFrameTest().run();
+        new opensuite.proxy.WebSocketInjectTest().run();
         new opensuite.proxy.WsMatchReplaceTest().run();
         new opensuite.proxy.HistoryFilterTest().run();
         new opensuite.engine.ScanConfigStoreTest().run();
@@ -74,6 +75,7 @@ public final class RunTests {
         new opensuite.ui.PrettyPrintTest().run();
         new opensuite.repeater.RepeaterTabsTest().run();
         new opensuite.repeater.RepeaterGroupsTest().run();
+        new opensuite.repeater.WebSocketTabTest().run();
         new opensuite.target.LinkFinderTest().run();
         new opensuite.intruder.AttackFileTest().run();
         new opensuite.intruder.AttackFilterTest().run();

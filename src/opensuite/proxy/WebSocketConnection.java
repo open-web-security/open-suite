@@ -1,6 +1,8 @@
 package opensuite.proxy;
 
 import opensuite.core.Debug;
+import opensuite.core.HttpMessage;
+import opensuite.core.HttpService;
 import opensuite.core.SuiteContext;
 import opensuite.core.WebSocketMessage;
 import opensuite.core.WebSocketMessage.Direction;
@@ -51,7 +53,7 @@ public final class WebSocketConnection {
     private static void liveChanged() { for (Runnable r : LIVE_LISTENERS) r.run(); }
 
     public final int id = IDS.incrementAndGet();
-    public final opensuite.core.HttpService service;
+    public final HttpService service;
     private final SuiteContext ctx;
     private final OutputStream clientOut; // to the browser (frames unmasked)
     private final OutputStream serverOut; // to the upstream server (frames masked)
@@ -141,10 +143,59 @@ public final class WebSocketConnection {
 
     /** Inject a new text frame towards the server, as if the client sent it. */
     public void sendTextToServer(String text) throws IOException {
-        byte[] p = text.getBytes(StandardCharsets.UTF_8);
-        byte[] frame = WebSocketFrame.encode(true, 1, p, true);
-        synchronized (serverOut) { serverOut.write(frame); serverOut.flush(); }
-        ctx.wsStore().add(new WebSocketMessage(id, host(), Direction.C2S, Op.TEXT, p, true));
+        sendToServer(1, text.getBytes(StandardCharsets.UTF_8));
+    }
+
+    /** Whether the relay is still open. */
+    public boolean isOpen() { return open; }
+
+    /** The upgrade request that created this connection, for Send to Repeater; empty if unknown. */
+    public HttpMessage handshakeRequest() { return handshake; }
+
+    /** The ws:// or wss:// URL of this connection. */
+    public String webSocketUrl() {
+        String scheme = service != null && service.secure() ? "wss" : "ws";
+        String host = service == null ? "" : service.host();
+        int port = service == null ? 80 : service.port();
+        int defaultPort = service != null && service.secure() ? 443 : 80;
+        String target = handshake == null || handshake.requestTarget() == null || handshake.requestTarget().isBlank()
+                ? "/" : handshake.requestTarget();
+        return scheme + "://" + host + (port == defaultPort ? "" : ":" + port) + target;
+    }
+
+    /** Record the handshake request this connection was created with. */
+    public void setHandshakeRequest(HttpMessage request) { this.handshake = request; }
+
+    private volatile HttpMessage handshake;
+
+    /** Inject a frame towards the upstream server (masked, as a client sends it). */
+    public void sendToServer(int opcode, byte[] payload) throws IOException {
+        sendToServer(opcode, payload, true);
+    }
+
+    /** Inject a frame towards the upstream server. */
+    public void sendToServer(int opcode, byte[] payload, boolean fin) throws IOException {
+        OutputStream target = serverOut;
+        if (target == null || !open) throw new IOException("the connection is not open");
+        byte[] p = payload == null ? new byte[0] : payload;
+        synchronized (target) { target.write(WebSocketFrame.encode(fin, opcode, p, true)); target.flush(); }
+        Op op = WebSocketMessage.opFrom(opcode);
+        if (op == Op.TEXT || op == Op.BINARY) ctx.wsStore().add(new WebSocketMessage(id, host(), Direction.C2S, op, p, true));
+    }
+
+    /** Inject a frame towards the client (unmasked, as a server sends it). */
+    public void sendToClient(int opcode, byte[] payload) throws IOException {
+        sendToClient(opcode, payload, true);
+    }
+
+    /** Inject a frame towards the client. */
+    public void sendToClient(int opcode, byte[] payload, boolean fin) throws IOException {
+        OutputStream target = clientOut;
+        if (target == null || !open) throw new IOException("the connection is not open");
+        byte[] p = payload == null ? new byte[0] : payload;
+        synchronized (target) { target.write(WebSocketFrame.encode(fin, opcode, p, false)); target.flush(); }
+        Op op = WebSocketMessage.opFrom(opcode);
+        if (op == Op.TEXT || op == Op.BINARY) ctx.wsStore().add(new WebSocketMessage(id, host(), Direction.S2C, op, p, true));
     }
 
     private String host() { return service == null ? "" : service.host(); }

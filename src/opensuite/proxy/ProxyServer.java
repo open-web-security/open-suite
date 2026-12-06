@@ -929,8 +929,10 @@ public class ProxyServer {
 
             if (resp.statusCode() != 101) return; // server declined the upgrade
             ctx.alert("proxy", "WebSocket connected to " + svc.host());
-            new WebSocketConnection(ctx, svc, clientOut, upOut,
-                    rulesApply(wsMatchReplaceInScopeOnly, svc, request) ? wsMatchReplace : List.of()).run(clientIn, upIn);
+            WebSocketConnection relay = new WebSocketConnection(ctx, svc, clientOut, upOut,
+                    rulesApply(wsMatchReplaceInScopeOnly, svc, request) ? wsMatchReplace : List.of());
+            relay.setHandshakeRequest(request);
+            relay.run(clientIn, upIn);
         } catch (Exception e) {
             ctx.alert("proxy", "WebSocket relay error: " + e.getMessage());
         } finally {

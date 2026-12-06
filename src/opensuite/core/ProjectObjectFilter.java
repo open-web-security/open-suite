@@ -110,7 +110,8 @@ public final class ProjectObjectFilter {
             "opensuite.proxy.HistoryFilter",
             "opensuite.repeater.RepeaterTool$TabState",
             "opensuite.repeater.RepeaterTool$GroupState",
-            "opensuite.repeater.RepeaterTool$Snapshot"
+            "opensuite.repeater.RepeaterTool$Snapshot",
+            "opensuite.repeater.WebSocketTab$FrameState"
     );
 
     private static final Set<String> ARCHIVE_ALLOWED = union(SNAPSHOT_ALLOWED, Set.of(
