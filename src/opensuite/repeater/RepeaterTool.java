@@ -94,10 +94,12 @@ public class RepeaterTool implements ToolModule {
     }
 
     /** Colours new groups take, in turn. */
+    /** The colours a group may take: seven soft, a grey, seven strong. */
     private static final Color[] GROUP_COLORS = {
-            new Color(0xEC, 0x67, 0x3A), new Color(0x26, 0x64, 0x9D), new Color(0x2E, 0x7D, 0x32),
-            new Color(0x7B, 0x1F, 0xA2), new Color(0xB0, 0x6A, 0x00), new Color(0x00, 0x83, 0x8F),
-            new Color(0xC6, 0x28, 0x28), new Color(0x5D, 0x40, 0x37)};
+            new Color(0xDD, 0xDD, 0xFB), new Color(0xFB, 0xD9, 0xD9), new Color(0xFB, 0xE2, 0xCC), new Color(0xD2, 0xEE, 0xD2),
+            new Color(0xDB, 0xE7, 0xFB), new Color(0xCD, 0xF1, 0xF6), new Color(0xF8, 0xD8, 0xF2), new Color(0xB9, 0xB9, 0xB9),
+            new Color(0x8E, 0x8E, 0xEE), new Color(0xE6, 0x62, 0x78), new Color(0xE6, 0x9E, 0x48), new Color(0x5D, 0xB6, 0x5D),
+            new Color(0x6A, 0x8D, 0xCE), new Color(0x5D, 0xC4, 0xD4), new Color(0xD6, 0x68, 0x98)};
 
     private final java.util.List<TabGroup> tabGroups = new java.util.ArrayList<>();
     private final java.util.Map<Component, TabGroup> groupOf = new java.util.HashMap<>();
@@ -212,9 +214,9 @@ public class RepeaterTool implements ToolModule {
         }
         JScrollPane scroll = new JScrollPane(list);
         scroll.setBorder(BorderFactory.createEmptyBorder());
-        scroll.setPreferredSize(new Dimension(330, Math.min(190, Math.max(48, choices.size() * 24 + 8))));
+        scroll.setPreferredSize(new Dimension(390, Math.min(190, Math.max(72, choices.size() * 24 + 8))));
 
-        JPanel colors = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 2));
+        JPanel colors = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 2));
         colors.setOpaque(false);
         ButtonGroup colorChoice = new ButtonGroup();
         int pick = editing != null ? nearestColor(editing.color) : tabGroups.size() % GROUP_COLORS.length;
@@ -234,20 +236,46 @@ public class RepeaterTool implements ToolModule {
             swatches[k] = b;
         }
 
+        // The window holds the name, the tick list with Select all at its right,
+        // the row of colours, then Cancel and the one coloured button.
+        JLabel all = new JLabel("<html><u>Select all</u></html>");
+        all.setFont(Ui.PLAIN);
+        all.setForeground(Ui.ACCENT);
+        all.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        all.addMouseListener(new java.awt.event.MouseAdapter() {
+            @Override public void mouseClicked(java.awt.event.MouseEvent e) { for (JCheckBox box : choices.keySet()) box.setSelected(true); }
+        });
+        JPanel listHead = new JPanel(new BorderLayout());
+        listHead.setOpaque(false);
+        listHead.add(Ui.label("Add tabs to group:"), BorderLayout.WEST);
+        listHead.add(all, BorderLayout.EAST);
+        JPanel nameHead = new JPanel(new BorderLayout());
+        nameHead.setOpaque(false);
+        nameHead.add(Ui.label("Group name:"), BorderLayout.WEST);
         JPanel form = Ui.vbox(
-                Ui.form("Name:", name),
-                Box.createVerticalStrut(8),
-                Ui.bold("Tabs to add"),
-                Box.createVerticalStrut(3),
+                nameHead,
+                Box.createVerticalStrut(6),
+                name,
+                Box.createVerticalStrut(12),
+                listHead,
+                Box.createVerticalStrut(4),
+                new JSeparator(),
                 scroll,
-                Box.createVerticalStrut(8),
-                Ui.bold("Colour"),
-                Box.createVerticalStrut(2),
+                new JSeparator(),
+                Box.createVerticalStrut(6),
                 colors);
         String title = editing == null ? "Create new group" : "Edit group";
-        String[] options = { "Cancel", "OK" };
+        JButton cancel = Ui.button("Cancel"), create = Ui.primaryButton(editing == null ? "Create" : "Save", null);
+        Object[] options = { cancel, create };
+        for (int k = 0; k < options.length; k++) {
+            int value = k;
+            ((JButton) options[k]).addActionListener(e -> {
+                JOptionPane pane = (JOptionPane) SwingUtilities.getAncestorOfClass(JOptionPane.class, (Component) e.getSource());
+                if (pane != null) pane.setValue(options[value]);
+            });
+        }
         int chosen = JOptionPane.showOptionDialog(ctx == null ? null : ctx.frame(), form, title,
-                JOptionPane.DEFAULT_OPTION, JOptionPane.PLAIN_MESSAGE, null, options, options[1]);
+                JOptionPane.DEFAULT_OPTION, JOptionPane.PLAIN_MESSAGE, null, options, create);
         if (chosen != 1) return;
         String groupName = name.getText().trim();
         if (groupName.isEmpty()) {
@@ -650,7 +678,7 @@ public class RepeaterTool implements ToolModule {
         @Override public Dimension getPreferredSize() {
             FontMetrics fm = getFontMetrics(groupFont());
             String count = String.valueOf(group.members.size());
-            int w = 10 + fm.stringWidth(group.name) + 6 + fm.stringWidth(count) + 8 + 12 + 8;
+            int w = 9 + 14 + 9 + fm.stringWidth(group.name) + 9 + Math.max(22, fm.stringWidth(count) + 14) + 8 + 12 + 8;
             return new Dimension(Math.max(52, w), 30);
         }
 
@@ -668,16 +696,27 @@ public class RepeaterTool implements ToolModule {
                 g.fillRect(Math.max(0, w - 10), 0, Math.min(10, w), h);
             }
 
-            g.setColor(contrast(group.color));
+            // Drawn as a filled folder, the name, and the count in a darker badge.
+            Color ink = contrast(group.color), deeper = deeper(group.color);
+            g.setColor(deeper);
+            java.awt.geom.Path2D folder = new java.awt.geom.Path2D.Double();
+            int fx = 9, fy = h / 2 - 6;
+            folder.moveTo(fx, fy + 12); folder.lineTo(fx, fy); folder.lineTo(fx + 5, fy); folder.lineTo(fx + 7, fy + 2.5);
+            folder.lineTo(fx + 14, fy + 2.5); folder.lineTo(fx + 14, fy + 12); folder.closePath();
+            g.fill(folder);
+            g.setColor(ink);
             g.setFont(groupFont());
             FontMetrics fm = g.getFontMetrics();
             int y = (h - fm.getHeight()) / 2 + fm.getAscent();
-            g.drawString(group.name, 9, y);
-            int nameEnd = 9 + fm.stringWidth(group.name);
-            g.setColor(new Color(contrast(group.color).getRed(), contrast(group.color).getGreen(),
-                    contrast(group.color).getBlue(), 170));
+            int nameAt = fx + 14 + 9;
+            g.drawString(group.name, nameAt, y);
+            int nameEnd = nameAt + fm.stringWidth(group.name);
             String count = String.valueOf(group.members.size());
-            g.drawString(count, nameEnd + 6, y);
+            int bw = Math.max(22, fm.stringWidth(count) + 14), bh = fm.getHeight() + 2, bx = nameEnd + 9, by = (h - bh) / 2;
+            g.setColor(deeper);
+            g.fillRoundRect(bx, by, bw, bh, bh, bh);
+            g.setColor(ink);
+            g.drawString(count, bx + (bw - fm.stringWidth(count)) / 2, y);
 
             // The chevron points down when the group is open and right when folded.
             int cx = w - 17, cy = h / 2;
@@ -692,14 +731,17 @@ public class RepeaterTool implements ToolModule {
                 p.lineTo(cx + 4, cy - 2);
             }
             g.setColor(contrast(group.color));
-            g.setStroke(new BasicStroke(1.8f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+            g.setStroke(new BasicStroke(1.3f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
             g.draw(p);
             g.dispose();
         }
     }
 
-    private static Font groupFont() {
-        return Ui.PLAIN.deriveFont(Font.BOLD, Ui.PLAIN.getSize2D());
+    private static Font groupFont() { return Ui.PLAIN; }
+
+    /** A shade of a group's colour for the marks drawn on it: the folder and the count's badge. */
+    private static Color deeper(Color c) {
+        return new Color(c.getRed() * 4 / 5, c.getGreen() * 4 / 5, c.getBlue() * 4 / 5);
     }
 
     private static Icon swatch(Color c, boolean selected) {

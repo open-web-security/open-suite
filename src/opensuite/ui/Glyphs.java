@@ -118,6 +118,9 @@ public final class Glyphs {
             p.lineTo(s * 0.92, s * 0.78);
             p.closePath();
             g.draw(p);
+            // The plus inside it: a new one.
+            g.draw(new Line2D.Double(s * 0.5, s * 0.47, s * 0.5, s * 0.69));
+            g.draw(new Line2D.Double(s * 0.39, s * 0.58, s * 0.61, s * 0.58));
         });
     }
 
