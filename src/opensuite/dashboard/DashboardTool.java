@@ -281,35 +281,7 @@ public class DashboardTool implements ToolModule {
 
     /** A choice in the Issues filter: a name in a rounded outline, fainter while it is off. */
     private static JToggleButton filterChip(String text, boolean on, java.util.function.Consumer<Boolean> changed) {
-        JToggleButton b = new JToggleButton(text, on) {
-            @Override protected void paintComponent(Graphics g) {
-                Graphics2D g2 = (Graphics2D) g.create();
-                g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-                Theme.textSmoothing(g2);
-                int h = getHeight() - 1;
-                g2.setColor(isSelected() ? Theme.CONTENT : Theme.BG);
-                g2.fillRoundRect(0, 0, getWidth() - 1, h, h, h);
-                g2.setColor(Ui.GRID);
-                g2.drawRoundRect(0, 0, getWidth() - 1, h, h, h);
-                g2.setFont(isSelected() ? Ui.BOLD : Ui.PLAIN);
-                g2.setColor(isSelected() ? Theme.TEXT : Theme.MUTED);
-                FontMetrics fm = g2.getFontMetrics();
-                g2.drawString(getText(), 8, (getHeight() - fm.getHeight()) / 2 + fm.getAscent());
-                g2.dispose();
-            }
-            @Override public Dimension getPreferredSize() {
-                FontMetrics fm = getFontMetrics(Ui.BOLD);
-                return new Dimension(fm.stringWidth(getText()) + 17, fm.getHeight() + 6);
-            }
-            @Override public Dimension getMaximumSize() { return getPreferredSize(); }
-        };
-        b.setBorder(null);
-        b.setFocusable(false);
-        b.setContentAreaFilled(false);
-        b.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
-        b.setAlignmentX(Component.LEFT_ALIGNMENT);
-        b.addActionListener(e -> changed.accept(b.isSelected()));
-        return b;
+        return Ui.chip(text, on, changed);
     }
 
     /** Where an issue came from, as the Issues filter names it. */

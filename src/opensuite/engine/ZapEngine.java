@@ -332,6 +332,33 @@ public final class ZapEngine {
         return ids;
     }
 
+    /**
+     * Keep an add-on file the user has on disk, as the store keeps one it downloaded. Returns its identifier.
+     * The file must be named as ZAP names them and say of itself that it is an add-on; one the engine
+     * already carries is refused, as for an install.
+     */
+    public static String importAddon(Path file) throws IOException {
+        String name = file.getFileName().toString();
+        if (!name.matches("[A-Za-z0-9_]+-(alpha|beta|release)-[0-9][0-9A-Za-z.]*\\.zap"))
+            throw new IOException("An add-on file is named identifier-status-version.zap, such as retire-release-0.70.0.zap.");
+        try (java.util.zip.ZipFile zip = new java.util.zip.ZipFile(file.toFile())) {
+            if (zip.getEntry("ZapAddOn.xml") == null) throw new IOException("It holds no ZapAddOn.xml, so it is not a ZAP add-on.");
+        } catch (java.util.zip.ZipException e) {
+            throw new IOException("It is not a ZAP add-on: the file cannot be read as one.");
+        }
+        String id = idOf(file);
+        ZapEngine e = locate();
+        if (e != null && e.addons().contains(id))
+            throw new IOException(id + " is included with the engine, in the version this Open Suite was tested with, and is not replaced.");
+        Path store = addonStore();
+        Files.createDirectories(store);
+        Path part = store.resolve(name + ".part");
+        Files.copy(file, part, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+        Files.move(part, store.resolve(name), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+        deleteOthers(store, id, name);
+        return id;
+    }
+
     /** Copy the add-ons of a working folder to the store, in place of other versions of the same ones. */
     static void keepAddons(Path from, Path store) throws IOException {
         Files.createDirectories(store);

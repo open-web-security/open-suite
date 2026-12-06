@@ -49,6 +49,22 @@ public final class AddonStoreTest {
                     Files.delete(ZapEngine.addonStore().resolve("jwt-alpha-1.0.3.zap"));
                     Expect.equal(ZapEngine.removeAddon("graphql"), Set.of(), "nothing was installed for it");
                     Expect.equal(ZapEngine.installedAddons(), Set.of("graphqlExtra"), "only the one asked for goes");
+                    // A file from disk is kept only if it is named and built as an add-on.
+                    Path bad = Files.writeString(tmp.resolve("notes.zap"), "x"), notZip = Files.writeString(tmp.resolve("thing-beta-1.zap"), "x");
+                    for (Path p : List.of(bad, notZip)) {
+                        boolean refused = false;
+                        try { ZapEngine.importAddon(p); } catch (java.io.IOException e) { refused = true; }
+                        Expect.isTrue(refused, p.getFileName() + " is refused");
+                    }
+                    Files.createDirectories(tmp.resolve("in"));
+                    Path good = tmp.resolve("in").resolve("mine-release-2.0.1.zap");
+                    try (java.util.zip.ZipOutputStream z = new java.util.zip.ZipOutputStream(Files.newOutputStream(good))) {
+                        z.putNextEntry(new java.util.zip.ZipEntry("ZapAddOn.xml"));
+                        z.write("<zapaddon/>".getBytes());
+                    }
+                    Expect.equal(ZapEngine.importAddon(good), "mine", "a real one is kept, by its identifier");
+                    Expect.equal(ZapEngine.addonVersion("mine"), "2.0.1", "its version is its file's");
+                    Expect.equal(ZapEngine.removeAddon("mine"), Set.of(), "and goes again");
                     // What was installed for an add-on goes with it, unless another add-on needs it too.
                     addon("sequence-beta-10.zap", "exim", "network", "shared");
                     addon("exim-beta-1.zap", "commonlib", "deep");

@@ -22,7 +22,14 @@ import java.util.Locale;
  */
 public final class StorePanel extends JPanel {
 
-    private final List<Catalogue.Entry> all = Catalogue.load();
+    /** The widths the list's columns start at, and go back to. */
+    private static final int[] COLUMN_WIDTHS = { 190, 150, 70 };
+    /** Whose add-ons the Filter's one choice keeps: the engine's own makers. */
+    private static final String MAKERS = "ZAP Dev Team";
+
+    private final List<Catalogue.Entry> all = new ArrayList<>(Catalogue.load());
+    private boolean makersOnly;
+    private String query = "";
     private final List<Catalogue.Entry> shown = new ArrayList<>(all);
     /** The add-ons the engine carries, and those the user installed besides. */
     private final java.util.Set<String> included = new java.util.HashSet<>(), installed = new java.util.HashSet<>();
@@ -49,9 +56,7 @@ public final class StorePanel extends JPanel {
         list.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
         list.setShowGrid(false);
         list.setRowSorter(new javax.swing.table.TableRowSorter<>(model));
-        list.getColumnModel().getColumn(0).setPreferredWidth(190);
-        list.getColumnModel().getColumn(1).setPreferredWidth(150);
-        list.getColumnModel().getColumn(2).setPreferredWidth(70);
+        for (int c = 0; c < COLUMN_WIDTHS.length; c++) list.getColumnModel().getColumn(c).setPreferredWidth(COLUMN_WIDTHS[c]);
         list.getColumnModel().getColumn(2).setCellRenderer(new DefaultTableCellRenderer() {
             @Override public Component getTableCellRendererComponent(JTable t, Object v, boolean sel, boolean f, int r, int c) {
                 super.getTableCellRendererComponent(t, "", sel, f, r, c);
@@ -68,11 +73,81 @@ public final class StorePanel extends JPanel {
         left.setBorder(Ui.pad(10, 10, 10, 6));
         JButton help = Ui.helpButton("Store",
                 "The store lists the scan engine's add-ons from the ZAP marketplace. Install downloads one, with anything it needs, "
-                + "and adds it to the engine; Reinstall fetches its latest version again. An add-on you installed is removed on the Installed tab.");
+                + "and adds it to the engine; Reinstall fetches its latest version again. An add-on you installed is removed on the Installed tab. "
+                + "The three dots hold the table's layout, Refresh list, and Import add-on file for a .zap file you already have.");
+        // Filter at the left. The choices it could offer are Featured, Recently updated and
+        // the maker's own; the marketplace says nothing of the first two, so the one that can be told is offered.
+        JButton filterButton = new JButton("Filter", Glyphs.funnel(15, Theme.TEXT));
+        filterButton.setFont(Ui.PLAIN);
+        filterButton.setFocusPainted(false);
+        filterButton.setContentAreaFilled(false);
+        filterButton.setBorder(Ui.pad(3, 2, 3, 6));
+        JLabel arrow = new JLabel(Glyphs.chevron(14, Theme.TEXT, 1));
+        filterButton.addActionListener(e -> {
+            JPanel chips = new JPanel();
+            chips.setLayout(new BoxLayout(chips, BoxLayout.Y_AXIS));
+            chips.setBackground(Theme.CONTENT);
+            chips.setBorder(Ui.pad(8, 6, 8, 8));
+            chips.add(Ui.chip(MAKERS, makersOnly, on -> { makersOnly = on; filter(query); }));
+            JPopupMenu m = new JPopupMenu();
+            m.setBorder(BorderFactory.createLineBorder(Ui.GRID));
+            m.add(chips);
+            arrow.setIcon(Glyphs.chevron(14, Theme.TEXT, 2));
+            m.addPopupMenuListener(new javax.swing.event.PopupMenuListener() {
+                public void popupMenuWillBecomeVisible(javax.swing.event.PopupMenuEvent x) { }
+                public void popupMenuWillBecomeInvisible(javax.swing.event.PopupMenuEvent x) { arrow.setIcon(Glyphs.chevron(14, Theme.TEXT, 1)); }
+                public void popupMenuCanceled(javax.swing.event.PopupMenuEvent x) { }
+            });
+            m.show(filterButton, 60, filterButton.getHeight());
+        });
+        JPanel filterSide = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
+        filterSide.setOpaque(false);
+        filterSide.add(filterButton);
+        filterSide.add(arrow);
+
+        // The three dots: the table's layout, reading the list again, and an add-on file from disk.
+        JButton more = Glyphs.button(Glyphs.kebab(), "More actions", null);
+        more.addActionListener(e -> {
+            JPopupMenu m = new JPopupMenu();
+            JMenu layout = new JMenu("Table layout");
+            layout.setFont(Ui.PLAIN);
+            javax.swing.table.TableColumnModel cm = list.getColumnModel();
+            for (int c = 0; c < model.getColumnCount(); c++) {
+                javax.swing.table.TableColumn col = cm.getColumn(list.convertColumnIndexToView(c));
+                int width = COLUMN_WIDTHS[c];
+                JCheckBoxMenuItem it = new JCheckBoxMenuItem(model.getColumnName(c), col.getMaxWidth() > 0);
+                it.setFont(Ui.PLAIN);
+                it.addActionListener(a -> showColumn(col, it.isSelected(), width));
+                layout.add(it);
+            }
+            layout.addSeparator();
+            JMenuItem restore = new JMenuItem("Restore default layout");
+            restore.setFont(Ui.PLAIN);
+            restore.addActionListener(a -> {
+                for (int c = 0; c < model.getColumnCount(); c++) showColumn(cm.getColumn(list.convertColumnIndexToView(c)), true, COLUMN_WIDTHS[c]);
+                list.getRowSorter().setSortKeys(null);
+            });
+            layout.add(restore);
+            m.add(layout);
+            JMenuItem again = new JMenuItem("Refresh list", Glyphs.restore(15, Theme.ICON));
+            again.setFont(Ui.PLAIN);
+            again.addActionListener(a -> { all.clear(); all.addAll(Catalogue.load()); readInstalled(); filter(query); });
+            m.add(again);
+            JMenuItem file = new JMenuItem("Import add-on file", Glyphs.download(15, Theme.ICON));
+            file.setFont(Ui.PLAIN);
+            file.addActionListener(a -> importFile());
+            m.add(file);
+            m.show(more, 0, more.getHeight());
+        });
+        JPanel marks = new JPanel(new FlowLayout(FlowLayout.RIGHT, 6, 0));
+        marks.setOpaque(false);
+        marks.add(help);
+        marks.add(more);
         JPanel searchRow = new JPanel(new BorderLayout(8, 0));
         searchRow.setOpaque(false);
+        searchRow.add(filterSide, BorderLayout.WEST);
         searchRow.add(search, BorderLayout.CENTER);
-        searchRow.add(help, BorderLayout.EAST);
+        searchRow.add(marks, BorderLayout.EAST);
         left.add(searchRow, BorderLayout.NORTH);
         JScrollPane sp = Ui.scroll(list);
         sp.setPreferredSize(new Dimension(410, 10));
@@ -96,9 +171,11 @@ public final class StorePanel extends JPanel {
     }
 
     private void filter(String q) {
-        String needle = q == null ? "" : q.strip().toLowerCase(Locale.ROOT);
+        query = q == null ? "" : q;
+        String needle = query.strip().toLowerCase(Locale.ROOT);
         shown.clear();
         for (Catalogue.Entry x : all) {
+            if (makersOnly && !x.authors().contains(MAKERS)) continue;
             if (needle.isEmpty() || x.name().toLowerCase(Locale.ROOT).contains(needle)
                     || x.description().toLowerCase(Locale.ROOT).contains(needle)
                     || x.id().toLowerCase(Locale.ROOT).contains(needle)) shown.add(x);
@@ -272,6 +349,36 @@ public final class StorePanel extends JPanel {
         }, "addon-install");
         t.setDaemon(true);
         t.start();
+    }
+
+    /** Keep an add-on file the user has on disk. It is code for the engine, so it is asked first, as for an install. */
+    private void importFile() {
+        JFileChooser pick = new JFileChooser();
+        pick.setDialogTitle("Import add-on file");
+        pick.setFileFilter(new javax.swing.filechooser.FileNameExtensionFilter("ZAP add-on (*.zap)", "zap"));
+        if (pick.showOpenDialog(this) != JFileChooser.APPROVE_OPTION) return;
+        java.io.File f = pick.getSelectedFile();
+        int answer = JOptionPane.showConfirmDialog(this, "Add " + f.getName() + " to the scan engine?\n"
+                + "Its code runs with your account's access. Only add a file from a maker you trust.", "Import add-on file",
+                JOptionPane.OK_CANCEL_OPTION, JOptionPane.WARNING_MESSAGE);
+        if (answer != JOptionPane.OK_OPTION) return;
+        try {
+            String id = opensuite.engine.ZapEngine.importAddon(f.toPath());
+            outcomes.put(id, "Installed from " + f.getName() + "." + whenUsed());
+            refresh();
+            JOptionPane.showMessageDialog(this, ("Added " + id + ". It is listed on the Installed tab." + whenUsed()).strip(),
+                    "Import add-on file", JOptionPane.INFORMATION_MESSAGE);
+        } catch (java.io.IOException | RuntimeException e) {
+            JOptionPane.showMessageDialog(this, "Could not add it: " + e.getMessage(), "Import add-on file", JOptionPane.ERROR_MESSAGE);
+        }
+    }
+
+    /** Show or hide one column of the list in place. */
+    private static void showColumn(javax.swing.table.TableColumn col, boolean show, int width) {
+        col.setMinWidth(show ? 15 : 0);
+        col.setMaxWidth(show ? Integer.MAX_VALUE : 0);
+        col.setPreferredWidth(show ? width : 0);
+        col.setResizable(show);
     }
 
     private void readInstalled() {
