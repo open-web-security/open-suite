@@ -16,6 +16,10 @@ on:
         description: "Release tag to attach the file to (empty: keep it as a workflow artifact only)"
         required: false
         default: ""
+      commit:
+        description: "Commit SHA to build (empty: branch head)"
+        required: false
+        default: ""
 
 # Writing is needed only to attach the file to a release the maintainer named.
 permissions:
@@ -30,6 +34,8 @@ jobs:
       OPENSUITE_BUILD: ${{ inputs.release }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.commit || github.ref }}
 
       - name: Fetch the pinned JDK, scan engine and browser
         run: ./fetch-jdk.sh && ./fetch-zap.sh && ./fetch-browser.sh
@@ -55,5 +61,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           RELEASE: ${{ inputs.release }}
         run: |
+          expected="$(gh release view "$RELEASE" --repo "$GITHUB_REPOSITORY" --json targetCommitish --jq '.targetCommitish')"
+          if [[ "$expected" =~ ^[0-9a-f]{40}$ ]] && [ "$(git rev-parse HEAD)" != "$expected" ]; then
+            echo "built commit $(git rev-parse HEAD) does not match release target $expected" >&2
+            exit 1
+          fi
           gh release upload "$RELEASE" dist/opensuite-macos-arm64.dmg --repo "$GITHUB_REPOSITORY" --clobber
           { sha256sum dist/opensuite-macos-arm64.dmg 2>/dev/null || shasum -a 256 dist/opensuite-macos-arm64.dmg; } | tee -a "$GITHUB_STEP_SUMMARY"
