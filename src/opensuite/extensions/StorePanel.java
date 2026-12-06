@@ -150,8 +150,15 @@ public final class StorePanel extends JPanel {
             b.setEnabled(false);
             actions.add(b);
         } else if (installed.contains(x.id())) {
-            JButton b = Ui.button("Remove", "Remove this add-on from the engine");
-            b.addActionListener(e -> remove(x));
+            // An installed item's button reads Reinstall. Remove sits beside it,
+            // since these add-ons are not listed on the Installed tab, where other add-ons are removed.
+            JButton remove = Ui.button("Remove", "Remove this add-on from the engine");
+            remove.setEnabled(installing == null);
+            remove.addActionListener(e -> remove(x));
+            actions.add(remove);
+            JButton b = Ui.primaryButton(busy ? "Installing..." : "Reinstall", "Download this add-on from the ZAP marketplace again, in its latest version");
+            b.setEnabled(installing == null);
+            b.addActionListener(e -> install(x));
             actions.add(b);
         } else {
             JButton b = Ui.primaryButton(busy ? "Installing..." : "Install", "Download this add-on from the ZAP marketplace and add it to the engine");
