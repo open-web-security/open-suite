@@ -68,6 +68,87 @@ public final class ProjectTrustTest {
             Expect.isTrue(StateIO.projectSettings(null).isEmpty(), "nothing in, nothing out");
         });
 
+        Harness.test("a trusted file brings project settings only: user settings stay with the installation", () -> {
+            java.util.Map<String, String> all = new java.util.LinkedHashMap<>();
+            // What a project owns.
+            all.put("project.bodyCapKb", "64");
+            all.put("scope.outOfScope.mode", "drop");
+            all.put("proxy.logOutOfScope", "false");
+            all.put("repeater.follow", "always");
+            all.put("http.http2", "true");
+            all.put("timeout.connect", "30");
+            all.put("dns.overrides", "example.test\t127.0.0.1");
+            all.put("tls.verifyUpstream", "false");
+            all.put("tasks.autostart", "true");
+            all.put(StateIO.INSTALL_ID, "someone");
+            // What belongs to the installation.
+            String[] theirs = { "rest.running", "rest.url", "rest.noKey", "rest.keys", "browser.noSandbox", "browser.relaxSecurity",
+                    "browser.dataFolder", "browser.logFolder", "perf.logDir", "temp.dir", "startup.trustProjects", "startup.pauseTasks",
+                    "suite.noConfirmClose", "updates.channel", "backup.auto", "logging.proxy.requests", "logging.proxy.requests.file",
+                    "tls.ca.rows", "tls.java.disableSni", "proxy.intercept.startup", "ui.theme", "editor.font", "render.allowHttp",
+                    "hotkey.Send to Repeater", "intruder.threads", "a.setting.nobody.has.thought.of" };
+            for (String k : theirs) all.put(k, "x");
+            java.util.Map<String, String> kept = StateIO.projectSettings(all);
+            for (String k : theirs) Expect.isFalse(kept.containsKey(k), k + " stays with the installation");
+            for (String k : new String[]{ "project.bodyCapKb", "scope.outOfScope.mode", "proxy.logOutOfScope", "repeater.follow", "http.http2",
+                    "timeout.connect", "dns.overrides", "tls.verifyUpstream", "tasks.autostart", StateIO.INSTALL_ID })
+                Expect.isTrue(kept.containsKey(k), k + " travels with the project");
+        });
+
+        Harness.test("opening a trusted file leaves the REST API and other user settings as they were", () -> {
+            SuiteContext ctx = new SuiteContext();
+            Settings s = ctx.settings();
+            java.util.Map<String, String> file = new java.util.LinkedHashMap<>();
+            file.put("rest.running", "true");
+            file.put("rest.noKey", "true");
+            file.put("rest.url", "http://0.0.0.0:1337");
+            file.put("perf.logDir", "/somewhere/else");
+            file.put("project.bodyCapKb", "77");
+            String capBefore = s.get("project.bodyCapKb", "");
+            try {
+                s.restore(StateIO.projectSettings(file));
+                Expect.equal(s.get("rest.running", "unset"), "unset", "the REST API is not switched on");
+                Expect.equal(s.get("rest.noKey", "unset"), "unset", "nor made to run without a key");
+                Expect.equal(s.get("rest.url", "unset"), "unset", "nor given an address");
+                Expect.equal(s.get("perf.logDir", "unset"), "unset", "no folder on this disk is named");
+                Expect.equal(s.get("project.bodyCapKb", ""), "77", "the project's own setting is taken");
+            } finally {
+                if (capBefore.isEmpty()) s.remove("project.bodyCapKb"); else s.set("project.bodyCapKb", capBefore);
+                opensuite.core.HttpClient.setGate(null);
+            }
+        });
+
+        Harness.test("a saved project file holds no user settings, and opening it brings none", () -> {
+            SuiteContext ctx = new SuiteContext();
+            Settings s = ctx.settings();
+            String[] users = { "rest.noKey", "rest.url", "perf.logDir", "temp.dir", "browser.noSandbox" };
+            java.util.Map<String, String> before = new java.util.LinkedHashMap<>();
+            for (String k : users) before.put(k, s.get(k, null));
+            before.put("project.bodyCapKb", s.get("project.bodyCapKb", null));
+            java.io.File f = null;
+            try {
+                for (String k : users) s.set(k, "from-the-saving-installation");
+                s.set("project.bodyCapKb", "77");
+                f = java.nio.file.Files.createTempFile("opensuite-trust", ".osuite").toFile();
+                StateIO.save(ctx, f);
+                // The opening installation has none of these set.
+                for (String k : users) s.remove(k);
+                s.remove("project.bodyCapKb");
+                SuiteContext back = new SuiteContext();
+                StateIO.restore(back, f);
+                for (String k : users) Expect.equal(back.settings().get(k, "unset"), "unset", k + " did not come out of the file");
+                Expect.equal(back.settings().get("project.bodyCapKb", "unset"), "77", "the project's own setting did");
+            } catch (Exception e) {
+                throw new RuntimeException(e);
+            } finally {
+                for (java.util.Map.Entry<String, String> e : before.entrySet()) {
+                    if (e.getValue() == null) s.remove(e.getKey()); else s.set(e.getKey(), e.getValue());
+                }
+                if (f != null) f.delete();
+                opensuite.core.HttpClient.setGate(null);
+            }
+        });
+
         Harness.test("extension settings stay with the computer, whatever else a project file carries", () -> {
             java.util.Map<String, String> all = new java.util.LinkedHashMap<>();
             all.put(opensuite.extensions.ExtensionLoader.JAVA_LIBS, "/home/someone/jars");

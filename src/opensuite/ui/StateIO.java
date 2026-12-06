@@ -484,21 +484,37 @@ public final class StateIO {
     static final String[] OVERRIDABLE = { "auth.", "upstream.", "socks.", "tls.client.", "oast." };
 
     /**
-     * Settings that name files on this computer, and so never travel in a
-     * project file: where extensions are loaded from and what they are run
-     * with. A project file that could set these could have the next start run
-     * a jar of its choosing.
+     * The settings that belong to a project, by the prefix they share: the
+     * ones the settings pages mark "Project setting". Only these go into a
+     * project file and only these come out of one. Everything else is a user
+     * setting and stays with the installation: the REST API, the interface,
+     * updates, folders for temporary files and performance logs, extensions.
+     * A setting added later is a user setting until its prefix is put here, so
+     * a file from elsewhere can never switch on something nobody thought of.
      */
-    static final String[] NEVER_IN_A_PROJECT = { "ext." };
+    static final String[] PROJECT_SETTINGS = {
+            "project.", "scope.", "proxy.", "repeater.", "http.", "timeout.", "dns.", "tls.", "tasks.",
+            "auth.", "upstream.", "socks.", "oast.",        // only while their override switch is on, see OVERRIDABLE
+            "browser.gpu", "browser.log" };
 
-    /** The settings a project file carries: everything, less the overridable blocks whose switch is off and the settings that stay with the computer. */
+    /**
+     * Settings inside those families that stay with the installation all the
+     * same: they are marked "User setting" (the certificate authorities this
+     * user trusts, Java's own TLS switches, whether interception starts on),
+     * or they are about this computer and not the project (a hint already
+     * read, a folder or file on this disk).
+     */
+    static final String[] STAYS_HERE = {
+            "tls.ca.", "tls.java.", "proxy.intercept.", "repeater.introHidden", "browser.logFolder" };
+
+    /** The settings a project file carries: the project's own, less the overridable blocks whose switch is off. */
     static java.util.Map<String, String> projectSettings(java.util.Map<String, String> all) {
         java.util.Map<String, String> out = new java.util.LinkedHashMap<>();
         if (all == null) return out;
         for (java.util.Map.Entry<String, String> e : all.entrySet()) {
             String k = e.getKey();
             boolean dropped = staysHere(k);
-            if (!dropped && k != null) for (String prefix : OVERRIDABLE) {
+            if (!dropped) for (String prefix : OVERRIDABLE) {
                 if (k.startsWith(prefix) && !"true".equals(all.get(prefix + "overrideProject"))) { dropped = true; break; }
             }
             if (!dropped) out.put(k, e.getValue());
@@ -506,10 +522,13 @@ public final class StateIO {
         return out;
     }
 
-    private static boolean staysHere(String key) {
-        if (key == null) return false;
-        for (String prefix : NEVER_IN_A_PROJECT) if (key.startsWith(prefix)) return true;
-        return false;
+    /** Whether a setting is the installation's and not the project's. The saving installation's mark travels, to be recognised. */
+    static boolean staysHere(String key) {
+        if (key == null) return true;
+        if (key.equals(INSTALL_ID)) return false;
+        for (String prefix : STAYS_HERE) if (key.startsWith(prefix)) return true;
+        for (String prefix : PROJECT_SETTINGS) if (key.startsWith(prefix)) return false;
+        return true;
     }
 
     private static final class ProjectOptionsKeys {
