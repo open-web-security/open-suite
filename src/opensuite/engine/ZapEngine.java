@@ -264,14 +264,56 @@ public final class ZapEngine {
                 boolean unknown = String.valueOf(x.getMessage()).toLowerCase(java.util.Locale.ROOT).replace('_', ' ').contains("does not exist");
                 throw unknown ? new IOException("The ZAP marketplace has no add-on called " + id + " for this engine.") : x;
             }
+            // The add-ons the engine carries are pinned and tested together (tools/versions). An install that
+            // brought a newer one of those would replace it in every later scan, so nothing of it is kept.
+            java.util.Set<String> replaced = idsIn(e.home.resolve("plugin"));
+            replaced.retainAll(e.addons());
+            if (!replaced.isEmpty()) throw new IOException("It needs a newer " + String.join(", ", replaced)
+                    + " than this version of Open Suite carries, so it was not installed. A later version of Open Suite may carry it.");
             keepAddons(e.home.resolve("plugin"), addonStore());
         } finally {
             e.shutdown();
         }
     }
 
-    /** Take an add-on that came from the store away again. */
-    public static void removeAddon(String id) throws IOException { deleteOthers(addonStore(), id, null); }
+    /**
+     * Take an add-on that came from the store away again, with the add-ons that were
+     * installed for it and that nothing else in the store needs. Returns those others.
+     */
+    public static java.util.Set<String> removeAddon(String id) throws IOException {
+        java.util.Set<String> also = new java.util.TreeSet<>();
+        java.util.Deque<String> going = new java.util.ArrayDeque<>(List.of(id));
+        while (!going.isEmpty()) {
+            String one = going.pop();
+            java.util.Set<String> needed = needs(one);
+            deleteOthers(addonStore(), one, null);
+            java.util.Set<String> left = idsIn(addonStore()), stillNeeded = new java.util.HashSet<>();
+            for (String other : left) stillNeeded.addAll(needs(other));
+            for (String n : needed) if (left.contains(n) && !stillNeeded.contains(n) && also.add(n)) going.push(n);
+        }
+        return also;
+    }
+
+    /** The add-ons an installed add-on says it needs, for the whole of it or for one of its parts, as its own description lists them. */
+    static java.util.Set<String> needs(String id) {
+        java.util.Set<String> ids = new java.util.TreeSet<>();
+        try {
+            for (Path f : addonFiles(addonStore())) {
+                if (!idOf(f).equals(id)) continue;
+                try (java.util.zip.ZipFile zip = new java.util.zip.ZipFile(f.toFile())) {
+                    java.util.zip.ZipEntry e = zip.getEntry("ZapAddOn.xml");
+                    if (e == null || e.getSize() > 1_000_000) continue;
+                    String xml = new String(zip.getInputStream(e).readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
+                    java.util.regex.Matcher block = java.util.regex.Pattern.compile("(?s)<dependencies>(.*?)</dependencies>").matcher(xml);
+                    while (block.find()) {
+                        java.util.regex.Matcher m = java.util.regex.Pattern.compile("<id>\\s*([^<\\s]+)\\s*</id>").matcher(block.group(1));
+                        while (m.find()) ids.add(m.group(1));
+                    }
+                }
+            }
+        } catch (IOException ignore) { /* not readable: nothing known */ }
+        return ids;
+    }
 
     /** Copy the add-ons of a working folder to the store, in place of other versions of the same ones. */
     static void keepAddons(Path from, Path store) throws IOException {

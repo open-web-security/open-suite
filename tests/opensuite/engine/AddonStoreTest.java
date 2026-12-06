@@ -10,6 +10,16 @@ import java.util.Set;
 
 /** Which of the engine's add-ons are kept between runs. Runs against a throwaway home directory. */
 public final class AddonStoreTest {
+    private static void addon(String file, String... needs) throws java.io.IOException {
+        StringBuilder xml = new StringBuilder("<zapaddon><name>x</name><dependencies><addons>");
+        for (String n : needs) xml.append("<addon><id>").append(n).append("</id></addon>");
+        xml.append("</addons></dependencies><extensions><extension>a.B<dependencies><addons><addon><id>optional</id></addon></addons></dependencies></extension></extensions></zapaddon>");
+        try (java.util.zip.ZipOutputStream z = new java.util.zip.ZipOutputStream(Files.newOutputStream(ZapEngine.addonStore().resolve(file)))) {
+            z.putNextEntry(new java.util.zip.ZipEntry("ZapAddOn.xml"));
+            z.write(xml.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        }
+    }
+
     public void run() {
         Harness.suite("add-on store");
 
@@ -37,8 +47,17 @@ public final class AddonStoreTest {
                     Expect.equal(java.util.Arrays.toString(ZapEngine.addonChecks("jwt")), "[1, 2]", "the checks an add-on brings");
                     Expect.isNull(ZapEngine.addonChecks("none"), "nothing for one not installed");
                     Files.delete(ZapEngine.addonStore().resolve("jwt-alpha-1.0.3.zap"));
-                    ZapEngine.removeAddon("graphql");
+                    Expect.equal(ZapEngine.removeAddon("graphql"), Set.of(), "nothing was installed for it");
                     Expect.equal(ZapEngine.installedAddons(), Set.of("graphqlExtra"), "only the one asked for goes");
+                    // What was installed for an add-on goes with it, unless another add-on needs it too.
+                    addon("sequence-beta-10.zap", "exim", "network", "shared");
+                    addon("exim-beta-1.zap", "commonlib", "deep");
+                    addon("deep-beta-1.zap");
+                    addon("shared-beta-1.zap");
+                    addon("other-beta-1.zap", "shared");
+                    Expect.equal(ZapEngine.needs("sequence"), Set.of("exim", "network", "optional", "shared"), "what an add-on says it needs, for the whole of it or for one part");
+                    Expect.equal(ZapEngine.removeAddon("sequence"), Set.of("deep", "exim"), "its own needs go, and theirs");
+                    Expect.equal(ZapEngine.installedAddons(), Set.of("graphqlExtra", "other", "shared"), "what another add-on needs stays");
                 } finally {
                     System.setProperty("user.home", home);
                     try (var all = Files.walk(tmp)) { all.sorted(java.util.Comparator.reverseOrder()).forEach(p -> p.toFile().delete()); }

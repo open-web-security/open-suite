@@ -275,8 +275,10 @@ public final class StorePanel extends JPanel {
 
     private void remove(Catalogue.Entry x) {
         try {
-            opensuite.engine.ZapEngine.removeAddon(x.id());
-            outcomes.put(x.id(), "Removed." + whenUsed());
+            java.util.Set<String> also = opensuite.engine.ZapEngine.removeAddon(x.id());
+            outcomes.put(x.id(), (also.isEmpty() ? "Removed." : "Removed, with " + String.join(", ", also)
+                    + (also.size() == 1 ? ", which was installed for it and which nothing else needs." : ", which were installed for it and which nothing else needs."))
+                    + whenUsed());
         } catch (java.io.IOException e) {
             outcomes.put(x.id(), "Could not remove it: " + e.getMessage());
         }
