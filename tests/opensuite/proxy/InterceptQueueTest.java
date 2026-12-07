@@ -85,13 +85,15 @@ public final class InterceptQueueTest {
                 Future<InterceptQueue.Action> f1 = pool.submit(() -> server.interceptQueue().submit(one));
                 Future<InterceptQueue.Action> f2 = pool.submit(() -> server.interceptQueue().submit(two));
                 JTable table = find(panel[0], JTable.class);
-                long end = System.currentTimeMillis() + 5000;
+                // Both held, and both rows drawn: the table is told on the event thread, later.
+                long end = System.currentTimeMillis() + 20000;
+                int[] n = new int[1];
                 while (System.currentTimeMillis() < end) {
-                    int[] n = new int[1];
-                    SwingUtilities.invokeAndWait(() -> n[0] = table.getRowCount());
+                    SwingUtilities.invokeAndWait(() -> n[0] = server.interceptQueue().held().size() == 2 ? table.getRowCount() : -1);
                     if (n[0] == 2) break;
                     Thread.sleep(20);
                 }
+                Expect.equal(n[0], 2, "both held messages are listed");
                 String[] cols = new String[7];
                 String[] row = new String[7];
                 SwingUtilities.invokeAndWait(() -> {
