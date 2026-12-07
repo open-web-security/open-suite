@@ -211,6 +211,9 @@ public class MessageEditor extends JPanel {
     private final Inspector inspector;
 
     /** The Inspector's sections now listed, or the name of its empty card; for tests. */
+    /** Whether the Inspector's Selection section offers Cancel and Apply changes; for tests. */
+    boolean selectionButtonsShown() { return inspector.selectionBody != null && inspector.selectionBody.buttons.isVisible(); }
+
     List<String> inspectorShows() { return inspector.titles.isEmpty() ? List.of(inspector.card) : List.copyOf(inspector.titles); }
     private final JPanel flyout = new JPanel(new BorderLayout());
     private final JTextArea notesArea = new JTextArea();
