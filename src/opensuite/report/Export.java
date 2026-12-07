@@ -188,10 +188,23 @@ public final class Export {
         return b.toString();
     }
 
-    private static String csv(String s) {
+    /** Escape a cell value for CSV and neutralise leading spreadsheet formula triggers. */
+    public static String csv(String s) {
         if (s == null) s = "";
-        if (s.contains(",") || s.contains("\"") || s.contains("\n")) return '"' + s.replace("\"", "\"\"") + '"';
+        if (startsWithFormulaTrigger(s)) s = "'" + s;
+        if (s.contains(",") || s.contains("\"") || s.contains("\n") || s.contains("\r")) {
+            return '"' + s.replace("\"", "\"\"") + '"';
+        }
         return s;
+    }
+
+    private static boolean startsWithFormulaTrigger(String s) {
+        for (int i = 0; i < s.length(); i++) {
+            char c = s.charAt(i);
+            if (c == '=' || c == '+' || c == '-' || c == '@' || c == '\t' || c == '\r') return true;
+            if (c != ' ') return false;
+        }
+        return false;
     }
 
     public static String trafficHar(List<LogEntry> entries) {

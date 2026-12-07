@@ -79,6 +79,28 @@ public final class ExportTest {
             Expect.equal(lines.length, 3, "header + two rows");
         });
 
+        Harness.test("CSV export neutralises spreadsheet formula triggers and preserves plain values", () -> {
+            Expect.equal(Export.csv(null), "", "null normalises to empty");
+            Expect.equal(Export.csv(""), "", "empty preserved");
+            Expect.equal(Export.csv("a\nb"), "\"a\nb\"", "LF multiline quoted without formula prefix");
+            Expect.equal(Export.csv("=CMD('calc')"), "'=CMD('calc')", "equals trigger prefixed");
+            Expect.equal(Export.csv("+1+1"), "'+1+1", "plus trigger prefixed");
+            Expect.equal(Export.csv("-1+1"), "'-1+1", "minus trigger prefixed");
+            Expect.equal(Export.csv("@SUM(A1:A2)"), "'@SUM(A1:A2)", "at trigger prefixed");
+            Expect.equal(Export.csv("\t=1+1"), "'\t=1+1", "leading tab prefixed");
+            Expect.equal(Export.csv("\r=1+1"), "\"'\r=1+1\"", "leading CR prefixed and quoted");
+            Expect.equal(Export.csv("  =1+1"), "'  =1+1", "leading spaces before formula trigger prefixed");
+            Expect.equal(Export.csv("=1,2\"3"), "\"'=1,2\"\"3\"", "formula with comma and quote quoted after prefix");
+            Expect.equal(Export.csv("https://app.example.com/search?q=1"), "https://app.example.com/search?q=1", "plain URL untouched");
+
+            HttpService svc = new HttpService("app.example.com", 443, true);
+            LogEntry e = new LogEntry("=HYPERLINK(\"http://evil\",\"click\")", svc,
+                    new HttpMessage(Bytes.bytes("GET /=1+1 HTTP/1.1\r\nHost: app.example.com\r\n\r\n")));
+            String row = Export.trafficCsv(List.of(e)).split("\n")[1];
+            Expect.isTrue(row.contains("\"'=HYPERLINK(\"\"http://evil\"\",\"\"click\"\")\""),
+                    "untrusted traffic field neutralised in CSV row");
+        });
+
         Harness.test("traffic HAR is valid JSON with an entries array", () -> {
             String har = Export.trafficHar(List.of(entry()));
             JsonValue v = JsonValue.parse(har);     // throws / returns null if malformed
