@@ -17,7 +17,6 @@ import javax.net.ssl.SSLContext;
 import java.io.*;
 import java.math.BigInteger;
 import java.nio.file.*;
-import java.nio.file.attribute.PosixFilePermissions;
 import java.security.*;
 import java.security.cert.Certificate;
 import java.security.cert.X509Certificate;
@@ -67,7 +66,7 @@ public class CertificateAuthority {
     }
 
     public CertificateAuthority(Path dir) throws Exception {
-        Files.createDirectories(dir);
+        opensuite.core.PrivateFiles.ensureDirectory(dir);
         this.storePath = dir.resolve("ca.p12");
         if (!Files.exists(storePath)) generateCa();
         else {
@@ -209,6 +208,7 @@ public class CertificateAuthority {
         caKey = (PrivateKey) ks.getKey("ca", opened);
         if (caCert == null || caKey == null) { generateCa(); return; }
         if (opened == OLD_PASSWORD) saveCa();
+        else opensuite.core.PrivateFiles.restrictFile(storePath);
     }
 
     /** Write the authority's key and certificate to the store. */
@@ -216,33 +216,18 @@ public class CertificateAuthority {
         KeyStore ks = KeyStore.getInstance("PKCS12");
         ks.load(null, PASSWORD);
         ks.setKeyEntry("ca", caKey, PASSWORD, new Certificate[]{caCert});
-        // Written beside the store and moved over it: a write that fails part way leaves the old store whole.
+        // Written beside the store in a private file and moved over it: a write that fails part way leaves the old store whole.
         Path fresh = storePath.resolveSibling("ca.p12.new");
-        try (OutputStream out = Files.newOutputStream(fresh,
-                StandardOpenOption.CREATE, StandardOpenOption.TRUNCATE_EXISTING)) {
-            ks.store(out, PASSWORD);
-        }
-        ownerOnly(fresh);
-        Files.move(fresh, storePath, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
-        ownerOnly(storePath);
-    }
-
-    /** Leave a file readable and writable by its owner alone, in whichever way this system's files are protected. */
-    static void ownerOnly(Path file) {
         try {
-            java.nio.file.attribute.AclFileAttributeView acl =
-                    Files.getFileAttributeView(file, java.nio.file.attribute.AclFileAttributeView.class);
-            if (Files.getFileAttributeView(file, java.nio.file.attribute.PosixFileAttributeView.class) != null) {
-                Files.setPosixFilePermissions(file, PosixFilePermissions.fromString("rw-------"));
-            } else if (acl != null) {
-                // Windows: one entry, the owner with full access. Setting the list drops what the folder passed down.
-                acl.setAcl(java.util.List.of(java.nio.file.attribute.AclEntry.newBuilder()
-                        .setType(java.nio.file.attribute.AclEntryType.ALLOW)
-                        .setPrincipal(Files.getOwner(file))
-                        .setPermissions(java.util.EnumSet.allOf(java.nio.file.attribute.AclEntryPermission.class))
-                        .build()));
+            opensuite.core.PrivateFiles.createOwnerOnlyFile(fresh);
+            try (OutputStream out = Files.newOutputStream(fresh, StandardOpenOption.TRUNCATE_EXISTING)) {
+                ks.store(out, PASSWORD);
             }
-        } catch (Exception ignored) {}
+            Files.move(fresh, storePath, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+            opensuite.core.PrivateFiles.restrictFile(storePath);
+        } finally {
+            Files.deleteIfExists(fresh);
+        }
     }
 
     private void generateCa() throws Exception {

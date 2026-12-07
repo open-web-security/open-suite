@@ -91,10 +91,14 @@ final class CertificateActions {
         fc.setSelectedFile(new File(name));
         if (fc.showSaveDialog(parent) != JFileChooser.APPROVE_OPTION) throw new Back();
         Path out = fc.getSelectedFile().toPath();
-        Files.write(out, data);
-        if (!what.equals("certificate")) CertificateAuthority.ownerOnly(out);
+        writeExport(out, !what.equals("certificate"), data);
         ctx.alert("proxy", "exported the CA " + what + " to " + out);
         JOptionPane.showMessageDialog(parent, "The " + what + " was successfully exported.", TITLE, JOptionPane.INFORMATION_MESSAGE);
+    }
+
+    static void writeExport(Path out, boolean secret, byte[] data) throws java.io.IOException {
+        if (secret) opensuite.core.PrivateFiles.writeBytes(out, data);
+        else Files.write(out, data);
     }
 
     private static void exportStore(Component parent, SuiteContext ctx, CertificateAuthority ca) throws Exception {

@@ -70,22 +70,50 @@ public final class CertificateAuthorityIsolationTest {
         });
 
         check("the key is readable only by its owner", () -> {
-            Path dir = Files.createTempDirectory("ca-perms");
+            Path parent = Files.createTempDirectory("ca-perms");
+            Path dir = parent.resolve("ca");
             try {
                 CertificateAuthority ca = new CertificateAuthority(dir);
                 if (Files.getFileAttributeView(ca.storePath(), java.nio.file.attribute.PosixFileAttributeView.class) != null) {
-                    var perms = Files.getPosixFilePermissions(ca.storePath());
-                    Expect.isFalse(perms.contains(java.nio.file.attribute.PosixFilePermission.GROUP_READ),
-                            "the CA key is readable by the group");
-                    Expect.isFalse(perms.contains(java.nio.file.attribute.PosixFilePermission.OTHERS_READ),
-                            "the CA key is readable by everyone");
+                    Expect.equal(java.nio.file.attribute.PosixFilePermissions.toString(Files.getPosixFilePermissions(dir)),
+                            "rwx------", "the CA directory is accessible only to its owner");
+                    Expect.equal(java.nio.file.attribute.PosixFilePermissions.toString(Files.getPosixFilePermissions(ca.storePath())),
+                            "rw-------", "the CA keystore is readable and writable only by its owner");
                 } else {
                     // Windows: the access list names the owner and nobody else.
+                    var dirAcl = Files.getFileAttributeView(dir, java.nio.file.attribute.AclFileAttributeView.class).getAcl();
+                    Expect.equal(dirAcl.size(), 1, "one entry in the directory access list");
+                    Expect.isTrue(dirAcl.get(0).principal().equals(Files.getOwner(dir)), "and it is the directory owner");
                     var acl = Files.getFileAttributeView(ca.storePath(), java.nio.file.attribute.AclFileAttributeView.class).getAcl();
                     Expect.equal(acl.size(), 1, "one entry in the access list");
                     Expect.isTrue(acl.get(0).principal().equals(Files.getOwner(ca.storePath())), "and it is the owner");
                 }
-            } finally { delete(dir); }
+
+                Path keyExport = parent.resolve("opensuite-ca-key.der");
+                CertificateActions.writeExport(keyExport, true, ca.caKeyDer());
+                if (Files.getFileAttributeView(keyExport, java.nio.file.attribute.PosixFileAttributeView.class) != null) {
+                    Expect.equal(java.nio.file.attribute.PosixFilePermissions.toString(Files.getPosixFilePermissions(keyExport)),
+                            "rw-------", "exported private key is restricted to its owner");
+                    // Reopening a permissive pre-existing store and overwriting a permissive PKCS#12 export both tighten to 0600.
+                    Files.setPosixFilePermissions(ca.storePath(),
+                            java.nio.file.attribute.PosixFilePermissions.fromString("rw-r--r--"));
+                    new CertificateAuthority(dir);
+                    Expect.equal(java.nio.file.attribute.PosixFilePermissions.toString(Files.getPosixFilePermissions(ca.storePath())),
+                            "rw-------", "pre-existing permissive CA store is tightened on load");
+
+                    Path p12Export = parent.resolve("opensuite-ca.p12");
+                    Files.writeString(p12Export, "stale");
+                    Files.setPosixFilePermissions(p12Export,
+                            java.nio.file.attribute.PosixFilePermissions.fromString("rw-r--r--"));
+                    CertificateActions.writeExport(p12Export, true, ca.storeBytes("secret".toCharArray()));
+                    Expect.equal(java.nio.file.attribute.PosixFilePermissions.toString(Files.getPosixFilePermissions(p12Export)),
+                            "rw-------", "overwritten PKCS#12 export is restricted to its owner");
+                } else {
+                    var acl = Files.getFileAttributeView(keyExport, java.nio.file.attribute.AclFileAttributeView.class).getAcl();
+                    Expect.equal(acl.size(), 1, "one entry in the exported key access list");
+                    Expect.isTrue(acl.get(0).principal().equals(Files.getOwner(keyExport)), "and it is the owner");
+                }
+            } finally { delete(parent); }
         });
 
         check("a store made before the product was renamed still opens, and keeps its authority", () -> {
