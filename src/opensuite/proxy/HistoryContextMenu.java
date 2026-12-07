@@ -192,7 +192,15 @@ public class HistoryContextMenu {
         }, Glyphs.copy(17, Theme.TEXT));
         addK(menu, "Copy as curl command (bash)", null, () -> clip(curl(first)), Glyphs.copy(17, Theme.TEXT));
         if (first.response() != null) addK(menu, "Copy links in response", null, () -> clip(links(first)), Glyphs.copy(17, Theme.TEXT));
-        addK(menu, "Save item", null, () -> saveItem(first), Glyphs.save(17, Theme.TEXT));
+        addK(menu, single ? "Save item" : "Save selected items", null, () -> {
+            if (single) saveItem(first);
+            else opensuite.report.Export.saveItemsDialog(table, sel);
+        }, Glyphs.save(17, Theme.TEXT));
+        if (table.getRowCount() > sel.size()) {
+            addK(menu, "Save all items", null,
+                    () -> opensuite.report.Export.saveItemsDialog(table, allRows()),
+                    Glyphs.save(17, Theme.TEXT));
+        }
         menu.addSeparator();
         addK(menu, "Add to site map", null, () -> { for (LogEntry e : sel) ctx.siteMapChanged(e); }, Glyphs.siteMap(17, Theme.TEXT));
         menu.addSeparator();
@@ -269,6 +277,16 @@ public class HistoryContextMenu {
         java.util.Set<String> out = new java.util.LinkedHashSet<>();
         while (m.find()) out.add(m.group(1));
         return String.join("\n", out);
+    }
+
+    /** Every entry the table shows, in its order, for saving the whole history at once. */
+    List<LogEntry> allRows() {
+        List<LogEntry> out = new ArrayList<>(table.getRowCount());
+        for (int r = 0; r < table.getRowCount(); r++) {
+            LogEntry e = resolver.apply(table.convertRowIndexToModel(r));
+            if (e != null) out.add(e);
+        }
+        return out;
     }
 
     private void saveItem(LogEntry e) {

@@ -302,41 +302,62 @@ public final class Export {
 
     /** The selected entries as an item XML, requests and responses plain or base64-encoded. */
     public static String itemsXml(List<opensuite.core.LogEntry> entries, boolean base64) {
+        StringBuilder b = new StringBuilder();
+        try {
+            writeItems(b, entries, base64);
+        } catch (java.io.IOException e) {
+            throw new java.io.UncheckedIOException(e);   // StringBuilder does not throw
+        }
+        return b.toString();
+    }
+
+    /**
+     * Write the entries as item XML to {@code out}, one item at a time, so a
+     * history of tens of thousands of requests is not first held in memory as
+     * one string of the whole file.
+     */
+    public static void writeItems(Appendable out, List<opensuite.core.LogEntry> entries, boolean base64) throws java.io.IOException {
         SimpleDateFormat fmt = new SimpleDateFormat("EEE MMM dd HH:mm:ss zzz yyyy", Locale.US);
         fmt.setTimeZone(TimeZone.getTimeZone("UTC"));
-        StringBuilder b = new StringBuilder();
-        b.append("<?xml version=\"1.1\"?>\n");
-        b.append("<!-- NOTE: Any NULL bytes in requests and responses are preserved within this output, even "
+        out.append("<?xml version=\"1.1\"?>\n");
+        out.append("<!-- NOTE: Any NULL bytes in requests and responses are preserved within this output, even "
                 + "though this strictly breaks the XML syntax. If your XML parser rejects the NULL bytes then you "
                 + "will need to remove or replace these bytes before parsing. Alternatively, you can use the option "
                 + "to base64-encode requests and responses. -->\n");
-        b.append(ITEMS_DOCTYPE);
-        b.append("<items exportTool=\"Open Suite\" exportVersion=\"").append(Advisory.esc(opensuite.ui.Main.VERSION))
-         .append("\" exportTime=\"").append(fmt.format(new Date())).append("\">\n");
+        out.append(ITEMS_DOCTYPE);
+        out.append("<items exportTool=\"Open Suite\" exportVersion=\"" + Advisory.esc(opensuite.ui.Main.VERSION)
+                + "\" exportTime=\"" + fmt.format(new Date()) + "\">\n");
         for (opensuite.core.LogEntry e : entries) {
-            opensuite.core.HttpService svc = e.service();
-            byte[] req  = e.request() == null ? new byte[0] : e.request().raw();
-            byte[] resp = e.response() == null ? new byte[0] : e.response().raw();
-            String ext = e.fileExtension();
-            b.append("  <item>\n");
-            plain(b, "time", fmt.format(e.time()));
-            cdata(b, "url", e.url());
-            b.append("    <host ip=\"").append(Advisory.esc(e.remoteIp())).append("\">")
-             .append(Advisory.esc(svc == null ? "" : svc.host())).append("</host>\n");
-            plain(b, "port", String.valueOf(svc == null ? 0 : svc.port()));
-            plain(b, "protocol", svc != null && svc.secure() ? "https" : "http");
-            cdata(b, "method", e.method());
-            cdata(b, "path", e.requestPath());
-            plain(b, "extension", ext == null || ext.isEmpty() ? "null" : ext);
-            bodyEl(b, "request", req, base64);
-            plain(b, "status", e.status() == 0 ? "" : String.valueOf(e.status()));
-            plain(b, "responselength", String.valueOf(e.responseLen()));
-            plain(b, "mimetype", e.mimeType());
-            bodyEl(b, "response", resp, base64);
-            cdata(b, "comment", e.notes());
-            b.append("  </item>\n");
+            out.append(itemXml(e, fmt, base64));
         }
-        return b.append("</items>\n").toString();
+        out.append("</items>\n");
+    }
+
+    /** One {@code <item>} entry, as itemsXml writes it. */
+    private static String itemXml(opensuite.core.LogEntry e, SimpleDateFormat fmt, boolean base64) {
+        opensuite.core.HttpService svc = e.service();
+        byte[] req  = e.request() == null ? new byte[0] : e.request().raw();
+        byte[] resp = e.response() == null ? new byte[0] : e.response().raw();
+        String ext = e.fileExtension();
+        StringBuilder b = new StringBuilder(256 + req.length + resp.length);
+        b.append("  <item>\n");
+        plain(b, "time", fmt.format(e.time()));
+        cdata(b, "url", e.url());
+        b.append("    <host ip=\"").append(Advisory.esc(e.remoteIp())).append("\">")
+         .append(Advisory.esc(svc == null ? "" : svc.host())).append("</host>\n");
+        plain(b, "port", String.valueOf(svc == null ? 0 : svc.port()));
+        plain(b, "protocol", svc != null && svc.secure() ? "https" : "http");
+        cdata(b, "method", e.method());
+        cdata(b, "path", e.requestPath());
+        plain(b, "extension", ext == null || ext.isEmpty() ? "null" : ext);
+        bodyEl(b, "request", req, base64);
+        plain(b, "status", e.status() == 0 ? "" : String.valueOf(e.status()));
+        plain(b, "responselength", String.valueOf(e.responseLen()));
+        plain(b, "mimetype", e.mimeType());
+        bodyEl(b, "response", resp, base64);
+        cdata(b, "comment", e.notes());
+        b.append("  </item>\n");
+        return b.toString();
     }
 
     private static void plain(StringBuilder b, String tag, String v) {
@@ -374,8 +395,10 @@ public final class Export {
         fc.setAccessory(acc);
         if (fc.showSaveDialog(parent) != JFileChooser.APPROVE_OPTION) return;
         File f = fc.getSelectedFile();
-        try (PrintWriter w = new PrintWriter(f, StandardCharsets.UTF_8)) {
-            w.print(itemsXml(entries, b64.isSelected()));
+        try (java.io.Writer w = new java.io.OutputStreamWriter(
+                new java.io.FileOutputStream(f), StandardCharsets.UTF_8)) {
+            // One item at a time: the whole history need not fit in memory.
+            writeItems(w, entries, b64.isSelected());
         } catch (Exception e) {
             JOptionPane.showMessageDialog(parent, "Save failed: " + e.getMessage(), "Save items", JOptionPane.ERROR_MESSAGE);
             return;
