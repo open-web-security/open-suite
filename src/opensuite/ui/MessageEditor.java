@@ -527,19 +527,22 @@ public class MessageEditor extends JPanel {
         };
     }
 
-    /** A thin eye with a stroke through it. */
+    /**
+     * An open eye with a filled pupil and a stroke through it from corner to
+     * corner, 18 by 16, for "Hide headers".
+     */
     private static Icon eyeOffIcon() {
-        java.awt.image.BufferedImage img = new java.awt.image.BufferedImage(16, 16, java.awt.image.BufferedImage.TYPE_INT_ARGB);
+        java.awt.image.BufferedImage img = new java.awt.image.BufferedImage(18, 16, java.awt.image.BufferedImage.TYPE_INT_ARGB);
         Graphics2D g = img.createGraphics();
         g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
         g.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_PURE);
         g.setColor(Theme.TEXT);
-        g.setStroke(new BasicStroke(1.2f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+        g.setStroke(new BasicStroke(1.3f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
         java.awt.geom.Path2D eye = new java.awt.geom.Path2D.Double();
-        eye.moveTo(1.5, 8); eye.quadTo(8, 1, 14.5, 8); eye.quadTo(8, 15, 1.5, 8); eye.closePath();
+        eye.moveTo(2, 8); eye.curveTo(4.5, 1.5, 13.5, 1.5, 16, 8); eye.curveTo(13.5, 14.5, 4.5, 14.5, 2, 8); eye.closePath();
         g.draw(eye);
-        g.draw(new java.awt.geom.Ellipse2D.Double(6, 6, 4, 4));
-        g.draw(new java.awt.geom.Line2D.Double(2.5, 2.5, 13.5, 13.5));
+        g.fill(new java.awt.geom.Ellipse2D.Double(9 - 1.9, 8 - 1.9, 3.8, 3.8));
+        g.draw(new java.awt.geom.Line2D.Double(2.5, 1.5, 16, 15));
         g.dispose();
         return new ImageIcon(img);
     }
@@ -679,25 +682,26 @@ public class MessageEditor extends JPanel {
 
     /** Two arrows either side of a rule: pointing apart to expand all, together to collapse all. */
     private static Icon spreadIcon(boolean apart) {
+        // Solid bars and filled arrowheads, for Expand all and Collapse all.
         java.awt.image.BufferedImage img = new java.awt.image.BufferedImage(16, 16, java.awt.image.BufferedImage.TYPE_INT_ARGB);
         Graphics2D g = img.createGraphics();
         g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-        g.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_PURE);
         g.setColor(Theme.TEXT);
-        g.setStroke(new BasicStroke(1.3f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+        double cx = 8;
+        java.util.function.BiConsumer<Double, Double> head = (tip, base) -> {
+            java.awt.geom.Path2D p = new java.awt.geom.Path2D.Double();
+            p.moveTo(cx, tip); p.lineTo(cx - 3, base); p.lineTo(cx + 3, base); p.closePath();
+            g.fill(p);
+        };
         if (apart) {
-            g.draw(new java.awt.geom.Line2D.Double(2, 1.5, 14, 1.5));
-            g.draw(new java.awt.geom.Line2D.Double(2, 14.5, 14, 14.5));
-            java.awt.geom.Path2D p = new java.awt.geom.Path2D.Double();
-            p.moveTo(5.5, 6.5); p.lineTo(8, 4); p.lineTo(10.5, 6.5);
-            p.moveTo(5.5, 9.5); p.lineTo(8, 12); p.lineTo(10.5, 9.5);
-            g.draw(p);
+            g.fill(new java.awt.geom.Rectangle2D.Double(1.5, 0.5, 13, 1.5));
+            g.fill(new java.awt.geom.Rectangle2D.Double(1.5, 14, 13, 1.5));
+            head.accept(4.0, 7.0);
+            head.accept(12.0, 9.0);
         } else {
-            g.draw(new java.awt.geom.Line2D.Double(2, 8, 14, 8));
-            java.awt.geom.Path2D p = new java.awt.geom.Path2D.Double();
-            p.moveTo(5.5, 1.5); p.lineTo(8, 4.5); p.lineTo(10.5, 1.5);
-            p.moveTo(5.5, 14.5); p.lineTo(8, 11.5); p.lineTo(10.5, 14.5);
-            g.draw(p);
+            g.fill(new java.awt.geom.Rectangle2D.Double(1.5, 7.25, 13, 1.5));
+            head.accept(5.0, 2.0);
+            head.accept(11.0, 14.0);
         }
         g.dispose();
         return new ImageIcon(img);

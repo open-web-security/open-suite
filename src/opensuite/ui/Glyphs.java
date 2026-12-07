@@ -60,22 +60,19 @@ public final class Glyphs {
     public static Icon gear() { return gear(SIZE, null); }
     public static Icon gear(int size, Color c) {
         return make(size, c, (g, s) -> {
-            double cx = s / 2.0, cy = s / 2.0, ro = s * 0.46, rb = s * 0.37, hub = s * 0.16;
+            // A round body with eight square teeth, their corners softened: the outline of the union.
+            double cx = s / 2.0, cy = s / 2.0, ro = s * 0.47, rb = s * 0.34, hub = s * 0.19, tw = s * 0.21;
             int teeth = 8;
-            double step = 2 * Math.PI / teeth, half = step * 0.20, slope = step * 0.14;
-            java.awt.geom.Path2D p = new java.awt.geom.Path2D.Double();
+            java.awt.geom.Area body = new java.awt.geom.Area(new Ellipse2D.Double(cx - rb, cy - rb, 2 * rb, 2 * rb));
             for (int i = 0; i < teeth; i++) {
-                double a = i * step - Math.PI / 2;
-                double[][] pts = {
-                    { rb, a - half - slope }, { ro, a - half }, { ro, a + half }, { rb, a + half + slope } };
-                for (int k = 0; k < 4; k++) {
-                    double x = cx + pts[k][0] * Math.cos(pts[k][1]), y = cy + pts[k][0] * Math.sin(pts[k][1]);
-                    if (i == 0 && k == 0) p.moveTo(x, y); else p.lineTo(x, y);
-                }
+                java.awt.geom.Area tooth = new java.awt.geom.Area(new java.awt.geom.RoundRectangle2D.Double(
+                        cx - tw / 2, cy - ro, tw, ro - rb + s * 0.08, s * 0.08, s * 0.08));
+                tooth.transform(java.awt.geom.AffineTransform.getRotateInstance(i * 2 * Math.PI / teeth, cx, cy));
+                body.add(tooth);
             }
-            p.closePath();
+            java.awt.Shape p = body;
             g.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_PURE);
-            g.setStroke(new BasicStroke(Math.max(1.2f, s / 14f), BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+            g.setStroke(new BasicStroke(Math.max(1.3f, s / 13f), BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
             g.draw(p);
             g.draw(new Ellipse2D.Double(cx - hub, cy - hub, 2 * hub, 2 * hub));
         });
