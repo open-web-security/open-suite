@@ -261,8 +261,8 @@ public final class InterfacePages {
             }, () -> { });
         };
         accent.addActionListener(e -> {
-            Color picked = JColorChooser.showDialog(accent, "Accent colour", Theme.ACCENT);
-            if (picked != null) changeAccent.accept(new Color(picked.getRGB() & 0xFFFFFF));
+            Color picked = AccentPicker.show(accent, Theme.ACCENT);
+            if (picked != null) changeAccent.accept(picked.equals(Theme.DEFAULT_ACCENT) ? null : picked);
         });
         accentDefault.addActionListener(e -> changeAccent.accept(null));
         JLabel accentLabel = opensuite.ui.Sections.caption("Accent colour:");

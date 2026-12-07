@@ -27,7 +27,7 @@ final class BrowserDesktopEntry {
     static final String WM_CLASS = "opensuite-browser";
 
     private static final int[] SIZES = {16, 22, 24, 32, 48, 64, 128, 256};
-    private static final Color ACCENT = new Color(0x2F, 0x8B, 0xD0);
+    private static final Color ACCENT = new Color(0x26, 0x63, 0x9C);
 
     private static final String ENTRY = """
             [Desktop Entry]
@@ -95,7 +95,7 @@ final class BrowserDesktopEntry {
     }
 
     /**
-     * The icon: an orange disc carrying a white globe, with the arrow of the
+     * The icon: a blue disc carrying a white globe, with the arrow of the
      * Open Suite mark across its equator, at any size.
      */
     static BufferedImage icon(int size) {

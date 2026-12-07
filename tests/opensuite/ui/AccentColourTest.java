@@ -14,7 +14,7 @@ public final class AccentColourTest {
         Harness.test("with nothing chosen, the accent is the default blue", () -> {
             System.clearProperty("opensuite.accent");
             Theme.useAccent(null);
-            Expect.equal(Theme.hex(Theme.ACCENT), "#2F8BD0", "the default accent");
+            Expect.equal(Theme.hex(Theme.ACCENT), "#26639C", "the default accent");
             Expect.equal(Theme.ON_ACCENT, Color.WHITE, "white text on the default accent");
         });
 

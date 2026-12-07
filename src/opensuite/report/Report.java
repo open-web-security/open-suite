@@ -84,7 +84,7 @@ public final class Report {
             + "<circle cx=\"211\" cy=\"180\" r=\"95\"/><circle cx=\"300\" cy=\"241\" r=\"69\"/><rect x=\"92\" y=\"200\" width=\"208\" height=\"110\"/></g>"
             + "<clipPath id=\"osl\"><rect x=\"0\" y=\"0\" width=\"140\" height=\"400\"/></clipPath>"
             + "<clipPath id=\"osr\"><rect x=\"152\" y=\"0\" width=\"248\" height=\"400\"/></clipPath></defs>"
-            + "<use href=\"#osc\" fill=\"#414143\" clip-path=\"url(#osl)\"/><use href=\"#osc\" fill=\"#2F8BD0\" clip-path=\"url(#osr)\"/></svg>";
+            + "<use href=\"#osc\" fill=\"#414143\" clip-path=\"url(#osl)\"/><use href=\"#osc\" fill=\"#26639C\" clip-path=\"url(#osr)\"/></svg>";
 
     public static String html(List<Issue> all, Options o) {
         List<Issue> issues = chosen(all, o);
@@ -95,8 +95,8 @@ public final class Report {
         b.append("<!doctype html>\n<html lang=\"en\"><head><meta charset=\"utf-8\">\n<title>").append(esc(o.title)).append("</title>\n<style>\n")
          .append("body{font:14px/1.5 system-ui,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#1c2733;margin:0;background:#fff}\n")
          .append(".page{max-width:1100px;margin:0 auto;padding:10px 40px 60px}\n")
-         .append(".top{text-align:center;padding:34px 0 22px;border-bottom:2px solid #2F8BD0}\n")
-         .append(".brand{display:inline-flex;align-items:center;gap:10px;font-size:30px;font-weight:700;letter-spacing:-.5px;color:#414143}.brand span{color:#2F8BD0}\n")
+         .append(".top{text-align:center;padding:34px 0 22px;border-bottom:2px solid #26639C}\n")
+         .append(".brand{display:inline-flex;align-items:center;gap:10px;font-size:30px;font-weight:700;letter-spacing:-.5px;color:#414143}.brand span{color:#26639C}\n")
          .append(".top h1{margin:14px 0 0;font-size:24px;color:#414143}.top p{margin:6px 0 0;color:#5b6877}\n")
          .append("table.m,table.chart{margin:14px auto}\n")
          .append("h1.s{font-size:22px;margin:34px 0 10px;padding-bottom:6px;border-bottom:1px solid #dde3ea;color:#414143}\n")
@@ -109,7 +109,7 @@ public final class Report {
          .append("ul.toc{list-style:none;padding-left:0}ul.toc ul{list-style:none;padding-left:22px}ul.toc a{color:#1c2733;text-decoration:none}ul.toc a:hover{text-decoration:underline}\n")
          .append("pre{background:#f6f8fa;border:1px solid #dde3ea;padding:10px;overflow:auto;white-space:pre-wrap;word-break:break-all;font:12px/1.45 ui-monospace,Menlo,Consolas,monospace}\n")
          .append("mark{background:#FFD9A8;color:inherit;padding:1px 0}.snip{color:#8a94a0}.rule{border-top:1px solid #dde3ea;margin:30px 0 0}\n")
-         .append(".nav{font-size:12px;float:right}.nav a{color:#2F8BD0;margin-left:10px}a{color:#1F6FB2}\n")
+         .append(".nav{font-size:12px;float:right}.nav a{color:#26639C;margin-left:10px}a{color:#215789}\n")
          .append("</style></head><body>\n")
          .append("<div class=\"page\">\n<div class=\"top\"><div class=\"brand\">").append(LOGO).append("<div>Open <span>Suite</span></div></div><h1>")
          .append(esc(o.title)).append("</h1><p>Generated ")
