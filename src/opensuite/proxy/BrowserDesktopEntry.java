@@ -16,7 +16,7 @@ import java.nio.file.Path;
  *
  * <p>The browser is launched with a window class of its own; the desktop maps
  * that class, through a desktop entry installed under the user's home, to an
- * icon of Open Suite's own drawing: an orange globe, nothing of any browser
+ * icon of Open Suite's own drawing: a blue globe, nothing of any browser
  * vendor's branding. The entry is hidden from application menus, since the
  * browser is only ever started from inside Open Suite.
  */
@@ -61,9 +61,13 @@ final class BrowserDesktopEntry {
             for (int s : SIZES) {
                 Path dir = home.resolve(".local/share/icons/hicolor/" + s + "x" + s + "/apps");
                 Path png = dir.resolve(WM_CLASS + ".png");
-                if (Files.exists(png)) continue;
+                // Drawn afresh each time and written only when it differs, so an icon left by an
+                // earlier version, in an earlier colour, is replaced.
+                java.io.ByteArrayOutputStream drawn = new java.io.ByteArrayOutputStream();
+                javax.imageio.ImageIO.write(icon(s), "png", drawn);
+                if (Files.exists(png) && java.util.Arrays.equals(Files.readAllBytes(png), drawn.toByteArray())) continue;
                 Files.createDirectories(dir);
-                javax.imageio.ImageIO.write(icon(s), "png", png.toFile());
+                Files.write(png, drawn.toByteArray());
                 changed = true;
             }
             if (changed) refreshCaches(home);
