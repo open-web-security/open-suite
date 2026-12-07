@@ -980,10 +980,9 @@ public class ProxyServer {
             HttpClient.CappedBody out = new HttpClient.CappedBody(HttpClient.bodyLimit());
             byte[] buf = new byte[8192];
             while (true) {
-                ByteArrayOutputStream line = new ByteArrayOutputStream();
-                int c;
-                while ((c = in.read()) >= 0 && c != 10) line.write(c);
-                String sz = Bytes.str(line.toByteArray()).trim();
+                String sz = HttpClient.readChunkLine(in);
+                if (sz == null) break;
+                sz = sz.trim();
                 int semi = sz.indexOf(';');
                 if (semi >= 0) sz = sz.substring(0, semi);
                 int n;

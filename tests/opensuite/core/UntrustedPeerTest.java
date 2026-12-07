@@ -112,6 +112,23 @@ public final class UntrustedPeerTest {
             Expect.isFalse(HttpClient.sameOrigin(a, new HttpService("a.test", 443, false)), "another scheme");
         });
 
+        Harness.test("an endless chunk-size line is refused once it passes the limit, not read until memory runs out", () -> {
+            long[] served = new long[1];
+            InputStream endless = new InputStream() {
+                @Override public int read() { served[0]++; return 'a'; }
+            };
+            try {
+                HttpClient.readChunkLine(endless);
+                Expect.isTrue(false, "an endless line was accepted");
+            } catch (IOException e) {
+                Expect.isTrue(served[0] <= HttpClient.CHUNK_LINE_LIMIT + 1, "stopped at the limit, read " + served[0]);
+            }
+            try {
+                Expect.equal(HttpClient.readChunkLine(new ByteArrayInputStream("1a;name=value\r\n".getBytes(StandardCharsets.US_ASCII))),
+                        "1a;name=value\r", "an ordinary line with an extension is read");
+            } catch (IOException e) { throw new RuntimeException(e); }
+        });
+
         Harness.test("a WebSocket frame that declares a huge length is refused before room is made for it", () -> {
             byte[] head = { (byte) 0x82, 127, 0, 0, 0, 0, 0x7f, (byte) 0xff, (byte) 0xff, (byte) 0xf0 };
             String refused = null;

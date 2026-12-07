@@ -708,11 +708,18 @@ public class HttpClient {
         }
     }
 
+    /** The longest chunk-size line read: the size with any extensions. A longer one is an attack, not a message. */
+    public static final int CHUNK_LINE_LIMIT = 8192;
+
+    /** Read one chunk-size or trailer line, refusing one longer than {@link #CHUNK_LINE_LIMIT}. */
+    public static String readChunkLine(InputStream in) throws IOException { return readLine(in); }
+
     private static String readLine(InputStream in) throws IOException {
         ByteArrayOutputStream b = new ByteArrayOutputStream();
         int c;
         while ((c = in.read()) >= 0) {
             if (c == 10) break;
+            if (b.size() >= CHUNK_LINE_LIMIT) throw new IOException("chunk-size line longer than " + CHUNK_LINE_LIMIT + " bytes");
             b.write(c);
         }
         if (c < 0 && b.size() == 0) return null;
