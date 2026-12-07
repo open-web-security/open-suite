@@ -130,6 +130,7 @@ public final class RunTests {
         new opensuite.target.SiteMapDiffTest().run();
         new opensuite.intruder.AttackConfigTextTest().run();
         new opensuite.core.HttpClientOptionsTest().run();
+        new opensuite.core.HttpClientHooksTest().run();
         new opensuite.core.TrafficLogTest().run();
         new opensuite.core.RestApiTest().run();
         new opensuite.core.NetworkConfigTest().run();
