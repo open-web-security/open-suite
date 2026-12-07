@@ -12,5 +12,5 @@
     <clipPath id="right"><rect x="152" y="0" width="248" height="400"/></clipPath>
   </defs>
   <use href="#cloud" fill="#414143" clip-path="url(#left)"/>
-  <use href="#cloud" fill="#4FA8E8" clip-path="url(#right)"/>
+  <use href="#cloud" fill="#2F8BD0" clip-path="url(#right)"/>
 </svg>

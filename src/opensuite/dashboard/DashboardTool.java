@@ -998,8 +998,8 @@ public class DashboardTool implements ToolModule {
         };
     }
 
-    /** The colour of a link in a card heading: a deep orange, underlined. */
-    private static Color linkColour() { return Theme.dark ? new Color(0xFF, 0x9E, 0x7A) : new Color(0xAD, 0x5B, 0x28); }
+    /** The colour of a link in a card heading: a deep blue, underlined. */
+    private static Color linkColour() { return Theme.dark ? new Color(0x8C, 0xC8, 0xF5) : new Color(0x1F, 0x6F, 0xB2); }
 
     /** An underlined link, used for a card's action. */
     private static JLabel accentLink(String text, Runnable onClick) {

@@ -3,8 +3,8 @@
 :root,
 :root[data-theme="light"]{
   color-scheme:light;
-  --orange:#b9491a;
-  --orange-d:#9a3a12;
+  --orange:#1f6fb2;
+  --orange-d:#185a92;
   --on-orange:#ffffff;
   --ink:#16263b;
   --heading:#14233b;
@@ -29,9 +29,9 @@
   --band-ink:#dfe7f0;
   --band-heading:#ffffff;
   --band-muted:#b6c6da;
-  --band-link:#ffaf87;
+  --band-link:#8cc8f5;
   --band-link-hover:#ffd0b8;
-  --band-check:#db612f;
+  --band-check:#2f8bd0;
   --band-border:transparent;
   --band-shot-border:rgba(255,255,255,.10);
   --band-shot-shadow:0 20px 50px -20px rgba(0,0,0,.60);
@@ -49,7 +49,7 @@
   --logo-plate-border:transparent;
   --logo-plate-opacity:.92;
   --focus-ring:var(--orange);
-  --focus-ring-dark:#ffaf87;
+  --focus-ring-dark:#8cc8f5;
   --switch-bg:#eef2f8;
   --switch-border:#6f8299;
   --switch-active-bg:#14233b;
@@ -63,8 +63,8 @@
 
 :root[data-theme="dark"]{
   color-scheme:dark;
-  --orange:#f58a4b;
-  --orange-d:#ffa670;
+  --orange:#5baae6;
+  --orange-d:#8cc8f5;
   --on-orange:#0b0c0e;
   --ink:#edf0f5;
   --heading:#ffffff;
@@ -89,9 +89,9 @@
   --band-ink:#e5e9f0;
   --band-heading:#ffffff;
   --band-muted:#b4bcc8;
-  --band-link:#ffa670;
+  --band-link:#8cc8f5;
   --band-link-hover:#ffc5a1;
-  --band-check:#f58a4b;
+  --band-check:#5baae6;
   --band-border:#2a2f3a;
   --band-shot-border:rgba(255,255,255,.16);
   --band-shot-shadow:0 0 0 1px rgba(255,255,255,.06), 0 20px 50px -20px rgba(0,0,0,.85);
@@ -101,15 +101,15 @@
   --footer-link:#dde2ea;
   --footer-link-hover:#ffffff;
   --footer-border:#2a2f3a;
-  --mark-bg:#f58a4b;
+  --mark-bg:#5baae6;
   --mark-ink:#0b0c0e;
   --kbd-bg:#171a21;
   --kbd-border:#484e5c;
   --logo-plate:#f2f4f8;
   --logo-plate-border:#c5cbd6;
   --logo-plate-opacity:1;
-  --focus-ring:#ffa670;
-  --focus-ring-dark:#ffb58a;
+  --focus-ring:#8cc8f5;
+  --focus-ring-dark:#a8d6f8;
   --switch-bg:#0f1116;
   --switch-border:#6e7585;
   --switch-active-bg:#f3f5f8;
@@ -123,8 +123,8 @@
 @media (prefers-color-scheme:dark){
   :root:not([data-theme="light"]){
     color-scheme:dark;
-    --orange:#f58a4b;
-    --orange-d:#ffa670;
+    --orange:#5baae6;
+    --orange-d:#8cc8f5;
     --on-orange:#0b0c0e;
     --ink:#edf0f5;
     --heading:#ffffff;
@@ -149,9 +149,9 @@
     --band-ink:#e5e9f0;
     --band-heading:#ffffff;
     --band-muted:#b4bcc8;
-    --band-link:#ffa670;
+    --band-link:#8cc8f5;
     --band-link-hover:#ffc5a1;
-    --band-check:#f58a4b;
+    --band-check:#5baae6;
     --band-border:#2a2f3a;
     --band-shot-border:rgba(255,255,255,.16);
     --band-shot-shadow:0 0 0 1px rgba(255,255,255,.06), 0 20px 50px -20px rgba(0,0,0,.85);
@@ -161,15 +161,15 @@
     --footer-link:#dde2ea;
     --footer-link-hover:#ffffff;
     --footer-border:#2a2f3a;
-    --mark-bg:#f58a4b;
+    --mark-bg:#5baae6;
     --mark-ink:#0b0c0e;
     --kbd-bg:#171a21;
     --kbd-border:#484e5c;
     --logo-plate:#f2f4f8;
     --logo-plate-border:#c5cbd6;
     --logo-plate-opacity:1;
-    --focus-ring:#ffa670;
-    --focus-ring-dark:#ffb58a;
+    --focus-ring:#8cc8f5;
+    --focus-ring-dark:#a8d6f8;
     --switch-bg:#0f1116;
     --switch-border:#6e7585;
     --switch-active-bg:#f3f5f8;

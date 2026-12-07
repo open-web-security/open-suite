@@ -43,8 +43,8 @@ public final class Theme {
     public static Color TEXT       = new Color(0x2B, 0x2B, 0x2B);
     public static Color MUTED      = new Color(0x6B, 0x6B, 0x6B);
     /** The accent: orange, used on primary buttons and the active tab. */
-    public static Color ACCENT       = new Color(0xDB, 0x61, 0x2F);
-    public static Color ACCENT_DARK  = new Color(0xC0, 0x4E, 0x20);
+    public static Color ACCENT       = new Color(0x2F, 0x8B, 0xD0);
+    public static Color ACCENT_DARK  = new Color(0x25, 0x6F, 0xA6);
     /** Row selection: a light blue selection that stays legible against the orange accent. */
     public static Color ACCENT_LIGHT = new Color(0xCA, 0xDA, 0xF0);
     /**
@@ -146,8 +146,8 @@ public final class Theme {
             BORDER             = new Color(0x52, 0x52, 0x55);
             TEXT               = new Color(0xC5, 0xC7, 0xC8);
             MUTED              = new Color(0x9E, 0xA0, 0xA1);
-            ACCENT             = new Color(0xDB, 0x61, 0x2F);
-            ACCENT_DARK        = new Color(0xC0, 0x4E, 0x20);
+            ACCENT             = new Color(0x2F, 0x8B, 0xD0);
+            ACCENT_DARK        = new Color(0x25, 0x6F, 0xA6);
             ACCENT_LIGHT       = new Color(0x2C, 0x51, 0x75);
             ACCENT_FAINT       = new Color(0x33, 0x33, 0x33);
             CARD               = new Color(0x32, 0x33, 0x34);
@@ -183,8 +183,8 @@ public final class Theme {
             BORDER       = new Color(0xDF, 0xDF, 0xDF);
             TEXT         = new Color(0x2B, 0x2B, 0x2B);
             MUTED        = new Color(0x6B, 0x6B, 0x6B);
-            ACCENT       = new Color(0xDB, 0x61, 0x2F);
-            ACCENT_DARK  = new Color(0xC0, 0x4E, 0x20);
+            ACCENT       = new Color(0x2F, 0x8B, 0xD0);
+            ACCENT_DARK  = new Color(0x25, 0x6F, 0xA6);
             ACCENT_LIGHT = new Color(0xCA, 0xDA, 0xF0);
             ACCENT_FAINT = new Color(0xFA, 0xFA, 0xFA);
             CARD         = new Color(0xFF, 0xFF, 0xFF);
