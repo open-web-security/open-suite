@@ -263,7 +263,10 @@ public final class StateIO {
         ByteArrayOutputStream baos = new ByteArrayOutputStream();
         ObjectOutputStream oos = new ObjectOutputStream(baos);
         oos.writeObject(ctx.scope());
-        oos.writeObject(projectSettings(ctx.settings().snapshot()));
+        java.util.Map<String, String> carried = projectSettings(ctx.settings().snapshot());
+        // The installation's mark, signed over the settings it vouches for.
+        carried.put(INSTALL_ID, mark(ctx.settings(), carried));
+        oos.writeObject(carried);
         oos.writeObject(ctx.sessions().snapshot());
         oos.writeObject(ctx.organizer().snapshot());
         List<opensuite.core.Issue> issues = new ArrayList<>();
@@ -456,7 +459,46 @@ public final class StateIO {
         boolean once = f != null && TRUSTED_ONCE.remove(f.getAbsolutePath());
         if (once || ctx.settings().getBool(ALWAYS_TRUST, true)) return true;
         String theirs = saved == null ? null : saved.get(INSTALL_ID);
-        return theirs != null && theirs.equals(installId(ctx.settings()));
+        return theirs != null && java.security.MessageDigest.isEqual(
+                theirs.getBytes(java.nio.charset.StandardCharsets.UTF_8),
+                mark(ctx.settings(), saved).getBytes(java.nio.charset.StandardCharsets.UTF_8));
+    }
+
+    /** This installation's signing key for its marks. It never goes into a project file ("suite." settings stay here). */
+    public static final String INSTALL_SECRET = "suite.installSecret";
+
+    /**
+     * The mark a project file saved here carries: a keyed hash, with a secret
+     * that never leaves this installation, over the settings it carries. A mark
+     * copied from one of our files onto other settings does not match them, so
+     * a file cannot claim to be ours by quoting our mark.
+     */
+    static String mark(opensuite.core.Settings s, java.util.Map<String, String> settings) {
+        String secret = s.get(INSTALL_SECRET, "");
+        if (secret.isEmpty()) {
+            byte[] k = new byte[32];
+            new java.security.SecureRandom().nextBytes(k);
+            secret = java.util.HexFormat.of().formatHex(k);
+            s.set(INSTALL_SECRET, secret);
+        }
+        java.util.TreeMap<String, String> sorted = new java.util.TreeMap<>();
+        if (settings != null) for (var e : settings.entrySet())
+            if (e.getKey() != null && !e.getKey().equals(INSTALL_ID)) sorted.put(e.getKey(), e.getValue() == null ? "" : e.getValue());
+        try {
+            javax.crypto.Mac mac = javax.crypto.Mac.getInstance("HmacSHA256");
+            mac.init(new javax.crypto.spec.SecretKeySpec(java.util.HexFormat.of().parseHex(secret), "HmacSHA256"));
+            for (var e : sorted.entrySet()) {
+                // Each part with its length, so no two maps read the same.
+                for (String part : new String[]{ e.getKey(), e.getValue() }) {
+                    byte[] b = part.getBytes(java.nio.charset.StandardCharsets.UTF_8);
+                    mac.update(java.nio.ByteBuffer.allocate(4).putInt(b.length).array());
+                    mac.update(b);
+                }
+            }
+            return "2:" + java.util.HexFormat.of().formatHex(mac.doFinal());
+        } catch (java.security.GeneralSecurityException e) {
+            throw new IllegalStateException(e);
+        }
     }
 
     /**
@@ -537,9 +579,47 @@ public final class StateIO {
         static final String SCOPE_ADVANCED = opensuite.core.ProjectOptions.SCOPE_ADVANCED;
     }
 
+    /**
+     * The user's own values for the project settings, as they were before a
+     * project file was opened: a key with no value had none. Settings are kept
+     * in the user's store as they change, so without this a project's settings
+     * would stay behind once it is closed and become the next project's.
+     */
+    private static java.util.Map<String, String> beforeProject;
+
+    /** Whether a key is one of a project's settings, which a project file sets and closing it takes back. */
+    private static boolean projectKey(String k) {
+        return k != null && !k.equals(INSTALL_ID) && !k.equals(INSTALL_SECRET) && !staysHere(k);
+    }
+
+    /** Note the user's own project settings before a file's are put over them; only the first file opened counts. */
+    private static synchronized void rememberUserSettings(opensuite.core.Settings s) {
+        if (beforeProject != null) return;
+        java.util.Map<String, String> m = new java.util.HashMap<>();
+        for (String k : s.keys()) if (projectKey(k)) m.put(k, s.get(k, null));
+        beforeProject = m;
+    }
+
+    /**
+     * The project is closing (after it has been saved): put the user's own
+     * project settings back as they were before it opened, so none of the
+     * project's stays in the user's store.
+     */
+    public static synchronized void closeProject(SuiteContext ctx) {
+        if (beforeProject == null) return;
+        opensuite.core.Settings s = ctx.settings();
+        for (String k : s.keys()) if (projectKey(k) && !beforeProject.containsKey(k)) s.remove(k);
+        for (var e : beforeProject.entrySet()) {
+            if (e.getValue() == null) s.remove(e.getKey());
+            else if (!e.getValue().equals(s.get(e.getKey(), null))) s.set(e.getKey(), e.getValue());
+        }
+        beforeProject = null;
+    }
+
     /** Restore a file's settings and session rules, in full if it is trusted and pared down if not. */
-    private static void applySettings(SuiteContext ctx, java.util.Map<String, String> settings,
+    static void applySettings(SuiteContext ctx, java.util.Map<String, String> settings,
                                       opensuite.session.SessionManager.State session) {
+        rememberUserSettings(ctx.settings());
         if (trusted(ctx, settings)) {
             // The mark of the installation that saved it is theirs, not ours.
             // A block the file does not override is left out, so this user's own values for it stand.

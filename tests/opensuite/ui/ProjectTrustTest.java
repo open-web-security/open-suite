@@ -39,8 +39,16 @@ public final class ProjectTrustTest {
                 Expect.isTrue(!StateIO.trusted(ctx, foreign), "another installation's file");
                 Expect.isTrue(!StateIO.trusted(ctx, new LinkedHashMap<>()), "a file with no mark at all");
                 Map<String, String> ours = new LinkedHashMap<>();
-                ours.put(StateIO.INSTALL_ID, StateIO.installId(s));
+                ours.put("proxy.listeners", "127.0.0.1:8080");
+                ours.put(StateIO.INSTALL_ID, StateIO.mark(s, ours));
                 Expect.isTrue(StateIO.trusted(ctx, ours), "our own file");
+                // Our mark copied onto settings it was not made for: not ours.
+                Map<String, String> forged = new LinkedHashMap<>(ours);
+                forged.put("proxy.listeners", "0.0.0.0:8080");
+                Expect.isFalse(StateIO.trusted(ctx, forged), "a copied mark does not vouch for other settings");
+                Map<String, String> plain = new LinkedHashMap<>();
+                plain.put(StateIO.INSTALL_ID, StateIO.installId(s));
+                Expect.isFalse(StateIO.trusted(ctx, plain), "the bare installation id is not a mark");
             } finally {
                 s.remove(StateIO.ALWAYS_TRUST);
                 if (before.isEmpty()) s.remove(StateIO.INSTALL_ID); else s.set(StateIO.INSTALL_ID, before);
@@ -93,6 +101,33 @@ public final class ProjectTrustTest {
             for (String k : new String[]{ "project.bodyCapKb", "scope.outOfScope.mode", "proxy.logOutOfScope", "repeater.follow", "http.http2",
                     "timeout.connect", "dns.overrides", "tls.verifyUpstream", "tasks.autostart", StateIO.INSTALL_ID })
                 Expect.isTrue(kept.containsKey(k), k + " travels with the project");
+        });
+
+        Harness.test("closing a project takes its settings out of the user's store and puts the user's own back", () -> {
+            SuiteContext ctx = new SuiteContext();
+            Settings s = ctx.settings();
+            StateIO.closeProject(ctx);   // any project an earlier test opened
+            s.set("project.bodyCapKb", "10");
+            s.remove("timeout.connect");
+            s.set("ui.theme", "mine");
+            try {
+                Map<String, String> file = new LinkedHashMap<>();
+                file.put("project.bodyCapKb", "99");
+                file.put("timeout.connect", "45");
+                file.put(StateIO.INSTALL_ID, "x");
+                StateIO.applySettings(ctx, file, null);
+                Expect.equal(s.get("project.bodyCapKb", ""), "99", "the project's value while it is open");
+                Expect.equal(s.get("timeout.connect", ""), "45", "a setting the user never had");
+                s.set("repeater.follow", "always");   // changed while the project was open
+                StateIO.closeProject(ctx);
+                Expect.equal(s.get("project.bodyCapKb", ""), "10", "the user's own value is back");
+                Expect.equal(s.get("timeout.connect", "unset"), "unset", "the project's own setting is gone");
+                Expect.equal(s.get("repeater.follow", "unset"), "unset", "a project setting changed in the project goes with it");
+                Expect.equal(s.get("ui.theme", ""), "mine", "user settings are untouched");
+            } finally {
+                StateIO.closeProject(ctx);
+                for (String k : new String[]{ "project.bodyCapKb", "timeout.connect", "ui.theme", "repeater.follow" }) s.remove(k);
+            }
         });
 
         Harness.test("opening a trusted file leaves the REST API and other user settings as they were", () -> {

@@ -691,6 +691,9 @@ public final class SettingsDialog {
         if (fc.showSaveDialog(d) != JFileChooser.APPROVE_OPTION) return;
         java.util.Properties p = new java.util.Properties();
         p.putAll(ctx.settings().snapshot());
+        // This installation's mark and the key that signs it stay here.
+        p.remove(StateIO.INSTALL_ID);
+        p.remove(StateIO.INSTALL_SECRET);
         try (var w = java.nio.file.Files.newBufferedWriter(fc.getSelectedFile().toPath())) { p.store(w, "Open Suite " + kind + " settings"); }
         catch (java.io.IOException e) { JOptionPane.showMessageDialog(d, "Could not save: " + e.getMessage(), "Save settings", JOptionPane.ERROR_MESSAGE); }
     }
@@ -701,6 +704,8 @@ public final class SettingsDialog {
         java.util.Properties p = new java.util.Properties();
         try (var r = java.nio.file.Files.newBufferedReader(fc.getSelectedFile().toPath())) { p.load(r); }
         catch (java.io.IOException e) { JOptionPane.showMessageDialog(d, "Could not load: " + e.getMessage(), "Load settings", JOptionPane.ERROR_MESSAGE); return; }
+        p.remove(StateIO.INSTALL_ID);
+        p.remove(StateIO.INSTALL_SECRET);
         for (String k : p.stringPropertyNames()) ctx.settings().set(k, p.getProperty(k));
         JOptionPane.showMessageDialog(d, "Loaded " + p.size() + " setting(s). Reopen Settings to see them.", "Load settings", JOptionPane.INFORMATION_MESSAGE);
     }

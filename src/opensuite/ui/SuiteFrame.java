@@ -873,6 +873,8 @@ public class SuiteFrame extends JFrame implements ToolHost {
                     if (again != JOptionPane.YES_OPTION) { setStatus(" "); return; }
                 }
             }
+            // The project's settings go with it; the user's own come back.
+            StateIO.closeProject(ctx);
             for (ToolModule m : modules) {
                 try { m.shutdown(); }
                 catch (Throwable e) {
