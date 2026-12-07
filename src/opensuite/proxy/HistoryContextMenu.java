@@ -93,6 +93,9 @@ public class HistoryContextMenu {
         title.setFont(Ui.BOLD);
         title.setForeground(Theme.TEXT);
         title.setBorder(Ui.pad(3, 29, 3, 10));
+        // Aligned as the rows are, so the menu is as wide as its widest row and no wider.
+        title.setAlignmentX(java.awt.Component.CENTER_ALIGNMENT);
+        title.setMaximumSize(new java.awt.Dimension(Integer.MAX_VALUE, title.getPreferredSize().height));
         menu.add(title);
         menu.addSeparator();
 
@@ -107,7 +110,7 @@ public class HistoryContextMenu {
             addK(menu, single ? "Add to scope" : "Add selection to scope", null, () -> {
                 for (LogEntry e : sel) ctx.scope().includeUrl(e.service(), e.request() == null ? "/" : e.request().path(), false);
                 ctx.scopeChanged();
-            }).setIcon(Glyphs.plusRing(15, Theme.ICON));
+            }, Glyphs.plusRing(17, Theme.TEXT));
         }
 
         menu.addSeparator();
@@ -155,7 +158,7 @@ public class HistoryContextMenu {
         addK(menu, "Add notes", null, () -> {
             String v = JOptionPane.showInputDialog(table, "Notes:", first.notes());
             if (v != null) { first.setNotes(v); refresh(); }
-        }).setIcon(Glyphs.note(15, Theme.ICON));
+        }, Glyphs.note(17, Theme.TEXT));
         JMenu highlight = sub("Highlight");
         for (String[] c : new String[][]{{"", "none"}, {"#ff6b6b", "red"}, {"#ffa94d", "orange"}, {"#ffe066", "yellow"}, {"#8ce99a", "green"},
                 {"#66d9e8", "cyan"}, {"#74c0fc", "blue"}, {"#faa2c1", "pink"}, {"#e599f7", "magenta"}, {"#ced4da", "grey"}}) {
@@ -170,8 +173,7 @@ public class HistoryContextMenu {
 
         if (remover != null) {
             menu.addSeparator();
-            addK(menu, single ? "Delete item" : "Delete selected items", null, () -> { for (LogEntry e : sel) remover.accept(e); })
-                    .setIcon(Glyphs.trash(15, Theme.ICON));
+            addK(menu, single ? "Delete item" : "Delete selected items", null, () -> { for (LogEntry e : sel) remover.accept(e); }, Glyphs.trash(17, Theme.TEXT));
         }
         if (model != null) {
             menu.addSeparator();
@@ -187,12 +189,12 @@ public class HistoryContextMenu {
             StringBuilder sb = new StringBuilder();
             for (LogEntry e : sel) sb.append(e.url()).append('\n');
             clip(sb.toString().trim());
-        }).setIcon(Glyphs.copy(15, Theme.ICON));
-        addK(menu, "Copy as curl command (bash)", null, () -> clip(curl(first))).setIcon(Glyphs.copy(15, Theme.ICON));
-        if (first.response() != null) addK(menu, "Copy links in response", null, () -> clip(links(first))).setIcon(Glyphs.copy(15, Theme.ICON));
-        addK(menu, "Save item", null, () -> saveItem(first)).setIcon(Glyphs.save(15, Theme.ICON));
+        }, Glyphs.copy(17, Theme.TEXT));
+        addK(menu, "Copy as curl command (bash)", null, () -> clip(curl(first)), Glyphs.copy(17, Theme.TEXT));
+        if (first.response() != null) addK(menu, "Copy links in response", null, () -> clip(links(first)), Glyphs.copy(17, Theme.TEXT));
+        addK(menu, "Save item", null, () -> saveItem(first), Glyphs.save(17, Theme.TEXT));
         menu.addSeparator();
-        addK(menu, "Add to site map", null, () -> { for (LogEntry e : sel) ctx.siteMapChanged(e); }).setIcon(Glyphs.siteMap(15, Theme.ICON));
+        addK(menu, "Add to site map", null, () -> { for (LogEntry e : sel) ctx.siteMapChanged(e); }, Glyphs.siteMap(17, Theme.TEXT));
         menu.addSeparator();
         addK(menu, "Proxy history documentation", null, () -> opensuite.ui.Unbuilt.openProject(table));
         return menu;
@@ -304,7 +306,12 @@ public class HistoryContextMenu {
     }
 
     private JMenuItem addK(JComponent menu, String label, String hotkey, Runnable action) {
-        JMenuItem mi = new JMenuItem(label);
+        return addK(menu, label, hotkey, action, null);
+    }
+
+    /** A row with its mark drawn in the left margin. */
+    private JMenuItem addK(JComponent menu, String label, String hotkey, Runnable action, Icon mark) {
+        JMenuItem mi = mark == null ? new JMenuItem(label) : new opensuite.ui.GutterMenuItem(label, mark);
         mi.setFont(Ui.PLAIN);
         // The key shown is the one the action is bound to now, which Settings > Hotkeys can change.
         String bound = opensuite.ui.Hotkeys.bindingOf(ctx.settings(), label);
