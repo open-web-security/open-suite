@@ -66,6 +66,13 @@ public class HttpClient {
         public RequestWriter writer;
         /** Awaited once before the send begins, in any protocol; null does not wait. */
         public StartGate gate;
+
+        /** An independent copy, so one template can serve many sends. */
+        public Options copy() {
+            Options o = new Options();
+            HttpClient.copy(this, o);
+            return o;
+        }
     }
 
     public static class Result {
