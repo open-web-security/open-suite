@@ -941,6 +941,7 @@ public class ProxyServer {
             WebSocketConnection relay = new WebSocketConnection(ctx, svc, clientOut, upOut,
                     rulesApply(wsMatchReplaceInScopeOnly, svc, request) ? wsMatchReplace : List.of());
             relay.setHandshakeRequest(request);
+            relay.setListenerPort(listenerPort);
             relay.run(clientIn, upIn);
         } catch (Exception e) {
             ctx.alert("proxy", "WebSocket relay error: " + e.getMessage());

@@ -113,6 +113,7 @@ public final class RunTests {
         new opensuite.ui.EditorSearchTest().run();
         new opensuite.ui.UntrustedTest().run();
         new opensuite.core.UntrustedPeerTest().run();
+        new opensuite.websocket.WebSocketsHistoryTest().run();
         new opensuite.target.IssueDefinitionsTest().run();
         new opensuite.target.SiteMapDiffTest().run();
         new opensuite.intruder.AttackConfigTextTest().run();

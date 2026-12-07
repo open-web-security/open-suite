@@ -169,6 +169,15 @@ public final class WebSocketStore {
 
     public synchronized void clear() { all.clear(); bytes = 0; }
 
+    /** Remove one message, as Delete item does, and tell the listeners. */
+    public synchronized boolean remove(WebSocketMessage m) {
+        if (!all.remove(m)) return false;
+        bytes -= m.length();
+        if (bytes < 0) bytes = 0;
+        for (Listener l : listeners) l.messageRemoved(m);
+        return true;
+    }
+
     /**
      * Replace the whole history (a project was restored). Listeners get one
      * {@code reloaded} with the new list rather than an event per frame.

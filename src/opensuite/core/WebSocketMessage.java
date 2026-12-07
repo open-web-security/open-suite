@@ -38,6 +38,13 @@ public final class WebSocketMessage implements Serializable {
     // Preview snapshot, taken from the payload the moment it is offloaded, so
     // the history table never loads a payload back from disk to paint a row.
     private String mPreview = "";
+    // Where the message travelled and what the user has marked on it, for the
+    // WebSockets history columns. Older project records lack them and read as empty.
+    private String url = "";
+    private boolean tls;
+    private int listenerPort;
+    private volatile String notes = "";
+    private volatile String highlight = "";
 
     public WebSocketMessage(int connectionId, String host, Direction direction, Op op, byte[] payload, boolean edited) {
         this.connectionId = connectionId;
@@ -58,7 +65,28 @@ public final class WebSocketMessage implements Serializable {
         this.time = src.time;
         this.edited = src.edited;
         this.payload = payload;
+        this.url = src.url;
+        this.tls = src.tls;
+        this.listenerPort = src.listenerPort;
+        this.notes = src.notes;
+        this.highlight = src.highlight;
     }
+
+    /** Record the connection the message travelled on: its address, whether it was over TLS, and the proxy listener's port. */
+    public WebSocketMessage from(String url, boolean tls, int listenerPort) {
+        this.url = url == null ? "" : url;
+        this.tls = tls;
+        this.listenerPort = listenerPort;
+        return this;
+    }
+
+    public String url() { return url == null ? "" : url; }
+    public boolean tls() { return tls; }
+    public int listenerPort() { return listenerPort; }
+    public String notes() { return notes == null ? "" : notes; }
+    public void setNotes(String n) { notes = n == null ? "" : n; }
+    public String highlight() { return highlight == null ? "" : highlight; }
+    public void setHighlight(String h) { highlight = h == null ? "" : h; }
 
     /** The frame's payload, reloading it from the disk store if it was offloaded. */
     public byte[] payload() {

@@ -65,6 +65,8 @@ public class MessageEditor extends JPanel {
 
     /** Hide the Request/Response heading, for a host that draws its own. */
     public void setTitleVisible(boolean visible) { titleBar.setVisible(visible); }
+    /** The heading above the views, where the default ("Request" or "Response") does not fit, such as "Message". */
+    public void setTitle(String text) { titleLabel.setText(text); }
 
     /** Put a control (a layout switch, say) at the right end of the heading row. */
     public void setTitleTrailing(JComponent c) { titleBar.add(c, BorderLayout.EAST); titleBar.revalidate(); }
@@ -535,6 +537,9 @@ public class MessageEditor extends JPanel {
 
     /** The right edge: a vertical Inspector / Notes strip whose buttons flyout a panel. */
     private boolean inspectorDecided;
+
+    /** Keep the Inspector folded until it is asked for, as in the WebSockets history. */
+    public void keepInspectorClosed() { inspectorDecided = true; }
 
     /** Dock the Inspector open once, the first time this editor is shown at a real width. */
     private void autoOpenInspector() {

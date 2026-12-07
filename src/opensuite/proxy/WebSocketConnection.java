@@ -80,6 +80,41 @@ public final class WebSocketConnection {
 
     @Override public String toString() { return "#" + id + " " + (service == null ? "" : service.host()); }
 
+    /** The proxy listener port the browser connected through, for the history's Listener port column. */
+    private volatile int listenerPort;
+    public void setListenerPort(int port) { listenerPort = port; }
+    public int listenerPort() { return listenerPort; }
+
+    /** The address as the history shows it: http or https, the host, and the path without its query. */
+    public String historyUrl() {
+        String scheme = service != null && service.secure() ? "https" : "http";
+        String host = service == null ? "" : service.host();
+        int port = service == null ? 80 : service.port();
+        int defaultPort = service != null && service.secure() ? 443 : 80;
+        String target = handshake == null || handshake.requestTarget() == null || handshake.requestTarget().isBlank()
+                ? "/" : handshake.requestTarget();
+        int q = target.indexOf('?');
+        if (q >= 0) target = target.substring(0, q);
+        return scheme + "://" + host + (port == defaultPort ? "" : ":" + port) + target;
+    }
+
+    /** The full address with its query, as the Intercept queue shows it. */
+    public String fullUrl() {
+        String scheme = service != null && service.secure() ? "https" : "http";
+        String host = service == null ? "" : service.host();
+        int port = service == null ? 80 : service.port();
+        int defaultPort = service != null && service.secure() ? 443 : 80;
+        String target = handshake == null || handshake.requestTarget() == null || handshake.requestTarget().isBlank()
+                ? "/" : handshake.requestTarget();
+        return scheme + "://" + host + (port == defaultPort ? "" : ":" + port) + target;
+    }
+
+    /** A message on this connection, marked with where it travelled. */
+    private WebSocketMessage message(Direction dir, Op op, byte[] payload, boolean edited) {
+        return new WebSocketMessage(id, host(), dir, op, payload, edited)
+                .from(historyUrl(), service != null && service.secure(), listenerPort);
+    }
+
     /** Relay until either side closes. Blocks the calling thread on the C2S pump. */
     public void run(InputStream clientIn, InputStream serverIn) {
         LIVE.add(this);
@@ -130,7 +165,7 @@ public final class WebSocketConnection {
                 }
 
                 if (intercepting && interceptor != null && (op == Op.TEXT || op == Op.BINARY) && held(dir)) {
-                    WebSocketMessage probe = new WebSocketMessage(id, host(), dir, op, payload, false);
+                    WebSocketMessage probe = message(dir, op, payload, false);
                     WsInterceptor.Decision d = interceptor.intercept(probe);
                     if (d != null && d.drop) continue; // drop: do not forward or log
                     if (d != null && d.payload != null && !Arrays.equals(d.payload, payload)) {
@@ -139,7 +174,7 @@ public final class WebSocketConnection {
                     }
                 }
 
-                ctx.wsStore().add(new WebSocketMessage(id, host(), dir, op, payload, edited));
+                ctx.wsStore().add(message(dir, op, payload, edited));
                 OutputStream target = dir == Direction.C2S ? serverOut : clientOut;
                 byte[] out = WebSocketFrame.encode(f.fin, f.opcode, payload, dir == Direction.C2S);
                 synchronized (target) { target.write(out); target.flush(); }
@@ -190,7 +225,7 @@ public final class WebSocketConnection {
         byte[] p = payload == null ? new byte[0] : payload;
         synchronized (target) { target.write(WebSocketFrame.encode(fin, opcode, p, true)); target.flush(); }
         Op op = WebSocketMessage.opFrom(opcode);
-        if (op == Op.TEXT || op == Op.BINARY) ctx.wsStore().add(new WebSocketMessage(id, host(), Direction.C2S, op, p, true));
+        if (op == Op.TEXT || op == Op.BINARY) ctx.wsStore().add(message(Direction.C2S, op, p, true));
     }
 
     /** Inject a frame towards the client (unmasked, as a server sends it). */
@@ -205,7 +240,7 @@ public final class WebSocketConnection {
         byte[] p = payload == null ? new byte[0] : payload;
         synchronized (target) { target.write(WebSocketFrame.encode(fin, opcode, p, false)); target.flush(); }
         Op op = WebSocketMessage.opFrom(opcode);
-        if (op == Op.TEXT || op == Op.BINARY) ctx.wsStore().add(new WebSocketMessage(id, host(), Direction.S2C, op, p, true));
+        if (op == Op.TEXT || op == Op.BINARY) ctx.wsStore().add(message(Direction.S2C, op, p, true));
     }
 
     private String host() { return service == null ? "" : service.host(); }
