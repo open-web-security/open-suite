@@ -31,9 +31,11 @@ function Fail($what) {
     # What the scan said of itself, what the target was asked for, and what the engine logged about its browser.
     Write-Host "--- the scan"; & curl.exe -s "http://127.0.0.1:1337/v0.1/scan/1" 2>$null | Out-Host
     if (Test-Path "$Work\target.log") { Write-Host "--- requests the target received"; Get-Content "$Work\target.log" -ErrorAction SilentlyContinue | Sort-Object -Unique | Select-Object -First 40 }
+    Write-Host "--- what the crawl browser asked the target for, in order"
+    if (Test-Path "$Work\browser.log") { Get-Content "$Work\browser.log" -ErrorAction SilentlyContinue | Select-Object -First 40 } else { Write-Host "(nothing: the browser never reached the target)" }
     Get-ChildItem "$env:USERPROFILE\.opensuite\engine\work\run-*\zap.log" -ErrorAction SilentlyContinue | ForEach-Object {
         Write-Host "--- the engine on its browser crawl ($($_.FullName))"
-        Select-String -Path $_.FullName -Pattern 'ajax|selenium|webdriver|chrom|browser| WARN | ERROR ' | Select-Object -Last 60 | ForEach-Object { $_.Line }
+        Select-String -Path $_.FullName -Pattern 'ajax|selenium|webdriver|chrom|browser|crawljax|candidate|state| WARN ' | Select-Object -First 80 | ForEach-Object { $_.Line }
     }
     Write-Host "--- listening ports"; netstat -ano | Select-String LISTENING | Out-Host
     Cleanup
@@ -59,7 +61,11 @@ public class Target { public static void main(String[] a) throws Exception {
         String path = x.getRequestURI().getPath(), q = "";
         String raw = x.getRequestURI().getQuery();
         if (raw != null) for (String p : raw.split("&")) if (p.startsWith("q=")) q = p.substring(2);
+        String agent = x.getRequestHeaders().getFirst("User-Agent");
         Files.writeString(log, path + "\n", StandardOpenOption.CREATE, StandardOpenOption.APPEND);
+        // The crawl browser's own visits, in order and timed, so a failed crawl shows how far it got.
+        if (agent != null && agent.contains("Chrome")) Files.writeString(log.resolveSibling("browser.log"),
+                java.time.LocalTime.now() + " " + path + "\n", StandardOpenOption.CREATE, StandardOpenOption.APPEND);
         String body; int code = 200;
         if (path.equals("/")) body = "<html><body><a href=\"/search?q=hello\">search</a><div id=\"x\"></div>"
                 + "<script>var a=document.createElement(\"a\");a.href=\"/js-only-page\";a.textContent=\"js\";"
