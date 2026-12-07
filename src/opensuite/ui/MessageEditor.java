@@ -209,6 +209,9 @@ public class MessageEditor extends JPanel {
     private final JLabel selectionLabel = Ui.label("");
 
     private final Inspector inspector;
+
+    /** The Inspector's sections now listed, or the name of its empty card; for tests. */
+    List<String> inspectorShows() { return inspector.titles.isEmpty() ? List.of(inspector.card) : List.copyOf(inspector.titles); }
     private final JPanel flyout = new JPanel(new BorderLayout());
     private final JTextArea notesArea = new JTextArea();
     private VerticalTab inspectorBtn, notesBtn, actionsBtn;
@@ -2066,6 +2069,13 @@ public class MessageEditor extends JPanel {
             // Centred a little above the middle of the pane.
             none.setBorder(Ui.pad(0, 0, 12, 0));
             holder.add(none, "empty");
+            // A WebSocket message has no parameters, cookies or headers: the card says what is left to do.
+            JPanel noneWs = EmptyState.of(boxed(EmptyState.art(0.7), 97, 100), 32, "Inspector",
+                    "The message inspector allows you to quickly decode data in WebSocket messages. "
+                  + "Select one or more characters that you want to decode.",
+                    250, Theme.BG, EmptyState.learnMore());
+            noneWs.setBorder(Ui.pad(0, 0, 12, 0));
+            holder.add(noneWs, "emptyWebSocket");
             add(holder, BorderLayout.CENTER);
         }
 
@@ -2096,7 +2106,13 @@ public class MessageEditor extends JPanel {
             if (selectionCount != null) selectionCount.setText(selectionBadge(sel.length()));
         }
 
+        /** The sections listed now, in order; for tests. */
+        final List<String> titles = new ArrayList<>();
+        /** The card on show: "stack", "empty" or "emptyWebSocket"; for tests. */
+        String card = "empty";
+
         void rebuild() {
+            titles.clear();
             stack.removeAll();
             toggles.clear();
             bodies.clear();
@@ -2123,6 +2139,8 @@ public class MessageEditor extends JPanel {
                     if (!sel.isEmpty()) addSelectionSection(sel);
                     continue;
                 }
+                // A WebSocket message is a payload alone: only a selection of it is inspected.
+                if (headerless) continue;
                 if (st != null && !st.getBool(opensuite.ui.settings.InterfacePages.inspectorKey(widget, "show"), true)) continue;
                 switch (widget) {
                     case "Request attributes" -> { if (haveReq) addSection(widget, attributeRows(req, true)); }
@@ -2134,7 +2152,8 @@ public class MessageEditor extends JPanel {
                     default -> { }
                 }
             }
-            cards.show(holder, stack.getComponentCount() == 0 ? "empty" : "stack");
+            card = stack.getComponentCount() > 0 ? "stack" : headerless ? "emptyWebSocket" : "empty";
+            cards.show(holder, card);
             stack.revalidate();
             stack.repaint();
         }
@@ -2184,6 +2203,7 @@ public class MessageEditor extends JPanel {
         /** Add a section's header and body; returns the count pill, so it can be updated in place. */
         private JLabel addSection(String titleText, JComponent body, int count, boolean open) {
             body.setVisible(open);
+            titles.add(titleText);
 
             JLabel chevron = new JLabel(Glyphs.chevron(22, Theme.TEXT, open ? 2 : 1, 1.3f));
             JLabel title = new JLabel(titleText);
