@@ -36,10 +36,17 @@ final class AccentPicker {
 
     /** Show the picker. Returns the colour chosen, or null when cancelled. */
     static Color show(Component parent, Color current) {
+        Color[] out = {null};
+        JDialog d = dialog(parent, current, out);
+        d.setVisible(true);
+        return out[0];
+    }
+
+    /** The picker, built and laid out but not shown; Apply puts the colour in {@code out[0]}. */
+    static JDialog dialog(Component parent, Color current, Color[] out) {
         Window owner = parent == null ? null : SwingUtilities.getWindowAncestor(parent);
         JDialog d = new JDialog(owner, "Accent colour", Dialog.ModalityType.APPLICATION_MODAL);
         Model m = new Model(current);
-        Color[] out = {null};
 
         // Ready-made colours.
         JPanel presets = new JPanel(new GridLayout(0, 12, Ui.em(6), Ui.em(6)));
@@ -146,8 +153,7 @@ final class AccentPicker {
         d.pack();
         d.setResizable(false);
         d.setLocationRelativeTo(parent);
-        d.setVisible(true);
-        return out[0];
+        return d;
     }
 
     private static JLabel section(String text) {
@@ -202,16 +208,26 @@ final class AccentPicker {
         Swatch(Model m, String name, Color c) {
             this.m = m;
             this.c = c;
+            setName(name);
             setToolTipText(name + "  " + Theme.hex(c));
             setPreferredSize(new Dimension(Ui.em(24), Ui.em(24)));
             setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
-            getAccessibleContext().setAccessibleName(name);
             m.listen(this::repaint);
             addMouseListener(new MouseAdapter() {
                 @Override public void mousePressed(MouseEvent e) { m.set(c); }
                 @Override public void mouseEntered(MouseEvent e) { hover = true; repaint(); }
                 @Override public void mouseExited(MouseEvent e) { hover = false; repaint(); }
             });
+        }
+
+        // A plain JComponent has no accessible context of its own (it returns null), so a screen
+        // reader is given one that names the colour.
+        @Override public javax.accessibility.AccessibleContext getAccessibleContext() {
+            if (accessibleContext == null) accessibleContext = new AccessibleJComponent() {
+                @Override public javax.accessibility.AccessibleRole getAccessibleRole() { return javax.accessibility.AccessibleRole.RADIO_BUTTON; }
+                @Override public String getAccessibleName() { return getName(); }
+            };
+            return accessibleContext;
         }
 
         @Override protected void paintComponent(Graphics g) {
