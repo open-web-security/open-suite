@@ -103,6 +103,25 @@ public final class ProjectTrustTest {
                 Expect.isTrue(kept.containsKey(k), k + " travels with the project");
         });
 
+        Harness.test("Load and Save settings take only their own kind, and never the installation's mark or secret", () -> {
+            Map<String, String> file = new LinkedHashMap<>();
+            file.put("rest.running", "true");
+            file.put("rest.noKey", "true");
+            file.put("browser.noSandbox", "true");
+            file.put("startup.trustProjects", "true");
+            file.put("tls.ca.rows", "evil");
+            file.put("timeout.connect", "30");
+            file.put("project.bodyCapKb", "64");
+            file.put(StateIO.INSTALL_ID, "x");
+            file.put(StateIO.INSTALL_SECRET, "00");
+            Map<String, String> project = SettingsDialog.settingsOfKind(file, "project");
+            Expect.equal(String.join(",", project.keySet()), "timeout.connect,project.bodyCapKb", "a project settings file brings project settings only");
+            Map<String, String> user = SettingsDialog.settingsOfKind(file, "user");
+            Expect.isFalse(user.containsKey("timeout.connect") || user.containsKey(StateIO.INSTALL_ID) || user.containsKey(StateIO.INSTALL_SECRET),
+                    "a user settings file brings no project settings, mark or secret: " + user.keySet());
+            Expect.isTrue(user.containsKey("rest.running"), "a user settings file does bring user settings");
+        });
+
         Harness.test("closing a project takes its settings out of the user's store and puts the user's own back", () -> {
             SuiteContext ctx = new SuiteContext();
             Settings s = ctx.settings();

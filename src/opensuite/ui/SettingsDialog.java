@@ -223,7 +223,7 @@ public final class SettingsDialog {
                             undo.add(() -> Sections.setTrailing(sec, null));
                         }
                         if (!Sections.hasSecond(sec)) {
-                            Sections.setSecond(sec, sectionGear(d, ctx, built, path));
+                            Sections.setSecond(sec, sectionGear(d, ctx, built, path, userPage ? "user" : "project"));
                             undo.add(() -> Sections.setSecond(sec, null));
                         }
                     }
@@ -453,14 +453,14 @@ public final class SettingsDialog {
     private static final int TREE_LEFT = 25 - Math.round(1.5f * Ui.fontGrowth()), TREE_INDENT_L = 1, TREE_INDENT_R = 11 + Math.round(1.5f * Ui.fontGrowth());
 
     /** The mark under a section's help mark: a gear whose menu restores, loads or saves settings. */
-    private static JButton sectionGear(Window d, SuiteContext ctx, Map<String, JComponent> built, String path) {
+    private static JButton sectionGear(Window d, SuiteContext ctx, Map<String, JComponent> built, String path, String kind) {
         JButton b = Glyphs.button(Glyphs.gear(21, Theme.TEXT), "Settings for this section", null);
         b.setBorder(null);
         b.addActionListener(e -> {
             JPopupMenu m = new JPopupMenu();
             m.add(item("Restore defaults", () -> restoreDefaults(ctx, built, path)));
-            m.add(item("Load settings", () -> load(d, ctx)));
-            m.add(item("Save settings", () -> save(d, ctx, "project")));
+            m.add(item("Load settings", () -> load(d, ctx, kind)));
+            m.add(item("Save settings", () -> save(d, ctx, kind)));
             m.show(b, 0, b.getHeight());
         });
         return b;
@@ -641,7 +641,7 @@ public final class SettingsDialog {
         JMenu userMenu = new JMenu("User settings");
         userMenu.setFont(Ui.PLAIN);
         userMenu.add(item("Restore defaults", () -> restoreDefaults(ctx, built == null ? lastBuilt : built, "User interface", "Suite", "Extensions", "Tools")));
-        userMenu.add(item("Load user settings", () -> load(d, ctx)));
+        userMenu.add(item("Load user settings", () -> load(d, ctx, "user")));
         userMenu.add(item("Save user settings", () -> save(d, ctx, "user")));
         return userMenu;
     }
@@ -660,7 +660,7 @@ public final class SettingsDialog {
         restore.add(item("Logger", () -> restoreDefaults(ctx, built.get(), "Project > Logging")));
         restore.add(item("Other project settings", () -> restoreDefaults(ctx, built.get(), "Project", "Network")));
         projectMenu.add(restore);
-        projectMenu.add(item("Load project settings", () -> load(d, ctx)));
+        projectMenu.add(item("Load project settings", () -> load(d, ctx, "project")));
         projectMenu.add(item("Save project settings", () -> save(d, ctx, "project")));
         return projectMenu;
     }
@@ -690,24 +690,41 @@ public final class SettingsDialog {
         fc.setSelectedFile(new java.io.File("opensuite-" + kind + "-settings.properties"));
         if (fc.showSaveDialog(d) != JFileChooser.APPROVE_OPTION) return;
         java.util.Properties p = new java.util.Properties();
-        p.putAll(ctx.settings().snapshot());
-        // This installation's mark and the key that signs it stay here.
-        p.remove(StateIO.INSTALL_ID);
-        p.remove(StateIO.INSTALL_SECRET);
+        p.putAll(settingsOfKind(ctx.settings().snapshot(), kind));
         try (var w = java.nio.file.Files.newBufferedWriter(fc.getSelectedFile().toPath())) { p.store(w, "Open Suite " + kind + " settings"); }
         catch (java.io.IOException e) { JOptionPane.showMessageDialog(d, "Could not save: " + e.getMessage(), "Save settings", JOptionPane.ERROR_MESSAGE); }
     }
 
-    private static void load(Window d, SuiteContext ctx) {
+    /**
+     * The settings of one kind, kept apart: a user
+     * settings file holds user settings only, a project settings file project
+     * settings only. This installation's mark and the key that signs it are in
+     * neither.
+     */
+    static Map<String, String> settingsOfKind(Map<String, String> all, String kind) {
+        Map<String, String> out = new java.util.LinkedHashMap<>();
+        for (Map.Entry<String, String> e : all.entrySet()) {
+            String k = e.getKey();
+            if (k == null || e.getValue() == null || k.equals(StateIO.INSTALL_ID) || k.equals(StateIO.INSTALL_SECRET)) continue;
+            if (StateIO.staysHere(k) == "user".equals(kind)) out.put(k, e.getValue());
+        }
+        return out;
+    }
+
+    private static void load(Window d, SuiteContext ctx, String kind) {
         JFileChooser fc = new opensuite.ui.FileChooser();
         if (fc.showOpenDialog(d) != JFileChooser.APPROVE_OPTION) return;
         java.util.Properties p = new java.util.Properties();
         try (var r = java.nio.file.Files.newBufferedReader(fc.getSelectedFile().toPath())) { p.load(r); }
         catch (java.io.IOException e) { JOptionPane.showMessageDialog(d, "Could not load: " + e.getMessage(), "Load settings", JOptionPane.ERROR_MESSAGE); return; }
-        p.remove(StateIO.INSTALL_ID);
-        p.remove(StateIO.INSTALL_SECRET);
-        for (String k : p.stringPropertyNames()) ctx.settings().set(k, p.getProperty(k));
-        JOptionPane.showMessageDialog(d, "Loaded " + p.size() + " setting(s). Reopen Settings to see them.", "Load settings", JOptionPane.INFORMATION_MESSAGE);
+        Map<String, String> read = new java.util.LinkedHashMap<>();
+        for (String k : p.stringPropertyNames()) read.put(k, p.getProperty(k));
+        Map<String, String> taken = settingsOfKind(read, kind);
+        for (Map.Entry<String, String> e : taken.entrySet()) ctx.settings().set(e.getKey(), e.getValue());
+        int skipped = read.size() - taken.size();
+        JOptionPane.showMessageDialog(d, "Loaded " + taken.size() + " " + kind + " setting(s). Reopen Settings to see them."
+                + (skipped == 0 ? "" : "\n" + skipped + " setting(s) in the file are not " + kind + " settings and were left out."),
+                "Load settings", JOptionPane.INFORMATION_MESSAGE);
     }
 
     /**
