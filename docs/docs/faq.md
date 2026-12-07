@@ -18,7 +18,7 @@ Open Suite uses the ZAP engine for crawling and scanning and puts a familiar, pr
 
 ## Which tools and platforms does it support?
 
-The toolset includes Dashboard, Target, Proxy, Logger, Intruder, Repeater, Collaborator, Sequencer, Decoder, Comparer, Organizer, Extensions and Discover (with Scanner checks under Settings). It runs on Linux x86-64 (glibc 2.25 or newer), macOS 12 or later on Apple Silicon, and 64-bit Windows 10 or 11. There are no Linux ARM64, Intel Mac or 32-bit builds. See [Tools]({{ site.baseurl }}/docs/tools/) and [Install]({{ site.baseurl }}/docs/install/).
+The toolset includes Dashboard, Target, Proxy, Logger, Intruder, Repeater, Collaborator, Sequencer, Decoder, Comparer, Organizer, Extensions and Discover (with Scanner checks under Settings). It runs on Linux x86-64 (glibc 2.25 or newer), macOS 12 or later on Apple Silicon or Intel, and 64-bit Windows 10 or 11. There are no Linux ARM64 or 32-bit builds. See [Tools]({{ site.baseurl }}/docs/tools/) and [Install]({{ site.baseurl }}/docs/install/).
 
 ## What is bundled with a download?
 
@@ -30,7 +30,7 @@ The bundled browser is already configured for the proxy. On systems that restric
 
 ## Is the Mac app notarised, and is the Windows ZIP signed?
 
-No. The macOS app is signed ad hoc so Apple Silicon will run it, but it is not notarised by Apple. The Windows ZIP is not signed. Download only from the official GitHub releases and check the published digest. The details are in [Verify a download]({{ site.baseurl }}/docs/verify/).
+No. The macOS app is signed ad hoc so a Mac will run it, but it is not notarised by Apple. The Windows ZIP is not signed. Download only from the official GitHub releases and check the published digest. The details are in [Verify a download]({{ site.baseurl }}/docs/verify/).
 
 ## What does the figure at the bottom right of the window mean?
 

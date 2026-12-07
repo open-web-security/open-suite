@@ -18,9 +18,10 @@ Get the files from the [download page]({{ site.baseurl }}/download/) or from the
 |----------|---------|-------|--------------|
 | Linux x86-64 | AppImage | `opensuite-x86_64.appimage` | glibc 2.25 or newer |
 | macOS 12 or later, Apple Silicon | Disk image | `opensuite-macos-arm64.dmg` | Apple Silicon (arm64) |
+| macOS 12 or later, Intel | Disk image | `opensuite-macos-x64.dmg` | Intel (x86-64) |
 | Windows 10 or 11, 64-bit | Portable ZIP | `opensuite-windows-x64.zip` | 64-bit Windows |
 
-There are **no Linux ARM64, Intel Mac or 32-bit builds**. The code is portable Java, but the packaged runtime and browser are pinned per platform.
+There are **no Linux ARM64 or 32-bit builds**. The code is portable Java, but the packaged runtime and browser are pinned per platform.
 
 ## Linux (AppImage)
 
@@ -42,9 +43,9 @@ chmod +x opensuite-x86_64.appimage
 
 Nothing is installed, and the browser and engine are inside the AppImage. It runs across mainstream distributions because the bundled runtime is built against an old glibc.
 
-## macOS (Apple Silicon)
+## macOS
 
-Download `opensuite-macos-arm64.dmg`, open it and drag **Open Suite** to Applications. It carries its own Java runtime, scan engine and browser.
+Download `opensuite-macos-arm64.dmg` for Apple Silicon, or `opensuite-macos-x64.dmg` for an Intel Mac, open it and drag **Open Suite** to Applications. It carries its own Java runtime, scan engine and browser.
 
 The app is signed ad hoc, not with an Apple Developer ID, and is not notarised by Apple. macOS therefore refuses the first start once. Open **System Settings > Privacy & Security**, click **Open Anyway** beside the note about Open Suite and confirm. It starts normally from then on.
 

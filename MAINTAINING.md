@@ -100,25 +100,26 @@ Test a local build by hand (`./package-appimage.sh` makes
 
 ### The macOS app
 
-A release carries the Mac disk image, `opensuite-macos-arm64.dmg`, built and
+A release carries two Mac disk images, `opensuite-macos-arm64.dmg` for Apple
+Silicon and `opensuite-macos-x64.dmg` for Intel, built and
 attached by the release steps above. To build one outside a release, build it
 locally (below) or run the **macOS app** workflow (`.github/workflows/macos-app.yml`) by hand on
-GitHub: on an Apple Silicon runner it fetches the pinned JDK, engine and
+GitHub: on an Apple Silicon runner and an Intel one, each fetches the pinned JDK, engine and
 browser, runs `./package-macos.sh`, runs `tools/smoke-test-macos.sh` against the
 app (proxy over HTTP and HTTPS, a REST-started scan that must find a reflected
 XSS through the browser crawl, and no engine or browser left running once the
-app is killed), and keeps `opensuite-macos-arm64.dmg` as a workflow artifact. Left
+app is killed), and keeps its disk image as a workflow artifact. Left
 as it is, it never touches a release: download the artifact and attach it
 yourself. Or name a release in the workflow's "release" box (a draft is fine)
 and the tested image is attached to it straight from the runner. Set
 `OPENSUITE_BUILD` to the release tag when packaging, so the app carries the same
 build identifier as the AppImage.
 
-To build it locally on an Apple Silicon Mac:
+To build it locally on a Mac (the disk image is for the kind of Mac it is built on):
 
 ```
 ./fetch-zap.sh && ./fetch-browser.sh   # the Mac builds of the engine add-ons and Chromium
-./package-macos.sh                       # -> dist/opensuite-macos-arm64.dmg
+./package-macos.sh                       # -> dist/opensuite-macos-arm64.dmg, or -x64.dmg on Intel
 tools/smoke-test-macos.sh                # optional; turns on the REST API in your settings
 ```
 
@@ -126,7 +127,8 @@ The app is signed ad hoc, not with an Apple Developer ID, and is not notarised:
 users allow the first start under System Settings > Privacy & Security > Open
 Anyway. The Mac pins its own Chromium revision (`CHROMIUM_REVISION_MAC_ARM` in
 `tools/versions`), because snapshots are not built for every revision on every
-platform; bump it with the nearest `Mac_Arm` build to the Linux revision.
+platform; bump it with the nearest `Mac_Arm` build to the Linux revision. Intel
+Macs likewise pin `CHROMIUM_REVISION_MAC_X64`, the nearest `Mac` build.
 
 ### The Windows app
 

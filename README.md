@@ -9,6 +9,8 @@
 &nbsp;
 <a href="https://github.com/open-web-security/open-suite/releases/latest/download/opensuite-macos-arm64.dmg"><img src="https://img.shields.io/badge/Download-Mac%20(Apple%20Silicon)-EC673A?style=for-the-badge&labelColor=414143&logo=apple&logoColor=white" alt="Download the latest disk image for Apple Silicon Macs"></a>
 &nbsp;
+<a href="https://github.com/open-web-security/open-suite/releases/latest/download/opensuite-macos-x64.dmg"><img src="https://img.shields.io/badge/Download-Mac%20(Intel)-EC673A?style=for-the-badge&labelColor=414143&logo=apple&logoColor=white" alt="Download the latest disk image for Intel Macs"></a>
+&nbsp;
 <a href="https://github.com/open-web-security/open-suite/releases/latest/download/opensuite-windows-x64.zip"><img src="https://img.shields.io/badge/Download-Windows-EC673A?style=for-the-badge&labelColor=414143&logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0id2hpdGUiPjxwYXRoIGQ9Ik0xIDFoMTAuNXYxMC41SDF6TTEyLjUgMUgyM3YxMC41SDEyLjV6TTEgMTIuNWgxMC41VjIzSDF6TTEyLjUgMTIuNUgyM1YyM0gxMi41eiIvPjwvc3ZnPg%3D%3D" alt="Download the latest zip for 64-bit Windows"></a>
 &nbsp;
 <a href="https://github.com/open-web-security/open-suite/releases/latest"><img src="https://img.shields.io/badge/All%20releases-414143?style=for-the-badge&logo=github&logoColor=white" alt="All releases"></a>
@@ -240,10 +242,11 @@ browser are inside the file and set themselves up on first use. Every Linux rele
 this one AppImage, so nothing ships with parts missing and nothing is fetched
 later.
 
-### macOS (Apple Silicon)
+### macOS
 
-**[Download the latest Mac disk image](https://github.com/open-web-security/open-suite/releases/latest/download/opensuite-macos-arm64.dmg)**
-(macOS 12 or later, Apple Silicon). Open it and drag **Open Suite** to
+**[Download the latest Mac disk image for Apple Silicon](https://github.com/open-web-security/open-suite/releases/latest/download/opensuite-macos-arm64.dmg)**
+or **[for Intel Macs](https://github.com/open-web-security/open-suite/releases/latest/download/opensuite-macos-x64.dmg)**
+(macOS 12 or later). Open it and drag **Open Suite** to
 Applications. Like the AppImage it carries its own Java runtime, the scan
 engine and the browser.
 
@@ -294,7 +297,7 @@ to install it for all users instead.
 Releasing is a maintainer job, described in
 [MAINTAINING.md](MAINTAINING.md): `./release.sh` builds the self-contained
 release jar, `./package-appimage.sh` packs the AppImage that is published, and
-`./package-macos.sh` builds the Mac disk image (on an Apple Silicon Mac, or by
+`./package-macos.sh` builds the Mac disk image (on a Mac of the kind it is for, or by
 hand with the macOS app workflow), and `./package-windows.sh` builds the Windows
 zip (in Git Bash on Windows, or by hand with the Windows app workflow).
 
@@ -322,7 +325,7 @@ Yes, along with HTTP history, a target site map and scope, a sequencer, a decode
 comparer and a full traffic logger, all in one window.
 
 **Which platforms does it run on?**
-Linux (one AppImage), Apple Silicon Macs (a disk image) and 64-bit Windows (a zip).
+Linux (one AppImage), Apple Silicon and Intel Macs (a disk image each) and 64-bit Windows (a zip).
 Each download needs nothing installed: the Java runtime, the scan engine and the
 testing browser are inside it.
 

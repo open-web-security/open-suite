@@ -24,7 +24,7 @@ Download the new `opensuite-x86_64.appimage` over the old one, mark it executabl
 
 ### macOS disk image
 
-Download the new `opensuite-macos-arm64.dmg`, open it and drag the new **Open Suite** app to Applications, replacing the older one. If macOS will not let you replace it while the old app is open, quit the old app first, move it to the Trash, then copy the new one in. The first launch of a newly replaced app may again need **System Settings > Privacy & Security > Open Anyway**, because the app is ad hoc signed and not notarised.
+Download the new disk image (`opensuite-macos-arm64.dmg`, or `opensuite-macos-x64.dmg` on an Intel Mac), open it and drag the new **Open Suite** app to Applications, replacing the older one. If macOS will not let you replace it while the old app is open, quit the old app first, move it to the Trash, then copy the new one in. The first launch of a newly replaced app may again need **System Settings > Privacy & Security > Open Anyway**, because the app is ad hoc signed and not notarised.
 
 ### Windows ZIP
 

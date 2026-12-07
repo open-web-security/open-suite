@@ -1,5 +1,5 @@
-# Build the Apple Silicon macOS app, test it end to end, and keep the disk
-# image as a workflow artifact.
+# Build the macOS app for Apple Silicon and for Intel, test each end to end,
+# and keep the disk images as workflow artifacts.
 #
 # Run by hand only. Left as it is, it never touches a release. When the
 # maintainer names a release (a draft is fine) in the "release" box, the tested
@@ -27,7 +27,15 @@ permissions:
 
 jobs:
   dmg:
-    runs-on: macos-15   # Apple Silicon
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-15         # Apple Silicon
+            arch: arm64
+          - runner: macos-15-intel   # Intel
+            arch: x64
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 60
     env:
       # The app shows its version; for a release that is the release's name.
@@ -50,8 +58,8 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: opensuite-macos-arm64
-          path: dist/opensuite-macos-arm64.dmg
+          name: opensuite-macos-${{ matrix.arch }}
+          path: dist/opensuite-macos-${{ matrix.arch }}.dmg
           retention-days: 14
 
       - name: Attach to the release
@@ -60,11 +68,12 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           RELEASE: ${{ inputs.release }}
+          DMG: dist/opensuite-macos-${{ matrix.arch }}.dmg
         run: |
           expected="$(gh release view "$RELEASE" --repo "$GITHUB_REPOSITORY" --json targetCommitish --jq '.targetCommitish')"
           if [[ "$expected" =~ ^[0-9a-f]{40}$ ]] && [ "$(git rev-parse HEAD)" != "$expected" ]; then
             echo "built commit $(git rev-parse HEAD) does not match release target $expected" >&2
             exit 1
           fi
-          gh release upload "$RELEASE" dist/opensuite-macos-arm64.dmg --repo "$GITHUB_REPOSITORY" --clobber
-          { sha256sum dist/opensuite-macos-arm64.dmg 2>/dev/null || shasum -a 256 dist/opensuite-macos-arm64.dmg; } | tee -a "$GITHUB_STEP_SUMMARY"
+          gh release upload "$RELEASE" "$DMG" --repo "$GITHUB_REPOSITORY" --clobber
+          { sha256sum "$DMG" 2>/dev/null || shasum -a 256 "$DMG"; } | tee -a "$GITHUB_STEP_SUMMARY"

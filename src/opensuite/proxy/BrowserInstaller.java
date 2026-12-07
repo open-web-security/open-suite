@@ -34,6 +34,10 @@ public final class BrowserInstaller {
     static final String MAC_REVISION = "1739876";
     static final String MAC_CHROME_SHA256 = "7e3ba9bc8065d2f4616727fcacc47c6e48dea6f682cb9e6f62a655e826811880";
     static final String MAC_DRIVER_SHA256 = "bb7594fe4904987d5216d3ffb184d18085d5815e1c7df8eb498b1fadb9778d7e";
+    /** The Intel Mac build, likewise the nearest revision that was built for it. */
+    static final String MAC_X64_REVISION = "1739889";
+    static final String MAC_X64_CHROME_SHA256 = "66e2fc1327bebdfbfc2bb7e36387d708494c20308b3b12436a5ebba0aa4cab13";
+    static final String MAC_X64_DRIVER_SHA256 = "2a8cc1909ea17cdefb7703111d63d0421f23df923e55f993392a2494210af062";
     /** The 64-bit Windows build, likewise the nearest revision that was built for it. */
     static final String WIN_REVISION = "1739871";
     static final String WIN_CHROME_SHA256 = "1f64ba54679753406996d4f67de232fe9eb0f9ded142a172ed66791cdb37895e";
@@ -47,6 +51,9 @@ public final class BrowserInstaller {
     static final Build MAC = new Build("Mac_Arm", MAC_REVISION, "chrome-mac", MAC_CHROME_SHA256, "chromedriver_mac64", MAC_DRIVER_SHA256,
             "Chromium.app/Contents/MacOS/Chromium");
 
+    static final Build MAC_X64 = new Build("Mac", MAC_X64_REVISION, "chrome-mac", MAC_X64_CHROME_SHA256, "chromedriver_mac64", MAC_X64_DRIVER_SHA256,
+            "Chromium.app/Contents/MacOS/Chromium");
+
     static final Build WINDOWS = new Build("Win_x64", WIN_REVISION, "chrome-win", WIN_CHROME_SHA256, "chromedriver_win32", WIN_DRIVER_SHA256,
             "chrome.exe");
 
@@ -56,19 +63,20 @@ public final class BrowserInstaller {
         String arch = System.getProperty("os.arch", "").toLowerCase(java.util.Locale.ROOT);
         if (os.contains("linux") && (arch.equals("amd64") || arch.equals("x86_64"))) return LINUX;
         if (os.startsWith("mac") && arch.equals("aarch64")) return MAC;
+        if (os.startsWith("mac") && (arch.equals("x86_64") || arch.equals("amd64"))) return MAC_X64;
         if (os.startsWith("windows") && (arch.equals("amd64") || arch.equals("x86_64"))) return WINDOWS;
         return null;
     }
 
     /** Where the pinned build runs, for messages. */
-    public static final String PLATFORMS = "64-bit Linux, 64-bit Windows and Apple Silicon Macs";
+    public static final String PLATFORMS = "64-bit Linux, 64-bit Windows and Macs";
 
     private BrowserInstaller() {}
 
     /** Told how far the work has got: what is being done, bytes so far and bytes in all (-1 when not known). */
     public interface Progress { void at(String step, long done, long total); }
 
-    /** True where a pinned build runs: 64-bit Intel or AMD Linux, or an Apple Silicon Mac. */
+    /** True where a pinned build runs: 64-bit Intel or AMD Linux or Windows, or a Mac. */
     public static boolean supported() { return build() != null; }
 
     /** Download, verify and unpack the browser and its driver into {@code browserDir}. */

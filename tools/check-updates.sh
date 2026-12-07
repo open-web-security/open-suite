@@ -100,6 +100,7 @@ addon graphql "$ZAP_ADDON_GRAPHQL"
 browser "chromium" "$CHROMIUM_REVISION" Linux
 browser "chromium-windows" "$CHROMIUM_REVISION_WINDOWS" Windows
 browser "chromium-mac" "$CHROMIUM_REVISION_MAC_ARM" Mac
+browser "chromium-mac-intel" "$CHROMIUM_REVISION_MAC_X64" Mac
 
 # The vendored jars: the newest release on Maven Central.
 check "bouncycastle" "$BOUNCYCASTLE_VERSION" "$(maven org/bouncycastle/bcprov-jdk18on)"

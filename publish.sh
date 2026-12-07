@@ -11,7 +11,7 @@
 #
 # The assets keep fixed names, so the permanent links
 #   https://github.com/open-web-security/open-suite/releases/latest/download/opensuite-x86_64.appimage
-#   .../opensuite-macos-arm64.dmg   .../opensuite-windows-x64.zip   .../SHA256SUMS
+#   .../opensuite-macos-arm64.dmg   .../opensuite-macos-x64.dmg   .../opensuite-windows-x64.zip   .../SHA256SUMS
 # always serve the newest release. The version is the release tag, and the app
 # shows it in its title bar and about box.
 #
@@ -22,7 +22,7 @@ set -e
 DIR="$(cd "$(dirname "$0")" && pwd)"
 cd "$DIR"
 REPO="${OPENSUITE_REPO:-open-web-security/open-suite}"
-ASSETS="opensuite-x86_64.appimage opensuite-macos-arm64.dmg opensuite-windows-x64.zip"
+ASSETS="opensuite-x86_64.appimage opensuite-macos-arm64.dmg opensuite-macos-x64.dmg opensuite-windows-x64.zip"
 
 if [ "${1:-}" = "--publish" ]; then
     TS="${2:?usage: ./publish.sh --publish <timestamp>}"

@@ -97,7 +97,7 @@ description: Free and open-source web security testing - an intercepting proxy a
       </div>
       <div class="tile">
         <h3>{% include os-mac.html %} macOS</h3>
-        <p class="meta">Apple Silicon, macOS 12 or later. Disk image (.dmg).</p>
+        <p class="meta">Apple Silicon or Intel, macOS 12 or later. Disk image (.dmg).</p>
         <a class="btn btn-primary" href="{{ site.baseurl }}/download/#macos">macOS download</a>
       </div>
       <div class="tile">
@@ -127,7 +127,7 @@ description: Free and open-source web security testing - an intercepting proxy a
     <div class="faq">
       <details><summary>What is Open Suite for?</summary><p>Web security testing. Open Suite offers the intercepting-proxy workflow with Proxy, Repeater, Intruder, Collaborator, Sequencer, Decoder and Comparer, under the AGPL v3.0 with no paid tier.</p></details>
       <details><summary>How is this different from ZAP?</summary><p>Open Suite uses the ZAP engine for crawling and scanning and puts a proxy-first interface on top of it. All detection comes from ZAP.</p></details>
-      <details><summary>Which platforms are supported?</summary><p>64-bit Linux through an AppImage, Apple Silicon macOS through a disk image, and 64-bit Windows through a portable zip. Each bundles its own runtime, engine and browser. There are no Linux ARM64, Intel Mac or 32-bit builds yet.</p></details>
+      <details><summary>Which platforms are supported?</summary><p>64-bit Linux through an AppImage, macOS (Apple Silicon or Intel) through a disk image, and 64-bit Windows through a portable zip. Each bundles its own runtime, engine and browser. There are no Linux ARM64, Intel Mac or 32-bit builds yet.</p></details>
       <details><summary>Does anything need installing?</summary><p>No. Java, the scan engine and the testing browser are inside each download. On macOS you drag the app to Applications; on Windows you unpack the zip and run OpenSuite.exe.</p></details>
       <details><summary>Is it really free?</summary><p>Yes. Open Suite is released under the GNU AGPL v3.0. Every capability is open, with nothing reserved for a paid edition.</p></details>
       <details><summary>How can I contribute?</summary><p>Changes come in as pull requests from a fork. Read <a href="https://github.com/open-web-security/open-suite/blob/main/CONTRIBUTING.md">CONTRIBUTING.md</a> and pick an item from the <a href="https://github.com/open-web-security/open-suite/blob/main/ROADMAP.md">public roadmap</a>.</p></details>

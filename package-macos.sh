@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Build Open Suite for Apple Silicon Macs: dist/opensuite-macos-arm64.dmg.
+# Build Open Suite for the Mac it runs on: dist/opensuite-macos-arm64.dmg on
+# Apple Silicon, dist/opensuite-macos-x64.dmg on Intel.
 #
 # The disk image holds OpenSuite.app, which carries its own Java runtime, the
 # scan engine (inside the release jar, as in the AppImage) and the browser with
@@ -9,13 +10,18 @@
 # notarised: the first start is allowed once under System Settings > Privacy &
 # Security > Open Anyway.
 #
-# Needs: an Apple Silicon Mac, and engine/ and browser/ fetched for it
+# Needs: a Mac of the kind to build for, and engine/ and browser/ fetched for it
 # (./fetch-zap.sh, ./fetch-browser.sh). The JDK is fetched if missing.
 set -euo pipefail
 DIR="$(cd "$(dirname "$0")" && pwd)"
 cd "$DIR"
 
-[ "$(uname -s)-$(uname -m)" = "Darwin-arm64" ] || { echo "Build this on an Apple Silicon Mac." >&2; exit 1; }
+case "$(uname -s)-$(uname -m)" in
+    Darwin-arm64)  ARCH=arm64 ;;
+    Darwin-x86_64) ARCH=x64 ;;
+    *) echo "Build this on a Mac." >&2; exit 1 ;;
+esac
+DMG="opensuite-macos-$ARCH.dmg"
 [ -x "$DIR/jdk/bin/javac" ] || ./fetch-jdk.sh
 export JAVA_HOME="$DIR/jdk"
 export PATH="$DIR/jdk/bin:$PATH"
@@ -78,7 +84,7 @@ mkdir -p "$APP/Contents/app/browser"
 cp -a browser/chrome-mac browser/chromedriver "$APP/Contents/app/browser/"
 
 echo ">> signing ad hoc, inside out"
-# Apple Silicon runs only signed code, and adding the browser invalidated the
+# Apple Silicon runs only signed code (and an Intel Mac checks it too), and adding the browser invalidated the
 # signature jpackage made. The browser snapshot's own signature does not cover
 # its bundle, so it is signed whole first, then the driver, then the app.
 codesign --force --deep --sign - "$APP/Contents/app/browser/chrome-mac/Chromium.app"
@@ -97,12 +103,12 @@ mkdir -p "$STAGE"
 cp -a "$APP" "$STAGE/"
 ln -s /Applications "$STAGE/Applications"
 # Packed beside the old file and moved over it, as the AppImage is.
-rm -f dist/.opensuite-macos-arm64.dmg.new.dmg
+rm -f "dist/.$DMG.new.dmg"
 hdiutil create -quiet -volname "Open Suite" -srcfolder "$STAGE" -fs HFS+ -format ULFO \
-    -ov dist/.opensuite-macos-arm64.dmg.new.dmg
-mv -f dist/.opensuite-macos-arm64.dmg.new.dmg dist/opensuite-macos-arm64.dmg
+    -ov "dist/.$DMG.new.dmg"
+mv -f "dist/.$DMG.new.dmg" "dist/$DMG"
 
 echo
-echo "Built dist/opensuite-macos-arm64.dmg ($(du -h dist/opensuite-macos-arm64.dmg | cut -f1)), version $TS"
+echo "Built dist/$DMG ($(du -h "dist/$DMG" | cut -f1)), version $TS"
 echo "Open it, drag Open Suite to Applications, and start it. The first start is"
 echo "refused once: allow it under System Settings > Privacy & Security > Open Anyway."

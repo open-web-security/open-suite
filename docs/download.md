@@ -25,14 +25,15 @@ description: Download Open Suite for Linux, macOS or Windows, with system requir
         <a class="btn btn-primary" href="https://github.com/open-web-security/open-suite/releases/latest/download/opensuite-x86_64.appimage">Download AppImage</a>
       </div>
       <div class="tile" id="macos">
-        <h2>{% include os-mac.html %} macOS (Apple Silicon)</h2>
-        <p class="meta">Disk image (.dmg). macOS 12 or later on M-series Macs.</p>
+        <h2>{% include os-mac.html %} macOS</h2>
+        <p class="meta">Disk image (.dmg). macOS 12 or later, Apple Silicon or Intel.</p>
         <ul>
           <li>Drag Open Suite to Applications</li>
           <li>Ad hoc signed, not notarised by Apple</li>
           <li>Java, ZAP engine and browser bundled</li>
         </ul>
-        <a class="btn btn-primary" href="https://github.com/open-web-security/open-suite/releases/latest/download/opensuite-macos-arm64.dmg">Download DMG</a>
+        <a class="btn btn-primary" href="https://github.com/open-web-security/open-suite/releases/latest/download/opensuite-macos-arm64.dmg">Apple Silicon DMG</a>
+        <a class="btn btn-primary" href="https://github.com/open-web-security/open-suite/releases/latest/download/opensuite-macos-x64.dmg">Intel DMG</a>
       </div>
       <div class="tile" id="windows">
         <h2>{% include os-windows.html %} Windows x64</h2>
@@ -62,6 +63,7 @@ description: Download Open Suite for Linux, macOS or Windows, with system requir
           <tbody>
             <tr><td>Linux x86-64</td><td><code>opensuite-x86_64.appimage</code></td><td>glibc 2.25 or newer; desktop with FUSE or AppImage extraction</td></tr>
             <tr><td>macOS Apple Silicon</td><td><code>opensuite-macos-arm64.dmg</code></td><td>macOS 12 or later on Apple Silicon</td></tr>
+            <tr><td>macOS Intel</td><td><code>opensuite-macos-x64.dmg</code></td><td>macOS 12 or later on an Intel Mac</td></tr>
             <tr><td>Windows x64</td><td><code>opensuite-windows-x64.zip</code></td><td>64-bit Windows 10 or 11</td></tr>
           </tbody>
         </table>
