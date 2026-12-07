@@ -285,6 +285,11 @@ public class DashboardTool implements ToolModule {
     }
 
     /** Where an issue came from, as the Issues filter names it. */
+    /** The In-band label's marks: two level arrows, and a chevron after the word drawn by the tab. */
+    private static Icon inBandIcon() {
+        return opensuite.ui.Glyphs.exchange(14, Theme.MUTED);
+    }
+
     private static String originOf(Issue i) { return "Manual".equals(i.source()) ? "Manually generated" : "Scan checks"; }
 
     private void buildUi() {
@@ -1272,6 +1277,7 @@ public class DashboardTool implements ToolModule {
         // Filter state shared by the Filter popup and the Search box.
         final java.util.Set<Issue.Severity> enabled = java.util.EnumSet.allOf(Issue.Severity.class);
         final java.util.Set<Issue.Confidence> sure = java.util.EnumSet.allOf(Issue.Confidence.class);
+        final boolean[] verified = { true };
         final java.util.Set<String> origins = new java.util.HashSet<>(java.util.List.of("Scan checks", "Manually generated"));
         final String[] query = { "" };
         final Runnable apply = () -> sorter.setRowFilter(new RowFilter<IssueTableModel, Integer>() {
@@ -1308,6 +1314,10 @@ public class DashboardTool implements ToolModule {
                 chips.add(Box.createVerticalStrut(7));
             }
             chips.add(filterRule());
+            // The confidence group is headed with Verified. No issue here is marked verified,
+            // so the chip is shown and kept, and hides nothing.
+            chips.add(filterChip("Verified", verified[0], on -> verified[0] = on));
+            chips.add(Box.createVerticalStrut(7));
             for (Issue.Confidence conf : Issue.Confidence.values()) {
                 chips.add(filterChip(conf.label(), sure.contains(conf), on -> {
                     if (on) sure.add(conf); else sure.remove(conf);
@@ -1387,12 +1397,16 @@ public class DashboardTool implements ToolModule {
         Ui.styleTable(issueLog);
         Ui.distributeWidths(issueLog, 450, 225, 340, 450);
 
-        // Request and Response each have a tab of their own.
+        // Advisory, Path to issue and Log, then "In-band | Request | Response" in one box.
         JTabbedPane detailTabs = new JTabbedPane();
+        detailTabs.setUI(new opensuite.ui.theme.GroupedTabbedPaneUI(3));
         detailTabs.setFont(Ui.PLAIN);
         detailTabs.addTab("Advisory", advisory);
         detailTabs.addTab("Path to issue", pathTab);
         detailTabs.addTab("Log", Ui.scroll(issueLog));
+        // The messages here are the scanner's own, sent in-band; the label names them and cannot be chosen.
+        detailTabs.addTab("In-band  \u2039", inBandIcon(), new JPanel());
+        detailTabs.setEnabledAt(3, false);
         detailTabs.addTab("Request", issueRequestTab);
         detailTabs.addTab("Response", issueResponseTab);
 
