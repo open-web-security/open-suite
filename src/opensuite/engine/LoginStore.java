@@ -1,8 +1,12 @@
 package opensuite.engine;
 
+import opensuite.core.PrivateFiles;
+
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Properties;
@@ -48,9 +52,22 @@ public final class LoginStore {
         write(r.label, p);
     }
 
-    private static void write(String label, Properties p) throws IOException {
-        Files.createDirectories(dir());
-        try (var w = Files.newBufferedWriter(dir().resolve(safe(label) + ".txt"))) { p.store(w, "Open Suite application login"); }
+    private static synchronized void write(String label, Properties p) throws IOException {
+        Path d = dir();
+        PrivateFiles.ensureDirectory(d);
+        String name = safe(label) + ".txt";
+        Path target = d.resolve(name);
+        Path fresh = Files.createTempFile(d, "login-", ".new");
+        try {
+            PrivateFiles.restrictFile(fresh);
+            try (var w = Files.newBufferedWriter(fresh, StandardCharsets.UTF_8)) {
+                p.store(w, "Open Suite application login");
+            }
+            Files.move(fresh, target, StandardCopyOption.REPLACE_EXISTING);
+            PrivateFiles.restrictFile(target);
+        } finally {
+            Files.deleteIfExists(fresh);
+        }
     }
 
     public static List<String> names() {

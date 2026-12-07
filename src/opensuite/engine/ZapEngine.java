@@ -670,24 +670,7 @@ public final class ZapEngine {
      */
     static Path writeKeyFile(Path home, String key) throws IOException {
         Path f = home.resolve("api-key.conf");
-        Files.deleteIfExists(f);
-        if (f.getFileSystem().supportedFileAttributeViews().contains("posix")) {
-            Files.createFile(f, java.nio.file.attribute.PosixFilePermissions.asFileAttribute(
-                    java.nio.file.attribute.PosixFilePermissions.fromString("rw-------")));
-        } else {
-            Files.createFile(f);
-            // Windows: the file sits in the user's own profile; also take away everyone else's reading.
-            try {
-                java.nio.file.attribute.AclFileAttributeView acl = Files.getFileAttributeView(f, java.nio.file.attribute.AclFileAttributeView.class);
-                if (acl != null) {
-                    java.nio.file.attribute.UserPrincipal me = Files.getOwner(f);
-                    acl.setAcl(java.util.List.of(java.nio.file.attribute.AclEntry.newBuilder()
-                            .setType(java.nio.file.attribute.AclEntryType.ALLOW).setPrincipal(me)
-                            .setPermissions(java.util.EnumSet.allOf(java.nio.file.attribute.AclEntryPermission.class)).build()));
-                }
-            } catch (IOException | RuntimeException e) { Debug.log("engine key file: could not narrow its access list: " + e); }
-        }
-        Files.writeString(f, "api.key=" + key + "\n", java.nio.charset.StandardCharsets.US_ASCII);
+        opensuite.core.PrivateFiles.writeBytes(f, ("api.key=" + key + "\n").getBytes(java.nio.charset.StandardCharsets.US_ASCII));
         return f;
     }
 
