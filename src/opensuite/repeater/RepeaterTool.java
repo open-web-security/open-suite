@@ -1752,11 +1752,40 @@ public class RepeaterTool implements ToolModule {
             return new HttpService(hostField.getText().trim(), port, sslBox.isSelected());
         }
 
+        /** What one send needs, read from the tab as it stands. */
+        private record Prepared(HttpService svc, HttpMessage req, HttpClient.Options opt) { }
+
         private void send() {
-            // No target yet: ask for one, and send once it is given.
+            Prepared p = prepare(true);
+            if (p == null) return;
+            markSending();
+            worker = new Thread(() -> {
+                try {
+                    long t0 = System.currentTimeMillis();
+                    HttpClient.Result r = new HttpClient().send(p.svc(), p.req(), p.opt());
+                    long ms = System.currentTimeMillis() - t0;
+                    SwingUtilities.invokeLater(() -> show(p, r, ms));
+                } catch (Exception e) {
+                    // Without this the Go button stays disabled and the tab
+                    // reads "waiting" forever; nothing else would report it.
+                    Debug.error("repeater request failed", e);
+                    SwingUtilities.invokeLater(() -> showFailure(e.getMessage()));
+                }
+            }, "repeater-send");
+            worker.setDaemon(true);
+            worker.start();
+        }
+
+        /**
+         * Read the tab on the event thread: where it goes, what is sent and how, as the settings stand now.
+         * Null, with the reason in the status, when it cannot be sent. With {@code askForTarget} a tab with
+         * no target asks for one; without it the tab says it has none.
+         */
+        private Prepared prepare(boolean askForTarget) {
             if (hostField.getText().trim().isEmpty()) {
+                if (!askForTarget) { status.setText("No target"); return null; }
                 configureTarget();
-                if (hostField.getText().trim().isEmpty()) return;
+                if (hostField.getText().trim().isEmpty()) return null;
             }
             HttpService svc;
             try {
@@ -1764,7 +1793,7 @@ public class RepeaterTool implements ToolModule {
                         Integer.parseInt(portField.getText().trim()), sslBox.isSelected());
             } catch (NumberFormatException ex) {
                 status.setText("Invalid port number");
-                return;
+                return null;
             }
             HttpMode chosen = (HttpMode) modeCombo.getSelectedItem();
             byte[] typed = reqEditor.bytes();
@@ -1796,54 +1825,50 @@ public class RepeaterTool implements ToolModule {
             opt.sessionTool = "repeater";
             opt.mode = chosen == HttpMode.HTTP_2 && on(RepeaterSettingsPanel.ALPN_OVERRIDE) ? HttpMode.HTTP_2_IGNORE_ALPN : chosen;
 
+            return new Prepared(svc, req, opt);
+        }
+
+        /** The tab while its request is out. */
+        private void markSending() {
             status.setText("Waiting");
             lengthLabel.setText("");
             go.setEnabled(false);
             cancel.setEnabled(true);
+        }
 
-            worker = new Thread(() -> {
-                try {
-                    long t0 = System.currentTimeMillis();
-                    HttpClient.Result r = new HttpClient().send(svc, req, opt);
-                    long ms = System.currentTimeMillis() - t0;
-                    SwingUtilities.invokeLater(() -> {
-                        go.setEnabled(true);
-                        cancel.setEnabled(false);
-                        if (!r.ok()) {
-                            status.setText(r.error);
-                            return;
-                        }
-                        respEditor.setMessage(svc, r.response, req);
-                        versionChip.setText(r.response.startLine().startsWith("HTTP/2") ? "HTTP/2" : "HTTP/1");
-                        int redirs = r.redirectsFollowed;
-                        String statusText = "Done" + (redirs > 0 ? " (followed " + redirs + " redirect"
-                                + (redirs == 1 ? "" : "s") + ")" : "");
-                        if (!r.note.isEmpty()) statusText += ". " + r.note;
-                        String size = String.format("%,d bytes | %,d millis", r.response.length(), ms);
-                        status.setText(statusText);
-                        lengthLabel.setText(size);
-                        pushHistory(new Snapshot(svc, req.raw().clone(), r.response, statusText, size));
+        /** Put a finished send in the tab: the response, the status line, the history, the Logger and the site map. */
+        private void show(Prepared p, HttpClient.Result r, long ms) {
+            go.setEnabled(true);
+            cancel.setEnabled(false);
+            if (!r.ok()) {
+                status.setText(r.error);
+                return;
+            }
+            HttpService svc = p.svc();
+            HttpMessage req = p.req();
+            respEditor.setMessage(svc, r.response, req);
+            versionChip.setText(r.response.startLine().startsWith("HTTP/2") ? "HTTP/2" : "HTTP/1");
+            int redirs = r.redirectsFollowed;
+            String statusText = "Done" + (redirs > 0 ? " (followed " + redirs + " redirect"
+                    + (redirs == 1 ? "" : "s") + ")" : "");
+            if (!r.note.isEmpty()) statusText += ". " + r.note;
+            String size = String.format("%,d bytes | %,d millis", r.response.length(), ms);
+            status.setText(statusText);
+            lengthLabel.setText(size);
+            pushHistory(new Snapshot(svc, req.raw().clone(), r.response, statusText, size));
 
-                        LogEntry entry = new LogEntry("repeater", svc, req);
-                        entry.setResponse(r.response);
-                        entry.setRemoteIp(r.remoteIp);
-                        entry.setDurationMillis(ms);
-                        ctx.store().add(entry);
-                        ctx.siteMapChanged(entry);
-                    });
-                } catch (Exception e) {
-                    // Without this the Go button stays disabled and the tab
-                    // reads "waiting" forever; nothing else would report it.
-                    Debug.error("repeater request failed", e);
-                    SwingUtilities.invokeLater(() -> {
-                        go.setEnabled(true);
-                        cancel.setEnabled(false);
-                        status.setText("Failed: " + e.getMessage());
-                    });
-                }
-            }, "repeater-send");
-            worker.setDaemon(true);
-            worker.start();
+            LogEntry entry = new LogEntry("repeater", svc, req);
+            entry.setResponse(r.response);
+            entry.setRemoteIp(r.remoteIp);
+            entry.setDurationMillis(ms);
+            ctx.store().add(entry);
+            ctx.siteMapChanged(entry);
+        }
+
+        private void showFailure(String message) {
+            go.setEnabled(true);
+            cancel.setEnabled(false);
+            status.setText("Failed: " + message);
         }
 
         /** Append a send to this tab's history, truncating any forward entries. */
