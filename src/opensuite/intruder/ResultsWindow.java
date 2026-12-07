@@ -633,29 +633,29 @@ public class ResultsWindow extends JFrame {
         fc.setDialogTitle("Export results to CSV");
         if (fc.showSaveDialog(this) != JFileChooser.APPROVE_OPTION) return;
         try (java.io.PrintWriter w = new java.io.PrintWriter(fc.getSelectedFile(), java.nio.charset.StandardCharsets.UTF_8)) {
-            int cols = model.getColumnCount();
-            StringBuilder header = new StringBuilder();
-            for (int c = 0; c < cols; c++) { if (c > 0) header.append(','); header.append(csv(model.getColumnName(c))); }
-            w.println(header);
-            for (int r = 0; r < model.getRowCount(); r++) {
-                StringBuilder line = new StringBuilder();
-                for (int c = 0; c < cols; c++) {
-                    if (c > 0) line.append(',');
-                    Object v = model.getValueAt(r, c);
-                    line.append(csv(v == null ? "" : v.toString()));
-                }
-                w.println(line);
-            }
+            w.print(formatCsv(model));
         } catch (Exception ex) {
             JOptionPane.showMessageDialog(this, "Export failed: " + ex.getMessage());
         }
     }
 
-    private static String csv(String s) {
-        if (s.contains(",") || s.contains("\"") || s.contains("\n")) {
-            return '"' + s.replace("\"", "\"\"") + '"';
+    static String formatCsv(javax.swing.table.TableModel model) {
+        StringBuilder out = new StringBuilder();
+        int cols = model.getColumnCount();
+        for (int c = 0; c < cols; c++) {
+            if (c > 0) out.append(',');
+            out.append(opensuite.report.Export.csv(model.getColumnName(c)));
         }
-        return s;
+        out.append('\n');
+        for (int r = 0; r < model.getRowCount(); r++) {
+            for (int c = 0; c < cols; c++) {
+                if (c > 0) out.append(',');
+                Object v = model.getValueAt(r, c);
+                out.append(v instanceof Number ? v.toString() : opensuite.report.Export.csv(v == null ? "" : v.toString()));
+            }
+            out.append('\n');
+        }
+        return out.toString();
     }
 
     public void setPauseControl(java.util.function.Consumer<Boolean> c) { this.pauseControl = c; }
