@@ -84,6 +84,7 @@ public final class RunTests {
         new opensuite.repeater.RepeaterTabsTest().run();
         new opensuite.repeater.RepeaterGroupsTest().run();
         new opensuite.race.RendezvousTest().run();
+        new opensuite.race.ReleaseStrategyTest().run();
         new opensuite.repeater.WebSocketTabTest().run();
         new opensuite.target.LinkFinderTest().run();
         new opensuite.intruder.AttackFileTest().run();
