@@ -78,6 +78,18 @@ public final class WebSocketTabTest {
         return null;
     }
 
+    /** The History table: the editors' Inspectors hold tables of their own. */
+    private static JTable historyTable(Container root) {
+        for (Component c : root.getComponents()) {
+            if (c instanceof JTable t && t.getColumnCount() > 0 && "Message".equals(t.getColumnName(0))) return t;
+            if (c instanceof Container inner) {
+                JTable found = historyTable(inner);
+                if (found != null) return found;
+            }
+        }
+        return null;
+    }
+
     private static JTabbedPane tabsOf(RepeaterTool tool) {
         try {
             java.lang.reflect.Field f = RepeaterTool.class.getDeclaredField("tabs");
@@ -193,10 +205,11 @@ public final class WebSocketTabTest {
                 Expect.equal(frames.get(0).opcode, 0x1, "it is a text frame");
                 Expect.equal(new String(frames.get(0).payload, StandardCharsets.UTF_8), "hello", "its payload");
 
-                // Choosing the row puts the frame in the message editor.
-                JTable table = find(tab[0], JTable.class);
+                // Choosing the row and "Edit and resend" put the frame in the message editor.
+                JTable table = historyTable(tab[0]);
                 Expect.notNull(table, "the history table is in the tab");
                 onEdt(() -> table.setRowSelectionInterval(0, 0));
+                onEdt(tab[0]::editAndResend);
                 MessageEditor editor = find(tab[0], MessageEditor.class);
                 Expect.notNull(editor, "the message editor is in the tab");
                 Expect.equal(new String(editor.bytes(), StandardCharsets.UTF_8), "hello",

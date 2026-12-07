@@ -414,6 +414,19 @@ public class MessageEditor extends JPanel {
     }
     private boolean inspectorOnly;
 
+    /**
+     * A message with no headers, such as a WebSocket message: the editor
+     * offers only Pretty, Raw and Hex for it, and no "Hide headers".
+     */
+    public void setHeaderless() {
+        headerless = true;
+        if (hideHeaders != null) hideHeaders.setVisible(false);
+        viewSignature = null;
+        applyViewSettings();
+    }
+    private boolean headerless;
+    private JButton hideHeaders;
+
     /** Custom actions are offered only where a message can be sent (Repeater). */
     public void setCustomActionsVisible(boolean visible) {
         if (actionsBtn != null) actionsBtn.setVisible(visible);
@@ -435,6 +448,7 @@ public class MessageEditor extends JPanel {
             java.awt.Window w = SwingUtilities.getWindowAncestor(this);
             SettingsDialog.open(w, ctx, "User interface > Message editor");
         });
+        hideHeaders = hide;
         wrapToggle = new JToggleButton((Icon) null, true) {
             @Override protected void paintComponent(Graphics g) {
                 Graphics2D g2 = (Graphics2D) g.create();
@@ -1142,6 +1156,7 @@ public class MessageEditor extends JPanel {
         List<String> shown = new ArrayList<>();
         StringBuilder sig = new StringBuilder();
         for (String v : order) {
+            if (headerless && !v.equals("Pretty") && !v.equals("Raw") && !v.equals("Hex")) continue;
             boolean def = opensuite.ui.settings.InterfacePages.viewShownByDefault(v);
             boolean on = "Raw".equals(v) || (st == null ? def : st.getBool(opensuite.ui.settings.InterfacePages.viewKey(viewPrefix(), v, "show"), def));
             boolean wrap = st != null && st.getBool(opensuite.ui.settings.InterfacePages.viewKey(viewPrefix(), v, "wrap"), false);

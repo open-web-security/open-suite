@@ -1064,7 +1064,7 @@ public class RepeaterTool implements ToolModule {
             if (!(o instanceof TabState s)) continue;
             Component made;
             if (s.webSocket) {
-                WebSocketTab wt = new WebSocketTab(ctx, s.wsUrl);
+                WebSocketTab wt = webSocketTab(s.wsUrl);
                 wt.setHistory(s.wsFrames);
                 String title = s.title == null || s.title.isBlank()
                         ? String.valueOf(counter.incrementAndGet()) : s.title;
@@ -1206,12 +1206,114 @@ public class RepeaterTool implements ToolModule {
         tabs.setSelectedComponent(tab);
     }
 
-    /** A WebSocket tab, its URL seeded from the HTTP tab in front when there is one. */
-    void newWebSocketTab() { newWebSocketTab(seedWebSocketUrl()); }
+    /**
+     * "New WebSocket tab": an empty tab, and the
+     * "Select WebSocket" window over it at once. New WebSocket there offers
+     * the HTTP tab in front's host first.
+     */
+    void newWebSocketTab() {
+        String seed = seedWebSocketUrl();
+        WebSocketTab tab = webSocketTab("");
+        tab.suggestedUrl = seed == null ? "" : seed;
+        addTab(String.valueOf(counter.incrementAndGet()), tab);
+        if (!java.awt.GraphicsEnvironment.isHeadless()) SwingUtilities.invokeLater(tab::selectWebSocket);
+    }
 
     /** A WebSocket tab for a known URL, as reopening and project loading need. */
     void newWebSocketTab(String url) {
-        addTab(String.valueOf(counter.incrementAndGet()), new WebSocketTab(ctx, url));
+        addTab(String.valueOf(counter.incrementAndGet()), webSocketTab(url));
+    }
+
+    /** Every WebSocket tab is made here, so its history rows get Repeater's menu. */
+    private WebSocketTab webSocketTab(String url) {
+        WebSocketTab tab = new WebSocketTab(ctx, url);
+        tab.rowMenu = this::webSocketRowMenu;
+        return tab;
+    }
+
+    /** The right-click menu on a WebSocket tab's history row. */
+    private JPopupMenu webSocketRowMenu(WebSocketTab tab) {
+        JPopupMenu m = new JPopupMenu();
+        boolean row = tab.hasSelection();
+        add(m, "New HTTP tab", Glyphs.plus(15, Theme.ICON), this::newBlankTab);
+        add(m, "New WebSocket tab", Glyphs.plus(15, Theme.ICON), this::newWebSocketTab);
+        add(m, "New tab group", Glyphs.tabGroup(15, Theme.ICON), () -> newGroupDialog(tab));
+        m.addSeparator();
+        add(m, "Rename tab", Glyphs.pencil(15, Theme.ICON), () -> renameTab(tabs.indexOfComponent(tab)));
+        JMenuItem close = add(m, "Close tab", Glyphs.cross(15, Theme.ICON), () -> closeTabs(t -> t == tab));
+        m.addSeparator();
+        add(m, "Edit and resend", tab::editAndResend).setEnabled(row);
+        m.addSeparator();
+        JMenuItem toRepeater = add(m, "Send to Repeater", () -> {
+            WebSocketMessage msg = tab.selectedMessage();
+            if (msg != null) ctx.sendFrame("repeater", msg, tab.attachedConnection());
+        });
+        toRepeater.setEnabled(row);
+        KeyStroke ks = opensuite.ui.Hotkeys.keyStroke(opensuite.ui.Hotkeys.bindingOf(ctx.settings(), "Send to Repeater"));
+        if (ks != null) toRepeater.setAccelerator(ks);
+        java.util.List<String> sinks = ctx.sinkNames();
+        for (String t : new String[]{"comparer", "decoder"}) {
+            if (!sinks.contains(t)) continue;
+            add(m, "Send to " + Character.toUpperCase(t.charAt(0)) + t.substring(1), () -> {
+                byte[] p = tab.selectedPayload();
+                if (p != null) ctx.sendTo(t, tab.serviceForTools(), new HttpMessage(p), null, null);
+            }).setEnabled(row);
+        }
+        m.addSeparator();
+        add(m, "Close all tabs", Glyphs.trash(15, Theme.ICON), this::closeAllTabs);
+        JMenuItem others = add(m, "Close other tabs", Glyphs.cross(15, Theme.ICON), () -> closeTabs(t -> t != tab));
+        java.util.List<Component> shown = visibleTabs();
+        JMenuItem left = add(m, "Close tabs to the left",
+                () -> closeTabs(t -> tabs.indexOfComponent(t) < tabs.indexOfComponent(tab)));
+        JMenuItem right = add(m, "Close tabs to the right",
+                () -> closeTabs(t -> tabs.indexOfComponent(t) > tabs.indexOfComponent(tab)));
+        boolean many = opensuite.ui.TabStrip.count(tabs) > 1;
+        close.setEnabled(many);
+        others.setEnabled(many);
+        left.setEnabled(shown.contains(tab) && shown.indexOf(tab) > 0);
+        right.setEnabled(shown.contains(tab) && shown.indexOf(tab) < shown.size() - 1);
+        m.addSeparator();
+        TabGroup mine = groupOf.get(tab);
+        JMenu join = new JMenu("Add tab to group");
+        join.setIcon(Glyphs.tabGroup(15, Theme.ICON));
+        join.setFont(Ui.PLAIN);
+        JMenuItem fresh = new JMenuItem("New tab group");
+        fresh.setFont(Ui.PLAIN);
+        fresh.addActionListener(e -> newGroupDialog(tab));
+        join.add(fresh);
+        JMenu move = new JMenu("Move tab to group");
+        move.setIcon(Glyphs.tabGroup(15, Theme.ICON));
+        move.setFont(Ui.PLAIN);
+        for (TabGroup g : tabGroups) {
+            JMenuItem to = new JMenuItem(g.name);
+            to.setFont(Ui.PLAIN);
+            to.addActionListener(e -> joinGroup(g, tab));
+            if (mine == null) {
+                if (join.getItemCount() == 1) join.addSeparator();
+                join.add(to);
+            } else if (g != mine) {
+                move.add(to);
+            }
+        }
+        join.setEnabled(mine == null);
+        move.setEnabled(mine != null && move.getItemCount() > 0);
+        m.add(join);
+        m.add(move);
+        add(m, "Remove tab from group", () -> leaveGroup(tab)).setEnabled(mine != null);
+        add(m, "Close other tabs in group", () -> closeTabs(t -> t != tab && groupOf.get(t) == mine)).setEnabled(mine != null && mine.members.size() > 1);
+        m.addSeparator();
+        add(m, "Reopen closed tab", Glyphs.restore(15, Theme.ICON), this::reopenClosed).setEnabled(!closed.isEmpty());
+        m.addSeparator();
+        JMenuItem copy = add(m, "Copy", Glyphs.copy(15, Theme.ICON), tab::copySelected);
+        copy.setAccelerator(KeyStroke.getKeyStroke(java.awt.event.KeyEvent.VK_C, Toolkit.getDefaultToolkit().getMenuShortcutKeyMaskEx()));
+        copy.setEnabled(row);
+        add(m, "Save selected text to file", Glyphs.save(15, Theme.ICON), tab::saveSelected).setEnabled(row);
+        add(m, "Delete item", Glyphs.trash(15, Theme.ICON), tab::deleteSelected).setEnabled(row);
+        m.addSeparator();
+        add(m, "Clear history", tab::clearHistory);
+        m.addSeparator();
+        add(m, "Repeater documentation", () -> opensuite.ui.AboutDialog.open(opensuite.ui.Unbuilt.DOCS_URL));
+        return m;
     }
 
     /**
@@ -1222,7 +1324,7 @@ public class RepeaterTool implements ToolModule {
      */
     private void sendFrameToTab(WebSocketMessage frame, WebSocketConnection conn) {
         if (frame == null) return;
-        WebSocketTab tab = new WebSocketTab(ctx, conn != null ? conn.webSocketUrl() : frameUrl(frame));
+        WebSocketTab tab = webSocketTab(conn != null ? conn.webSocketUrl() : frameUrl(frame));
         addTab(String.valueOf(counter.incrementAndGet()), tab);
         if (conn != null) tab.attachLive(conn);
         tab.loadFrame(frame);

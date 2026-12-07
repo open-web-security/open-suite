@@ -70,19 +70,39 @@ public class WebSocketTab extends JPanel {
     public static final String NEW_CONNECTION = "Create new connection";
 
     private final SuiteContext ctx;
+    /** The connection's ws:// or wss:// URL. Not a field on screen: the header line names it. */
     private final JTextField urlField;
-    private final JButton connect = Ui.primaryButton("Connect", "Open the WebSocket connection");
-    private final JLabel status = Ui.label("Not connected");
+    /** What went wrong goes to the event log, since the tab has no status line. */
+    private final JLabel status = new JLabel() {
+        @Override public void setText(String text) {
+            super.setText(text);
+            SuiteContext c = WebSocketTab.this.ctx;
+            if (c != null && text != null && (text.startsWith("Could not") || text.startsWith("Send failed")
+                    || text.startsWith("Sending to client") || text.startsWith("Closed"))) c.alert("repeater", "WebSocket: " + text);
+        }
+    };
     private final MessageEditor editor;
+    /** The chosen history row, read-only, under the table. */
+    private final MessageEditor viewer;
     private final HistoryModel model = new HistoryModel();
     private final JTable table = new JTable(model);
-    private final JComboBox<String> kind = Ui.combo(new String[]{"Text", "Binary"});
-    private final JButton send = Ui.primaryButton("Send", "Send the editor's bytes as one WebSocket message");
-    private final JComboBox<String> direction = Ui.combo(new String[]{SEND_TO_SERVER, SEND_TO_CLIENT});
+    private final javax.swing.table.TableRowSorter<HistoryModel> sorter = new javax.swing.table.TableRowSorter<>(model);
+    private final JTextField search = Ui.searchField(18);
+    /** Text (1) or binary (2): the type of the message last loaded into the editor, text otherwise. */
+    private int sendOpcode = 0x1;
+    private final JButton send = Ui.primaryButton("Send", "Send the message");
+    private final JButton reconnect = Ui.button("Reconnect");
+    private final JComboBox<String> direction = Ui.combo(new String[0]);
     private final JCheckBox nextReceived = Ui.check(NEXT_RECEIVED, false);
-    private final JButton handshake = Ui.button("⚙", "Edit the connection's handshake; attach or clone a live connection");
-    private final JLabel connLabel = Ui.label("no connection");
-    private final JPanel connRow = new JPanel(new BorderLayout(6, 0));
+    /** On while the connection is open; turning it off closes it, on again reconnects. */
+    private final opensuite.ui.SmallSwitch toggle = new opensuite.ui.SmallSwitch(false);
+    private final JLabel idLabel = Ui.label("WebSocket ID:");
+    /** The ID this tab's own connection was given, numbered with the proxy's connections; 0 before one. */
+    private volatile int ownId;
+    /** Builds the history row menu. Repeater sets it, since most of its items act on the tabs. */
+    java.util.function.Function<WebSocketTab, JPopupMenu> rowMenu;
+    /** The URL offered first when a new connection is made from this tab. */
+    String suggestedUrl = "";
 
     private final Object writeLock = new Object();
     private volatile Socket socket;
@@ -113,25 +133,32 @@ public class WebSocketTab extends JPanel {
     public WebSocketTab(SuiteContext ctx, String url) {
         super(new BorderLayout());
         this.ctx = ctx;
-        this.urlField = Ui.field(url == null || url.isBlank() ? "ws://" : url);
-        this.editor = new MessageEditor(ctx, MessageEditor.REQUEST, true);
+        this.urlField = new JTextField(url == null ? "" : url.trim());
+        // Both panes carry the Inspector strip.
+        this.editor = new MessageEditor(ctx, MessageEditor.REQUEST | MessageEditor.RESPONSE, true);
         editor.setTitleVisible(false);
+        editor.setHeaderless();
+        editor.setInspectorOnly();
         // RFC 6455 text frames are UTF-8, and these messages have no headers to say so.
         editor.setCharset(StandardCharsets.UTF_8);
+        editor.selectView("Raw");
+        this.viewer = new MessageEditor(ctx, MessageEditor.REQUEST | MessageEditor.RESPONSE, false);
+        viewer.setTitleVisible(false);
+        viewer.setHeaderless();
+        viewer.setInspectorOnly();
+        viewer.setCharset(StandardCharsets.UTF_8);
+        viewer.selectView("Raw");
 
-        add(targetPanel(), BorderLayout.NORTH);
-        add(body(), BorderLayout.CENTER);
+        // Sending on the left, the history and the chosen message on the right.
+        JSplitPane split = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, sendSide(), historySide());
+        split.setBorder(null);
+        split.setDividerSize(1);
+        Ui.balance(split, 0.5);
+        add(split, BorderLayout.CENTER);
 
-        send.setEnabled(false);
-        connect.addActionListener(e -> {
-            if (isConnected()) disconnect();
-            else new Thread(this::connect, "ws-connect").start();
-        });
         send.addActionListener(e -> sendComposed());
-        urlField.addActionListener(e -> {
-            if (!isConnected()) new Thread(this::connect, "ws-connect").start();
-        });
-        handshake.addActionListener(e -> editConnection());
+        reconnect.addActionListener(e -> reconnectNow());
+        toggle.setOnToggle(() -> { if (toggle.isOn()) reconnectNow(); else disconnect(); });
         // Ctrl+Space sends from anywhere in the editor, as in Repeater.
         editor.getInputMap(JComponent.WHEN_ANCESTOR_OF_FOCUSED_COMPONENT)
                 .put(KeyStroke.getKeyStroke(java.awt.event.KeyEvent.VK_SPACE,
@@ -144,17 +171,9 @@ public class WebSocketTab extends JPanel {
         editor.putClientProperty(Hotkeys.MENU, (java.util.function.Supplier<JPopupMenu>) this::hotkeysMenu);
         table.getSelectionModel().addListSelectionListener(e -> {
             if (e.getValueIsAdjusting()) return;
-            int row = table.getSelectedRow();
-            if (row < 0 || row >= model.frames.size()) return;
-            FrameState f = model.frames.get(row);
-            editor.setMessage(service(), new HttpMessage(f.payload == null ? new byte[0] : f.payload));
-            if (f.opcode == 0x1) kind.setSelectedIndex(0);
-            else if (f.opcode == 0x2) kind.setSelectedIndex(1);
-            status.setText("Frame " + (row + 1) + " · " + f.direction + " " + typeName(f.opcode)
-                    + " · " + (f.payload == null ? 0 : f.payload.length) + " bytes");
+            FrameState f = selectedFrame();
+            if (f != null) viewer.setMessage(service(), new HttpMessage(f.payload == null ? new byte[0] : f.payload));
         });
-
-        // Right-click in history: send again, pick where it goes, or edit it in the editor.
         table.addMouseListener(new java.awt.event.MouseAdapter() {
             @Override public void mousePressed(java.awt.event.MouseEvent e) { maybeMenu(e); }
             @Override public void mouseReleased(java.awt.event.MouseEvent e) { maybeMenu(e); }
@@ -162,78 +181,139 @@ public class WebSocketTab extends JPanel {
                 if (!e.isPopupTrigger()) return;
                 int row = table.rowAtPoint(e.getPoint());
                 if (row >= 0) table.setRowSelectionInterval(row, row);
-                historyMenu().show(table, e.getX(), e.getY());
+                JPopupMenu m = rowMenu != null ? rowMenu.apply(WebSocketTab.this) : null;
+                if (m != null) m.show(table, e.getX(), e.getY());
             }
+        });
+        search.getDocument().addDocumentListener(new javax.swing.event.DocumentListener() {
+            @Override public void insertUpdate(javax.swing.event.DocumentEvent e) { filter(); }
+            @Override public void removeUpdate(javax.swing.event.DocumentEvent e) { filter(); }
+            @Override public void changedUpdate(javax.swing.event.DocumentEvent e) { filter(); }
         });
 
         refreshConnectionControls();
     }
 
-    private JPanel targetPanel() {
-        JPanel target = new JPanel(new BorderLayout(6, 0));
-        target.setBorder(Ui.pad(8, 10, 8, 10));
-        target.add(urlField, BorderLayout.CENTER);
-        JPanel right = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 0));
-        right.setOpaque(false);
-        right.add(connect);
-        right.add(status);
-        target.add(right, BorderLayout.EAST);
+    /** The left half: the connection line, "Send WebSocket message" and the editor. */
+    private JComponent sendSide() {
+        JButton pencil = Glyphs.button(Glyphs.trimmed(Glyphs.pencil(25, Theme.TEXT)), "Select WebSocket", this::selectWebSocket);
+        pencil.setBorder(null);
+        JButton help = Glyphs.button(Glyphs.help(21 + Ui.fontGrowth() / 2, Theme.TEXT), "About WebSocket tabs", () ->
+                JOptionPane.showMessageDialog(this, "Edit a message in the left pane and click Send to send it on the connection.\n"
+                        + "The history on the right lists every message on the connection. Use the pencil to choose the connection.",
+                        "Repeater", JOptionPane.INFORMATION_MESSAGE));
+        help.setBorder(null);
+        JPanel marks = new JPanel(new FlowLayout(FlowLayout.RIGHT, 0, 0));
+        marks.setOpaque(false);
+        marks.add(toggle);
+        marks.add(Box.createHorizontalStrut(10));
+        marks.add(pencil);
+        marks.add(Box.createHorizontalStrut(10));
+        marks.add(help);
+        marks.add(Box.createRigidArea(new Dimension(0, Ui.tall(23))));
+        JPanel head = new JPanel(new BorderLayout());
+        head.setBackground(Theme.BG);
+        head.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createMatteBorder(0, 0, 1, 0, Theme.BORDER), Ui.pad(10, 10, 9, 10)));
+        head.add(idLabel, BorderLayout.WEST);
+        head.add(marks, BorderLayout.EAST);
 
-        JPanel head = new JPanel(new BorderLayout(6, 4));
-        head.setOpaque(false);
-        // The WebSocket ID header: which connection, a toggle, edit/clone/attach/create.
-        connRow.setOpaque(false);
-        connRow.add(Ui.bold("WebSocket ID"), BorderLayout.WEST);
-        connRow.add(connLabel, BorderLayout.CENTER);
-        connRow.add(handshake, BorderLayout.EAST);
-        head.add(target, BorderLayout.NORTH);
-        head.add(connRow, BorderLayout.SOUTH);
-        return head;
+        send.setBorder(Ui.pad(0, 0, 0, 0));
+        send.setPreferredSize(new Dimension(Ui.column(61, send.getFont(), "Send"), Ui.tall(23)));
+        reconnect.setBorder(Ui.pad(0, 10, 0, 10));
+        reconnect.setPreferredSize(new Dimension(reconnect.getPreferredSize().width, Ui.tall(23)));
+        JPanel buttons = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
+        buttons.setOpaque(false);
+        buttons.add(send);
+        buttons.add(Box.createHorizontalStrut(10));
+        buttons.add(direction);
+        buttons.add(Box.createHorizontalStrut(10));
+        buttons.add(reconnect);
+        nextReceived.setOpaque(false);
+        JPanel row = new JPanel(new BorderLayout());
+        row.setOpaque(false);
+        row.add(buttons, BorderLayout.WEST);
+        row.add(nextReceived, BorderLayout.EAST);
+        JLabel title = new JLabel("Send WebSocket message");
+        title.setFont(Ui.HEADING);
+        title.setForeground(Theme.TEXT);
+        JPanel compose = new JPanel(new BorderLayout(0, 10));
+        compose.setBackground(Theme.BG);
+        compose.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createMatteBorder(0, 0, 1, 0, Theme.BORDER), Ui.pad(12, 10, 10, 10)));
+        compose.add(title, BorderLayout.NORTH);
+        compose.add(row, BorderLayout.CENTER);
+
+        JPanel top = new JPanel(new BorderLayout());
+        top.add(head, BorderLayout.NORTH);
+        top.add(compose, BorderLayout.CENTER);
+        JPanel side = new JPanel(new BorderLayout());
+        side.setBackground(Theme.BG);
+        side.add(top, BorderLayout.NORTH);
+        side.add(editor, BorderLayout.CENTER);
+        return side;
     }
 
-    private JComponent body() {
+    /** The right half: "History", its search and menu, the table, and the chosen message under it. */
+    private JComponent historySide() {
         Ui.styleTable(table);
-        Ui.distributeWidths(table, 46, 74, 86, 70, 78, 420);
-        table.setAutoResizeMode(JTable.AUTO_RESIZE_LAST_COLUMN);
-        JScrollPane history = Ui.scroll(table);
-
-        JButton clear = Ui.button("Clear", "Remove every row from this tab's history");
-        clear.addActionListener(e -> {
-            model.frames.clear();
-            model.fireTableDataChanged();
+        table.setRowSorter(sorter);
+        Ui.distributeWidths(table, 330, 130, 110, 110, 220, 160);
+        table.getColumnModel().getColumn(1).setCellRenderer(new javax.swing.table.DefaultTableCellRenderer() {
+            @Override public Component getTableCellRendererComponent(JTable t, Object v, boolean sel, boolean focus, int r, int c) {
+                super.getTableCellRendererComponent(t, v, sel, focus, r, c);
+                boolean toServer = "→".equals(v);
+                setText(toServer ? "To server" : "To client");
+                setIcon(Glyphs.arrow(13, Theme.TEXT, toServer ? 0 : 3));
+                setIconTextGap(5);
+                return this;
+            }
         });
-        JPanel historyHead = new JPanel(new BorderLayout());
-        historyHead.setOpaque(false);
-        historyHead.setBorder(Ui.pad(4, 10, 2, 10));
-        historyHead.add(Ui.bold("Frames"), BorderLayout.WEST);
-        historyHead.add(clear, BorderLayout.EAST);
 
-        JPanel north = new JPanel(new BorderLayout());
-        north.setOpaque(false);
-        north.add(historyHead, BorderLayout.NORTH);
-        north.add(history, BorderLayout.CENTER);
-
-        JPanel tools = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 0));
+        JButton more = Glyphs.button(Glyphs.kebab(), "More actions", null);
+        more.setBorder(null);
+        more.addActionListener(e -> {
+            JPopupMenu m = new JPopupMenu();
+            item(m, "Clear history", null, this::clearHistory);
+            m.show(more, 0, more.getHeight());
+        });
+        JPanel tools = new JPanel(new FlowLayout(FlowLayout.RIGHT, 0, 0));
         tools.setOpaque(false);
-        tools.add(Ui.label("Send as"));
-        tools.add(kind);
-        tools.add(Ui.label("to"));
-        tools.add(direction);
-        tools.add(send);
-        tools.add(Ui.label("Ctrl+Space sends one message"));
-        tools.add(nextReceived);
+        tools.add(search);
+        tools.add(Box.createHorizontalStrut(10));
+        tools.add(more);
+        tools.add(Box.createRigidArea(new Dimension(0, Ui.tall(23))));
+        JLabel title = new JLabel("History");
+        title.setFont(Ui.HEADING);
+        title.setForeground(Theme.TEXT);
+        JPanel head = new JPanel(new BorderLayout());
+        head.setBackground(Theme.BG);
+        head.setBorder(Ui.pad(10, 10, 8, 10));
+        head.add(title, BorderLayout.WEST);
+        head.add(tools, BorderLayout.EAST);
 
-        JPanel bottom = new JPanel(new BorderLayout(0, 4));
-        bottom.setOpaque(false);
-        bottom.setBorder(Ui.pad(6, 10, 8, 10));
-        bottom.add(editor, BorderLayout.CENTER);
-        bottom.add(tools, BorderLayout.SOUTH);
-
-        JSplitPane split = new JSplitPane(JSplitPane.VERTICAL_SPLIT, north, bottom);
-        split.setResizeWeight(0.55);
+        JPanel list = new JPanel(new BorderLayout());
+        list.add(head, BorderLayout.NORTH);
+        list.add(Ui.scroll(table), BorderLayout.CENTER);
+        JSplitPane split = new JSplitPane(JSplitPane.VERTICAL_SPLIT, list, viewer);
         split.setBorder(null);
-        split.setOpaque(false);
+        split.setDividerSize(1);
+        Ui.balance(split, 0.5);
         return split;
+    }
+
+    private void filter() {
+        String text = search.getText().trim();
+        sorter.setRowFilter(text.isEmpty() ? null
+                : javax.swing.RowFilter.regexFilter("(?i)" + java.util.regex.Pattern.quote(text), 0));
+    }
+
+    /** The history row chosen in the table, or null. */
+    FrameState selectedFrame() {
+        int v = table.getSelectedRow();
+        if (v < 0) return null;
+        int i = table.convertRowIndexToModel(v);
+        return i >= 0 && i < model.frames.size() ? model.frames.get(i) : null;
     }
 
     /**
@@ -260,32 +340,14 @@ public class WebSocketTab extends JPanel {
         byte[] payload = editor.bytes();
         WebSocketMessage frame = new WebSocketMessage(attached != null ? attached.id : 0,
                 attached != null && attached.service != null ? attached.service.host() : "",
-                WebSocketMessage.Direction.C2S, payload.length > 0 && kind.getSelectedIndex() == 1 ? WebSocketMessage.Op.BINARY : WebSocketMessage.Op.TEXT, payload, false);
+                WebSocketMessage.Direction.C2S, sendOpcode == 0x2 ? WebSocketMessage.Op.BINARY : WebSocketMessage.Op.TEXT, payload, false);
         ctx.sendFrame("repeater", frame, attached);
     }
 
     /** Keep the send state in sync with an attached relay; called by Repeater when a group changes. */
     void refreshAfterMove() { onEdt(this::refreshConnectionControls); }
 
-    /** The right-click menu on a history row. */
-    private JPopupMenu historyMenu() {
-        JPopupMenu m = new JPopupMenu();
-        JMenuItem again = item(m, SEND_AGAIN, Glyphs.swap(15, Theme.ICON), this::sendAgain);
-        again.setEnabled(table.getSelectedRow() >= 0);
-        JMenuItem server = item(m, SEND_TO_SERVER, Glyphs.arrow(15, Theme.ICON, 0), () -> sendSelected(0x1, true));
-        server.setEnabled(canSendToServer());
-        JMenuItem client = item(m, SEND_TO_CLIENT, Glyphs.arrow(15, Theme.ICON, 2), () -> sendSelected(0x1, false));
-        client.setEnabled(canSendToClient());
-        m.addSeparator();
-        boolean connectedNow = isConnected();
-        item(m, connectedNow ? DISCONNECT : RECONNECT, Glyphs.restore(15, Theme.ICON), () -> {
-            if (isConnected()) disconnect();
-            else new Thread(this::connect, "ws-reconnect").start();
-        });
-        return m;
-    }
-
-    private static JMenuItem item(JPopupMenu m, String text, Icon icon, Runnable r) {
+    static JMenuItem item(JPopupMenu m, String text, Icon icon, Runnable r) {
         JMenuItem mi = new JMenuItem(text, icon);
         mi.setFont(Ui.PLAIN);
         mi.addActionListener(e -> r.run());
@@ -293,17 +355,79 @@ public class WebSocketTab extends JPanel {
         return mi;
     }
 
-    private void sendAgain() { if (table.getSelectedRow() >= 0) sendComposed(); }
+    /** "Edit and resend": the chosen message goes into the editor, ready to change and send. */
+    void editAndResend() {
+        FrameState f = selectedFrame();
+        if (f == null) return;
+        editor.setMessage(service(), new HttpMessage(f.payload == null ? new byte[0] : f.payload));
+        sendOpcode = f.opcode == 0x2 ? 0x2 : 0x1;
+    }
 
-    /** Send the selected history row, unedited, to the server or client. */
+    /** Send the chosen history row, unedited, to the server or client. */
     void sendSelected(int opcode, boolean toServer) {
-        int row = table.getSelectedRow();
-        if (row < 0 || row >= model.frames.size()) return;
-        FrameState f = model.frames.get(row);
+        FrameState f = selectedFrame();
+        if (f == null) return;
         int op = f.opcode == 0x2 ? 0x2 : 0x1;
         byte[] payload = f.payload == null ? new byte[0] : f.payload;
         if (toServer) sendToServer(op, payload); else sendToClient(op, payload);
     }
+
+    /** The chosen row as a message another tool can take. */
+    WebSocketMessage selectedMessage() {
+        FrameState f = selectedFrame();
+        if (f == null) return null;
+        WebSocketConnection relay = attached;
+        return new WebSocketMessage(relay != null ? relay.id : ownId, service().host(),
+                "→".equals(f.direction) ? WebSocketMessage.Direction.C2S : WebSocketMessage.Direction.S2C,
+                f.opcode == 0x2 ? WebSocketMessage.Op.BINARY : WebSocketMessage.Op.TEXT,
+                f.payload == null ? new byte[0] : f.payload, f.manuallyGenerated);
+    }
+
+    /** The connection this tab uses, if it is a proxy one; Send to Repeater carries it along. */
+    WebSocketConnection attachedConnection() { return attached; }
+
+    /** The chosen row's message as bytes, for Comparer and Decoder. */
+    byte[] selectedPayload() {
+        FrameState f = selectedFrame();
+        return f == null || f.payload == null ? null : f.payload;
+    }
+
+    /** The service the tab's messages belong to. */
+    HttpService serviceForTools() { return service(); }
+
+    void copySelected() {
+        byte[] p = selectedPayload();
+        if (p == null) return;
+        Toolkit.getDefaultToolkit().getSystemClipboard().setContents(
+                new java.awt.datatransfer.StringSelection(new String(p, StandardCharsets.UTF_8)), null);
+    }
+
+    void saveSelected() {
+        byte[] p = selectedPayload();
+        if (p == null) return;
+        JFileChooser fc = new opensuite.ui.FileChooser();
+        fc.setDialogTitle("Save selected text to file");
+        if (fc.showSaveDialog(this) != JFileChooser.APPROVE_OPTION) return;
+        try { java.nio.file.Files.write(fc.getSelectedFile().toPath(), p); }
+        catch (IOException ex) {
+            JOptionPane.showMessageDialog(this, "Could not write the file: " + ex.getMessage(), "Save selected text to file", JOptionPane.ERROR_MESSAGE);
+        }
+    }
+
+    void deleteSelected() {
+        FrameState f = selectedFrame();
+        if (f == null) return;
+        model.frames.remove(f);
+        model.fireTableDataChanged();
+    }
+
+    void clearHistory() {
+        model.frames.clear();
+        model.fireTableDataChanged();
+        viewer.setMessage(service(), new HttpMessage(new byte[0]));
+    }
+
+    boolean hasSelection() { return selectedFrame() != null; }
 
     /**
      * Load a frame handed over from proxy history into the editor, as "send to
@@ -312,16 +436,10 @@ public class WebSocketTab extends JPanel {
     void loadFrame(WebSocketMessage m) {
         if (m == null) return;
         editor.setMessage(service(), new HttpMessage(m.payload() == null ? new byte[0] : m.payload()));
-        kind.setSelectedIndex(m.op == WebSocketMessage.Op.BINARY ? 1 : 0);
-        direction.setSelectedItem(m.direction == WebSocketMessage.Direction.C2S ? SEND_TO_SERVER : SEND_TO_CLIENT);
-        status.setText("Frame from history");
+        sendOpcode = m.op == WebSocketMessage.Op.BINARY ? 0x2 : 0x1;
+        refreshConnectionControls();
+        if (direction.getItemCount() == 2) direction.setSelectedIndex(m.direction == WebSocketMessage.Direction.C2S ? 0 : 1);
     }
-
-    private boolean canSendToServer() {
-        return table.getSelectedRow() >= 0 && (isConnected() || (attached != null && attached.isOpen()));
-    }
-
-    private boolean canSendToClient() { return table.getSelectedRow() >= 0 && attached != null && attached.isOpen(); }
 
     // ---------------- connection ----------------
 
@@ -355,6 +473,8 @@ public class WebSocketTab extends JPanel {
         byte[] payload;
         /** A message generated by Repeater or injected, marked as a manually generated message. */
         boolean manuallyGenerated;
+        /** The connection the message rode, as the WebSocket ID column shows it; 0 when not known. */
+        int connectionId;
 
         public FrameState() { }
 
@@ -391,8 +511,8 @@ public class WebSocketTab extends JPanel {
     /** Send what the editor holds with the chosen type and direction. */
     void sendComposed() {
         byte[] payload = editor.bytes();
-        int opcode = kind.getSelectedIndex() == 1 ? 0x2 : 0x1;
-        boolean toServer = !SEND_TO_CLIENT.equals(direction.getSelectedItem());
+        int opcode = sendOpcode;
+        boolean toServer = direction.getSelectedIndex() != 1;
         if (toServer) sendToServer(opcode, payload);
         else sendToClient(opcode, payload);
     }
@@ -469,9 +589,8 @@ public class WebSocketTab extends JPanel {
         disconnect();   // clear any old connection first
         attached = null;
         onEdt(() -> {
-            connect.setEnabled(false);
             send.setEnabled(false);
-            status.setText("Connecting...");
+            toggle.setEnabled(false);
         });
         Socket opened = null;
         try {
@@ -495,7 +614,7 @@ public class WebSocketTab extends JPanel {
             boolean defaultPort = port == (secure ? 443 : 80);
             String host = hostName + (defaultPort ? "" : ":" + port);
 
-            // Edit connection: extra headers and subprotocols are manipulated on the handshake.
+            // New WebSocket and Clone: extra headers and subprotocols go on the handshake.
             StringBuilder request = new StringBuilder();
             request.append("GET ").append(path).append(" HTTP/1.1\r\n");
             request.append("Host: ").append(host).append("\r\n");
@@ -534,12 +653,10 @@ public class WebSocketTab extends JPanel {
             in = input;
             out = output;
             closedByUser = false;
+            int id = WebSocketConnection.nextId();
             onEdt(() -> {
                 connected = true;
-                connect.setText("Disconnect");
-                connect.setEnabled(true);
-                send.setEnabled(true);
-                status.setText("Connected to " + hostName);
+                ownId = id;
                 refreshConnectionControls();
             });
             Thread reader = new Thread(() -> readLoop(input), "ws-reader");
@@ -549,9 +666,6 @@ public class WebSocketTab extends JPanel {
             closeQuietly(opened);
             onEdt(() -> {
                 connected = false;
-                connect.setText("Connect");
-                connect.setEnabled(true);
-                send.setEnabled(false);
                 status.setText("Could not connect: " + message(e));
                 refreshConnectionControls();
             });
@@ -617,15 +731,18 @@ public class WebSocketTab extends JPanel {
     private void addFrame(String direction, int opcode, byte[] payload, boolean manuallyGenerated) {
         FrameState f = new FrameState(direction, opcode, System.currentTimeMillis(),
                 payload == null ? new byte[0] : payload, manuallyGenerated);
+        WebSocketConnection relay = attached;
+        f.connectionId = relay != null ? relay.id : ownId;
         model.frames.add(f);
         while (model.frames.size() > MAX_FRAMES) model.frames.remove(0);
         model.fireTableDataChanged();
         int row = model.frames.size() - 1;
-        if (!model.frames.isEmpty()) table.scrollRectToVisible(table.getCellRect(row, 0, true));
+        int view = row < 0 ? -1 : table.convertRowIndexToView(row);
+        if (view >= 0) table.scrollRectToVisible(table.getCellRect(view, 0, true));
         // Automatically select the next message that is received in the history table.
-        if (nextReceived.isSelected() && "←".equals(direction) && row != lastAutoSelected) {
+        if (nextReceived.isSelected() && "←".equals(direction) && row != lastAutoSelected && view >= 0) {
             lastAutoSelected = row;
-            table.setRowSelectionInterval(row, row);
+            table.setRowSelectionInterval(view, view);
         }
     }
 
@@ -641,20 +758,11 @@ public class WebSocketTab extends JPanel {
     private void ended(String why) {
         connected = false;
         closeSocket();
-        connect.setText("Connect");
-        connect.setEnabled(true);
-        send.setEnabled(false);
         status.setText(why);
         onEdt(this::refreshConnectionControls);
     }
 
-    private void showDisconnected() {
-        connect.setText("Connect");
-        connect.setEnabled(true);
-        send.setEnabled(false);
-        status.setText("Disconnected");
-        refreshConnectionControls();
-    }
+    private void showDisconnected() { refreshConnectionControls(); }
 
     private void closeSocket() {
         Socket s = socket;
@@ -675,119 +783,194 @@ public class WebSocketTab extends JPanel {
     // ---------------- WebSocket ID header ----------------
 
     /** Live proxy connections to attach to, ordered. */
-    private List<WebSocketConnection> liveConnections() { return new ArrayList<>(WebSocketConnection.live()); }
-
-    private void attach(WebSocketConnection c) { attachLive(c); }
-
     /** Attach to a live proxy relay: frames are injected into it; used by Send to Repeater. */
     void attachLive(WebSocketConnection c) {
         if (c == null) return;
         disconnect();
         attached = c;
         connected = true;
-        onEdt(() -> {
-            connect.setText("Disconnect");
-            send.setEnabled(true);
-            status.setText("Attached to " + c);
-            refreshConnectionControls();
-        });
+        closedByUser = false;
+        urlField.setText(c.webSocketUrl());
+        onEdt(this::refreshConnectionControls);
     }
 
-    /** Reflect which connection, or none, in the header. */
+    /** Open the connection again: the same URL and handshake, as a new connection of this tab's own. */
+    void reconnectNow() {
+        WebSocketConnection relay = attached;
+        if (relay != null && relay.isOpen()) { refreshConnectionControls(); return; }
+        if (relay != null) useHandshakeOf(relay);
+        attached = null;
+        if (webSocketUri(urlField.getText()) == null) { refreshConnectionControls(); selectWebSocket(); return; }
+        new Thread(this::connect, "ws-connect").start();
+    }
+
+    /** Take a proxy connection's URL and headers for this tab's own connections, as Clone does. */
+    private void useHandshakeOf(WebSocketConnection c) {
+        urlField.setText(c.webSocketUrl());
+        List<String[]> extra = new ArrayList<>();
+        HttpMessage h = c.handshakeRequest();
+        if (h != null) {
+            String head = new String(h.raw(), StandardCharsets.ISO_8859_1);
+            int end = head.indexOf("\r\n\r\n");
+            String[] lines = (end < 0 ? head : head.substring(0, end)).split("\r\n");
+            for (int i = 1; i < lines.length; i++) {
+                int colon = lines[i].indexOf(':');
+                if (colon <= 0) continue;
+                String name = lines[i].substring(0, colon).trim(), value = lines[i].substring(colon + 1).trim();
+                String n = name.toLowerCase(Locale.ROOT);
+                // The connect step writes these itself; the rest (cookies, origin, protocols) are kept.
+                if (n.equals("host") || n.equals("upgrade") || n.equals("connection") || n.equals("sec-websocket-key")
+                        || n.equals("sec-websocket-version") || n.equals("sec-websocket-extensions") || n.equals("content-length")) continue;
+                if (n.equals("sec-websocket-protocol")) { handshakeSubprotocols = value; continue; }
+                extra.add(new String[]{name, value});
+            }
+        }
+        handshakeExtraHeaders = extra;
+    }
+
+    /** Reflect the connection, or none, in the header line and the send row. */
     private void refreshConnectionControls() {
         WebSocketConnection relay = attached;
-        if (relay != null) {
-            connLabel.setText("#" + relay.id + " " + relay.service.host() + (relay.isOpen() ? "" : " (closed)"));
-            connLabel.setForeground(Theme.TEXT);
-            connect.setText("Disconnect");
-            send.setEnabled(relay.isOpen());
-        } else {
-            connLabel.setText(isConnected() ? "own #" + handshakeHost : "no connection");
-            connLabel.setForeground(isConnected() ? Theme.TEXT : Theme.MUTED);
-            connect.setText(isConnected() ? "Disconnect" : "Connect");
-            send.setEnabled(isConnected());        }
-        connRow.revalidate();
+        boolean open = isConnected();
+        String url = urlField.getText().trim();
+        boolean known = webSocketUri(url) != null;
+        int id = relay != null ? relay.id : ownId;
+        idLabel.setText("WebSocket ID:" + (known ? " " + (id > 0 ? id + " : " : "") + shownUrl(url) : ""));
+        toggle.setOn(open);
+        toggle.setEnabled(known);
+        send.setEnabled(open);
+        reconnect.setVisible(known && !open);
+        nextReceived.setEnabled(open);
+        if (known && direction.getItemCount() == 0) {
+            direction.addItem("To server");
+            direction.addItem("To client");
+        } else if (!known && direction.getItemCount() > 0) {
+            direction.removeAllItems();
+        }
+        direction.setEnabled(known);
+        revalidate();
+        repaint();
     }
 
-    private void editConnection() {
-        Window window = SwingUtilities.getWindowAncestor(this);
+    /** The URL as the header shows it: the http form the handshake was made with. */
+    private static String shownUrl(String ws) {
+        String low = ws.toLowerCase(Locale.ROOT);
+        if (low.startsWith("wss://")) return "https://" + ws.substring(6);
+        if (low.startsWith("ws://")) return "http://" + ws.substring(5);
+        return ws;
+    }
 
-        JTextField wsUrl = Ui.field(urlField.getText());
+    /**
+     * The pencil: "Select WebSocket". A list of the
+     * connections seen, with New WebSocket, Clone, and Attach (Reconnect when
+     * the chosen one has closed).
+     */
+    void selectWebSocket() {
+        Window window = SwingUtilities.getWindowAncestor(this);
+        JDialog dlg = new JDialog(window, "Select WebSocket", JDialog.ModalityType.APPLICATION_MODAL);
+        List<WebSocketConnection> rows = new ArrayList<>(WebSocketConnection.seen());
+        java.util.Collections.reverse(rows);
+        java.time.format.DateTimeFormatter when = java.time.format.DateTimeFormatter.ofPattern("HH:mm:ss d MMM yyyy");
+        javax.swing.table.AbstractTableModel m = new javax.swing.table.AbstractTableModel() {
+            final String[] cols = {"WebSocket ID", "Source", "Time", "Connected", "URL"};
+            @Override public int getRowCount() { return rows.size(); }
+            @Override public int getColumnCount() { return cols.length; }
+            @Override public String getColumnName(int c) { return cols[c]; }
+            @Override public Object getValueAt(int r, int c) {
+                WebSocketConnection w = rows.get(r);
+                return switch (c) {
+                    case 0 -> w.id;
+                    case 1 -> "Proxy";
+                    case 2 -> java.time.Instant.ofEpochMilli(w.created).atZone(java.time.ZoneId.systemDefault()).format(when);
+                    case 3 -> w.isOpen() ? "\u2713" : "";
+                    default -> shownUrl(w.webSocketUrl());
+                };
+            }
+        };
+        JTable list = new JTable(m);
+        Ui.styleTable(list);
+        Ui.distributeWidths(list, 110, 90, 180, 100, 420);
+        list.getColumnModel().getColumn(3).setCellRenderer(new javax.swing.table.DefaultTableCellRenderer() {
+            { setHorizontalAlignment(CENTER); }
+        });
+
+        JButton cancel = Ui.button("Cancel"), fresh = Ui.button("New WebSocket"), clone = Ui.button("Clone"), attach = Ui.button("Attach");
+        Runnable refresh = () -> {
+            int r = list.getSelectedRow();
+            WebSocketConnection w = r < 0 ? null : rows.get(r);
+            clone.setEnabled(w != null);
+            attach.setText(w != null && !w.isOpen() ? "Reconnect" : "Attach");
+            attach.setEnabled(w != null);
+        };
+        list.getSelectionModel().addListSelectionListener(e -> refresh.run());
+        refresh.run();
+        cancel.addActionListener(e -> dlg.dispose());
+        fresh.addActionListener(e -> { dlg.dispose(); newWebSocket(); });
+        clone.addActionListener(e -> {
+            int r = list.getSelectedRow();
+            if (r < 0) return;
+            dlg.dispose();
+            disconnect();
+            attached = null;
+            useHandshakeOf(rows.get(r));
+            new Thread(this::connect, "ws-connect").start();
+        });
+        attach.addActionListener(e -> {
+            int r = list.getSelectedRow();
+            if (r < 0) return;
+            WebSocketConnection w = rows.get(r);
+            dlg.dispose();
+            if (w.isOpen()) attachLive(w);
+            else {
+                disconnect();
+                attached = null;
+                useHandshakeOf(w);
+                new Thread(this::connect, "ws-connect").start();
+            }
+        });
+
+        JLabel note = Ui.label("Select a WebSocket to attach to or create a new one.");
+        JPanel buttons = new JPanel(new FlowLayout(FlowLayout.RIGHT, 10, 0));
+        buttons.setOpaque(false);
+        buttons.add(cancel); buttons.add(fresh); buttons.add(clone); buttons.add(attach);
+        JPanel root = new JPanel(new BorderLayout(0, 12));
+        root.setBorder(Ui.pad(14, 14, 14, 14));
+        root.add(note, BorderLayout.NORTH);
+        root.add(Ui.scroll(list), BorderLayout.CENTER);
+        root.add(buttons, BorderLayout.SOUTH);
+        dlg.setContentPane(root);
+        dlg.setSize(Ui.tall(900), Ui.tall(560));
+        dlg.setLocationRelativeTo(window);
+        dlg.setVisible(true);
+    }
+
+    /** "New WebSocket": a connection of this tab's own, to a URL and with the handshake headers given. */
+    private void newWebSocket() {
+        String start = urlField.getText().isBlank() ? suggestedUrl : urlField.getText();
+        JTextField wsUrl = Ui.field(start == null || start.isBlank() ? "wss://" : start);
         JTextField extra = Ui.field(joinHeaders(handshakeExtraHeaders));
         JTextField protocols = Ui.field(handshakeSubprotocols);
-        JComboBox<WebSocketConnection> attachTo = Ui.combo(liveConnections().toArray(new WebSocketConnection[0]));
-        attachTo.setFont(Ui.PLAIN);
-
-        JPanel form = new JPanel(new GridLayout(0, 2, 8, 6));
-        form.setBorder(Ui.pad(12, 12, 12, 12));
-        form.add(Ui.label("WebSocket URL"));
+        JPanel form = new JPanel(new GridLayout(0, 1, 0, 4));
+        form.add(Ui.label("URL"));
         form.add(wsUrl);
         form.add(Ui.label("Extra handshake headers (Name: value, comma-separated)"));
         form.add(extra);
         form.add(Ui.label("Sec-WebSocket-Protocol (comma-separated)"));
         form.add(protocols);
-        form.add(Ui.label("Attach to live connection"));
-        form.add(attachTo);
-
-        JButton newConn = Ui.button(NEW_CONNECTION, "Connect with the URL and handshake above");
-        JButton clone = Ui.button(CLONE, "Copy this connection's handshake and reconnect");
-        JButton reconnect = Ui.button(RECONNECT, "Close and reopen the connection");
-
-        JDialog dlg = new JDialog(window, EDIT_CONNECTION, JDialog.ModalityType.APPLICATION_MODAL);
-        JPanel buttons = new JPanel(new FlowLayout(FlowLayout.RIGHT, 6, 6));
-        JButton attachBtn = Ui.button(ATTACH, "Inject into the selected proxy connection");
-        JButton ok = Ui.button("Close");
-        attachBtn.addActionListener(e -> {
-            WebSocketConnection c = (WebSocketConnection) attachTo.getSelectedItem();
-            if (c != null) attach(c);
-            dlg.dispose();
-        });
-        newConn.addActionListener(e -> {
-            applyHandshakeEdits(wsUrl, extra, protocols);
-            new Thread(this::connect, "ws-connect").start();
-            dlg.dispose();
-        });
-        clone.addActionListener(e -> {
-            // Keep this tab's handshake, reconnect fresh with the same target and headers.
-            applyHandshakeEdits(wsUrl, extra, protocols);
-            urlField.setText(wsUrl.getText());
-            new Thread(this::connect, "ws-connect").start();
-            dlg.dispose();
-        });
-        reconnect.addActionListener(e -> {
-            applyHandshakeEdits(wsUrl, extra, protocols);
-            new Thread(this::connect, "ws-connect").start();
-            dlg.dispose();
-        });
-        ok.addActionListener(e -> dlg.dispose());
-
-        JPanel top = new JPanel(new BorderLayout(0, 6));
-        top.add(form, BorderLayout.CENTER);
-        JPanel middle = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 0));
-        middle.add(newConn); middle.add(clone); middle.add(reconnect);
-        top.add(middle, BorderLayout.SOUTH);
-
-        // The negotiation request used to create the connection, read-only.
-        JTextArea shown = new JTextArea(lastHandshakeRequest.isEmpty() ? "Not connected" : lastHandshakeRequest);
-        shown.setEditable(false);
-        shown.setFont(Ui.MONO);
-        JPanel root = new JPanel(new BorderLayout(8, 8));
-        root.add(top, BorderLayout.NORTH);
-        root.add(Ui.scroll(shown), BorderLayout.CENTER);
-        buttons.add(attachBtn); buttons.add(ok);
-        root.add(buttons, BorderLayout.SOUTH);
-
-        dlg.setContentPane(root);
-        dlg.pack();
-        dlg.setSize(Math.max(560, dlg.getWidth()), Math.max(420, dlg.getHeight()));
-        dlg.setLocationRelativeTo(window);
-        dlg.setVisible(true);
-    }
-
-    private void applyHandshakeEdits(JTextField wsUrl, JTextField extra, JTextField protocols) {
-        urlField.setText(wsUrl.getText());
+        Object[] options = {"Cancel", "Connect"};
+        int chosen = JOptionPane.showOptionDialog(this, form, "New WebSocket", JOptionPane.DEFAULT_OPTION,
+                JOptionPane.PLAIN_MESSAGE, null, options, options[1]);
+        if (chosen != 1) return;
+        if (webSocketUri(wsUrl.getText()) == null) {
+            JOptionPane.showMessageDialog(this, "Enter a ws:// or wss:// URL.", "New WebSocket", JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+        disconnect();
+        attached = null;
+        urlField.setText(wsUrl.getText().trim());
         handshakeExtraHeaders = parseExtraHeaders(extra.getText());
         handshakeSubprotocols = protocols.getText().trim();
+        new Thread(this::connect, "ws-connect").start();
     }
 
     private static List<String[]> parseExtraHeaders(String text) {
@@ -908,27 +1091,25 @@ public class WebSocketTab extends JPanel {
     }
 
     private final class HistoryModel extends AbstractTableModel {
-        private final String[] columns = {"#", "Direction", "Type", "Length", "Time", "Preview"};
+        private final String[] columns = {"Message", "Direction", "Manual", "Length", "Time", "WebSocket ID"};
         private final List<FrameState> frames = new ArrayList<>();
+        private final java.time.format.DateTimeFormatter when = java.time.format.DateTimeFormatter.ofPattern("HH:mm:ss d MMM yyyy");
 
         @Override public int getRowCount() { return frames.size(); }
         @Override public int getColumnCount() { return columns.length; }
         @Override public String getColumnName(int c) { return columns[c]; }
-        @Override public Class<?> getColumnClass(int c) { return c == 0 || c == 3 ? Integer.class : String.class; }
+        @Override public Class<?> getColumnClass(int c) { return c == 3 ? Integer.class : String.class; }
 
         @Override public Object getValueAt(int r, int c) {
             FrameState f = frames.get(r);
             byte[] payload = f.payload == null ? new byte[0] : f.payload;
             return switch (c) {
-                case 0 -> r + 1;
+                case 0 -> preview(payload);
                 case 1 -> f.direction;
-                case 2 -> typeName(f.opcode) + (f.manuallyGenerated ? " (manually generated)" : "");
+                case 2 -> f.manuallyGenerated ? "\u2713" : "";
                 case 3 -> payload.length;
-                case 4 -> java.time.Instant.ofEpochMilli(f.time)
-                        .atZone(java.time.ZoneId.systemDefault())
-                        .toLocalTime()
-                        .format(java.time.format.DateTimeFormatter.ofPattern("HH:mm:ss"));
-                default -> preview(payload);
+                case 4 -> java.time.Instant.ofEpochMilli(f.time).atZone(java.time.ZoneId.systemDefault()).format(when);
+                default -> f.connectionId > 0 ? String.valueOf(f.connectionId) : "";
             };
         }
 
@@ -939,13 +1120,13 @@ public class WebSocketTab extends JPanel {
                         .replace("\r", " ")
                         .replace("\n", " ")
                         .replace("\t", " ");
-                return text.length() > 140 ? text.substring(0, 139) + "…" : text;
+                return text.length() > 140 ? text.substring(0, 139) + "\u2026" : text;
             }
             StringBuilder hex = new StringBuilder();
             for (int i = 0; i < Math.min(payload.length, 24); i++) {
                 hex.append(String.format("%02X ", payload[i]));
             }
-            return hex.toString().trim() + (payload.length > 24 ? " …" : "");
+            return hex.toString().trim() + (payload.length > 24 ? " \u2026" : "");
         }
 
         private boolean isText(byte[] payload) {

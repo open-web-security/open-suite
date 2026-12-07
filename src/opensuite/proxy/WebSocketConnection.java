@@ -48,11 +48,19 @@ public final class WebSocketConnection {
     private static volatile WsInterceptor interceptor;
 
     public static List<WebSocketConnection> live()            { return LIVE; }
+    /** Connections seen since the suite started, newest last, open or closed, for Repeater's "Select WebSocket". */
+    public static List<WebSocketConnection> seen()            { return SEEN; }
+    /** The next connection ID, so a connection Repeater opens itself is numbered with the proxy's. */
+    public static int nextId()                                 { return IDS.incrementAndGet(); }
+    private static final List<WebSocketConnection> SEEN = new CopyOnWriteArrayList<>();
+    private static final int SEEN_LIMIT = 200;
     public static void setInterceptor(WsInterceptor i)        { interceptor = i; }
     public static void addLiveListener(Runnable r)            { LIVE_LISTENERS.add(r); }
     private static void liveChanged() { for (Runnable r : LIVE_LISTENERS) r.run(); }
 
     public final int id = IDS.incrementAndGet();
+    /** When the connection was made. */
+    public final long created = System.currentTimeMillis();
     public final HttpService service;
     private final SuiteContext ctx;
     private final OutputStream clientOut; // to the browser (frames unmasked)
@@ -75,6 +83,8 @@ public final class WebSocketConnection {
     /** Relay until either side closes. Blocks the calling thread on the C2S pump. */
     public void run(InputStream clientIn, InputStream serverIn) {
         LIVE.add(this);
+        SEEN.add(this);
+        while (SEEN.size() > SEEN_LIMIT) SEEN.remove(0);
         liveChanged();
         Thread s2c = new Thread(() -> {
             try { pump(serverIn, Direction.S2C); }
