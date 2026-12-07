@@ -53,7 +53,10 @@ public final class ScanChecksTest {
         /** @param watch how seldom the library's files are looked at for a change made outside the editor, in milliseconds */
         Rig(long watch) { this(null, watch); }
 
-        Rig(SuiteContext ctx, long watch) {
+        Rig(SuiteContext ctx, long watch) { this(ctx, watch, 200); }
+
+        /** @param timeout what a check is given on one message, in milliseconds */
+        Rig(SuiteContext ctx, long watch, long timeout) {
             try { dir = Files.createTempDirectory("scan-checks-"); } catch (IOException e) { throw new AssertionError(e); }
             Settings settings = new Settings();
             settings.remove(EnabledScripts.key(ScriptKind.SCAN_CHECK));
@@ -64,7 +67,7 @@ public final class ScanChecksTest {
                     : new ScanChecks.Findings(found::add, p -> { synchronized (found) { return (int) found.stream().filter(p).count(); } },
                             p -> { synchronized (found) { int n = 0; for (Issue i : new ArrayList<>(found)) if (p.test(i)) { found.remove(i); n++; } return n; } });
             checks = new ScanChecks(COMPILER, new ScriptLibrary(dir), enabled, findings, alerts::add,
-                    (svc, path) -> svc.host().equals("example.test"), store, 200, 100, watch);
+                    (svc, path) -> svc.host().equals("example.test"), store, timeout, 100, watch);
         }
 
         void write(String name, String body) {
@@ -419,7 +422,8 @@ public final class ScanChecksTest {
         });
 
         Harness.test("when the history is replaced, queued work is dropped and a run under way adds nothing", () -> {
-            try (Rig r = new Rig()) {
+            // The slow check must not time out: on a slow machine 150 ms of sleep can overrun a 200 ms limit.
+            try (Rig r = new Rig(null, 0, 5000)) {
                 r.script("slow", "Thread.sleep(150); return List.of(Issue.of(\"late\", Issue.Severity.LOW));", true);
                 r.checks.submit(entry("crawl", "/a"), "Scan 1");
                 pause(40);
