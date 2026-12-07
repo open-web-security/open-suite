@@ -167,9 +167,11 @@ public final class ScriptCompilerTest {
         Harness.test("a kind knows its entry method, and one that cannot be run yet is refused", () -> {
             Expect.equal(ScriptKind.CUSTOM_ACTION.entry(), "action", "action");
             Expect.equal(ScriptKind.SCAN_CHECK.entry(), "check", "check");
-            Expect.isTrue(ScriptKind.SCAN_CHECK.runnable() && !ScriptKind.FILTER.runnable(), "runnable kinds");
+            Expect.isTrue(ScriptKind.SCAN_CHECK.runnable() && ScriptKind.FILTER.runnable() && !ScriptKind.TABLE_COLUMN.runnable(), "runnable kinds");
+            Compiled<?> filter = compiler().compile(ScriptKind.FILTER, "return requestResponse.request().method().equals(\"GET\");");
+            Expect.isTrue(filter.ok() && filter.fn() instanceof FilterFn, "a filter compiles: " + filter.errors());
             try {
-                compiler().compile(ScriptKind.FILTER, "return true;");
+                compiler().compile(ScriptKind.TABLE_COLUMN, "return 1;");
                 Expect.isTrue(false, "should have been refused");
             } catch (IllegalArgumentException e) {
                 Expect.isTrue(e.getMessage().contains("cannot be run yet"), e.getMessage());

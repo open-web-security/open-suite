@@ -34,6 +34,15 @@ public final class FilterDialog extends JDialog {
     private final JTextField term;
     private final JCheckBox regex, caseSensitive, negative;
 
+    /** Script mode: a filter script decides what is shown, in place of the settings. */
+    private final JTextArea scriptArea = new JTextArea(14, 72);
+    private final JLabel scriptProblem = new JLabel(" ");
+    private final CardLayout modeCards = new CardLayout();
+    private final JPanel modes = new JPanel(modeCards);
+    private JPanel modeSwitch;
+    private JButton convert;
+    private boolean scriptMode;
+
     /**
      * Further groups of tick boxes a table can add beside the usual ones, such
      * as the Organizer's "Filter by tool" and "Filter by status": a group's
@@ -104,6 +113,10 @@ public final class FilterDialog extends JDialog {
         caseSensitive = Ui.check("Case sensitive", f.searchCaseSensitive);
         negative = Ui.check("Negative search", f.searchNegative);
 
+        scriptMode = f.scriptMode;
+        scriptArea.setText(f.script);
+        scriptArea.setFont(Ui.MONO);
+        scriptArea.setTabSize(4);
         setContentPane(build());
         pack();
         setLocationRelativeTo(owner);
@@ -144,29 +157,124 @@ public final class FilterDialog extends JDialog {
             grid.add(section(extra.get(1), two(groupBoxes.get(extra.get(1)).values().toArray(new JComponent[0]))), c);
         }
 
+        modes.add(grid, "settings");
+        modes.add(scriptPanel(), "script");
+
         JButton showAll = Ui.button("Show all", "Show all items and clear all filters");
         JButton hideAll = Ui.button("Hide all", "Hide all content types");
         JButton revert = Ui.button("Revert changes", "Restore the settings in effect when the dialog opened");
         JButton apply = Ui.button("Apply");
         JButton applyClose = Ui.primaryButton("Apply & close", "Apply the filter and close");
         JButton cancel = Ui.button("Cancel");
-        showAll.addActionListener(e -> { load(cleared()); setGroups(null, true); });
+        convert = Ui.button("Convert to script", "Write these settings as a filter script and switch to Script mode");
+        convert.setIcon(opensuite.ui.Glyphs.exchange(14, opensuite.ui.Theme.TEXT));
+        convert.setIconTextGap(6);
+        convert.addActionListener(e -> {
+            HistoryFilter now = f.copy();
+            commitSettingsInto(now);
+            scriptArea.setText(now.toScript());
+            scriptArea.setCaretPosition(0);
+            setMode(true);
+        });
+        showAll.addActionListener(e -> {
+            if (scriptMode) { scriptArea.setText(HistoryFilter.DEFAULT_SCRIPT); scriptProblem.setText(" "); }
+            else { load(cleared()); setGroups(null, true); }
+        });
         hideAll.addActionListener(e -> setAllMime(false));
-        revert.addActionListener(e -> { load(opened); setGroups(groupsOpened, false); });
+        revert.addActionListener(e -> {
+            load(opened); setGroups(groupsOpened, false);
+            scriptArea.setText(opened.script); scriptProblem.setText(" ");
+            setMode(opened.scriptMode);
+        });
         apply.addActionListener(e -> commit());
-        applyClose.addActionListener(e -> { commit(); dispose(); });
+        applyClose.addActionListener(e -> { if (commit()) dispose(); });
         cancel.addActionListener(e -> dispose());
 
         JPanel buttons = new JPanel(new FlowLayout(FlowLayout.RIGHT, 6, 6));
         buttons.add(showAll); buttons.add(hideAll); buttons.add(revert);
-        buttons.add(Box.createHorizontalStrut(16));
+        JSeparator rule = new JSeparator(SwingConstants.VERTICAL);
+        rule.setPreferredSize(new Dimension(1, 22));
+        buttons.add(Box.createHorizontalStrut(6)); buttons.add(rule); buttons.add(Box.createHorizontalStrut(6));
+        buttons.add(convert);
         buttons.add(cancel); buttons.add(apply); buttons.add(applyClose);
+        this.hideAll = hideAll;
+
+        // Settings mode / Script mode at the left, help and the script library at the right.
+        modeSwitch = Ui.segmented(i -> setMode(i == 1), "Settings mode", "Script mode");
+        JButton help = opensuite.ui.Glyphs.button(opensuite.ui.Glyphs.help(20, opensuite.ui.Theme.TEXT), "About the filter", () -> JOptionPane.showMessageDialog(this,
+                "Settings mode filters by the boxes ticked. Script mode filters by a script: Java that is the body of\n"
+                + opensuite.script.ScriptKind.FILTER.signature + "\nand returns true for each item to show.\n"
+                + "Convert to script writes the current settings as a script to start from.", getTitle(), JOptionPane.INFORMATION_MESSAGE));
+        JButton gear = opensuite.ui.Glyphs.button(opensuite.ui.Glyphs.gear(20, opensuite.ui.Theme.TEXT), "Filter scripts in the library", null);
+        gear.addActionListener(e -> libraryMenu().show(gear, 0, gear.getHeight()));
+        JPanel tools = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
+        tools.setOpaque(false);
+        tools.add(help); tools.add(gear);
+        JPanel top = new JPanel(new BorderLayout());
+        top.setBorder(Ui.pad(12, 12, 0, 12));
+        top.add(modeSwitch, BorderLayout.WEST);
+        top.add(tools, BorderLayout.EAST);
 
         JPanel root = new JPanel(new BorderLayout());
-        root.add(grid, BorderLayout.CENTER);
+        root.add(top, BorderLayout.NORTH);
+        root.add(modes, BorderLayout.CENTER);
         root.add(buttons, BorderLayout.SOUTH);
+        setMode(scriptMode);
         getRootPane().setDefaultButton(applyClose);
         return root;
+    }
+
+    private JButton hideAll;
+
+    /** The script editor: the signature it is the body of above, any compile error below. */
+    private JComponent scriptPanel() {
+        JLabel sig = new JLabel(opensuite.script.ScriptKind.FILTER.signature + " {");
+        sig.setFont(Ui.MONO);
+        sig.setForeground(opensuite.ui.Theme.MUTED);
+        JLabel end = new JLabel("}");
+        end.setFont(Ui.MONO);
+        end.setForeground(opensuite.ui.Theme.MUTED);
+        scriptProblem.setForeground(opensuite.ui.Theme.ACCENT);
+        JPanel south = new JPanel(new BorderLayout());
+        south.add(end, BorderLayout.NORTH);
+        south.add(scriptProblem, BorderLayout.SOUTH);
+        JPanel p = new JPanel(new BorderLayout(0, 4));
+        p.setBorder(Ui.pad(12, 12, 6, 12));
+        p.add(sig, BorderLayout.NORTH);
+        p.add(new JScrollPane(scriptArea), BorderLayout.CENTER);
+        p.add(south, BorderLayout.SOUTH);
+        return p;
+    }
+
+    /** Show Settings mode or Script mode, and the buttons that belong to it. */
+    private void setMode(boolean script) {
+        scriptMode = script;
+        modeCards.show(modes, script ? "script" : "settings");
+        int i = 0;
+        for (Component c : modeSwitch.getComponents()) {
+            if (c instanceof JToggleButton t) { t.setSelected((i == 1) == script); t.repaint(); i++; }
+        }
+        if (convert != null) convert.setVisible(!script);
+        if (hideAll != null) hideAll.setVisible(!script);
+    }
+
+    /** The filter scripts saved in the library, to load into the editor. */
+    private JPopupMenu libraryMenu() {
+        JPopupMenu m = new JPopupMenu();
+        java.util.Map<String, String> saved = new opensuite.script.ScriptLibrary(
+                opensuite.script.ScriptKind.FILTER.dir(opensuite.script.ScriptKind.root())).scripts();
+        if (saved.isEmpty()) {
+            JMenuItem none = new JMenuItem("No filter scripts in the library");
+            none.setEnabled(false);
+            m.add(none);
+        }
+        for (var e : saved.entrySet()) {
+            JMenuItem item = new JMenuItem("Load \"" + e.getKey() + "\"");
+            item.setFont(Ui.PLAIN);
+            item.addActionListener(x -> { scriptArea.setText(e.getValue()); scriptArea.setCaretPosition(0); setMode(true); });
+            m.add(item);
+        }
+        return m;
     }
 
     private HistoryFilter cleared() {
@@ -204,7 +312,31 @@ public final class FilterDialog extends JDialog {
         caseSensitive.setSelected(o.searchCaseSensitive); negative.setSelected(o.searchNegative);
     }
 
-    private void commit() {
+    /** Apply the window to the filter; false when the script does not compile, which is shown instead. */
+    private boolean commit() {
+        if (scriptMode) {
+            opensuite.script.ScriptCompiler compiler = opensuite.script.ScriptCompiler.shared();
+            if (!compiler.available()) { scriptProblem.setText("Scripts need a Java compiler, and this runtime has none."); return false; }
+            opensuite.script.Compiled<opensuite.script.FilterFn> c = compiler.compileFilter(scriptArea.getText());
+            if (!c.ok()) { scriptProblem.setText("<html>" + escape(String.join("<br>", c.errors())) + "</html>"); return false; }
+            scriptProblem.setText(" ");
+            f.script = scriptArea.getText();
+            f.scriptFn = c.fn();
+        }
+        f.scriptMode = scriptMode;
+        commitSettingsInto(f);
+        for (var g : groupBoxes.entrySet())
+            for (var b : g.getValue().entrySet()) groups.get(g.getKey()).put(b.getKey(), b.getValue().isSelected());
+        if (onApply != null) onApply.run();
+        return true;
+    }
+
+    private static String escape(String s) {
+        return s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("&lt;br&gt;", "<br>");
+    }
+
+    /** Copy the settings' boxes and fields into {@code f}. */
+    private void commitSettingsInto(HistoryFilter f) {
         f.inScopeOnly = inScope.isSelected();
         f.hideWithoutResponses = hasResp.isSelected();
         f.hideNotFound = notFound.isSelected();
@@ -226,9 +358,6 @@ public final class FilterDialog extends JDialog {
         f.searchRegex = regex.isSelected();
         f.searchCaseSensitive = caseSensitive.isSelected();
         f.searchNegative = negative.isSelected();
-        for (var g : groupBoxes.entrySet())
-            for (var b : g.getValue().entrySet()) groups.get(g.getKey()).put(b.getKey(), b.getValue().isSelected());
-        if (onApply != null) onApply.run();
     }
 
     // ---- small layout helpers ----------------------------------------------

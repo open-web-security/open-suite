@@ -83,6 +83,24 @@ public final class ScriptCompiler {
     @SuppressWarnings("unchecked")
     public Compiled<CheckFn> compileCheck(String source) { return (Compiled<CheckFn>) compile(ScriptKind.SCAN_CHECK, source); }
 
+    /** Compile a filter script, or take it from the cache. */
+    @SuppressWarnings("unchecked")
+    public Compiled<FilterFn> compileFilter(String source) { return (Compiled<FilterFn>) compile(ScriptKind.FILTER, source); }
+
+    private static volatile ScriptCompiler shared;
+
+    /** One compiler for the filter windows, which have no project context of their own to ask. */
+    public static ScriptCompiler shared() {
+        ScriptCompiler c = shared;
+        if (c == null) {
+            synchronized (ScriptCompiler.class) {
+                if (shared == null) shared = new ScriptCompiler(javax.tools.ToolProvider.getSystemJavaCompiler());
+                c = shared;
+            }
+        }
+        return c;
+    }
+
     /**
      * Compile a script of a kind, or take it from the cache. The typed methods above are the entry points
      * for the kinds there are, and give the function its type; this is the one path they all take, and the one

@@ -22,6 +22,42 @@ public final class HistoryFilterTest {
     public void run() {
         Harness.suite("history filter");
 
+        Harness.test("Script mode: the script decides, and the quick search still applies", () -> {
+            HistoryFilter f = new HistoryFilter();
+            f.scriptMode = true;
+            f.script = "return requestResponse.hasResponse() && requestResponse.response().statusCode() == 200;";
+            Expect.isTrue(f.test(entry("/ok", 200, "text/html")), "200 shown");
+            Expect.isFalse(f.test(entry("/gone", 404, "text/html")), "404 hidden");
+            Expect.isFalse(f.test(entry("/none", 0, "")), "no response hidden");
+            Expect.equal(f.summary(), "Script mode", "bar text");
+            f.urlSearch = "zzz";
+            Expect.isFalse(f.test(entry("/ok", 200, "text/html")), "the quick search still narrows");
+            HistoryFilter thrower = new HistoryFilter();
+            thrower.scriptMode = true;
+            thrower.script = "throw new IllegalStateException();";
+            Expect.isFalse(thrower.test(entry("/ok", 200, "text/html")), "a script that throws hides the item");
+        });
+
+        Harness.test("Convert to script keeps the same items as the settings", () -> {
+            HistoryFilter[] settings = { HistoryFilter.proxyDefaults(), HistoryFilter.siteMapDefaults(), new HistoryFilter() };
+            settings[2].searchTerm = "Secret";
+            settings[2].searchNegative = true;
+            settings[2].hideWithoutResponses = true;
+            settings[2].extShowOnlyOn = true;
+            LogEntry[] items = {
+                    entry("/app.js", 200, "application/javascript"), entry("/api/items", 200, "application/json"),
+                    entry("/missing", 404, "text/html"), entry("/style.css", 200, "text/css"), entry("/x.png", 200, "image/png"),
+                    entry("/index.php", 200, "text/html"), entry("/err", 500, "text/plain"), entry("/none", 0, ""),
+                    entry("/a.aspx?secret=1", 302, "text/html") };
+            for (HistoryFilter f : settings) {
+                HistoryFilter script = f.copy();
+                script.scriptMode = true;
+                script.script = f.toScript();
+                for (LogEntry e : items)
+                    Expect.equal(script.test(e), f.test(e), e.url() + " under:\n" + script.script);
+            }
+        });
+
         Harness.test("the site map starts with its default filter", () -> {
             HistoryFilter f = HistoryFilter.siteMapDefaults();
             Expect.equal(f.summary(),

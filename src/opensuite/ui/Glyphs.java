@@ -468,6 +468,19 @@ public final class Glyphs {
         });
     }
 
+    /** Two level arrows, the upper pointing right and the lower left: exchange one form for another. */
+    public static Icon exchange(int size, Color c) {
+        return make(size, c, (g, s) -> {
+            double top = s * 0.32, bottom = s * 0.68, a = s * 0.12, b = s * 0.88, head = s * 0.18;
+            g.draw(new Line2D.Double(a, top, b, top));
+            g.draw(new Line2D.Double(b - head, top - head, b, top));
+            g.draw(new Line2D.Double(b - head, top + head, b, top));
+            g.draw(new Line2D.Double(a, bottom, b, bottom));
+            g.draw(new Line2D.Double(a + head, bottom - head, a, bottom));
+            g.draw(new Line2D.Double(a + head, bottom + head, a, bottom));
+        });
+    }
+
     /** Two arrows chasing each other round: change, swap. */
     public static Icon swap(int size, Color c) {
         return make(size, c, (g, s) -> {

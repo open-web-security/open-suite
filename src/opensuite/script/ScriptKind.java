@@ -10,7 +10,7 @@ import java.nio.file.Path;
  * more line, with the interface its scripts implement.
  */
 public enum ScriptKind {
-    FILTER("Filter", "boolean matches(HttpRequestResponse requestResponse, Utilities utilities)", null, "F"),
+    FILTER("Filter", "boolean matches(HttpRequestResponse requestResponse, Utilities utilities)", FilterFn.class, "F"),
     CUSTOM_ACTION("Custom action", "void action(HttpRequestResponse requestResponse, Utilities utilities)", CustomActionFn.class, "S"),
     SCAN_CHECK("Custom scan check", "List<Issue> check(HttpRequestResponse base, Utilities utilities)", CheckFn.class, "K"),
     TABLE_COLUMN("Custom column", "Object column(HttpRequestResponse requestResponse, Utilities utilities)", null, "T");

@@ -183,16 +183,17 @@ void action(HttpRequestResponse requestResponse, Utilities utilities)
 
 ```java
 HttpRequestResponse  request()  response() (null when none)  hasResponse()  setRequest(HttpRequest)
-HttpRequest          method() path() query() url() header(n) headers() body() bodyText() parameters() service()
+HttpRequest          method() path() query() url() header(n) headers() body() bodyText() text() parameters() service()
                      withHeader(n,v) withRemovedHeader(n) withBody(byte[]) withBody(String) withMethod(m) withPath(p)
                                                      // each returns a new request; the original is never changed
-HttpResponse         statusCode() header(n) headers() body() bodyText() mimeType()
+HttpResponse         statusCode() header(n) headers() body() bodyText() text() mimeType()
 Utilities            log(o) clipboard(s) bytes(s) concat(byte[]...) hex(b) base64Encode/Decode urlEncode/Decode
                      sha256(b) md5(b) hmacSha256(key, data)   // hashes take and return bytes
 ```
 
 - `body()` is the exact bytes; `bodyText()` and `withBody(String)` use the declared
   charset, or UTF-8 when none is declared. Sign bytes, not text.
+- `text()` is the whole message, start line and headers included, one character for each byte.
 - A request handed to `setRequest` replaces the one being edited only when the action
   ends without an error, as one change that a single undo takes back. An action never
   sends anything.
@@ -205,6 +206,21 @@ Utilities            log(o) clipboard(s) bytes(s) concat(byte[]...) hex(b) base6
 - Output is capped at 1,000 lines or 64 KB per run. Errors are reported at the script's
   own line numbers.
 - Scripts run with the user's own permissions. There is no sandbox: load only code you trust.
+
+### Filter scripts
+
+A filter script is the body below. It decides which items a history, site map, Logger or
+Organizer table shows, in the filter window's Script mode, and returns true for each item to show.
+
+```java
+boolean matches(HttpRequestResponse requestResponse, Utilities utilities)
+```
+
+- It runs on the window's own thread, on every item, each time the table is filtered: keep it quick.
+- A script that throws hides the item. A script that does not compile is not applied, and the window says why.
+- **Convert to script** writes the current settings as a script that keeps the same items. Scope, notes and
+  highlights are not open to scripts, so those settings become comments.
+- The quick search box beside the table still applies in Script mode.
 
 ### Scan checks
 

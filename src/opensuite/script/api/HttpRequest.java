@@ -59,6 +59,9 @@ public final class HttpRequest {
     /** The body as text, in the declared charset or else UTF-8. */
     public String bodyText() { return Messages.bodyText(message); }
 
+    /** The whole request as text, request line and headers included, one character for each byte. */
+    public String text() { return new String(message.raw(), java.nio.charset.StandardCharsets.ISO_8859_1); }
+
     public List<Param> parameters() { return message.parameters(); }
 
     /** This request with the header set, replacing any of that name. */

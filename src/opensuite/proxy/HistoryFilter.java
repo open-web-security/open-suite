@@ -56,6 +56,17 @@ public class HistoryFilter implements Serializable {
 
     public transient Scope scope;
 
+    /** Script mode: the script decides what is shown, in place of the settings above. The quick URL search still applies. */
+    public boolean scriptMode = false;
+    public String script = DEFAULT_SCRIPT;
+    /** The script compiled, set when the filter window applies it; null shows everything. */
+    public transient opensuite.script.FilterFn scriptFn;
+    private transient opensuite.script.api.Utilities utilities;
+    private transient boolean scriptTried;
+
+    /** What Script mode starts with: every item shown. */
+    public static final String DEFAULT_SCRIPT = "return true;";
+
     // Cached compiled regex, rebuilt when the term or its flags change.
     private transient Pattern compiled;
     private transient String compiledFor;
@@ -88,6 +99,8 @@ public class HistoryFilter implements Serializable {
             String url = e.url() == null ? "" : e.url();
             if (!url.toLowerCase(Locale.ROOT).contains(urlSearch.toLowerCase(Locale.ROOT))) return false;
         }
+
+        if (scriptMode) return scriptMatches(e);
 
         if (inScopeOnly && (scope == null || !scope.isInScope(e))) return false;
         if (hideWithoutResponses && !e.hasResponse()) return false;
@@ -178,6 +191,7 @@ public class HistoryFilter implements Serializable {
      * items; hiding CSS, image and general binary content; hiding 4xx responses".
      */
     public String summary() {
+        if (scriptMode) return "Script mode";
         java.util.List<String> parts = new java.util.ArrayList<>();
 
         java.util.List<String> items = new java.util.ArrayList<>();
@@ -243,6 +257,112 @@ public class HistoryFilter implements Serializable {
         hideEmptyFolders = false;
     }
 
+    /** Run the script on one item. One that throws counts as not matching, so a fault hides rather than shows. */
+    private boolean scriptMatches(LogEntry e) {
+        opensuite.script.FilterFn fn = scriptFn;
+        if (fn == null && !scriptTried) {
+            // A filter restored from a project has its script but not its compiled form.
+            scriptTried = true;
+            opensuite.script.ScriptCompiler c = opensuite.script.ScriptCompiler.shared();
+            if (c.available()) {
+                opensuite.script.Compiled<opensuite.script.FilterFn> made = c.compileFilter(script);
+                if (made.ok()) fn = scriptFn = made.fn();
+            }
+        }
+        if (fn == null || e.request() == null) return fn == null;
+        if (utilities == null) utilities = new opensuite.script.api.Utilities(t -> { });
+        try {
+            opensuite.script.api.HttpRequestResponse rr = new opensuite.script.api.HttpRequestResponse(
+                    opensuite.script.api.HttpRequest.of(e.service(), e.request()),
+                    e.response() == null ? null : opensuite.script.api.HttpResponse.of(e.response()));
+            return fn.matches(rr, utilities);
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+
+    /**
+     * The settings written as a filter script that keeps the same items, for "Convert to script".
+     * Scope, notes and highlights are not open to scripts, so a setting on them becomes a comment.
+     */
+    public String toScript() {
+        StringBuilder b = new StringBuilder();
+        b.append("// Converted from the filter settings.\n");
+        b.append("HttpRequest request = requestResponse.request();\n");
+        b.append("HttpResponse response = requestResponse.hasResponse() ? requestResponse.response() : null;\n");
+        if (inScopeOnly) b.append("// \"Show only in-scope items\" cannot be written as a script; it is not applied here.\n");
+        if (notesOnly) b.append("// \"Show only items with notes\" cannot be written as a script; it is not applied here.\n");
+        if (highlightedOnly) b.append("// \"Show only highlighted items\" cannot be written as a script; it is not applied here.\n");
+        if (hideWithoutResponses) b.append("if (response == null) return false;\n");
+        if (parameterisedOnly) b.append("if (request.parameters().isEmpty()) return false;\n");
+        boolean anyStatus = hideNotFound || !show2xx || !show3xx || !show4xx || !show5xx;
+        if (anyStatus) {
+            b.append("int status = response == null ? 0 : response.statusCode();\n");
+            if (hideNotFound) b.append("if (status == 404) return false;\n");
+            if (!show2xx) b.append("if (status >= 200 && status < 300) return false;\n");
+            if (!show3xx) b.append("if (status >= 300 && status < 400) return false;\n");
+            if (!show4xx) b.append("if (status >= 400 && status < 500) return false;\n");
+            if (!show5xx) b.append("if (status >= 500 && status < 600) return false;\n");
+        }
+        java.util.List<String> hidden = new java.util.ArrayList<>();
+        if (!showHtml) hidden.add("HTML");
+        if (!showScript) hidden.add("script");
+        if (!showXml) hidden.add("XML");
+        if (!showJson) hidden.add("JSON");
+        if (!showCss) hidden.add("CSS");
+        if (!showImages) hidden.add("images");
+        if (!showOtherText) hidden.add("other text");
+        if (!showOtherBinary) hidden.add("other binary");
+        if (!hidden.isEmpty()) b.append("if (response != null && Set.of(").append(quoted(hidden)).append(").contains(response.mimeType())) return false;\n");
+        boolean onlyExt = extShowOnlyOn && !extShowOnly.isBlank(), hideExt = extHideOn && !extHide.isBlank();
+        if (onlyExt || hideExt) {
+            b.append("String path = request.path();\n");
+            b.append("int slash = path.lastIndexOf('/'), dot = path.lastIndexOf('.');\n");
+            b.append("String extension = dot > slash ? path.substring(dot + 1).toLowerCase() : \"\";\n");
+            if (onlyExt) b.append("if (!Set.of(").append(quoted(list(extShowOnly))).append(").contains(extension)) return false;\n");
+            if (hideExt) b.append("if (Set.of(").append(quoted(list(extHide))).append(").contains(extension)) return false;\n");
+        }
+        if (searchTerm != null && !searchTerm.isBlank()) {
+            b.append("String text = request.text() + \"\\n\" + (response == null ? \"\" : response.text());\n");
+            String lit = java_(searchTerm);
+            String test = searchRegex
+                    ? "java.util.regex.Pattern.compile(" + lit + (searchCaseSensitive ? "" : ", java.util.regex.Pattern.CASE_INSENSITIVE") + ").matcher(text).find()"
+                    : searchCaseSensitive ? "text.contains(" + lit + ")" : "text.toLowerCase().contains(" + java_(searchTerm.toLowerCase(Locale.ROOT)) + ")";
+            b.append("boolean found = ").append(test).append(";\n");
+            b.append(searchNegative ? "if (found) return false;\n" : "if (!found) return false;\n");
+        }
+        b.append("return true;\n");
+        return b.toString();
+    }
+
+    private static java.util.List<String> list(String csv) {
+        java.util.List<String> out = new java.util.ArrayList<>();
+        for (String p : csv.split(",")) { String t = p.trim().toLowerCase(Locale.ROOT); if (!t.isEmpty()) out.add(t); }
+        return out;
+    }
+
+    private static String quoted(java.util.List<String> items) {
+        java.util.List<String> q = new java.util.ArrayList<>();
+        for (String i : items) q.add(java_(i));
+        return String.join(", ", q);
+    }
+
+    /** A Java string literal of {@code s}. */
+    private static String java_(String s) {
+        StringBuilder b = new StringBuilder("\"");
+        for (char c : s.toCharArray()) {
+            switch (c) {
+                case '\\' -> b.append("\\\\");
+                case '"' -> b.append("\\\"");
+                case '\n' -> b.append("\\n");
+                case '\r' -> b.append("\\r");
+                case '\t' -> b.append("\\t");
+                default -> { if (c < 0x20) b.append(String.format("\\u%04x", (int) c)); else b.append(c); }
+            }
+        }
+        return b.append('"').toString();
+    }
+
     public HistoryFilter copy() {
         HistoryFilter c = new HistoryFilter();
         c.copyFrom(this);
@@ -262,5 +382,6 @@ public class HistoryFilter implements Serializable {
         searchTerm = o.searchTerm; searchRegex = o.searchRegex;
         searchCaseSensitive = o.searchCaseSensitive; searchNegative = o.searchNegative;
         scope = o.scope;
+        scriptMode = o.scriptMode; script = o.script; scriptFn = o.scriptFn;
     }
 }

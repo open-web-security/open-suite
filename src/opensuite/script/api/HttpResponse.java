@@ -30,6 +30,9 @@ public final class HttpResponse {
     /** The body as text, in the declared charset or else UTF-8. */
     public String bodyText() { return Messages.bodyText(message); }
 
+    /** The whole response as text, status line and headers included, one character for each byte. */
+    public String text() { return new String(message.raw(), java.nio.charset.StandardCharsets.ISO_8859_1); }
+
     /** The body's type in the history's terms, such as "json" or "html". */
     public String mimeType() { return message.mimeType(); }
 }
