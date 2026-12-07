@@ -2,7 +2,7 @@
 
 <img src="icon/wordmark.svg" alt="Open Suite" height="56">
 
-<p>A free and open-source web security testing suite, built on the trusted ZAP engine.</p>
+<p>Free and open-source web security testing, built on the trusted ZAP engine.</p>
 
 <p>
 <a href="https://github.com/open-web-security/open-suite/releases/latest/download/opensuite-x86_64.appimage"><img src="https://img.shields.io/badge/Download-AppImage%20for%20Linux-2F8BD0?style=for-the-badge&labelColor=414143&logo=linux&logoColor=white" alt="Download the latest AppImage for Linux"></a>
@@ -63,10 +63,10 @@ open source software possible - if Open Suite is useful to you, consider support
 
 ## Why we built it
 
-Too much web security testing software is commercial and
-closed, with their most useful features behind a paid licence. ZAP is a
+The most capable intercepting proxies are commercial and closed, with their most
+useful features behind a paid licence. ZAP is a
 powerful open engine, but its interface is unfamiliar to the many testers who work
-proxy-first. Open Suite brings the two together: a familiar intercepting-proxy workflow on
+proxy-first. Open Suite brings the two together: a proxy-first workflow on
 top of the trusted ZAP detection engine, open and familiar to anyone who has
 worked with an intercepting proxy before.
 
@@ -310,14 +310,14 @@ only on the build host. See `DEPENDENCIES.md`.
 
 ## FAQ
 
-**What is OpenTRAP for?**
-Yes. Open Suite gives you the intercepting-proxy workflow testers know, with Proxy,
-Repeater, Intruder, Collaborator, Sequencer, Decoder and Comparer, under the AGPL-3.0
-with no paid tier and no feature gate.
+**What is Open Suite for?**
+Yes. Open Suite gives you an intercepting-proxy workflow with Proxy, Repeater,
+Intruder, Collaborator, Sequencer, Decoder and Comparer, under the AGPL-3.0 with no
+paid tier and no feature gate. Open Suite is an independent, community-built project.
 
 **What is the difference between Open Suite and ZAP?**
-Open Suite uses the ZAP engine for crawling and scanning, and puts a familiar,
-recognisable interface and workflow on top of it. If you trust ZAP's detection but want
+Open Suite uses the ZAP engine for crawling and scanning, and puts a proxy-first
+interface and workflow on top of it. If you trust ZAP's detection but want
 a proxy-first workspace, Open Suite is that front end.
 
 **Does it have Repeater, Intruder and a Collaborator?**

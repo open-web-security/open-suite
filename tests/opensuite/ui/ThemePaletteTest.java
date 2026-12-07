@@ -73,12 +73,10 @@ public final class ThemePaletteTest {
         });
 
         Harness.test("the sampled colours are the ones the theme uses", () -> {
-            // Checked with a colour picker over the design frames in
-            // the saved design frames: #26639C is the most common
-            // saturated blue across all 346 of them by a factor of five, and
-            // is the fill of the site map's selected "URL view" segment and of
-            // the selected task card's edge bar. #EAEFF5 is that card's fill
-            // and #DFDFDF the unselected segment. #2F8BD0 is the accent.
+            // #26639C is the fill of the site map's selected "URL view"
+            // segment and of the selected task card's edge bar. #EAEFF5 is
+            // that card's fill and #DFDFDF the unselected segment. #2F8BD0 is
+            // the project's own accent.
             Theme.configure(false);
             Expect.equal(hex(Theme.CONTROL), "#26639C", "the control blue");
             Expect.equal(hex(Theme.CONTROL_TINT), "#EAEFF5", "the selection tint");

@@ -17,13 +17,13 @@
 
   <rect x="40" y="210" width="490" height="110" rx="10" fill="#f4f7fb" stroke="#6b7c93" stroke-width="1.5"/>
   <text x="58" y="240" font-family="Arial, Helvetica, sans-serif" font-size="15" font-weight="bold" fill="#1b2a3a">Release notes: Checksums (SHA-256)</text>
-  <text x="58" y="264" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="bold" fill="#a85232">INTEGRITY REFERENCE 1</text>
+  <text x="58" y="264" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="bold" fill="#1f6fb2">INTEGRITY REFERENCE 1</text>
   <text x="58" y="288" font-family="Arial, Helvetica, sans-serif" font-size="12.5" fill="#1b2a3a">One SHA-256 line per file printed by the workflow summary</text>
   <text x="58" y="309" font-family="Arial, Helvetica, sans-serif" font-size="12" fill="#52657c">Written into the release notes before the draft is published</text>
 
   <rect x="570" y="210" width="490" height="110" rx="10" fill="#f4f7fb" stroke="#6b7c93" stroke-width="1.5"/>
   <text x="588" y="240" font-family="Arial, Helvetica, sans-serif" font-size="15" font-weight="bold" fill="#1b2a3a">GitHub asset digest</text>
-  <text x="588" y="264" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="bold" fill="#a85232">INTEGRITY REFERENCE 2</text>
+  <text x="588" y="264" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="bold" fill="#1f6fb2">INTEGRITY REFERENCE 2</text>
   <text x="588" y="288" font-family="Arial, Helvetica, sans-serif" font-size="12.5" fill="#1b2a3a">SHA-256 computed and shown beside each uploaded asset</text>
   <text x="588" y="309" font-family="Arial, Helvetica, sans-serif" font-size="12" fill="#52657c">Displayed by GitHub on the official release page</text>
 

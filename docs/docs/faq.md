@@ -10,11 +10,13 @@ lead: Short answers, with links to the pages that go into detail.
 
 ## What is Open Suite for?
 
-Web security testing. Open Suite gives you an intercepting-proxy workflow, with Proxy, HTTP history, Repeater, Intruder, Collaborator, Sequencer, Decoder and Comparer, under the GNU AGPL v3.0 with no paid tier and no feature gate. Start with [Getting started]({{ site.baseurl }}/docs/getting-started/).
+Yes. Open Suite gives you an intercepting-proxy workflow with Proxy, HTTP history, Repeater, Intruder, Collaborator, Sequencer, Decoder and Comparer, under the GNU AGPL v3.0 with no paid tier and no feature gate. Start with [Getting started]({{ site.baseurl }}/docs/getting-started/).
+
+Open Suite is an independent, community-built project.
 
 ## How does Open Suite relate to ZAP?
 
-Open Suite uses the ZAP engine for crawling and scanning and puts a familiar, proxy-first interface and workflow on top of it. ZAP runs headless as its own process; all detection comes from it, and its findings are mapped into Open Suite's issue view. If you trust ZAP's detection but want a proxy-first workspace, Open Suite is that front end. A small add-on of our own runs inside the engine for things its API does not offer. See [Tools and reference]({{ site.baseurl }}/docs/tools/).
+Open Suite uses the ZAP engine for crawling and scanning and puts a proxy-first interface and workflow on top of it. ZAP runs headless as its own process; all detection comes from it, and its findings are mapped into Open Suite's issue view. If you trust ZAP's detection but want a proxy-first workspace, Open Suite is that front end. A small add-on of our own runs inside the engine for things its API does not offer. See [Tools and reference]({{ site.baseurl }}/docs/tools/).
 
 ## Which tools and platforms does it support?
 
