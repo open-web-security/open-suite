@@ -16,6 +16,16 @@ mkdir -p "$DEST"
 source "$DIR/tools/versions"
 
 case "$(uname -s)-$(uname -m)" in
+    Linux-aarch64)
+        # Google's snapshot storage builds no 64-bit ARM Linux Chromium, so
+        # there is no plain Chromium to pin. The ARM AppImage leaves the browser
+        # out, and Open Suite uses the system's Chromium and chromedriver
+        # instead (EmbeddedBrowser looks in /usr/bin and /snap/bin, and on PATH).
+        echo "No Chromium snapshot is built for 64-bit ARM Linux, so none is bundled."
+        echo "Install the distribution's Chromium and its driver instead, for example:"
+        echo "  Debian:  sudo apt install chromium chromium-driver"
+        echo "  Ubuntu:  sudo snap install chromium   (the snap includes chromium.chromedriver)"
+        exit 0 ;;
     Linux-x86_64)
         PLAT=Linux_x64; REV="$CHROMIUM_REVISION"; NAME=chrome-linux; DRV=chromedriver_linux64
         CHROME_SHA="$CHROMIUM_CHROME_SHA256"; DRIVER_SHA="$CHROMIUM_DRIVER_SHA256"; BIN=chrome ;;

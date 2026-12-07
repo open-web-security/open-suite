@@ -69,7 +69,7 @@ public final class BrowserInstaller {
     }
 
     /** Where the pinned build runs, for messages. */
-    public static final String PLATFORMS = "64-bit Linux, 64-bit Windows and Macs";
+    public static final String PLATFORMS = "64-bit Intel or AMD Linux, 64-bit Windows and Macs";
 
     private BrowserInstaller() {}
 

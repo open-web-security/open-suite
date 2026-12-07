@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
 # Build a single-file, self-contained Open Suite AppImage for Linux.
 #
-# The result (dist/opensuite-x86_64.appimage) bundles a Java runtime and the scan
-# engine, so a user downloads one file and runs it, with nothing installed, no
-# Java, no terminal. It works across distributions.
+# The result (dist/opensuite-x86_64.appimage, or dist/opensuite-aarch64.appimage
+# on 64-bit ARM) bundles a Java runtime and the scan engine, so a user downloads
+# one file and runs it, with nothing installed, no Java, no terminal. It works
+# across distributions.
 #
 # Needs: a JDK (for jpackage + jdeps), and internet the first time (to fetch
 # appimagetool). Produces the AppImage from the self-contained release jar.
@@ -11,6 +12,15 @@ set -euo pipefail
 DIR="$(cd "$(dirname "$0")" && pwd)"
 cd "$DIR"
 source "$DIR/tools/versions"
+
+# The AppImage is for the machine it is built on. On 64-bit ARM the pinned tools
+# are their aarch64 builds, and the browser is left out (see fetch-browser.sh).
+case "$(uname -m)" in
+    x86_64)  ARCH=x86_64;  AIT_SHA="$APPIMAGETOOL_SHA256";     AIR_SHA="$APPIMAGE_RUNTIME_SHA256" ;;
+    aarch64) ARCH=aarch64; AIT_SHA="$APPIMAGETOOL_SHA256_ARM"; AIR_SHA="$APPIMAGE_RUNTIME_SHA256_ARM" ;;
+    *) echo "No AppImage build for $(uname -m)" >&2; exit 1 ;;
+esac
+OUT="opensuite-$ARCH.appimage"
 
 # The AppImage runtime must be built from the pinned portable JDK (old glibc),
 # or the packaged app only starts on machines as new as the build host (it quits
@@ -28,15 +38,15 @@ JARNAME="$(basename "$JAR")"
 # appimagetool is executed as part of this build, so it is fetched pinned to
 # the version and sha256 in tools/versions and cached per version under
 # ~/.cache/opensuite. An unverified download is never run.
-AIT="$HOME/.cache/opensuite/appimagetool-x86_64-${APPIMAGETOOL_VERSION}.AppImage"
+AIT="$HOME/.cache/opensuite/appimagetool-$ARCH-${APPIMAGETOOL_VERSION}.AppImage"
 if [ ! -x "$AIT" ]; then
     echo ">> fetching appimagetool ${APPIMAGETOOL_VERSION}"
     mkdir -p "$(dirname "$AIT")"
-    curl -fsSL -o "$AIT" "https://github.com/AppImage/appimagetool/releases/download/${APPIMAGETOOL_VERSION}/appimagetool-x86_64.AppImage"
+    curl -fsSL -o "$AIT" "https://github.com/AppImage/appimagetool/releases/download/${APPIMAGETOOL_VERSION}/appimagetool-$ARCH.AppImage"
     got="$(sha256sum "$AIT" | cut -d' ' -f1)"
-    if [ "$got" != "$APPIMAGETOOL_SHA256" ]; then
+    if [ "$got" != "$AIT_SHA" ]; then
         echo "appimagetool sha256 mismatch:" >&2
-        echo "  expected $APPIMAGETOOL_SHA256 (update the pin in tools/versions?)" >&2
+        echo "  expected $AIT_SHA (update the pin in tools/versions?)" >&2
         echo "  got      $got" >&2
         rm -f "$AIT"
         exit 1
@@ -74,18 +84,24 @@ cp src/opensuite/ui/icons/opensuite_256.png AppDir/opensuite.png
 # in it, and Open browser starts it. It travels inside the AppImage, with the
 # driver that steers it, so all of that works on first start and without a
 # network. Open Suite looks for browser/ beside the folder its jar is in.
-if [ ! -x browser/chrome-linux/chrome ] || [ ! -x browser/chromedriver ]; then
-    echo "browser/ is missing or incomplete. Run ./fetch-browser.sh first." >&2
-    exit 1
-fi
-echo ">> adding the browser"
-mkdir -p AppDir/usr/lib/browser
-cp -a browser/chrome-linux AppDir/usr/lib/browser/
-cp -a browser/chromedriver AppDir/usr/lib/browser/
-# The snapshot's programs carry their debugging tables, a third of their size
-# and of no use at run time.
-if command -v strip >/dev/null 2>&1; then
-    strip --strip-unneeded AppDir/usr/lib/browser/chrome-linux/chrome AppDir/usr/lib/browser/chromedriver 2>/dev/null || true
+# No Chromium snapshot is built for 64-bit ARM Linux, so that AppImage carries
+# none and uses the system's Chromium and chromedriver.
+if [ "$ARCH" = aarch64 ]; then
+    echo ">> leaving the browser out: none is built for 64-bit ARM Linux (see fetch-browser.sh)"
+else
+    if [ ! -x browser/chrome-linux/chrome ] || [ ! -x browser/chromedriver ]; then
+        echo "browser/ is missing or incomplete. Run ./fetch-browser.sh first." >&2
+        exit 1
+    fi
+    echo ">> adding the browser"
+    mkdir -p AppDir/usr/lib/browser
+    cp -a browser/chrome-linux AppDir/usr/lib/browser/
+    cp -a browser/chromedriver AppDir/usr/lib/browser/
+    # The snapshot's programs carry their debugging tables, a third of their size
+    # and of no use at run time.
+    if command -v strip >/dev/null 2>&1; then
+        strip --strip-unneeded AppDir/usr/lib/browser/chrome-linux/chrome AppDir/usr/lib/browser/chromedriver 2>/dev/null || true
+    fi
 fi
 # The launcher picks a HiDPI scale with a quick headless probe and sets it before
 # the real JVM starts. This matters inside an AppImage: the in-app relaunch the
@@ -143,16 +159,16 @@ DESK
 # afresh on each run, unpinned, and a build fails whenever that fetch does. It
 # is fetched once instead, checked against the sha256 in tools/versions, and
 # kept beside appimagetool, so a release always carries the same known bytes.
-AIR="$HOME/.cache/opensuite/appimage-runtime-x86_64-${APPIMAGE_RUNTIME_SHA256:0:16}"
+AIR="$HOME/.cache/opensuite/appimage-runtime-$ARCH-${AIR_SHA:0:16}"
 if [ ! -s "$AIR" ]; then
     echo ">> fetching the AppImage runtime"
     mkdir -p "$(dirname "$AIR")"
-    curl -fsSL -o "$AIR" "https://github.com/AppImage/type2-runtime/releases/download/continuous/runtime-x86_64"
+    curl -fsSL -o "$AIR" "https://github.com/AppImage/type2-runtime/releases/download/continuous/runtime-$ARCH"
 fi
 got="$(sha256sum "$AIR" | cut -d' ' -f1)"
-if [ "$got" != "$APPIMAGE_RUNTIME_SHA256" ]; then
+if [ "$got" != "$AIR_SHA" ]; then
     echo "AppImage runtime sha256 mismatch:" >&2
-    echo "  expected $APPIMAGE_RUNTIME_SHA256 (update the pin in tools/versions?)" >&2
+    echo "  expected $AIR_SHA (update the pin in tools/versions?)" >&2
     echo "  got      $got" >&2
     rm -f "$AIR"
     exit 1
@@ -161,10 +177,10 @@ fi
 echo ">> packing the AppImage"
 # Packed beside the old file and then moved over it in one step, so a copy of
 # the old one that is running keeps the file it was started from.
-rm -f dist/.opensuite-x86_64.appimage.new
-ARCH=x86_64 "$AIT" --appimage-extract-and-run --runtime-file "$AIR" AppDir dist/.opensuite-x86_64.appimage.new
-mv -f dist/.opensuite-x86_64.appimage.new dist/opensuite-x86_64.appimage
+rm -f "dist/.$OUT.new"
+ARCH="$ARCH" "$AIT" --appimage-extract-and-run --runtime-file "$AIR" AppDir "dist/.$OUT.new"
+mv -f "dist/.$OUT.new" "dist/$OUT"
 
 echo
-echo "Built dist/opensuite-x86_64.appimage"
-echo "Run it with:  chmod +x dist/opensuite-x86_64.appimage && ./dist/opensuite-x86_64.appimage"
+echo "Built dist/$OUT"
+echo "Run it with:  chmod +x dist/$OUT && ./dist/$OUT"

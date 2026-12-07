@@ -79,15 +79,21 @@ JDK_SHA256_WINDOWS=849d380ab0a64d9098e7d3a2de28beb73841c3b255c8284f019ccd8748c5e
 JDK_SHA256_MAC_ARM=248353ea41be39d5d2c1c67c7ce0ae4d1668966aacd0c5308464bc1be42f677b
 # The same release for Intel macOS (x64), used to build the Intel .app.
 JDK_SHA256_MAC_X64=b4b96fb7b9babd1b4faab1238e1835d0d7dd77b0690d220643c749a9ac00db36
+# The same release for 64-bit ARM Linux (aarch64), used to build the ARM AppImage.
+JDK_SHA256_LINUX_ARM=c37879e0d08eeb1baa69fcbb7758cd455b7b1c0ceab1e2a136ccb1713c530984
 
 # appimagetool packs the release AppImage. Pinned by version and hash because
 # the packaging script executes it.
 APPIMAGETOOL_VERSION=1.9.1
 APPIMAGETOOL_SHA256=ed4ce84f0d9caff66f50bcca6ff6f35aae54ce8135408b3fa33abfc3cb384eb0
+# The same appimagetool release for 64-bit ARM Linux (aarch64).
+APPIMAGETOOL_SHA256_ARM=f0837e7448a0c1e4e650a93bb3e85802546e60654ef287576f46c71c126a9158
 # The runtime at the head of the AppImage (AppImage/type2-runtime, published
 # only as a rolling "continuous" build, so it is pinned by hash alone). Fetch a
 # newer one and update this hash to take an upstream change.
 APPIMAGE_RUNTIME_SHA256=617aa77314d57c8b8e4fae9c3f0b35af7b30d5529cb69e98f64f92510ed98a46
+# The aarch64 runtime from the same continuous build.
+APPIMAGE_RUNTIME_SHA256_ARM=9a72a744d221576c9347ec074243acc5c3c7568896b12714e0e82e9f0bf47900
 ZAP_ADDON_REPLACER=22
 ZAP_ADDON_REPLACER_SHA256=e2cc4478f69fb0ea3fd65f21449e09664ae128df7b3903f1a1aa3ec026ed5b51
 ZAP_ADDON_SCRIPTS=45.20.0

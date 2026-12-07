@@ -8,10 +8,10 @@
 # It turns on the REST API (loopback, no key) in this user's settings, so it is
 # meant for a throwaway machine such as a CI runner. It needs a display: the
 # workflow gives it a virtual one. Usage:
-#   tools/smoke-test-linux.sh [path/to/opensuite-x86_64.appimage]
+#   tools/smoke-test-linux.sh [path/to/opensuite-<x86_64|aarch64>.appimage]
 set -euo pipefail
 DIR="$(cd "$(dirname "$0")/.." && pwd)"
-APP="${1:-$DIR/dist/opensuite-x86_64.appimage}"
+APP="${1:-$DIR/dist/opensuite-$(uname -m).appimage}"
 JAVA="$DIR/jdk/bin/java"
 # A CI runner has no FUSE: the AppImage unpacks itself and runs from there.
 export APPIMAGE_EXTRACT_AND_RUN=1

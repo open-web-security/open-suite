@@ -74,3 +74,51 @@ jobs:
           fi
           gh release upload "$RELEASE" dist/opensuite-x86_64.appimage --repo "$GITHUB_REPOSITORY" --clobber
           sha256sum dist/opensuite-x86_64.appimage | tee -a "$GITHUB_STEP_SUMMARY"
+
+  # The same AppImage for 64-bit ARM Linux, kept as a workflow artifact only.
+  # It carries no browser (no Chromium snapshot is built for ARM64 Linux), so
+  # it is not attached to a release.
+  appimage-arm:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 60
+    env:
+      OPENSUITE_BUILD: ${{ inputs.release }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.commit || github.ref }}
+
+      - name: Fetch the pinned JDK and scan engine
+        run: ./fetch-jdk.sh && ./fetch-zap.sh
+
+      - name: Package the AppImage
+        run: ./package-appimage.sh
+
+      # The ARM AppImage uses the system's browser, and this runner image has
+      # none, so the test installs one the way a user would: Google Chrome for
+      # ARM64 Linux and the chromedriver of the same version.
+      - name: Install a browser, its driver and a display for the test
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y xvfb
+          curl -fsSL -o "$RUNNER_TEMP/chrome.deb" https://dl.google.com/linux/direct/google-chrome-stable_current_arm64.deb
+          sudo apt-get install -y "$RUNNER_TEMP/chrome.deb"
+          v="$(google-chrome --version | grep -oE '[0-9]+(\.[0-9]+){3}')"
+          curl -fsSL -o "$RUNNER_TEMP/driver.zip" "https://storage.googleapis.com/chrome-for-testing-public/$v/linux-arm64/chromedriver-linux-arm64.zip"
+          unzip -q "$RUNNER_TEMP/driver.zip" -d "$RUNNER_TEMP"
+          sudo install "$RUNNER_TEMP/chromedriver-linux-arm64/chromedriver" /usr/local/bin/chromedriver
+
+      - name: Test the app end to end
+        run: |
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 || true
+          Xvfb :99 -screen 0 1920x1080x24 >/dev/null 2>&1 &
+          sleep 2
+          DISPLAY=:99 tools/smoke-test-linux.sh dist/opensuite-aarch64.appimage
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: opensuite-linux-aarch64
+          path: dist/opensuite-aarch64.appimage
+          retention-days: 14
+          compression-level: 0

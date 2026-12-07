@@ -300,6 +300,9 @@ release jar, `./package-appimage.sh` packs the AppImage that is published, and
 `./package-macos.sh` builds the Mac disk image (on a Mac of the kind it is for, or by
 hand with the macOS app workflow), and `./package-windows.sh` builds the Windows
 zip (in Git Bash on Windows, or by hand with the Windows app workflow).
+On 64-bit ARM Linux, `./package-appimage.sh` builds `dist/opensuite-aarch64.appimage`
+with the runtime and the scan engine but no browser, since no Chromium snapshot
+is built for ARM64 Linux; it uses the system's Chromium and chromedriver instead.
 
 The only compiled-in dependencies are BouncyCastle (the proxy CA) and a Brotli
 decoder. The scan engine, testing browser and a portable JDK are fetched on
