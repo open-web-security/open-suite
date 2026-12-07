@@ -18,6 +18,7 @@ public final class StartTogether implements ReleaseStrategy {
         return "Starts all requests at the same moment, then each connects and sends. Works for HTTP/1 and HTTP/2, but is not a single packet.";
     }
     @Override public boolean supports(HttpMode mode) { return true; }
+    @Override public boolean measuresRelease() { return false; }
 
     @Override public Hold hold(Rendezvous rendezvous, int index) {
         AtomicBoolean used = new AtomicBoolean();

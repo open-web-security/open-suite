@@ -26,6 +26,9 @@ public interface ReleaseStrategy {
 
     boolean supports(HttpMode mode);
 
+    /** Whether the spread of the release is the spread of the requests reaching the wire; false when it is not (they connect afterwards). */
+    default boolean measuresRelease() { return true; }
+
     /** The hold for request {@code index} of the run that meets at {@code rendezvous}. Used for one send. */
     Hold hold(Rendezvous rendezvous, int index);
 

@@ -69,6 +69,8 @@ final class RaceResultsWindow extends JDialog {
         table.setAutoCreateRowSorter(false);
         table.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
         table.setDefaultRenderer(Object.class, new Cells());
+        int[] widths = {55, 90, 55, 70, 70, 80, 300};
+        for (int c = 0; c < widths.length; c++) table.getColumnModel().getColumn(c).setPreferredWidth(widths[c]);
         table.getSelectionModel().addListSelectionListener(e -> {
             int row = table.getSelectedRow();
             if (!e.getValueIsAdjusting() && row >= 0 && row < shown.size()) onSelect.accept(shown.get(row));
@@ -76,7 +78,9 @@ final class RaceResultsWindow extends JDialog {
 
         JPanel top = new JPanel(new BorderLayout(6, 0));
         top.add(new JScrollPane(summaryList), BorderLayout.CENTER);
-        top.add(showAll, BorderLayout.EAST);
+        JPanel side = new JPanel(new BorderLayout());
+        side.add(showAll, BorderLayout.NORTH);
+        top.add(side, BorderLayout.EAST);
         JPanel buttons = new JPanel(new FlowLayout(FlowLayout.RIGHT, 6, 0));
         buttons.add(again);
         buttons.add(stop);
@@ -103,7 +107,7 @@ final class RaceResultsWindow extends JDialog {
         for (RaceAnalysis.Group g : RaceAnalysis.groups(round, signature)) {
             summary.addElement(new Entry("Round " + round.number() + ":  " + g.count() + " x " + g.label(), round.number(), g.key()));
         }
-        String spread = round.spreadMillis() < 0 ? "release spread not measured"
+        String spread = round.spreadMillis() < 0 ? "release spread not measured for this method"
                 : String.format("released within %.1f ms", round.spreadMillis());
         summary.addElement(new Entry("Round " + round.number() + ":  " + spread + (round.timedOut() ? " (some requests were not ready in time)" : ""), round.number(), null));
         refilter();

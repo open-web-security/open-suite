@@ -91,8 +91,10 @@ public final class RaceRunner {
         threads = List.of(ts);
         for (Thread t : ts) t.start();
         long deadline = System.nanoTime() + (meetMillis + answerMillis) * 1_000_000L;
+        long grace = 0;   // once cancelled, every thread together gets half a second to end
         for (int i = 0; i < n; i++) {
-            long left = cancelled ? 1_000_000_000L / 2 : deadline - System.nanoTime();
+            if (cancelled && grace == 0) grace = System.nanoTime() + 500_000_000L;
+            long left = cancelled ? grace - System.nanoTime() : deadline - System.nanoTime();
             try { if (left > 0) ts[i].join(left / 1_000_000L, (int) (left % 1_000_000L)); }
             catch (InterruptedException e) { Thread.currentThread().interrupt(); cancel(); }
             if (ts[i].isAlive()) {
@@ -102,11 +104,11 @@ public final class RaceRunner {
             }
         }
         current = null;
-        return build(number, requests, results, errors, ended, started, meeting);
+        return build(number, requests, results, errors, ended, started, meeting, strategy.measuresRelease());
     }
 
     private static Round build(int number, List<RaceRequest> requests, HttpClient.Result[] results, String[] errors,
-                               long[] ended, long[] started, Rendezvous meeting) {
+                               long[] ended, long[] started, Rendezvous meeting, boolean measured) {
         int n = requests.size();
         Integer[] byEnd = new Integer[n];
         for (int i = 0; i < n; i++) byEnd[i] = i;
@@ -123,6 +125,6 @@ public final class RaceRunner {
         long min = Long.MAX_VALUE, max = Long.MIN_VALUE;
         int stamped = 0;
         for (long t : meeting.releasedAt()) if (t != 0) { min = Math.min(min, t); max = Math.max(max, t); stamped++; }
-        return new Round(number, outcomes, meeting.timedOut(), stamped < 2 ? -1 : max - min);
+        return new Round(number, outcomes, meeting.timedOut(), !measured || stamped < 2 ? -1 : max - min);
     }
 }

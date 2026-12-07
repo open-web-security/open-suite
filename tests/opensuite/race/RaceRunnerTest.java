@@ -85,6 +85,14 @@ public final class RaceRunnerTest {
             Expect.equal(r.outcomes().get(0).order(), 3, "the slow one arrived last");
         });
 
+        Harness.test("the release spread is reported for last byte and left unmeasured for start together", () -> {
+            Sender s = (svc, req, opt) -> {
+                try { return act(req, opt, "ok"); } catch (Exception e) { throw new RuntimeException(e); }
+            };
+            Expect.isTrue(new RaceRunner(s, new LastByteRelease(), 5000, 5000).run(requests(2), 1, null).rounds().get(0).spreadNanos() >= 0, "last byte is measured");
+            Expect.equal(new RaceRunner(s, new StartTogether(), 5000, 5000).run(requests(2), 1, null).rounds().get(0).spreadNanos(), -1L, "start together is not");
+        });
+
         Harness.test("a request the strategy cannot serve starts together with the rest instead", () -> {
             AtomicInteger withWriter = new AtomicInteger(), withGate = new AtomicInteger();
             Sender s = (svc, req, opt) -> {
