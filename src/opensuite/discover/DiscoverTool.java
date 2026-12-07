@@ -60,7 +60,7 @@ public class DiscoverTool implements ToolModule {
                 g2.setPaint(new GradientPaint(0, 0, new Color(0x16, 0x18, 0x2E), getWidth(), getHeight(), new Color(0x0E, 0x10, 0x20)));
                 g2.fillRect(0, 0, getWidth(), getHeight());
                 g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-                g2.setColor(new Color(0x2F, 0x8B, 0xD0, 90));
+                g2.setColor(new Color(Theme.ACCENT.getRed(), Theme.ACCENT.getGreen(), Theme.ACCENT.getBlue(), 90));
                 g2.setStroke(new BasicStroke(2f));
                 g2.drawLine(getWidth() / 4, getHeight(), getWidth() / 2, 0);
                 g2.dispose();
@@ -71,7 +71,7 @@ public class DiscoverTool implements ToolModule {
         JPanel heroText = new JPanel();
         heroText.setLayout(new BoxLayout(heroText, BoxLayout.Y_AXIS));
         heroText.setOpaque(false);
-        JLabel headline = new JLabel("<html>Open Suite, <span style='color:#2F8BD0'>open.</span></html>");
+        JLabel headline = new JLabel("<html>Open Suite, <span style='color:" + Theme.hex(Theme.ACCENT) + "'>open.</span></html>");
         headline.setFont(new Font("Dialog", Font.BOLD, 36));
         headline.setForeground(Color.WHITE);
         JLabel blurb = new JLabel("<html><div style='width:560px'>A free, open-source web security testing suite: proxy, crawler, scanner, "

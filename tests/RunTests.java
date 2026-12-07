@@ -75,6 +75,7 @@ public final class RunTests {
         new opensuite.engine.SeenElsewhereTest().run();
         new opensuite.ui.SendToComparerTest().run();
         new opensuite.ui.ThemePaletteTest().run();
+        new opensuite.ui.AccentColourTest().run();
         new opensuite.ui.RestartOptionsTest().run();
         new opensuite.ui.RestartTest().run();
         new opensuite.ui.EditorKeysTest().run();

@@ -65,8 +65,8 @@ public final class ThemePaletteTest {
             for (Field f : fields) {
                 // The accent is deliberately the same in both themes, so the
                 // brand reads the same; everything else must move.
-                if (f.getName().startsWith("ACCENT") && !f.getName().equals("ACCENT_LIGHT")
-                        && !f.getName().equals("ACCENT_FAINT")) continue;
+                if ((f.getName().startsWith("ACCENT") || f.getName().equals("ON_ACCENT"))
+                        && !f.getName().equals("ACCENT_LIGHT") && !f.getName().equals("ACCENT_FAINT")) continue;
                 Expect.isFalse(read(f).equals(light.get(f.getName())),
                         f.getName() + " is left at the other theme's value");
             }

@@ -238,10 +238,40 @@ public final class InterfacePages {
         JPanel themeRow = SettingsPage.line(22, themeLabel, light, 30, dark);
         themeRow.setBorder(Ui.pad(5, 0, 0, 0));
         themeRow.setPreferredSize(new Dimension(themeRow.getPreferredSize().width, 25));
+        // The accent colour: buttons, the chosen tab's line, progress bars and links. Like the theme, it
+        // applies after a restart, as many panels take their colours when they are built.
+        JButton accent = Ui.button(" ");
+        accent.setIcon(new AccentSwatch());
+        accent.setText(Theme.hex(Theme.ACCENT));
+        accent.setToolTipText("Choose the accent colour");
+        JButton accentDefault = Ui.button("Default");
+        accentDefault.setEnabled(!Theme.ACCENT.equals(Theme.DEFAULT_ACCENT));
+        java.util.function.Consumer<Color> changeAccent = want -> {
+            Color target = want == null ? Theme.DEFAULT_ACCENT : want;
+            if (target.equals(Theme.ACCENT)) return;
+            opensuite.ui.Restart.ask(accent, ctx, "the new accent colour", () -> {
+                String v = want == null || want.equals(Theme.DEFAULT_ACCENT) ? null : Theme.hex(want);
+                if (v == null) s.remove("ui.accent"); else s.set("ui.accent", v);
+                try {
+                    java.util.prefs.Preferences n = java.util.prefs.Preferences.userRoot().node("opensuite.v1");
+                    if (v == null) n.remove("ui.accent"); else n.put("ui.accent", v);
+                    n.flush();
+                } catch (Exception ignore) { }
+                if (opensuite.ui.UiScale.relaunchWith(opensuite.ui.UiScale.desired(), opensuite.ui.Restart.arguments(ctx))) System.exit(0);
+            }, () -> { });
+        };
+        accent.addActionListener(e -> {
+            Color picked = JColorChooser.showDialog(accent, "Accent colour", Theme.ACCENT);
+            if (picked != null) changeAccent.accept(new Color(picked.getRGB() & 0xFFFFFF));
+        });
+        accentDefault.addActionListener(e -> changeAccent.accept(null));
+        JLabel accentLabel = opensuite.ui.Sections.caption("Accent colour:");
+        JPanel accentRow = SettingsPage.line(22, accentLabel, 5, accent, 8, accentDefault);
+        accentRow.setBorder(Ui.pad(5, 0, 0, 0));
         p.block("Appearance", SettingsPage.Kind.USER,
-                "Use these settings to control the appearance of the user interface. Changing the theme restarts the application so that it applies to every panel.",
+                "Use these settings to control the appearance of the user interface. Changing the theme or the accent colour restarts the application so that it applies to every panel.",
                 () -> { s.remove("ui.fontSize"); },   // back to following the desktop
-                SettingsPage.line(22, opensuite.ui.Sections.caption("Font size:"), 5, fontSize), themeRow);
+                SettingsPage.line(22, opensuite.ui.Sections.caption("Font size:"), 5, fontSize), themeRow, accentRow);
         if (existingDisplay != null) p.addSection(existingDisplay);
 
         // A scale chosen by hand is what "configure" means here; left alone, the system's own setting applies.
@@ -437,6 +467,21 @@ public final class InterfacePages {
             add(rows, BorderLayout.CENTER);
             revalidate();
             repaint();
+        }
+    }
+
+    /** A small square of the current accent colour, for the accent button. */
+    private static final class AccentSwatch implements Icon {
+        public int getIconWidth() { return Ui.em(14); }
+        public int getIconHeight() { return Ui.em(14); }
+        public void paintIcon(Component c, Graphics g, int x, int y) {
+            Graphics2D g2 = (Graphics2D) g.create();
+            g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+            g2.setColor(Theme.ACCENT);
+            g2.fillRoundRect(x, y, getIconWidth(), getIconHeight(), 4, 4);
+            g2.setColor(Theme.BORDER);
+            g2.drawRoundRect(x, y, getIconWidth() - 1, getIconHeight() - 1, 4, 4);
+            g2.dispose();
         }
     }
 }

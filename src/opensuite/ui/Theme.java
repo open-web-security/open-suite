@@ -42,10 +42,16 @@ public final class Theme {
     public static Color BORDER     = new Color(0xDF, 0xDF, 0xDF);
     public static Color TEXT       = new Color(0x2B, 0x2B, 0x2B);
     public static Color MUTED      = new Color(0x6B, 0x6B, 0x6B);
-    /** The accent: orange, used on primary buttons and the active tab. */
+    /** The accent the application ships with: the logo's blue. */
+    public static final Color DEFAULT_ACCENT = new Color(0x2F, 0x8B, 0xD0);
+    /** The accent, used on primary buttons and the active tab; the user may choose it in Settings. */
     public static Color ACCENT       = new Color(0x2F, 0x8B, 0xD0);
     public static Color ACCENT_DARK  = new Color(0x25, 0x6F, 0xA6);
-    /** Row selection: a light blue selection that stays legible against the orange accent. */
+    /** A lighter shade of the accent, for the line under a chosen pill tab. */
+    public static Color ACCENT_BRIGHT = new Color(0x4F, 0xA8, 0xE8);
+    /** The text drawn on the accent: white, or near-black when the accent is pale. */
+    public static Color ON_ACCENT    = Color.WHITE;
+    /** Row selection: a light blue selection that stays legible against the accent. */
     public static Color ACCENT_LIGHT = new Color(0xCA, 0xDA, 0xF0);
     /**
      * The colour of switched-on controls: check marks, radio dots, toggles,
@@ -222,6 +228,71 @@ public final class Theme {
         FIELD_BG      = darkMode ? new Color(0x32, 0x33, 0x34) : new Color(0xFB, 0xFB, 0xFB);
         BUTTON_BORDER = darkMode ? new Color(0x42, 0x42, 0x44) : new Color(0xDF, 0xDF, 0xDF);
         CHROME        = darkMode ? new Color(0x32, 0x33, 0x34) : new Color(0xFB, 0xFB, 0xFB);
+        useAccent(chosenAccent());
+    }
+
+    /** The accent chosen in Settings, or null for the default. A system property wins, then prefs. */
+    public static Color chosenAccent() {
+        String v = System.getProperty("opensuite.accent");
+        if (v == null) {
+            try { v = java.util.prefs.Preferences.userRoot().node("opensuite.v1").get("ui.accent", null); }
+            catch (Exception e) { v = null; }
+        }
+        return parseAccent(v);
+    }
+
+    /** A colour written as #RRGGBB, or null if it is not one. */
+    public static Color parseAccent(String v) {
+        if (v == null || !v.strip().matches("#?[0-9A-Fa-f]{6}")) return null;
+        String h = v.strip();
+        return new Color(Integer.parseInt(h.startsWith("#") ? h.substring(1) : h, 16));
+    }
+
+    /** The colour as #RRGGBB. */
+    public static String hex(Color c) { return String.format("#%06X", c.getRGB() & 0xFFFFFF); }
+
+    /** Point the accent and its shades at {@code c}, or at the default when it is null. */
+    public static void useAccent(Color c) {
+        if (c == null) c = DEFAULT_ACCENT;
+        ACCENT = c;
+        ACCENT_DARK = shade(c, 0.8f);
+        ACCENT_BRIGHT = shade(c, 1.25f);
+        ON_ACCENT = luminance(c) > 0.5 ? new Color(0x1C, 0x1C, 0x1C) : Color.WHITE;
+    }
+
+    /** {@code c} lighter (factor over 1) or darker (under 1), keeping its hue. */
+    public static Color shade(Color c, float factor) {
+        float[] hsl = new float[3];
+        float r = c.getRed() / 255f, g = c.getGreen() / 255f, b = c.getBlue() / 255f;
+        float max = Math.max(r, Math.max(g, b)), min = Math.min(r, Math.min(g, b)), l = (max + min) / 2;
+        float s = 0, h = 0;
+        if (max != min) {
+            float d = max - min;
+            s = l > 0.5f ? d / (2 - max - min) : d / (max + min);
+            if (max == r) h = (g - b) / d + (g < b ? 6 : 0);
+            else if (max == g) h = (b - r) / d + 2;
+            else h = (r - g) / d + 4;
+            h /= 6;
+        }
+        hsl[0] = h; hsl[1] = s; hsl[2] = Math.max(0f, Math.min(1f, l * factor));
+        float q = hsl[2] < 0.5f ? hsl[2] * (1 + s) : hsl[2] + s - hsl[2] * s, p = 2 * hsl[2] - q;
+        return new Color(Math.round(hue(p, q, h + 1f / 3) * 255), Math.round(hue(p, q, h) * 255), Math.round(hue(p, q, h - 1f / 3) * 255));
+    }
+
+    private static float hue(float p, float q, float t) {
+        if (t < 0) t += 1;
+        if (t > 1) t -= 1;
+        if (t < 1f / 6) return p + (q - p) * 6 * t;
+        if (t < 1f / 2) return q;
+        if (t < 2f / 3) return p + (q - p) * (2f / 3 - t) * 6;
+        return p;
+    }
+
+    /** Relative luminance, 0 for black to 1 for white. */
+    public static double luminance(Color c) {
+        double[] v = { c.getRed() / 255.0, c.getGreen() / 255.0, c.getBlue() / 255.0 };
+        for (int i = 0; i < 3; i++) v[i] = v[i] <= 0.03928 ? v[i] / 12.92 : Math.pow((v[i] + 0.055) / 1.055, 2.4);
+        return 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2];
     }
 
     /** The default interface font size. */

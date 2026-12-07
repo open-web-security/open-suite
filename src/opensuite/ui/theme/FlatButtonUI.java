@@ -74,7 +74,7 @@ public class FlatButtonUI extends BasicButtonUI {
         ButtonModel m = b.getModel();
         boolean primary = Boolean.TRUE.equals(b.getClientProperty(Theme.PRIMARY))
                 || (b instanceof JToggleButton && m.isSelected());
-        Color fg = !m.isEnabled() ? Theme.DISABLED_TEXT : primary ? Color.WHITE : b.getForeground();
+        Color fg = !m.isEnabled() ? Theme.DISABLED_TEXT : primary ? Theme.ON_ACCENT : b.getForeground();
         Graphics2D g2 = (Graphics2D) g.create();
         opensuite.ui.Theme.textSmoothing(g2);
         FontMetrics fm = g2.getFontMetrics(b.getFont());
