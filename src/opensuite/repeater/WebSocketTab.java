@@ -5,6 +5,7 @@ import opensuite.core.HttpMessage;
 import opensuite.core.HttpService;
 import opensuite.core.SuiteContext;
 import opensuite.core.WebSocketMessage;
+import opensuite.core.WebSocketStore;
 import opensuite.proxy.WebSocketConnection;
 import opensuite.proxy.WebSocketFrame;
 import opensuite.ui.Glyphs;
@@ -530,7 +531,8 @@ public class WebSocketTab extends JPanel {
         WebSocketConnection relay = attached;
         try {
             if (relay != null) {
-                relay.sendToServer(opcode, p);
+                injecting.set(Boolean.TRUE);
+                try { relay.sendToServer(opcode, p); } finally { injecting.remove(); }
             } else {
                 writeFrame(opcode, p);
             }
@@ -555,7 +557,8 @@ public class WebSocketTab extends JPanel {
             return false;
         }
         try {
-            relay.sendToClient(opcode, p);
+            injecting.set(Boolean.TRUE);
+            try { relay.sendToClient(opcode, p); } finally { injecting.remove(); }
             addFrame("←", opcode, p, true);
             return true;
         } catch (IOException e) {
@@ -806,7 +809,32 @@ public class WebSocketTab extends JPanel {
         connected = true;
         closedByUser = false;
         urlField.setText(c.webSocketUrl());
+        follow(c);
         onEdt(this::refreshConnectionControls);
+    }
+
+    /** Set while this tab injects a frame, so the copy the relay records is not shown twice. */
+    private final ThreadLocal<Boolean> injecting = new ThreadLocal<>();
+
+    /**
+     * Show every message on an attached connection in History, as Proxy
+     * does: the browser's and the server's as well as this tab's own. The
+     * listener leaves once the tab is no longer attached to that connection.
+     */
+    private void follow(WebSocketConnection c) {
+        WebSocketStore store = ctx.wsStore();
+        if (store == null) return;
+        store.addListener(new WebSocketStore.Listener() {
+            @Override public void messageAdded(WebSocketMessage m) {
+                if (attached != c) { store.removeListener(this); return; }
+                if (m.connectionId != c.id || Boolean.TRUE.equals(injecting.get())) return;
+                if (m.op != WebSocketMessage.Op.TEXT && m.op != WebSocketMessage.Op.BINARY) return;
+                int opcode = m.op == WebSocketMessage.Op.TEXT ? 1 : 2;
+                byte[] p = m.payload();
+                String dir = m.direction == WebSocketMessage.Direction.C2S ? "→" : "←";
+                onEdt(() -> { if (attached == c) addFrame(dir, opcode, p, false); });
+            }
+        });
     }
 
     /** Open the connection again: the same URL and handshake, as a new connection of this tab's own. */

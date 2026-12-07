@@ -165,6 +165,30 @@ public final class Glyphs {
         });
     }
 
+    /** A sheet with a folded corner and two lines: notes. */
+    public static Icon note(int size, Color c) {
+        return make(size, c, (g, s) -> {
+            g.draw(new Path2D.Double() {{
+                moveTo(s * 0.62, s * 0.12); lineTo(s * 0.22, s * 0.12); lineTo(s * 0.22, s * 0.88);
+                lineTo(s * 0.78, s * 0.88); lineTo(s * 0.78, s * 0.28); closePath();
+            }});
+            g.draw(new Line2D.Double(s * 0.34, s * 0.50, s * 0.66, s * 0.50));
+            g.draw(new Line2D.Double(s * 0.34, s * 0.68, s * 0.66, s * 0.68));
+        });
+    }
+
+    /** A small tree, one parent and two children: the site map. */
+    public static Icon siteMap(int size, Color c) {
+        return make(size, c, (g, s) -> {
+            g.drawRect((int) (s * 0.10), (int) (s * 0.10), (int) (s * 0.30), (int) (s * 0.22));
+            g.draw(new Line2D.Double(s * 0.25, s * 0.32, s * 0.25, s * 0.78));
+            g.draw(new Line2D.Double(s * 0.25, s * 0.50, s * 0.55, s * 0.50));
+            g.draw(new Line2D.Double(s * 0.25, s * 0.78, s * 0.55, s * 0.78));
+            g.drawRect((int) (s * 0.55), (int) (s * 0.40), (int) (s * 0.32), (int) (s * 0.20));
+            g.drawRect((int) (s * 0.55), (int) (s * 0.68), (int) (s * 0.32), (int) (s * 0.20));
+        });
+    }
+
     /** A box with an arrow leaving its corner: export / open externally. */
     public static Icon export() { return export(SIZE, null); }
     public static Icon export(int size, Color c) {
