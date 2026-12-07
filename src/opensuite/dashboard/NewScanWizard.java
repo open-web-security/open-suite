@@ -91,7 +91,8 @@ public class NewScanWizard extends JDialog {
         selectStep(0);
         revealSteps(false);
 
-        setSize(1000 + 70 * Ui.fontGrowth(), 680 + 40 * Ui.fontGrowth());
+        // Proportions: 970 by 820 at the 13px font, so the scan type cards wrap their text.
+        setSize(840 + 65 * Ui.fontGrowth(), 700 + 60 * Ui.fontGrowth());
         setLocationRelativeTo(owner);
     }
 
