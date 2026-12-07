@@ -41,20 +41,43 @@ public final class CookieJar implements Serializable {
         }
     }
 
+    /**
+     * Whether a response from {@code host} may set a cookie for {@code domain}:
+     * the host itself, or a parent of it that has a dot in it (so not a bare
+     * top-level name such as "com"). An address cannot name a parent.
+     */
+    static boolean mayScopeTo(String host, String domain) {
+        String h = host.toLowerCase(Locale.ROOT), d = domain.toLowerCase(Locale.ROOT);
+        if (h.equals(d)) return true;
+        if (!d.contains(".") || h.indexOf(':') >= 0 || h.matches("[0-9.]+")) return false;
+        return h.endsWith("." + d);
+    }
+
     private static Cookie parseSetCookie(String v, String host) {
         String[] parts = v.split(";");
         if (parts.length == 0) return null;
         int eq = parts[0].indexOf('=');
         if (eq < 0) return null;
+        // A cookie belongs to the host that set it; with no host there is nothing to tie it to.
+        if (host == null || host.isBlank()) return null;
         Cookie c = new Cookie();
         c.name = parts[0].substring(0, eq).trim();
         c.value = parts[0].substring(eq + 1).trim();
-        c.domain = host == null ? "" : host;
+        c.domain = host;
         c.path = "/";
         for (int i = 1; i < parts.length; i++) {
             String a = parts[i].trim();
             String al = a.toLowerCase(Locale.ROOT);
-            if (al.startsWith("domain=")) c.domain = a.substring(7).trim();
+            if (al.startsWith("domain=")) {
+                // RFC 6265 5.3: an empty Domain is ignored, and a cookie whose Domain
+                // the host does not domain-match is refused, so one site cannot set
+                // cookies for another or for every site.
+                String d = a.substring(7).trim();
+                if (d.startsWith(".")) d = d.substring(1);
+                if (d.isEmpty()) continue;
+                if (!mayScopeTo(host, d)) return null;
+                c.domain = d;
+            }
             else if (al.startsWith("path=")) c.path = a.substring(5).trim();
             else if (al.equals("secure")) c.secure = true;
             else if (al.startsWith("max-age=")) {

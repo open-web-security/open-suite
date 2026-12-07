@@ -454,6 +454,7 @@ public class HttpClient {
 
             boolean[] framed = new boolean[2];
             boolean streamUrl = NetworkConfig.streams(svc, request.path());
+            BODY_CUT.remove();
             byte[] raw = readResponse(timed, request.method(), sock, opt.streamTimeoutMs, framed, streamUrl);
             // Settings > Network > HTTP > Status 100 response handling: the real response follows the interim one.
             for (int n = 0; n < 5 && raw.length > 0 && NetworkConfig.understands100() && new HttpMessage(raw).statusCode() == 100; n++) {
@@ -467,6 +468,10 @@ public class HttpClient {
             // Only a response with its own framing leaves the connection fit for another request.
             keep = opt.keepAlive && framed[0] && !closes(request) && !closes(resp);
             if (opt.unpackGzip) unpack(resp);
+            if (Boolean.TRUE.equals(BODY_CUT.get())) {
+                BODY_CUT.remove();
+                r.note = "The response body was larger than " + (bodyLimit() >> 20) + " MB; only the first " + (bodyLimit() >> 20) + " MB were kept.";
+            }
             r.response = resp;
             return r;
         } catch (UnknownHostException e) {
@@ -568,86 +573,94 @@ public class HttpClient {
                 || status == 204 || status == 304 || (status >= 100 && status < 200);
         if (noBody) { if (framed != null) framed[0] = true; return headBytes; }
 
-        ByteArrayOutputStream body = new ByteArrayOutputStream();
-        // One scratch buffer for every body framing below; sizes claimed in
-        // framing headers are never trusted for allocation.
-        byte[] buf = new byte[8192];
-        String te = probe.header("Transfer-Encoding");
-        String cl = probe.header("Content-Length");
-        boolean chunked = te != null && te.toLowerCase(Locale.ROOT).contains("chunked");
-        String type = probe.header("Content-Type");
-        boolean endless = streamUrl || (NetworkConfig.eventStreamsStream() && type != null
-                && type.toLowerCase(Locale.ROOT).contains("text/event-stream"));
-        boolean streaming = endless || (!chunked && cl == null);
-        if (streaming && sock != null && streamTimeoutMs >= 0) {
-            if (streamTimeoutMs == 0) sock.setSoTimeout(0);
-            else in = new UntilDeadline(in, sock, System.currentTimeMillis() + streamTimeoutMs);
-        } else if (streaming && sock != null) {
-            // A tool that does not follow streams: one that never ends is given a moment and then left;
-            // an open-ended response is read until the server has been quiet for the open-ended timeout.
-            if (endless) in = new UntilDeadline(in, sock, System.currentTimeMillis() + 2000);
-            else { int quiet = NetworkConfig.openEndedMs(); if (quiet > 0) sock.setSoTimeout(quiet); }
-        }
-        if (framed != null) framed[0] = !streaming && (chunked || cl != null);
-        if (framed != null && framed.length > 1) framed[1] = endless;
-
-        if (te != null && te.toLowerCase(Locale.ROOT).contains("chunked")) {
-            // A streaming response may keep its chunk framing, so each piece is seen as the server sent it.
-            boolean keepFraming = endless && !NetworkConfig.stripsChunked();
-            while (true) {
-                String line = readLine(in);
-                if (line == null) break;
-                if (keepFraming) body.write(Bytes.bytes((line.endsWith("\r") ? line.substring(0, line.length() - 1) : line) + "\r\n"));
-                String sz = line.trim();
-                int semi = sz.indexOf(';');
-                if (semi >= 0) sz = sz.substring(0, semi);
-                int n;
-                try { n = Integer.parseInt(sz.trim(), 16); } catch (Exception e) { break; }
-                if (n < 0) break;
-                if (n == 0) { readLine(in); if (keepFraming) body.write(Bytes.bytes("\r\n")); break; }
-                // Never allocate from the server's chunk-size claim; stream the
-                // bytes that actually arrive through a small buffer.
-                int remaining = n;
-                boolean complete = true;
-                while (remaining > 0) {
-                    int k = in.read(buf, 0, Math.min(buf.length, remaining));
-                    if (k < 0) { complete = false; break; }
-                    body.write(buf, 0, k);
-                    remaining -= k;
-                }
-                readLine(in);
-                if (!complete) break;
-                if (keepFraming) body.write(Bytes.bytes("\r\n"));
-            }
-            if (keepFraming) return Bytes.concat(headBytes, body.toByteArray());
-            byte[] merged = Bytes.concat(headBytes, body.toByteArray());
-            HttpMessage m = new HttpMessage(merged);
-            m.removeHeader("Transfer-Encoding");
-            m.setHeader("Content-Length", String.valueOf(body.size()));
-            return m.raw();
-        }
-
-        if (cl != null) {
-            int n;
-            try { n = Integer.parseInt(cl.trim()); } catch (Exception e) { n = -1; }
-            if (n >= 0) {
-                int remaining = n;
-                while (remaining > 0) {
-                    int k = in.read(buf, 0, Math.min(buf.length, remaining));
-                    if (k < 0) break;
-                    body.write(buf, 0, k);
-                    remaining -= k;
-                }
-                return Bytes.concat(headBytes, body.toByteArray());
-            }
-        }
-
+        CappedBody body = new CappedBody(bodyLimit());
         try {
-            int k;
-            while ((k = in.read(buf)) > 0) body.write(buf, 0, k);
-        } catch (SocketTimeoutException ignored) {
+            // One scratch buffer for every body framing below; sizes claimed in
+            // framing headers are never trusted for allocation.
+            byte[] buf = new byte[8192];
+            String te = probe.header("Transfer-Encoding");
+            String cl = probe.header("Content-Length");
+            boolean chunked = te != null && te.toLowerCase(Locale.ROOT).contains("chunked");
+            String type = probe.header("Content-Type");
+            boolean endless = streamUrl || (NetworkConfig.eventStreamsStream() && type != null
+                    && type.toLowerCase(Locale.ROOT).contains("text/event-stream"));
+            boolean streaming = endless || (!chunked && cl == null);
+            if (streaming && sock != null && streamTimeoutMs >= 0) {
+                if (streamTimeoutMs == 0) sock.setSoTimeout(0);
+                else in = new UntilDeadline(in, sock, System.currentTimeMillis() + streamTimeoutMs);
+            } else if (streaming && sock != null) {
+                // A tool that does not follow streams: one that never ends is given a moment and then left;
+                // an open-ended response is read until the server has been quiet for the open-ended timeout.
+                if (endless) in = new UntilDeadline(in, sock, System.currentTimeMillis() + 2000);
+                else { int quiet = NetworkConfig.openEndedMs(); if (quiet > 0) sock.setSoTimeout(quiet); }
+            }
+            if (framed != null) framed[0] = !streaming && (chunked || cl != null);
+            if (framed != null && framed.length > 1) framed[1] = endless;
+
+            if (te != null && te.toLowerCase(Locale.ROOT).contains("chunked")) {
+                // A streaming response may keep its chunk framing, so each piece is seen as the server sent it.
+                boolean keepFraming = endless && !NetworkConfig.stripsChunked();
+                while (true) {
+                    String line = readLine(in);
+                    if (line == null) break;
+                    if (keepFraming) body.write(Bytes.bytes((line.endsWith("\r") ? line.substring(0, line.length() - 1) : line) + "\r\n"));
+                    String sz = line.trim();
+                    int semi = sz.indexOf(';');
+                    if (semi >= 0) sz = sz.substring(0, semi);
+                    int n;
+                    try { n = Integer.parseInt(sz.trim(), 16); } catch (Exception e) { break; }
+                    if (n < 0) break;
+                    if (n == 0) { readLine(in); if (keepFraming) body.write(Bytes.bytes("\r\n")); break; }
+                    // Never allocate from the server's chunk-size claim; stream the
+                    // bytes that actually arrive through a small buffer.
+                    int remaining = n;
+                    boolean complete = true;
+                    while (remaining > 0) {
+                        int k = in.read(buf, 0, Math.min(buf.length, remaining));
+                        if (k < 0) { complete = false; break; }
+                        body.write(buf, 0, k);
+                        remaining -= k;
+                    }
+                    readLine(in);
+                    if (!complete) break;
+                    if (keepFraming) body.write(Bytes.bytes("\r\n"));
+                }
+                if (keepFraming) return Bytes.concat(headBytes, body.toByteArray());
+                byte[] merged = Bytes.concat(headBytes, body.toByteArray());
+                HttpMessage m = new HttpMessage(merged);
+                m.removeHeader("Transfer-Encoding");
+                m.setHeader("Content-Length", String.valueOf(body.size()));
+                return m.raw();
+            }
+
+            if (cl != null) {
+                int n;
+                try { n = Integer.parseInt(cl.trim()); } catch (Exception e) { n = -1; }
+                if (n >= 0) {
+                    int remaining = n;
+                    while (remaining > 0) {
+                        int k = in.read(buf, 0, Math.min(buf.length, remaining));
+                        if (k < 0) break;
+                        body.write(buf, 0, k);
+                        remaining -= k;
+                    }
+                    return Bytes.concat(headBytes, body.toByteArray());
+                }
+            }
+
+            try {
+                int k;
+                while ((k = in.read(buf)) > 0) body.write(buf, 0, k);
+            } catch (SocketTimeoutException ignored) {
+            }
+            return Bytes.concat(headBytes, body.toByteArray());
+        } catch (CappedBody.Full full) {
+            // Past the limit the rest is left unread: the body is cut, the
+            // connection is not used again, and the caller is told.
+            if (framed != null) framed[0] = false;
+            BODY_CUT.set(Boolean.TRUE);
+            return Bytes.concat(headBytes, body.toByteArray());
         }
-        return Bytes.concat(headBytes, body.toByteArray());
     }
 
     private static String readLine(InputStream in) throws IOException {
@@ -659,6 +672,39 @@ public class HttpClient {
         }
         if (c < 0 && b.size() == 0) return null;
         return Bytes.str(b.toByteArray());
+    }
+
+    /** The most of one message body that is kept; 0 for the default, which leaves room for several at once. */
+    public static volatile long bodyLimitBytes = 0;
+
+    public static long bodyLimit() {
+        long set = bodyLimitBytes;
+        // A sixteenth of the memory there is: a body is copied a few times on its way in.
+        return set > 0 ? set : Math.min(256L << 20, Math.max(4L << 20, Runtime.getRuntime().maxMemory() / 16));
+    }
+
+    /** Set on the reading thread when the last body read was cut at the limit. */
+    static final ThreadLocal<Boolean> BODY_CUT = new ThreadLocal<>();
+
+    /** A body buffer that stops at a limit; past it what fits is kept and {@link Full} is thrown. */
+    public static final class CappedBody extends ByteArrayOutputStream {
+        /** Thrown once the limit is reached. */
+        public static final class Full extends RuntimeException {
+            Full() { super("body larger than the limit", null, false, false); }
+        }
+        private final long limit;
+        public CappedBody(long limit) { this.limit = limit; }
+        @Override public synchronized void write(byte[] b, int off, int len) {
+            if (count + (long) len > limit) {
+                super.write(b, off, (int) Math.max(0, limit - count));
+                throw new Full();
+            }
+            super.write(b, off, len);
+        }
+        @Override public synchronized void write(int b) {
+            if (count + 1L > limit) throw new Full();
+            super.write(b);
+        }
     }
 
     /** Replace a compressed body with its plaintext, dropping the header. */

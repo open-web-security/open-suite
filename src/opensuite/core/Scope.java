@@ -152,7 +152,44 @@ public class Scope implements Serializable {
                 return value.toLowerCase(java.util.Locale.ROOT)
                         .contains(source.toLowerCase(java.util.Locale.ROOT));
             }
-            return compiled.matcher(value).find();
+            // A pattern can be written (or arrive in a project file) that takes
+            // practically forever on some input. Matching reads the text through
+            // a sequence that gives up after MATCH_LIMIT_MS, and a match that
+            // runs out of time counts as no match.
+            try {
+                return compiled.matcher(new Deadline(value, System.nanoTime() + MATCH_LIMIT_MS * 1_000_000L)).find();
+            } catch (Deadline.TimeUp e) {
+                warnSlow(source);
+                return false;
+            }
+        }
+
+        /** How long one scope pattern may take on one host, port or path. */
+        static final long MATCH_LIMIT_MS = 100;
+        private static final java.util.Set<String> WARNED = java.util.concurrent.ConcurrentHashMap.newKeySet();
+
+        private static void warnSlow(String source) {
+            if (WARNED.add(source)) {
+                opensuite.core.Debug.log("scope pattern took longer than " + MATCH_LIMIT_MS + " ms and was treated as not matching: " + source);
+            }
+        }
+
+        /** Text that stops a regular expression once its time is up; the regex engine reads it a character at a time. */
+        private static final class Deadline implements CharSequence {
+            static final class TimeUp extends RuntimeException {
+                TimeUp() { super(null, null, false, false); }
+            }
+            private final CharSequence text;
+            private final long until;
+            private int reads;
+            Deadline(CharSequence text, long until) { this.text = text; this.until = until; }
+            @Override public char charAt(int i) {
+                if ((++reads & 0x3FF) == 0 && System.nanoTime() > until) throw new TimeUp();
+                return text.charAt(i);
+            }
+            @Override public int length() { return text.length(); }
+            @Override public CharSequence subSequence(int a, int b) { return new Deadline(text.subSequence(a, b), until); }
+            @Override public String toString() { return text.toString(); }
         }
 
         /**

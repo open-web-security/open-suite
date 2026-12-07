@@ -180,5 +180,90 @@ public final class UntrustedPeerTest {
                 Expect.isFalse(HttpClient.rerouted(new HttpService("h2.invalid", 443, true)), "with no proxy set the host is not routed");
             } catch (IOException e) { throw new RuntimeException(e); }
         });
+
+        Harness.test("a response body past the limit is cut there, and the caller told", () -> {
+            long was = HttpClient.bodyLimitBytes;
+            ServerSocket ss = null;
+            try {
+                HttpClient.bodyLimitBytes = 1 << 20;
+                ss = new ServerSocket(0, 5, InetAddress.getByName("127.0.0.1"));
+                ServerSocket server = ss;
+                Thread t = new Thread(() -> {
+                    try (Socket s = server.accept()) {
+                        s.getInputStream().read(new byte[4096]);
+                        java.io.OutputStream o = s.getOutputStream();
+                        o.write(("HTTP/1.1 200 OK\r\nContent-Length: " + (8 << 20) + "\r\n\r\n").getBytes(StandardCharsets.ISO_8859_1));
+                        byte[] zero = new byte[65536];
+                        for (int i = 0; i < 128; i++) o.write(zero);
+                    } catch (IOException ignored) { }
+                });
+                t.setDaemon(true);
+                t.start();
+                HttpClient.Result r = new HttpClient().send(new HttpService("127.0.0.1", ss.getLocalPort(), false),
+                        request("127.0.0.1", ""), new HttpClient.Options());
+                Expect.notNull(r.response, "a response came back");
+                Expect.equal(r.response.body().length, 1 << 20, "with the body cut at the limit");
+                Expect.isTrue(r.note.contains("only the first"), "and a note saying so");
+            } catch (IOException e) { throw new RuntimeException(e); }
+            finally {
+                HttpClient.bodyLimitBytes = was;
+                if (ss != null) try { ss.close(); } catch (IOException ignored) { }
+            }
+        });
+
+        Harness.test("a capped buffer keeps what fits and then refuses", () -> {
+            HttpClient.CappedBody b = new HttpClient.CappedBody(10);
+            b.write(new byte[6], 0, 6);
+            boolean refused = false;
+            try { b.write(new byte[6], 0, 6); } catch (HttpClient.CappedBody.Full full) { refused = true; }
+            Expect.isTrue(refused, "the write past the limit is refused");
+            Expect.equal(b.size(), 10, "and what fitted is kept");
+        });
+
+        Harness.test("a project record that unpacks past the limit is refused, not unpacked", () -> {
+            long was = ProjectStore.unpackLimit;
+            try {
+                ProjectStore.unpackLimit = 1 << 20;
+                java.util.zip.Deflater d = new java.util.zip.Deflater(9);
+                d.setInput(new byte[8 << 20]);
+                d.finish();
+                ByteArrayOutputStream z = new ByteArrayOutputStream();
+                byte[] buf = new byte[65536];
+                while (!d.finished()) z.write(buf, 0, d.deflate(buf));
+                d.end();
+                boolean refused = false;
+                try { ProjectStore.inflate(z.toByteArray()); } catch (IOException e) { refused = true; }
+                Expect.isTrue(refused, "an 8 MB record is refused with a 1 MB limit");
+            } finally { ProjectStore.unpackLimit = was; }
+        });
+
+        Harness.test("a scope pattern that would run for ever gives up and counts as not matching", () -> {
+            Scope sc = new Scope();
+            sc.include().add(new Scope.Rule("", "", "", "(.*a){20}b"));
+            long t0 = System.nanoTime();
+            boolean in = sc.isInScope(new HttpService("x.test", 80, false), "/" + "a".repeat(40));
+            long ms = (System.nanoTime() - t0) / 1_000_000;
+            Expect.isFalse(in, "the address is not in scope");
+            Expect.isTrue(ms < 3000, "and the check ended quickly (" + ms + " ms)");
+            Scope plain = new Scope();
+            plain.include().add(new Scope.Rule("", "", "", "^/aa+b$"));
+            Expect.isTrue(plain.isInScope(new HttpService("x.test", 80, false), "/aab"), "an ordinary pattern still matches");
+        });
+
+        Harness.test("one site cannot set cookies for another, or for every site", () -> {
+            opensuite.session.CookieJar jar = new opensuite.session.CookieJar();
+            jar.updateFrom(new HttpService("attacker.test", 80, false), new HttpMessage((
+                    "HTTP/1.1 200 OK\r\nSet-Cookie: sid=PLANTED; Domain=victim.test; Path=/\r\n"
+                  + "Set-Cookie: all=EVERYWHERE; Domain=; Path=/\r\n"
+                  + "Set-Cookie: tld=X; Domain=test\r\nContent-Length: 0\r\n\r\n").getBytes(StandardCharsets.ISO_8859_1)));
+            HttpMessage req = request("victim.test", "");
+            Expect.isNull(jar.headerFor(new HttpService("victim.test", 80, false), req, null), "nothing is sent to victim.test");
+            Expect.equal(jar.headerFor(new HttpService("attacker.test", 80, false), request("attacker.test", ""), null),
+                    "all=EVERYWHERE", "the empty Domain cookie stays with the host that set it");
+            jar.updateFrom(new HttpService("www.example.test", 80, false), new HttpMessage((
+                    "HTTP/1.1 200 OK\r\nSet-Cookie: s=1; Domain=.example.test\r\nContent-Length: 0\r\n\r\n").getBytes(StandardCharsets.ISO_8859_1)));
+            Expect.equal(jar.headerFor(new HttpService("api.example.test", 80, false), request("api.example.test", ""), null),
+                    "s=1", "a parent domain of the host is still allowed");
+        });
     }
 }

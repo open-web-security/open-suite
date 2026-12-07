@@ -56,6 +56,10 @@ public class WebSocketTab extends JPanel {
 
     private static final String GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11";
     private static final int MAX_FRAMES = 5_000;
+    /** The most message bytes the history holds; past it the oldest rows go. */
+    private static final long MAX_HISTORY_BYTES = 64L << 20;
+    /** The largest message put together from fragments, the same as the largest single frame. */
+    private static final long MAX_MESSAGE = WebSocketFrame.MAX_PAYLOAD;
 
     /** Send history rows this tab cannot inject, and why. */
     public static final String SEND_TO_SERVER = "Send to server";
@@ -681,6 +685,12 @@ public class WebSocketTab extends JPanel {
                 switch (f.opcode) {
                     case 0x0 -> {
                         if (partialOpcode >= 0) {
+                            if ((long) partial.size() + f.payload.length > MAX_MESSAGE) {
+                                // A message whose fragments add up past the limit is not held: close as RFC 6455 says (1009, too big).
+                                try { writeFrame(0x8, new byte[]{0x03, (byte) 0xF1}); } catch (IOException ignored) { }
+                                onEdt(() -> ended("Closed (1009 message too big)"));
+                                return;
+                            }
                             partial.writeBytes(f.payload);
                             if (f.fin) {
                                 emit(partialOpcode, partial.toByteArray(), false);
@@ -734,7 +744,12 @@ public class WebSocketTab extends JPanel {
         WebSocketConnection relay = attached;
         f.connectionId = relay != null ? relay.id : ownId;
         model.frames.add(f);
-        while (model.frames.size() > MAX_FRAMES) model.frames.remove(0);
+        long held = 0;
+        for (FrameState k : model.frames) held += k.payload == null ? 0 : k.payload.length;
+        while (model.frames.size() > 1 && (model.frames.size() > MAX_FRAMES || held > MAX_HISTORY_BYTES)) {
+            FrameState gone = model.frames.remove(0);
+            held -= gone.payload == null ? 0 : gone.payload.length;
+        }
         model.fireTableDataChanged();
         int row = model.frames.size() - 1;
         int view = row < 0 ? -1 : table.convertRowIndexToView(row);
