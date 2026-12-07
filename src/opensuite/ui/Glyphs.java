@@ -156,6 +156,55 @@ public final class Glyphs {
         });
     }
 
+    /**
+     * The pencil of a tab's header line (Select WebSocket, target details): a
+     * thin outline with a pointed tip at the bottom left, a band below a
+     * rounded end at the top right, drawn 21px square.
+     */
+    public static Icon headerPencil(Color c) {
+        int size = 21;
+        BufferedImage img = new BufferedImage(size, size, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D g = img.createGraphics();
+        g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+        g.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_PURE);
+        g.setColor(c);
+        g.setStroke(new BasicStroke(1.6f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+        double r2 = Math.sqrt(0.5), ux = r2, uy = -r2, nx = r2, ny = r2, w = 3.1;
+        double tx = 1.3, ty = 19.7;
+        double[] shoulder = { tx + 5.5 * ux, ty + 5.5 * uy }, band = { tx + 17.5 * ux, ty + 17.5 * uy },
+                 end = { tx + 21.5 * ux, ty + 21.5 * uy }, tip = { tx + 24.2 * ux, ty + 24.2 * uy };
+        Path2D p = new Path2D.Double();
+        p.moveTo(tx, ty);
+        p.lineTo(shoulder[0] + w * nx, shoulder[1] + w * ny);
+        p.lineTo(end[0] + w * nx, end[1] + w * ny);
+        p.curveTo(tip[0] + w * nx, tip[1] + w * ny, tip[0] - w * nx, tip[1] - w * ny, end[0] - w * nx, end[1] - w * ny);
+        p.lineTo(shoulder[0] - w * nx, shoulder[1] - w * ny);
+        p.closePath();
+        g.draw(p);
+        g.draw(new Line2D.Double(band[0] + w * nx, band[1] + w * ny, band[0] - w * nx, band[1] - w * ny));
+        g.dispose();
+        return new ImageIcon(img);
+    }
+
+    /** The help ring of a tab's header line: 22px across with a thin ring. */
+    public static Icon headerHelp(Color c) {
+        int size = 22;
+        BufferedImage img = new BufferedImage(size, size, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D g = img.createGraphics();
+        g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+        g.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_PURE);
+        g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+        g.setColor(c);
+        g.setStroke(new BasicStroke(1.6f));
+        g.draw(new Ellipse2D.Double(0.9, 0.9, size - 1.8, size - 1.8));
+        g.setFont(new Font("Dialog", Font.BOLD, 14));
+        FontMetrics fm = g.getFontMetrics();
+        g.drawString("?", (float) (size / 2.0 - fm.stringWidth("?") / 2.0),
+                (float) (size / 2.0 + (fm.getAscent() - fm.getDescent()) / 2.0));
+        g.dispose();
+        return new ImageIcon(img);
+    }
+
     /** Two overlapping squares: duplicate / copy. */
     public static Icon copy() { return copy(SIZE, null); }
     public static Icon copy(int size, Color c) {

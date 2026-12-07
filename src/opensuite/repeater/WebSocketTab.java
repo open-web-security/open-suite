@@ -100,7 +100,7 @@ public class WebSocketTab extends JPanel {
     private final JComboBox<String> direction = Ui.combo(new String[0]);
     private final JCheckBox nextReceived = Ui.check(NEXT_RECEIVED, true);   // ticked from the start
     /** On while the connection is open; turning it off closes it, on again reconnects. */
-    private final opensuite.ui.SmallSwitch toggle = new opensuite.ui.SmallSwitch(false);
+    private final opensuite.ui.SmallSwitch toggle = opensuite.ui.SmallSwitch.large(false);   // 42 by 24
     private final JLabel idLabel = Ui.label("WebSocket ID:");
     /** The ID this tab's own connection was given, numbered with the proxy's connections; 0 before one. */
     private volatile int ownId;
@@ -206,9 +206,9 @@ public class WebSocketTab extends JPanel {
 
     /** The left half: the connection line, "Send WebSocket message" and the editor. */
     private JComponent sendSide() {
-        JButton pencil = Glyphs.button(Glyphs.trimmed(Glyphs.pencil(25, Theme.TEXT)), "Select WebSocket", this::selectWebSocket);
+        JButton pencil = Glyphs.button(Glyphs.headerPencil(Theme.TEXT), "Select WebSocket", this::selectWebSocket);
         pencil.setBorder(null);
-        JButton help = Glyphs.button(Glyphs.help(21 + Ui.fontGrowth() / 2, Theme.TEXT), "About WebSocket tabs", () ->
+        JButton help = Glyphs.button(Glyphs.headerHelp(Theme.TEXT), "About WebSocket tabs", () ->
                 JOptionPane.showMessageDialog(this, "Edit a message in the left pane and click Send to send it on the connection.\n"
                         + "The history on the right lists every message on the connection. Use the pencil to choose the connection.",
                         "Repeater", JOptionPane.INFORMATION_MESSAGE));
@@ -216,9 +216,10 @@ public class WebSocketTab extends JPanel {
         JPanel marks = new JPanel(new FlowLayout(FlowLayout.RIGHT, 0, 0));
         marks.setOpaque(false);
         marks.add(toggle);
-        marks.add(Box.createHorizontalStrut(10));
+        // 6px from the switch to the pencil, 8px from the pencil to the help ring.
+        marks.add(Box.createHorizontalStrut(6));
         marks.add(pencil);
-        marks.add(Box.createHorizontalStrut(10));
+        marks.add(Box.createHorizontalStrut(8));
         marks.add(help);
         marks.add(Box.createRigidArea(new Dimension(0, Ui.tall(23))));
         JPanel head = new JPanel(new BorderLayout());
