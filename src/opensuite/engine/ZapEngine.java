@@ -36,16 +36,18 @@ public final class ZapEngine {
 
     /**
      * The lifeline watchdog. Run as {@code /bin/sh -c WATCHDOG name <zap cmd...>}
-     * with its stdin wired to a pipe held by Open Suite. It starts ZAP in its own
+     * with its stdin wired to a pipe held by Open Suite. The first line on that
+     * pipe is the engine's API key, so the key is never on any command line,
+     * where every account on the machine could read it. It starts ZAP in its own
      * session, then blocks reading stdin; when Open Suite dies (for any reason) the
      * pipe closes, the read returns EOF, and it kills ZAP and all its descendants
      * (the headless browsers) plus ZAP's process group as a backstop.
      */
-    private static final String WATCHDOG = """
+    static final String WATCHDOG = """
             port=; key=; prev=
+            IFS= read -r key
             for a in "$@"; do
               [ "$prev" = "-port" ] && port=$a
-              case $a in api.key=*) key=${a#api.key=};; esac
               prev=$a
             done
             # macOS has no setsid; job control gives the engine its own process group just the same.
@@ -57,8 +59,9 @@ public final class ZapEngine {
             # Selenium-driven browsers properly. (SIGTERM alone does not: ZAP exits
             # and its browsers orphan to init, out of reach of a process-tree walk.)
             if [ -n "$port" ] && command -v curl >/dev/null 2>&1; then
-              curl -gs "http://127.0.0.1:$port/JSON/ajaxSpider/action/stop/?apikey=$key" >/dev/null 2>&1
-              curl -gs "http://127.0.0.1:$port/JSON/core/action/shutdown/?apikey=$key" >/dev/null 2>&1
+              # The addresses go to curl on its input, not its command line, because they carry the key.
+              printf 'silent\ngloboff\nurl = "http://127.0.0.1:%s/JSON/ajaxSpider/action/stop/?apikey=%s"\n' "$port" "$key" | curl -K - >/dev/null 2>&1
+              printf 'silent\ngloboff\nurl = "http://127.0.0.1:%s/JSON/core/action/shutdown/?apikey=%s"\n' "$port" "$key" | curl -K - >/dev/null 2>&1
             fi
             # Backstop: record ZAP's descendant browsers by PID while it is still
             # alive, then hard-kill any that survive, plus ZAP's process group.
@@ -412,8 +415,10 @@ public final class ZapEngine {
 
         int port = freePort();
         imported.set(0);   // a fresh engine process starts with an empty history
-        apiKey = Long.toHexString(new java.security.SecureRandom().nextLong());
+        apiKey = newApiKey();
         Path home = this.home = workFolder();
+        // The key reaches the engine in a file only this user can read, never on its command line.
+        Path keyFile = writeKeyFile(home, apiKey);
         // The add-ons the user installed. Without one that cannot be copied the engine still starts.
         try {
             Path plugins = Files.createDirectories(home.resolve("plugin"));
@@ -424,7 +429,7 @@ public final class ZapEngine {
         cmd.addAll(javaOptions());
         cmd.addAll(List.of("-jar", jar, "-daemon",
                 "-host", "127.0.0.1", "-port", String.valueOf(port),
-                "-config", "api.key=" + apiKey,
+                "-configfile", keyFile.toString(),
                 "-config", "api.addrs.addr.name=127.0.0.1",
                 "-config", "api.addrs.addr.regex=false",
                 "-silent",
@@ -477,6 +482,9 @@ public final class ZapEngine {
         // Hold the write end open for the engine's lifetime; never write to it.
         // When this JVM ends, the OS closes it and the watchdog fires.
         lifeline = proc.getOutputStream();
+        // The watchdog's first line: the key it needs to shut the engine down cleanly.
+        lifeline.write((apiKey + "\n").getBytes(java.nio.charset.StandardCharsets.US_ASCII));
+        lifeline.flush();
         base = "http://127.0.0.1:" + port;
         api = new ZapApi(base, apiKey);
 
@@ -489,6 +497,8 @@ public final class ZapEngine {
         while (System.currentTimeMillis() < deadline) {
             if (!proc.isAlive()) throw new IOException("Scan engine exited during start-up");
             if (responds()) {
+                // The engine has read its key; the file is not needed any longer.
+                try { Files.deleteIfExists(keyFile); } catch (IOException ignore) { }
                 if (installer) return;
                 // The login add-on's notes on how a login works are not findings about the target.
                 try { api.disablePassiveChecks(EngineLogin.OWN_CHECKS); } catch (Exception ignore) { }
@@ -647,6 +657,40 @@ public final class ZapEngine {
      * otherwise eat RAM. A temporary files location chosen in Settings is
      * honoured, and it is the fallback if the user's folder cannot be written.
      */
+    /** A 128-bit key for the engine's API. */
+    static String newApiKey() {
+        byte[] b = new byte[16];
+        new java.security.SecureRandom().nextBytes(b);
+        return java.util.HexFormat.of().formatHex(b);
+    }
+
+    /**
+     * Writes the engine's key to a settings file the engine reads at start, made
+     * readable by this user only before anything is written to it.
+     */
+    static Path writeKeyFile(Path home, String key) throws IOException {
+        Path f = home.resolve("api-key.conf");
+        Files.deleteIfExists(f);
+        if (f.getFileSystem().supportedFileAttributeViews().contains("posix")) {
+            Files.createFile(f, java.nio.file.attribute.PosixFilePermissions.asFileAttribute(
+                    java.nio.file.attribute.PosixFilePermissions.fromString("rw-------")));
+        } else {
+            Files.createFile(f);
+            // Windows: the file sits in the user's own profile; also take away everyone else's reading.
+            try {
+                java.nio.file.attribute.AclFileAttributeView acl = Files.getFileAttributeView(f, java.nio.file.attribute.AclFileAttributeView.class);
+                if (acl != null) {
+                    java.nio.file.attribute.UserPrincipal me = Files.getOwner(f);
+                    acl.setAcl(java.util.List.of(java.nio.file.attribute.AclEntry.newBuilder()
+                            .setType(java.nio.file.attribute.AclEntryType.ALLOW).setPrincipal(me)
+                            .setPermissions(java.util.EnumSet.allOf(java.nio.file.attribute.AclEntryPermission.class)).build()));
+                }
+            } catch (IOException | RuntimeException e) { Debug.log("engine key file: could not narrow its access list: " + e); }
+        }
+        Files.writeString(f, "api.key=" + key + "\n", java.nio.charset.StandardCharsets.US_ASCII);
+        return f;
+    }
+
     static Path workFolder() throws IOException {
         if (!"custom".equals(System.getProperty("opensuite.tempMode", ""))) {
             try {

@@ -21,10 +21,11 @@ public final class EngineGuardian {
 
     public static void main(String[] args) throws Exception {
         if (args.length == 0) { System.exit(2); return; }
-        String port = null, key = "", prev = "";
+        // The first line on the input is the engine's API key: it is never on a command line.
+        String key = firstLine(System.in);
+        String port = null, prev = "";
         for (String a : args) {
             if ("-port".equals(prev)) port = a;
-            if (a.startsWith("api.key=")) key = a.substring("api.key=".length());
             prev = a;
         }
         Process engine = new ProcessBuilder(args)
@@ -57,6 +58,14 @@ public final class EngineGuardian {
     }
 
     private static volatile boolean ending;
+
+    /** Reads up to the first line feed, one byte at a time so nothing after it is taken. */
+    static String firstLine(java.io.InputStream in) throws java.io.IOException {
+        StringBuilder sb = new StringBuilder();
+        int c;
+        while ((c = in.read()) >= 0 && c != '\n') if (c != '\r') sb.append((char) c);
+        return sb.toString();
+    }
 
     private static void collect(Process engine, Set<ProcessHandle> into) {
         try { engine.toHandle().descendants().forEach(into::add); } catch (RuntimeException ignore) { }
