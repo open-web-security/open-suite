@@ -338,6 +338,56 @@ public class ProxyTool implements ToolModule {
         private final CardLayout cards = new CardLayout();
         private final JPanel body = new JPanel(cards);
         private InterceptQueue.Pending current;
+        /** Every message held, oldest first, as the queue table lists them. */
+        private final java.util.List<InterceptQueue.Pending> rows = new java.util.ArrayList<>();
+        /** Edits made to a held message that is not the one on show, kept until it is forwarded or dropped. */
+        private final java.util.Map<InterceptQueue.Pending, byte[]> drafts = new java.util.IdentityHashMap<>();
+        private final QueueModel queueModel = new QueueModel();
+        private final JTable queue = new JTable(queueModel);
+        private final CardLayout editorCards = new CardLayout();
+        private final JPanel editors = new JPanel(editorCards);
+        private boolean refilling;
+
+        /** The queue of held messages: Time, Type, Direction, Method, URL, Status code, Length. */
+        private final class QueueModel extends javax.swing.table.AbstractTableModel {
+            private final String[] cols = {"Time", "Type", "Direction", "Method", "URL", "Status code", "Length"};
+            private final java.text.SimpleDateFormat time = new java.text.SimpleDateFormat("HH:mm:ss d MMM yyyy");
+            @Override public int getRowCount() { return rows.size(); }
+            @Override public int getColumnCount() { return cols.length; }
+            @Override public String getColumnName(int c) { return cols[c]; }
+            @Override public Object getValueAt(int r, int c) {
+                InterceptQueue.Pending p = rows.get(r);
+                boolean ws = p.frame != null;
+                return switch (c) {
+                    case 0 -> time.format(new java.util.Date(p.heldAt));
+                    case 1 -> ws ? "WS" : "HTTP";
+                    case 2 -> ws ? (p.isRequest ? "To server" : "To client") : (p.isRequest ? "Request" : "Response");
+                    case 3 -> ws ? "" : p.isRequest ? p.message.method() : p.relatedRequest == null ? "" : p.relatedRequest.method();
+                    case 4 -> ws ? (p.webSocketUrl == null ? "" : p.webSocketUrl) : url(p);
+                    case 5 -> ws || p.isRequest ? "" : String.valueOf(p.message.statusCode());
+                    default -> String.valueOf(drafts.containsKey(p) ? drafts.get(p).length : p.message.raw().length);
+                };
+            }
+            private String url(InterceptQueue.Pending p) {
+                if (p.service == null) return "";
+                HttpMessage req = p.isRequest ? p.message : p.relatedRequest;
+                String path = req == null ? "" : req.path() + (req.query().isEmpty() ? "" : "?" + req.query());
+                String base = p.service.url();
+                if (base.endsWith("/")) base = base.substring(0, base.length() - 1);
+                return base + (path.startsWith("/") ? path : "/" + path);
+            }
+        }
+
+        /** The Direction column: an arrow toward the server or the client, then the words. */
+        private static final class DirectionCell extends javax.swing.table.DefaultTableCellRenderer {
+            private final Icon out = opensuite.ui.Glyphs.arrow(13, Theme.TEXT, 0), in = opensuite.ui.Glyphs.arrow(13, Theme.TEXT, 3);
+            @Override public Component getTableCellRendererComponent(JTable t, Object v, boolean sel, boolean focus, int row, int col) {
+                super.getTableCellRendererComponent(t, v, sel, focus, row, col);
+                setIcon("To server".equals(v) || "Request".equals(v) ? out : in);
+                setIconTextGap(6);
+                return this;
+            }
+        }
 
         InterceptPanel(SuiteContext ctx, ProxyServer server) {
             super(new BorderLayout());
@@ -391,7 +441,7 @@ public class ProxyTool implements ToolModule {
                 JPopupMenu m = new JPopupMenu();
                 JMenuItem all = new JMenuItem("Drop all");
                 all.setFont(Ui.PLAIN);
-                all.addActionListener(x -> { if (current != null) resolve(InterceptQueue.Action.DROP); });
+                all.addActionListener(x -> server.interceptQueue().resolveAll(InterceptQueue.Action.DROP));
                 m.add(all);
                 m.show(dropMenu, 0, dropMenu.getHeight());
             });
@@ -456,8 +506,27 @@ public class ProxyTool implements ToolModule {
             }
 
             body.setOpaque(false);
-            body.add(editor, "message");
-            body.add(wsEditor, "webSocketMessage");
+            editors.setOpaque(false);
+            editors.add(editor, "message");
+            editors.add(wsEditor, "webSocketMessage");
+            Ui.styleTable(queue);
+            queue.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
+            queue.getColumnModel().getColumn(2).setCellRenderer(new DirectionCell());
+            // Proportions across the window; the columns fill the width.
+            queue.setAutoResizeMode(JTable.AUTO_RESIZE_ALL_COLUMNS);
+            int[] widths = {158, 89, 214, 144, 1610, 215, 146};
+            for (int i = 0; i < widths.length; i++) queue.getColumnModel().getColumn(i).setPreferredWidth(widths[i]);
+            queue.getSelectionModel().addListSelectionListener(e -> {
+                if (e.getValueIsAdjusting() || refilling) return;
+                int r = queue.getSelectedRow();
+                if (r >= 0 && r < rows.size()) show(rows.get(r));
+            });
+            JScrollPane queueScroll = Ui.scrollPlain(queue);
+            queueScroll.setBorder(BorderFactory.createMatteBorder(1, 0, 0, 0, Theme.BORDER));
+            JSplitPane held = new JSplitPane(JSplitPane.VERTICAL_SPLIT, queueScroll, editors);
+            held.setDividerSize(1);
+            Ui.balance(held, 0.5);
+            body.add(held, "held");
 
             add(Ui.vbox(new NoListenersBanner(ctx, server), new OutOfScopeBanner(ctx), bar), BorderLayout.NORTH);
             add(body, BorderLayout.CENTER);
@@ -522,7 +591,9 @@ public class ProxyTool implements ToolModule {
 
         private void showIdle() {
             SwingUtilities.invokeLater(() -> {
+                if (!rows.isEmpty()) return;   // messages are still held: the queue stays on show
                 current = null;
+                cardsShowHeld = false;
                 boolean on = toggle.isSelected();
                 status.setText(" ");
                 editor.setMessage(null, new HttpMessage(new byte[0]));
@@ -531,26 +602,59 @@ public class ProxyTool implements ToolModule {
             });
         }
 
-        @Override public void present(InterceptQueue.Pending p) {
+        /** Called on any thread with the messages now held: refill the queue and keep the chosen one on show. */
+        @Override public void heldChanged(java.util.List<InterceptQueue.Pending> held) {
             SwingUtilities.invokeLater(() -> {
-                current = p;
-                if (p.frame != null) {
-                    status.setText("WebSockets message " + (p.isRequest ? "to " : "from ") + shortUrl(p.webSocketUrl));
-                    wsEditor.setMessage(p.service, p.message);
-                    forward.setEnabled(true); drop.setEnabled(true); action.setEnabled(true);
-                    cards.show(body, "webSocketMessage");
-                    return;
-                }
-                status.setText((p.isRequest ? "Request to " : "Response from ") + p.service.url());
-                editor.setMessage(p.service, p.message, p.relatedRequest);
-                forward.setEnabled(true); drop.setEnabled(true); action.setEnabled(true);
-                cards.show(body, "message");
+                stash();
+                InterceptQueue.Pending keep = current;
+                refilling = true;
+                rows.clear();
+                rows.addAll(held);
+                java.util.Set<InterceptQueue.Pending> still = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
+                still.addAll(held);
+                drafts.keySet().retainAll(still);
+                queueModel.fireTableDataChanged();
+                if (rows.isEmpty()) { refilling = false; showIdle(); return; }
+                int i = keep == null ? -1 : indexOf(keep);
+                if (i < 0) { i = 0; current = null; }
+                queue.setRowSelectionInterval(i, i);
+                refilling = false;
+                show(rows.get(i));
             });
         }
 
-        @Override public void cleared(InterceptQueue.Pending p) {
-            showIdle();
+        private int indexOf(InterceptQueue.Pending p) {
+            for (int i = 0; i < rows.size(); i++) if (rows.get(i) == p) return i;
+            return -1;
         }
+
+        /** Keep the edits made to the message on show, so choosing another row does not lose them. */
+        private void stash() {
+            if (current != null) drafts.put(current, (current.frame != null ? wsEditor : editor).bytes());
+        }
+
+        /** Put a held message in the editor, with any edits already made to it. */
+        private void show(InterceptQueue.Pending p) {
+            if (p == current && cardsShowHeld) return;
+            stash();
+            current = p;
+            cardsShowHeld = true;
+            byte[] draft = drafts.get(p);
+            HttpMessage m = draft == null ? p.message : new HttpMessage(draft);
+            if (p.frame != null) {
+                status.setText("WebSockets message " + (p.isRequest ? "to " : "from ") + shortUrl(p.webSocketUrl));
+                wsEditor.setMessage(p.service, m);
+                editorCards.show(editors, "webSocketMessage");
+            } else {
+                status.setText((p.isRequest ? "Request to " : "Response from ") + p.service.url());
+                editor.setMessage(p.service, m, p.relatedRequest);
+                editorCards.show(editors, "message");
+            }
+            forward.setEnabled(true); drop.setEnabled(true); action.setEnabled(true);
+            cards.show(body, "held");
+        }
+
+        private boolean cardsShowHeld;
 
         /** The address without its query, as the status line shows it. */
         private static String shortUrl(String url) {
@@ -576,9 +680,10 @@ public class ProxyTool implements ToolModule {
             InterceptQueue.Pending p = current;
             if (p == null) return;
             byte[] edited = a == InterceptQueue.Action.FORWARD ? (p.frame != null ? wsEditor.bytes() : editor.bytes()) : null;
-            // Release this message. completed() pumps the next queued item (if any)
-            // and drives the button state via cleared()/present(); do not force idle
-            // here or it would wipe the next request that was just presented.
+            // Release this message; completed() refills the queue, which shows the next one or the idle card.
+            drafts.remove(p);
+            current = null;
+            cardsShowHeld = false;
             p.resolve(a, edited);
             server.interceptQueue().completed(p);
         }

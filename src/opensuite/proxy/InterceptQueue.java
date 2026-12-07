@@ -3,13 +3,15 @@ package opensuite.proxy;
 import opensuite.core.HttpMessage;
 import opensuite.core.HttpService;
 
-import java.util.concurrent.LinkedBlockingQueue;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.concurrent.TimeUnit;
 
 /**
- * Hands a message to the UI and blocks the connection thread until the user
- * forwards or drops it. One item is presented at a time, which is what makes
- * the intercept tab comprehensible.
+ * Holds messages for the user and blocks each connection thread until its
+ * message is forwarded or dropped. Every held message,
+ * HTTP and WebSocket alike, is listed at once, and the user may act on any of
+ * them in any order.
  */
 public class InterceptQueue {
 
@@ -24,6 +26,8 @@ public class InterceptQueue {
         public final opensuite.core.WebSocketMessage frame;
         /** The address of the WebSocket the message travels on, with its query. */
         public final String webSocketUrl;
+        /** When the message was held, for the queue's Time column. */
+        public final long heldAt = System.currentTimeMillis();
         private final java.util.concurrent.CountDownLatch latch = new java.util.concurrent.CountDownLatch(1);
         private volatile Action action = Action.FORWARD;
         private volatile byte[] edited;
@@ -34,7 +38,7 @@ public class InterceptQueue {
             this.frame = null; this.webSocketUrl = null;
         }
 
-        /** A WebSocket message, held in the same queue as HTTP so one item is shown at a time. */
+        /** A WebSocket message, held in the same queue as HTTP. */
         public Pending(HttpService service, opensuite.core.WebSocketMessage frame, String webSocketUrl) {
             this.service = service;
             this.message = new HttpMessage(frame.payload());
@@ -59,63 +63,59 @@ public class InterceptQueue {
         public boolean wasEdited()  { return edited != null && !java.util.Arrays.equals(edited, message.raw()); }
     }
 
-    public interface Presenter { void present(Pending p); void cleared(Pending p); }
+    /** Told, on any thread, of the messages now held, oldest first. */
+    public interface Presenter { void heldChanged(List<Pending> held); }
 
-    private final LinkedBlockingQueue<Pending> queue = new LinkedBlockingQueue<>();
+    private final List<Pending> held = new ArrayList<>();
     private volatile Presenter presenter;
-    private volatile Pending current;
 
     public void setPresenter(Presenter p) { this.presenter = p; }
 
     /** Called on a connection thread. Blocks until the user decides. */
     public Action submit(Pending p) {
-        try {
-            queue.put(p);
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-            return Action.FORWARD;
-        }
-        pump();
+        Presenter pr = presenter;
+        if (pr == null) return Action.FORWARD;
+        synchronized (this) { held.add(p); }
+        tell();
         return p.await();
     }
 
-    private synchronized void pump() {
-        if (current != null) return;
-        Pending next = queue.poll();
-        if (next == null) return;
-        current = next;
+    private void tell() {
         Presenter pr = presenter;
-        if (pr != null) pr.present(next);
-        else next.resolve(Action.FORWARD, null);
+        if (pr != null) pr.heldChanged(held());
     }
 
-    /** Called by the UI once the user has acted on the current item. */
-    public synchronized void completed(Pending p) {
-        if (current == p) {
-            current = null;
-            Presenter pr = presenter;
-            if (pr != null) pr.cleared(p);
-            pump();
-        }
+    /** Called by the UI once the user has acted on {@code p}. */
+    public void completed(Pending p) {
+        boolean removed;
+        synchronized (this) { removed = held.remove(p); }
+        if (removed) tell();
     }
 
-    public Pending current() { return current; }
+    /** The messages held now, oldest first. */
+    public synchronized List<Pending> held() { return List.copyOf(held); }
 
-    public int pendingCount() { return queue.size(); }
+    /** The oldest message held, or null. */
+    public synchronized Pending current() { return held.isEmpty() ? null : held.get(0); }
 
-    /** Release everything, used when interception is switched off. */
-    public synchronized void releaseAll() {
-        Pending c = current;
-        if (c != null) c.resolve(Action.FORWARD, null);
-        current = null;
-        Pending p;
-        while ((p = queue.poll()) != null) p.resolve(Action.FORWARD, null);
+    /** How many are held behind the oldest. */
+    public synchronized int pendingCount() { return Math.max(0, held.size() - 1); }
+
+    /** Forward everything, used when interception is switched off and by "Forward all". */
+    public void releaseAll() { resolveAll(Action.FORWARD); }
+
+    /** Forward or drop every message held. */
+    public void resolveAll(Action a) {
+        List<Pending> all;
+        synchronized (this) { all = List.copyOf(held); held.clear(); }
+        for (Pending p : all) p.resolve(a, null);
+        if (!all.isEmpty()) tell();
     }
 
     public boolean awaitIdle(long millis) {
         long end = System.currentTimeMillis() + millis;
         while (System.currentTimeMillis() < end) {
-            if (current == null && queue.isEmpty()) return true;
+            synchronized (this) { if (held.isEmpty()) return true; }
             try { TimeUnit.MILLISECONDS.sleep(20); }
             catch (InterruptedException e) { Thread.currentThread().interrupt(); return false; }
         }
