@@ -40,4 +40,17 @@ public final class Samples {
                 + "utilities.log(\"signed at \" + ts);\n");
         CUSTOM_ACTIONS = Collections.unmodifiableMap(m);
     }
+
+    private static final String CHECK_SIGNATURE = "// List<Issue> check(HttpRequestResponse base, Utilities utilities)\n";
+
+    /** The sample scan checks, by name. */
+    public static final Map<String, String> SCAN_CHECKS = Map.of("Leaked AWS access key", CHECK_SIGNATURE
+            + "// Reports a response that holds what looks like an AWS access key id.\n"
+            + "if (!base.hasResponse()) return List.of();\n"
+            + "String key = utilities.find(\"AKIA[0-9A-Z]{16}\", base.response().bodyText());\n"
+            + "if (key == null) return List.of();\n"
+            + "return List.of(Issue.of(\"AWS access key in a response\", Issue.Severity.HIGH)\n"
+            + "        .detail(\"The response holds what looks like an AWS access key id.\")\n"
+            + "        .remediation(\"Remove the key from the response, and rotate it.\")\n"
+            + "        .evidence(key));\n");
 }

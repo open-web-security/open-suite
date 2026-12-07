@@ -30,6 +30,23 @@ public final class ScriptRunnerTest {
         return e.runCustomAction(source, SVC, new HttpMessage(Bytes.bytes(RAW)), null, s -> { }, stop);
     }
 
+    /** Ignore interrupts for this long, like a script that does not look for them. */
+    private static void deafFor(long millis) {
+        long end = System.nanoTime() + millis * 1_000_000;
+        while (System.nanoTime() < end) {
+            try { Thread.sleep(10); } catch (InterruptedException ignored) { }
+        }
+    }
+
+    private static boolean waitFor(java.util.function.BooleanSupplier condition, long millis) {
+        long end = System.nanoTime() + millis * 1_000_000;
+        while (System.nanoTime() < end) {
+            if (condition.getAsBoolean()) return true;
+            try { Thread.sleep(10); } catch (InterruptedException e) { Thread.currentThread().interrupt(); return false; }
+        }
+        return condition.getAsBoolean();
+    }
+
     public void run() {
         Harness.suite("script runner");
 
@@ -166,6 +183,55 @@ public final class ScriptRunnerTest {
         Harness.test("no compiler is reported", () -> {
             RunResult r = run(new ScriptEngine(null, 1000), "int a;");
             Expect.equal(r.status(), RunResult.Status.FAILED, "status");
+        });
+
+        Harness.test("a script that ignores interrupts is no longer counted once it ends", () -> {
+            ScriptRunner r = new ScriptRunner(100, 100);
+            ScriptRunner.Outcome o = r.run(() -> deafFor(400), () -> false);
+            Expect.equal(o, ScriptRunner.Outcome.TIMEOUT, "outcome");
+            Expect.equal(r.abandoned(), 1, "counted while it runs");
+            Expect.isTrue(waitFor(() -> r.abandoned() == 0, 3000), "no longer counted after it ends: " + r.abandoned());
+        });
+
+        Harness.test("overlapping abandoned scripts keep the count right", () -> {
+            ScriptRunner r = new ScriptRunner(50, 50);
+            r.run(() -> deafFor(500), () -> false);
+            r.run(() -> deafFor(300), () -> false);
+            Expect.equal(r.abandoned(), 2, "both counted");
+            boolean[] negative = {false};
+            Expect.isTrue(waitFor(() -> { if (r.abandoned() < 0) negative[0] = true; return r.abandoned() == 0; }, 3000), "both ended");
+            Expect.isFalse(negative[0], "never below zero");
+        });
+
+        Harness.test("a script that ends within the grace is not counted", () -> {
+            ScriptRunner r = new ScriptRunner(100, 500);
+            ScriptRunner.Outcome o = r.run(() -> deafFor(250), () -> false);
+            Expect.equal(o, ScriptRunner.Outcome.TIMEOUT, "outcome");
+            Expect.equal(r.abandoned(), 0, "ended in time");
+        });
+
+        Harness.test("call gives what the body returned or threw, and says whether it left a thread behind", () -> {
+            ScriptRunner r = new ScriptRunner(100, 100);
+            ScriptRunner.Result<String> ok = r.call(() -> "value", () -> false);
+            Expect.equal(ok.outcome(), ScriptRunner.Outcome.DONE, "outcome");
+            Expect.equal(ok.value(), "value", "value");
+            Expect.isNull(ok.thrown(), "nothing thrown");
+            Expect.isFalse(ok.abandoned(), "nothing left behind");
+            ScriptRunner.Result<String> bad = r.call(() -> { throw new IllegalStateException("boom"); }, () -> false);
+            Expect.equal(bad.outcome(), ScriptRunner.Outcome.DONE, "a throw is still a finished run");
+            Expect.isTrue(bad.thrown() instanceof IllegalStateException, "thrown: " + bad.thrown());
+            ScriptRunner.Result<String> deaf = r.call(() -> { deafFor(400); return "late"; }, () -> false);
+            Expect.equal(deaf.outcome(), ScriptRunner.Outcome.TIMEOUT, "timed out");
+            Expect.isTrue(deaf.abandoned(), "this run left a thread behind");
+            ScriptRunner.Result<String> slow = r.call(() -> { try { Thread.sleep(5000); } catch (InterruptedException e) { return "stopped"; } return "no"; }, () -> false);
+            Expect.equal(slow.outcome(), ScriptRunner.Outcome.TIMEOUT, "an interruptible script times out");
+            Expect.isFalse(slow.abandoned(), "and ends within the grace, so nothing is left behind");
+        });
+
+        Harness.test("the time limit is told in whole seconds, at least one", () -> {
+            Expect.equal(new ScriptRunner(200).timeoutSeconds(), 1L, "under a second");
+            Expect.equal(new ScriptRunner(10_000).timeoutSeconds(), 10L, "ten seconds");
+            Expect.equal(new ScriptRunner(2_500).timeoutSeconds(), 3L, "rounded up");
         });
     }
 }

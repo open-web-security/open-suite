@@ -92,6 +92,7 @@ public final class Export {
             b.append("<p><span class=\"sev ").append(i.severity().label()).append("\">")
                     .append(i.severity().label()).append("</span> &middot; confidence ")
                     .append(Advisory.esc(i.confidence().label())).append("</p>\n");
+            if (i.check() != null) b.append("<p class=\"meta\">Raised by: custom check ").append(Advisory.esc(i.check())).append("</p>\n");
             b.append("<p class=\"meta\">").append(Advisory.esc(i.host())).append(Advisory.esc(i.path()));
             if (i.param() != null && !i.param().isEmpty()) b.append(" &middot; parameter ").append(Advisory.esc(i.param()));
             b.append("</p>\n");
@@ -145,6 +146,7 @@ public final class Export {
             el(b, "host", i.host());
             el(b, "path", i.path());
             el(b, "parameter", i.param());
+            if (i.check() != null) el(b, "raisedBy", "custom check " + i.check());
             if (i.locationCount() > 1) {
                 b.append("    <locations>\n");
                 for (String loc : i.locations()) el(b, "location", loc);

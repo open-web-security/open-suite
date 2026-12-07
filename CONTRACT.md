@@ -206,6 +206,37 @@ Utilities            log(o) clipboard(s) bytes(s) concat(byte[]...) hex(b) base6
   own line numbers.
 - Scripts run with the user's own permissions. There is no sandbox: load only code you trust.
 
+### Scan checks
+
+A scan check is a script of the function below, kept under `~/.opensuite/scripts/scan-check/`.
+It looks at one request and its response and returns what it found. It never sends anything.
+
+```java
+List<Issue> check(HttpRequestResponse base, Utilities utilities)
+```
+
+```java
+Issue                Issue.of(title, severity)           // severity: HIGH MEDIUM LOW INFORMATION
+                     confidence(c) detail(s) remediation(s) evidence(s) param(s) dedupe(d)
+                                                     // each returns a new Issue; confidence: CERTAIN FIRM TENTATIVE (FIRM)
+                                                     // dedupe: SITE PATH PARAM (PATH), how widely a repeat is collapsed
+Utilities            find(regex, text)               // the first match or null; ends when the thread is interrupted
+```
+
+- A check runs on scans and live traffic only while it is switched on (Enabled in Extensions > Custom scan checks); **run on history** is the one way to run a check that is not. The choice
+  is kept for the user, not in a project file, and belongs to the text that was switched on: a script
+  that is imported, dropped into the folder or changed outside the editor is off until it is ticked again.
+- It runs on the crawl messages and the baseline request of a scan (not the engine's attack requests),
+  on in-scope proxy traffic while live audit is on, and on the history when "run on history" is used.
+  It sees the response as the server sent it, decoded (gzip, deflate, brotli), up to 2 MB.
+- Findings are added to the issue set with the check's name, so a check never merges with a built-in
+  alert or another check of the same title. At most 10 findings a message; title 200, detail and
+  remediation 4,096, evidence 2,048 characters.
+- Each message gives a check 2 seconds. A check that fails 5 messages in a row, or that cannot be
+  stopped when its time is up, is switched off, with a line in the event log. The others carry on.
+  Checks have a lane of their own: they never wait for, or hold up, a custom action.
+- Use `utilities.find` rather than `Pattern` for a pattern that may backtrack, so that it can be stopped.
+
 ## Rules
 - Package per tool: `opensuite.decoder`, `opensuite.comparer`, etc. One public class implementing `ToolModule`.
 - No `System.exit`, no static mutable singletons, no printing to stdout.

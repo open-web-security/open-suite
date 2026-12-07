@@ -30,6 +30,12 @@ public class ExtensionsTool implements ToolModule {
         SettingsDialog.register("Extensions", () -> new CoreExtensionSettingsPanel(ctx.settings()));
     }
 
+    /** What Check compiles a script as, for each kind that can be checked. */
+    private static java.util.function.BiFunction<opensuite.script.ScriptKind, String, java.util.List<String>> checker(SuiteContext ctx) {
+        if (ctx == null) return null;
+        return (kind, source) -> kind.runnable() ? ctx.scripts().compiler().compile(kind, source).errors() : null;
+    }
+
     @Override public Tab[] tabs() {
         JComponent settings = ctx == null ? new JPanel()
                 : SettingsDialog.launcher(ctx, "Extensions", "Extensions settings",
@@ -42,23 +48,29 @@ public class ExtensionsTool implements ToolModule {
                 "Customize Open Suite with Java-based scripts",
                 "To get started, create or import a new script. Looking for ideas? Use a built-in template to create "
                       + "your script or browse the project's GitHub repository for ready-to-use scripts.",
-                ctx == null ? null : source -> ctx.scripts().compiler().compileCustomAction(source).errors());
+                checker(ctx));
         // "edit script" in a custom actions panel opens the script here.
         if (ctx != null) ctx.scripts().setLibraryOpener(script -> {
             if (ctx.frame() instanceof SuiteFrame frame) frame.selectTool(name());
             library.reveal(script);
         });
+        ScriptLibraryPanel scanChecks = new ScriptLibraryPanel(
+                opensuite.script.ScriptKind.SCAN_CHECK,
+                "Custom scan checks",
+                "Extend the scanner with your own checks. A custom scan check is a script that inspects a request "
+              + "and its response and reports issues. Enabled checks read each response a scan crawls, and proxied responses while live audit is on, in scope. They never send requests.",
+                "Extend the scanner with custom scan checks",
+                "Write a check once and the scanner applies it to each response it sees. To get started, add the sample, create a new check or import one.",
+                checker(ctx), ctx == null ? null : new ScanCheckControls(ctx.scanChecks()));
+        if (ctx != null) ctx.scripts().setScanChecksOpener(() -> {
+            if (ctx.frame() instanceof SuiteFrame frame) frame.selectTool(name());
+            scanChecks.showTab();
+        });
         return new Tab[]{
                 new Tab("Installed", new InstalledPanel(extensions)),
                 new Tab("Store", new StorePanel()),
                 new Tab("APIs", new ApisPanel(ctx == null ? null : ctx.settings())),
-                new Tab("Custom scan checks", new ScriptLibraryPanel(
-                        ScriptLibraryPanel.Function.SCAN_CHECK,
-                        "Custom scan checks",
-                        "Extend the scanner with your own checks. A custom scan check is a script that inspects a request "
-                      + "and its response and reports issues; the scanner runs every enabled check against each audit item.",
-                        "Extend the scanner with custom scan checks",
-                        "Write a check once and the scanner applies it to every audit item. To get started, create a new check or import one.")),
+                new Tab("Custom scan checks", scanChecks),
                 new Tab("Script library", library),
                 new Tab("Extensions settings", settings),
         };

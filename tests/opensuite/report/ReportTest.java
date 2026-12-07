@@ -54,6 +54,17 @@ public final class ReportTest {
             Expect.isTrue(html.contains(">Response<") && !html.contains("x".repeat(200)), "the response is cut at the limit");
         });
 
+        Harness.test("a finding from a custom check says so, in the report and its XML", () -> {
+            Issue i = Issue.builder("Leaked key").severity(Issue.Severity.HIGH).certain().service(HttpService.parse("http://app.example/"))
+                    .path("/a").detail("d").check("Leaked AWS key").build();
+            Report.Options o = new Report.Options();
+            Expect.isTrue(Report.html(List.of(i), o).contains("Raised by"), "the report has the row");
+            Expect.isTrue(Report.html(List.of(i), o).contains("custom check Leaked AWS key"), "and the name");
+            Expect.isTrue(Report.xml(List.of(i), o).contains("<raisedBy>custom check Leaked AWS key</raisedBy>"), "the XML has it");
+            Issue plain = issue("SQL injection", Issue.Severity.HIGH, "/a", "x");
+            Expect.isFalse(Report.html(List.of(plain), o).contains("Raised by"), "none for a built-in finding");
+        });
+
         Harness.test("issue data as XML carries the messages, Base64-encoded when asked", () -> {
             Report.Options o = new Report.Options();
             String xml = Report.xml(List.of(issue("SQL injection", Issue.Severity.HIGH, "/a", "syntax error")), o);

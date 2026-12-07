@@ -72,6 +72,14 @@ public final class ExportTest {
             Expect.isTrue(xml.contains("<cwe>79</cwe>"), "cwe element");
         });
 
+        Harness.test("a finding from a custom check says so, in the HTML and the XML", () -> {
+            Issue i = Issue.builder("Reflected <XSS>").high().certain().service(new HttpService("app.example.com", 443, true))
+                    .path("/search").param("q").detail("d").check("Leaked AWS key").build();
+            Expect.isTrue(Export.issuesHtml(List.of(i)).contains("Raised by: custom check Leaked AWS key"), "html");
+            Expect.isTrue(Export.issuesXml(List.of(i)).contains("<raisedBy>custom check Leaked AWS key</raisedBy>"), "xml");
+            Expect.isFalse(Export.issuesHtml(List.of(sample())).contains("Raised by"), "none for a built-in finding");
+        });
+
         Harness.test("traffic CSV has a header and one row per entry", () -> {
             String csv = Export.trafficCsv(List.of(entry(), entry()));
             String[] lines = csv.split("\n");

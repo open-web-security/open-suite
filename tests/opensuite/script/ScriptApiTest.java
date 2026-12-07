@@ -5,6 +5,7 @@ import opensuite.core.HttpMessage;
 import opensuite.core.HttpService;
 import opensuite.script.api.HttpRequest;
 import opensuite.script.api.HttpRequestResponse;
+import opensuite.script.api.Issue;
 import opensuite.script.api.Utilities;
 import opensuite.testkit.Expect;
 import opensuite.testkit.Harness;
@@ -112,6 +113,57 @@ public final class ScriptApiTest {
             HttpRequest r = req(new byte[0]);
             Expect.isNull(r.header("Host"), "no host");
             Expect.equal(r.body().length, 0, "empty body");
+        });
+
+        Harness.test("an issue needs a title and a severity", () -> {
+            for (Object[] bad : new Object[][]{{" ", Issue.Severity.HIGH}, {null, Issue.Severity.HIGH}, {"t", null}}) {
+                try {
+                    Issue.of((String) bad[0], (Issue.Severity) bad[1]);
+                    Expect.isTrue(false, "should have been refused");
+                } catch (IllegalArgumentException e) {
+                    Expect.isTrue(e.getMessage() != null && !e.getMessage().isBlank(), "a message that names the field");
+                }
+            }
+        });
+
+        Harness.test("an issue has defaults and its with methods return copies", () -> {
+            Issue i = Issue.of("t", Issue.Severity.LOW);
+            Expect.equal(i.confidence(), Issue.Confidence.FIRM, "confidence");
+            Expect.equal(i.dedupe(), Issue.Dedupe.PATH, "dedupe");
+            Expect.equal(i.detail(), "", "detail");
+            Expect.isNull(i.param(), "param");
+            Issue j = i.detail("d").evidence("e").remediation("r").param("p").confidence(Issue.Confidence.CERTAIN).dedupe(Issue.Dedupe.SITE);
+            Expect.equal(i.detail(), "", "the original is unchanged");
+            Expect.equal(j.detail() + j.evidence() + j.remediation() + j.param(), "derp", "copy fields");
+            Expect.equal(j.confidence(), Issue.Confidence.CERTAIN, "copy confidence");
+            Expect.equal(j.dedupe(), Issue.Dedupe.SITE, "copy dedupe");
+        });
+
+        Harness.test("find gives the first match, an empty one, or null", () -> {
+            Utilities u = utils();
+            Expect.equal(u.find("a+", "baaa"), "aaa", "first match");
+            Expect.equal(u.find("x*", "abc"), "", "an empty match is a match");
+            Expect.isNull(u.find("^b", "a\nb"), "not multi-line by default");
+            Expect.equal(u.find("(?m)^b", "a\nb"), "b", "multi-line on request");
+            Expect.isNull(u.find("z", "abc"), "no match");
+        });
+
+        Harness.test("find ends when the thread is interrupted", () -> {
+            Throwable[] thrown = new Throwable[1];
+            Thread t = new Thread(() -> {
+                try { utils().find(".*.*.*.*.*x", "a".repeat(2000)); } catch (Throwable e) { thrown[0] = e; }
+            });
+            t.setDaemon(true);
+            t.start();
+            try {
+                Thread.sleep(100);
+                t.interrupt();
+                t.join(1000);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+            Expect.isFalse(t.isAlive(), "the search ended");
+            Expect.isTrue(thrown[0] instanceof java.util.concurrent.CancellationException, "cancelled: " + thrown[0]);
         });
 
         Harness.test("setRequest is recorded", () -> {

@@ -29,6 +29,7 @@ public final class ScriptEngine {
     private final ReentrantLock oneAtATime = new ReentrantLock(true);
     private final AtomicBoolean warmed = new AtomicBoolean();
     private volatile Consumer<String> libraryOpener = name -> { };
+    private volatile Runnable scanChecksOpener = () -> { };
 
     public ScriptEngine() { this(ToolProvider.getSystemJavaCompiler(), TIMEOUT_MILLIS); }
 
@@ -54,6 +55,11 @@ public final class ScriptEngine {
     public void setLibraryOpener(Consumer<String> opener) { libraryOpener = opener; }
 
     public void openInLibrary(String name) { libraryOpener.accept(name); }
+
+    /** How the custom scan checks tab is shown; set by the tool that holds it. */
+    public void setScanChecksOpener(Runnable opener) { scanChecksOpener = opener; }
+
+    public void openScanChecks() { scanChecksOpener.run(); }
 
     /**
      * Run a custom action on copies of a request and its response. Blocks until
@@ -82,44 +88,34 @@ public final class ScriptEngine {
                         + " scripts are still running and could not be stopped; restart Open Suite to stop them");
             }
             if (stop.get()) return RunResult.failed(RunResult.Status.STOPPED, "stopped");
-            Compiled c = compiler.compileCustomAction(source);
+            Compiled<CustomActionFn> c = compiler.compileCustomAction(source);
             if (!c.ok()) return RunResult.failed(RunResult.Status.FAILED, String.join("\n", c.errors()));
             if (stop.get()) return RunResult.failed(RunResult.Status.STOPPED, "stopped");
 
             HttpRequestResponse rr = new HttpRequestResponse(HttpRequest.of(svc, request),
                     response == null ? null : HttpResponse.of(response));
             Utilities utilities = new Utilities(clipboard);
-            Throwable[] thrown = new Throwable[1];
-            int abandonedBefore = runner.abandoned();
-            long start = System.nanoTime();
-            ScriptRunner.Outcome outcome = runner.run(() -> {
-                try {
-                    c.fn().action(rr, utilities);
-                } catch (Throwable t) {
-                    thrown[0] = t;
-                }
-            }, stop::get);
-            long millis = (System.nanoTime() - start) / 1_000_000;
-            String still = runner.abandoned() > abandonedBefore ? STILL_RUNNING : "";
+            ScriptRunner.Result<Void> ran = runner.call(() -> { c.fn().action(rr, utilities); return null; }, stop::get);
+            String still = ran.abandoned() ? STILL_RUNNING : "";
 
-            RunResult.Status status = switch (outcome) {
-                case DONE -> thrown[0] == null ? RunResult.Status.OK : RunResult.Status.FAILED;
+            RunResult.Status status = switch (ran.outcome()) {
+                case DONE -> ran.thrown() == null ? RunResult.Status.OK : RunResult.Status.FAILED;
                 case TIMEOUT -> RunResult.Status.TIMEOUT;
                 case STOPPED -> RunResult.Status.STOPPED;
             };
-            String error = switch (outcome) {
-                case DONE -> thrown[0] == null ? null : describe(thrown[0], c.className());
-                case TIMEOUT -> "stopped after " + Math.max(1, (runner.timeoutMillis() + 999) / 1000) + " s (time limit)" + still;
+            String error = switch (ran.outcome()) {
+                case DONE -> ran.thrown() == null ? null : describe(ran.thrown(), c.className());
+                case TIMEOUT -> "stopped after " + runner.timeoutSeconds() + " s (time limit)" + still;
                 case STOPPED -> "stopped" + still;
             };
             HttpMessage newRequest = status == RunResult.Status.OK && rr.replacement() != null ? rr.replacement().message() : null;
-            return new RunResult(status, utilities.logLines(), utilities.logCut(), error, millis, newRequest);
+            return new RunResult(status, utilities.logLines(), utilities.logCut(), error, ran.millis(), newRequest);
         } finally {
             oneAtATime.unlock();
         }
     }
 
-    private static String describe(Throwable t, String className) {
+    static String describe(Throwable t, String className) {
         int line = ScriptCompiler.scriptLine(className, t.getStackTrace());
         return t.getClass().getSimpleName() + (t.getMessage() == null ? "" : ": " + t.getMessage())
                 + (line > 0 ? " at line " + line : "");

@@ -29,7 +29,7 @@ public final class ScriptLibraryCheckTest {
                 SwingUtilities.invokeAndWait(() -> {
                     ScriptCompiler c = new ScriptCompiler(ToolProvider.getSystemJavaCompiler());
                     ScriptLibraryPanel p = new ScriptLibraryPanel(null, "t", "b", "e", "x",
-                            source -> c.compileCustomAction(source).errors());
+                            (kind, source) -> kind == opensuite.script.ScriptKind.CUSTOM_ACTION ? c.compileCustomAction(source).errors() : null);
                     p.reveal("Bad");
                     got[0] = p.checkNow();
                     p.reveal("Good");

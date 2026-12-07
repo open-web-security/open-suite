@@ -80,6 +80,8 @@ public final class Issue implements java.io.Serializable {
     private String comment = "";   // user-editable note
     // The payload the scanner sent to raise this finding; empty for a passive one. Added later: null in older projects.
     private String attack;
+    // The custom scan check that raised this finding; null for a built-in one, and in projects saved before it was added.
+    private String check;
     // Set by the user: the finding was looked at and is not real.
     private boolean falsePositive;
 
@@ -163,6 +165,8 @@ public final class Issue implements java.io.Serializable {
         this.source = s == null ? "" : s;
         if (!this.source.isEmpty()) addFoundBy(this.source);
     }
+    /** The name of the custom scan check that raised this finding, or null. */
+    public String check()            { return check; }
     /** The payload that was sent to raise the finding, or "" when nothing was. */
     public String attack()           { return attack == null ? "" : attack; }
     public void setAttack(String a)  { this.attack = a; }
@@ -274,10 +278,12 @@ public final class Issue implements java.io.Serializable {
      */
     public String dedupeKey() {
         String origin = service == null ? "" : service.protocol() + "://" + host() + ":" + service.port();
+        // A check's findings are its own: they never merge with a built-in alert or another check's of the same title.
+        String own = check == null ? "" : " #" + check;
         return switch (dedupe) {
-            case SITE  -> title + " " + origin;
-            case PATH  -> title + " " + origin + " " + path;
-            case PARAM -> title + " " + origin + " " + path + " " + (param == null ? "" : param);
+            case SITE  -> title + " " + origin + own;
+            case PATH  -> title + " " + origin + " " + path + own;
+            case PARAM -> title + " " + origin + " " + path + " " + (param == null ? "" : param) + own;
         };
     }
 
@@ -316,6 +322,7 @@ public final class Issue implements java.io.Serializable {
         private String references = "";
         private String evidence = "";
         private Dedupe dedupe = Dedupe.PATH;
+        private String check;
 
         private Builder(String title) { this.title = title; }
 
@@ -336,6 +343,8 @@ public final class Issue implements java.io.Serializable {
         public Builder tags(List<String> t)      { this.tags = t; return this; }
         public Builder references(String s)      { this.references = s; return this; }
         public Builder evidence(String s)        { this.evidence = s; return this; }
+        /** The custom scan check that raises the finding. It is part of what makes the finding the same as another, so it is set here and not after the issue is in the set. */
+        public Builder check(String name)        { this.check = name; return this; }
         public Builder dedupe(Dedupe d)          { this.dedupe = d; return this; }
 
         /** High severity with certain confidence, the usual pair for a proven finding. */
@@ -348,9 +357,11 @@ public final class Issue implements java.io.Serializable {
         public Builder tentative() { return confidence(Confidence.TENTATIVE); }
 
         public Issue build() {
-            return new Issue(title, severity, confidence, service, path, param,
+            Issue i = new Issue(title, severity, confidence, service, path, param,
                              detail, background, remediation, request, response,
                              moduleId, cwe, wasc, tags, references, evidence, dedupe);
+            i.check = check;
+            return i;
         }
     }
 }

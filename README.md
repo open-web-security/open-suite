@@ -123,7 +123,7 @@ a pull request.
 Open Suite is built in the open, and so is its to-do list. Every feature that is
 laid out in the interface but not finished behind it yet is in
 **[ROADMAP.md](ROADMAP.md)**, each with a stable reference code such as
-`OT-EXT-SCANCHECK`. The list is short: the tools themselves are built, and what
+`OT-EXT-SCRIPTS`. The list is short: the tools themselves are built, and what
 remains is mostly in Extensions. The **Discover > Roadmap** tab shows the same
 list inside the app.
 
