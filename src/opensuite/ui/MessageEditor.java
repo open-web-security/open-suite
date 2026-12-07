@@ -39,6 +39,22 @@ public class MessageEditor extends JPanel {
     private static final int MAX_DECORATE_CHARS = 512 * 1024;
 
     /**
+     * Above this many characters a read-only message's colours are applied to a
+     * document of their own, which the pane is then given, rather than to the
+     * pane's live document (see {@link #styleDetached}).
+     *
+     * <p>Every attribute change makes the pane re-measure the paragraph it
+     * lands in, so colouring a body token by token repeats that measurement
+     * once per token. On a large body that work dominates the load, and the
+     * field freeze dumps (the window unresponsive for 11-18 seconds) are all
+     * inside it. Below this size the cost is small, and the live document
+     * keeps the caret, the selection and the undo history untouched. An
+     * editable message is always coloured in place: its undo history belongs
+     * to the document it is edited in.
+     */
+    private static final int MAX_LIVE_STYLE_CHARS = 32 * 1024;
+
+    /**
      * A read-only Pretty view breaks lines longer than this into display lines.
      * One minified line of hundreds of kilobytes would otherwise make Swing
      * measure the paragraph quadratically and freeze the window.
@@ -201,6 +217,14 @@ public class MessageEditor extends JPanel {
     private final List<ActionProvider> providers = new ArrayList<>();
     private boolean updating;
     private Runnable changeListener;
+    /** The user edits the message: follows the document wherever it is replaced. */
+    private final DocumentListener editListener = new DocumentListener() {
+        public void insertUpdate(DocumentEvent e)  { onEdit(); }
+        public void removeUpdate(DocumentEvent e)  { onEdit(); }
+        // changedUpdate fires for attribute (colour) changes; ignore it so
+        // re-highlighting does not recurse or mutate during a notification.
+        public void changedUpdate(DocumentEvent e) {}
+    };
     // A line above the views for something the bytes alone would not say, such
     // as a response whose body was not kept in the project.
     private final JLabel noteLabel = new JLabel();
@@ -319,15 +343,8 @@ public class MessageEditor extends JPanel {
         // editor. Request-only editors (the left pane) show no strip.
         if ((flags & RESPONSE) != 0) { dock = buildRightDock(); add(dock, BorderLayout.EAST); placeDock(); }
 
-        DocumentListener edit = new DocumentListener() {
-            public void insertUpdate(DocumentEvent e)  { onEdit(); }
-            public void removeUpdate(DocumentEvent e)  { onEdit(); }
-            // changedUpdate fires for attribute (colour) changes; ignore it so
-            // re-highlighting does not recurse or mutate during a notification.
-            public void changedUpdate(DocumentEvent e) {}
-        };
-        prettyPane.getDocument().addDocumentListener(edit);
-        rawArea.getDocument().addDocumentListener(edit);
+        prettyPane.getDocument().addDocumentListener(editListener);
+        rawArea.getDocument().addDocumentListener(editListener);
         rawArea.addCaretListener(e -> selectionChanged());
         prettyPane.addCaretListener(e -> selectionChanged());
 
@@ -938,6 +955,9 @@ public class MessageEditor extends JPanel {
     /** The context this editor was given; null for a viewer not yet given one. */
     SuiteContext context() { return ctx; }
 
+    /** The Pretty view's text component; tests drive it directly. */
+    JTextPane prettyPane() { return prettyPane; }
+
     /** The editor holding the request a custom action works on: the paired request editor, or this one. */
     MessageEditor requestSource() { return paired != null ? paired : this; }
 
@@ -1354,10 +1374,19 @@ public class MessageEditor extends JPanel {
         // is the one kept current there.
         Component shown = views.getSelectedComponent();
         if (shown == prettyView || shown == null) {
-            prettyPane.setText(pretty);
+            String prettyText = lf(pretty);
+            boolean detached = !editable && prettyText.length() > MAX_LIVE_STYLE_CHARS;
+            if (detached) {
+                // Fill the pane with the finished document in one step: laying
+                // the text out in place and then styling it would lay it out
+                // again for every colour change.
+                showDocument(styledDocument(prettyText));
+            } else {
+                prettyPane.setText(pretty);
+            }
             // Lines the formatting added carry no number; the message's own lines keep theirs.
             if (prettyGutter != null) prettyGutter.setNumbers(PrettyPrint.sourceLines(text, pretty));
-            applySyntax();
+            if (!detached) applySyntax();
         } else {
             rawArea.setText(text);
         }
@@ -1486,15 +1515,67 @@ public class MessageEditor extends JPanel {
     /** Colour the Pretty view's headers and body without changing any bytes. */
     private void applySyntax() {
         StyledDocument doc = prettyPane.getStyledDocument();
+        String text = textOf(doc);
+        // A very large body is shown plain: colouring it walks every character
+        // on the event thread and would freeze the interface.
+        if (text == null || text.length() > MAX_DECORATE_CHARS) return;
+        // Colour a read-only message of this size on a document of its own
+        // (see styleDetached). An editable one keeps its own document: its
+        // undo history belongs to it.
+        if (!editable && text.length() > MAX_LIVE_STYLE_CHARS) { styleDetached(text); return; }
+        styleText(doc, text);
+    }
+
+    /** The document's own text, or null when it cannot be read. */
+    private static String textOf(StyledDocument doc) {
         // Use the document's own text, not getText(): getText() returns the
         // original CRLF string while the document stores LF-normalised content,
         // so their offsets differ and highlighting would drift down the page.
-        String text;
-        try { text = doc.getText(0, doc.getLength()); }
-        catch (javax.swing.text.BadLocationException e) { return; }
-        // A very large body is shown plain: colouring it walks every character
-        // on the event thread and would freeze the interface.
-        if (text.length() > MAX_DECORATE_CHARS) return;
+        try { return doc.getText(0, doc.getLength()); }
+        catch (javax.swing.text.BadLocationException e) { return null; }
+    }
+
+    /**
+     * Colour a copy of the Pretty view's text and give it to the pane.
+     *
+     * <p>Colouring in place makes the pane re-measure the paragraph on every
+     * attribute change, so the window waits for one measurement per token.
+     * Nothing listens to a document that is not in a text component, so here
+     * the attribute changes cost only the document's own bookkeeping, and the
+     * pane lays the finished document out once. The text is exactly the same,
+     * so the message bytes are untouched.
+     */
+    private void styleDetached(String text) {
+        showDocument(styledDocument(text));
+    }
+
+    /** A document holding {@code text}, coloured when colouring is on and it is small enough to be. */
+    private StyledDocument styledDocument(String text) {
+        DefaultStyledDocument styled = new DefaultStyledDocument();
+        try {
+            styled.insertString(0, text, null);
+        } catch (javax.swing.text.BadLocationException e) {
+            return styled;   // cannot happen: text was just read from a document
+        }
+        if (text.length() <= MAX_DECORATE_CHARS) styleText(styled, text);
+        return styled;
+    }
+
+    /** Put {@code styled} in the Pretty view, keeping the listeners that outlive one document. */
+    private void showDocument(StyledDocument styled) {
+        Document old = prettyPane.getDocument();
+        prettyPane.setDocument(styled);
+        if (old != null && old != styled) old.removeDocumentListener(editListener);
+        styled.addDocumentListener(editListener);
+        // Highlighter offsets belong to the document they were laid on; a band
+        // left from the last message would paint at the wrong place.
+        prettyPane.getHighlighter().removeAllHighlights();
+        CurrentLine.install(prettyPane, false);
+        prettyPane.setCaretPosition(0);
+    }
+
+    /** Set every syntax attribute for {@code text} in {@code doc}. */
+    private void styleText(StyledDocument doc, String text) {
         SimpleAttributeSet plain = new SimpleAttributeSet();
         StyleConstants.setForeground(plain, Theme.CODE_TEXT);
         doc.setCharacterAttributes(0, text.length(), plain, true);

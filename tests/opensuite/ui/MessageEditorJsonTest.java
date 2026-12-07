@@ -5,6 +5,7 @@ import opensuite.testkit.Harness;
 import opensuite.testkit.SmallStack;
 
 import javax.swing.text.DefaultStyledDocument;
+import javax.swing.text.StyleConstants;
 import javax.swing.text.StyledDocument;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -100,6 +101,86 @@ public final class MessageEditorJsonTest {
                     "application/json", MessageEditorJsonTest::oldRegexColourer));
             Expect.isTrue(escaped == null, "colourBody must contain the overflow, got: " + escaped);
         });
+
+        // -------- Styling a large message --------
+        // Every attribute change makes the pane re-measure the paragraph it
+        // lands in, so colouring a body of many tokens in place repeats that
+        // measurement once per token: the field freeze dumps are seconds of
+        // the event thread inside style(). Above MAX_LIVE_STYLE_CHARS a
+        // read-only message's colours therefore go on a document of its own,
+        // which the pane then takes in one step.
+
+        Harness.test("a large message is coloured on a document of its own", () -> {
+            String body = tokenBody(4000);
+            onEdt(() -> {
+                MessageEditor ed = new MessageEditor(null, MessageEditor.RESPONSE, false);
+                StyledDocument before = ed.prettyPane().getStyledDocument();
+                int[] changes = {0};
+                javax.swing.event.DocumentListener count = new javax.swing.event.DocumentListener() {
+                    public void insertUpdate(javax.swing.event.DocumentEvent e) { }
+                    public void removeUpdate(javax.swing.event.DocumentEvent e) { }
+                    public void changedUpdate(javax.swing.event.DocumentEvent e) { changes[0]++; }
+                };
+                before.addDocumentListener(count);
+                ed.setMessage(null, jsonMessage(body, false));
+                StyledDocument after = ed.prettyPane().getStyledDocument();
+                Expect.isTrue(after != before, "the pane took a finished document");
+                Expect.equal(changes[0], 0, "the live document was never restyled");
+                String text = textOf(after);
+                Expect.isTrue(Theme.CODE_NAME.equals(StyleConstants.getForeground(
+                        after.getCharacterElement(text.indexOf("\"k0\"") + 1).getAttributes())),
+                        "a key is still coloured");
+                Expect.isTrue(Theme.CODE_STRING.equals(StyleConstants.getForeground(
+                        after.getCharacterElement(text.indexOf("\"v0\"") + 1).getAttributes())),
+                        "a value is still coloured");
+            });
+        });
+
+        Harness.test("a small message is coloured where it stands", () -> {
+            // Below the limit the live document keeps the caret, the selection
+            // and the undo history, so it is coloured in place as before.
+            onEdt(() -> {
+                MessageEditor ed = new MessageEditor(null, MessageEditor.RESPONSE, false);
+                StyledDocument before = ed.prettyPane().getStyledDocument();
+                ed.setMessage(null, jsonMessage("{\"key\":\"value\"}", false));
+                Expect.isTrue(ed.prettyPane().getStyledDocument() == before, "the same document");
+                String text = textOf(before);
+                Expect.isTrue(Theme.CODE_NAME.equals(StyleConstants.getForeground(
+                        before.getCharacterElement(text.indexOf("\"key\"") + 1).getAttributes())), "key colour");
+                Expect.isTrue(Theme.CODE_STRING.equals(StyleConstants.getForeground(
+                        before.getCharacterElement(text.indexOf("\"value\"") + 1).getAttributes())), "value colour");
+            });
+        });
+
+    }
+
+    /** Run {@code body} on the event thread, as the editor must be built and driven there. */
+    private static void onEdt(Runnable body) {
+        try { javax.swing.SwingUtilities.invokeAndWait(body); }
+        catch (Exception e) { throw new RuntimeException(e); }
+    }
+
+    private static String textOf(StyledDocument doc) {
+        try { return doc.getText(0, doc.getLength()); }
+        catch (javax.swing.text.BadLocationException e) { throw new RuntimeException(e); }
+    }
+
+    /** A request or response with {@code body} as JSON. */
+    private static opensuite.core.HttpMessage jsonMessage(String body, boolean request) {
+        String head = request
+                ? "POST /p HTTP/1.1\r\nHost: a.test\r\nContent-Type: application/json\r\n\r\n"
+                : "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\n\r\n";
+        return new opensuite.core.HttpMessage(opensuite.core.Bytes.bytes(head + body));
+    }
+
+    /** A JSON body of {@code tokens} key/value pairs, for the styling tests. */
+    private static String tokenBody(int tokens) {
+        StringBuilder sb = new StringBuilder("{");
+        for (int i = 0; i < tokens; i++) {
+            if (i > 0) sb.append(',');
+            sb.append("\"k").append(i).append("\":\"v").append(i).append('"');
+        }
+        return sb.append('}').toString();
     }
 
     /**
