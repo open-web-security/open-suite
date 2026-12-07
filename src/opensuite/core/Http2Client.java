@@ -110,7 +110,17 @@ public final class Http2Client {
                 try { b.header(n, v); } catch (Exception ignored) {}
             }
 
-            HttpResponse<byte[]> resp = client(opt, svc.host()).send(b.build(), HttpResponse.BodyHandlers.ofByteArray());
+            HttpResponse<java.io.InputStream> resp = client(opt, svc.host()).send(b.build(), HttpResponse.BodyHandlers.ofInputStream());
+            // The body is read up to the same limit as over HTTP/1, never all of whatever the server sends.
+            HttpClient.CappedBody got = new HttpClient.CappedBody(HttpClient.bodyLimit());
+            boolean cut = false;
+            try (java.io.InputStream in = resp.body()) {
+                byte[] buf = new byte[8192];
+                int k;
+                while ((k = in.read(buf)) > 0) got.write(buf, 0, k);
+            } catch (HttpClient.CappedBody.Full full) {
+                cut = true;
+            }
 
             StringBuilder sb = new StringBuilder();
             String verStr = resp.version() == java.net.http.HttpClient.Version.HTTP_2 ? "HTTP/2" : "HTTP/1.1";
@@ -120,8 +130,9 @@ public final class Http2Client {
                 for (String v : vs) sb.append(k).append(": ").append(v).append("\r\n");
             });
             sb.append("\r\n");
-            HttpMessage out = new HttpMessage(Bytes.concat(Bytes.bytes(sb.toString()), resp.body()));
+            HttpMessage out = new HttpMessage(Bytes.concat(Bytes.bytes(sb.toString()), got.toByteArray()));
             if (opt.unpackGzip) HttpClient.unpack(out);
+            if (cut) r.note = "The response body was larger than " + (HttpClient.bodyLimit() >> 20) + " MB; only the first " + (HttpClient.bodyLimit() >> 20) + " MB were kept.";
             r.response = out;
             try { r.remoteIp = InetAddress.getByName(svc.host()).getHostAddress(); } catch (Exception ignored) {}
         } catch (Exception e) {

@@ -60,22 +60,19 @@ public final class Glyphs {
     public static Icon gear() { return gear(SIZE, null); }
     public static Icon gear(int size, Color c) {
         return make(size, c, (g, s) -> {
-            double cx = s / 2.0, cy = s / 2.0, ro = s * 0.46, rb = s * 0.37, hub = s * 0.16;
+            // A round body with eight square teeth, their corners softened: the outline of the union.
+            double cx = s / 2.0, cy = s / 2.0, ro = s * 0.47, rb = s * 0.34, hub = s * 0.19, tw = s * 0.21;
             int teeth = 8;
-            double step = 2 * Math.PI / teeth, half = step * 0.20, slope = step * 0.14;
-            java.awt.geom.Path2D p = new java.awt.geom.Path2D.Double();
+            java.awt.geom.Area body = new java.awt.geom.Area(new Ellipse2D.Double(cx - rb, cy - rb, 2 * rb, 2 * rb));
             for (int i = 0; i < teeth; i++) {
-                double a = i * step - Math.PI / 2;
-                double[][] pts = {
-                    { rb, a - half - slope }, { ro, a - half }, { ro, a + half }, { rb, a + half + slope } };
-                for (int k = 0; k < 4; k++) {
-                    double x = cx + pts[k][0] * Math.cos(pts[k][1]), y = cy + pts[k][0] * Math.sin(pts[k][1]);
-                    if (i == 0 && k == 0) p.moveTo(x, y); else p.lineTo(x, y);
-                }
+                java.awt.geom.Area tooth = new java.awt.geom.Area(new java.awt.geom.RoundRectangle2D.Double(
+                        cx - tw / 2, cy - ro, tw, ro - rb + s * 0.08, s * 0.08, s * 0.08));
+                tooth.transform(java.awt.geom.AffineTransform.getRotateInstance(i * 2 * Math.PI / teeth, cx, cy));
+                body.add(tooth);
             }
-            p.closePath();
+            java.awt.Shape p = body;
             g.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_PURE);
-            g.setStroke(new BasicStroke(Math.max(1.2f, s / 14f), BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+            g.setStroke(new BasicStroke(Math.max(1.3f, s / 13f), BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
             g.draw(p);
             g.draw(new Ellipse2D.Double(cx - hub, cy - hub, 2 * hub, 2 * hub));
         });
@@ -103,6 +100,26 @@ public final class Glyphs {
             g.draw(new Ellipse2D.Double(1, 1, s - 2.5, s - 2.5));
             g.draw(new Line2D.Double(s / 2.0, s * 0.28, s / 2.0, s * 0.72));
             g.draw(new Line2D.Double(s * 0.28, s / 2.0, s * 0.72, s / 2.0));
+        });
+    }
+
+    /** Two arrows: an open WebSocket connection. */
+    public static Icon websocket(int size, Color c) {
+        return make(size, c, (g, s) -> {
+            Path2D top = new Path2D.Double();
+            top.moveTo(s * 0.12, s * 0.36);
+            top.lineTo(s * 0.86, s * 0.36);
+            top.moveTo(s * 0.72, s * 0.22);
+            top.lineTo(s * 0.86, s * 0.36);
+            top.lineTo(s * 0.72, s * 0.50);
+            g.draw(top);
+            Path2D bottom = new Path2D.Double();
+            bottom.moveTo(s * 0.88, s * 0.64);
+            bottom.lineTo(s * 0.14, s * 0.64);
+            bottom.moveTo(s * 0.28, s * 0.50);
+            bottom.lineTo(s * 0.14, s * 0.64);
+            bottom.lineTo(s * 0.28, s * 0.78);
+            g.draw(bottom);
         });
     }
 
@@ -136,12 +153,85 @@ public final class Glyphs {
         });
     }
 
+    /**
+     * The pencil of a tab's header line (Select WebSocket, target details): a
+     * thin outline with a pointed tip at the bottom left, a band below a
+     * rounded end at the top right, drawn 21px square.
+     */
+    public static Icon headerPencil(Color c) {
+        int size = 21;
+        BufferedImage img = new BufferedImage(size, size, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D g = img.createGraphics();
+        g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+        g.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_PURE);
+        g.setColor(c);
+        g.setStroke(new BasicStroke(1.6f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+        double r2 = Math.sqrt(0.5), ux = r2, uy = -r2, nx = r2, ny = r2, w = 3.1;
+        double tx = 1.3, ty = 19.7;
+        double[] shoulder = { tx + 5.5 * ux, ty + 5.5 * uy }, band = { tx + 17.5 * ux, ty + 17.5 * uy },
+                 end = { tx + 21.5 * ux, ty + 21.5 * uy }, tip = { tx + 24.2 * ux, ty + 24.2 * uy };
+        Path2D p = new Path2D.Double();
+        p.moveTo(tx, ty);
+        p.lineTo(shoulder[0] + w * nx, shoulder[1] + w * ny);
+        p.lineTo(end[0] + w * nx, end[1] + w * ny);
+        p.curveTo(tip[0] + w * nx, tip[1] + w * ny, tip[0] - w * nx, tip[1] - w * ny, end[0] - w * nx, end[1] - w * ny);
+        p.lineTo(shoulder[0] - w * nx, shoulder[1] - w * ny);
+        p.closePath();
+        g.draw(p);
+        g.draw(new Line2D.Double(band[0] + w * nx, band[1] + w * ny, band[0] - w * nx, band[1] - w * ny));
+        g.dispose();
+        return new ImageIcon(img);
+    }
+
+    /** The help ring of a tab's header line: 22px across with a thin ring. */
+    public static Icon headerHelp(Color c) {
+        int size = 22;
+        BufferedImage img = new BufferedImage(size, size, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D g = img.createGraphics();
+        g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+        g.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_PURE);
+        g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+        g.setColor(c);
+        g.setStroke(new BasicStroke(1.6f));
+        g.draw(new Ellipse2D.Double(0.9, 0.9, size - 1.8, size - 1.8));
+        g.setFont(new Font("Dialog", Font.BOLD, 14));
+        FontMetrics fm = g.getFontMetrics();
+        g.drawString("?", (float) (size / 2.0 - fm.stringWidth("?") / 2.0),
+                (float) (size / 2.0 + (fm.getAscent() - fm.getDescent()) / 2.0));
+        g.dispose();
+        return new ImageIcon(img);
+    }
+
     /** Two overlapping squares: duplicate / copy. */
     public static Icon copy() { return copy(SIZE, null); }
     public static Icon copy(int size, Color c) {
         return make(size, c, (g, s) -> {
             g.drawRoundRect((int) (s * 0.32), (int) (s * 0.32), (int) (s * 0.55), (int) (s * 0.55), 2, 2);
             g.drawRoundRect((int) (s * 0.12), (int) (s * 0.12), (int) (s * 0.55), (int) (s * 0.55), 2, 2);
+        });
+    }
+
+    /** A sheet with a folded corner and two lines: notes. */
+    public static Icon note(int size, Color c) {
+        return make(size, c, (g, s) -> {
+            g.draw(new Path2D.Double() {{
+                moveTo(s * 0.62, s * 0.12); lineTo(s * 0.22, s * 0.12); lineTo(s * 0.22, s * 0.88);
+                lineTo(s * 0.78, s * 0.88); lineTo(s * 0.78, s * 0.28); closePath();
+            }});
+            g.draw(new Line2D.Double(s * 0.34, s * 0.50, s * 0.66, s * 0.50));
+            g.draw(new Line2D.Double(s * 0.34, s * 0.68, s * 0.66, s * 0.68));
+        });
+    }
+
+    /** A small tree, one parent and two children: the site map. */
+    public static Icon siteMap(int size, Color c) {
+        return make(size, c, (g, s) -> {
+            g.drawRect((int) (s * 0.10), (int) (s * 0.10), (int) (s * 0.30), (int) (s * 0.22));
+            g.draw(new Line2D.Double(s * 0.25, s * 0.32, s * 0.25, s * 0.78));
+            g.draw(new Line2D.Double(s * 0.25, s * 0.50, s * 0.55, s * 0.50));
+            g.draw(new Line2D.Double(s * 0.25, s * 0.78, s * 0.55, s * 0.78));
+            g.drawRect((int) (s * 0.55), (int) (s * 0.40), (int) (s * 0.32), (int) (s * 0.20));
+            g.drawRect((int) (s * 0.55), (int) (s * 0.68), (int) (s * 0.32), (int) (s * 0.20));
         });
     }
 

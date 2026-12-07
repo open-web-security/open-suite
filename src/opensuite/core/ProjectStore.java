@@ -85,6 +85,9 @@ public final class ProjectStore implements Closeable {
             while (!in.finished()) {
                 int n = in.inflate(buf);
                 if (n == 0 && (in.needsInput() || in.needsDictionary())) throw new IOException("corrupt compressed record");
+                // A record never unpacks past the largest one a project may hold,
+                // so a small file cannot expand until memory runs out.
+                if ((long) out.size() + n > unpackLimit) throw new IOException("compressed record unpacks past its limit");
                 out.write(buf, 0, n);
             }
             return out.toByteArray();
@@ -117,6 +120,8 @@ public final class ProjectStore implements Closeable {
     static final int HEADER = 8;                    // magic(4) + version(4)
     static final int FRAME = 8;                     // payloadLen(4) + crc32(4)
     private static final int MAX_RECORD = 512 * 1024 * 1024;
+    /** The most one compressed record unpacks to: a record's limit, or a quarter of the memory there is. */
+    static volatile long unpackLimit = Math.min(MAX_RECORD, Runtime.getRuntime().maxMemory() / 4);
 
     private final FileChannel ch;
     private final Path path;

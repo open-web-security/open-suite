@@ -37,6 +37,7 @@ public final class RunTests {
         new opensuite.engagement.EngagementToolsTest().run();
         new opensuite.decoder.DecoderTransformsTest().run();
         new opensuite.engine.AddonStoreTest().run();
+        new opensuite.engine.EngineKeyTest().run();
         new opensuite.ui.MessageEditorJsonTest().run();
         new opensuite.ui.EditorMenuTest().run();
         new opensuite.ui.RecentProjectsTest().run();
@@ -52,8 +53,10 @@ public final class RunTests {
         new opensuite.proxy.TlsPassThroughTest().run();
         new opensuite.proxy.InterceptExclusionTest().run();
         new opensuite.proxy.WebSocketFrameTest().run();
+        new opensuite.proxy.WebSocketInjectTest().run();
         new opensuite.proxy.WsMatchReplaceTest().run();
         new opensuite.proxy.HistoryFilterTest().run();
+        new opensuite.proxy.HistorySaveTest().run();
         new opensuite.engine.ScanConfigStoreTest().run();
         new opensuite.engine.CrawlWatchTest().run();
         new opensuite.engine.ScanGateTest().run();
@@ -75,6 +78,7 @@ public final class RunTests {
         new opensuite.ui.PrettyPrintTest().run();
         new opensuite.repeater.RepeaterTabsTest().run();
         new opensuite.repeater.RepeaterGroupsTest().run();
+        new opensuite.repeater.WebSocketTabTest().run();
         new opensuite.target.LinkFinderTest().run();
         new opensuite.intruder.AttackFileTest().run();
         new opensuite.intruder.AttackFilterTest().run();
@@ -113,6 +117,7 @@ public final class RunTests {
         new opensuite.ui.EditorSearchTest().run();
         new opensuite.ui.UntrustedTest().run();
         new opensuite.core.UntrustedPeerTest().run();
+        new opensuite.websocket.WebSocketsHistoryTest().run();
         new opensuite.target.IssueDefinitionsTest().run();
         new opensuite.target.SiteMapDiffTest().run();
         new opensuite.intruder.AttackConfigTextTest().run();

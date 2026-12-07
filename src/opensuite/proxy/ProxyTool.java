@@ -230,7 +230,7 @@ public class ProxyTool implements ToolModule {
         }
     }
 
-    static class InterceptPanel extends JPanel implements InterceptQueue.Presenter {
+    static class InterceptPanel extends JPanel implements InterceptQueue.Presenter, WsInterceptor {
         /** The idle card's illustration: our own signal head with its lower lamp lit, 109 by 77. */
         private static Icon trafficLights() {
             int w = 109, h = 77;
@@ -330,6 +330,8 @@ public class ProxyTool implements ToolModule {
         private static final int BUTTON_WIDTH = 158 + Math.round(11.5f * Ui.fontGrowth());
         private final ProxyServer server;
         private final MessageEditor editor;
+        /** The editor for a held WebSocket message: Pretty, Raw and Hex of the payload, with the Inspector. */
+        private final MessageEditor wsEditor;
         private final JToggleButton toggle;
         private final JButton forward, drop, action;
         private final JLabel status = Ui.label(" ");
@@ -341,6 +343,17 @@ public class ProxyTool implements ToolModule {
             super(new BorderLayout());
             this.server = server;
             this.editor = new MessageEditor(ctx, MessageEditor.REQUEST | MessageEditor.RESPONSE, true);
+            this.wsEditor = new MessageEditor(ctx, MessageEditor.REQUEST | MessageEditor.RESPONSE, true);
+            wsEditor.setTitleVisible(false);
+            wsEditor.setHeaderless();
+            wsEditor.setCharset(java.nio.charset.StandardCharsets.UTF_8);
+            wsEditor.setSendToRepeater(() -> {
+                InterceptQueue.Pending p = current;
+                if (p == null || p.frame == null) return;
+                WebSocketConnection conn = null;
+                for (WebSocketConnection c : WebSocketConnection.seen()) if (c.id == p.frame.connectionId) { conn = c; break; }
+                ctx.sendFrame("repeater", p.frame, conn);
+            });
 
             Runnable launchBrowser = () -> BrowserSetup.open(this, ctx, server);
 
@@ -444,6 +457,7 @@ public class ProxyTool implements ToolModule {
 
             body.setOpaque(false);
             body.add(editor, "message");
+            body.add(wsEditor, "webSocketMessage");
 
             add(Ui.vbox(new NoListenersBanner(ctx, server), new OutOfScopeBanner(ctx), bar), BorderLayout.NORTH);
             add(body, BorderLayout.CENTER);
@@ -456,13 +470,15 @@ public class ProxyTool implements ToolModule {
                 boolean on = toggle.isSelected();
                 toggle.setText(on ? "Intercept on" : "Intercept off");
                 server.interceptingEnabled = on;
+                // One switch holds WebSocket messages as well, by the rules under Proxy settings.
+                WebSocketConnection.intercepting = on;
                 ctx.settings().setBool(INTERCEPT_LAST, on);
                 if (!on) server.interceptQueue().releaseAll();
                 if (!on || current == null) showIdle();
             });
             action.addActionListener(e -> {
-                JPopupMenu m = editor.buildMenu();
-                if (current != null && current.isRequest) {
+                JPopupMenu m = (current != null && current.frame != null ? wsEditor : editor).buildMenu();
+                if (current != null && current.isRequest && current.frame == null) {
                     m.addSeparator();
                     JMenu dont = new JMenu("Don't intercept requests");
                     dont.setFont(Ui.PLAIN);
@@ -486,6 +502,7 @@ public class ProxyTool implements ToolModule {
             });
 
             server.interceptQueue().setPresenter(this);
+            WebSocketConnection.setInterceptor(this);
             server.setObserver(new ProxyServer.Observer() {
                 public void exchangeLogged(LogEntry entry) {}
                 public void statusChanged(String text) {}
@@ -510,6 +527,13 @@ public class ProxyTool implements ToolModule {
         @Override public void present(InterceptQueue.Pending p) {
             SwingUtilities.invokeLater(() -> {
                 current = p;
+                if (p.frame != null) {
+                    status.setText("WebSockets message " + (p.isRequest ? "to " : "from ") + shortUrl(p.webSocketUrl));
+                    wsEditor.setMessage(p.service, p.message);
+                    forward.setEnabled(true); drop.setEnabled(true); action.setEnabled(true);
+                    cards.show(body, "webSocketMessage");
+                    return;
+                }
                 status.setText((p.isRequest ? "Request to " : "Response from ") + p.service.url());
                 editor.setMessage(p.service, p.message, p.relatedRequest);
                 forward.setEnabled(true); drop.setEnabled(true); action.setEnabled(true);
@@ -521,10 +545,30 @@ public class ProxyTool implements ToolModule {
             showIdle();
         }
 
+        /** The address without its query, as the status line shows it. */
+        private static String shortUrl(String url) {
+            if (url == null) return "";
+            int q = url.indexOf('?');
+            return q < 0 ? url : url.substring(0, q);
+        }
+
+        /** Called on a WebSocket relay thread: hold the message in the same queue as HTTP until it is forwarded or dropped. */
+        @Override public WsInterceptor.Decision intercept(opensuite.core.WebSocketMessage frame) {
+            if (!server.interceptingEnabled) return WsInterceptor.Decision.forward();
+            WebSocketConnection conn = null;
+            for (WebSocketConnection c : WebSocketConnection.live()) if (c.id == frame.connectionId) { conn = c; break; }
+            HttpService svc = conn == null ? null : conn.service;
+            String url = conn == null ? frame.url() : conn.fullUrl();
+            InterceptQueue.Pending p = new InterceptQueue.Pending(svc, frame, url);
+            InterceptQueue.Action a = server.interceptQueue().submit(p);
+            if (a == InterceptQueue.Action.DROP) return WsInterceptor.Decision.drop();
+            return p.wasEdited() ? WsInterceptor.Decision.edit(p.editedBytes()) : WsInterceptor.Decision.forward();
+        }
+
         private void resolve(InterceptQueue.Action a) {
             InterceptQueue.Pending p = current;
             if (p == null) return;
-            byte[] edited = a == InterceptQueue.Action.FORWARD ? editor.bytes() : null;
+            byte[] edited = a == InterceptQueue.Action.FORWARD ? (p.frame != null ? wsEditor.bytes() : editor.bytes()) : null;
             // Release this message. completed() pumps the next queued item (if any)
             // and drives the button state via cleared()/present(); do not force idle
             // here or it would wipe the next request that was just presented.

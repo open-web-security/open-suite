@@ -93,10 +93,13 @@ public class HistoryContextMenu {
         title.setFont(Ui.BOLD);
         title.setForeground(Theme.TEXT);
         title.setBorder(Ui.pad(3, 29, 3, 10));
+        // Aligned as the rows are, so the menu is as wide as its widest row and no wider.
+        title.setAlignmentX(java.awt.Component.CENTER_ALIGNMENT);
+        title.setMaximumSize(new java.awt.Dimension(Integer.MAX_VALUE, title.getPreferredSize().height));
         menu.add(title);
         menu.addSeparator();
 
-        // Scope.
+        // In order, with its groups and marks.
         boolean inScope = single && ctx.scope().isInScope(first);
         if (inScope) {
             addK(menu, "Remove from scope", null, () -> {
@@ -107,7 +110,7 @@ public class HistoryContextMenu {
             addK(menu, single ? "Add to scope" : "Add selection to scope", null, () -> {
                 for (LogEntry e : sel) ctx.scope().includeUrl(e.service(), e.request() == null ? "/" : e.request().path(), false);
                 ctx.scopeChanged();
-            });
+            }, Glyphs.plusRing(17, Theme.TEXT));
         }
 
         menu.addSeparator();
@@ -117,16 +120,10 @@ public class HistoryContextMenu {
         addK(menu, "Active scan selected message", null, () -> scan(sel, true));
 
         menu.addSeparator();
-        // Send to each tool in the usual order and then the browser rows; the remaining tools follow.
-        List<String> order = List.of("intruder", "repeater", "sequencer", "organizer", "comparer");
+        // The tools a request is sent to from here, in order.
         List<String> sinks = ctx.sinkNames();
-        List<String> ordered = new ArrayList<>();
-        for (String t : order) if (sinks.contains(t)) ordered.add(t);
-        int referenceSends = ordered.size();
-        for (String t : sinks) if (!ordered.contains(t) && !isEngagement(t)) ordered.add(t);
-        for (int n = 0; n < ordered.size(); n++) {
-            String tool = ordered.get(n);
-            if (n == referenceSends) browserRows(menu, first);
+        for (String tool : List.of("intruder", "repeater", "sequencer", "comparer", "decoder", "organizer")) {
+            if (!sinks.contains(tool)) continue;
             String label = "Send to " + capitalise(tool);
             String hk = switch (tool) { case "intruder" -> "Ctrl+I"; case "repeater" -> "Ctrl+R"; case "organizer" -> "Ctrl+O"; default -> null; };
             if (ctx.sinkTakesSingleItem(tool)) {
@@ -138,10 +135,16 @@ public class HistoryContextMenu {
             }
         }
 
-        if (ordered.size() == referenceSends) browserRows(menu, first);
         menu.addSeparator();
+        JMenu record = sub("Record an issue");
+        addK(record, "Create a new issue", null, () -> newIssue(first));
+        addK(record, "Add to existing issue", null, () -> addToIssue(first));
+        menu.add(record);
 
-        // Engagement tools.
+        menu.addSeparator();
+        browserRows(menu, first);
+
+        menu.addSeparator();
         JMenu eng = sub("Engagement tools");
         for (String t : sinks) if (isEngagement(t)) {
             String label = opensuite.ui.Engagement.label(t);
@@ -150,21 +153,12 @@ public class HistoryContextMenu {
         }
         addK(eng, "Schedule task", null, () -> JOptionPane.showMessageDialog(table, "Scheduled tasks are configured under Settings > Tasks > Schedule tasks.", "Schedule task", JOptionPane.INFORMATION_MESSAGE));
         menu.add(eng);
-        JMenu record = sub("Record an issue");
-        addK(record, "Create a new issue", null, () -> newIssue(first));
-        addK(record, "Add to existing issue", null, () -> addToIssue(first));
-        menu.add(record);
-        menu.addSeparator();
-        if (model != null) {
-            addK(menu, "Show new history window", null, () -> newHistoryWindow());
-            menu.addSeparator();
-        }
 
-        // Annotate.
+        menu.addSeparator();
         addK(menu, "Add notes", null, () -> {
             String v = JOptionPane.showInputDialog(table, "Notes:", first.notes());
             if (v != null) { first.setNotes(v); refresh(); }
-        });
+        }, Glyphs.note(17, Theme.TEXT));
         JMenu highlight = sub("Highlight");
         for (String[] c : new String[][]{{"", "none"}, {"#ff6b6b", "red"}, {"#ffa94d", "orange"}, {"#ffe066", "yellow"}, {"#8ce99a", "green"},
                 {"#66d9e8", "cyan"}, {"#74c0fc", "blue"}, {"#faa2c1", "pink"}, {"#e599f7", "magenta"}, {"#ced4da", "grey"}}) {
@@ -177,26 +171,33 @@ public class HistoryContextMenu {
         }
         menu.add(highlight);
 
-        // Delete / clear.
         if (remover != null) {
-            addK(menu, single ? "Delete item" : "Delete selected items", null, () -> { for (LogEntry e : sel) remover.accept(e); });
+            menu.addSeparator();
+            addK(menu, single ? "Delete item" : "Delete selected items", null, () -> { for (LogEntry e : sel) remover.accept(e); }, Glyphs.trash(17, Theme.TEXT));
         }
         if (model != null) {
+            menu.addSeparator();
             addK(menu, "Clear history", null, () -> {
                 if (JOptionPane.showConfirmDialog(table, "Clear the entire history?", "Clear history", JOptionPane.OK_CANCEL_OPTION, JOptionPane.WARNING_MESSAGE) == JOptionPane.OK_OPTION) model.clear();
             });
+            menu.addSeparator();
+            addK(menu, "Show new history window", null, () -> newHistoryWindow());
         }
 
-        // Copy / save.
+        menu.addSeparator();
         addK(menu, single ? "Copy URL" : "Copy selected URLs", null, () -> {
             StringBuilder sb = new StringBuilder();
             for (LogEntry e : sel) sb.append(e.url()).append('\n');
             clip(sb.toString().trim());
-        });
-        addK(menu, "Copy as curl command (bash)", null, () -> clip(curl(first)));
-        if (first.response() != null) addK(menu, "Copy links in response", null, () -> clip(links(first)));
-        addK(menu, "Save item", null, () -> saveItem(first));
-        addK(menu, "Add to site map", null, () -> { for (LogEntry e : sel) ctx.siteMapChanged(e); });
+        }, Glyphs.copy(17, Theme.TEXT));
+        addK(menu, "Copy as curl command (bash)", null, () -> clip(curl(first)), Glyphs.copy(17, Theme.TEXT));
+        if (first.response() != null) addK(menu, "Copy links in response", null, () -> clip(links(first)), Glyphs.copy(17, Theme.TEXT));
+        addK(menu, single ? "Save item" : "Save selected items", null, () -> {
+            if (single) saveItem(first);
+            else opensuite.report.Export.saveItemsDialog(table, sel);
+        }, Glyphs.save(17, Theme.TEXT));
+        menu.addSeparator();
+        addK(menu, "Add to site map", null, () -> { for (LogEntry e : sel) ctx.siteMapChanged(e); }, Glyphs.siteMap(17, Theme.TEXT));
         menu.addSeparator();
         addK(menu, "Proxy history documentation", null, () -> opensuite.ui.Unbuilt.openProject(table));
         return menu;
@@ -273,6 +274,16 @@ public class HistoryContextMenu {
         return String.join("\n", out);
     }
 
+    /** Every entry the table shows, in its order, for saving the whole history at once. */
+    List<LogEntry> allRows() {
+        List<LogEntry> out = new ArrayList<>(table.getRowCount());
+        for (int r = 0; r < table.getRowCount(); r++) {
+            LogEntry e = resolver.apply(table.convertRowIndexToModel(r));
+            if (e != null) out.add(e);
+        }
+        return out;
+    }
+
     private void saveItem(LogEntry e) {
         JFileChooser fc = new opensuite.ui.FileChooser();
         fc.setSelectedFile(new java.io.File("item-" + e.number() + ".txt"));
@@ -307,8 +318,13 @@ public class HistoryContextMenu {
         return m;
     }
 
-    private void addK(JComponent menu, String label, String hotkey, Runnable action) {
-        JMenuItem mi = new JMenuItem(label);
+    private JMenuItem addK(JComponent menu, String label, String hotkey, Runnable action) {
+        return addK(menu, label, hotkey, action, null);
+    }
+
+    /** A row with its mark drawn in the left margin. */
+    private JMenuItem addK(JComponent menu, String label, String hotkey, Runnable action, Icon mark) {
+        JMenuItem mi = mark == null ? new JMenuItem(label) : new opensuite.ui.GutterMenuItem(label, mark);
         mi.setFont(Ui.PLAIN);
         // The key shown is the one the action is bound to now, which Settings > Hotkeys can change.
         String bound = opensuite.ui.Hotkeys.bindingOf(ctx.settings(), label);
@@ -317,5 +333,6 @@ public class HistoryContextMenu {
         if (stroke != null) mi.setAccelerator(stroke);
         mi.addActionListener(e -> action.run());
         menu.add(mi);
+        return mi;
     }
 }

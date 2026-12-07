@@ -715,7 +715,10 @@ public final class StateIO {
         Thread t = new Thread(() -> {
             int n = -1;
             Exception failure = null;
-            try { n = restore(ctx, file); } catch (Exception e) { failure = e; }
+            // An Error (running out of memory, say) must still close the "Opening project" window.
+            try { n = restore(ctx, file); }
+            catch (Exception e) { failure = e; }
+            catch (Throwable e) { failure = new Exception(e.toString(), e); }
             final int count = n;
             final Exception err = failure;
             SwingUtilities.invokeLater(() -> {

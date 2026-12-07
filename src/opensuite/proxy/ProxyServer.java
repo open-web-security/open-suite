@@ -506,7 +506,16 @@ public class ProxyServer {
         /** Returns true when the connection may be reused for another request. */
         private boolean handlePlain(HttpMessage headMsg, InputStream in, OutputStream out,
                                     boolean secure, HttpService known) throws Exception {
-            HttpMessage request = new HttpMessage(Bytes.concat(headMsg.raw(), readBody(in, headMsg)));
+            byte[] requestBody;
+            try { requestBody = readBody(in, headMsg); }
+            catch (HttpClient.CappedBody.Full tooLarge) {
+                // A request body past the limit is refused rather than held in memory.
+                out.write(Bytes.bytes("HTTP/1.1 413 Content Too Large\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"));
+                out.flush();
+                ctx.alert("proxy", "Refused a request body larger than " + (HttpClient.bodyLimit() >> 20) + " MB");
+                return false;
+            }
+            HttpMessage request = new HttpMessage(Bytes.concat(headMsg.raw(), requestBody));
 
             HttpService svc = known;
             if (svc == null) {
@@ -929,8 +938,11 @@ public class ProxyServer {
 
             if (resp.statusCode() != 101) return; // server declined the upgrade
             ctx.alert("proxy", "WebSocket connected to " + svc.host());
-            new WebSocketConnection(ctx, svc, clientOut, upOut,
-                    rulesApply(wsMatchReplaceInScopeOnly, svc, request) ? wsMatchReplace : List.of()).run(clientIn, upIn);
+            WebSocketConnection relay = new WebSocketConnection(ctx, svc, clientOut, upOut,
+                    rulesApply(wsMatchReplaceInScopeOnly, svc, request) ? wsMatchReplace : List.of());
+            relay.setHandshakeRequest(request);
+            relay.setListenerPort(listenerPort);
+            relay.run(clientIn, upIn);
         } catch (Exception e) {
             ctx.alert("proxy", "WebSocket relay error: " + e.getMessage());
         } finally {
@@ -965,7 +977,7 @@ public class ProxyServer {
     private static byte[] readBody(InputStream in, HttpMessage head) throws IOException {
         String te = head.header("Transfer-Encoding");
         if (te != null && te.toLowerCase(Locale.ROOT).contains("chunked")) {
-            ByteArrayOutputStream out = new ByteArrayOutputStream();
+            HttpClient.CappedBody out = new HttpClient.CappedBody(HttpClient.bodyLimit());
             byte[] buf = new byte[8192];
             while (true) {
                 ByteArrayOutputStream line = new ByteArrayOutputStream();
@@ -996,7 +1008,7 @@ public class ProxyServer {
         int n;
         try { n = Integer.parseInt(cl.trim()); } catch (Exception e) { return new byte[0]; }
         if (n <= 0) return new byte[0];
-        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        HttpClient.CappedBody out = new HttpClient.CappedBody(HttpClient.bodyLimit());
         byte[] buf = new byte[8192];
         int remaining = n;
         while (remaining > 0) {

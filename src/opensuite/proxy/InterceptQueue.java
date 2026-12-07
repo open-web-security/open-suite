@@ -20,6 +20,10 @@ public class InterceptQueue {
         public final HttpMessage message;
         public final boolean isRequest;
         public final HttpMessage relatedRequest;
+        /** A WebSocket message held on its way, or null for an HTTP request or response. */
+        public final opensuite.core.WebSocketMessage frame;
+        /** The address of the WebSocket the message travels on, with its query. */
+        public final String webSocketUrl;
         private final java.util.concurrent.CountDownLatch latch = new java.util.concurrent.CountDownLatch(1);
         private volatile Action action = Action.FORWARD;
         private volatile byte[] edited;
@@ -27,6 +31,17 @@ public class InterceptQueue {
         public Pending(HttpService service, HttpMessage message, boolean isRequest, HttpMessage relatedRequest) {
             this.service = service; this.message = message;
             this.isRequest = isRequest; this.relatedRequest = relatedRequest;
+            this.frame = null; this.webSocketUrl = null;
+        }
+
+        /** A WebSocket message, held in the same queue as HTTP so one item is shown at a time. */
+        public Pending(HttpService service, opensuite.core.WebSocketMessage frame, String webSocketUrl) {
+            this.service = service;
+            this.message = new HttpMessage(frame.payload());
+            this.isRequest = frame.direction == opensuite.core.WebSocketMessage.Direction.C2S;
+            this.relatedRequest = null;
+            this.frame = frame;
+            this.webSocketUrl = webSocketUrl;
         }
 
         public void resolve(Action a, byte[] editedBytes) {
