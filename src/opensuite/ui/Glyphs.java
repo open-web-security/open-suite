@@ -106,6 +106,26 @@ public final class Glyphs {
         });
     }
 
+    /** Two arrows: an open WebSocket connection. */
+    public static Icon websocket(int size, Color c) {
+        return make(size, c, (g, s) -> {
+            Path2D top = new Path2D.Double();
+            top.moveTo(s * 0.12, s * 0.36);
+            top.lineTo(s * 0.86, s * 0.36);
+            top.moveTo(s * 0.72, s * 0.22);
+            top.lineTo(s * 0.86, s * 0.36);
+            top.lineTo(s * 0.72, s * 0.50);
+            g.draw(top);
+            Path2D bottom = new Path2D.Double();
+            bottom.moveTo(s * 0.88, s * 0.64);
+            bottom.lineTo(s * 0.14, s * 0.64);
+            bottom.moveTo(s * 0.28, s * 0.50);
+            bottom.lineTo(s * 0.14, s * 0.64);
+            bottom.lineTo(s * 0.28, s * 0.78);
+            g.draw(bottom);
+        });
+    }
+
     /** A folder: a tab group. */
     public static Icon tabGroup(int size, Color c) {
         return make(size, c, (g, s) -> {

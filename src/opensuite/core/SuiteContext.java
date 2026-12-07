@@ -5,6 +5,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CopyOnWriteArrayList;
+import opensuite.proxy.WebSocketConnection;
 
 /**
  * Shared services every tool reaches for: history, scope, alerts, settings,
@@ -15,6 +16,16 @@ public class SuiteContext {
     public interface MessageSink {
         /** Receive a message sent from another tool. */
         void receive(HttpService service, HttpMessage request, HttpMessage response, String caption);
+
+        /**
+         * Receive a WebSocket frame sent from another tool's view, carrying the
+         * connection the frame rode, so a tool that edits frames can load it.
+         * The default takes the send through the connection's handshake, as any
+         * other send would.
+         */
+        default void receiveFrame(WebSocketMessage frame, WebSocketConnection conn) {
+            receive(conn == null ? null : conn.service, conn == null ? null : conn.handshakeRequest(), null, null);
+        }
 
         /**
          * True when the tool stores one blob per send rather than a
@@ -260,6 +271,17 @@ public class SuiteContext {
     public void sendTo(String toolName, HttpService svc, HttpMessage req, HttpMessage resp, String caption) {
         MessageSink s = sinks.get(toolName);
         if (s != null) s.receive(svc, req, resp, caption);
+        for (java.util.function.Consumer<String> l : sendListeners) l.accept(toolName);
+    }
+
+    /**
+     * Send a WebSocket frame to a tool that owns frames, such as the Repeater's
+     * WebSocket tab. The send badges the tool's tab like any other send; the sink
+     * decides what to do with the frame.
+     */
+    public void sendFrame(String toolName, WebSocketMessage frame, WebSocketConnection conn) {
+        MessageSink s = sinks.get(toolName);
+        if (s != null) s.receiveFrame(frame, conn);
         for (java.util.function.Consumer<String> l : sendListeners) l.accept(toolName);
     }
 

@@ -79,6 +79,8 @@ public class MessageEditor extends JPanel {
     private HttpMessage message = new HttpMessage(new byte[0]);
     private HttpService service;
     private HttpMessage relatedRequest;
+    /** A charset for messages that have no headers to declare one, such as WebSocket text frames. */
+    private java.nio.charset.Charset charsetOverride;
 
     /**
      * Width held clear at the right of the tab row for the toolbar marks that
@@ -856,6 +858,15 @@ public class MessageEditor extends JPanel {
 
     public void setMessage(HttpService svc, HttpMessage m) { setMessage(svc, m, null); }
 
+    /**
+     * Show and edit messages in one charset, for a host whose messages carry no
+     * headers to declare one. A WebSocket text frame is always UTF-8.
+     */
+    public void setCharset(java.nio.charset.Charset charset) {
+        this.charsetOverride = charset;
+        if (message != null) loadActiveFromMessage();
+    }
+
     public void setMessage(HttpService svc, HttpMessage m, HttpMessage related) {
         this.service = svc;
         this.message = m == null ? new HttpMessage(new byte[0]) : m;
@@ -934,6 +945,7 @@ public class MessageEditor extends JPanel {
      * sequences and an edit would then write those replacements back.
      */
     private java.nio.charset.Charset charsetOf(HttpMessage m) {
+        if (charsetOverride != null) return charsetOverride;
         if (m == null) return java.nio.charset.StandardCharsets.ISO_8859_1;
         String declared = m.charsetName();
         if (declared == null || declared.isEmpty()) return java.nio.charset.StandardCharsets.ISO_8859_1;

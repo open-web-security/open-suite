@@ -40,6 +40,9 @@ public class WebSocketsPanel extends JPanel implements WsInterceptor {
 
     public WebSocketsPanel(SuiteContext ctx) {
         super(new BorderLayout());
+        // The "Send to Repeater" hotkey reaches this panel's context menu like any
+        // other, so a pressed hotkey in the WebSocket view does what the menu does.
+        putClientProperty(Hotkeys.MENU, (java.util.function.Supplier<JPopupMenu>) this::historyMenu);
         this.ctx = ctx;
         ctx.wsStore().addListener(new WebSocketStore.Listener() {
             @Override public void messageAdded(WebSocketMessage m) {
@@ -109,6 +112,17 @@ public class WebSocketsPanel extends JPanel implements WsInterceptor {
         bar.add(sendField);
         bar.add(send);
 
+        table.addMouseListener(new java.awt.event.MouseAdapter() {
+            @Override public void mousePressed(java.awt.event.MouseEvent e) { maybeMenu(e); }
+            @Override public void mouseReleased(java.awt.event.MouseEvent e) { maybeMenu(e); }
+            private void maybeMenu(java.awt.event.MouseEvent e) {
+                if (!e.isPopupTrigger()) return;
+                int row = table.rowAtPoint(e.getPoint());
+                if (row >= 0) table.setRowSelectionInterval(row, row);
+                historyMenu().show(table, e.getX(), e.getY());
+            }
+        });
+
         JSplitPane split = new JSplitPane(JSplitPane.VERTICAL_SPLIT, Ui.scroll(table), Ui.scroll(viewer));
         split.setDividerSize(1);
         Ui.balance(split, 0.6);
@@ -133,6 +147,29 @@ public class WebSocketsPanel extends JPanel implements WsInterceptor {
         connCombo.removeAllItems();
         for (WebSocketConnection c : WebSocketConnection.live()) connCombo.addItem(c);
         if (selected != null) connCombo.setSelectedItem(selected);
+    }
+
+    /** Right-click menu on a proxy history row. */
+    private JPopupMenu historyMenu() {
+        JPopupMenu m = new JPopupMenu();
+        JMenuItem send = new JMenuItem("Send to Repeater");
+        send.setFont(Ui.PLAIN);
+        send.setEnabled(table.getSelectedRow() >= 0);
+        send.addActionListener(e -> sendToRepeater());
+        m.add(send);
+        return m;
+    }
+
+    /** Send a proxy WebSocket message to a Repeater WebSocket tab: the Repeater badges the send, opens a
+     *  WebSocket tab for the live connection and loads the frame ready to edit and send again. */
+    private void sendToRepeater() {
+        int r = table.getSelectedRow();
+        if (r < 0) return;
+        WebSocketMessage m = model.at(table.convertRowIndexToModel(r));
+        if (m == null) return;
+        WebSocketConnection conn = null;
+        for (WebSocketConnection c : WebSocketConnection.live()) if (c.id == m.connectionId) { conn = c; break; }
+        ctx.sendFrame("repeater", m, conn);
     }
 
     private void replay() {
