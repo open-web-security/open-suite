@@ -428,6 +428,15 @@ public class MessageEditor extends JPanel {
     }
     private boolean headerless;
     private JButton hideHeaders;
+    /** For a WebSocket message: what Send to Repeater does, opening a WebSocket tab; null offers no Send to Repeater. */
+    private Runnable sendFrameToRepeater;
+
+    /**
+     * Give a WebSocket message view its Send to Repeater, which hands the
+     * message to a Repeater WebSocket tab. Without it a headerless view offers
+     * no Send to Repeater at all, so a message is never sent as an HTTP request.
+     */
+    public void setSendToRepeater(Runnable send) { this.sendFrameToRepeater = send; }
 
     /** Custom actions are offered only where a message can be sent (Repeater). */
     public void setCustomActionsVisible(boolean visible) {
@@ -2595,10 +2604,13 @@ public class MessageEditor extends JPanel {
         boolean anySend = false;
         if (ctx != null) {
             List<String> sinks = ctx.sinkNames(), ordered = new ArrayList<>();
-            for (String t : List.of("intruder", "repeater", "sequencer", "comparer", "decoder", "organizer")) if (sinks.contains(t)) ordered.add(t);
-            for (String t : sinks) if (!ordered.contains(t) && !Engagement.isEngagement(t) && !t.equals("scanner")) ordered.add(t);
+            // A WebSocket message goes to Repeater, Comparer and Decoder only.
+            List<String> offered = headerless ? List.of("repeater", "comparer", "decoder")
+                    : List.of("intruder", "repeater", "sequencer", "comparer", "decoder", "organizer");
+            for (String t : offered) if (sinks.contains(t)) ordered.add(t);
+            if (!headerless) for (String t : sinks) if (!ordered.contains(t) && !Engagement.isEngagement(t) && !t.equals("scanner")) ordered.add(t);
             for (String t : ordered) {
-                JMenuItem mi = sendItem(t);
+                JMenuItem mi = headerless && t.equals("repeater") ? frameRepeaterItem() : sendItem(t);
                 if (mi == null) continue;
                 mi.setText("Send to " + capitalise(t));
                 KeyStroke ks = Hotkeys.keyStroke(Hotkeys.bindingOf(settings(), "Send to " + capitalise(t)));
@@ -2837,6 +2849,16 @@ public class MessageEditor extends JPanel {
                 c.replaceSelection(encoded);
             }
         });
+    }
+
+    /** Send to Repeater for a WebSocket message: a WebSocket tab, never an HTTP one. */
+    private JMenuItem frameRepeaterItem() {
+        if (sendFrameToRepeater == null) return null;
+        JMenuItem mi = new JMenuItem("Send to repeater");
+        mi.setFont(Ui.PLAIN);
+        Runnable send = sendFrameToRepeater;
+        mi.addActionListener(e -> send.run());
+        return mi;
     }
 
     private JMenuItem sendItem(String t) {

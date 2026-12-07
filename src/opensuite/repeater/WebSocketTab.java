@@ -173,7 +173,12 @@ public class WebSocketTab extends JPanel {
         });
         // The hotkey for "Send to Repeater" reaches the editor's context menu, and
         // in this tab it carries the WebSocket send rather than an HTTP one.
-        editor.putClientProperty(Hotkeys.MENU, (java.util.function.Supplier<JPopupMenu>) this::hotkeysMenu);
+        editor.putClientProperty(Hotkeys.MENU, (java.util.function.Supplier<JPopupMenu>) editor::buildMenu);
+        editor.setSendToRepeater(this::sendFrame);
+        viewer.setSendToRepeater(() -> {
+            WebSocketMessage m = selectedMessage();
+            if (m != null) ctx.sendFrame("repeater", m, attached);
+        });
         table.getSelectionModel().addListSelectionListener(e -> {
             if (e.getValueIsAdjusting()) return;
             FrameState f = selectedFrame();
@@ -319,25 +324,6 @@ public class WebSocketTab extends JPanel {
         if (v < 0) return null;
         int i = table.convertRowIndexToModel(v);
         return i >= 0 && i < model.frames.size() ? model.frames.get(i) : null;
-    }
-
-    /**
-     * The editor's context menu for hotkeys: the usual editor menu, with its
-     * "Send to Repeater" item carrying this tab's WebSocket send, so the
-     * "Send to Repeater" hotkey does in a WebSocket tab what the menu item does.
-     */
-    private JPopupMenu hotkeysMenu() {
-        JPopupMenu menu = editor.buildMenu();
-        for (int i = 0; i < menu.getComponentCount(); i++) {
-            if (menu.getComponent(i) instanceof JMenuItem mi) {
-                String text = mi.getText();
-                if (text != null && text.strip().equalsIgnoreCase("Send to Repeater")) {
-                    mi.addActionListener(e -> sendFrame());
-                    break;
-                }
-            }
-        }
-        return menu;
     }
 
     /** Send this tab's frame, as the history menu's Send to Repeater would. */

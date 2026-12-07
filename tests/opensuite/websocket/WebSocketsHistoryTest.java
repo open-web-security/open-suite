@@ -60,5 +60,30 @@ public final class WebSocketsHistoryTest {
             f.port = "8081";
             Expect.isTrue(f.test(m), "its own port, shown");
         });
+
+        Harness.test("Send to Repeater from a WebSocket message view opens a WebSocket tab, never an HTTP one", () -> {
+            opensuite.core.SuiteContext ctx = new opensuite.core.SuiteContext();
+            int[] http = {0}, frames = {0};
+            ctx.registerSink("repeater", new opensuite.core.SuiteContext.MessageSink() {
+                @Override public void receive(opensuite.core.HttpService s, opensuite.core.HttpMessage q, opensuite.core.HttpMessage r, String c) { http[0]++; }
+                @Override public void receiveFrame(WebSocketMessage f, opensuite.proxy.WebSocketConnection conn) { frames[0]++; }
+            });
+            for (boolean wired : new boolean[]{ false, true }) {
+                opensuite.ui.MessageEditor viewer = new opensuite.ui.MessageEditor(ctx,
+                        opensuite.ui.MessageEditor.REQUEST | opensuite.ui.MessageEditor.RESPONSE, false);
+                viewer.setHeaderless();
+                WebSocketMessage m = msg(WebSocketMessage.Direction.C2S, "3probe", 8080);
+                if (wired) viewer.setSendToRepeater(() -> ctx.sendFrame("repeater", m, null));
+                viewer.setMessage(new opensuite.core.HttpService("example.test", 443, true), new opensuite.core.HttpMessage(m.payload()));
+                javax.swing.JMenuItem toRepeater = null;
+                for (java.awt.Component c : viewer.buildMenu().getComponents())
+                    if (c instanceof javax.swing.JMenuItem mi && mi.getText() != null && mi.getText().equalsIgnoreCase("Send to Repeater")) toRepeater = mi;
+                if (!wired) { Expect.isNull(toRepeater, "with no WebSocket send given, the item is not offered"); continue; }
+                Expect.notNull(toRepeater, "offered");
+                toRepeater.doClick();
+            }
+            Expect.equal(frames[0], 1, "the message went as a WebSocket message");
+            Expect.equal(http[0], 0, "and never as an HTTP request");
+        });
     }
 }

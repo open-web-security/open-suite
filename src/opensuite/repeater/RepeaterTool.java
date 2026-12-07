@@ -1332,6 +1332,9 @@ public class RepeaterTool implements ToolModule {
 
     /** The ws:// or wss:// URL to open a tab for when no live connection is at hand. */
     private String frameUrl(WebSocketMessage frame) {
+        String url = frame.url();
+        if (url.startsWith("https://")) return "wss://" + url.substring(8);
+        if (url.startsWith("http://")) return "ws://" + url.substring(7);
         String host = frame.host == null ? "" : frame.host;
         return "ws://" + (host.isBlank() ? "" : host);
     }

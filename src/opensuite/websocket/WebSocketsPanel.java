@@ -57,6 +57,8 @@ public class WebSocketsPanel extends JPanel {
         viewer.setHeaderless();
         viewer.setCharset(StandardCharsets.UTF_8);
         viewer.keepInspectorClosed();
+        // Send to Repeater from the message pane, its menu or Ctrl+R, opens a WebSocket tab, as from a row.
+        viewer.setSendToRepeater(this::sendToRepeater);
 
         Ui.styleTable(table);
         table.setRowSorter(sorter);
@@ -294,9 +296,8 @@ public class WebSocketsPanel extends JPanel {
     private void sendToRepeater() {
         WebSocketMessage m = selected();
         if (m == null) return;
-        WebSocketConnection conn = null;
-        for (WebSocketConnection c : WebSocketConnection.live()) if (c.id == m.connectionId) { conn = c; break; }
-        ctx.sendFrame("repeater", m, conn);
+        // A closed connection still goes along, so the tab shows its address and offers Reconnect.
+        ctx.sendFrame("repeater", m, connection(m));
     }
 
     private void save(WebSocketMessage m) {

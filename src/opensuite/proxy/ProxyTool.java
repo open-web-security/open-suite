@@ -347,6 +347,13 @@ public class ProxyTool implements ToolModule {
             wsEditor.setTitleVisible(false);
             wsEditor.setHeaderless();
             wsEditor.setCharset(java.nio.charset.StandardCharsets.UTF_8);
+            wsEditor.setSendToRepeater(() -> {
+                InterceptQueue.Pending p = current;
+                if (p == null || p.frame == null) return;
+                WebSocketConnection conn = null;
+                for (WebSocketConnection c : WebSocketConnection.seen()) if (c.id == p.frame.connectionId) { conn = c; break; }
+                ctx.sendFrame("repeater", p.frame, conn);
+            });
 
             Runnable launchBrowser = () -> BrowserSetup.open(this, ctx, server);
 
