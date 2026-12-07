@@ -33,6 +33,28 @@ public final class Hotkeys {
      */
     public static final String MENU = "opensuite.hotkeys.menu";
 
+    /**
+     * Set on a component: actions carried out by name, for a hotkey that has
+     * no menu item of its own (Forward, Toggle interception, editor search).
+     * Looked for from the focus outwards, then on the main window.
+     */
+    public static final String NAMED = "opensuite.hotkeys.actions";
+
+    /** Let {@code on} carry out the action {@code name} with {@code act}. */
+    public static void act(JComponent on, String name, Runnable act) {
+        @SuppressWarnings("unchecked")
+        java.util.Map<String, Runnable> m = on.getClientProperty(NAMED) instanceof java.util.Map<?, ?> old
+                ? (java.util.Map<String, Runnable>) old : new java.util.concurrent.ConcurrentHashMap<>();
+        m.put(name, act);
+        on.putClientProperty(NAMED, m);
+    }
+
+    private static boolean actOn(Component c, String name) {
+        if (c instanceof JComponent jc && jc.getClientProperty(NAMED) instanceof java.util.Map<?, ?> m
+                && m.get(name) instanceof Runnable r) { r.run(); return true; }
+        return false;
+    }
+
     public static final List<Action> ACTIONS = List.of(
             new Action("Send to Repeater", "Send", "Ctrl+R", "send"),
             new Action("Send to Intruder", "Send", "Ctrl+I", "send"),
@@ -195,7 +217,8 @@ public final class Hotkeys {
             new Action("Select all", "Edit", "Ctrl+A", ""),
             new Action("Select response view", "Edit", "", ""),
             new Action("Send", "Send", "", ""),
-            new Action("Send Repeater request", "Repeater", "Ctrl+Space", ""),
+            // On a Mac, Ctrl+Space and Cmd+Space belong to the system (input sources, Spotlight).
+            new Action("Send Repeater request", "Repeater", opensuite.core.Os.MAC ? "Ctrl+Enter" : "Ctrl+Space", ""),
             new Action("Send to Custom scan checks editor", "Send", "", ""),
             new Action("Set introspection query", "API definitions", "", ""),
             new Action("Set legacy introspection query", "API definitions", "", ""),
@@ -325,6 +348,7 @@ public final class Hotkeys {
             }
         }
         for (Component c = focus; c != null; c = c.getParent()) {
+            if (actOn(c, name)) return true;
             if (c instanceof JComponent jc && jc.getClientProperty(MENU) instanceof Supplier<?> menu) {
                 Object built;
                 try { built = menu.get(); } catch (RuntimeException ex) { built = null; }
@@ -344,6 +368,7 @@ public final class Hotkeys {
                 return true;
             }
             if (name.equals("Open settings window")) { SettingsDialog.open(frame, frame.context()); return true; }
+            if (focus == null && actOn(frame.getRootPane(), name)) return true;
         }
         return false;
     }

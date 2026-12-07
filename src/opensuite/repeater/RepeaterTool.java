@@ -1593,7 +1593,7 @@ public class RepeaterTool implements ToolModule {
             // The hotkey dispatcher carries an action out by finding a menu item of
             // its name on the way up from the component with the focus. Repeater
             // sends from a button, so the tab holds a menu of that one item, which
-            // is never shown: "Send Repeater request" (Ctrl+Space by default) then
+            // is never shown: "Send Repeater request" (Ctrl+Space by default; Cmd+Enter on a Mac) then
             // works anywhere in the tab, and the editors' own menus stay as they are.
             java.util.function.Supplier<JPopupMenu> forHotkeys = () -> {
                 JPopupMenu menu = new JPopupMenu();

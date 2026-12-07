@@ -275,6 +275,9 @@ public class MessageEditor extends JPanel {
         // Hotkeys reach the context menu's items from wherever in the editor the focus is.
         java.util.function.Supplier<JPopupMenu> menuForHotkeys = this::buildMenu;
         putClientProperty(Hotkeys.MENU, menuForHotkeys);
+        Hotkeys.act(this, "Search in editor", () -> { searchField.requestFocusInWindow(); searchField.selectAll(); });
+        Hotkeys.act(this, "Next search result in editor", () -> highlightMatches(1));
+        Hotkeys.act(this, "Previous search result in editor", () -> highlightMatches(-1));
         views.addChangeListener(e -> { if (!rebuildingViews) onViewChanged(); });
         watchSettings(this);
 

@@ -105,10 +105,10 @@ public final class HotkeysPage extends SettingsPage {
             @Override public void keyPressed(java.awt.event.KeyEvent e) {
                 int code = e.getKeyCode();
                 if (code == java.awt.event.KeyEvent.VK_CONTROL || code == java.awt.event.KeyEvent.VK_SHIFT || code == java.awt.event.KeyEvent.VK_ALT
-                        || code == java.awt.event.KeyEvent.VK_TAB || code == java.awt.event.KeyEvent.VK_ENTER || code == java.awt.event.KeyEvent.VK_ESCAPE) return;
+                        || code == java.awt.event.KeyEvent.VK_META || code == java.awt.event.KeyEvent.VK_TAB || code == java.awt.event.KeyEvent.VK_ENTER || code == java.awt.event.KeyEvent.VK_ESCAPE) return;
                 String pressed = Hotkeys.text(e);
                 e.consume();
-                if (pressed == null) { problem.setText("A hotkey must use the Control key."); return; }
+                if (pressed == null) { problem.setText(opensuite.core.Os.MAC ? "A hotkey must use the Command or Control key." : "A hotkey must use the Control key."); return; }
                 f.setText(pressed);
                 Hotkeys.Action other = Hotkeys.bound(s, pressed);
                 problem.setText(other != null && other != a ? "Already assigned to \"" + other.name() + "\", which will be unassigned." : " ");

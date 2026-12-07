@@ -85,5 +85,43 @@ public final class HotkeysTest {
             Expect.isTrue(Hotkeys.perform(next, f, null) && f.getCaretPosition() == 4, "the caret moved a word, to " + f.getCaretPosition());
             Expect.isTrue(Hotkeys.perform(all, f, null) && "one two three".equals(f.getSelectedText()), "everything is selected");
         });
+    
+        Harness.test("an action with no menu item is carried out by the name it is given", () -> {
+            int[] ran = new int[1];
+            JPanel window = new JPanel();
+            Hotkeys.act(window, "Toggle interception on/off", () -> ran[0]++);
+            JPanel tab = new JPanel();
+            JTable inner = new JTable();
+            tab.add(inner);
+            window.add(tab);
+            Expect.isTrue(Hotkeys.perform(named("Toggle interception on/off"), inner, null) && ran[0] == 1, "toggled once, got " + ran[0]);
+            Expect.isFalse(Hotkeys.perform(named("Forward intercepted message"), inner, null), "an action nobody offers does nothing");
+        });
+
+        Harness.test("the message editor searches, and steps through the matches", () -> {
+            javax.swing.text.JTextComponent[] text = new javax.swing.text.JTextComponent[1];
+            opensuite.ui.MessageEditor ed = new opensuite.ui.MessageEditor(new opensuite.core.SuiteContext(), opensuite.ui.MessageEditor.REQUEST, true);
+            ed.setMessage(new opensuite.core.HttpService("example.test", 80, false),
+                    new opensuite.core.HttpMessage("GET /one HTTP/1.1\r\nHost: one\r\nX: one\r\n\r\n".getBytes()));
+            ed.highlight("one");
+            for (java.awt.Component c : all(ed)) if (c instanceof javax.swing.text.JTextComponent t && t.isShowing() == false && t.getDocument().getLength() > 30 && text[0] == null && !(c instanceof JTextField)) text[0] = t;
+            Expect.isTrue(Hotkeys.perform(named("Next search result in editor"), ed, null), "next is carried out");
+            String first = text[0] == null ? null : text[0].getSelectedText();
+            Expect.isTrue(Hotkeys.perform(named("Next search result in editor"), ed, null), "next again");
+            Expect.isTrue(Hotkeys.perform(named("Previous search result in editor"), ed, null), "previous");
+            Expect.isTrue(Hotkeys.perform(named("Search in editor"), ed, null), "search is carried out");
+            Expect.equal(first, "one", "a match is selected");
+        });
+}
+
+    private static Hotkeys.Action named(String name) {
+        for (Hotkeys.Action a : Hotkeys.ACTIONS) if (a.name().equals(name)) return a;
+        throw new AssertionError("no action " + name);
+    }
+
+    private static java.util.List<java.awt.Component> all(java.awt.Container c) {
+        java.util.List<java.awt.Component> out = new java.util.ArrayList<>();
+        for (java.awt.Component k : c.getComponents()) { out.add(k); if (k instanceof java.awt.Container kc) out.addAll(all(kc)); }
+        return out;
     }
 }

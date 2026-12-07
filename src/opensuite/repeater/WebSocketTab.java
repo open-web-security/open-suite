@@ -164,9 +164,9 @@ public class WebSocketTab extends JPanel {
         send.addActionListener(e -> sendComposed());
         reconnect.addActionListener(e -> reconnectNow());
         toggle.setOnToggle(() -> { if (toggle.isOn()) reconnectNow(); else disconnect(); });
-        // Ctrl+Space sends from anywhere in the editor, as in Repeater.
+        // Ctrl+Space (Cmd+Enter on a Mac, where Cmd+Space is Spotlight) sends from anywhere in the editor, as in Repeater.
         editor.getInputMap(JComponent.WHEN_ANCESTOR_OF_FOCUSED_COMPONENT)
-                .put(KeyStroke.getKeyStroke(java.awt.event.KeyEvent.VK_SPACE,
+                .put(KeyStroke.getKeyStroke(opensuite.core.Os.MAC ? java.awt.event.KeyEvent.VK_ENTER : java.awt.event.KeyEvent.VK_SPACE,
                         Toolkit.getDefaultToolkit().getMenuShortcutKeyMaskEx()), "send-frame");
         editor.getActionMap().put("send-frame", new AbstractAction() {
             @Override public void actionPerformed(java.awt.event.ActionEvent e) { sendComposed(); }

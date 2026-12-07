@@ -466,6 +466,13 @@ public class ProxyTool implements ToolModule {
             if (interceptAtStartup(ctx.settings())) SwingUtilities.invokeLater(() -> { if (!toggle.isSelected()) toggle.doClick(); });
             forward.addActionListener(e -> resolve(InterceptQueue.Action.FORWARD));
             drop.addActionListener(e -> resolve(InterceptQueue.Action.DROP));
+            // The two Intercept hotkeys work from anywhere in the window, not only with the focus in this tab.
+            addHierarchyListener(e -> {
+                JRootPane root = getRootPane();
+                if (root == null) return;
+                opensuite.ui.Hotkeys.act(root, "Forward intercepted message", () -> { if (forward.isEnabled()) forward.doClick(); });
+                opensuite.ui.Hotkeys.act(root, "Toggle interception on/off", toggle::doClick);
+            });
             toggle.addActionListener(e -> {
                 boolean on = toggle.isSelected();
                 toggle.setText(on ? "Intercept on" : "Intercept off");
