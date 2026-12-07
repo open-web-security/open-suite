@@ -84,7 +84,7 @@ public final class Report {
             + "<circle cx=\"211\" cy=\"180\" r=\"95\"/><circle cx=\"300\" cy=\"241\" r=\"69\"/><rect x=\"92\" y=\"200\" width=\"208\" height=\"110\"/></g>"
             + "<clipPath id=\"osl\"><rect x=\"0\" y=\"0\" width=\"140\" height=\"400\"/></clipPath>"
             + "<clipPath id=\"osr\"><rect x=\"152\" y=\"0\" width=\"248\" height=\"400\"/></clipPath></defs>"
-            + "<use href=\"#osc\" fill=\"#414143\" clip-path=\"url(#osl)\"/><use href=\"#osc\" fill=\"#EC673A\" clip-path=\"url(#osr)\"/></svg>";
+            + "<use href=\"#osc\" fill=\"#414143\" clip-path=\"url(#osl)\"/><use href=\"#osc\" fill=\"#4FA8E8\" clip-path=\"url(#osr)\"/></svg>";
 
     public static String html(List<Issue> all, Options o) {
         List<Issue> issues = chosen(all, o);

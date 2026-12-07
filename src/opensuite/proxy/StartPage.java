@@ -20,7 +20,7 @@ final class StartPage {
             + "<circle cx='211' cy='180' r='95'/><circle cx='300' cy='241' r='69'/><rect x='92' y='200' width='208' height='110'/></g>"
             + "<clipPath id='l'><rect x='0' y='0' width='140' height='400'/></clipPath>"
             + "<clipPath id='r'><rect x='152' y='0' width='248' height='400'/></clipPath></defs>"
-            + "<use href='#c' fill='#E4E4E7' clip-path='url(#l)'/><use href='#c' fill='#EC673A' clip-path='url(#r)'/></svg>";
+            + "<use href='#c' fill='#E4E4E7' clip-path='url(#l)'/><use href='#c' fill='#4FA8E8' clip-path='url(#r)'/></svg>";
 
     static String html(int port, String caPem) {
         StringBuilder b = new StringBuilder(8192);
