@@ -75,13 +75,13 @@ public final class ThemePaletteTest {
         Harness.test("the sampled colours are the ones the theme uses", () -> {
             // #26639C is the fill of the site map's selected "URL view"
             // segment and of the selected task card's edge bar. #EAEFF5 is
-            // that card's fill and #DFDFDF the unselected segment. #286EAA is
+            // that card's fill and #DFDFDF the unselected segment. #2F8BD0 is
             // the project's own accent.
             Theme.configure(false);
             Expect.equal(hex(Theme.CONTROL), "#26639C", "the control blue");
             Expect.equal(hex(Theme.CONTROL_TINT), "#EAEFF5", "the selection tint");
             Expect.equal(hex(Theme.SEGMENT_OFF), "#DFDFDF", "the unselected segment");
-            Expect.isTrue(near(Theme.ACCENT, 0x28, 0x6E, 0xAA, 3), "the accent is the project blue");
+            Expect.isTrue(near(Theme.ACCENT, 0x2F, 0x8B, 0xD0, 3), "the accent is the project blue");
         });
 
         Harness.test("a tint stays on the right side of its text", () -> {
