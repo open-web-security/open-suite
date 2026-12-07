@@ -388,6 +388,44 @@ public class HttpClient {
                 + (opt.upstream == null ? "" : "@" + opt.upstream.host + ":" + opt.upstream.port);
     }
 
+    /** The header named when the HTTP/2 client refuses a response that carries a connection header, or null. */
+    static String refusedHeader(String error) {
+        if (error == null) return null;
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("Prohibited header name '([^']*)'").matcher(error);
+        return m.find() ? m.group(1) : null;
+    }
+
+    private static boolean safeToRepeat(HttpMessage request) {
+        String m = request.method().toUpperCase(Locale.ROOT);
+        return m.isEmpty() || m.equals("GET") || m.equals("HEAD") || m.equals("OPTIONS") || m.equals("TRACE");
+    }
+
+    /**
+     * The Java HTTP/2 client refuses, as malformed, any answer that carries a
+     * header HTTP/2 does not allow (keep-alive, connection, transfer-encoding,
+     * upgrade, proxy-connection), and there is no way to switch that off. Some
+     * servers send one anyway. A request that can safely be repeated is sent
+     * again over HTTP/1.1 and that answer is shown, with a note; any other is
+     * not sent twice, and the error says what happened.
+     */
+    Result overHttp1IfRefused(HttpService svc, HttpMessage request, Options opt, Result r) {
+        String header = refusedHeader(r.error);
+        if (header == null) return r;
+        if (safeToRepeat(request)) {
+            Result again = sendOnce(svc, request, opt, HttpMode.HTTP_1);
+            if (again.ok()) {
+                again.note = "The server answered over HTTP/2 with a '" + header + "' header, which HTTP/2 does not allow and the HTTP/2 client refuses."
+                        + " The request was sent again over HTTP/1.1, and that answer is shown.";
+                return again;
+            }
+            return r;
+        }
+        r.error = "The server answered over HTTP/2 with a '" + header + "' header, which HTTP/2 does not allow, and the HTTP/2 client refused the answer."
+                + " The request did reach the server; it was not sent again because a " + request.method() + " request may change something."
+                + " To see the answer, send it over HTTP/1.1.";
+        return r;
+    }
+
     private Result sendOnce(HttpService svc, HttpMessage request, Options opt, HttpMode mode) {
         // The HTTP/2 client connects straight to the host. Where the settings route the host through a proxy
         // or to another address, HTTP/1 is used, so the request goes the way the user set, and the result says so.
@@ -398,11 +436,15 @@ public class HttpClient {
             return viaSettings;
         }
         if (mode != null && mode != HttpMode.HTTP_1) {
-            if (mode == opt.mode) return Http2Client.send(svc, request, opt);
-            Options other = new Options();
-            copy(opt, other);
-            other.mode = mode;
-            return Http2Client.send(svc, request, other);
+            Result r;
+            if (mode == opt.mode) r = Http2Client.send(svc, request, opt);
+            else {
+                Options other = new Options();
+                copy(opt, other);
+                other.mode = mode;
+                r = Http2Client.send(svc, request, other);
+            }
+            return overHttp1IfRefused(svc, request, opt, r);
         }
         // A kept connection is tried first; if it has gone stale the request is sent again on a new one.
         String key = idleKey(svc, opt);
