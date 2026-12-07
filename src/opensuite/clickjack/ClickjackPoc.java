@@ -37,7 +37,7 @@ public final class ClickjackPoc {
                 + "    left: " + offsetX + "px;\n"
                 + "    z-index: 2;\n"
                 + "    padding: 12px 20px;\n"
-                + "    background: #2f8bd0;\n"
+                + "    background: #286eaa;\n"
                 + "    color: #fff;\n"
                 + "    font-size: 18px;\n"
                 + "    border-radius: 4px;\n"

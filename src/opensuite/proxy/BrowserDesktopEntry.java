@@ -27,7 +27,7 @@ final class BrowserDesktopEntry {
     static final String WM_CLASS = "opensuite-browser";
 
     private static final int[] SIZES = {16, 22, 24, 32, 48, 64, 128, 256};
-    private static final Color ACCENT = new Color(0x2F, 0x8B, 0xD0);
+    private static final Color ACCENT = new Color(0x28, 0x6E, 0xAA);
 
     private static final String ENTRY = """
             [Desktop Entry]

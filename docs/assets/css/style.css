@@ -3,8 +3,8 @@
 :root,
 :root[data-theme="light"]{
   color-scheme:light;
-  --orange:#1f6fb2;
-  --orange-d:#185a92;
+  --orange:#205888;
+  --orange-d:#1a476e;
   --on-orange:#ffffff;
   --ink:#16263b;
   --heading:#14233b;
@@ -31,7 +31,7 @@
   --band-muted:#b6c6da;
   --band-link:#8cc8f5;
   --band-link-hover:#ffd0b8;
-  --band-check:#2f8bd0;
+  --band-check:#286eaa;
   --band-border:transparent;
   --band-shot-border:rgba(255,255,255,.10);
   --band-shot-shadow:0 20px 50px -20px rgba(0,0,0,.60);

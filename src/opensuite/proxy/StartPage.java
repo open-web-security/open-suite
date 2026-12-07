@@ -20,7 +20,7 @@ final class StartPage {
             + "<circle cx='211' cy='180' r='95'/><circle cx='300' cy='241' r='69'/><rect x='92' y='200' width='208' height='110'/></g>"
             + "<clipPath id='l'><rect x='0' y='0' width='140' height='400'/></clipPath>"
             + "<clipPath id='r'><rect x='152' y='0' width='248' height='400'/></clipPath></defs>"
-            + "<use href='#c' fill='#E4E4E7' clip-path='url(#l)'/><use href='#c' fill='#2F8BD0' clip-path='url(#r)'/></svg>";
+            + "<use href='#c' fill='#E4E4E7' clip-path='url(#l)'/><use href='#c' fill='#286EAA' clip-path='url(#r)'/></svg>";
 
     static String html(int port, String caPem) {
         StringBuilder b = new StringBuilder(8192);
@@ -31,16 +31,16 @@ final class StartPage {
          .append("min-height:100vh;display:flex;flex-direction:column}")
          // The banner: a dark ground with a soft glow at the top and a few faint lines across it.
          .append(".hero{position:relative;overflow:hidden;background:#0B0B1E;color:#fff;padding:64px 40px 150px;")
-         .append("background-image:radial-gradient(45% 60% at 50% 0%,rgba(47,139,208,.20),transparent 70%)}")
+         .append("background-image:radial-gradient(45% 60% at 50% 0%,rgba(40,110,170,.20),transparent 70%)}")
          .append(".hero svg.lines{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}")
          .append(".in{position:relative;max-width:1180px;margin:0 auto;display:flex;gap:32px;align-items:flex-start}")
-         .append(".mark{flex:none;width:84px;height:84px;margin-top:14px;border-radius:16px;background:#17172C;border:1px solid rgba(47,139,208,.55);")
-         .append("box-shadow:0 0 22px rgba(47,139,208,.35);display:flex;align-items:center;justify-content:center}.mark svg{width:60px;height:60px}")
-         .append("h1{font-size:88px;line-height:1.1;margin:0;font-weight:800;letter-spacing:-2.5px;white-space:nowrap}h1 span{color:#2F8BD0}")
+         .append(".mark{flex:none;width:84px;height:84px;margin-top:14px;border-radius:16px;background:#17172C;border:1px solid rgba(40,110,170,.55);")
+         .append("box-shadow:0 0 22px rgba(40,110,170,.35);display:flex;align-items:center;justify-content:center}.mark svg{width:60px;height:60px}")
+         .append("h1{font-size:88px;line-height:1.1;margin:0;font-weight:800;letter-spacing:-2.5px;white-space:nowrap}h1 span{color:#286EAA}")
          .append(".lead{font-size:28px;line-height:1.4;color:#E6E6EE;max-width:740px;margin:26px 0 0}")
          .append(".note{font:15px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:#C9C9D6;margin:22px 0 0}")
-         .append("a.btn{display:inline-block;font-weight:700;color:#fff;background:#2F8BD0;text-decoration:none;border-radius:3px}")
-         .append("a.btn:hover{background:#256FA6}.hero a.btn{font-size:18px;padding:18px 36px;margin-top:36px}")
+         .append("a.btn{display:inline-block;font-weight:700;color:#fff;background:#286EAA;text-decoration:none;border-radius:3px}")
+         .append("a.btn:hover{background:#205888}.hero a.btn{font-size:18px;padding:18px 36px;margin-top:36px}")
          .append(".cols{flex:1;display:grid;grid-template-columns:repeat(4,1fr);gap:40px;padding:76px 40px 40px}")
          .append(".cols h2{font-size:21px;margin:0 0 12px;color:#0B0B1E}.cols p{margin:0 0 24px;color:#4A5563;min-height:78px}")
          .append(".cols a.btn{font-size:15px;padding:11px 20px}")
@@ -49,7 +49,7 @@ final class StartPage {
          .append("@media(max-width:640px){.in{flex-direction:column}h1{font-size:44px}.cols{grid-template-columns:1fr}}")
          .append("</style></head><body>");
         b.append("<div class=\"hero\">")
-         .append("<svg class=\"lines\" viewBox=\"0 0 1900 620\" preserveAspectRatio=\"xMidYMid slice\" fill=\"none\" stroke=\"#2F8BD0\" stroke-opacity=\".13\" stroke-width=\"2\">")
+         .append("<svg class=\"lines\" viewBox=\"0 0 1900 620\" preserveAspectRatio=\"xMidYMid slice\" fill=\"none\" stroke=\"#286EAA\" stroke-opacity=\".13\" stroke-width=\"2\">")
          .append("<path d=\"M-40 560 L420 40 L900 40\"/><path d=\"M300 620 L640 250 L1500 250 L1500 620\"/><path d=\"M1180 620 L1620 90 L1960 90\"/><path d=\"M1700 300 L1960 20\"/></svg>")
          .append("<div class=\"in\"><div class=\"mark\">").append(LOGO).append("</div><div>")
          .append("<h1>Open Suite, <span>open source.</span></h1>")
