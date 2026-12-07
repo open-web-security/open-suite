@@ -98,7 +98,7 @@ public class WebSocketTab extends JPanel {
     private final JButton send = Ui.primaryButton("Send", "Send the message");
     private final JButton reconnect = Ui.button("Reconnect");
     private final JComboBox<String> direction = Ui.combo(new String[0]);
-    private final JCheckBox nextReceived = Ui.check(NEXT_RECEIVED, false);
+    private final JCheckBox nextReceived = Ui.check(NEXT_RECEIVED, true);   // ticked from the start
     /** On while the connection is open; turning it off closes it, on again reconnects. */
     private final opensuite.ui.SmallSwitch toggle = new opensuite.ui.SmallSwitch(false);
     private final JLabel idLabel = Ui.label("WebSocket ID:");
@@ -225,7 +225,9 @@ public class WebSocketTab extends JPanel {
         head.setBackground(Theme.BG);
         head.setBorder(BorderFactory.createCompoundBorder(
                 BorderFactory.createMatteBorder(0, 0, 1, 0, Theme.BORDER), Ui.pad(10, 10, 9, 10)));
-        head.add(idLabel, BorderLayout.WEST);
+        // The address takes the room the marks leave, cut short with "..." when long, never under the marks.
+        idLabel.setMinimumSize(new Dimension(0, 0));
+        head.add(idLabel, BorderLayout.CENTER);
         head.add(marks, BorderLayout.EAST);
 
         send.setBorder(Ui.pad(0, 0, 0, 0));
@@ -865,6 +867,7 @@ public class WebSocketTab extends JPanel {
         boolean known = webSocketUri(url) != null;
         int id = relay != null ? relay.id : ownId;
         idLabel.setText("WebSocket ID:" + (known ? " " + (id > 0 ? id + " : " : "") + shownUrl(url) : ""));
+        idLabel.setToolTipText(known ? url : null);
         toggle.setOn(open);
         toggle.setEnabled(known);
         send.setEnabled(open);
@@ -883,6 +886,9 @@ public class WebSocketTab extends JPanel {
 
     /** The URL as the header shows it: the http form the handshake was made with. */
     private static String shownUrl(String ws) {
+        // The address without its query ("https://host/socket.io/").
+        int q = ws.indexOf('?');
+        if (q >= 0) ws = ws.substring(0, q);
         String low = ws.toLowerCase(Locale.ROOT);
         if (low.startsWith("wss://")) return "https://" + ws.substring(6);
         if (low.startsWith("ws://")) return "http://" + ws.substring(5);
