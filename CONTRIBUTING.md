@@ -73,7 +73,7 @@ The source lives under `src/opensuite/`:
 
 - `core` - shared services: the suite context, message store, scope, scan tasks,
   issues, HTTP primitives.
-- `engine` - drives the bundled OWASP ZAP scan engine, run headless: starting it,
+- `engine` - drives the bundled ZAP scan engine, run headless: starting it,
   running crawl-and-audit, mapping ZAP's findings into Open Suite issues and its
   traffic into the logger, and configuring ZAP's rules. All detection is ZAP's;
   Open Suite keeps none of its own.

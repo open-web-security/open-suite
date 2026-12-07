@@ -3163,7 +3163,7 @@ public class DashboardTool implements ToolModule {
         opensuite.engine.ZapEngine ze = zapEngine();
         if (ze == null || !ze.available()) {
             JOptionPane.showMessageDialog(ctx.frame(),
-                    "The scan engine (OWASP ZAP) is not installed.\n"
+                    "The scan engine (ZAP) is not installed.\n"
                     + "Run ./fetch-zap.sh to add it, then try again.",
                     "Scan engine required", JOptionPane.WARNING_MESSAGE);
             return;
@@ -3226,7 +3226,7 @@ public class DashboardTool implements ToolModule {
         opensuite.engine.ZapEngine ze = zapEngine();
         if (ze == null || !ze.available()) {
             JOptionPane.showMessageDialog(ctx.frame(),
-                    "The scan engine (OWASP ZAP) is not installed.\n"
+                    "The scan engine (ZAP) is not installed.\n"
                     + "Run ./fetch-zap.sh to add it, then try again.",
                     "Scan engine required", JOptionPane.WARNING_MESSAGE);
             return;

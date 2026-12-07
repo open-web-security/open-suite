@@ -14,7 +14,7 @@ import java.util.zip.ZipInputStream;
 import opensuite.core.Debug;
 
 /**
- * Lifecycle for the bundled OWASP ZAP scan engine.
+ * Lifecycle for the bundled ZAP scan engine.
  *
  * <p>ZAP is run with no user interface, as a headless daemon child process on the
  * loopback. Open Suite never shows anything of ZAP; it finds the engine jar, starts
@@ -170,10 +170,10 @@ public final class ZapEngine {
             String j = findJar(dir);
             if (j == null) continue;
             String v = j.replaceAll(".*/zap-([0-9.]+)\\.jar$", "$1");
-            return "OWASP ZAP " + v;
+            return "ZAP " + v;
         }
-        if (bundled != null) return "OWASP ZAP " + bundled;
-        return "OWASP ZAP (none found: run fetch-zap.sh or use a release build)";
+        if (bundled != null) return "ZAP " + bundled;
+        return "ZAP (none found: run fetch-zap.sh or use a release build)";
     }
 
     private static List<String> candidateDirs() {

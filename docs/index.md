@@ -1,7 +1,7 @@
 ---
 layout: default
 title: Open Suite
-description: Free and open-source web security testing - an intercepting proxy and web application security testing suite with Repeater, Intruder and Collaborator, powered by the OWASP ZAP engine.
+description: Free and open-source web security testing - an intercepting proxy and web application security testing suite with Repeater, Intruder and Collaborator, powered by the ZAP engine.
 ---
 
 <section class="hero">
@@ -15,7 +15,7 @@ description: Free and open-source web security testing - an intercepting proxy a
         <a class="btn btn-ghost" href="{{ site.baseurl }}/docs/getting-started/">Get started</a>
         <a class="btn btn-ghost" href="https://github.com/open-web-security/open-suite">View on GitHub</a>
       </div>
-      <p class="hero-note">One self-contained download per system. Java, the OWASP ZAP engine and the testing browser are bundled inside.</p>
+      <p class="hero-note">One self-contained download per system. Java, the ZAP engine and the testing browser are bundled inside.</p>
     </div>
     <div class="hshot">
       <a href="{{ site.baseurl }}/images/dashboard.png">
@@ -51,7 +51,7 @@ description: Free and open-source web security testing - an intercepting proxy a
       </div>
       <ul class="checks">
         <li>{% include check.html %}<div><strong>A complete proxy-first suite.</strong><span>Intercept, inspect, replay, fuzz and log HTTP and WebSocket traffic.</span></div></li>
-        <li>{% include check.html %}<div><strong>Scanning on the OWASP ZAP engine.</strong><span>Crawl and audit with a widely trusted detection engine, from a guided wizard.</span></div></li>
+        <li>{% include check.html %}<div><strong>Scanning on the ZAP engine.</strong><span>Crawl and audit with a widely trusted detection engine, from a guided wizard.</span></div></li>
         <li>{% include check.html %}<div><strong>Guided from the first launch.</strong><span>Open or create a project, then drive a scan through a step-by-step configuration.</span></div></li>
         <li>{% include check.html %}<div><strong>Scan tiers that fit the job.</strong><span>Pick Lightweight, Fast, Balanced or Deep, or build a Custom scan with full control over depth and strength.</span></div></li>
         <li>{% include check.html %}<div><strong>Scope that keeps the noise out.</strong><span>Add hosts and paths to scope, and let every tool and the scan engine obey it.</span></div></li>
@@ -126,7 +126,7 @@ description: Free and open-source web security testing - an intercepting proxy a
     </div>
     <div class="faq">
       <details><summary>What is Open Suite for?</summary><p>Web security testing. Open Suite offers the intercepting-proxy workflow with Proxy, Repeater, Intruder, Collaborator, Sequencer, Decoder and Comparer, under the AGPL v3.0 with no paid tier.</p></details>
-      <details><summary>How is this different from OWASP ZAP?</summary><p>Open Suite uses the ZAP engine for crawling and scanning and puts a proxy-first interface on top of it. All detection comes from ZAP.</p></details>
+      <details><summary>How is this different from ZAP?</summary><p>Open Suite uses the ZAP engine for crawling and scanning and puts a proxy-first interface on top of it. All detection comes from ZAP.</p></details>
       <details><summary>Which platforms are supported?</summary><p>64-bit Linux through an AppImage, Apple Silicon macOS through a disk image, and 64-bit Windows through a portable zip. Each bundles its own runtime, engine and browser. There are no Linux ARM64, Intel Mac or 32-bit builds yet.</p></details>
       <details><summary>Does anything need installing?</summary><p>No. Java, the scan engine and the testing browser are inside each download. On macOS you drag the app to Applications; on Windows you unpack the zip and run OpenSuite.exe.</p></details>
       <details><summary>Is it really free?</summary><p>Yes. Open Suite is released under the GNU AGPL v3.0. Every capability is open, with nothing reserved for a paid edition.</p></details>

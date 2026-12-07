@@ -8,7 +8,7 @@ lead: A proxy-first workspace for web application testing, ready to run from one
 
 # Getting started
 
-Open Suite captures, inspects, replays and edits the traffic between a browser and a web application. It also crawls and audits a target for real vulnerabilities, with findings from the OWASP ZAP engine shown in a clear issue view. Everything sits in one window, with the whole toolset one click away.
+Open Suite captures, inspects, replays and edits the traffic between a browser and a web application. It also crawls and audits a target for real vulnerabilities, with findings from the ZAP engine shown in a clear issue view. Everything sits in one window, with the whole toolset one click away.
 
 It is built for penetration testers, bug bounty hunters, AppSec engineers and students who want a professional intercepting-proxy workflow without a commercial licence.
 
@@ -24,7 +24,7 @@ There are no Linux ARM64 builds, no Intel Mac builds and no 32-bit builds. The J
 
 ## What you need
 
-Nothing extra. Each release carries its own Java 25 runtime, the OWASP ZAP scan engine and a Chromium testing browser. Components set themselves up on first use, and nothing is downloaded later when you use a release package. You do not need Java installed on your machine.
+Nothing extra. Each release carries its own Java 25 runtime, the ZAP scan engine and a Chromium testing browser. Components set themselves up on first use, and nothing is downloaded later when you use a release package. You do not need Java installed on your machine.
 
 See the [install guide]({{ site.baseurl }}/docs/install/) for the download and the first-launch prompts on each platform.
 

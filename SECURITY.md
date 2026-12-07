@@ -20,7 +20,7 @@ Please include, as far as you can:
 - The commit or release you tested.
 - Steps to reproduce, or a proof of concept.
 - What an attacker could gain, and any conditions required.
-- Whether the issue is in Open Suite itself, in the pinned OWASP ZAP engine, or
+- Whether the issue is in Open Suite itself, in the pinned ZAP engine, or
   in the bundled Chromium build.
 
 ## Scope

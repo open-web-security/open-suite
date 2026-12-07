@@ -8,7 +8,7 @@ developers; a user never has to think about it.
 
 | Tool | Version pin | Where | How it is installed | Licence |
 |---|---|---|---|---|
-| OWASP ZAP (scan engine) | `tools/versions` | `engine/` | `./fetch-zap.sh` | Apache 2.0 |
+| ZAP (scan engine) | `tools/versions` | `engine/` | `./fetch-zap.sh` | Apache 2.0 |
 | Chromium (browser) | `tools/versions` | `browser/` | `./fetch-browser.sh` | BSD |
 | BouncyCastle (CA) | `tools/versions` | `lib/` | jar in `lib/` | MIT |
 | Brotli decoder | `tools/versions` | `lib/` | jar in `lib/` | MIT |

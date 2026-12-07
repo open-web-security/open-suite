@@ -8,7 +8,7 @@ lead: Open Suite is a shell that hosts independent tools around one shared conte
 
 # Architecture
 
-<p>The application is a Java Swing desktop program. A small shell builds the window, every tool contributes tabs to it, and all shared state lives in one object. Detection is delegated to the bundled OWASP ZAP engine; Open Suite does not implement its own scanning rules.</p>
+<p>The application is a Java Swing desktop program. A small shell builds the window, every tool contributes tabs to it, and all shared state lives in one object. Detection is delegated to the bundled ZAP engine; Open Suite does not implement its own scanning rules.</p>
 
 <h2>Major components</h2>
 

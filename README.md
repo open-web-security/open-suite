@@ -2,7 +2,7 @@
 
 <img src="icon/wordmark.svg" alt="Open Suite" height="56">
 
-<p>A free and open-source web security testing suite, built on the trusted OWASP ZAP engine.</p>
+<p>A free and open-source web security testing suite, built on the trusted ZAP engine.</p>
 
 <p>
 <a href="https://github.com/open-web-security/open-suite/releases/latest/download/opensuite-x86_64.appimage"><img src="https://img.shields.io/badge/Download-AppImage%20for%20Linux-EC673A?style=for-the-badge&labelColor=414143&logo=linux&logoColor=white" alt="Download the latest AppImage for Linux"></a>
@@ -62,10 +62,10 @@ open source software possible - if Open Suite is useful to you, consider support
 ## Why we built it
 
 Too much web security testing software is commercial and
-closed, with their most useful features behind a paid licence. OWASP ZAP is a
+closed, with their most useful features behind a paid licence. ZAP is a
 powerful open engine, but its interface is unfamiliar to the many testers who work
 proxy-first. Open Suite brings the two together: a familiar intercepting-proxy workflow on
-top of the trusted OWASP ZAP detection engine, open and familiar to anyone who has
+top of the trusted ZAP detection engine, open and familiar to anyone who has
 worked with an intercepting proxy before.
 
 It is a complete testing workspace that anyone can run, inspect and extend, with no
@@ -141,7 +141,7 @@ audits it for real vulnerabilities: injection, cross-site scripting, broken acce
 control, information disclosure, misconfiguration and more. Findings land in a
 clear issue view with the request, response and the matched evidence highlighted,
 ready to triage or hand straight to a developer. The detection is built on the
-proven OWASP ZAP engine, so what Open Suite reports holds up.
+proven ZAP engine, so what Open Suite reports holds up.
 
 Choose how hard a scan digs with a scan configuration: Lightweight, Fast,
 Balanced or Deep. Every tier tests the same ground, so they differ only in how
@@ -171,7 +171,7 @@ and the report lists the findings site by site.
 ## Highlights
 
 - **Proxy-first by design** - intercept, replay and edit live traffic, with the whole toolset one click away.
-- **Detection that stands up** - crawl and audit with the proven OWASP ZAP engine, so the findings hold up.
+- **Detection that stands up** - crawl and audit with the proven ZAP engine, so the findings hold up.
 - **Everything in one window** - repeater, intruder, sequencer, decoder, comparer, collaborator and a full logger.
 - **One self-contained file** - every release is one download per system (a Linux AppImage, a Mac disk image, a Windows zip) with its own runtime, the scan engine and the testing browser built in; download it and run it.
 - **Open and hackable** - AGPL v3.0: read it, change it, extend it, with no gate on its core capabilities.
@@ -312,8 +312,8 @@ Yes. Open Suite gives you the intercepting-proxy workflow testers know, with Pro
 Repeater, Intruder, Collaborator, Sequencer, Decoder and Comparer, under the AGPL-3.0
 with no paid tier and no feature gate.
 
-**What is the difference between Open Suite and OWASP ZAP?**
-Open Suite uses the OWASP ZAP engine for crawling and scanning, and puts a familiar,
+**What is the difference between Open Suite and ZAP?**
+Open Suite uses the ZAP engine for crawling and scanning, and puts a familiar,
 recognisable interface and workflow on top of it. If you trust ZAP's detection but want
 a proxy-first workspace, Open Suite is that front end.
 

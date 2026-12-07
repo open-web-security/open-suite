@@ -59,7 +59,7 @@ public class ActiveScanPanel extends JPanel {
         buttons.add(refresh); buttons.add(status);
 
         JTextArea note = Ui.note(
-            "Active (attack) rules of the scan engine (OWASP ZAP). Enable the "
+            "Active (attack) rules of the scan engine (ZAP). Enable the "
             + "checks an audit should run, and set each rule's attack strength (how intensively it "
             + "probes) and alert threshold. The policy applies to scans launched from the "
             + "dashboard.");

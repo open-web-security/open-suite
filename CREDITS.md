@@ -10,7 +10,7 @@ released under the same licence as the rest of the project.
 Open Suite drives these external tools, fetched on demand into the product rather
 than packed into the jar:
 
-- **OWASP ZAP** (Zed Attack Proxy), by the ZAP dev team / Checkmarx, licensed
+- **ZAP** (Zed Attack Proxy), by the ZAP dev team / Checkmarx, licensed
   Apache 2.0. Source: https://github.com/zaproxy/zaproxy. Open Suite runs ZAP with
   no user interface, as a headless scan engine on the loopback: its crawler
   (spider) and active-scan rules power Open Suite's crawl and audit, and its

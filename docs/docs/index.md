@@ -8,7 +8,7 @@ lead: Open Suite is a free, open-source intercepting proxy and web application s
 
 # Documentation
 
-Open Suite is a free, open-source (AGPL-3.0) intercepting proxy and web application security testing suite. It puts a proxy-first workspace, with Proxy, Repeater, Intruder and Collaborator, on top of the OWASP ZAP scan engine. Each release bundles its own Java runtime, scan engine and testing browser, so one download is all you need.
+Open Suite is a free, open-source (AGPL-3.0) intercepting proxy and web application security testing suite. It puts a proxy-first workspace, with Proxy, Repeater, Intruder and Collaborator, on top of the ZAP scan engine. Each release bundles its own Java runtime, scan engine and testing browser, so one download is all you need.
 
 ## Start here
 

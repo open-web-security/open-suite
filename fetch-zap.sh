@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Download the OWASP ZAP engine that Open Suite drives as its crawl + audit backend.
+# Download the ZAP engine that Open Suite drives as its crawl + audit backend.
 #
 # Open Suite runs ZAP (Apache 2.0, by the ZAP dev team / Checkmarx) with NO user
 # interface, purely as a headless scan engine on the loopback. Nothing of ZAP is

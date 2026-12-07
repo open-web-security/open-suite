@@ -12,7 +12,7 @@ Fetch them once:
 
 ```
 ./fetch-jdk.sh       # portable Temurin JDK into jdk/  (required for a portable AppImage)
-./fetch-zap.sh       # OWASP ZAP scan engine into engine/
+./fetch-zap.sh       # ZAP scan engine into engine/
 ./fetch-browser.sh   # the testing browser into browser/  (required to package the AppImage)
 ```
 
@@ -195,7 +195,7 @@ find squashfs-root -type f \( -name '*.so*' -o -perm -u+x \) \
 A few parts are non-obvious and worth knowing before changing them.
 
 **The scan engine runs as a separate process.** The release jar embeds the trimmed
-OWASP ZAP engine as a resource (`/opensuite/engine/engine.zip`, put there by
+ZAP engine as a resource (`/opensuite/engine/engine.zip`, put there by
 `release.sh`). On first use `opensuite.engine.ZapEngine` extracts it once to
 `~/.opensuite/engine`, then launches it **headless as its own Java process** using
 the bundled runtime (`java.home/bin/java`). Open Suite never links ZAP in-process; it
@@ -315,7 +315,7 @@ startup, so both launchers (`AppRun` written by `package-appimage.sh`, and
 `run.sh`) set it when `XDG_CURRENT_DESKTOP` names one of those and the caller
 has not set it already. The in-app scale relaunch inherits the environment.
 
-**The engine carries one add-on of our own.** `engine-addon/` is a small OWASP ZAP
+**The engine carries one add-on of our own.** `engine-addon/` is a small ZAP
 add-on, built by `tools/build-gate.sh` into the engine's add-on folder whenever
 `build.sh` finds an engine to compile it against. It does what the engine's API
 cannot: it holds a scan's requests while the scan is paused or its session is being

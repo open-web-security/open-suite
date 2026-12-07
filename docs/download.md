@@ -7,7 +7,7 @@ description: Download Open Suite for Linux, macOS or Windows, with system requir
 <section class="page-header">
   <div class="wrap">
     <h1>Download Open Suite</h1>
-    <p class="lead">Choose your system. Each download is a self-contained package with its own Java 25 runtime, OWASP ZAP scan engine and Chromium testing browser inside.</p>
+    <p class="lead">Choose your system. Each download is a self-contained package with its own Java 25 runtime, ZAP scan engine and Chromium testing browser inside.</p>
   </div>
 </section>
 

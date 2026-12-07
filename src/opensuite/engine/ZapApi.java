@@ -14,7 +14,7 @@ import opensuite.core.Debug;
 import opensuite.spider.Cdp.JsonValue;
 
 /**
- * Thin client for the OWASP ZAP JSON API over the loopback.
+ * Thin client for the ZAP JSON API over the loopback.
  *
  * <p>Open Suite drives ZAP purely as a headless scan engine: this talks to the
  * daemon's REST API ({@code /JSON/<component>/<view|action>/<name>/}) and parses

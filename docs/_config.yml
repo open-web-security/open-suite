@@ -9,7 +9,7 @@
 # "pretty" gives each page a clean URL (/open-suite/download/ rather than
 # /open-suite/download.html) and keeps links stable when a file is renamed.
 title: Open Suite
-description: Free and open-source web security testing - an intercepting proxy and web application security testing suite with Repeater, Intruder and Collaborator, powered by the OWASP ZAP engine.
+description: Free and open-source web security testing - an intercepting proxy and web application security testing suite with Repeater, Intruder and Collaborator, powered by the ZAP engine.
 url: https://open-web-security.github.io
 baseurl: /open-suite
 permalink: pretty

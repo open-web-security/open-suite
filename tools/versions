@@ -28,7 +28,7 @@ BOUNCYCASTLE_UTIL_SHA256=af46dd381553fdc466cd0c18f8bf2144c7dbcb7337eee3e16cab15e
 BROTLI_DEC_VERSION=0.1.2
 BROTLI_DEC_SHA256=615c0c3efef990d77831104475fba6a1f7971388691d4bad1471ad84101f6d52
 
-# OWASP ZAP engine (crawl + active scan backend, run headless)
+# ZAP engine (crawl + active scan backend, run headless)
 ZAP_VERSION=2.17.1
 ZAP_SHA256=2701b3e6b2df74d6c68af6aa3a1bbe0185eb3ba56c304fd48e921c4beefa5070
 

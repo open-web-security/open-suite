@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Build a self-contained, timestamped release jar for Linux.
 #
-# Unlike build.sh (a lean ~10 MB dev jar), this embeds the trimmed OWASP ZAP scan
+# Unlike build.sh (a lean ~10 MB dev jar), this embeds the trimmed ZAP scan
 # engine inside the jar as a resource. On first run the app extracts it once to
 # ~/.opensuite/engine and runs it headless, so the single jar is self-contained:
 # download one file, `java -jar opensuite.jar`, and scanning works. The local

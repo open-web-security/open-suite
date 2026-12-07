@@ -156,7 +156,7 @@ public final class Unbuilt {
 
     /** The clipboard payload: the lines a developer needs to find and build the feature. */
     private String prompt() {
-        return "Open Suite (Java/Swing security testing suite, OWASP ZAP engine).\n"
+        return "Open Suite (Java/Swing security testing suite, ZAP engine).\n"
              + "Implement: " + location + "  [" + code + "].\n"
              + "Currently a UI placeholder, not wired to the engine.";
     }

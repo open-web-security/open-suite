@@ -75,7 +75,7 @@ public final class AboutDialog {
 
     private static String engineVersion() {
         try { return opensuite.engine.ZapEngine.describe(); }
-        catch (Exception e) { return "OWASP ZAP"; }
+        catch (Exception e) { return "ZAP"; }
     }
 
     public static void open(String url) {

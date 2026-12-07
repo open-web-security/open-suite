@@ -12,9 +12,9 @@ lead: Short answers, with links to the pages that go into detail.
 
 Web security testing. Open Suite gives you an intercepting-proxy workflow, with Proxy, HTTP history, Repeater, Intruder, Collaborator, Sequencer, Decoder and Comparer, under the GNU AGPL v3.0 with no paid tier and no feature gate. Start with [Getting started]({{ site.baseurl }}/docs/getting-started/).
 
-## How does Open Suite relate to OWASP ZAP?
+## How does Open Suite relate to ZAP?
 
-Open Suite uses the OWASP ZAP engine for crawling and scanning and puts a familiar, proxy-first interface and workflow on top of it. ZAP runs headless as its own process; all detection comes from it, and its findings are mapped into Open Suite's issue view. If you trust ZAP's detection but want a proxy-first workspace, Open Suite is that front end. A small add-on of our own runs inside the engine for things its API does not offer. See [Tools and reference]({{ site.baseurl }}/docs/tools/).
+Open Suite uses the ZAP engine for crawling and scanning and puts a familiar, proxy-first interface and workflow on top of it. ZAP runs headless as its own process; all detection comes from it, and its findings are mapped into Open Suite's issue view. If you trust ZAP's detection but want a proxy-first workspace, Open Suite is that front end. A small add-on of our own runs inside the engine for things its API does not offer. See [Tools and reference]({{ site.baseurl }}/docs/tools/).
 
 ## Which tools and platforms does it support?
 
@@ -22,7 +22,7 @@ The toolset includes Dashboard, Target, Proxy, Logger, Intruder, Repeater, Colla
 
 ## What is bundled with a download?
 
-Each release is one self-contained file or folder holding its own Java 25 runtime, the OWASP ZAP scan engine and a Chromium testing browser. The engine is extracted once to `~/.opensuite/engine` on first use, and the browser runs with an isolated profile under `~/.opensuite/browser`, already routed through the proxy and trusting the CA. Nothing is downloaded later when you use a release package. See [Getting started]({{ site.baseurl }}/docs/getting-started/).
+Each release is one self-contained file or folder holding its own Java 25 runtime, the ZAP scan engine and a Chromium testing browser. The engine is extracted once to `~/.opensuite/engine` on first use, and the browser runs with an isolated profile under `~/.opensuite/browser`, already routed through the proxy and trusting the CA. Nothing is downloaded later when you use a release package. See [Getting started]({{ site.baseurl }}/docs/getting-started/).
 
 ## Why does the browser need a first-run setting, or refuse to start?
 

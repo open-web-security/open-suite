@@ -21,7 +21,7 @@ If you cannot use that channel, open a regular issue containing no details and s
 - the commit or release you tested;
 - steps to reproduce, or a proof of concept;
 - what an attacker could gain and any conditions required;
-- whether the issue is in Open Suite itself, in the pinned OWASP ZAP engine or in the bundled Chromium build.
+- whether the issue is in Open Suite itself, in the pinned ZAP engine or in the bundled Chromium build.
 
 **Scope.** Open Suite's own code and the build and packaging scripts are in scope, including CA and keystore handling, the proxy and its parsers, project file handling and the scripts that fetch the engine, browser and JDK. Out of scope are vulnerabilities in the applications you test, in the ZAP engine itself (report those to the ZAP team), in Chromium builds (report those upstream), and issues that require an attacker to already control the machine Open Suite runs on.
 
@@ -34,7 +34,7 @@ If you cannot use that channel, open a regular issue containing no details and s
 - **The proxy CA is a credential.** Open Suite's CA lives in `~/.opensuite/ca/` and is generated locally on first use; it is never transmitted anywhere. Anyone who can read that file can intercept the machine's proxied TLS traffic, so treat a copy of it as a credential and do not share it.
 - **Local CA certificates.** From the single local CA generated in `~/.opensuite/ca/`, the proxy signs a leaf certificate automatically for each host as it is visited rather than maintaining a manual allowlist of hosts. Only send traffic you are authorised to intercept through the proxy.
 - **The proxy sees everything.** Traffic through Open Suite is recorded in full, including request and response bodies, and is kept in the project you save. Be mindful of secrets and personal data in that traffic and in the project file you share.
-- **An embedded scan engine.** The OWASP ZAP engine runs headless as its own process, driven over a local API, and a small Open Suite add-on extends it where its API falls short. All detection comes from ZAP.
+- **An embedded scan engine.** The ZAP engine runs headless as its own process, driven over a local API, and a small Open Suite add-on extends it where its API falls short. All detection comes from ZAP.
 - **An embedded browser profile.** The testing browser uses an isolated profile under `~/.opensuite/browser`, already routed through the proxy and trusting the CA. That profile contains the session state used for browsing and scans; protect it as you would any logged-in browser profile.
 - **Authorised targets only.** Run scans and intercept traffic only against applications you own or are authorised to test. The engine is bound to the suite scope: a scan that cannot be bound to the scope fails rather than running unbounded. Set your scope before you scan.
 - **Local by design.** State is kept on your machine and is not sent to third-party services. There is no telemetry and no AI features, because sending traffic to a third-party model is not acceptable in the environments this tool is used in.

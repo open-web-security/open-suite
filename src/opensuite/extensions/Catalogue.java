@@ -10,7 +10,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * The extension store catalogue. Open Suite runs on the OWASP ZAP engine, so the
+ * The extension store catalogue. Open Suite runs on the ZAP engine, so the
  * add-ons it can use are ZAP's: the catalogue lists the engine's marketplace
  * add-ons by their real identifiers. A user or a packager can extend or replace
  * the list with {@code ~/.opensuite/extensions-catalogue.txt}, one entry per

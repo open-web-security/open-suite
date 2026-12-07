@@ -8,7 +8,7 @@ lead: One download per platform, with the Java runtime, scan engine and testing 
 
 # Install
 
-Every release is one self-contained download. The Java runtime, OWASP ZAP scan engine and Chromium testing browser are bundled, so there is nothing to install alongside it and nothing is fetched later when you use a release package.
+Every release is one self-contained download. The Java runtime, ZAP scan engine and Chromium testing browser are bundled, so there is nothing to install alongside it and nothing is fetched later when you use a release package.
 
 Get the files from the [download page]({{ site.baseurl }}/download/) or from the [GitHub releases](https://github.com/open-web-security/open-suite/releases/latest). The permanent download links use `/releases/latest/download/<asset>` and always serve the newest release; see [Verify a download]({{ site.baseurl }}/docs/verify/) for how to check which release a link currently resolves to.
 

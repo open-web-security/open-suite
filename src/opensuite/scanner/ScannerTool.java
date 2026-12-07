@@ -20,7 +20,7 @@ import java.util.Locale;
 /**
  * The passive scan-rule tab.
  *
- * <p>Open Suite no longer runs its own detection; the scan engine is OWASP ZAP.
+ * <p>Open Suite no longer runs its own detection; the scan engine is ZAP.
  * This tab lists ZAP's passive rules and configures them, enable/disable and
  * alert threshold, through ZAP's API, so the changes govern the engine that
  * actually performs the scans. It loads lazily the first time the tab is opened,
@@ -121,7 +121,7 @@ public class ScannerTool implements ToolModule {
         buttons.add(refresh);
 
         JTextArea note = Ui.note(
-            "Passive rules of the scan engine (OWASP ZAP). Disable a rule when it "
+            "Passive rules of the scan engine (ZAP). Disable a rule when it "
             + "is not relevant, or adjust its alert threshold: low reports on weaker evidence and "
             + "finds more at the cost of false positives, high reports only on strong evidence. "
             + "Changes apply to the engine that runs your scans.");

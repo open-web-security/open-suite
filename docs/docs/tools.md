@@ -8,7 +8,7 @@ lead: One window, one shared context, and a tool for every part of a web applica
 
 # Tools and reference
 
-Open Suite is a shell that hosts independent tools around one shared context. Traffic captured by the proxy goes into one message store; the site map, Logger and Dashboard update from it. All detection comes from the OWASP ZAP engine, which Open Suite drives headless over ZAP's local API. As [CONTRIBUTING.md](https://github.com/open-web-security/open-suite/blob/main/CONTRIBUTING.md) puts it: "All detection is ZAP's; Open Suite keeps none of its own." A small add-on of our own runs inside the engine for the things its API does not offer, such as holding a paused scan's requests and reporting how far an audit has got on each address.
+Open Suite is a shell that hosts independent tools around one shared context. Traffic captured by the proxy goes into one message store; the site map, Logger and Dashboard update from it. All detection comes from the ZAP engine, which Open Suite drives headless over ZAP's local API. As [CONTRIBUTING.md](https://github.com/open-web-security/open-suite/blob/main/CONTRIBUTING.md) puts it: "All detection is ZAP's; Open Suite keeps none of its own." A small add-on of our own runs inside the engine for the things its API does not offer, such as holding a paused scan's requests and reporting how far an audit has got on each address.
 
 ## The toolset
 
