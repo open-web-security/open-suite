@@ -196,11 +196,6 @@ public class HistoryContextMenu {
             if (single) saveItem(first);
             else opensuite.report.Export.saveItemsDialog(table, sel);
         }, Glyphs.save(17, Theme.TEXT));
-        if (table.getRowCount() > sel.size()) {
-            addK(menu, "Save all items", null,
-                    () -> opensuite.report.Export.saveItemsDialog(table, allRows()),
-                    Glyphs.save(17, Theme.TEXT));
-        }
         menu.addSeparator();
         addK(menu, "Add to site map", null, () -> { for (LogEntry e : sel) ctx.siteMapChanged(e); }, Glyphs.siteMap(17, Theme.TEXT));
         menu.addSeparator();
