@@ -13,6 +13,29 @@ public final class DropOutOfScopeTest {
     public void run() {
         Harness.suite("drop out-of-scope requests");
 
+        Harness.test("a stored scope that declares a vast array is refused and cleared, so it cannot stop the next start", () -> {
+            Settings s = new Settings();
+            String key = "scope.outOfScope.custom";
+            String before = s.get(key, "");
+            try {
+                // An Object[] of 2^31-1 elements: a few dozen bytes that ask for gigabytes.
+                java.io.ByteArrayOutputStream b = new java.io.ByteArrayOutputStream();
+                java.io.DataOutputStream d = new java.io.DataOutputStream(b);
+                d.writeShort(0xACED); d.writeShort(5);
+                d.writeByte(0x75); d.writeByte(0x72); d.writeUTF("[Ljava.lang.Object;");
+                d.writeLong(0x90CE589F1073296CL); d.writeByte(2); d.writeShort(0); d.writeByte(0x78); d.writeByte(0x70);
+                d.writeInt(Integer.MAX_VALUE);
+                s.set(key, java.util.Base64.getEncoder().encodeToString(b.toByteArray()));
+                StoredScope stored = new StoredScope(s, key);
+                Expect.isTrue(stored.scope().include().isEmpty(), "nothing read");
+                Expect.equal(s.get(key, ""), "", "the bad value is cleared");
+            } catch (Throwable t) {
+                Expect.isTrue(false, "escaped: " + t);
+            } finally {
+                if (before.isEmpty()) s.remove(key); else s.set(key, before);
+            }
+        });
+
         Harness.test("nothing is sent outside the scope once the option is on", () -> {
             SuiteContext ctx = new SuiteContext();
             Settings s = ctx.settings();

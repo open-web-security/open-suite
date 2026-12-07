@@ -51,9 +51,13 @@ public final class StoredScope {
         scope.include().clear();
         scope.exclude().clear();
         if (text.isEmpty()) return;
-        // Only the scope's own classes are read back, whatever the setting holds.
+        // Only the scope's own classes are read back, whatever the setting holds,
+        // and only in sizes a scope could have: a value declaring a vast array or
+        // nesting is refused before any room is made for it.
         try (ObjectInputStream in = new ObjectInputStream(new ByteArrayInputStream(Base64.getDecoder().decode(text)))) {
             in.setObjectInputFilter(info -> {
+                if (info.arrayLength() > MAX_ARRAY || info.depth() > MAX_DEPTH || info.references() > MAX_REFERENCES
+                        || info.streamBytes() > MAX_BYTES) return ObjectInputFilter.Status.REJECTED;
                 Class<?> c = info.serialClass();
                 if (c == null) return ObjectInputFilter.Status.UNDECIDED;
                 while (c.isArray()) c = c.getComponentType();
@@ -64,8 +68,17 @@ public final class StoredScope {
             Scope read = (Scope) in.readObject();
             scope.include().addAll(read.include());
             scope.exclude().addAll(read.exclude());
-        } catch (Exception e) {
-            Debug.error("could not read the scope stored under " + key, e);
+        } catch (Exception | Error e) {
+            if (e instanceof VirtualMachineError && !(e instanceof OutOfMemoryError)) throw (Error) e;
+            // A value that cannot be read is dropped, so it cannot stop the next start as well.
+            Debug.error("could not read the scope stored under " + key + "; it is cleared", e);
+            scope.include().clear();
+            scope.exclude().clear();
+            saved = "";
+            settings.remove(key);
         }
     }
+
+    private static final int MAX_ARRAY = 100_000, MAX_DEPTH = 20, MAX_REFERENCES = 1_000_000;
+    private static final long MAX_BYTES = 16L * 1024 * 1024;
 }
