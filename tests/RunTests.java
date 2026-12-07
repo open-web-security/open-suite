@@ -83,6 +83,7 @@ public final class RunTests {
         new opensuite.ui.PrettyPrintTest().run();
         new opensuite.repeater.RepeaterTabsTest().run();
         new opensuite.repeater.RepeaterGroupsTest().run();
+        new opensuite.repeater.GroupSendTest().run();
         new opensuite.race.RendezvousTest().run();
         new opensuite.race.ReleaseStrategyTest().run();
         new opensuite.race.RaceRunnerTest().run();

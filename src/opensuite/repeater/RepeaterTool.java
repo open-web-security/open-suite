@@ -851,6 +851,45 @@ public class RepeaterTool implements ToolModule {
         t.start();
     }
 
+    /** Most copies one "Duplicate tab N times" makes. */
+    static final int MAX_COPIES = 100;
+
+    private void duplicateDialog(RepeaterTab tab) {
+        JSpinner copies = new JSpinner(new SpinnerNumberModel(10, 1, MAX_COPIES, 1));
+        JPanel form = Ui.form("Copies:", Ui.natural(copies));
+        if (!Ask.confirm(ctx == null ? null : ctx.frame(), "Duplicate tab", form, "Duplicate", copies)) return;
+        duplicateTab(tab, ((Number) copies.getValue()).intValue());
+    }
+
+    /**
+     * Make {@code n} copies of a tab (1 to {@link #MAX_COPIES}) in the tab's group; a tab with no group gets
+     * a new one that holds it and its copies, so the set can be sent together.
+     */
+    java.util.List<RepeaterTab> duplicateTab(RepeaterTab tab, int n) {
+        n = Math.max(1, Math.min(MAX_COPIES, n));
+        java.util.List<RepeaterTab> copies = new java.util.ArrayList<>();
+        for (int i = 0; i < n; i++) copies.add(newTab(tab.service(), new HttpMessage(tab.reqEditor.bytes()), null));
+        TabGroup g = groupOf.get(tab);
+        if (g == null) {
+            java.util.List<Component> members = new java.util.ArrayList<>();
+            members.add(tab);
+            members.addAll(copies);
+            createGroup(freeGroupName(), GROUP_COLORS[tabGroups.size() % GROUP_COLORS.length], members);
+        } else {
+            for (RepeaterTab c : copies) joinGroup(g, c);
+        }
+        return copies;
+    }
+
+    private String freeGroupName() {
+        for (int k = tabGroups.size() + 1; ; k++) {
+            String name = "Group " + k;
+            boolean taken = false;
+            for (TabGroup g : tabGroups) taken |= g.name.equalsIgnoreCase(name);
+            if (!taken) return name;
+        }
+    }
+
     /** Send every tab's request at the same moment, each on its own connection. */
     private void sendAllInParallel() {
         for (RepeaterTab tab : requestTabs()) tab.send();
@@ -870,6 +909,7 @@ public class RepeaterTool implements ToolModule {
         if (http) {
             RepeaterTab tab = (RepeaterTab) c;
             add(m, "Duplicate tab", () -> newTab(tab.service(), new HttpMessage(tab.reqEditor.bytes()), null));
+            add(m, "Duplicate tab N times...", () -> duplicateDialog(tab));
             m.addSeparator();
             add(m, "Send all tabs in sequence (separate connections)", this::sendAllInSequence);
             add(m, "Send all tabs in parallel", this::sendAllInParallel);
@@ -1354,7 +1394,7 @@ public class RepeaterTool implements ToolModule {
         return "ws://";
     }
 
-    private class RepeaterTab extends JPanel {
+    class RepeaterTab extends JPanel {
         private final MessageEditor reqEditor;
         private final MessageEditor respEditor;
         private final JTextField hostField;
