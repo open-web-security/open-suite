@@ -890,6 +890,48 @@ public class RepeaterTool implements ToolModule {
         }
     }
 
+    private GroupSend groupSend;
+
+    private GroupSend groupSend() {
+        if (groupSend == null) groupSend = new GroupSend(this, ctx, opensuite.race.Sender.http());
+        return groupSend;
+    }
+
+    /** The request tabs of a group, in order; folded-away ones count. */
+    private java.util.List<RepeaterTab> requestMembers(TabGroup g) {
+        java.util.List<RepeaterTab> out = new java.util.ArrayList<>();
+        for (Component m : g.members) if (m instanceof RepeaterTab t) out.add(t);
+        return out;
+    }
+
+    /** Send a group's request tabs so that they arrive together. */
+    private void sendGroupTogether(TabGroup g) {
+        java.util.List<RepeaterTab> members = requestMembers(g);
+        groupSend().begin(members, g.name, g.members.size() - members.size());
+    }
+
+    /** Send every request tab so that they arrive together. */
+    private void sendAllTogether() {
+        java.util.List<RepeaterTab> all = requestTabs();
+        groupSend().begin(all, null, visibleTabs().size() - all.size());
+    }
+
+    private static final String TOGETHER_TIP = "Opens every connection first and sends the last byte of all requests at once, to test race conditions.";
+    private static final String NEEDS_TWO_TIP = "Needs at least two request tabs. Use \"Duplicate tab N times\" on a tab to build a group.";
+
+    /** The tab names shown in the results window. */
+    String labelOf(Component tab) {
+        TabGroup g = groupOf.get(tab);
+        int i = tabs.indexOfComponent(tab);
+        if (i >= 0) return tabs.getTitleAt(i);
+        return g == null ? "tab" : titleOf(g, tab);
+    }
+
+    /** Bring a tab to the front. */
+    void showTab(Component tab) {
+        if (tabs.indexOfComponent(tab) >= 0) tabs.setSelectedComponent(tab);
+    }
+
     /** Send every tab's request at the same moment, each on its own connection. */
     private void sendAllInParallel() {
         for (RepeaterTab tab : requestTabs()) tab.send();
@@ -912,7 +954,12 @@ public class RepeaterTool implements ToolModule {
             add(m, "Duplicate tab N times...", () -> duplicateDialog(tab));
             m.addSeparator();
             add(m, "Send all tabs in sequence (separate connections)", this::sendAllInSequence);
-            add(m, "Send all tabs in parallel", this::sendAllInParallel);
+            add(m, "Send all tabs in parallel", this::sendAllInParallel)
+                    .setToolTipText("The tabs start one after another. Use \"together\" to test race conditions.");
+            JMenuItem together = add(m, "Send all tabs together...", this::sendAllTogether);
+            boolean enough = requestTabs().size() >= 2;
+            together.setEnabled(enough);
+            together.setToolTipText(enough ? TOGETHER_TIP : NEEDS_TWO_TIP);
         } else {
             WebSocketTab tab = (WebSocketTab) c;
             add(m, "Duplicate tab", () -> newWebSocketTab(tab.url()));
@@ -963,6 +1010,11 @@ public class RepeaterTool implements ToolModule {
     /** The right-click menu of a group's block. */
     private JPopupMenu groupMenu(TabGroup g) {
         JPopupMenu m = new JPopupMenu();
+        JMenuItem together = add(m, "Send group together...", () -> sendGroupTogether(g));
+        boolean enough = requestMembers(g).size() >= 2;
+        together.setEnabled(enough);
+        together.setToolTipText(enough ? TOGETHER_TIP : NEEDS_TWO_TIP);
+        m.addSeparator();
         add(m, g.collapsed ? "Expand group" : "Collapse group", () -> setGroupCollapsed(g, !g.collapsed));
         add(m, "Edit group", () -> editGroupDialog(g));
         m.addSeparator();
@@ -1217,9 +1269,15 @@ public class RepeaterTool implements ToolModule {
         seq.addActionListener(e -> sendAllInSequence());
         JMenuItem par = new JMenuItem("Send all tabs in parallel");
         par.addActionListener(e -> sendAllInParallel());
+        par.setToolTipText("The tabs start one after another. Use \"together\" to test race conditions.");
+        JMenuItem together = new JMenuItem("Send all tabs together...");
+        together.addActionListener(e -> sendAllTogether());
+        boolean enough = requestTabs().size() >= 2;
+        together.setEnabled(enough);
+        together.setToolTipText(enough ? TOGETHER_TIP : NEEDS_TWO_TIP);
         JMenuItem reopen = new JMenuItem("Reopen closed tab");
         reopen.addActionListener(e -> reopenClosed());
-        for (JMenuItem m : new JMenuItem[]{ seq, par, reopen }) { m.setFont(Ui.PLAIN); menu.add(m); }
+        for (JMenuItem m : new JMenuItem[]{ seq, par, together, reopen }) { m.setFont(Ui.PLAIN); menu.add(m); }
     }
 
     /** Settings > Repeater: how a reissued request is prepared and followed. */
@@ -1793,7 +1851,7 @@ public class RepeaterTool implements ToolModule {
         }
 
         /** What one send needs, read from the tab as it stands. */
-        private record Prepared(HttpService svc, HttpMessage req, HttpClient.Options opt) { }
+        record Prepared(HttpService svc, HttpMessage req, HttpClient.Options opt) { }
 
         private void send() {
             Prepared p = prepare(true);
@@ -1821,7 +1879,7 @@ public class RepeaterTool implements ToolModule {
          * Null, with the reason in the status, when it cannot be sent. With {@code askForTarget} a tab with
          * no target asks for one; without it the tab says it has none.
          */
-        private Prepared prepare(boolean askForTarget) {
+        Prepared prepare(boolean askForTarget) {
             if (hostField.getText().trim().isEmpty()) {
                 if (!askForTarget) { status.setText("No target"); return null; }
                 configureTarget();
@@ -1869,7 +1927,7 @@ public class RepeaterTool implements ToolModule {
         }
 
         /** The tab while its request is out. */
-        private void markSending() {
+        void markSending() {
             status.setText("Waiting");
             lengthLabel.setText("");
             go.setEnabled(false);
@@ -1877,7 +1935,7 @@ public class RepeaterTool implements ToolModule {
         }
 
         /** Put a finished send in the tab: the response, the status line, the history, the Logger and the site map. */
-        private void show(Prepared p, HttpClient.Result r, long ms) {
+        void show(Prepared p, HttpClient.Result r, long ms) {
             go.setEnabled(true);
             cancel.setEnabled(false);
             if (!r.ok()) {
@@ -1905,10 +1963,21 @@ public class RepeaterTool implements ToolModule {
             ctx.siteMapChanged(entry);
         }
 
-        private void showFailure(String message) {
+        void showFailure(String message) {
             go.setEnabled(true);
             cancel.setEnabled(false);
             status.setText("Failed: " + message);
+        }
+
+        /** The status line, for tests and for the results window. */
+        String statusText() { return status.getText(); }
+
+        /** A group send is over: a tab that never got an answer is no longer waiting. */
+        void stopWaiting() {
+            if (go.isEnabled()) return;
+            go.setEnabled(true);
+            cancel.setEnabled(false);
+            status.setText("Not sent");
         }
 
         /** Append a send to this tab's history, truncating any forward entries. */
