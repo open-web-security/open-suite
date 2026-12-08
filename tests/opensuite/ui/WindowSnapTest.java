@@ -92,7 +92,9 @@ public final class WindowSnapTest {
                     mouse(bar, MouseEvent.MOUSE_PRESSED, hold3);
                     mouse(bar, MouseEvent.MOUSE_DRAGGED, top);
                     mouse(bar, MouseEvent.MOUSE_RELEASED, top);
-                    Expect.isTrue((f.getExtendedState() & Frame.MAXIMIZED_BOTH) == Frame.MAXIMIZED_BOTH, "let go at the top edge: maximised");
+                    // A display with no window manager (the CI machine's) cannot maximise at all, and the frame says so by staying as it is.
+                    if (Toolkit.getDefaultToolkit().isFrameStateSupported(Frame.MAXIMIZED_BOTH))
+                        Expect.isTrue((f.getExtendedState() & Frame.MAXIMIZED_BOTH) == Frame.MAXIMIZED_BOTH, "let go at the top edge: maximised");
 
                     // Switched off (every desktop but Windows), a drag to the edge only moves the window.
                     TitleBar.snapping = false;
