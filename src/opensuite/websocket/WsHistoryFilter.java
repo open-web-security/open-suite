@@ -74,7 +74,9 @@ public final class WsHistoryFilter {
         if (regex) {
             try {
                 return Pattern.compile(term, caseSensitive ? 0 : Pattern.CASE_INSENSITIVE).matcher(text).find();
-            } catch (Exception e) {
+            } catch (Exception | StackOverflowError e) {
+                // A regex like (.|\n)* overflows the stack on a long message;
+                // on the event thread that counts as no match, not a crash.
                 return false;
             }
         }
