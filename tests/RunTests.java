@@ -31,6 +31,7 @@ public final class RunTests {
         new opensuite.core.MessageStoreDiskTest().run();
         new opensuite.core.WebSocketStoreTest().run();
         new opensuite.session.SessionTest().run();
+        new opensuite.session.ExtractionOverflowTest().run();
         new opensuite.intruder.PayloadProcessorTest().run();
         new opensuite.intruder.ResponseGrepTest().run();
         new opensuite.intruder.PayloadGeneratorsTest().run();
