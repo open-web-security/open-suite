@@ -63,5 +63,12 @@ if [ -r "$HOME/.opensuite/memory-mb" ]; then
     MB="$(tr -cd '0-9' < "$HOME/.opensuite/memory-mb" | cut -c1-7)"
     if [ -n "$MB" ] && [ "$MB" -ge 256 ]; then MEMORY=("-Xmx${MB}m"); fi
 fi
-export MALLOC_ARENA_MAX="${MALLOC_ARENA_MAX:-2}"
-exec java "${MEMORY[@]}" -XX:+UseG1GC -Xms64m -XX:MinHeapFreeRatio=10 -XX:MaxHeapFreeRatio=30 -XX:G1PeriodicGCInterval=15000 "${ARGS[@]}" -jar "$DIR/dist/opensuite.jar" "$@"
+# glibc's allocator only; macOS ignores it.
+[ "$(uname -s)" = "Linux" ] && export MALLOC_ARENA_MAX="${MALLOC_ARENA_MAX:-2}"
+# Compact object headers (JDK 24+) cut the heap a traffic history takes by
+# roughly a tenth. Only with the pinned JDK: an older system Java refuses it.
+EXTRA=()
+if [ -x "$DIR/jdk/bin/java" ]; then EXTRA+=(-XX:+UseCompactObjectHeaders); fi
+# ${a[@]+"${a[@]}"}: an empty array is "unbound" under set -u in bash 3.2,
+# which is /bin/bash on macOS (what "env bash" finds without Homebrew on PATH).
+exec java "${MEMORY[@]}" ${EXTRA[@]+"${EXTRA[@]}"} -XX:+UseG1GC -Xms64m -XX:MinHeapFreeRatio=10 -XX:MaxHeapFreeRatio=30 -XX:G1PeriodicGCInterval=15000 ${ARGS[@]+"${ARGS[@]}"} -jar "$DIR/dist/opensuite.jar" "$@"
