@@ -1,8 +1,8 @@
 package opensuite.decoder;
 
 import opensuite.core.Bytes;
+import opensuite.core.HttpClient;
 
-import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.security.MessageDigest;
@@ -17,10 +17,7 @@ import java.util.Map;
 import java.util.regex.Pattern;
 import java.util.zip.Deflater;
 import java.util.zip.DeflaterOutputStream;
-import java.util.zip.GZIPInputStream;
 import java.util.zip.GZIPOutputStream;
-import java.util.zip.Inflater;
-import java.util.zip.InflaterInputStream;
 
 /**
  * The decode, encode and hash operations offered by the decoder. Everything
@@ -358,10 +355,8 @@ final class Transforms {
         return out.toByteArray();
     }
 
-    private static byte[] gunzip(byte[] data) throws IOException {
-        try (GZIPInputStream g = new GZIPInputStream(new ByteArrayInputStream(data))) {
-            return g.readAllBytes();
-        }
+    private static byte[] gunzip(byte[] data) throws IOException, Failure {
+        return unpack("gzip", data, null);
     }
 
     private static byte[] deflate(byte[] data) throws IOException {
@@ -373,23 +368,31 @@ final class Transforms {
     }
 
     /** Inflate zlib-wrapped data, falling back to raw (headerless) deflate. */
-    private static byte[] inflate(byte[] data) throws Failure {
-        try (InflaterInputStream in = new InflaterInputStream(new ByteArrayInputStream(data))) {
-            return in.readAllBytes();
-        } catch (IOException zlib) {
-            try (InflaterInputStream in = new InflaterInputStream(new ByteArrayInputStream(data), new Inflater(true))) {
-                return in.readAllBytes();
-            } catch (IOException raw) {
-                throw new Failure("invalid deflate data");
-            }
-        }
+    private static byte[] inflate(byte[] data) throws IOException, Failure {
+        return unpack("deflate", data, "invalid deflate data");
     }
 
-    private static byte[] unbrotli(byte[] data) throws Failure {
-        try (org.brotli.dec.BrotliInputStream b = new org.brotli.dec.BrotliInputStream(new ByteArrayInputStream(data))) {
-            return b.readAllBytes();
+    private static byte[] unbrotli(byte[] data) throws IOException, Failure {
+        return unpack("br", data, "invalid brotli data");
+    }
+
+    /**
+     * Undo one compression, stopping at the same limit the proxy unpacks
+     * bodies to. A few kilobytes pasted here can stand for gigabytes, and
+     * reading them whole on the event thread ends in an OutOfMemoryError that
+     * nothing catches; past the limit the stage shows an error instead.
+     * {@code invalid} replaces the message of a stream that does not decode,
+     * or is null to pass the stream's own failure on.
+     */
+    private static byte[] unpack(String encoding, byte[] data, String invalid) throws IOException, Failure {
+        long limit = HttpClient.unpackLimit();
+        try {
+            return HttpClient.decodeBody(encoding, data, (int) Math.min(limit, Integer.MAX_VALUE));
+        } catch (HttpClient.BodyTooLarge e) {
+            throw new Failure("expands past the " + (limit >> 20) + " MB unpack limit");
         } catch (IOException e) {
-            throw new Failure("invalid brotli data");
+            if (invalid == null) throw e;
+            throw new Failure(invalid);
         }
     }
 

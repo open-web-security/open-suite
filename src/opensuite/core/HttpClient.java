@@ -846,7 +846,7 @@ public class HttpClient {
     /** The most a compressed body is unpacked to; the default leaves room for several at once. */
     public static volatile long unpackLimitBytes = 0;
 
-    static long unpackLimit() {
+    public static long unpackLimit() {
         long set = unpackLimitBytes;
         return set > 0 ? set : Math.min(512L << 20, Math.max(16L << 20, Runtime.getRuntime().maxMemory() / 8));
     }
