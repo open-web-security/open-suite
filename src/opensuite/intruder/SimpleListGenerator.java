@@ -21,6 +21,7 @@ class SimpleListGenerator extends AbstractGenerator {
     private final JTextField entry = Ui.field("");
     private final JLabel countLabel = Ui.label("0 items");
     private final JPanel panel;
+    private final JTextArea sqlNote = Ui.note("Detection payloads. Some can match every row, so take care on parameters that feed updates or deletes.");
 
     SimpleListGenerator() {
         Ui.styleTable(table);
@@ -51,24 +52,15 @@ class SimpleListGenerator extends AbstractGenerator {
         table.setTableHeader(null);
         JPanel buttons = Ui.buttonColumn(paste, load, delete, clear, dedupe);
         JComboBox<String> fromList = Ui.combo(BUILT_IN_NAMES);
-        // The lists on offer are the built-in ones, or the text files of the
-        // directory chosen under Settings > Tools > Intruder; read each time the list opens.
-        final java.util.List<java.io.File> files = new java.util.ArrayList<>();
+        // The lists on offer are the built-in ones, or the text files of the directory chosen under
+        // Settings > Tools > Intruder, then the SQL injection lists; made each time the list opens.
+        final java.util.List<Choice> offered = new java.util.ArrayList<>();
         fromList.addPopupMenuListener(new javax.swing.event.PopupMenuListener() {
             @Override public void popupMenuWillBecomeVisible(javax.swing.event.PopupMenuEvent e) {
-                java.io.File dir = customLists.get();
-                files.clear();
+                offered.clear();
+                offered.addAll(choices(customLists.get()));
                 DefaultComboBoxModel<String> m = new DefaultComboBoxModel<>();
-                if (dir != null && dir.isDirectory()) {
-                    m.addElement(BUILT_IN_NAMES[0]);
-                    java.io.File[] found = dir.listFiles(f -> f.isFile() && !f.isHidden());
-                    if (found != null) {
-                        java.util.Arrays.sort(found);
-                        for (java.io.File f : found) { files.add(f); m.addElement(f.getName().replaceFirst("\\.(txt|lst|list)$", "")); }
-                    }
-                } else {
-                    for (String n : BUILT_IN_NAMES) m.addElement(n);
-                }
+                for (Choice c : offered) m.addElement(c.name());
                 fromList.setModel(m);
             }
             @Override public void popupMenuWillBecomeInvisible(javax.swing.event.PopupMenuEvent e) { }
@@ -76,19 +68,14 @@ class SimpleListGenerator extends AbstractGenerator {
         });
         fromList.addActionListener(e -> {
             int i = fromList.getSelectedIndex();
-            if (i <= 0) return;
-            if (!files.isEmpty()) {
-                if (i - 1 < files.size()) {
-                    try { addAll(java.nio.file.Files.readAllLines(files.get(i - 1).toPath()).toArray(new String[0])); }
-                    catch (java.io.IOException | java.io.UncheckedIOException ex) {
-                        JOptionPane.showMessageDialog(fromList, "Could not read " + files.get(i - 1).getName() + ": " + ex.getMessage(),
-                                "Add from list", JOptionPane.ERROR_MESSAGE);
-                    }
+            if (i > 0 && i < offered.size()) {
+                try { choose(offered.get(i)); }
+                catch (java.io.UncheckedIOException ex) {
+                    JOptionPane.showMessageDialog(fromList, "Could not read " + offered.get(i).name() + ": " + ex.getCause().getMessage(),
+                            "Add from list", JOptionPane.ERROR_MESSAGE);
                 }
-            } else if (i - 1 < BUILT_IN.length) {
-                addAll(BUILT_IN[i - 1]);
             }
-            fromList.setSelectedIndex(0);
+            if (i > 0) fromList.setSelectedIndex(0);
         });
 
         // Add sits under the button column at the same width, so the entry
@@ -113,6 +100,8 @@ class SimpleListGenerator extends AbstractGenerator {
         listWrap.setOpaque(false);
         listWrap.setBorder(Ui.pad(5, 0, 0, 0));
         listWrap.add(fromList, BorderLayout.CENTER);
+        sqlNote.setVisible(false);
+        listWrap.add(sqlNote, BorderLayout.SOUTH);
         lower.add(listWrap, BorderLayout.SOUTH);
 
         panel = new JPanel(new BorderLayout());
@@ -146,9 +135,55 @@ class SimpleListGenerator extends AbstractGenerator {
         BUILT_IN[5] = nums;
     }
 
-    private void addAll(String[] items) {
-        for (String i : items) model.addRow(new Object[]{i});
+    /** One row of the "Add from list" chooser; {@code items} is null for a row that adds nothing (the first, the header). */
+    record Choice(String name, java.util.function.Supplier<String[]> items) { }
+
+    /** The header row above the SQL injection lists. */
+    static final String SQL_HEADER = "SQL injection detection";
+
+    /**
+     * The chooser's rows: the first row, then the built-in lists or the text files of {@code customDir}
+     * when there is one, then the header and the SQL injection lists.
+     */
+    static List<Choice> choices(java.io.File customDir) {
+        List<Choice> out = new ArrayList<>();
+        out.add(new Choice(BUILT_IN_NAMES[0], null));
+        if (customDir != null && customDir.isDirectory()) {
+            java.io.File[] found = customDir.listFiles(f -> f.isFile() && !f.isHidden());
+            if (found != null) {
+                java.util.Arrays.sort(found);
+                for (java.io.File f : found)
+                    out.add(new Choice(f.getName().replaceFirst("\\.(txt|lst|list)$", ""), () -> {
+                        try { return java.nio.file.Files.readAllLines(f.toPath()).toArray(new String[0]); }
+                        catch (java.io.IOException ex) { throw new java.io.UncheckedIOException(ex); }
+                    }));
+            }
+        } else {
+            for (int i = 1; i < BUILT_IN_NAMES.length; i++) {
+                String[] items = BUILT_IN[i - 1];
+                out.add(new Choice(BUILT_IN_NAMES[i], () -> items));
+            }
+        }
+        out.add(new Choice(SQL_HEADER, null));
+        for (opensuite.intruder.sqli.SqlCatalogue.NamedList l : opensuite.intruder.sqli.SqlCatalogue.standard().lists()) {
+            String[] items = l.items().toArray(new String[0]);
+            out.add(new Choice(l.name(), () -> items));
+        }
+        return List.copyOf(out);
+    }
+
+    /** Add what a chosen list holds, leaving out what the table has already. */
+    void choose(Choice c) {
+        if (c.items() == null) return;
+        java.util.Set<String> have = new java.util.HashSet<>();
+        for (int r = 0; r < model.getRowCount(); r++) have.add(String.valueOf(model.getValueAt(r, 0)));
+        int skipped = 0;
+        for (String item : c.items().get()) {
+            if (have.add(item)) model.addRow(new Object[]{item}); else skipped++;
+        }
         changed();
+        if (skipped > 0) countLabel.setText(model.getRowCount() + " items, " + skipped + " already in the list");
+        sqlNote.setVisible(c.name().startsWith("SQL injection for"));
     }
 
     /** Drop repeated items, keeping the first of each. */
