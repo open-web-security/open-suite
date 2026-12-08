@@ -70,5 +70,19 @@ public final class BodyEncodingTest {
             Expect.isFalse(BodyEncoding.toggle(bad, "x"), "multipart with no boundary");
             Expect.equal(bad.bodyText(), "--b\r\nnot really", "unchanged");
         });
+
+        Harness.test("a JSON body nested far too deep is left alone, not a stack overflow", () -> {
+            // The editor runs this on the event thread, for any body a client or a page sent.
+            String deep = "{\"a\":" + "[".repeat(200_000) + "]".repeat(200_000) + "}";
+            HttpMessage m = post("application/json", deep);
+            Expect.isFalse(BodyEncoding.convert(m, BodyEncoding.Kind.FORM, "B"), "not converted");
+            Expect.equal(m.bodyText(), deep, "unchanged");
+            boolean refused;
+            try { opensuite.spider.Cdp.JsonValue.parse(deep); refused = false; }
+            catch (RuntimeException e) { refused = true; }
+            Expect.isTrue(refused, "the parser refuses it with a RuntimeException its callers catch");
+            Expect.equal(opensuite.spider.Cdp.JsonValue.parse("{\"a\":" + "[".repeat(100) + "1" + "]".repeat(100) + "}")
+                    .get("a").kind(), opensuite.spider.Cdp.JsonValue.Kind.ARRAY, "ordinary nesting still parses");
+        });
     }
 }

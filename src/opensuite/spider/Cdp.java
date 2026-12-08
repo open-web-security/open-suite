@@ -371,8 +371,18 @@ public final class Cdp {
         // --- recursive-descent parser ---
 
         private static final class Parser {
+            /**
+             * Each object or array is one more level of recursion. The text is not always the
+             * browser's: a request body being converted in the message editor, an API definition
+             * fetched from a server and an OAST server's answer are parsed here too, and a few
+             * hundred kilobytes of brackets would otherwise overflow the stack, which no caller
+             * catches. Deeper than this is refused as malformed, the way its callers expect.
+             */
+            private static final int MAX_DEPTH = 512;
+
             private final String s;
             private int i;
+            private int depth;
 
             Parser(String s) {
                 this.s = s;
@@ -395,9 +405,13 @@ public final class Cdp {
                     throw new RuntimeException("unexpected end of JSON");
                 }
                 char c = s.charAt(i);
+                if (c == '{' || c == '[') {
+                    if (++depth > MAX_DEPTH) throw new RuntimeException("JSON nested deeper than " + MAX_DEPTH + " at " + i);
+                    JsonValue v = c == '{' ? parseObject() : parseArray();
+                    depth--;
+                    return v;
+                }
                 return switch (c) {
-                    case '{' -> parseObject();
-                    case '[' -> parseArray();
                     case '"' -> parseString();
                     case 't', 'f' -> parseBoolean();
                     case 'n' -> parseNull();
