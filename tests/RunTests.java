@@ -77,6 +77,7 @@ public final class RunTests {
         new opensuite.engine.RuleProgressTest().run();
         new opensuite.core.FreezeWatchTest().run();
         new opensuite.oast.CollaboratorServersTest().run();
+        new opensuite.oast.CollaboratorRestartTest().run();
         new opensuite.dashboard.PageImageTest().run();
         new opensuite.engine.ScanAuthTest().run();
         new opensuite.engine.SeenElsewhereTest().run();
