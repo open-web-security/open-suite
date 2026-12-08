@@ -104,5 +104,30 @@ public final class DecoderTransformsTest {
             Expect.isTrue(Arrays.equals(far, dec("brotli", packed)), "round trip");
             Expect.isTrue(packed.length < 680000, "the repeat is not stored twice: " + packed.length);
         });
+
+        Harness.test("a compressed stage that expands past the unpack limit is refused, not read into memory", () -> {
+            // A few kilobytes of gzip can stand for gigabytes; read whole on the
+            // event thread that is an OutOfMemoryError the decoder never catches.
+            long saved = opensuite.core.HttpClient.unpackLimitBytes;
+            opensuite.core.HttpClient.unpackLimitBytes = 1 << 20;
+            try {
+                byte[] big = new byte[4 << 20];
+                for (String name : new String[] { "gzip", "deflate", "brotli" }) {
+                    byte[] packed = enc(name, big);
+                    String outcome;
+                    try {
+                        outcome = "decoded to " + Transforms.decode(name, packed).length + " bytes";
+                    } catch (Transforms.Failure e) {
+                        outcome = "refused";
+                    } catch (Exception e) {
+                        outcome = "failed with " + e;
+                    }
+                    Expect.equal(outcome, "refused", name);
+                }
+                Expect.equal(Transforms.guess(enc("gzip", big)), null, "smart-decode does not offer it");
+            } finally {
+                opensuite.core.HttpClient.unpackLimitBytes = saved;
+            }
+        });
     }
 }
