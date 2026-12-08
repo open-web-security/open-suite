@@ -229,7 +229,7 @@ public final class CrawlWatch {
      * it is read from the system as it stands.
      */
     static String commandLine(ProcessHandle h) {
-        try {
+        if (!opensuite.core.Os.MAC && !opensuite.core.Os.WINDOWS) try {
             byte[] raw = Files.readAllBytes(Path.of("/proc", Long.toString(h.pid()), "cmdline"));
             if (raw.length > 0) return new String(raw, java.nio.charset.StandardCharsets.UTF_8).replace('\0', ' ');
         } catch (Exception ignore) { /* not Linux, or the process has gone */ }

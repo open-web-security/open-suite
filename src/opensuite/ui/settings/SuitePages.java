@@ -87,7 +87,7 @@ public final class SuitePages {
         check.addActionListener(e -> {
             // Stable looks at the latest full release; early adopters see every release, pre-releases too.
             String page = "Stable".equals(s.get("updates.channel", "Stable")) ? "/releases/latest" : "/releases";
-            try { Desktop.getDesktop().browse(java.net.URI.create(opensuite.ui.Unbuilt.PROJECT_URL + page)); } catch (Exception ignore) { }
+            opensuite.ui.AboutDialog.open(opensuite.ui.Unbuilt.PROJECT_URL + page);
         });
         JComboBox<String> channel = SettingsPage.combo(s, "updates.channel", new String[]{"Stable", "Early Adopter"}, "Stable");
         Ui.sized(channel, 106);

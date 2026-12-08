@@ -49,6 +49,16 @@ public final class BrowserInstallerTest {
             Expect.isTrue(new java.io.File(home, ".opensuite/bundled/browser/chrome-linux/chrome").isFile(), "a second run changes nothing");
         } catch (java.io.IOException e) { throw new RuntimeException(e); } });
 
+        Harness.test("a Mac browser fetched by an earlier version is moved too", () -> { try {
+            java.io.File home = java.nio.file.Files.createTempDirectory("oshome").toFile();
+            java.io.File app = new java.io.File(home, "opensuite/browser/chrome-mac/Chromium.app/Contents/MacOS");
+            app.mkdirs();
+            java.nio.file.Files.writeString(new java.io.File(app, "Chromium").toPath(), "x");
+            EmbeddedBrowser.tidyOldInstall(home);
+            Expect.isTrue(new java.io.File(home, ".opensuite/bundled/browser/chrome-mac/Chromium.app/Contents/MacOS/Chromium").isFile(),
+                    "moved into the application's own folder");
+        } catch (java.io.IOException e) { throw new RuntimeException(e); } });
+
         Harness.test("an old folder holding anything else is kept", () -> { try {
             java.io.File home = java.nio.file.Files.createTempDirectory("oshome").toFile();
             new java.io.File(home, "opensuite/browser/chrome-linux").mkdirs();

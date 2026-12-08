@@ -120,7 +120,7 @@ public final class EmbeddedBrowser {
             if (!from.isDirectory() || to.exists()) return;
             // Only a folder that is the fetched browser and nothing else: a chrome or a driver in it.
             if (!new File(from, "chromedriver").exists() && !new File(from, "chrome-linux").isDirectory()
-                    && !new File(from, "chrome-linux64").isDirectory()) return;
+                    && !new File(from, "chrome-linux64").isDirectory() && !new File(from, "chrome-mac").isDirectory()) return;
             java.nio.file.Files.createDirectories(to.getParentFile().toPath());
             java.nio.file.Files.move(from.toPath(), to.toPath());
             String[] left = old.list();
@@ -195,7 +195,7 @@ public final class EmbeddedBrowser {
         Boolean known = sandboxWorks;
         if (known != null) return known;
         // Only Linux systems are known to refuse it; elsewhere the question is not asked.
-        if (opensuite.core.Os.WINDOWS) return sandboxWorks = true;
+        if (opensuite.core.Os.WINDOWS || opensuite.core.Os.MAC) return sandboxWorks = true;
         boolean works = true;
         String binary = findBinary();
         if (binary != null) {

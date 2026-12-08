@@ -88,7 +88,10 @@ public final class AboutDialog {
         } catch (Exception ignored) {}
         // Desktop.browse is frequently a no-op on Linux (especially Wayland), so
         // fall back to the system URL opener.
-        for (String[] cmd : new String[][]{{"xdg-open", url}, {"gio", "open", url}, {"x-www-browser", url}}) {
+        String[][] openers = opensuite.core.Os.MAC
+                ? new String[][]{{"/usr/bin/open", url}}
+                : new String[][]{{"xdg-open", url}, {"gio", "open", url}, {"x-www-browser", url}};
+        for (String[] cmd : openers) {
             try { new ProcessBuilder(cmd).start(); return; } catch (Exception ignored) {}
         }
     }
