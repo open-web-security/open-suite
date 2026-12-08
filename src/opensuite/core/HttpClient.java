@@ -62,6 +62,17 @@ public class HttpClient {
         /** Optional upstream override (e.g. the ZAP engine for live passive scanning);
          *  falls back to a direct connection if it cannot be reached. */
         public UpstreamProxy upstream;
+        /** How an HTTP/1 request is written to the connection; null writes it all at once. */
+        public RequestWriter writer;
+        /** Awaited once before the send begins, in any protocol; null does not wait. */
+        public StartGate gate;
+
+        /** An independent copy, so one template can serve many sends. */
+        public Options copy() {
+            Options o = new Options();
+            HttpClient.copy(this, o);
+            return o;
+        }
     }
 
     public static class Result {
@@ -216,6 +227,14 @@ public class HttpClient {
             Result dropped = new Result();
             dropped.error = refused;
             return dropped;
+        }
+        if (opt.gate != null) {
+            try { opt.gate.await(); }
+            catch (InterruptedException e) {
+                Result cancelled = new Result();
+                cancelled.error = "cancelled before it was sent";
+                return cancelled;
+            }
         }
         Result r = null;
         for (int attempt = 0; attempt <= 1; attempt++) {
@@ -471,6 +490,7 @@ public class HttpClient {
         to.redirectFilter = from.redirectFilter; to.cookiesInRedirects = from.cookiesInRedirects;
         to.modeAcrossHosts = from.modeAcrossHosts; to.h2Reuse = from.h2Reuse;
         to.h2StripConnection = from.h2StripConnection; to.streamTimeoutMs = from.streamTimeoutMs;
+        to.writer = from.writer; to.gate = from.gate;
     }
 
     /** One request and its response on {@code kept} (an idle connection) or, when null, a new connection. */
@@ -485,7 +505,11 @@ public class HttpClient {
             catch (Exception ignored) {}
 
             OutputStream out = sock.getOutputStream();
-            out.write(request.raw());
+            if (opt.writer == null) out.write(request.raw());
+            else {
+                sock.setTcpNoDelay(true);   // a held-back last byte must leave as a segment of its own
+                opt.writer.write(out, request.raw());
+            }
             out.flush();
             final long sent = System.currentTimeMillis();
             r.sentAt = sent;

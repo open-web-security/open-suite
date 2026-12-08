@@ -83,6 +83,12 @@ public final class RunTests {
         new opensuite.ui.PrettyPrintTest().run();
         new opensuite.repeater.RepeaterTabsTest().run();
         new opensuite.repeater.RepeaterGroupsTest().run();
+        new opensuite.repeater.GroupSendTest().run();
+        new opensuite.race.RendezvousTest().run();
+        new opensuite.race.ReleaseStrategyTest().run();
+        new opensuite.race.RaceRunnerTest().run();
+        new opensuite.race.RaceAnalysisTest().run();
+        new opensuite.race.RaceSocketsTest().run();
         new opensuite.repeater.WebSocketTabTest().run();
         new opensuite.target.LinkFinderTest().run();
         new opensuite.intruder.AttackFileTest().run();
@@ -129,6 +135,7 @@ public final class RunTests {
         new opensuite.target.SiteMapDiffTest().run();
         new opensuite.intruder.AttackConfigTextTest().run();
         new opensuite.core.HttpClientOptionsTest().run();
+        new opensuite.core.HttpClientHooksTest().run();
         new opensuite.core.TrafficLogTest().run();
         new opensuite.core.RestApiTest().run();
         new opensuite.core.NetworkConfigTest().run();

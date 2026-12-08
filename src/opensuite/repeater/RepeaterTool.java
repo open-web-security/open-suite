@@ -851,6 +851,87 @@ public class RepeaterTool implements ToolModule {
         t.start();
     }
 
+    /** Most copies one "Duplicate tab N times" makes. */
+    static final int MAX_COPIES = 100;
+
+    private void duplicateDialog(RepeaterTab tab) {
+        JSpinner copies = new JSpinner(new SpinnerNumberModel(10, 1, MAX_COPIES, 1));
+        JPanel form = Ui.form("Copies:", Ui.natural(copies));
+        if (!Ask.confirm(ctx == null ? null : ctx.frame(), "Duplicate tab", form, "Duplicate", copies)) return;
+        duplicateTab(tab, ((Number) copies.getValue()).intValue());
+    }
+
+    /**
+     * Make {@code n} copies of a tab (1 to {@link #MAX_COPIES}) in the tab's group; a tab with no group gets
+     * a new one that holds it and its copies, so the set can be sent together.
+     */
+    java.util.List<RepeaterTab> duplicateTab(RepeaterTab tab, int n) {
+        n = Math.max(1, Math.min(MAX_COPIES, n));
+        java.util.List<RepeaterTab> copies = new java.util.ArrayList<>();
+        for (int i = 0; i < n; i++) copies.add(newTab(tab.service(), new HttpMessage(tab.reqEditor.bytes()), null));
+        TabGroup g = groupOf.get(tab);
+        if (g == null) {
+            java.util.List<Component> members = new java.util.ArrayList<>();
+            members.add(tab);
+            members.addAll(copies);
+            createGroup(freeGroupName(), GROUP_COLORS[tabGroups.size() % GROUP_COLORS.length], members);
+        } else {
+            for (RepeaterTab c : copies) joinGroup(g, c);
+        }
+        return copies;
+    }
+
+    private String freeGroupName() {
+        for (int k = tabGroups.size() + 1; ; k++) {
+            String name = "Group " + k;
+            boolean taken = false;
+            for (TabGroup g : tabGroups) taken |= g.name.equalsIgnoreCase(name);
+            if (!taken) return name;
+        }
+    }
+
+    private GroupSend groupSend;
+
+    private GroupSend groupSend() {
+        if (groupSend == null) groupSend = new GroupSend(this, ctx, opensuite.race.Sender.http());
+        return groupSend;
+    }
+
+    /** The request tabs of a group, in order; folded-away ones count. */
+    private java.util.List<RepeaterTab> requestMembers(TabGroup g) {
+        java.util.List<RepeaterTab> out = new java.util.ArrayList<>();
+        for (Component m : g.members) if (m instanceof RepeaterTab t) out.add(t);
+        return out;
+    }
+
+    /** Send a group's request tabs so that they arrive together. */
+    private void sendGroupTogether(TabGroup g) {
+        java.util.List<RepeaterTab> members = requestMembers(g);
+        groupSend().begin(members, g.name, g.members.size() - members.size());
+    }
+
+    /** Send every request tab so that they arrive together. */
+    private void sendAllTogether() {
+        java.util.List<RepeaterTab> all = requestTabs();
+        groupSend().begin(all, null, visibleTabs().size() - all.size());
+    }
+
+    private static final String TOGETHER_TIP = "Opens every connection first and sends the last byte of all requests at once, to test race conditions.";
+    private static final String NEEDS_TWO_TIP = "Needs at least two request tabs. Use \"Duplicate tab N times\" on a tab to build a group.";
+
+    /** The tab names shown in the results window. */
+    String labelOf(Component tab) {
+        TabGroup g = groupOf.get(tab);
+        int i = tabs.indexOfComponent(tab);
+        if (i >= 0) return tabs.getTitleAt(i);
+        return g == null ? "tab" : titleOf(g, tab);
+    }
+
+    /** Bring a tab to the front. */
+    void showTab(Component tab) {
+        if (tabs.indexOfComponent(tab) >= 0) tabs.setSelectedComponent(tab);
+    }
+
     /** Send every tab's request at the same moment, each on its own connection. */
     private void sendAllInParallel() {
         for (RepeaterTab tab : requestTabs()) tab.send();
@@ -870,9 +951,15 @@ public class RepeaterTool implements ToolModule {
         if (http) {
             RepeaterTab tab = (RepeaterTab) c;
             add(m, "Duplicate tab", () -> newTab(tab.service(), new HttpMessage(tab.reqEditor.bytes()), null));
+            add(m, "Duplicate tab N times...", () -> duplicateDialog(tab));
             m.addSeparator();
             add(m, "Send all tabs in sequence (separate connections)", this::sendAllInSequence);
-            add(m, "Send all tabs in parallel", this::sendAllInParallel);
+            add(m, "Send all tabs in parallel", this::sendAllInParallel)
+                    .setToolTipText("The tabs start one after another. Use \"together\" to test race conditions.");
+            JMenuItem together = add(m, "Send all tabs together...", this::sendAllTogether);
+            boolean enough = requestTabs().size() >= 2;
+            together.setEnabled(enough);
+            together.setToolTipText(enough ? TOGETHER_TIP : NEEDS_TWO_TIP);
         } else {
             WebSocketTab tab = (WebSocketTab) c;
             add(m, "Duplicate tab", () -> newWebSocketTab(tab.url()));
@@ -923,6 +1010,11 @@ public class RepeaterTool implements ToolModule {
     /** The right-click menu of a group's block. */
     private JPopupMenu groupMenu(TabGroup g) {
         JPopupMenu m = new JPopupMenu();
+        JMenuItem together = add(m, "Send group together...", () -> sendGroupTogether(g));
+        boolean enough = requestMembers(g).size() >= 2;
+        together.setEnabled(enough);
+        together.setToolTipText(enough ? TOGETHER_TIP : NEEDS_TWO_TIP);
+        m.addSeparator();
         add(m, g.collapsed ? "Expand group" : "Collapse group", () -> setGroupCollapsed(g, !g.collapsed));
         add(m, "Edit group", () -> editGroupDialog(g));
         m.addSeparator();
@@ -1177,9 +1269,15 @@ public class RepeaterTool implements ToolModule {
         seq.addActionListener(e -> sendAllInSequence());
         JMenuItem par = new JMenuItem("Send all tabs in parallel");
         par.addActionListener(e -> sendAllInParallel());
+        par.setToolTipText("The tabs start one after another. Use \"together\" to test race conditions.");
+        JMenuItem together = new JMenuItem("Send all tabs together...");
+        together.addActionListener(e -> sendAllTogether());
+        boolean enough = requestTabs().size() >= 2;
+        together.setEnabled(enough);
+        together.setToolTipText(enough ? TOGETHER_TIP : NEEDS_TWO_TIP);
         JMenuItem reopen = new JMenuItem("Reopen closed tab");
         reopen.addActionListener(e -> reopenClosed());
-        for (JMenuItem m : new JMenuItem[]{ seq, par, reopen }) { m.setFont(Ui.PLAIN); menu.add(m); }
+        for (JMenuItem m : new JMenuItem[]{ seq, par, together, reopen }) { m.setFont(Ui.PLAIN); menu.add(m); }
     }
 
     /** Settings > Repeater: how a reissued request is prepared and followed. */
@@ -1354,7 +1452,7 @@ public class RepeaterTool implements ToolModule {
         return "ws://";
     }
 
-    private class RepeaterTab extends JPanel {
+    class RepeaterTab extends JPanel {
         private final MessageEditor reqEditor;
         private final MessageEditor respEditor;
         private final JTextField hostField;
@@ -1752,11 +1850,40 @@ public class RepeaterTool implements ToolModule {
             return new HttpService(hostField.getText().trim(), port, sslBox.isSelected());
         }
 
+        /** What one send needs, read from the tab as it stands. */
+        record Prepared(HttpService svc, HttpMessage req, HttpClient.Options opt) { }
+
         private void send() {
-            // No target yet: ask for one, and send once it is given.
+            Prepared p = prepare(true);
+            if (p == null) return;
+            markSending();
+            worker = new Thread(() -> {
+                try {
+                    long t0 = System.currentTimeMillis();
+                    HttpClient.Result r = new HttpClient().send(p.svc(), p.req(), p.opt());
+                    long ms = System.currentTimeMillis() - t0;
+                    SwingUtilities.invokeLater(() -> show(p, r, ms));
+                } catch (Exception e) {
+                    // Without this the Go button stays disabled and the tab
+                    // reads "waiting" forever; nothing else would report it.
+                    Debug.error("repeater request failed", e);
+                    SwingUtilities.invokeLater(() -> showFailure(e.getMessage()));
+                }
+            }, "repeater-send");
+            worker.setDaemon(true);
+            worker.start();
+        }
+
+        /**
+         * Read the tab on the event thread: where it goes, what is sent and how, as the settings stand now.
+         * Null, with the reason in the status, when it cannot be sent. With {@code askForTarget} a tab with
+         * no target asks for one; without it the tab says it has none.
+         */
+        Prepared prepare(boolean askForTarget) {
             if (hostField.getText().trim().isEmpty()) {
+                if (!askForTarget) { status.setText("No target"); return null; }
                 configureTarget();
-                if (hostField.getText().trim().isEmpty()) return;
+                if (hostField.getText().trim().isEmpty()) return null;
             }
             HttpService svc;
             try {
@@ -1764,7 +1891,7 @@ public class RepeaterTool implements ToolModule {
                         Integer.parseInt(portField.getText().trim()), sslBox.isSelected());
             } catch (NumberFormatException ex) {
                 status.setText("Invalid port number");
-                return;
+                return null;
             }
             HttpMode chosen = (HttpMode) modeCombo.getSelectedItem();
             byte[] typed = reqEditor.bytes();
@@ -1796,54 +1923,61 @@ public class RepeaterTool implements ToolModule {
             opt.sessionTool = "repeater";
             opt.mode = chosen == HttpMode.HTTP_2 && on(RepeaterSettingsPanel.ALPN_OVERRIDE) ? HttpMode.HTTP_2_IGNORE_ALPN : chosen;
 
+            return new Prepared(svc, req, opt);
+        }
+
+        /** The tab while its request is out. */
+        void markSending() {
             status.setText("Waiting");
             lengthLabel.setText("");
             go.setEnabled(false);
             cancel.setEnabled(true);
+        }
 
-            worker = new Thread(() -> {
-                try {
-                    long t0 = System.currentTimeMillis();
-                    HttpClient.Result r = new HttpClient().send(svc, req, opt);
-                    long ms = System.currentTimeMillis() - t0;
-                    SwingUtilities.invokeLater(() -> {
-                        go.setEnabled(true);
-                        cancel.setEnabled(false);
-                        if (!r.ok()) {
-                            status.setText(r.error);
-                            return;
-                        }
-                        respEditor.setMessage(svc, r.response, req);
-                        versionChip.setText(r.response.startLine().startsWith("HTTP/2") ? "HTTP/2" : "HTTP/1");
-                        int redirs = r.redirectsFollowed;
-                        String statusText = "Done" + (redirs > 0 ? " (followed " + redirs + " redirect"
-                                + (redirs == 1 ? "" : "s") + ")" : "");
-                        if (!r.note.isEmpty()) statusText += ". " + r.note;
-                        String size = String.format("%,d bytes | %,d millis", r.response.length(), ms);
-                        status.setText(statusText);
-                        lengthLabel.setText(size);
-                        pushHistory(new Snapshot(svc, req.raw().clone(), r.response, statusText, size));
+        /** Put a finished send in the tab: the response, the status line, the history, the Logger and the site map. */
+        void show(Prepared p, HttpClient.Result r, long ms) {
+            go.setEnabled(true);
+            cancel.setEnabled(false);
+            if (!r.ok()) {
+                status.setText(r.error);
+                return;
+            }
+            HttpService svc = p.svc();
+            HttpMessage req = p.req();
+            respEditor.setMessage(svc, r.response, req);
+            versionChip.setText(r.response.startLine().startsWith("HTTP/2") ? "HTTP/2" : "HTTP/1");
+            int redirs = r.redirectsFollowed;
+            String statusText = "Done" + (redirs > 0 ? " (followed " + redirs + " redirect"
+                    + (redirs == 1 ? "" : "s") + ")" : "");
+            if (!r.note.isEmpty()) statusText += ". " + r.note;
+            String size = String.format("%,d bytes | %,d millis", r.response.length(), ms);
+            status.setText(statusText);
+            lengthLabel.setText(size);
+            pushHistory(new Snapshot(svc, req.raw().clone(), r.response, statusText, size));
 
-                        LogEntry entry = new LogEntry("repeater", svc, req);
-                        entry.setResponse(r.response);
-                        entry.setRemoteIp(r.remoteIp);
-                        entry.setDurationMillis(ms);
-                        ctx.store().add(entry);
-                        ctx.siteMapChanged(entry);
-                    });
-                } catch (Exception e) {
-                    // Without this the Go button stays disabled and the tab
-                    // reads "waiting" forever; nothing else would report it.
-                    Debug.error("repeater request failed", e);
-                    SwingUtilities.invokeLater(() -> {
-                        go.setEnabled(true);
-                        cancel.setEnabled(false);
-                        status.setText("Failed: " + e.getMessage());
-                    });
-                }
-            }, "repeater-send");
-            worker.setDaemon(true);
-            worker.start();
+            LogEntry entry = new LogEntry("repeater", svc, req);
+            entry.setResponse(r.response);
+            entry.setRemoteIp(r.remoteIp);
+            entry.setDurationMillis(ms);
+            ctx.store().add(entry);
+            ctx.siteMapChanged(entry);
+        }
+
+        void showFailure(String message) {
+            go.setEnabled(true);
+            cancel.setEnabled(false);
+            status.setText("Failed: " + message);
+        }
+
+        /** The status line, for tests and for the results window. */
+        String statusText() { return status.getText(); }
+
+        /** A group send is over: a tab that never got an answer is no longer waiting. */
+        void stopWaiting() {
+            if (go.isEnabled()) return;
+            go.setEnabled(true);
+            cancel.setEnabled(false);
+            status.setText("Not sent");
         }
 
         /** Append a send to this tab's history, truncating any forward entries. */
