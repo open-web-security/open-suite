@@ -398,9 +398,10 @@ public class ProxyServer {
         private final ProxyListener cfg;
         private final Socket client;
         private HttpService tunnelService;
+        private Socket readSide;   // the socket the browser's bytes are read from: client, or the TLS layer over it
 
         Connection(ProxyListener cfg, Socket client) {
-            this.cfg = cfg; this.client = client;
+            this.cfg = cfg; this.client = client; this.readSide = client;
         }
 
         void run() {
@@ -482,6 +483,7 @@ public class ProxyServer {
             InputStream tin = new BufferedInputStream(tls.getInputStream(), 32768);
             OutputStream tout = new BufferedOutputStream(tls.getOutputStream(), 32768);
             tls.setSoTimeout(120000);
+            readSide = tls;
             while (true) {
                 byte[] head = readHead(tin);
                 if (head.length == 0) break;
@@ -636,7 +638,7 @@ public class ProxyServer {
             // A WebSocket upgrade leaves HTTP behind: hand the connection to the
             // relay, which streams and records frames both ways until it closes.
             if (isWebSocketUpgrade(request)) {
-                handleWebSocket(request, in, out, svc, client.getLocalPort(), client);
+                handleWebSocket(request, in, out, svc, client.getLocalPort(), client, readSide);
                 return false;
             }
 
@@ -944,7 +946,7 @@ public class ProxyServer {
      * {@link WebSocketConnection} relay until either side closes.
      */
     private void handleWebSocket(HttpMessage request, InputStream clientIn, OutputStream clientOut, HttpService svc, int listenerPort,
-                                 java.net.Socket client) {
+                                 java.net.Socket client, java.net.Socket readSide) {
         java.net.Socket up = null;
         try {
             up = HttpClient.openSocket(svc, 15000, 0); // no read timeout: WebSockets idle between frames
@@ -965,6 +967,7 @@ public class ProxyServer {
             logEntry(entry, svc, request);   // same scope rule as every other exchange
 
             if (resp.statusCode() != 101) return; // server declined the upgrade
+            readSide.setSoTimeout(0); // a push-only WebSocket can sit silent longer than the idle timeout
             ctx.alert("proxy", "WebSocket connected to " + svc.host());
             WebSocketConnection relay = new WebSocketConnection(ctx, svc, clientOut, upOut,
                     rulesApply(wsMatchReplaceInScopeOnly, svc, request) ? wsMatchReplace : List.of());
