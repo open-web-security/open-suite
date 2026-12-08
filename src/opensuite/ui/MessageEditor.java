@@ -1879,6 +1879,12 @@ public class MessageEditor extends JPanel {
                 }
             } catch (java.util.regex.PatternSyntaxException e) {
                 return out;
+            } catch (StackOverflowError e) {
+                // java.util.regex recurses once per repetition of a group with
+                // alternatives, so a term like "(.|\n)*" over a long body runs
+                // out of stack. This runs on the event thread as the term is
+                // typed: keep what was found before it gave out.
+                return out;
             }
             return out;
         }

@@ -31,6 +31,15 @@ public final class EditorSearchTest {
             Expect.isTrue(MessageEditor.findAll("abc", "x*", false, true).isEmpty(), "matches nothing at all, and ends");
         });
 
+        Harness.test("a regex too deep for the matcher finds nothing rather than throwing", () -> {
+            // java.util.regex recurses once per repetition of a group with alternatives,
+            // so "(.|\n)*" over a response body of some size runs out of stack. The search
+            // runs on the event thread as the term is typed.
+            String body = "x".repeat(50_000);
+            Expect.isTrue(MessageEditor.findAll(body, "(.|\\n)*", false, true).isEmpty(), "no matches, no error");
+            Expect.equal(spans(MessageEditor.findAll("ab\ncd", "(.|\\n)*", false, true)), "0-5", "a short text still matches");
+        });
+
         Harness.test("a selection decodes from URL, entity and Base64 forms", () -> {
             Expect.equal(MessageEditor.hoverDecode("a%20b%3Dc"), "a b=c", "URL");
             Expect.equal(MessageEditor.hoverDecode("&lt;b&gt;"), "<b>", "entities");
