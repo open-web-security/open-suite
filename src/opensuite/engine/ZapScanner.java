@@ -283,6 +283,9 @@ public final class ZapScanner {
             task.log(task.cancelled() ? "Audit stopped"
                     : (active ? "Audit" : "Passive scan") + " finished: " + seen.size() + " finding(s)");
         } finally {
+            // A scan stopped or interrupted while paused leaves its hold behind, and the renewer would keep it for ever.
+            ScanGate.release(api, task.number);
+            ScanGate.running(task.number, null);
             task.setState(ScanTask.State.FINISHED);
             ctx.taskChanged(task);
         }
