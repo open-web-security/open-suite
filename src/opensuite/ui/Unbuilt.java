@@ -64,7 +64,6 @@ public final class Unbuilt {
     // The custom scan configuration: every entry is a greyed control on that one page. Each names
     // the page in the list on its left, then the section or the control.
     private static final String SCAN = "Scan configuration > ";
-    public static final Unbuilt SCAN_API_SWITCHES = of("OT-SCAN-API-SWITCHES", SCAN + "API crawling > Switching API definitions, SOAP WSDL and GraphQL introspection off");
     public static final Unbuilt SCAN_CRAWL_STRATEGY = of("OT-SCAN-CRAWL-STRATEGY", SCAN + "Crawl behaviour > Crawl strategy, and Crawl speed under View advanced settings");
     public static final Unbuilt SCAN_CRAWL_TIMEOUTS = of("OT-SCAN-CRAWL-TIMEOUTS", SCAN + "Crawl behaviour > Handling repeated timeouts during crawl");
     public static final Unbuilt SCAN_POINTS_ARRAY = of("OT-SCAN-POINTS-ARRAY", SCAN + "Insertion points strategy > Array insertion points");

@@ -93,9 +93,19 @@ public record ScanConfig(
             int maxRequests,         // stop a site's crawl at this many requests
             java.util.List<Skip> skips,
             boolean graphqlCommon,   // ask the usual GraphQL addresses of each site for a schema
-            int sitemapMax           // take at most this many addresses from a site map (0 = all of them)
+            int sitemapMax,          // take at most this many addresses from a site map (0 = all of them)
+            boolean apiDefinitions,  // read the API definitions a crawl finds: the two below; off turns both off
+            boolean wsdl,            // read the SOAP WSDL a crawl finds, and request its operations
+            boolean graphql          // ask a GraphQL endpoint for its schema (the usual addresses, when graphqlCommon is on)
     ) {
-        public static final Options DEFAULT = new Options(true, true, true, false, "", -1, -1, 0, 0, null, false, 0);
+        public static final Options DEFAULT = new Options(true, true, true, false, "", -1, -1, 0, 0, null, false, 0, true, true, true);
+
+        /** Whether a site's WSDL is read: the group and the box are both ticked. */
+        public boolean readsWsdl() { return apiDefinitions && wsdl; }
+
+        /** Whether the usual GraphQL addresses are asked for a schema: the group, the box and the usual addresses are all ticked. */
+        public boolean asksGraphql() { return apiDefinitions && graphql && graphqlCommon; }
+
         public Options {
             if (userAgent == null) userAgent = "";
             if (skips != null) skips = java.util.List.copyOf(skips);

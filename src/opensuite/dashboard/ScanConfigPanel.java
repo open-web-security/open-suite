@@ -252,7 +252,6 @@ public final class ScanConfigPanel extends JPanel {
         // What the scan engine cannot do yet stays on the page, greyed, so the page keeps its shape.
         notYet(crawlStrategy, crawlSpeed, crawlTimeouts, crawlTimeoutPct, crawlAuthFailures, crawlRetries,
                 authenticatedOnly, selfRegister, triggerFailures,
-                apiDefinitions, apiWsdl, apiGraphql,
                 fetchOutOfScope, resourceTimeout, hiddenLinkCount, clickPointer, fragments,
                 skipIneffective, maintainSession, followRedirects, parallelPhases, consolidatePassive,
                 failChecks, failPoints, failItems, failPct, followUpPasses,
@@ -404,8 +403,18 @@ public final class ScanConfigPanel extends JPanel {
         return p;
     }
 
+    /** The two kinds of definition follow the group's box, and the usual GraphQL addresses follow the GraphQL box. */
+    private void onApiDefinitions() {
+        boolean on = apiDefinitions.isSelected();
+        apiWsdl.setEnabled(on);
+        apiGraphql.setEnabled(on);
+        apiGraphqlCommon.setEnabled(on && apiGraphql.isSelected());
+    }
+
     private JComponent apiCrawlingPage() {
         OptionsPage p = new OptionsPage();
+        apiDefinitions.addActionListener(e -> onApiDefinitions());
+        apiGraphql.addActionListener(e -> onApiDefinitions());
         p.section("API crawling",
                 Ui.note("Configure how Open Suite detects and explores APIs when crawling your site."),
                 apiDefinitions, apiWsdl, apiGraphql, OptionsPage.indent(apiGraphqlCommon, 21));
@@ -578,7 +587,7 @@ public final class ScanConfigPanel extends JPanel {
     static ScanConfig customDefaults() {
         ScanConfig b = ScanConfig.preset("Balanced");
         return new ScanConfig("Custom", 4, 150, true, true, 0, 10, 0, "MEDIUM", "MEDIUM", b.injectableMask(), b.rpcMask(), 0, 0,
-                new ScanConfig.Options(true, true, true, true, "", -1, -1, 1500, 0, null, false, 1000));
+                new ScanConfig.Options(true, true, true, true, "", -1, -1, 1500, 0, null, false, 1000, true, true, true));
     }
 
     /**
@@ -638,6 +647,10 @@ public final class ScanConfigPanel extends JPanel {
         put(maxLocations, o.maxLocations(), true);
         put(maxRequests, o.maxRequests(), true);
         apiGraphqlCommon.setSelected(o.graphqlCommon());
+        apiDefinitions.setSelected(o.apiDefinitions());
+        apiWsdl.setSelected(o.wsdl());
+        apiGraphql.setSelected(o.graphql());
+        onApiDefinitions();
         put(sitemapItems, o.sitemapMax(), true);
         if (o.skips() != null) {
             List<SkipRule> some = new ArrayList<>(), all = new ArrayList<>();
@@ -662,7 +675,8 @@ public final class ScanConfigPanel extends JPanel {
                 customAgent.isSelected() ? userAgent.getText().strip() : "",
                 timeoutOf(crawlConnectSecs, crawlRequestSecs), timeoutOf(connectTimeout, requestTimeout),
                 intOf(maxLocations, 0), intOf(maxRequests, 0), skips,
-                apiGraphqlCommon.isSelected(), intOf(sitemapItems, 0));
+                apiGraphqlCommon.isSelected(), intOf(sitemapItems, 0),
+                apiDefinitions.isSelected(), apiWsdl.isSelected(), apiGraphql.isSelected());
     }
 
     /** The engine configuration the controls describe. */

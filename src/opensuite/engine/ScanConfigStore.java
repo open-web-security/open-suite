@@ -78,6 +78,9 @@ public final class ScanConfigStore {
         p.setProperty("maxRequests", String.valueOf(o.maxRequests()));
         p.setProperty("graphqlCommon", String.valueOf(o.graphqlCommon()));
         p.setProperty("sitemapMax", String.valueOf(o.sitemapMax()));
+        p.setProperty("apiDefinitions", String.valueOf(o.apiDefinitions()));
+        p.setProperty("wsdl", String.valueOf(o.wsdl()));
+        p.setProperty("graphql", String.valueOf(o.graphql()));
         if (o.skips() != null) {
             p.setProperty("skips", String.valueOf(o.skips().size()));
             for (int i = 0; i < o.skips().size(); i++) {
@@ -137,7 +140,8 @@ public final class ScanConfigStore {
                 bool(p, "clickAll", d.clickAll()), p.getProperty("userAgent", d.userAgent()),
                 num(p, "crawlTimeoutSecs", d.crawlTimeoutSecs()), num(p, "auditTimeoutSecs", d.auditTimeoutSecs()),
                 num(p, "maxLocations", d.maxLocations()), num(p, "maxRequests", d.maxRequests()), skips,
-                bool(p, "graphqlCommon", d.graphqlCommon()), num(p, "sitemapMax", d.sitemapMax()));
+                bool(p, "graphqlCommon", d.graphqlCommon()), num(p, "sitemapMax", d.sitemapMax()),
+                bool(p, "apiDefinitions", d.apiDefinitions()), bool(p, "wsdl", d.wsdl()), bool(p, "graphql", d.graphql()));
     }
 
     public static boolean delete(String name) {

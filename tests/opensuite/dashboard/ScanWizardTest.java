@@ -114,6 +114,22 @@ public final class ScanWizardTest {
             }
         });
 
+        check("the API crawling switches are on by default, reach the engine's settings and can be turned off", () -> {
+            ScanConfigPanel panel = new ScanConfigPanel(ScanConfigPanel.Mode.CRAWL_AND_AUDIT);
+            panel.apply(ScanConfigPanel.customDefaults());
+            opensuite.engine.ScanConfig.Options o = panel.config().more();
+            Expect.isTrue(o.apiDefinitions() && o.wsdl() && o.graphql(), "all three are ticked in Custom");
+            Expect.isTrue(o.readsWsdl(), "a WSDL is read by default");
+            Expect.isTrue(!o.asksGraphql(), "the usual GraphQL addresses stay off until they are ticked");
+            opensuite.engine.ScanConfig.Options off = new opensuite.engine.ScanConfig.Options(true, true, true, true, "", -1, -1, 0, 0, null, true, 0, false, true, true);
+            Expect.isTrue(!off.readsWsdl() && !off.asksGraphql(), "the group's box turns both off");
+            opensuite.engine.ScanConfig base = panel.config();
+            panel.apply(base.with(new opensuite.engine.ScanConfig.Options(true, true, true, true, "", -1, -1, 0, 0, null, true, 0, true, false, false)));
+            opensuite.engine.ScanConfig.Options back = panel.config().more();
+            Expect.isTrue(!back.wsdl() && !back.graphql() && back.apiDefinitions(), "each box is read back as it was set");
+            Expect.isTrue(!back.readsWsdl() && !back.asksGraphql(), "and neither step runs");
+        });
+
         check("the options of a custom configuration reach the engine's settings and survive saving", () -> {
             ScanConfigPanel panel = new ScanConfigPanel(ScanConfigPanel.Mode.CRAWL_AND_AUDIT);
             panel.apply(ScanConfigPanel.customDefaults());
@@ -137,7 +153,7 @@ public final class ScanWizardTest {
             Expect.equal(re.typeId(), -1, "an XML attribute is matched anywhere");
             Expect.isTrue(java.util.regex.Pattern.matches(re.regex(), "xmlns:soap"), "an expression matches");
 
-            opensuite.engine.ScanConfig.Options lim = new opensuite.engine.ScanConfig.Options(true, true, true, false, "", -1, -1, 100, 500, null, false, 0);
+            opensuite.engine.ScanConfig.Options lim = new opensuite.engine.ScanConfig.Options(true, true, true, false, "", -1, -1, 100, 500, null, false, 0, true, true, true);
             Expect.isTrue(opensuite.engine.ZapScanner.crawlCap(lim, 99, 499) == null, "inside both limits");
             Expect.isTrue(opensuite.engine.ZapScanner.crawlCap(lim, 100, 0).contains("100 unique locations"), "at the locations limit");
             Expect.isTrue(opensuite.engine.ZapScanner.crawlCap(lim, 5, 500).contains("500 requests"), "at the requests limit");

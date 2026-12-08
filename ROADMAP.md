@@ -31,7 +31,6 @@ All of these are on one page: Dashboard > New scan > Scan configuration, with Cu
 
 | Feature | Reference |
 |---|---|
-| API crawling > Switching API definitions, SOAP WSDL and GraphQL introspection off | `OT-SCAN-API-SWITCHES` |
 | Crawl behaviour > Crawl strategy, and Crawl speed under View advanced settings | `OT-SCAN-CRAWL-STRATEGY` |
 | Crawl behaviour > Handling repeated timeouts during crawl | `OT-SCAN-CRAWL-TIMEOUTS` |
 | Insertion points strategy > Array insertion points | `OT-SCAN-POINTS-ARRAY` |
@@ -49,4 +48,4 @@ All of these are on one page: Dashboard > New scan > Scan configuration, with Cu
 | Discovery logic > Click all pointer clickable elements, and Application uses fragments for routing | `OT-SCAN-CLICKS` |
 | JavaScript analysis > Static analysis, missing site resources and the two time limits | `OT-SCAN-JAVASCRIPT` |
 
-24 open items.
+23 open items.
