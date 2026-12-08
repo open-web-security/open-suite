@@ -191,6 +191,7 @@ public final class RunTests {
         new opensuite.script.RequestDiffTest().run();
         new opensuite.script.SamplesTest().run();
         new opensuite.ui.CustomActionRunTest().run();
+        new opensuite.ui.WindowSnapTest().run();
         new opensuite.extensions.ScriptLibraryCheckTest().run();
         new opensuite.extensions.ScriptRuntimeTest().run();
         new opensuite.extensions.ScanCheckTabTest().run();

@@ -79,15 +79,40 @@ public final class TitleBar extends JPanel {
         add(east);
 
         MouseAdapter move = new MouseAdapter() {
-            private Point grab;
+            private Point grab;      // the pointer's place in the window while it is dragged
+            private Point pressed;   // where the button went down on a maximised or snapped window, until it is pulled away
+            private boolean moved;
             @Override public void mousePressed(MouseEvent ev) {
-                grab = SwingUtilities.isLeftMouseButton(ev) && !maximised() ? ev.getLocationOnScreen() : null;
-                if (grab != null) { Point p = frame.getLocation(); grab.translate(-p.x, -p.y); }
+                grab = null; pressed = null; moved = false;
+                if (!SwingUtilities.isLeftMouseButton(ev)) return;
+                if (maximised() || snapped != null) {
+                    // Windows lets such a window be pulled away by its title bar; elsewhere a maximised one stays put.
+                    if (snapping) pressed = ev.getLocationOnScreen();
+                    if (maximised() || snapping) return;
+                }
+                grab = ev.getLocationOnScreen();
+                Point p = frame.getLocation(); grab.translate(-p.x, -p.y);
             }
             @Override public void mouseDragged(MouseEvent ev) {
-                if (grab == null) return;
                 Point s = ev.getLocationOnScreen();
+                if (pressed != null) {
+                    if (Math.abs(s.x - pressed.x) < 5 && Math.abs(s.y - pressed.y) < 5) return;
+                    Rectangle now = frame.getBounds(), b = WindowSnap.pulled(s, pressed, now, sizeBefore(now));
+                    if (maximised()) frame.setExtendedState(frame.getExtendedState() & ~Frame.MAXIMIZED_BOTH);
+                    snapped = null;
+                    frame.setBounds(b);
+                    frame.validate();
+                    grab = new Point(s.x - b.x, s.y - b.y);
+                    pressed = null;
+                }
+                if (grab == null) return;
+                moved = true;
                 frame.setLocation(s.x - grab.x, s.y - grab.y);
+            }
+            @Override public void mouseReleased(MouseEvent ev) {
+                boolean dropped = grab != null && moved;
+                grab = null; pressed = null; moved = false;
+                if (dropped && snapping) snapAt(ev.getLocationOnScreen());
             }
             @Override public void mouseClicked(MouseEvent ev) {
                 if (ev.getClickCount() == 2 && SwingUtilities.isLeftMouseButton(ev)) toggleMaximise();
@@ -126,10 +151,53 @@ public final class TitleBar extends JPanel {
 
     private boolean maximised() { return (frame.getExtendedState() & Frame.MAXIMIZED_BOTH) == Frame.MAXIMIZED_BOTH; }
 
+    // ---- snapping to the edges of the screen ----
+
+    /**
+     * Whether a window let go at an edge of the screen snaps there. On Windows only: a frame with its
+     * own title bar gets no snapping from Windows, while other desktops still do it themselves.
+     */
+    static boolean snapping = opensuite.core.Os.WINDOWS;
+
+    private Rectangle snapped;   // the bounds the window was snapped to, while it still has them
+    private Rectangle before;    // its bounds before it was snapped or maximised
+
+    /** The size to go back to when the window is pulled away from where it is snapped or maximised. */
+    private Rectangle sizeBefore(Rectangle now) {
+        if (before != null && before.width > 0 && before.height > 0) return before;
+        // Started maximised: no earlier size, so two thirds of what it covers now.
+        return new Rectangle(0, 0, Math.max(640, now.width * 2 / 3), Math.max(400, now.height * 2 / 3));
+    }
+
+    /** The window was let go here after a drag by the title bar. */
+    private void snapAt(Point pointer) {
+        GraphicsConfiguration gc = screenAt(pointer);
+        if (gc == null) return;
+        Rectangle screen = gc.getBounds();
+        Insets in = Toolkit.getDefaultToolkit().getScreenInsets(gc);
+        Rectangle usable = new Rectangle(screen.x + in.left, screen.y + in.top, screen.width - in.left - in.right, screen.height - in.top - in.bottom);
+        Rectangle to = WindowSnap.target(pointer, screen, usable);
+        if (to == null) return;
+        before = frame.getBounds();
+        if (to == usable) { snapped = null; toggleMaximise(); return; }
+        snapped = to;
+        frame.setBounds(to);
+        frame.validate();
+    }
+
+    private static GraphicsConfiguration screenAt(Point p) {
+        for (GraphicsDevice d : GraphicsEnvironment.getLocalGraphicsEnvironment().getScreenDevices()) {
+            GraphicsConfiguration gc = d.getDefaultConfiguration();
+            if (gc.getBounds().contains(p)) return gc;
+        }
+        return null;
+    }
+
     private void toggleMaximise() {
         if (maximised()) {
             frame.setExtendedState(frame.getExtendedState() & ~Frame.MAXIMIZED_BOTH);
         } else {
+            if (snapped == null) before = frame.getBounds();
             // An undecorated frame would otherwise cover the desktop's panels.
             GraphicsConfiguration gc = frame.getGraphicsConfiguration();
             Rectangle b = gc.getBounds();
@@ -201,7 +269,7 @@ public final class TitleBar extends JPanel {
                 }
                 case MouseEvent.MOUSE_PRESSED -> {
                     int c = maximised() || !SwingUtilities.isLeftMouseButton(e) ? 0 : edgeAt(s);
-                    if (c != 0) { resizing = c; startBounds = frame.getBounds(); startMouse = s; e.consume(); }
+                    if (c != 0) { resizing = c; startBounds = frame.getBounds(); startMouse = s; snapped = null; e.consume(); }
                 }
                 case MouseEvent.MOUSE_DRAGGED -> {
                     if (resizing != 0) { resizeTo(s); e.consume(); }
