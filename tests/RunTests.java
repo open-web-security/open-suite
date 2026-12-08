@@ -117,6 +117,7 @@ public final class RunTests {
         new opensuite.intruder.AttackFileTest().run();
         new opensuite.intruder.AttackFilterTest().run();
         new opensuite.intruder.sqli.ProbeFileTest().run();
+        new opensuite.intruder.sqli.SqlCatalogueTest().run();
         new opensuite.intruder.AttackTypeCountTest().run();
         new opensuite.intruder.ResultsCsvTest().run();
         new opensuite.intruder.ResultsMenuRowTest().run();

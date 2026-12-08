@@ -25,6 +25,9 @@ echo "Compiling application..."
 rm -rf build && mkdir -p build
 APP_SRCS=(); while IFS= read -r f; do APP_SRCS+=("$f"); done < <(find src -name '*.java')
 javac -nowarn -d build -cp "lib/*${S}build" "${APP_SRCS[@]}"
+# The SQL injection lists are data files beside their classes.
+mkdir -p build/opensuite/intruder/sqli
+cp src/opensuite/intruder/sqli/*.txt build/opensuite/intruder/sqli/
 
 echo "Compiling tests..."
 rm -rf build-tests && mkdir -p build-tests

@@ -1,0 +1,12 @@
+# Tab-separated. title, error (label, regular expression) and probe (technique, context, pair, role, delay, note, payload).
+# Detection only: no second statement, no data read, delays of 3 seconds.
+title	SQL Server
+error	SQL Server unclosed quote	Unclosed quotation mark after the character string
+error	SQL Server syntax error	Incorrect syntax near
+error	SQL Server driver error	Microsoft OLE DB Provider for SQL Server|\[SQL Server\]|ODBC SQL Server Driver
+error	SQL Server exception	System\.Data\.SqlClient\.SqlException|SqlException
+error	SQL Server type error	Conversion failed when converting
+# No time probes: a delay in SQL Server needs a second statement, which these lists do not send.
+probe	ERROR	number				a text value where a number is needed makes SQL Server complain	 AND CAST('x' AS INT)=1
+probe	BOOLEAN	single	ms-concat	TRUE		string joining with a plus is true	' AND 'ab'='a'+'b
+probe	BOOLEAN	single	ms-concat	FALSE		string joining with a plus is false	' AND 'ab'='a'+'c

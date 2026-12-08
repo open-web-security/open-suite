@@ -23,6 +23,8 @@ javac -d build -cp "lib/*${S}build" "${SRCS[@]}"
 echo "Copying resources..."
 mkdir -p build/opensuite/ui/icons
 cp src/opensuite/ui/icons/*.png build/opensuite/ui/icons/ 2>/dev/null || true
+mkdir -p build/opensuite/intruder/sqli
+cp src/opensuite/intruder/sqli/*.txt build/opensuite/intruder/sqli/
 echo "Unpacking BouncyCastle into the jar..."
 cd build
 for j in ../lib/*.jar; do jar xf "$j"; done
