@@ -27,6 +27,7 @@ public final class RunTests {
         new opensuite.core.MessageStoreCapTest().run();
         new opensuite.core.ProjectStoreTest().run();
         new opensuite.core.ProjectStoreMidCorruptionTest().run();
+        new opensuite.core.ProjectStoreTornBodyTest().run();
         new opensuite.core.ProjectStoreCompressionTest().run();
         new opensuite.core.ProjectObjectFilterTest().run();
         new opensuite.core.MessageStoreDiskTest().run();

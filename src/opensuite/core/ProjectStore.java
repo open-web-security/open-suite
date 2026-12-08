@@ -296,7 +296,12 @@ public final class ProjectStore implements Closeable {
                 long after = pos + FRAME + plen;
                 if (after == size || validAt(after, size)) next = after;
             }
-            if (next < 0) next = findValid(pos + 1, size);
+            // A sound length that runs past the end of the file is a record cut short by a crash:
+            // the torn tail, as before. Searching on from there would read the inside of that
+            // record, and a body is stored as the website sent it, so a website could plant a
+            // record there for the project to read as its own.
+            boolean torn = plen >= 1 && plen <= MAX_RECORD && pos + FRAME + plen > size;
+            if (next < 0 && !torn) next = findValid(pos + 1, size);
             if (next >= 0) {
                 Debug.error("project file: skipping a damaged record at " + pos + " (" + (next - pos) + " bytes)", null);
                 pos = next;
