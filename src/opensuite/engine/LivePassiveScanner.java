@@ -25,7 +25,7 @@ public final class LivePassiveScanner {
 
     private final SuiteContext ctx;
     private volatile boolean enabled;
-    private volatile ZapEngine engine;
+    private volatile java.util.function.Supplier<ZapApi> engineApi;   // asked each poll: a restarted engine has a new one
     private volatile UpstreamProxy zapProxy;
     private volatile Thread poller;
     private final Set<String> seen = ConcurrentHashMap.newKeySet();
@@ -52,6 +52,11 @@ public final class LivePassiveScanner {
         // and are not turned off when it cannot start.
         ctx.scanChecks().live(on);
         if (on && zapProxy == null) startEngine();
+        // Turned on again once the engine is up: the poller the last turn-off
+        // stopped is started afresh. Without this a paused and resumed Live
+        // audit went on routing traffic through the engine but never read its
+        // alerts again, so it raised no finding for the rest of the session.
+        else if (on) startPoller();
         // Disabling stops the poller: without this it kept polling all engine
         // alerts every 3 s for the rest of the session, whether live scanning
         // was on or not.
@@ -74,15 +79,13 @@ public final class LivePassiveScanner {
             }
             try {
                 ze.start();
-                engine = ze;
                 URI u = URI.create(ze.base());   // http://127.0.0.1:<port>
                 UpstreamProxy p = new UpstreamProxy();
                 p.type = UpstreamProxy.Type.HTTP;
                 p.host = u.getHost();
                 p.port = u.getPort();
-                zapProxy = p;
+                attach(ze::api, p);
                 ctx.alert("scanner", "Live passive scanning is active (traffic routed through the engine)");
-                startPoller();
             } catch (Exception e) {
                 ctx.alert("scanner", "Could not start live passive scanning: " + e.getMessage() + "; custom scan checks still run");
                 enabled = false;
@@ -92,16 +95,29 @@ public final class LivePassiveScanner {
         t.start();
     }
 
+    /** How long the poller waits between looks at the engine's alerts. */
+    long everyMs = 3000;
+
+    /** The engine is up: route through its proxy and read its alerts. Separate from the start so a test can give an engine of its own. */
+    synchronized void attach(java.util.function.Supplier<ZapApi> api, UpstreamProxy proxy) {
+        engineApi = api;
+        zapProxy = proxy;
+        startPoller();
+    }
+
     private AlertFeed feed;     // read by the poller only
     private ZapApi feedOf;
 
     private synchronized void startPoller() {
         if (poller != null) return;
         poller = new Thread(() -> {
-            while (enabled) {
-                try { Thread.sleep(3000); } catch (InterruptedException e) { Thread.currentThread().interrupt(); return; }
-                ZapEngine ze = engine;
-                if (ze == null || ze.api() == null) continue;
+            // Only the latest poller goes on: one stopped while it waited on the
+            // engine, and replaced since, ends instead of reading beside the new one.
+            while (enabled && poller == Thread.currentThread()) {
+                try { Thread.sleep(everyMs); } catch (InterruptedException e) { Thread.currentThread().interrupt(); return; }
+                java.util.function.Supplier<ZapApi> source = engineApi;
+                ZapApi api = source == null ? null : source.get();
+                if (api == null) continue;
                 try {
                     // One cache per poll: findings the engine raised on one
                     // message share its evidence, and the cache never outlives
@@ -109,12 +125,12 @@ public final class LivePassiveScanner {
                     java.util.Map<String, ZapScanner.Evidence> evidence = new java.util.HashMap<>();
                     // Only the alerts raised since the last look are read: see AlertFeed.
                     // A new engine numbers its alerts from the start again.
-                    if (feed == null || feedOf != ze.api()) { feed = new AlertFeed(ze.api(), ""); feedOf = ze.api(); seen.clear(); }
+                    if (feed == null || feedOf != api) { feed = new AlertFeed(api, ""); feedOf = api; seen.clear(); }
                     do {
                         for (JsonValue a : feed.next()) {
                             String id = ZapApi.str(a, "id");
                             if (id != null && !seen.add(id)) continue;   // already mapped
-                            Issue is = ZapScanner.mapAlert(ze.api(), a, evidence);
+                            Issue is = ZapScanner.mapAlert(api, a, evidence);
                             if (is != null) { is.setSource(SOURCE); ctx.addIssue(is); }
                         }
                     } while (feed.more() && enabled);

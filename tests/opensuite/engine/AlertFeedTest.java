@@ -178,5 +178,40 @@ public final class AlertFeedTest {
                 Expect.equal(e.wholeListings.get(), 2, "by the engine's own listing");
             }
         });
+
+        test("the live audit, paused and resumed, still takes in the engine's new alerts", () -> {
+            try (Engine e = new Engine()) {
+                opensuite.core.SuiteContext ctx = new opensuite.core.SuiteContext();
+                try {
+                    LivePassiveScanner live = new LivePassiveScanner(ctx);
+                    live.everyMs = 50;
+                    ZapApi api = e.api();
+                    opensuite.core.UpstreamProxy proxy = new opensuite.core.UpstreamProxy();
+                    // Switched on as the engine comes up, the way the Live audit task starts.
+                    live.setEnabled(true);
+                    live.attach(() -> api, proxy);
+                    e.raise(0, "http://app.test/before");
+                    Expect.isTrue(await(() -> ctx.issues().size() == 1, 5000), "an alert raised while it runs becomes a finding");
+                    // The Live audit task's pause and resume.
+                    live.setEnabled(false);
+                    live.setEnabled(true);
+                    e.raise(1, "http://other.test/after");   // another site: not folded into the first finding
+                    Expect.isTrue(await(() -> ctx.issues().size() == 2, 5000),
+                            "an alert raised after the resume becomes a finding too: " + ctx.issues().size() + " finding(s)");
+                    live.setEnabled(false);
+                } finally {
+                    ctx.scanChecks().close();
+                }
+            }
+        });
+    }
+
+    private static boolean await(java.util.function.BooleanSupplier condition, long millis) {
+        long end = System.nanoTime() + millis * 1_000_000;
+        while (System.nanoTime() < end) {
+            if (condition.getAsBoolean()) return true;
+            try { Thread.sleep(10); } catch (InterruptedException e) { Thread.currentThread().interrupt(); return false; }
+        }
+        return condition.getAsBoolean();
     }
 }
