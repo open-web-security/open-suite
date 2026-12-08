@@ -16,6 +16,7 @@ public final class RunTests {
         new opensuite.core.SettingsTest().run();
         new opensuite.core.HttpModeTest().run();
         new opensuite.core.Http2RefusedHeaderTest().run();
+        new opensuite.core.Http2StalledBodyTest().run();
         new opensuite.core.UpstreamProxyTest().run();
         new opensuite.core.ScanTaskEventsTest().run();
         new opensuite.core.ScopeDisplayTest().run();
