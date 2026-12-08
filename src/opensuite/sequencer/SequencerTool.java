@@ -575,12 +575,7 @@ public class SequencerTool implements ToolModule {
                     if (!nv.isEmpty()) cookies.add(nv.trim());
                 }
             }
-            Matcher m = INPUT_PATTERN.matcher(resp.bodyText());
-            while (m.find()) {
-                String nm = m.group(1);
-                String val = m.group(2) == null ? "" : m.group(2);
-                forms.add(nm + "=" + val);
-            }
+            forms.addAll(formFields(resp.bodyText()));
         }
         cookieCombo.setModel(new DefaultComboBoxModel<>(cookies.toArray(new String[0])));
         formCombo.setModel(new DefaultComboBoxModel<>(forms.toArray(new String[0])));
@@ -595,9 +590,57 @@ public class SequencerTool implements ToolModule {
         if (rManual != null) rManual.setEnabled(baseRequest != null);
     }
 
-    private static final Pattern INPUT_PATTERN = Pattern.compile(
-        "<input[^>]*\\bname\\s*=\\s*[\"']?([^\"'>\\s]+)[\"']?[^>]*?(?:\\bvalue\\s*=\\s*[\"']?([^\"'>]*)[\"']?)?",
-        Pattern.CASE_INSENSITIVE);
+    private static final Pattern NAME_ATTR = attrPattern("name");
+    private static final Pattern VALUE_ATTR = attrPattern("value");
+
+    private static Pattern attrPattern(String attr) {
+        return Pattern.compile("(?<![\\w-])" + attr + "\\s*=\\s*(?:\"([^\"]*)\"|'([^']*)'|([^\\s\"'>]+))",
+            Pattern.CASE_INSENSITIVE);
+    }
+
+    /**
+     * The "name=value" of each named input in an HTML body. Each tag is cut at
+     * its next '>' and only that slice is parsed, so the scan stays linear: a
+     * body of unclosed tags would otherwise be rescanned to its end per tag.
+     */
+    static List<String> formFields(String body) {
+        List<String> out = new ArrayList<>();
+        int from = 0;
+        while (true) {
+            int at = indexOfInput(body, from);
+            if (at < 0) break;
+            int end = body.indexOf('>', at);
+            // No '>' left, so no later tag can close either.
+            if (end < 0) break;
+            String tag = body.substring(at, end);
+            from = end + 1;
+            String name = attr(NAME_ATTR, tag);
+            if (name == null || name.isEmpty()) continue;
+            String value = attr(VALUE_ATTR, tag);
+            out.add(name + "=" + (value == null ? "" : value));
+        }
+        return out;
+    }
+
+    /** Index of the next "<input" not followed by a name character, or -1. */
+    private static int indexOfInput(String s, int from) {
+        int i = from;
+        while ((i = s.indexOf('<', i)) >= 0) {
+            if (s.regionMatches(true, i + 1, "input", 0, 5)) {
+                int n = i + 6;
+                if (n >= s.length() || !Character.isLetterOrDigit(s.charAt(n))) return i;
+            }
+            i++;
+        }
+        return -1;
+    }
+
+    private static String attr(Pattern p, String tag) {
+        Matcher m = p.matcher(tag);
+        if (!m.find()) return null;
+        for (int g = 1; g <= 3; g++) if (m.group(g) != null) return m.group(g);
+        return null;
+    }
 
     private void toggleCapture() {
         if (capturing) {
