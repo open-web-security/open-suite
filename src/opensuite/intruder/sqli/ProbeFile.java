@@ -1,0 +1,87 @@
+package opensuite.intruder.sqli;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.regex.Pattern;
+import java.util.regex.PatternSyntaxException;
+
+/**
+ * Reads a database's file: tab-separated lines, {@code title}, {@code error} and {@code probe}.
+ * A {@code #} in the first column starts a comment. The payload is the rest of the line, so it may hold bars and spaces.
+ */
+public final class ProbeFile {
+    private ProbeFile() { }
+
+    private static final int PROBE_FIELDS = 8;   // probe, technique, context, pair, role, delay, note, payload
+
+    /** @throws IllegalArgumentException with the file, the line and the reason when a line is not acceptable */
+    public static Dbms parse(String id, List<String> lines) {
+        String title = null;
+        List<Probe> probes = new ArrayList<>();
+        List<ErrorSignature> signatures = new ArrayList<>();
+        Set<String> payloads = new HashSet<>();
+        Map<String, Set<Probe.Role>> pairs = new HashMap<>();
+        for (int n = 1; n <= lines.size(); n++) {
+            String line = lines.get(n - 1);
+            if (line.isEmpty() || line.startsWith("#")) continue;
+            String[] f = line.split("\t", PROBE_FIELDS);
+            try {
+                switch (f[0]) {
+                    case "title" -> {
+                        need(f.length == 2, "a title line is: title, a tab, the title");
+                        title = f[1];
+                    }
+                    case "error" -> {
+                        need(f.length == 3, "an error line is: error, a label, a regular expression");
+                        try { signatures.add(new ErrorSignature(f[1], Pattern.compile(f[2], Pattern.CASE_INSENSITIVE))); }
+                        catch (PatternSyntaxException e) { throw new IllegalArgumentException("the expression does not compile: " + e.getDescription()); }
+                    }
+                    case "probe" -> {
+                        need(f.length == PROBE_FIELDS, "a probe line has " + PROBE_FIELDS + " fields");
+                        Probe p = probe(f);
+                        need(payloads.add(p.text()), "the payload is already in this file");
+                        if (p.role() != null) need(pairs.computeIfAbsent(p.pair(), k -> new HashSet<>()).add(p.role()), "the pair has this variant already");
+                        probes.add(p);
+                    }
+                    default -> throw new IllegalArgumentException("unknown line type '" + f[0] + "'");
+                }
+            } catch (IllegalArgumentException e) {
+                throw new IllegalArgumentException(id + " line " + n + ": " + e.getMessage());
+            }
+        }
+        if (title == null) throw new IllegalArgumentException(id + ": the file has no title line");
+        for (Map.Entry<String, Set<Probe.Role>> e : pairs.entrySet())
+            if (e.getValue().size() != 2) throw new IllegalArgumentException(id + ": the pair '" + e.getKey() + "' needs a true and a false variant");
+        return new Dbms(id, title, probes, signatures);
+    }
+
+    private static Probe probe(String[] f) {
+        Technique technique;
+        try { technique = Technique.valueOf(f[1]); }
+        catch (IllegalArgumentException e) { throw new IllegalArgumentException("unknown technique '" + f[1] + "'"); }
+        int delay = 0;
+        if (technique == Technique.TIME) {
+            try { delay = Integer.parseInt(f[5]); } catch (NumberFormatException e) { throw new IllegalArgumentException("a time probe needs a delay in seconds"); }
+            need(delay >= 1 && delay <= Probe.MAX_DELAY_SECONDS, "the delay must be 1 to " + Probe.MAX_DELAY_SECONDS + " seconds");
+        } else {
+            need(f[5].isEmpty(), "only a time probe has a delay");
+        }
+        Probe.Role role = null;
+        if (technique == Technique.BOOLEAN) {
+            need(!f[3].isEmpty(), "a boolean probe needs a pair name");
+            try { role = Probe.Role.valueOf(f[4]); } catch (IllegalArgumentException e) { throw new IllegalArgumentException("a boolean probe's role is TRUE or FALSE"); }
+        } else {
+            need(f[3].isEmpty() && f[4].isEmpty(), "only a boolean probe has a pair and a role");
+        }
+        need(!f[7].isEmpty(), "the payload is empty");
+        return new Probe(f[7], technique, f[2], f[3], role, delay, f[6]);
+    }
+
+    private static void need(boolean ok, String reason) {
+        if (!ok) throw new IllegalArgumentException(reason);
+    }
+}
