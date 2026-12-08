@@ -98,7 +98,10 @@ public final class AttackFile {
             long millis = in.readLong();
             String error = text(in);
             Object[] extra = new Object[count(in, MAX_COLUMNS, "values")];
-            for (int e = 0; e < extra.length; e++) extra[e] = value(in);
+            for (int e = 0; e < extra.length; e++) {
+                Object v = value(in);
+                extra[e] = e < columns ? fit(v, classes[e]) : v;
+            }
             results.add(new ResultsWindow.Result(number, payload, svc,
                     req == null ? null : new HttpMessage(req), resp == null ? null : new HttpMessage(resp),
                     status, length, millis, error, extra));
@@ -126,6 +129,23 @@ public final class AttackFile {
             case 'B' -> Boolean.class;
             default -> String.class;
         };
+    }
+
+    /**
+     * The results table takes each column's declared type at its word: Swing
+     * casts a tick-box cell to Boolean to paint it and sorts a count column by
+     * comparing its cells as Integers. A file written by hand can declare one
+     * type and store another, which would throw on the event thread on every
+     * paint or sort. So a cell is made to fit its column as it is read: a
+     * number is widened or narrowed to the column's number type, anything in a
+     * text column becomes its text, and any other mismatch is left empty.
+     */
+    private static Object fit(Object v, Class<?> type) {
+        if (v == null || type.isInstance(v)) return v;
+        if (type == String.class) return v.toString();
+        if (v instanceof Number n && type == Integer.class) return n.intValue();
+        if (v instanceof Number n && type == Long.class) return n.longValue();
+        return null;
     }
 
     private static void value(DataOutputStream out, Object v) throws IOException {
