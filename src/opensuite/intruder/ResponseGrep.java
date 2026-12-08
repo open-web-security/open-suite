@@ -132,7 +132,7 @@ public final class ResponseGrep {
 
         for (Pattern p : matchPatterns) {
             String text = match.excludeHeaders() ? body : whole;
-            out[i++] = text != null && p != null && p.matcher(text).find();
+            out[i++] = text != null && p != null && find(p, text);
         }
         for (int x = 0; x < extracts.size(); x++) {
             Extract rule = extracts.get(x);
@@ -146,12 +146,26 @@ public final class ResponseGrep {
         return out;
     }
 
+    /**
+     * java.util.regex recurses once per repetition of a group with
+     * alternatives, so an expression like (.|\n)* over a large response
+     * overflows the stack. That counts as no match: the error would otherwise
+     * escape the attack worker, which catches only exceptions, and the
+     * result row and its logged request would be lost.
+     */
+    private static boolean find(Matcher m) {
+        try { return m.find(); }
+        catch (StackOverflowError e) { return false; }
+    }
+
+    private static boolean find(Pattern p, String text) { return find(p.matcher(text)); }
+
     private static String extract(Extract rule, Pattern regex, String text) {
         String found;
         if (rule.usesRegex()) {
             if (regex == null) return "";
             Matcher m = regex.matcher(text);
-            if (!m.find()) return "";
+            if (!find(m)) return "";
             found = m.groupCount() >= 1 && m.group(1) != null ? m.group(1) : m.group();
         } else {
             String start = rule.startAfter() == null ? "" : rule.startAfter();

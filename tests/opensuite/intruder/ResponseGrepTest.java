@@ -95,5 +95,17 @@ public final class ResponseGrepTest {
             Expect.equal(v[2], 0, "no response, no reflections");
             Expect.equal(ResponseGrep.none().columnCount(), 0, "no analysis, no columns");
         });
+
+        Harness.test("a regex that recurses too deep neither matches nor drops the result", () -> {
+            // (.|\n)* recurses once per character in java.util.regex; on a big
+            // response the StackOverflowError used to escape runOne, so the
+            // attack lost the row and never logged the request.
+            HttpMessage big = new HttpMessage(Bytes.bytes("HTTP/1.1 200 OK\r\n\r\n" + "a".repeat(200_000)));
+            ResponseGrep g = new ResponseGrep(new ResponseGrep.Match(List.of("(.|\n)*z"), true, false, false),
+                    List.of(new ResponseGrep.Extract("", "", "", "((.|\n)*z)", false, false, 0)), null);
+            Object[] v = g.evaluate(big, null);
+            Expect.equal(v[0], false, "grep-match: no match");
+            Expect.equal(v[1], "", "grep-extract: nothing extracted");
+        });
     }
 }

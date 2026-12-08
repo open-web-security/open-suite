@@ -128,9 +128,20 @@ public class SearchWindow extends JFrame {
 
     private boolean hit(String hay, boolean enabled, String t, Pattern p) {
         if (!enabled || hay == null) return false;
-        if (p != null) return p.matcher(hay).find();
+        if (p != null) return found(p, hay);
         return caseSensitive.isSelected() ? hay.contains(t)
                 : hay.toLowerCase().contains(t.toLowerCase());
+    }
+
+    /**
+     * Whether the regex is in the text. java.util.regex recurses once per
+     * repetition of a group with alternatives, so a term like (.|\n)* over a
+     * large message overflows the stack. The search runs on the event thread,
+     * so that counts as not found rather than escaping and stopping the search.
+     */
+    static boolean found(Pattern p, String hay) {
+        try { return p.matcher(hay).find(); }
+        catch (StackOverflowError e) { return false; }
     }
 
     private void showSelected() {
