@@ -209,8 +209,10 @@ public class MessageStore {
         void submit(byte kind, LogEntry e) {
             long sz = kind == REMOVE ? 0 : e.bytes();
             synchronized (gate) {
-                while (running && pendingBytes > PENDING_CAP) {
-                    try { gate.wait(); }
+                // Bounded waits, re-checking the writer: were it ever to end, the
+                // recording threads must not wait on it for ever.
+                while (running && thread.isAlive() && pendingBytes > PENDING_CAP) {
+                    try { gate.wait(1000); }
                     catch (InterruptedException ie) { Thread.currentThread().interrupt(); return; }
                 }
                 pendingBytes += sz;
@@ -225,9 +227,11 @@ public class MessageStore {
                 try { t = queue.poll(1, TimeUnit.SECONDS); }
                 catch (InterruptedException ie) { Thread.currentThread().interrupt(); }
                 if (t != null) {
+                    // An Error too: the thread must outlive one bad entry, or every
+                    // recording thread would wait on it once the cap is reached.
                     try { apply(t); }
-                    catch (Exception ex) { Debug.log("could not persist entry " + t.entry().number() + ": " + ex); }
-                    synchronized (gate) { pendingBytes -= t.bytes(); gate.notifyAll(); }
+                    catch (Throwable ex) { Debug.log("could not persist entry " + t.entry().number() + ": " + ex); }
+                    finally { synchronized (gate) { pendingBytes -= t.bytes(); gate.notifyAll(); } }
                 }
                 long now = System.currentTimeMillis();
                 if (now - lastSync >= SYNC_INTERVAL_MS) {
