@@ -34,15 +34,6 @@ final class ListChoices {
     /** The header row above the SQL injection lists. */
     static final String SQL_HEADER = "SQL injection detection";
 
-    /** How many payloads of a list may be added: all, or the first so many. */
-    static final int[] LIMITS = {Integer.MAX_VALUE, 10, 25, 50, 100, 500, 1000};
-
-    static String[] limitNames() {
-        String[] names = new String[LIMITS.length];
-        for (int i = 0; i < LIMITS.length; i++) names[i] = LIMITS[i] == Integer.MAX_VALUE ? "All payloads" : "First " + LIMITS[i];
-        return names;
-    }
-
     private static final String[] BUILT_IN_NAMES = {
             "Short words", "Common directories", "Common filenames",
             "HTTP methods", "Fuzzing - quick", "Numbers 0-99", "User agents" };

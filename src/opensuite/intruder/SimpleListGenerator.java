@@ -21,8 +21,6 @@ class SimpleListGenerator extends AbstractGenerator {
     private final JTextField entry = Ui.field("");
     private final JLabel countLabel = Ui.label("0 items");
     private final JPanel panel;
-    private final JComboBox<String> limitBox = Ui.combo(ListChoices.limitNames());
-    private final JTextArea sqlNote = Ui.note("Detection payloads. Some can match every row, so take care on parameters that feed updates or deletes.");
 
     SimpleListGenerator() {
         Ui.styleTable(table);
@@ -71,7 +69,7 @@ class SimpleListGenerator extends AbstractGenerator {
             int i = fromList.getSelectedIndex();
             if (i <= 0) return;
             if (i < offered.size() && offered.get(i).adds()) {
-                try { choose(offered.get(i), ListChoices.LIMITS[Math.max(0, limitBox.getSelectedIndex())]); }
+                try { choose(offered.get(i), Integer.MAX_VALUE); }
                 catch (java.io.UncheckedIOException ex) {
                     JOptionPane.showMessageDialog(fromList, "Could not read " + offered.get(i).name() + ": " + ex.getCause().getMessage(),
                             "Add from list", JOptionPane.ERROR_MESSAGE);
@@ -101,14 +99,7 @@ class SimpleListGenerator extends AbstractGenerator {
         JPanel listWrap = new JPanel(new BorderLayout());
         listWrap.setOpaque(false);
         listWrap.setBorder(Ui.pad(5, 0, 0, 0));
-        limitBox.setToolTipText("How many payloads of a list to add: for a SQL injection list, the most likely first");
-        JPanel chooser = new JPanel(new BorderLayout(5, 0));
-        chooser.setOpaque(false);
-        chooser.add(fromList, BorderLayout.CENTER);
-        chooser.add(limitBox, BorderLayout.EAST);
-        listWrap.add(chooser, BorderLayout.CENTER);
-        sqlNote.setVisible(false);
-        listWrap.add(sqlNote, BorderLayout.SOUTH);
+        listWrap.add(fromList, BorderLayout.CENTER);
         lower.add(listWrap, BorderLayout.SOUTH);
 
         panel = new JPanel(new BorderLayout());
@@ -131,7 +122,6 @@ class SimpleListGenerator extends AbstractGenerator {
         }
         changed();
         if (skipped > 0) countLabel.setText(model.getRowCount() + " items, " + skipped + " already in the list");
-        sqlNote.setVisible(c.warns());
     }
 
     /** Drop repeated items, keeping the first of each. */
