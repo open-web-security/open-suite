@@ -28,6 +28,26 @@ public final class HotkeysTest {
             Expect.isTrue(Hotkeys.text(press(KeyEvent.VK_CONTROL, KeyEvent.CTRL_DOWN_MASK)) == null, "nor is Control on its own");
         });
 
+        Harness.test("a malformed binding from a loaded settings file is no keystroke, and does not throw", () -> {
+            // "Load user settings" takes any text for hotkey.*, and the menus that show a
+            // hotkey turn it into a keystroke as they are built; "+" threw there.
+            for (String bad : new String[]{ "+", "++", "+++", "Ctrl+", "Ctrl++", "", " ", "+ ", "Ctrl+Nonsense" }) {
+                KeyStroke ks;
+                try { ks = Hotkeys.keyStroke(bad); }
+                catch (RuntimeException e) { throw new AssertionError("keyStroke(\"" + bad + "\") threw " + e, e); }
+                Expect.isTrue(ks == null || "Ctrl++".equals(bad), "\"" + bad + "\" is no keystroke, got " + ks);
+            }
+            Settings s = new Settings();
+            s.set("hotkey.Copy prettified", "+");
+            try {
+                Expect.isTrue(Hotkeys.keyStroke(Hotkeys.bindingOf(s, "Copy prettified")) == null, "the loaded binding is treated as unbound");
+            } catch (RuntimeException e) {
+                throw new AssertionError("the menu's keystroke lookup threw " + e, e);
+            } finally {
+                s.remove("hotkey.Copy prettified");   // settings outlive the object
+            }
+        });
+
         Harness.test("every default binding is a keystroke, and no two actions share one", () -> {
             Set<String> seen = new HashSet<>(), names = new HashSet<>();
             for (Hotkeys.Action a : Hotkeys.ACTIONS) {
