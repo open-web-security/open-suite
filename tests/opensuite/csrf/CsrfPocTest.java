@@ -51,5 +51,26 @@ public final class CsrfPocTest {
             Expect.isFalse(html.contains("\"><b>"), "raw break-out not present");
             Expect.isTrue(html.contains("&quot;&gt;&lt;b&gt;"), "escaped value");
         });
+
+        Harness.test("UTF-8 percent-encoded form values survive into the PoC (not mojibake)", () -> {
+            // A browser submits "café" as caf%C3%A9; the PoC (saved as UTF-8)
+            // must re-submit "café", not "cafÃ©" which the server receives as
+            // caf%C3%83%C2%A9 -- a different value, so the PoC silently fails.
+            String html = CsrfPoc.generate(new HttpService("x.example", 80, false),
+                    req("POST /a HTTP/1.1\nHost: x.example\nContent-Type: application/x-www-form-urlencoded\n\nname=caf%C3%A9"));
+            Expect.isFalse(html.contains("cafÃ©"), "value decoded as ISO-8859-1 mojibake");
+            Expect.isTrue(html.contains("name=\"name\" value=\"café\""), "value decoded as UTF-8");
+        });
+
+        Harness.test("a UTF-8 JSON body is reproduced byte-for-byte by the fetch PoC", () -> {
+            byte[] head = Bytes.bytes("POST /x HTTP/1.1\r\nHost: api.example\r\nContent-Type: application/json\r\n\r\n");
+            byte[] body = "{\"n\":\"café\"}".getBytes(java.nio.charset.StandardCharsets.UTF_8);
+            byte[] raw = new byte[head.length + body.length];
+            System.arraycopy(head, 0, raw, 0, head.length);
+            System.arraycopy(body, 0, raw, head.length, body.length);
+            String html = CsrfPoc.generate(new HttpService("api.example", 443, true), new HttpMessage(raw));
+            Expect.isFalse(html.contains("cafÃ©"), "JSON body decoded as ISO-8859-1 mojibake");
+            Expect.isTrue(html.contains("café"), "JSON body kept as UTF-8 text");
+        });
     }
 }
