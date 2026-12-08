@@ -42,5 +42,20 @@ public final class WsMatchReplaceTest {
                     new MatchReplaceRule(true, MatchReplaceRule.WS_BOTH, "(", "[", ""));
             Expect.equal(MatchReplaceRule.applyAllWs(rules, "one(", true), "three[", "chained");
         });
+
+        Harness.test("a rule whose regex overflows the stack leaves the message as it was", () -> {
+            // (.|\n)* recurses once per character, so a message of tens of
+            // kilobytes overflows the stack; the pump thread must not die of it.
+            List<MatchReplaceRule> rules = List.of(
+                    new MatchReplaceRule(true, MatchReplaceRule.WS_BOTH, "(.|\\n)*", "x", ""));
+            String big = "a".repeat(200_000);
+            String out;
+            try {
+                out = MatchReplaceRule.applyAllWs(rules, big, true);
+            } catch (StackOverflowError e) {
+                out = "StackOverflowError";
+            }
+            Expect.isTrue(out.equals(big), "unchanged, got " + (out.length() > 40 ? out.substring(0, 40) + "..." : out));
+        });
     }
 }

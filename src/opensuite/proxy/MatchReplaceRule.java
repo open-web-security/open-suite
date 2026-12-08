@@ -123,6 +123,12 @@ public class MatchReplaceRule implements Serializable {
             int flags = Pattern.CASE_INSENSITIVE | (multiline ? Pattern.MULTILINE : 0);
             return Pattern.compile(pattern, flags).matcher(input)
                     .replaceAll(Matcher.quoteReplacement(replacement));
+        } catch (StackOverflowError e) {
+            // A regex like (.|\n)* recurses once per character and overflows
+            // on a body of tens of kilobytes. Uncaught, that kills the proxy
+            // connection or WebSocket pump running the rule; the message
+            // passes through unchanged instead.
+            return input;
         } catch (Exception e) {
             return input.replace(pattern, replacement);
         }
