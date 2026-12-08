@@ -62,6 +62,31 @@ public final class AttackFileTest {
             Expect.equal(b.millis(), 5L, "time");
         });
 
+        Harness.test("a cell whose value does not match its column's type renders and sorts", () -> {
+            // A hand-made file can declare a grep column as a tick box or a count
+            // yet store text in it; the results table trusts the declared type.
+            List<ResultsWindow.Result> rows = List.of(
+                    new ResultsWindow.Result(0, "a", null, null, null, 0, 0, 0L, null, new Object[]{"yes", "seven", 3, 9}),
+                    new ResultsWindow.Result(1, "b", null, null, null, 0, 0, 0L, null, new Object[]{true, 2, "x", 4L}));
+            AttackFile.Saved s = read(write("t", List.of("flag", "count", "text", "big"),
+                    new Class<?>[]{Boolean.class, Integer.class, String.class, Long.class}, rows));
+            Class<?>[] k = s.extraClasses();
+            javax.swing.table.DefaultTableModel model = new javax.swing.table.DefaultTableModel(new Object[]{"flag", "count", "text", "big"}, 0) {
+                @Override public Class<?> getColumnClass(int c) { return k[c]; }
+            };
+            for (ResultsWindow.Result r : s.results()) model.addRow(r.extra());
+            javax.swing.JTable table = new javax.swing.JTable(model);
+            javax.swing.table.TableRowSorter<javax.swing.table.TableModel> sorter = new javax.swing.table.TableRowSorter<>(model);
+            table.setRowSorter(sorter);
+            for (int c = 0; c < model.getColumnCount(); c++) {
+                sorter.toggleSortOrder(c);
+                for (int r = 0; r < table.getRowCount(); r++) table.prepareRenderer(table.getCellRenderer(r, c), r, c);
+            }
+            Expect.equal(s.results().get(1).extra()[0], Boolean.TRUE, "a matching tick box is kept");
+            Expect.equal(s.results().get(1).extra()[1], 2, "a matching count is kept");
+            Expect.equal(s.results().get(0).extra()[2], "3", "a number in a text column reads as text");
+        });
+
         Harness.test("a file that is not a saved attack is refused", () -> {
             boolean refused = false;
             try { AttackFile.read(new ByteArrayInputStream("GET / HTTP/1.1\r\n\r\n and more text".getBytes(StandardCharsets.ISO_8859_1))); }
