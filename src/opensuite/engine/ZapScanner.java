@@ -236,6 +236,7 @@ public final class ZapScanner {
                         continue;
                     }
                     boolean paused = false;
+                    int lost = 0;
                     RuleFeed rules = new RuleFeed(api, aid, task.rules());
                     rules.pull();   // at once: the add-on listens to the scan from its first request or from this
                     ScanGate.running(task.number, aid == null || aid.isBlank() ? null : "A" + aid);
@@ -252,6 +253,11 @@ public final class ZapScanner {
                         }
                         if (paused) { stopQuietly(() -> api.ascanResume(aid)); ScanGate.release(api, task.number); paused = false; }
                         int st = api.ascanStatus(aid);
+                        lost = st < 0 ? lost + 1 : 0;
+                        if (lost >= LOST_AFTER) {
+                            task.log("The engine no longer knows the audit of " + item.service().url() + ": it is left as it was");
+                            break;
+                        }
                         task.setItemsDone(Math.min(100, (done * 100 + Math.max(0, st)) / items.size()));
                         rules.pull();
                         pullAlerts(at, task, seen);
@@ -478,6 +484,14 @@ public final class ZapScanner {
                     continue;
                 }
                 int st = api.spiderStatus(id);
+                c.lost = st < 0 ? c.lost + 1 : 0;
+                if (c.lost >= LOST_AFTER) {
+                    // The engine answers an error for a crawl it no longer holds (restarted, or removed): it will never end.
+                    c.over = true;
+                    crawlTask.log("The engine no longer knows the crawl of " + c.seed.url());
+                    sites.set(site, opensuite.core.SiteProgress.Status.FAILED, "The engine lost the crawl");
+                    continue;
+                }
                 int own = locations(site);
                 if (own >= 0) {
                     sites.locations(site, own);
@@ -600,6 +614,13 @@ public final class ZapScanner {
     /** The most sites audited at the same moment. Others wait for one to end. */
     static final int AUDITS_AT_ONCE = 6;
 
+    /**
+     * How many status readings in a row may be unreadable (negative: the engine
+     * answers an error for a scan it no longer holds) before the scan is taken
+     * as lost. One failed reading alone is only a hiccup.
+     */
+    static final int LOST_AFTER = 5;
+
     /** One site's audit as the engine runs it. */
     private static final class Audit {
         final Seed seed;
@@ -607,6 +628,7 @@ public final class ZapScanner {
         final RuleFeed rules;
         boolean paused, over;
         int status;
+        int lost;   // unreadable status readings in a row
         Audit(Seed seed, String aid, RuleFeed rules) { this.seed = seed; this.aid = aid; this.rules = rules; }
     }
 
@@ -767,6 +789,17 @@ public final class ZapScanner {
                 boolean left = own != null && own.skipAsked();
                 if (left) stopQuietly(() -> api.ascanStop(id));
                 else a.status = api.ascanStatus(id);
+                if (!left) {
+                    a.lost = a.status < 0 ? a.lost + 1 : 0;
+                    if (a.lost >= LOST_AFTER) {
+                        running.remove(a);
+                        done++;
+                        task.log("The engine no longer knows the audit of " + label(a.seed));
+                        sites.set(site, opensuite.core.SiteProgress.Status.FAILED, "The engine lost the audit");
+                        mark();
+                        continue;
+                    }
+                }
                 a.rules.pull();
                 pullAlerts(site, task, seen, left || a.status >= 100);
                 if (!left && a.status < 100) continue;
@@ -970,6 +1003,7 @@ public final class ZapScanner {
         volatile long began = System.currentTimeMillis();
         volatile long lastNew = began;
         int lastLoc = -1;
+        int lost;   // unreadable status readings in a row
         boolean over;
         Crawl(Seed seed) { this.seed = seed; }
     }
