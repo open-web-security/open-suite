@@ -2,7 +2,7 @@
 
 The Open Suite application icon (`icon/opensuite.svg`, the wordmark and the
 rasterised copies under `src/opensuite/ui/icons/`) is the project's own drawing:
-a cloud in two tones, dark grey on the left and orange on the right. It is
+a blue cloud with a command prompt cut into it. It is
 released under the same licence as the rest of the project.
 
 # Bundled tools

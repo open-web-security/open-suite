@@ -9,7 +9,7 @@ import java.util.List;
 /**
  * The application window icon.
  *
- * <p>The icon is the two-tone cloud from {@code icon/opensuite.svg},
+ * <p>The icon is the blue cloud with a command prompt from {@code icon/opensuite.svg},
  * rasterised to PNGs under {@code opensuite/ui/icons/} and loaded here, so the
  * window, the taskbar and the installed launcher all show the same thing and it
  * stays the same on any desktop theme.
