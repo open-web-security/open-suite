@@ -23,6 +23,7 @@ description: Download Open Suite for Linux, macOS or Windows, with system requir
           <li>Java, ZAP engine and browser bundled</li>
         </ul>
         <a class="btn btn-primary" href="https://github.com/open-web-security/open-suite/releases/latest/download/opensuite-x86_64.appimage">Download AppImage</a>
+        <a class="btn btn-primary" href="https://github.com/open-web-security/open-suite/releases/latest/download/opensuite-aarch64.appimage">ARM64 AppImage</a>
       </div>
       <div class="tile" id="macos">
         <h2>{% include os-mac.html %} macOS</h2>
@@ -48,7 +49,7 @@ description: Download Open Suite for Linux, macOS or Windows, with system requir
     </div>
 
     <div class="notice">
-      <p><strong>Current platform scope:</strong> there are no native Linux ARM64, Intel Mac or 32-bit builds yet. See <a href="{{ site.baseurl }}/docs/install/">install and troubleshooting</a> for system requirements and startup guidance.</p>
+      <p><strong>Current platform scope:</strong> there are no 32-bit builds. The Linux ARM64 AppImage carries no browser of its own: it uses the system's Chromium and chromedriver. See <a href="{{ site.baseurl }}/docs/install/">install and troubleshooting</a> for system requirements and startup guidance.</p>
     </div>
   </div>
 </section>
@@ -65,10 +66,11 @@ description: Download Open Suite for Linux, macOS or Windows, with system requir
             <tr><td>macOS Apple Silicon</td><td><code>opensuite-macos-arm64.dmg</code></td><td>macOS 12 or later on Apple Silicon</td></tr>
             <tr><td>macOS Intel</td><td><code>opensuite-macos-x64.dmg</code></td><td>macOS 12 or later on an Intel Mac</td></tr>
             <tr><td>Windows x64</td><td><code>opensuite-windows-x64.zip</code></td><td>64-bit Windows 10 or 11</td></tr>
+            <tr><td>Linux ARM64</td><td><code>opensuite-aarch64.appimage</code></td><td>The distribution's Chromium and chromedriver, the same version</td></tr>
           </tbody>
         </table>
       </div>
-      <p>Every package carries its own Java 25 runtime, scan engine and testing browser. You do not need a system Java installation, and no component is downloaded after installation.</p>
+      <p>Every package carries its own Java 25 runtime, scan engine and testing browser, except the Linux ARM64 AppImage, which uses the system's Chromium. You do not need a system Java installation, and no component is downloaded after installation.</p>
 
       <h2>Installation</h2>
       <h3>Linux</h3>
