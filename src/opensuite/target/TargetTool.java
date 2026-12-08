@@ -1051,6 +1051,9 @@ public class TargetTool implements ToolModule {
                     le.service(), le.request(), le.response()));
         }
         LogEntry rep = le != null ? le : ents.isEmpty() ? null : ents.get(0);
+        JMenu extensions = opensuite.ui.ExtensionMenus.menu(ctx,
+                opensuite.core.ExtensionHooks.MenuContext.ofItems("target", single ? java.util.List.of(le) : requested));
+        if (extensions != null) menu.add(extensions);
         addEngagementSubmenu(menu, rep, single);
         menu.addSeparator();
 

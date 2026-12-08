@@ -207,6 +207,34 @@ final class ExtensionThread implements opensuite.core.ExtensionRunner {
 
     @Override public void onUnload(Runnable undo) { undos.add(undo); }
 
+    @Override public String name() { return ext.name; }
+
+    @Override public <T> T waitedOn(Class<T> type, T target, long limitMillis) {
+        Object standIn = Proxy.newProxyInstance(loaderOf(type), new Class<?>[]{type}, (proxy, method, args) -> {
+            switch (method.getName()) {
+                case "equals" -> { if (method.getParameterCount() == 1 && method.getDeclaringClass() == Object.class) return proxy == args[0]; }
+                case "hashCode" -> { if (method.getParameterCount() == 0 && method.getDeclaringClass() == Object.class) return System.identityHashCode(proxy); }
+                case "toString" -> { if (method.getParameterCount() == 0 && method.getDeclaringClass() == Object.class) return "stand-in for " + ext.name + "'s " + type.getSimpleName(); }
+                default -> { }
+            }
+            Attempt<Object> got = call(type.getSimpleName() + "." + method.getName() + "()", () -> {
+                try { return method.invoke(target, args); }
+                catch (java.lang.reflect.InvocationTargetException e) {
+                    Throwable why = e.getCause() == null ? e : e.getCause();
+                    if (why instanceof Exception ex) throw ex;
+                    throw new java.util.concurrent.ExecutionException(why);
+                }
+            }, limitMillis);
+            if (got.ok()) return got.value();
+            Class<?> r = method.getReturnType();
+            // A primitive answers its default (false, 0): an empty array of it holds exactly that.
+            return r.isPrimitive() && r != void.class ? java.lang.reflect.Array.get(java.lang.reflect.Array.newInstance(r, 1), 0) : null;
+        });
+        synchronized (standIns) { standIns.put(target, standIn); }
+        @SuppressWarnings("unchecked") T typed = (T) standIn;
+        return typed;
+    }
+
     /** Take every stand-in off the suite's lists. Those lists are safe to change from the thread that calls this. */
     void unregisterEverything() {
         for (Runnable undo : undos) {

@@ -48,7 +48,7 @@ Yes. Open Suite is released under the GNU AGPL v3.0, with every capability open 
 
 ## Can I write an extension?
 
-Yes. An extension is a jar added under **Extensions > Installed**, with one class implementing `opensuite.core.ToolModule` as its entry point. It runs on a thread of its own, its tab joins the strip, and a sink it declares appears in the "send to" menus. A saved state may contain only JDK value and collection types and the suite's own classes. The list is kept in `~/.opensuite/extensions.tsv`, and extensions reload at startup when both the global auto-reload option and the row's Auto-reload box are ticked. See [Tools]({{ site.baseurl }}/docs/tools/) and the project's `CONTRACT.md` and `CONTRIBUTING.md`.
+Yes. An extension is a jar added under **Extensions > Installed**, with one class implementing `opensuite.core.ToolModule` as its entry point. It runs on a thread of its own, its tab joins the strip, and a sink it declares appears in the "send to" menus. It can add a tab to the message editors, items to the right-click menus, and a handler that sees and may change every request and response. A saved state may contain only JDK value and collection types and the suite's own classes. The list is kept in `~/.opensuite/extensions.tsv`, and extensions reload at startup when both the global auto-reload option and the row's Auto-reload box are ticked. See [Tools]({{ site.baseurl }}/docs/tools/) and the project's `CONTRACT.md` and `CONTRIBUTING.md`.
 
 ## How do I update or remove Open Suite?
 

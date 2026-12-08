@@ -133,6 +133,10 @@ public final class ExtensionLoaderTest {
         Harness.test("a state a project saved before the extension loaded is given to it as it loads", () -> caseHeldStateAtLoad());
         Harness.test("a held state that does not restore in time has the extension disabled as it loads", () -> caseHeldStateHung());
         Harness.test("the library folder puts its jars on the extension's own class path", () -> caseLibraryFolder());
+        Harness.test("an extension's traffic handler changes what any tool sends and gets, on its own thread", () -> caseHookedTraffic());
+        Harness.test("an extension's menu items show under Extensions and run on its own thread", () -> caseHookedMenu());
+        Harness.test("an extension's editor tab shows for the messages it takes, and its edits are taken", () -> caseHookedEditor());
+        Harness.test("hooks that do not answer in time are left out, and the suite goes on", () -> caseHookedSlow());
         Harness.test("the extensions listed last time load again on startup", () -> caseStartup());
     }
 
@@ -702,6 +706,144 @@ public final class ExtensionLoaderTest {
         } catch (Exception e) {
             throw new RuntimeException(e);
         } finally { rig.close(); }
+    }
+
+    // ---- hooks into the suite's own screens and traffic (ExtensionHooks) ----
+
+    private static final Class<?>[] HOOKED = { hooked.HookedExtension.class, hooked.HookedExtension.HookTab.class, hooked.HookedExtension.Handler.class };
+
+    /** A server that answers every request with the request's headers as its body. */
+    private static com.sun.net.httpserver.HttpServer echo() {
+        try {
+            com.sun.net.httpserver.HttpServer srv = com.sun.net.httpserver.HttpServer.create(new java.net.InetSocketAddress("127.0.0.1", 0), 0);
+            srv.createContext("/", x -> {
+                StringBuilder b = new StringBuilder();
+                x.getRequestHeaders().forEach((k, v) -> b.append(k.toLowerCase()).append('=').append(String.join(",", v)).append('\n'));
+                byte[] out = b.toString().getBytes(StandardCharsets.ISO_8859_1);
+                x.sendResponseHeaders(200, out.length);
+                x.getResponseBody().write(out);
+                x.close();
+            });
+            srv.start();
+            return srv;
+        } catch (IOException e) { throw new RuntimeException(e); }
+    }
+
+    private static opensuite.core.HttpClient.Result send(com.sun.net.httpserver.HttpServer srv, String tool) {
+        int port = srv.getAddress().getPort();
+        opensuite.core.HttpClient.Options opt = new opensuite.core.HttpClient.Options();
+        opt.sessionTool = tool;
+        return new opensuite.core.HttpClient().send(new HttpService("127.0.0.1", port, false),
+                message("GET / HTTP/1.1\r\nHost: 127.0.0.1:" + port + "\r\n\r\n"), opt);
+    }
+
+    private void caseHookedTraffic() {
+        Rig rig = new Rig(SHORT);
+        com.sun.net.httpserver.HttpServer srv = echo();
+        try {
+            LoadedExtension x = rig.add(jar(rig, "hooked", HOOKED));
+            Expect.equal(x.status, "Loaded", "status");
+            opensuite.core.HttpClient.Result r = send(srv, "repeater");
+            Expect.isTrue(r.ok(), "the request went out: " + r.error);
+            Expect.isTrue(r.response.bodyText().contains("x-hooked-by=hooked"), "the server got the header the handler added: " + r.response.bodyText());
+            Expect.equal(r.response.header("X-Hooked-Response"), "yes", "the tool got the response the handler changed");
+            Expect.isTrue(rig.state(x).contains("request:repeater@opensuite-ext-hooked"), "the handler ran on the extension's thread, told the tool: " + rig.state(x));
+            rig.loader.remove(x);
+            await("the row leaving the list", () -> rig.loader.items().isEmpty());
+            opensuite.core.HttpClient.Result after = send(srv, "repeater");
+            Expect.isFalse(after.response.bodyText().contains("x-hooked-by"), "once removed, the handler sees nothing");
+        } finally { srv.stop(0); rig.close(); }
+    }
+
+    private void caseHookedMenu() {
+        Rig rig = new Rig(SHORT);
+        try {
+            LoadedExtension x = rig.add(jar(rig, "hooked", HOOKED));
+            opensuite.core.ExtensionHooks.MenuContext on = opensuite.core.ExtensionHooks.MenuContext.ofItems("proxy", List.of(entry()));
+            List<opensuite.core.ExtensionHooks.MenuGroup> groups = rig.ctx.menuItemsFor(on);
+            Expect.equal(groups.size(), 1, "one extension has items");
+            Expect.equal(groups.get(0).owner(), "hooked", "under the extension's name");
+            Expect.equal(groups.get(0).items().get(0).label(), "Mark", "its item");
+            JMenu[] menu = new JMenu[1];
+            SwingUtilities.invokeAndWait(() -> menu[0] = opensuite.ui.ExtensionMenus.menu(rig.ctx, on));
+            Expect.equal(menu[0].getText(), "Extensions", "the submenu");
+            JMenu own = (JMenu) menu[0].getMenuComponent(0);
+            Expect.equal(own.getText(), "hooked", "the extension's own submenu");
+            JMenuItem mark = (JMenuItem) own.getMenuComponent(0);
+            Expect.equal(mark.getText(), "Mark", "its item");
+            SwingUtilities.invokeAndWait(mark::doClick);
+            await("the item's action", () -> rig.state(x).contains("menu:proxy"));
+            Expect.isTrue(rig.state(x).contains("menu:proxy@opensuite-ext-hooked"), "it ran on the extension's thread, not the event thread: " + rig.state(x));
+            Expect.isTrue(opensuite.ui.ExtensionMenus.menu(rig.ctx, opensuite.core.ExtensionHooks.MenuContext.ofItems("proxy", List.of())) == null,
+                    "no Extensions submenu when no extension has items");
+        } catch (Exception e) {
+            throw new RuntimeException(e);
+        } finally { rig.close(); }
+    }
+
+    private void caseHookedEditor() {
+        Rig rig = new Rig(SHORT);
+        try {
+            LoadedExtension x = rig.add(jar(rig, "hooked", HOOKED));
+            HttpService svc = new HttpService("example.com", 80, false);
+            Object[] got = new Object[4];
+            SwingUtilities.invokeAndWait(() -> {
+                opensuite.ui.MessageEditor ed = new opensuite.ui.MessageEditor(rig.ctx, opensuite.ui.MessageEditor.REQUEST, true);
+                ed.setMessage(svc, message("GET / HTTP/1.1\r\nHost: example.com\r\n\r\n"));
+                JTabbedPane views = views(ed);
+                got[0] = views.indexOfTab("Hooked");
+                ed.setMessage(svc, message("GET / HTTP/1.1\r\nHost: example.com\r\nX-Hook: one\r\n\r\n"));
+                got[1] = views.indexOfTab("Hooked");
+                views.setSelectedIndex(views.indexOfTab("Hooked"));
+                got[2] = ed.message().header("X-Edited");
+                opensuite.ui.MessageEditor ro = new opensuite.ui.MessageEditor(rig.ctx, opensuite.ui.MessageEditor.RESPONSE, false);
+                ro.setMessage(svc, message("HTTP/1.1 200 OK\r\nX-Hook: two\r\n\r\n"));
+                JTabbedPane roViews = views(ro);
+                roViews.setSelectedIndex(roViews.indexOfTab("Hooked"));
+                got[3] = ro.message().header("X-Edited");
+            });
+            Expect.equal(got[0], -1, "no tab for a message it does not take");
+            Expect.isTrue((Integer) got[1] >= 0, "the tab for one it takes, after the editor's own views");
+            Expect.equal(got[2], "yes", "the tab's edits are in the message taken from an editor that can change it");
+            Expect.isTrue(got[3] == null || "".equals(got[3]), "and are not asked for in one that cannot");
+            Expect.isTrue(rig.state(x).contains("tab:one@opensuite-ext-hooked"), "the tab was given the message on the extension's thread: " + rig.state(x));
+        } catch (Exception e) {
+            throw new RuntimeException(e);
+        } finally { rig.close(); }
+    }
+
+    private static JTabbedPane views(opensuite.ui.MessageEditor ed) {
+        try {
+            java.lang.reflect.Field f = opensuite.ui.MessageEditor.class.getDeclaredField("views");
+            f.setAccessible(true);
+            return (JTabbedPane) f.get(ed);
+        } catch (ReflectiveOperationException e) { throw new RuntimeException(e); }
+    }
+
+    private void caseHookedSlow() {
+        Rig rig = new Rig(SHORT);
+        com.sun.net.httpserver.HttpServer srv = echo();
+        System.setProperty("hooked.slow", "true");
+        try {
+            LoadedExtension x = rig.add(jar(rig, "hooked", HOOKED));
+            long t0 = System.nanoTime();
+            opensuite.core.HttpClient.Result r = send(srv, "intruder");
+            long sendMs = (System.nanoTime() - t0) / 1_000_000;
+            Expect.isTrue(r.ok(), "the request still went out: " + r.error);
+            Expect.isFalse(r.response.bodyText().contains("x-hooked-by"), "unchanged by a handler that was too slow");
+            Expect.isTrue(sendMs < 2 * opensuite.core.ExtensionHooks.TRAFFIC_MILLIS + 3000, "the send waited no longer than the limits: " + sendMs + " ms");
+            t0 = System.nanoTime();
+            List<opensuite.core.ExtensionHooks.MenuGroup> groups = rig.ctx.menuItemsFor(
+                    opensuite.core.ExtensionHooks.MenuContext.ofItems("proxy", List.of(entry())));
+            long menuMs = (System.nanoTime() - t0) / 1_000_000;
+            Expect.isTrue(groups.isEmpty(), "a menu has nothing from an extension that did not answer");
+            Expect.isTrue(menuMs < opensuite.core.ExtensionHooks.MENU_MILLIS + 2000, "the menu waited no longer than its limit: " + menuMs + " ms");
+            Expect.isTrue(x.loaded, "the extension is still loaded");
+        } finally {
+            System.clearProperty("hooked.slow");
+            srv.stop(0);
+            rig.close();
+        }
     }
 
     // ---- helpers ----

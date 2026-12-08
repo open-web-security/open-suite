@@ -241,6 +241,35 @@ public class HttpClient {
         }
     }
 
+    // ---- handlers extensions add (ExtensionHooks.TrafficHandler) ----
+
+    private static final List<ExtensionHooks.TrafficHandler> TRAFFIC = new java.util.concurrent.CopyOnWriteArrayList<>();
+
+    static void addTrafficHandler(ExtensionHooks.TrafficHandler h) { if (h != null) TRAFFIC.add(h); }
+    static void removeTrafficHandler(ExtensionHooks.TrafficHandler h) { TRAFFIC.remove(h); }
+
+    /** The request after every handler has had it; each is given a copy, and null from one keeps what it was given. */
+    static HttpMessage handledRequest(String tool, HttpService svc, HttpMessage request) {
+        for (ExtensionHooks.TrafficHandler h : TRAFFIC) {
+            try {
+                HttpMessage m = h.request(tool, svc, request.copy());
+                if (m != null) request = m;
+            } catch (RuntimeException | StackOverflowError e) { Debug.error("a traffic handler failed on a request; sent as it was", e); }
+        }
+        return request;
+    }
+
+    /** The response after every handler has had it, as {@link #handledRequest}. */
+    static HttpMessage handledResponse(String tool, HttpService svc, HttpMessage request, HttpMessage response) {
+        for (ExtensionHooks.TrafficHandler h : TRAFFIC) {
+            try {
+                HttpMessage m = h.response(tool, svc, request == null ? null : request.copy(), response.copy());
+                if (m != null) response = m;
+            } catch (RuntimeException | StackOverflowError e) { Debug.error("a traffic handler failed on a response; kept as it was", e); }
+        }
+        return response;
+    }
+
     public Result send(HttpService svc, HttpMessage request, Options opt) {
         Gate g = gate;
         String refused = g == null ? null : g.refuse(svc, request);
@@ -270,7 +299,11 @@ public class HttpClient {
                             + " beforeSend failed; sending the request without session handling", e);
                 }
             }
+            if (!TRAFFIC.isEmpty()) start = handledRequest(opt.sessionTool, svc, start);
             r = sendFollowingRedirects(svc, start, opt);
+            if (!TRAFFIC.isEmpty() && r.ok() && r.response != null)
+                r.response = handledResponse(opt.sessionTool, r.finalService != null ? r.finalService : svc,
+                        r.finalRequest != null ? r.finalRequest : start, r.response);
             if (opt.session == null || !r.ok()) break;
             boolean retry;
             try { retry = opt.session.afterResponse(opt.sessionTool, r.finalService, r.finalRequest, r.response); }

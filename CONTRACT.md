@@ -44,6 +44,39 @@ interface SiteMapListener { void siteMapChanged(LogEntry e); }
 interface ScopeListener { void scopeChanged(); }
 ```
 
+### Hooks into the suite's own screens and traffic (opensuite.core.ExtensionHooks)
+
+Registered in `init`, each with an `unregister...` beside it, and taken away
+when an extension is removed:
+
+```java
+void registerEditorTab(ExtensionHooks.EditorTabFactory f);      // a tab in every message editor, after Pretty, Raw and Hex
+void registerMenuItems(ExtensionHooks.MenuItemsProvider p);     // items under Extensions > <name> in the right-click menus
+void registerTrafficHandler(ExtensionHooks.TrafficHandler h);   // sees and may change every request and response, any tool
+
+interface EditorTabFactory { EditorTab create(boolean request, boolean editable); }   // null: no tab in that editor
+interface EditorTab {
+    String caption();  javax.swing.JComponent component();        // read once, when the tab is made
+    boolean enabledFor(HttpService svc, HttpMessage m);           // shown for this message?
+    void setMessage(HttpService svc, HttpMessage m);              // each time the tab is chosen
+    HttpMessage edited();                                         // the changed message, or null; editable editors only
+}
+interface MenuItemsProvider { List<MenuItem> menuItems(MenuContext c); }
+record MenuItem(String label, Runnable action);
+record MenuContext(String tool, List<LogEntry> selected, HttpService service, HttpMessage message, int selectionStart, int selectionEnd);
+interface TrafficHandler {                                        // null from either leaves the message unchanged
+    default HttpMessage request(String tool, HttpService svc, HttpMessage request) { return null; }
+    default HttpMessage response(String tool, HttpService svc, HttpMessage request, HttpMessage response) { return null; }
+}
+```
+
+`MenuContext.selected` holds the history or site map items right-clicked,
+empty in a message editor; there `message` is the editor's message and the
+selection is in the view shown. A traffic handler is told the tool that sent
+the message: `proxy`, `repeater`, `intruder`, `sequencer` and so on. It sees
+the request after session handling rules have run, and the response before
+they and the tool do.
+
 Every `add...Listener` (`addIssueListener`, `addTaskListener`, `addAlertListener`,
 `addSendListener`, and `MessageStore.addListener`, `WebSocketStore.addListener`,
 `Settings.addListener`) has a `remove...Listener` beside it.
@@ -73,6 +106,12 @@ suite raises for it, is made there, one at a time.
 - `init` and `restoreState` may take ten seconds, `saveState` two, `shutdown`
   five. Past them the extension is disabled, the state is left out, or the
   wait simply ends.
+- The suite waits for the hooks in `ExtensionHooks`, so each call into one
+  runs on the extension's thread within a limit: two seconds for an editor
+  tab, one for menu items, five for a traffic handler. A call that is late
+  or throws counts as nothing to add: the tab is left out, the menu has no
+  items from it, the message goes on unchanged, and the extension's Errors
+  say so. A menu item's action runs on the extension's thread when chosen.
 - `saveState()` may hold only the JDK's value and collection types and the
   suite's own classes. It is checked when it is saved, and one that holds a
   class of the extension's own is left out.
