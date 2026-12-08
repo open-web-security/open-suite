@@ -101,6 +101,7 @@ public final class RunTests {
         new opensuite.target.LinkFinderTest().run();
         new opensuite.intruder.AttackFileTest().run();
         new opensuite.intruder.AttackFilterTest().run();
+        new opensuite.intruder.AttackTypeCountTest().run();
         new opensuite.intruder.ResultsCsvTest().run();
         new opensuite.clickjack.ClickjackPocTest().run();
         new opensuite.engagement.SiteMapCompareTest().run();
