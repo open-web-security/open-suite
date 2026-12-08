@@ -413,6 +413,66 @@ public final class WebSocketTabTest {
             if (failure.get() != null) throw new RuntimeException(failure.get());
         });
 
+        Harness.test("sending on an attached relay whose server stopped reading does not freeze the window", () -> {
+            // A server that accepts and never reads: once the socket buffers
+            // fill, the relay's own pump sits in write() holding the stream's
+            // lock, and anything else that writes there waits behind it.
+            ServerSocket server = null;
+            Socket upstream = null;
+            Socket accepted = null;
+            RepeaterTool[] tool = new RepeaterTool[1];
+            WebSocketTab[] tab = new WebSocketTab[1];
+            // Interception is a global switch an earlier test may have left on; a held frame never reaches write().
+            boolean wasIntercepting = WebSocketConnection.intercepting;
+            WebSocketConnection.intercepting = false;
+            try {
+                server = new ServerSocket(0, 1, InetAddress.getLoopbackAddress());
+                upstream = new Socket(InetAddress.getLoopbackAddress(), server.getLocalPort());
+                accepted = server.accept();
+                SuiteContext ctx = new SuiteContext();
+                WebSocketConnection conn = new WebSocketConnection(ctx, new HttpService("127.0.0.1", 80, false),
+                        new ByteArrayOutputStream(), upstream.getOutputStream(), List.of());
+                ByteArrayOutputStream fromBrowser = new ByteArrayOutputStream();
+                byte[] chunk = new byte[64 * 1024];
+                for (int i = 0; i < 256; i++) fromBrowser.write(WebSocketFrame.encode(true, 2, chunk, true));
+                InputStream browserIn = new java.io.ByteArrayInputStream(fromBrowser.toByteArray());
+                InputStream serverIn = upstream.getInputStream();
+                Thread pump = new Thread(() -> conn.run(browserIn, serverIn), "ws-test-stuck-relay");
+                pump.setDaemon(true);
+                pump.start();
+                long deadline = System.currentTimeMillis() + 8_000;
+                while (!java.util.Arrays.toString(pump.getStackTrace()).contains("Write")) {
+                    if (System.currentTimeMillis() > deadline) throw new IllegalStateException("the relay never blocked writing");
+                    Thread.sleep(20);
+                }
+                Thread.sleep(200); // still there: the buffers are full
+                Expect.isTrue(java.util.Arrays.toString(pump.getStackTrace()).contains("Write"),
+                        "the relay is stuck writing to the server");
+
+                onEdt(() -> {
+                    tool[0] = new RepeaterTool();
+                    tool[0].init(ctx);
+                    tool[0].tabs();
+                    tool[0].newWebSocketTab("ws://127.0.0.1/");
+                    tab[0] = webSocketOf(tool[0]);
+                    tab[0].attachLive(conn);
+                });
+                java.util.concurrent.CountDownLatch sent = new java.util.concurrent.CountDownLatch(1);
+                SwingUtilities.invokeLater(() -> {
+                    try { tab[0].sendComposed(); } finally { sent.countDown(); }
+                });
+                Expect.isTrue(sent.await(3, java.util.concurrent.TimeUnit.SECONDS),
+                        "Send returns to the event thread while the server is not reading");
+            } catch (Exception e) {
+                throw new RuntimeException(e);
+            } finally {
+                WebSocketConnection.intercepting = wasIntercepting;
+                for (java.io.Closeable c : new java.io.Closeable[]{accepted, upstream, server}) {
+                    if (c != null) try { c.close(); } catch (Exception ignored) { }
+                }
+            }
+        });
+
         Harness.test("a project keeps a WebSocket tab's URL, history and group", () -> {
             RepeaterTool[] first = new RepeaterTool[1];
             RepeaterTool[] second = new RepeaterTool[1];

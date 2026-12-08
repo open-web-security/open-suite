@@ -528,25 +528,21 @@ public class WebSocketTab extends JPanel {
     boolean sendToServer(int opcode, byte[] payload) {
         byte[] p = payload == null ? new byte[0] : payload;
         WebSocketConnection relay = attached;
+        if (relay != null) return inject(relay, true, opcode, p);
         try {
-            if (relay != null) {
-                injecting.set(Boolean.TRUE);
-                try { relay.sendToServer(opcode, p); } finally { injecting.remove(); }
-            } else {
-                // Written on the tab's writer thread, not here: a server that
-                // stops reading fills the socket's buffers, and a write then
-                // waits until it reads again, which may be never. On the event
-                // thread that froze the whole suite.
-                OutputStream o = out;
-                if (o == null) throw new IOException("not connected");
-                writer.execute(() -> {
-                    try { writeFrame(o, opcode, p); }
-                    catch (IOException e) {
-                        String why = "Send failed: " + message(e);
-                        onEdt(() -> { if (out == o && !closedByUser) { status.setText(why); ended(why); } });
-                    }
-                });
-            }
+            // Written on the tab's writer thread, not here: a server that
+            // stops reading fills the socket's buffers, and a write then
+            // waits until it reads again, which may be never. On the event
+            // thread that froze the whole suite.
+            OutputStream o = out;
+            if (o == null) throw new IOException("not connected");
+            writer.execute(() -> {
+                try { writeFrame(o, opcode, p); }
+                catch (IOException e) {
+                    String why = "Send failed: " + message(e);
+                    onEdt(() -> { if (out == o && !closedByUser) { status.setText(why); ended(why); } });
+                }
+            });
             addFrame("→", opcode, p, true);
             return true;
         } catch (IOException e) {
@@ -567,15 +563,40 @@ public class WebSocketTab extends JPanel {
             status.setText("Sending to client needs an attached live connection");
             return false;
         }
-        try {
-            injecting.set(Boolean.TRUE);
-            try { relay.sendToClient(opcode, p); } finally { injecting.remove(); }
-            addFrame("←", opcode, p, true);
-            return true;
-        } catch (IOException e) {
-            status.setText("Send failed: " + message(e));
+        return inject(relay, false, opcode, p);
+    }
+
+    /**
+     * Frames this tab injects into an attached proxy relay are written by one
+     * thread of their own, in the order they were sent. The relay shares its
+     * streams with its own pump, which holds a stream's lock while it writes; if
+     * the server (or the browser) has stopped reading, that write never ends,
+     * and a send made on the event thread would wait on the lock behind it and
+     * freeze the whole window. The thread goes away when there is nothing to send.
+     */
+    private final java.util.concurrent.ExecutorService relayWriter = new java.util.concurrent.ThreadPoolExecutor(
+            0, 1, 30, java.util.concurrent.TimeUnit.SECONDS, new java.util.concurrent.LinkedBlockingQueue<>(),
+            r -> Thread.ofVirtual().name("ws-inject").unstarted(r));
+
+    private boolean inject(WebSocketConnection relay, boolean toServer, int opcode, byte[] p) {
+        if (!relay.isOpen()) {
+            status.setText("Send failed: the connection is not open");
             return false;
         }
+        relayWriter.execute(() -> {
+            injecting.set(Boolean.TRUE);
+            try {
+                if (toServer) relay.sendToServer(opcode, p); else relay.sendToClient(opcode, p);
+            } catch (IOException e) {
+                String why = "Send failed: " + message(e);
+                onEdt(() -> status.setText(why));
+                return;
+            } finally {
+                injecting.remove();
+            }
+            onEdt(() -> addFrame(toServer ? "→" : "←", opcode, p, true));
+        });
+        return true;
     }
 
     /** Close the connection from this side, or leave the attached relay. */
