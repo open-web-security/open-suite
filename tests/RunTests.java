@@ -62,6 +62,7 @@ public final class RunTests {
         new opensuite.proxy.HistorySaveTest().run();
         new opensuite.engine.ScanConfigStoreTest().run();
         new opensuite.engine.CrawlWatchTest().run();
+        new opensuite.engine.EngineStartTest().run();
         new opensuite.engine.ScanGateTest().run();
         new opensuite.engine.LoopCheckTest().run();
         new opensuite.core.MemoryUseTest().run();

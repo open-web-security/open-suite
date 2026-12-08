@@ -107,6 +107,19 @@ public final class ZapEngine {
                 "-XX:MinHeapFreeRatio=10", "-XX:MaxHeapFreeRatio=30", "-XX:G1PeriodicGCInterval=15000");
     }
 
+    /**
+     * Whether the watchdog still has the engine below it: a live child that is
+     * not one of the shell's own helpers ({@code cat}, holding the lifeline). A
+     * child whose command cannot be read is given the benefit of the doubt.
+     */
+    static boolean engineUnder(ProcessHandle watchdog) {
+        return watchdog.children().anyMatch(h -> {
+            if (!h.isAlive()) return false;
+            String command = h.info().command().orElse(null);
+            return command == null || !(command.endsWith("/cat") || command.equals("cat"));
+        });
+    }
+
     /** The engine's process while it is running, or -1. Started through a shell, so the engine is that shell's child. */
     private long pid() {
         Process p = proc;
@@ -493,9 +506,15 @@ public final class ZapEngine {
             hookInstalled = true;
         }
 
-        long deadline = System.currentTimeMillis() + 120_000;
+        long began = System.currentTimeMillis();
+        long deadline = began + 120_000;
         while (System.currentTimeMillis() < deadline) {
             if (!proc.isAlive()) throw new IOException("Scan engine exited during start-up");
+            // Outside Windows proc is the watchdog shell, which keeps waiting on its
+            // lifeline after the engine below it has died; without this a failed
+            // start would only be reported when the two minutes run out.
+            if (!opensuite.core.Os.WINDOWS && System.currentTimeMillis() - began > 5000 && !engineUnder(proc.toHandle()))
+                throw new IOException("Scan engine exited during start-up");
             if (responds()) {
                 // The engine has read its key; the file is not needed any longer.
                 try { Files.deleteIfExists(keyFile); } catch (IOException ignore) { }
