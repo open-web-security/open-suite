@@ -52,18 +52,31 @@ class BruteForcerGenerator extends AbstractGenerator {
         String cs = charset.getText();
         if (cs.isEmpty()) return out;
         for (int len = min(); len <= max() && out.size() < CAP; len++) {
-            emit(cs, new char[len], 0, out);
+            emit(cs, new char[len], out);
         }
         return out;
     }
 
-    private void emit(String cs, char[] buf, int pos, List<String> out) {
-        if (out.size() >= CAP) return;
-        if (pos == buf.length) { out.add(new String(buf)); return; }
-        for (int i = 0; i < cs.length(); i++) {
-            buf[pos] = cs.charAt(i);
-            emit(cs, buf, pos + 1, out);
-            if (out.size() >= CAP) return;
+    /**
+     * Every string of the buffer's length over the character set, the rightmost
+     * character turning fastest, like an odometer. Counted in a loop rather than
+     * by recursing once per character: the length is typed by the user, and a
+     * call per character ran out of stack on the event thread when an attack
+     * started with a long one.
+     */
+    private void emit(String cs, char[] buf, List<String> out) {
+        int[] digit = new int[buf.length];
+        java.util.Arrays.fill(buf, cs.charAt(0));
+        while (out.size() < CAP) {
+            out.add(new String(buf));
+            int pos = buf.length - 1;
+            while (pos >= 0 && digit[pos] == cs.length() - 1) {
+                digit[pos] = 0;
+                buf[pos] = cs.charAt(0);
+                pos--;
+            }
+            if (pos < 0) return;   // every combination at this length is out
+            buf[pos] = cs.charAt(++digit[pos]);
         }
     }
 }
