@@ -1,0 +1,28 @@
+package opensuite.decoder;
+
+import opensuite.core.Bytes;
+import opensuite.testkit.Expect;
+import opensuite.testkit.Harness;
+
+/**
+ * HTML decode runs on the event thread (and again on every keystroke in the
+ * first pane). A form body or query string full of '&' and no ';' must not
+ * make it scan to the end of the data once per '&'.
+ */
+public final class DecoderHtmlScanTest {
+
+    public void run() {
+        Harness.suite("decoder html scan");
+
+        Harness.test("html decode of many '&' without ';' stays linear", () -> {
+            // 400 KB, like "a=1&b=2&..." with 200k ampersands and no semicolon
+            byte[] in = Bytes.bytes("a&".repeat(200_000));
+            long t0 = System.nanoTime();
+            byte[] out;
+            try { out = Transforms.decode("html", in); } catch (Exception e) { throw new RuntimeException(e); }
+            long ms = (System.nanoTime() - t0) / 1_000_000;
+            Expect.equal(out.length, in.length, "unchanged");
+            Expect.isTrue(ms < 300, "html decode of 400 KB took " + ms + " ms");
+        });
+    }
+}
