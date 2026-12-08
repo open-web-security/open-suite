@@ -100,6 +100,7 @@ public final class RunTests {
         new opensuite.repeater.RepeaterTabsTest().run();
         new opensuite.repeater.RepeaterGroupsTest().run();
         new opensuite.repeater.GroupSendTest().run();
+        new opensuite.repeater.RepeaterCancelTest().run();
         new opensuite.repeater.RepeaterFirstTabTest().run();
         new opensuite.race.RendezvousTest().run();
         new opensuite.race.ReleaseStrategyTest().run();
