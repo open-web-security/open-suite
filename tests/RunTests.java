@@ -142,6 +142,7 @@ public final class RunTests {
         new opensuite.ui.HotkeysTest().run();
         new opensuite.ui.WebSocketInspectorTest().run();
         new opensuite.ui.ProjectTrustTest().run();
+        new opensuite.ui.ProjectFilterScriptTest().run();
         new opensuite.ui.AutoBackupTest().run();
         new opensuite.ui.HelpActionsTest().run();
         new opensuite.ui.AdvisoryEvidenceTest().run();

@@ -63,6 +63,12 @@ public class HistoryFilter implements Serializable {
     public transient opensuite.script.FilterFn scriptFn;
     private transient opensuite.script.api.Utilities utilities;
     private transient boolean scriptTried;
+    /**
+     * Whether the script may be compiled here on first use. Only a filter read back from a
+     * project this installation saved gets it ({@link #copyFromProject}); the filter window
+     * compiles what it applies itself. Without it a script read from a file is never run.
+     */
+    private transient boolean scriptMayCompile;
     /** The script that ran past its time limit: it is not run again, so each later row does not wait the limit too. */
     private transient volatile opensuite.script.FilterFn scriptStuck;
 
@@ -267,8 +273,8 @@ public class HistoryFilter implements Serializable {
     /** Run the script on one item. One that throws counts as not matching, so a fault hides rather than shows. */
     private boolean scriptMatches(LogEntry e) {
         opensuite.script.FilterFn fn = scriptFn;
-        if (fn == null && !scriptTried) {
-            // A filter restored from a project has its script but not its compiled form.
+        if (fn == null && !scriptTried && scriptMayCompile) {
+            // A filter restored from a project saved here has its script but not its compiled form.
             scriptTried = true;
             opensuite.script.ScriptCompiler c = opensuite.script.ScriptCompiler.shared();
             if (c.available()) {
@@ -397,5 +403,52 @@ public class HistoryFilter implements Serializable {
         searchCaseSensitive = o.searchCaseSensitive; searchNegative = o.searchNegative;
         scope = o.scope;
         scriptMode = o.scriptMode; script = o.script; scriptFn = o.scriptFn; scriptStuck = o.scriptStuck;
+        scriptMayCompile = o.scriptMayCompile;
+    }
+
+    /** Compile the script now, as the filter window does when it applies one. False when it does not compile. */
+    public boolean applyScript() {
+        opensuite.script.ScriptCompiler c = opensuite.script.ScriptCompiler.shared();
+        if (!c.available()) return false;
+        opensuite.script.Compiled<opensuite.script.FilterFn> made = c.compileFilter(script);
+        scriptFn = made.ok() ? made.fn() : null;
+        scriptStuck = null;
+        return made.ok();
+    }
+
+    /**
+     * Copy a filter read from a project file. Its script runs only when this installation
+     * saved it (pinned by {@link #pinScript}); a script from anywhere else is kept, so the
+     * filter window still shows it, but not run until the user applies it. The pin is a
+     * user setting, which no project file carries, so a project from someone else cannot
+     * switch on code here. Returns false when a script was held back.
+     */
+    public boolean copyFromProject(HistoryFilter o, opensuite.core.Settings settings) {
+        copyFrom(o);
+        scriptFn = null;
+        scriptStuck = null;
+        scriptTried = false;
+        scriptMayCompile = scriptMode && pins(settings).isEnabled(pinName(script), script);
+        return !scriptMode || scriptMayCompile;
+    }
+
+    /**
+     * Called as this installation saves a project: a script that was applied and run here
+     * may run again when the project is reopened here. A script held back from a project
+     * file has not run, so saving does not pin it.
+     */
+    public void pinScript(opensuite.core.Settings settings) {
+        if (!scriptMode || script == null || (scriptFn == null && !scriptMayCompile)) return;
+        opensuite.script.EnabledScripts pins = pins(settings);
+        if (!pins.isEnabled(pinName(script), script)) pins.enable(pinName(script), script);
+    }
+
+    private static opensuite.script.EnabledScripts pins(opensuite.core.Settings settings) {
+        return new opensuite.script.EnabledScripts(settings, opensuite.script.ScriptKind.FILTER);
+    }
+
+    /** Each script text the user applied has a pin of its own, so several projects can each keep theirs. */
+    private static String pinName(String source) {
+        return "Applied filter " + opensuite.script.ScriptCompiler.sha256(source).substring(0, 16);
     }
 }

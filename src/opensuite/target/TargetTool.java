@@ -826,12 +826,16 @@ public class TargetTool implements ToolModule {
     }
 
     /** The filter travels with the project. */
-    @Override public java.io.Serializable saveState() { return itemsFilter.copy(); }
+    @Override public java.io.Serializable saveState() {
+        itemsFilter.pinScript(ctx.settings());
+        return itemsFilter.copy();
+    }
 
     @Override public void restoreState(java.io.Serializable state) {
         if (!(state instanceof opensuite.proxy.HistoryFilter f)) return;
         f.scope = ctx.scope();
-        itemsFilter.copyFrom(f);
+        if (!itemsFilter.copyFromProject(f, ctx.settings()))
+            ctx.alert("target", "This project's site map filter is a script, which was not run because the project was not saved here. To run it, open the filter settings and click Apply.");
         SwingUtilities.invokeLater(this::applyItemsFilter);
     }
 

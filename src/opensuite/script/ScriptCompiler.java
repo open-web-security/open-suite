@@ -235,7 +235,7 @@ public final class ScriptCompiler {
         return first;
     }
 
-    static String sha256(String s) {
+    public static String sha256(String s) {
         try {
             return Bytes.toHex(MessageDigest.getInstance("SHA-256").digest(s.getBytes(StandardCharsets.UTF_8)));
         } catch (NoSuchAlgorithmException e) {

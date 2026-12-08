@@ -110,13 +110,16 @@ public class ProxyTool implements ToolModule {
 
     /** The history filter travels with the project. */
     @Override public java.io.Serializable saveState() {
-        return historyPanel == null ? null : historyPanel.filter.copy();
+        if (historyPanel == null) return null;
+        historyPanel.filter.pinScript(ctx.settings());
+        return historyPanel.filter.copy();
     }
 
     @Override public void restoreState(java.io.Serializable state) {
         if (historyPanel == null || !(state instanceof HistoryFilter f)) return;
         f.scope = ctx.scope();
-        historyPanel.filter.copyFrom(f);
+        if (!historyPanel.filter.copyFromProject(f, ctx.settings()))
+            ctx.alert("proxy", "This project's history filter is a script, which was not run because the project was not saved here. To run it, open the filter settings and click Apply.");
         SwingUtilities.invokeLater(historyPanel::applyFilter);
     }
 

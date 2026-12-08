@@ -22,6 +22,7 @@ public final class HistoryFilterScriptTimeoutTest {
             HistoryFilter f = new HistoryFilter();
             f.scriptMode = true;
             f.script = "while (true) { }";
+            Expect.isTrue(f.applyScript(), "the script compiles");
             LogEntry e = new LogEntry("proxy", new HttpService("example.com", 443, true),
                     new HttpMessage(Bytes.bytes("GET / HTTP/1.1\r\nHost: example.com\r\n\r\n")));
             Thread t = new Thread(() -> f.test(e), "filter-under-test");

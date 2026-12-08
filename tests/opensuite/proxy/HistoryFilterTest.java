@@ -26,6 +26,7 @@ public final class HistoryFilterTest {
             HistoryFilter f = new HistoryFilter();
             f.scriptMode = true;
             f.script = "return requestResponse.hasResponse() && requestResponse.response().statusCode() == 200;";
+            Expect.isTrue(f.applyScript(), "the script compiles");
             Expect.isTrue(f.test(entry("/ok", 200, "text/html")), "200 shown");
             Expect.isFalse(f.test(entry("/gone", 404, "text/html")), "404 hidden");
             Expect.isFalse(f.test(entry("/none", 0, "")), "no response hidden");
@@ -35,6 +36,7 @@ public final class HistoryFilterTest {
             HistoryFilter thrower = new HistoryFilter();
             thrower.scriptMode = true;
             thrower.script = "throw new IllegalStateException();";
+            thrower.applyScript();
             Expect.isFalse(thrower.test(entry("/ok", 200, "text/html")), "a script that throws hides the item");
         });
 
@@ -53,6 +55,7 @@ public final class HistoryFilterTest {
                 HistoryFilter script = f.copy();
                 script.scriptMode = true;
                 script.script = f.toScript();
+                Expect.isTrue(script.applyScript(), "the converted script compiles:\n" + script.script);
                 for (LogEntry e : items)
                     Expect.equal(script.test(e), f.test(e), e.url() + " under:\n" + script.script);
             }
