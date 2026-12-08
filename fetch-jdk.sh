@@ -27,6 +27,7 @@ MAJOR="${JDK_VERSION%%.*}"
 FV="${JDK_VERSION//+/_}"
 case "$(uname -s)-$(uname -m)" in
     Linux-x86_64)  PLAT=x64_linux;    SHA="$JDK_SHA256" ;;
+    Linux-aarch64) PLAT=aarch64_linux; SHA="$JDK_SHA256_LINUX_ARM" ;;
     Darwin-arm64)  PLAT=aarch64_mac;  SHA="$JDK_SHA256_MAC_ARM" ;;
     Darwin-x86_64) PLAT=x64_mac;      SHA="$JDK_SHA256_MAC_X64" ;;
     MINGW*-x86_64|MSYS*-x86_64) PLAT=x64_windows; SHA="$JDK_SHA256_WINDOWS"; EXT=zip ;;
