@@ -20,6 +20,11 @@
 # Usage:
 #   ./publish.sh <notes-file>            draft the release and start the builds
 #   ./publish.sh --publish <timestamp>   attach checksums and make the draft public
+#   ./publish.sh --publish <timestamp> --without <file> [--without <file>] [--why "<text>"]
+#       publish without a file whose build has not finished (GitHub had no
+#       machine free, say). The notes gain a "Not here yet" section naming it.
+#       Once the file is attached, run ./publish.sh --publish <timestamp> again:
+#       it adds the file's checksum and removes that section.
 set -e
 DIR="$(cd "$(dirname "$0")" && pwd)"
 cd "$DIR"
@@ -27,21 +32,37 @@ REPO="${OPENSUITE_REPO:-open-web-security/open-suite}"
 ASSETS="opensuite-x86_64.appimage opensuite-macos-arm64.dmg opensuite-macos-x64.dmg opensuite-windows-x64.zip opensuite-aarch64.appimage"
 
 if [ "${1:-}" = "--publish" ]; then
-    TS="${2:?usage: ./publish.sh --publish <timestamp>}"
+    TS="${2:?usage: ./publish.sh --publish <timestamp> [--without <file>]... [--why <text>]}"
+    shift 2
+    WITHOUT=""
+    WHY=""
+    while [ $# -gt 0 ]; do
+        case "$1" in
+            --without)
+                f="${2:?--without needs a file name}"
+                case " $ASSETS " in *" $f "*) ;; *) echo "--without $f: not one of: $ASSETS"; exit 1 ;; esac
+                WITHOUT="$WITHOUT $f"; shift 2 ;;
+            --why) WHY="${2:?--why needs a text}"; shift 2 ;;
+            *) echo "unknown argument $1"; exit 1 ;;
+        esac
+    done
+    [ -z "$WHY" ] || [ -n "$WITHOUT" ] || { echo "--why goes with --without"; exit 1; }
     tmp="$(mktemp -d)"
     trap 'rm -rf "$tmp"' EXIT
 
     api_url="$(gh release view "$TS" --repo "$REPO" --json apiUrl --jq '.apiUrl')"
     gh api "$api_url" > "$tmp/release.json"
 
-    ASSETS="$ASSETS" python3 - "$tmp/release.json" "$tmp/SHA256SUMS" "$tmp/notes.md" <<'PY'
+    ASSETS="$ASSETS" WITHOUT="$WITHOUT" WHY="$WHY" python3 - "$tmp/release.json" "$tmp/SHA256SUMS" "$tmp/notes.md" <<'PY'
 import json
 import os
 import re
 import sys
 
 release_path, sums_path, notes_path = sys.argv[1:4]
-expected = os.environ["ASSETS"].split()
+without = os.environ.get("WITHOUT", "").split()
+why = os.environ.get("WHY", "").strip()
+expected = [n for n in os.environ["ASSETS"].split() if n not in without]
 with open(release_path, encoding="utf-8") as f:
     release = json.load(f)
 
@@ -63,6 +84,27 @@ section = "## Checksums (SHA-256)\n\n" + "\n".join(
     f"- `{name}`: `{hex_digest}`" for name, hex_digest in hashes
 )
 body = (release.get("body") or "").replace("\r\n", "\n").rstrip()
+
+# A file published without is named in its own section before Downloads; a
+# later run with every file attached takes the section out again.
+missing = re.compile(r"^## Not here yet[ \t]*(?:\n.*?)?(?=^## |\Z)", re.M | re.S)
+body = missing.sub("", body).rstrip()
+if without:
+    names = " and ".join(f"`{n}`" for n in without)
+    verb = "is" if len(without) == 1 else "are"
+    note = (f"## Not here yet\n\n{names} {verb} not attached yet."
+            + (f" {why}" if why else "")
+            + (" It will be added to this release once it is built and tested,"
+               if len(without) == 1 else
+               " They will be added to this release once they are built and tested,")
+            + " and this note will go. Until then "
+            + ("its download link does not work." if len(without) == 1 else "their download links do not work."))
+    at = re.search(r"^## Downloads", body, re.M)
+    if at:
+        body = (body[:at.start()] + note + "\n\n" + body[at.start():]).rstrip()
+    else:
+        body = body + "\n\n" + note
+
 pattern = re.compile(r"^## Checksums \(SHA-256\)[ \t]*(?:\n.*?)?(?=^## |\Z)", re.M | re.S)
 if pattern.search(body):
     new_body = pattern.sub(lambda _: section + "\n\n", body, count=1).rstrip()
@@ -75,16 +117,27 @@ with open(notes_path, "w", encoding="utf-8", newline="\n") as f:
     f.write(new_body + "\n")
 PY
 
+    # A release published earlier (adding a file that came late) is made
+    # latest again only if it still is: a newer release keeps that place.
+    draft="$(python3 -c 'import json,sys; print(str(json.load(open(sys.argv[1])).get("draft")).lower())' "$tmp/release.json")"
+    latest="$(gh release view --repo "$REPO" --json tagName --jq '.tagName' 2>/dev/null || true)"
+    if [ "$draft" = true ] || [ "$latest" = "$TS" ]; then make_latest=true; else make_latest=false; fi
     gh release upload "$TS" "$tmp/SHA256SUMS" --repo "$REPO" --clobber
-    gh release edit "$TS" --repo "$REPO" --notes-file "$tmp/notes.md" --draft=false --latest >/dev/null
+    gh release edit "$TS" --repo "$REPO" --notes-file "$tmp/notes.md" --draft=false --latest="$make_latest" >/dev/null
+    if [ "$make_latest" = false ]; then
+        echo "Updated https://github.com/$REPO/releases/tag/$TS (not the latest release, so its permanent links are not checked)"
+        exit 0
+    fi
     echo ">> verifying"
     for name in $ASSETS SHA256SUMS; do
+        case " $WITHOUT " in *" $name "*) echo "   --  $name  (not attached yet)"; continue ;; esac
         target="$(curl -sI "https://github.com/$REPO/releases/latest/download/$name" \
             | grep -i '^location' | grep -o 'releases/download/[^/]*' || true)"
         if [ "$target" = "releases/download/$TS" ]; then echo "   ok  $name  (latest link -> $TS)"
         else echo "   FAIL $name  latest->$target"; exit 1; fi
     done
     echo "Published https://github.com/$REPO/releases/tag/$TS"
+    [ -z "$WITHOUT" ] || echo "Not attached yet:$WITHOUT. When it is, run: ./publish.sh --publish $TS"
     exit 0
 fi
 
@@ -107,3 +160,4 @@ echo
 echo "Draft $TS made for $SHA and the builds started (five files from three workflows). Watch them with:  gh run list --repo $REPO -L 5"
 echo "A build that fails its test attaches nothing: look at the failure, then run it again with -f commit=$SHA."
 echo "Once all five files are attached, publish with:  ./publish.sh --publish $TS"
+echo "If one cannot be built for now (no machine free), publish the rest with:  ./publish.sh --publish $TS --without <file> --why \"<text>\""

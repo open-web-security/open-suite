@@ -100,6 +100,17 @@ Test a local build by hand (`./package-appimage.sh` makes
   and latest, and verifies that the permanent links
   `https://github.com/open-web-security/open-suite/releases/latest/download/<file>`
   resolve to the new tag.
+- When one file cannot be built for now (GitHub often has no Apple Silicon Mac
+  free for hours, and a job that gets no machine is cancelled), publish the rest
+  rather than hold a fix back:
+  `./publish.sh --publish <timestamp> --without opensuite-macos-arm64.dmg --why "GitHub had no Apple Silicon Mac free to build and test it."`
+  The notes gain a `## Not here yet` section naming the file. Rerun the failed
+  job (`gh run rerun <id> --failed`) until it attaches, then run
+  `./publish.sh --publish <timestamp>` again: it adds the file's checksum and
+  takes the section out. If a newer release has come out meanwhile, it leaves
+  that one as latest.
+- CI runs its macOS job on an Intel Mac for the same reason; Apple Silicon is
+  tested by the release build.
 
 ### The macOS app
 
