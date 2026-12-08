@@ -77,6 +77,17 @@ public final class ScanConfigStoreTest {
                 Expect.isTrue(!Files.exists(tmp.resolve("escape")), "nothing written outside the library");
                 Expect.isTrue(ScanConfigStore.exists("../escape/me"), "still retrievable under its own name");
             });
+
+            Harness.test("a damaged configuration file is refused with an IOException, which the wizard reports", () -> {
+                // A broken backslash-u escape makes Properties.load throw IllegalArgumentException,
+                // which the New scan wizard's catch (IOException only) let through to the event thread.
+                Path dir = tmp.resolve(".opensuite/scan-configs");
+                try { Files.createDirectories(dir); Files.writeString(dir.resolve("Damaged.properties"), "name=x\\u00zz\n"); }
+                catch (java.io.IOException e) { throw new RuntimeException(e); }
+                Throwable thrown = null;
+                try { ScanConfigStore.load("Damaged"); } catch (Throwable t) { thrown = t; }
+                Expect.isTrue(thrown instanceof java.io.IOException, "an IOException, got " + thrown);
+            });
         } finally {
             System.setProperty("user.home", home);
             // The folder made for the test goes with it.

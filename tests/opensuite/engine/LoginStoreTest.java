@@ -71,6 +71,19 @@ public final class LoginStoreTest {
                 Expect.equal(((LoginStore.Credentials) loaded).password, "updated", "overwritten login reloads");
             });
         });
+
+        Harness.test("a damaged login file loads as nothing instead of throwing", () -> {
+            withTempHome(home -> {
+                // A broken backslash-u escape makes Properties.load throw IllegalArgumentException, not IOException.
+                Path dir = home.resolve(".opensuite/library/login");
+                Files.createDirectories(dir);
+                Files.writeString(dir.resolve("damaged.txt"), "kind=credentials\nusername=a\\u00zz\n");
+                Object loaded;
+                try { loaded = LoginStore.load("damaged"); }
+                catch (RuntimeException e) { throw new AssertionError("load threw " + e, e); }
+                Expect.isTrue(loaded == null, "nothing loaded, got " + loaded);
+            });
+        });
     }
 
     private interface HomeBody { void run(Path home) throws Exception; }

@@ -85,7 +85,8 @@ public final class LoginStore {
         Path f = dir().resolve(safe(name) + ".txt");
         if (!Files.isRegularFile(f)) return null;
         Properties p = new Properties();
-        try (var r = Files.newBufferedReader(f)) { p.load(r); } catch (IOException e) { return null; }
+        // A broken escape in the file is an IllegalArgumentException from Properties, not an IOException.
+        try (var r = Files.newBufferedReader(f)) { p.load(r); } catch (IOException | IllegalArgumentException e) { return null; }
         if ("recorded".equals(p.getProperty("kind"))) {
             RecordedLogin rl = new RecordedLogin();
             rl.label = p.getProperty("label", name); rl.script = p.getProperty("script", "");
