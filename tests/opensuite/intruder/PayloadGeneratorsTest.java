@@ -45,5 +45,35 @@ public final class PayloadGeneratorsTest {
             Expect.equal(hex, List.of("40"), "hex in, hex out");
             Expect.isTrue(BitFlipperGenerator.flip("xyz", true, 0xff).isEmpty(), "invalid hex gives nothing");
         });
+
+        Harness.test("brute forcer builds a long payload without running out of stack", () -> {
+            // The payloads are made on the event thread when an attack starts, so a
+            // StackOverflowError here would end the start of the attack with nothing shown.
+            BruteForcerGenerator g = new BruteForcerGenerator();
+            field(g, "charset").setText("a");
+            field(g, "min").setText("200000");
+            field(g, "max").setText("200000");
+            Expect.equal(g.generate(), List.of("a".repeat(200000)), "one character set member, one payload");
+
+            field(g, "charset").setText("ab");
+            field(g, "min").setText("1");
+            field(g, "max").setText("2");
+            Expect.equal(g.generate(), List.of("a", "b", "aa", "ab", "ba", "bb"), "every string, shortest first");
+            field(g, "min").setText("17");
+            field(g, "max").setText("17");
+            List<String> out = g.generate();
+            Expect.equal(out.size(), PayloadGenerator.CAP, "capped at the payload limit");
+            Expect.equal(out.get(1), "a".repeat(16) + "b", "rightmost character turns fastest");
+        });
+    }
+
+    private static javax.swing.JTextField field(Object owner, String name) {
+        try {
+            java.lang.reflect.Field f = owner.getClass().getDeclaredField(name);
+            f.setAccessible(true);
+            return (javax.swing.JTextField) f.get(owner);
+        } catch (ReflectiveOperationException e) {
+            throw new AssertionError(e);
+        }
     }
 }
