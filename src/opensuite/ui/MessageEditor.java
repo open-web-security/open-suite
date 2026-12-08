@@ -932,6 +932,7 @@ public class MessageEditor extends JPanel {
         this.marks = List.of();   // marks belong to the message they were set on
         loadActiveFromMessage();
         refreshViews();
+        offerExtViews();
         SwingUtilities.invokeLater(this::scrollToFirstMatch);
     }
 
@@ -957,7 +958,11 @@ public class MessageEditor extends JPanel {
         noteLabel.getParent().revalidate();
     }
 
-    public HttpMessage message()  { return message; }
+    /** The message, with what was changed in an extension's tab when one is shown. */
+    public HttpMessage message() {
+        if (editable && !takingExtEdits) takeExtEdits(extViewOf(views.getSelectedComponent()));
+        return message;
+    }
     public HttpService service()  { return service; }
     public byte[] bytes()         { return message.raw(); }
 
@@ -1184,6 +1189,75 @@ public class MessageEditor extends JPanel {
     private JScrollPane prettyView, rawView, renderView;
     private boolean rebuildingViews;
     private String viewSignature;
+
+    /** A tab an extension adds to this editor (ExtensionHooks.EditorTab), and whether it is offered for the message shown. */
+    private static final class ExtView {
+        final opensuite.core.ExtensionHooks.EditorTab tab;
+        final String caption;
+        final JComponent component;
+        boolean on;
+        ExtView(opensuite.core.ExtensionHooks.EditorTab tab, String caption, JComponent component) {
+            this.tab = tab; this.caption = caption; this.component = component;
+        }
+    }
+    /** Made once, the first time this editor is given a message with a context; empty for none. */
+    private List<ExtView> extViews;
+    /** The view shown before the one now chosen, so an extension's tab can hand back its edits when it is left. */
+    private Component lastView;
+    private boolean takingExtEdits;
+
+    private List<ExtView> extViews() {
+        if (extViews != null) return extViews;
+        if (ctx == null || headerless) return List.of();
+        List<ExtView> made = new ArrayList<>();
+        boolean request = (flags & RESPONSE) == 0;
+        for (opensuite.core.ExtensionHooks.EditorTabFactory f : ctx.editorTabFactories()) {
+            try {
+                opensuite.core.ExtensionHooks.EditorTab t = f.create(request, editable);
+                if (t == null) continue;
+                String caption = t.caption();
+                JComponent c = t.component();
+                if (caption == null || caption.isBlank() || c == null) continue;
+                made.add(new ExtView(t, caption, c));
+            } catch (RuntimeException e) { Debug.error("an extension's editor tab could not be made", e); }
+        }
+        extViews = made;
+        return made;
+    }
+
+    private ExtView extViewOf(Component c) {
+        if (c == null || extViews == null) return null;
+        for (ExtView v : extViews) if (v.component == c) return v;
+        return null;
+    }
+
+    /** Ask each extension's tab whether it is offered for the message now shown, and show the views again when that changed. */
+    private void offerExtViews() {
+        List<ExtView> all = extViews();
+        if (all.isEmpty()) return;
+        boolean changed = false;
+        for (ExtView v : all) {
+            boolean on;
+            try { on = v.tab.enabledFor(service, message.copy()); }
+            catch (RuntimeException e) { on = false; }
+            if (on != v.on) { v.on = on; changed = true; }
+        }
+        if (changed) { viewSignature = null; applyViewSettings(); }
+        ExtView shown = extViewOf(views.getSelectedComponent());
+        if (shown != null) shown.tab.setMessage(service, message.copy());
+    }
+
+    /** Take what the user changed in an extension's tab into the message, in an editor the user can change. */
+    private void takeExtEdits(ExtView v) {
+        if (!editable || v == null || takingExtEdits) return;
+        takingExtEdits = true;
+        try {
+            HttpMessage m = v.tab.edited();
+            if (m != null) { message = m; loadActiveFromMessage(); refreshViews(); }
+        } catch (RuntimeException e) {
+            Debug.error("an extension's editor tab failed to hand back its edits", e);
+        } finally { takingExtEdits = false; }
+    }
     private final java.util.Map<String, PartsView> partsViews = new java.util.HashMap<>();
 
     private Settings settings() { return ctx == null ? null : ctx.settings(); }
@@ -1209,6 +1283,8 @@ public class MessageEditor extends JPanel {
             boolean wrap = st != null && st.getBool(opensuite.ui.settings.InterfacePages.viewKey(viewPrefix(), v, "wrap"), false);
             if (on) { shown.add(v); sig.append(v).append(wrap ? "+|" : "|"); }
         }
+        List<ExtView> ext = new ArrayList<>();
+        for (ExtView v : extViews()) if (v.on) { ext.add(v); sig.append("ext:").append(System.identityHashCode(v)).append('|'); }
         if (sig.toString().equals(viewSignature)) return;
         viewSignature = sig.toString();
         String was = views.getSelectedIndex() >= 0 ? views.getTitleAt(views.getSelectedIndex()) : null;
@@ -1228,6 +1304,7 @@ public class MessageEditor extends JPanel {
                     }
                 }
             }
+            for (ExtView v : ext) views.addTab(Untrusted.text(v.caption), v.component);
             int keep = was == null ? -1 : views.indexOfTab(was);
             if (views.getTabCount() > 0) views.setSelectedIndex(keep >= 0 ? keep : 0);
         } finally { rebuildingViews = false; }
@@ -1435,8 +1512,13 @@ public class MessageEditor extends JPanel {
     }
 
     private void onViewChanged() {
-        updating = true;
         Component selected = views.getSelectedComponent();
+        ExtView left = extViewOf(lastView);
+        lastView = selected;
+        if (left != null && left.component != selected) takeExtEdits(left);
+        ExtView chosen = extViewOf(selected);
+        if (chosen != null) chosen.tab.setMessage(service, message.copy());
+        updating = true;
         if (selected == prettyView) {
             String text = prettyTextOf(message);
             if (!prettyPane.getText().equals(lf(text))) {
@@ -2762,6 +2844,15 @@ public class MessageEditor extends JPanel {
             browser = true;
         }
         if (browser) menu.addSeparator();
+
+        // What extensions add for this message, under Extensions.
+        if (ctx != null && haveMessage) {
+            JTextComponent t = activeText();
+            int s0 = t == null ? 0 : t.getSelectionStart(), s1 = t == null ? 0 : t.getSelectionEnd();
+            JMenu extensions = ExtensionMenus.menu(ctx, opensuite.core.ExtensionHooks.MenuContext.ofEditor(
+                    toolDocs == null ? "" : toolDocs, service, message(), s0, s1));
+            if (extensions != null) { menu.add(extensions); menu.addSeparator(); }
+        }
 
         // Engagement tools submenu (CSRF PoC, content discovery, ...).
         List<String> eng = new ArrayList<>();

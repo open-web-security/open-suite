@@ -145,6 +145,8 @@ public class HistoryContextMenu {
         browserRows(menu, first);
 
         menu.addSeparator();
+        JMenu extensions = opensuite.ui.ExtensionMenus.menu(ctx, opensuite.core.ExtensionHooks.MenuContext.ofItems("proxy", sel));
+        if (extensions != null) menu.add(extensions);
         JMenu eng = sub("Engagement tools");
         for (String t : sinks) if (isEngagement(t)) {
             String label = opensuite.ui.Engagement.label(t);

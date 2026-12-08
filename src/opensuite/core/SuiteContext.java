@@ -262,6 +262,104 @@ public class SuiteContext {
     /** Take the destination for "send to <name>" away: it leaves the Send to menus at once, and sends to it do nothing. */
     public void unregisterSink(String toolName) { sinks.remove(toolName); }
 
+    // ---- what extensions add to the suite's own screens and traffic (ExtensionHooks) ----
+
+    private record OwnedMenu(String owner, ExtensionHooks.MenuItemsProvider provider) {}
+    private final List<ExtensionHooks.EditorTabFactory> editorTabFactories = new CopyOnWriteArrayList<>();
+    private final List<OwnedMenu> menuProviders = new CopyOnWriteArrayList<>();
+    /** What was put on a list in place of what an extension registered, so it can be taken off again. */
+    private final Map<Object, Object> hookStandIns = java.util.Collections.synchronizedMap(new java.util.IdentityHashMap<>());
+
+    /**
+     * Add a tab to every message editor made from now on, beside Pretty, Raw
+     * and Hex. An extension's factory, and each tab it makes, are called on its
+     * own thread within {@link ExtensionHooks#EDITOR_MILLIS}.
+     */
+    public void registerEditorTab(ExtensionHooks.EditorTabFactory factory) {
+        ExtensionRunner r = ExtensionCaller.calling();
+        if (r == null) { editorTabFactories.add(factory); return; }
+        ExtensionHooks.EditorTabFactory waited = r.waitedOn(ExtensionHooks.EditorTabFactory.class, factory, ExtensionHooks.EDITOR_MILLIS);
+        ExtensionHooks.EditorTabFactory standIn = (request, editable) -> {
+            ExtensionHooks.EditorTab tab = waited.create(request, editable);
+            return tab == null ? null : r.waitedOn(ExtensionHooks.EditorTab.class, tab, ExtensionHooks.EDITOR_MILLIS);
+        };
+        hookStandIns.put(factory, standIn);
+        editorTabFactories.add(standIn);
+        r.onUnload(() -> editorTabFactories.remove(standIn));
+    }
+
+    public void unregisterEditorTab(ExtensionHooks.EditorTabFactory factory) {
+        Object standIn = hookStandIns.remove(factory);
+        editorTabFactories.remove(standIn != null ? standIn : factory);
+    }
+
+    /** The factories of the tabs extensions add to message editors. */
+    public List<ExtensionHooks.EditorTabFactory> editorTabFactories() { return List.copyOf(editorTabFactories); }
+
+    /**
+     * Add items to the right-click menus of the history, the site map and the
+     * message editors, under Extensions and the extension's name. An extension's
+     * provider is asked on its own thread within {@link ExtensionHooks#MENU_MILLIS},
+     * and an item it gives runs on its thread when it is chosen.
+     */
+    public void registerMenuItems(ExtensionHooks.MenuItemsProvider provider) {
+        ExtensionRunner r = ExtensionCaller.calling();
+        if (r == null) { menuProviders.add(new OwnedMenu("", provider)); return; }
+        ExtensionHooks.MenuItemsProvider waited = r.waitedOn(ExtensionHooks.MenuItemsProvider.class, provider, ExtensionHooks.MENU_MILLIS);
+        ExtensionHooks.MenuItemsProvider offered = context -> {
+            List<ExtensionHooks.MenuItem> given = waited.menuItems(context);
+            List<ExtensionHooks.MenuItem> out = new ArrayList<>();
+            if (given != null) for (ExtensionHooks.MenuItem i : given) {
+                if (i == null || i.label() == null || i.action() == null) continue;
+                Runnable act = i.action();
+                out.add(new ExtensionHooks.MenuItem(i.label(), () -> r.offer(act)));
+            }
+            return out;
+        };
+        OwnedMenu owned = new OwnedMenu(r.name(), offered);
+        hookStandIns.put(provider, owned);
+        menuProviders.add(owned);
+        r.onUnload(() -> menuProviders.remove(owned));
+    }
+
+    public void unregisterMenuItems(ExtensionHooks.MenuItemsProvider provider) {
+        Object owned = hookStandIns.remove(provider);
+        if (owned != null) { menuProviders.remove(owned); return; }
+        menuProviders.removeIf(m -> m.provider() == provider);
+    }
+
+    /** Each extension's items for a menu opened on {@code context}, in the order they registered; none that are empty. */
+    public List<ExtensionHooks.MenuGroup> menuItemsFor(ExtensionHooks.MenuContext context) {
+        List<ExtensionHooks.MenuGroup> out = new ArrayList<>();
+        for (OwnedMenu m : menuProviders) {
+            List<ExtensionHooks.MenuItem> items;
+            try { items = m.provider().menuItems(context); }
+            catch (RuntimeException e) { Debug.error("menu items of " + m.owner() + " failed", e); continue; }
+            if (items != null && !items.isEmpty()) out.add(new ExtensionHooks.MenuGroup(m.owner(), List.copyOf(items)));
+        }
+        return out;
+    }
+
+    /**
+     * See and change every request the suite sends and every response it gets,
+     * from any tool, the proxy included. An extension's handler is called on
+     * its own thread within {@link ExtensionHooks#TRAFFIC_MILLIS}; one that is
+     * late leaves the message unchanged.
+     */
+    public void registerTrafficHandler(ExtensionHooks.TrafficHandler handler) {
+        ExtensionRunner r = ExtensionCaller.calling();
+        if (r == null) { HttpClient.addTrafficHandler(handler); return; }
+        ExtensionHooks.TrafficHandler standIn = r.waitedOn(ExtensionHooks.TrafficHandler.class, handler, ExtensionHooks.TRAFFIC_MILLIS);
+        hookStandIns.put(handler, standIn);
+        HttpClient.addTrafficHandler(standIn);
+        r.onUnload(() -> HttpClient.removeTrafficHandler(standIn));
+    }
+
+    public void unregisterTrafficHandler(ExtensionHooks.TrafficHandler handler) {
+        Object standIn = hookStandIns.remove(handler);
+        HttpClient.removeTrafficHandler(standIn instanceof ExtensionHooks.TrafficHandler h ? h : handler);
+    }
+
     public boolean hasSink(String toolName) { return sinks.containsKey(toolName); }
 
     /** See {@link MessageSink#singleItem()}. False for an unknown tool. */

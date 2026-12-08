@@ -32,4 +32,15 @@ public interface ExtensionRunner {
 
     /** Run {@code undo} when the extension unloads, before anything else is done to it. */
     void onUnload(Runnable undo);
+
+    /**
+     * A stand-in for something the suite waits on ({@link ExtensionHooks}): each
+     * call runs on the extension's thread and is waited for at most
+     * {@code limitMillis}. A call that is late or throws answers null (false or
+     * 0 for a primitive), which every hook reads as "nothing to add".
+     */
+    <T> T waitedOn(Class<T> type, T target, long limitMillis);
+
+    /** The extension's name, as its row and menus show it. */
+    String name();
 }

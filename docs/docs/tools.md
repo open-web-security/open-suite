@@ -62,11 +62,11 @@ An extension is a Java jar you add under **Extensions > Installed (Add)**. [CONT
 
 > "An extension is the same contract in a jar of its own, in a package outside `opensuite`. Put the class in a jar and add the jar under Extensions > Installed (Add). Its entry point is the one class that implements `opensuite.core.ToolModule` and has a public constructor with no arguments; if a jar has several, name the one to run in `META-INF/services/opensuite.core.ToolModule`."
 
-Its tab joins the strip, its menus join the menu bar, and a `sink()` it declares appears in the "send to" menus. Extensions run on a thread of their own, not the event thread:
+Its tab joins the strip, its menus join the menu bar, and a `sink()` it declares appears in the "send to" menus. It can also add a tab to the message editors, items to the right-click menus (under **Extensions** and its name), and a handler that sees and may change every request and response any tool sends, the proxy included. Extensions run on a thread of their own, not the event thread:
 
 > "It gets a thread of its own, `opensuite-ext-<name>`, and every call into it, and every event the suite raises for it, is made there, one at a time. So `tabs()` and `menus()` build their components before anything is on screen, and anything that has to happen on the event thread is the extension's to post there with `SwingUtilities.invokeLater`."
 
-Listeners use a queue of 256 events; a listener that runs for more than five seconds has the extension marked unresponsive, with new events paused until it is removed or resumed. There is one important restriction on saved state:
+Listeners use a queue of 256 events; a listener that runs for more than five seconds has the extension marked unresponsive, with new events paused until it is removed or resumed. The suite waits for an editor tab, menu items and a traffic handler, each within a limit (two seconds, one and five); one that is late is left out, and the message goes on unchanged. There is one important restriction on saved state:
 
 > "A saved state (`saveState()`) may hold only the JDK's value and collection types and the suite's own classes. One that holds a class of the extension's own is left out when the project is saved, and the extension's Errors say so."
 
