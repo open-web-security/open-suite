@@ -63,6 +63,8 @@ public class HistoryFilter implements Serializable {
     public transient opensuite.script.FilterFn scriptFn;
     private transient opensuite.script.api.Utilities utilities;
     private transient boolean scriptTried;
+    /** The script that ran past its time limit: it is not run again, so each later row does not wait the limit too. */
+    private transient volatile opensuite.script.FilterFn scriptStuck;
 
     /** What Script mode starts with: every item shown. */
     public static final String DEFAULT_SCRIPT = "return true;";
@@ -275,12 +277,19 @@ public class HistoryFilter implements Serializable {
             }
         }
         if (fn == null || e.request() == null) return fn == null;
+        if (fn == scriptStuck) return false;
         if (utilities == null) utilities = new opensuite.script.api.Utilities(t -> { });
         try {
             opensuite.script.api.HttpRequestResponse rr = new opensuite.script.api.HttpRequestResponse(
                     opensuite.script.api.HttpRequest.of(e.service(), e.request()),
                     e.response() == null ? null : opensuite.script.api.HttpResponse.of(e.response()));
-            return fn.matches(rr, utilities);
+            opensuite.script.FilterRun.Outcome ran = opensuite.script.FilterRun.matches(fn, rr, utilities);
+            if (ran == opensuite.script.FilterRun.Outcome.TIMEOUT) {
+                scriptStuck = fn;
+                opensuite.core.Debug.error("history filter script stopped after " + opensuite.script.FilterRun.limitSeconds()
+                        + " s (time limit); the filter now hides every item until the script is applied again", null);
+            }
+            return ran == opensuite.script.FilterRun.Outcome.SHOWN;
         } catch (Throwable t) {
             return false;
         }
@@ -387,6 +396,6 @@ public class HistoryFilter implements Serializable {
         searchTerm = o.searchTerm; searchRegex = o.searchRegex;
         searchCaseSensitive = o.searchCaseSensitive; searchNegative = o.searchNegative;
         scope = o.scope;
-        scriptMode = o.scriptMode; script = o.script; scriptFn = o.scriptFn;
+        scriptMode = o.scriptMode; script = o.script; scriptFn = o.scriptFn; scriptStuck = o.scriptStuck;
     }
 }

@@ -54,6 +54,7 @@ public final class RunTests {
         new opensuite.engine.EngineMappingTest().run();
         new opensuite.engine.ScanCheckHookTest().run();
         new opensuite.proxy.ProxyDefaultsTest().run();
+        new opensuite.proxy.HistoryFilterScriptTimeoutTest().run();
         new opensuite.proxy.ProxyOptionsTest().run();
         new opensuite.proxy.TlsPassThroughTest().run();
         new opensuite.proxy.ProxyConnectionsTest().run();
