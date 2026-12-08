@@ -266,6 +266,10 @@ public final class Hotkeys {
     public static KeyStroke keyStroke(String binding) {
         if (binding == null || binding.isBlank()) return null;
         String[] parts = binding.split("\\+");
+        // Nothing but "+" splits into no parts at all. A binding comes from the
+        // settings, which a loaded file can fill with any text, so it is no
+        // keystroke rather than an exception in every menu that shows it.
+        if (parts.length == 0) return null;
         StringBuilder sb = new StringBuilder();
         for (int i = 0; i < parts.length - 1; i++) sb.append(parts[i].toLowerCase(Locale.ROOT)).append(' ');
         String last = parts[parts.length - 1].toUpperCase(Locale.ROOT).replace(' ', '_');
