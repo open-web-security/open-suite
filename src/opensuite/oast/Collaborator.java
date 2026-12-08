@@ -159,7 +159,10 @@ public final class Collaborator {
     public void clear() { interactions.clear(); }
 
     private void pollLoop() {
-        while (running) {
+        // A restart replaces the poller, so a stale thread must not keep going
+        // just because running was set to true again by the new start().
+        Thread me = Thread.currentThread();
+        while (running && me == poller) {
             try {
                 Interactsh c = client;
                 if (c == null) break;
@@ -169,6 +172,9 @@ public final class Collaborator {
                     for (Listener l : listeners) l.interactionsAdded(fresh);
                 }
             } catch (Exception e) {
+                // stop() interrupts a poll in flight; the HTTP client reports that as
+                // an exception, which is not a network error.
+                if (e instanceof InterruptedException || me.isInterrupted() || me != poller) return;
                 setStatus("poll error: " + e.getMessage());
             }
             synchronized (pollLock) {
