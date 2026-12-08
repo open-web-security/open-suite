@@ -1498,6 +1498,8 @@ public class RepeaterTool implements ToolModule {
                 tailGap = Box.createHorizontalStrut(1);
         private boolean overrideSni;
         private volatile Thread worker;
+        /** Ends the send now out, if any; set and cleared on the event thread. */
+        private HttpClient.Cancel sendCancel;
 
         /** Show the protocol the tab is set to send with; a response over HTTP/2 corrects it. */
         private void refreshVersion() {
@@ -1864,6 +1866,13 @@ public class RepeaterTool implements ToolModule {
             go.addActionListener(e -> send());
             cancel.addActionListener(e -> {
                 if (worker != null) worker.interrupt();
+                HttpClient.Cancel c = sendCancel;
+                if (c != null) {
+                    // Closing the socket frees the blocked read; the tab need not wait for it.
+                    sendCancel = null;
+                    c.cancel();
+                    showFailure("Cancelled");
+                }
                 if (groupSend != null) groupSend.cancel();
             });
         }
@@ -1901,17 +1910,25 @@ public class RepeaterTool implements ToolModule {
             if (p == null) return;
             if (keepAlive != null) p.opt().keepAlive = keepAlive;
             markSending();
+            HttpClient.Cancel mine = new HttpClient.Cancel();
+            p.opt().cancel = mine;
+            sendCancel = mine;
             worker = new Thread(() -> {
                 try {
                     long t0 = System.currentTimeMillis();
                     HttpClient.Result r = new HttpClient().send(p.svc(), p.req(), p.opt());
                     long ms = System.currentTimeMillis() - t0;
-                    SwingUtilities.invokeLater(() -> show(p, r, ms));
+                    SwingUtilities.invokeLater(() -> {
+                        if (mine.cancelled()) return;   // Cancel already put the tab back
+                        sendCancel = null;
+                        show(p, r, ms);
+                    });
                 } catch (Exception e) {
+                    if (mine.cancelled()) return;
                     // Without this the Go button stays disabled and the tab
                     // reads "waiting" forever; nothing else would report it.
                     Debug.error("repeater request failed", e);
-                    SwingUtilities.invokeLater(() -> showFailure(e.getMessage()));
+                    SwingUtilities.invokeLater(() -> { sendCancel = null; showFailure(e.getMessage()); });
                 }
             }, "repeater-send");
             worker.setDaemon(true);

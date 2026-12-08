@@ -66,12 +66,33 @@ public class HttpClient {
         public RequestWriter writer;
         /** Awaited once before the send begins, in any protocol; null does not wait. */
         public StartGate gate;
+        /** Lets the caller end this send from another thread; null for a send that cannot be cancelled. */
+        public Cancel cancel;
 
         /** An independent copy, so one template can serve many sends. */
         public Options copy() {
             Options o = new Options();
             HttpClient.copy(this, o);
             return o;
+        }
+    }
+
+    /** Ends one send: closing the socket it is using is what unblocks a read that is waiting. */
+    public static final class Cancel {
+        private volatile boolean cancelled;
+        private volatile Socket socket;
+
+        public boolean cancelled() { return cancelled; }
+
+        public void cancel() {
+            cancelled = true;
+            Socket s = socket;
+            if (s != null) try { s.close(); } catch (IOException ignored) {}
+        }
+
+        void use(Socket s) {
+            socket = s;
+            if (cancelled) try { s.close(); } catch (IOException ignored) {}
         }
     }
 
@@ -490,7 +511,7 @@ public class HttpClient {
         to.redirectFilter = from.redirectFilter; to.cookiesInRedirects = from.cookiesInRedirects;
         to.modeAcrossHosts = from.modeAcrossHosts; to.h2Reuse = from.h2Reuse;
         to.h2StripConnection = from.h2StripConnection; to.streamTimeoutMs = from.streamTimeoutMs;
-        to.writer = from.writer; to.gate = from.gate;
+        to.writer = from.writer; to.gate = from.gate; to.cancel = from.cancel;
     }
 
     /** One request and its response on {@code kept} (an idle connection) or, when null, a new connection. */
@@ -501,6 +522,7 @@ public class HttpClient {
         try {
             if (sock == null) sock = connect(svc, opt.connectTimeoutMs, opt.readTimeoutMs, opt.upstream);
             else sock.setSoTimeout(opt.readTimeoutMs);
+            if (opt.cancel != null) opt.cancel.use(sock);
             try { r.remoteIp = ((InetSocketAddress) sock.getRemoteSocketAddress()).getAddress().getHostAddress(); }
             catch (Exception ignored) {}
 
@@ -535,7 +557,7 @@ public class HttpClient {
             // A streaming response that is not to be stored keeps its headers only.
             if (framed[1] && !NetworkConfig.storesStreams() && resp.body().length > 0) resp.setBody(new byte[0]);
             // Only a response with its own framing leaves the connection fit for another request.
-            keep = opt.keepAlive && framed[0] && !closes(request) && !closes(resp);
+            keep = opt.keepAlive && framed[0] && (opt.cancel == null || !opt.cancel.cancelled()) && !closes(request) && !closes(resp);
             if (opt.unpackGzip) unpack(resp);
             if (Boolean.TRUE.equals(BODY_CUT.get())) {
                 BODY_CUT.remove();
