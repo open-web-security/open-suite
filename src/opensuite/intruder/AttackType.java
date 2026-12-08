@@ -32,13 +32,20 @@ public enum AttackType {
             }
             case CLUSTER_BOMB -> {
                 long product = 1;
-                for (int i = 0; i < positions && i < sizes.length; i++) product *= nonNeg(sizes[i]);
-                yield product;
+                boolean overflow = false;
+                for (int i = 0; i < positions && i < sizes.length; i++) {
+                    int n = nonNeg(sizes[i]);
+                    // an empty set makes the whole product 0, even after an overflow
+                    if (n == 0) yield 0;
+                    try { product = Math.multiplyExact(product, (long) n); }
+                    catch (ArithmeticException e) { overflow = true; }
+                }
+                yield overflow ? Long.MAX_VALUE : product;
             }
         };
     }
 
-    private static long nonNeg(int n) { return Math.max(n, 0); }
+    private static int nonNeg(int n) { return Math.max(n, 0); }
 
     public static AttackType[] ordered() {
         return new AttackType[]{SNIPER, BATTERING_RAM, PITCHFORK, CLUSTER_BOMB};
