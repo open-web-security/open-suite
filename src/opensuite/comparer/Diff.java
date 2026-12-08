@@ -38,11 +38,14 @@ final class Diff {
     static List<Block> compare(byte[] a, byte[] b, boolean words) {
         String left = Bytes.str(a);
         String right = Bytes.str(b);
-        String[] ta = words ? splitWords(left) : splitBytes(left);
-        String[] tb = words ? splitWords(right) : splitBytes(right);
 
+        // count before splitting: one String per byte of a big input is the memory cost
         List<Block> blocks = null;
-        if (ta.length <= MAX_TOKENS && tb.length <= MAX_TOKENS) blocks = tokenDiff(ta, tb);
+        if (tokenCount(left, words) <= MAX_TOKENS && tokenCount(right, words) <= MAX_TOKENS) {
+            blocks = words
+                    ? tokenDiff(splitWords(left), splitWords(right))
+                    : tokenDiff(splitBytes(left), splitBytes(right));
+        }
         if (blocks == null) blocks = tokenDiff(splitLines(left), splitLines(right));
         if (blocks == null) blocks = coarse(left, right);
         return blocks;
@@ -55,6 +58,19 @@ final class Diff {
     }
 
     // ---- tokenising ----
+
+    /** How many tokens the split would give, stopping once it is past the cap. */
+    private static int tokenCount(String s, boolean words) {
+        if (!words) return s.length();
+        int count = 0;
+        boolean space = false;
+        for (int i = 0; i < s.length() && count <= MAX_TOKENS; i++) {
+            boolean now = Character.isWhitespace(s.charAt(i));
+            if (i == 0 || now != space) count++;
+            space = now;
+        }
+        return count;
+    }
 
     /** Words and the whitespace between them, each run its own token. */
     private static String[] splitWords(String s) {
