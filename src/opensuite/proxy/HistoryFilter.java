@@ -146,7 +146,12 @@ public class HistoryFilter implements Serializable {
                    + "\n" + (e.response() == null ? "" : Bytes.str(e.response().raw()));
         if (searchRegex) {
             Pattern p = pattern();
-            return p != null && p.matcher(hay).find();
+            // A term like (.|\n)* recurses once per character in
+            // java.util.regex and overflows the stack on a large item. The
+            // filter runs on the event thread for every row, so that is no
+            // match rather than an error escaping the table refresh.
+            try { return p != null && p.matcher(hay).find(); }
+            catch (StackOverflowError ex) { return false; }
         }
         if (searchCaseSensitive) return hay.contains(searchTerm);
         return hay.toLowerCase(Locale.ROOT).contains(searchTerm.toLowerCase(Locale.ROOT));

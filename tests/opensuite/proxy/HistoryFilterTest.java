@@ -119,5 +119,16 @@ public final class HistoryFilterTest {
             Expect.equal(c.searchTerm, "token", "search term");
             Expect.isTrue(c.searchRegex, "regex flag");
         });
+
+        Harness.test("a regex search that recurses too deep hides the item instead of throwing", () -> {
+            // (.|\n)* recurses once per character in java.util.regex, so a big
+            // response overflows the stack. The filter runs on the event thread.
+            LogEntry big = new LogEntry("proxy", SVC, new HttpMessage(Bytes.bytes("GET / HTTP/1.1\r\nHost: example.com\r\n\r\n")));
+            big.setResponse(new HttpMessage(Bytes.bytes("HTTP/1.1 200 OK\r\nContent-Type: text/html\r\n\r\n" + "a".repeat(200_000))));
+            HistoryFilter f = new HistoryFilter();
+            f.searchTerm = "(.|\\n)*z";
+            f.searchRegex = true;
+            Expect.isFalse(f.test(big), "no match, no throw");
+        });
     }
 }
