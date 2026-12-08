@@ -15,8 +15,12 @@ import java.util.concurrent.*;
  * The interception proxy.
  *
  * One accept loop per listener, one thread per connection. That is what the
- * original did and it stays comprehensible; the thread pool is bounded so a
- * flood of connections cannot exhaust memory.
+ * original did and it stays comprehensible. The connection threads are virtual:
+ * each blocks on its sockets for as long as the client keeps the connection
+ * (keep-alive, a CONNECT tunnel, a WebSocket), and a virtual thread costs a few
+ * kilobytes of heap there rather than a platform thread's stack. A permit per
+ * connection bounds them, so a flood of connections cannot exhaust memory; past
+ * the bound, new connections wait in the listen backlog until one ends.
  */
 public class ProxyServer {
 
@@ -28,10 +32,10 @@ public class ProxyServer {
     private final SuiteContext ctx;
     private final CertificateAuthority ca;
     private final InterceptQueue intercept = new InterceptQueue();
-    private final ExecutorService pool = new ThreadPoolExecutor(
-            4, 400, 60, TimeUnit.SECONDS, new SynchronousQueue<>(),
-            r -> { Thread t = new Thread(r, "proxy-conn"); t.setDaemon(true); return t; },
-            new ThreadPoolExecutor.CallerRunsPolicy());
+    /** The most connections handled at once; each holds one or two virtual threads. */
+    static final int MAX_CONNECTIONS = 4096;
+    private final Semaphore connections = new Semaphore(MAX_CONNECTIONS);
+    private static final ThreadFactory CONNECTION_THREADS = Thread.ofVirtual().name("proxy-conn-", 0).factory();
 
     private final List<ProxyListener> listeners = new ArrayList<>();
     private final Map<Integer, ServerSocket> sockets = new ConcurrentHashMap<>();
@@ -349,8 +353,11 @@ public class ProxyServer {
     private void acceptLoop(ProxyListener cfg, ServerSocket ss) {
         while (!ss.isClosed()) {
             try {
-                Socket client = ss.accept();
-                pool.execute(() -> {
+                connections.acquire();
+                Socket client;
+                try { client = ss.accept(); }
+                catch (Throwable t) { connections.release(); throw t; }
+                Runnable handle = () -> {
                     try { new Connection(cfg, client).run(); }
                     // Per-connection isolation: one broken exchange must not
                     // affect the listener. Anything reaching here is a bug or
@@ -358,8 +365,19 @@ public class ProxyServer {
                     catch (Throwable t) {
                         Debug.error("proxy connection handling failed for "
                                 + client.getRemoteSocketAddress(), t);
+                    } finally {
+                        connections.release();
                     }
-                });
+                };
+                try { CONNECTION_THREADS.newThread(handle).start(); }
+                catch (Throwable t) {
+                    connections.release();
+                    try { client.close(); } catch (IOException ignored) {}
+                    throw t;
+                }
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                return;
             } catch (IOException e) {
                 if (ss.isClosed()) return;
                 // A persistent failure (too many open files, say) would otherwise
@@ -492,12 +510,10 @@ public class ProxyServer {
                 client.setSoTimeout(0);
                 InputStream uin = up.getInputStream();
                 OutputStream uout = up.getOutputStream();
-                Thread back = new Thread(() -> {
+                Thread back = Thread.ofVirtual().name("proxy-passthrough").start(() -> {
                     pump(uin, out);
                     try { client.close(); } catch (IOException ignored) {}
-                }, "proxy-passthrough");
-                back.setDaemon(true);
-                back.start();
+                });
                 pump(in, uout);
                 try { up.close(); } catch (IOException ignored) {}
                 back.join(2000);
