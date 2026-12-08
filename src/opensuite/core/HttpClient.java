@@ -157,6 +157,9 @@ public class HttpClient {
      * the user's traffic.
      */
     private static Socket connect(HttpService svc, int ct, int rt, UpstreamProxy override) throws Exception {
+        // An upstream proxy the user set for this host comes first: sent on by the engine, the
+        // request would leave from there and never pass through it.
+        if (override != null && proxyProvider != null && proxyProvider.proxyFor(svc) != null) override = null;
         if (override != null) {
             try { return connectVia(svc, ct, rt, override); }
             catch (Exception e) {

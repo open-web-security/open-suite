@@ -27,6 +27,8 @@ public final class LivePassiveScanner {
     private volatile boolean enabled;
     private volatile java.util.function.Supplier<ZapApi> engineApi;   // asked each poll: a restarted engine has a new one
     private volatile UpstreamProxy zapProxy;
+    /** Whether the engine has the SOCKS proxy setting as it stands; a test gives its own. */
+    volatile java.util.function.BooleanSupplier followsSocks = () -> true;
     private volatile Thread poller;
     private final Set<String> seen = ConcurrentHashMap.newKeySet();
 
@@ -39,6 +41,11 @@ public final class LivePassiveScanner {
         if (!enabled || svc == null) return null;
         UpstreamProxy p = zapProxy;
         if (p == null) return null;
+        // Settings > Network > Connections > SOCKS proxy: the engine sends on through it as well. Until
+        // the engine has the setting, and for a host the setting leaves out, the request goes straight
+        // from the proxy, which follows the setting itself.
+        if (!followsSocks.getAsBoolean()) return null;
+        if (opensuite.core.NetworkConfig.socksProxy() != null && opensuite.core.NetworkConfig.socksFor(svc.host()) == null) return null;
         try {
             if (!ctx.scope().isEmpty() && !ctx.scope().isInScope(svc, "/")) return null;
         } catch (Exception ignored) {}
@@ -84,6 +91,7 @@ public final class LivePassiveScanner {
                 p.type = UpstreamProxy.Type.HTTP;
                 p.host = u.getHost();
                 p.port = u.getPort();
+                followsSocks = ze::followsSocks;
                 attach(ze::api, p);
                 ctx.alert("scanner", "Live passive scanning is active (traffic routed through the engine)");
             } catch (Exception e) {

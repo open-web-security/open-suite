@@ -61,8 +61,14 @@ public final class NetworkConfig {
             if (key == null || key.equals("http.keepAlive")) HttpClient.defaultKeepAlive = s.getBool("http.keepAlive", false);
             if (key == null || key.startsWith("tls.")) CONTEXTS.clear();
             if (key == null || key.equals(DNS_FAILED)) applyRuntime(s);
+            if (key == null || key.startsWith("socks.")) for (Runnable r : SOCKS_WATCHERS) r.run();
         });
     }
+
+    private static final java.util.List<Runnable> SOCKS_WATCHERS = new java.util.concurrent.CopyOnWriteArrayList<>();
+
+    /** Run this whenever the SOCKS proxy settings change: for a part that connects by itself, such as the scan engine. */
+    public static void watchSocks(Runnable r) { SOCKS_WATCHERS.add(r); }
 
     /**
      * The Java TLS settings, which the runtime reads once: call before the
@@ -157,14 +163,22 @@ public final class NetworkConfig {
 
     /** The SOCKS proxy a connection to this host goes through, or null. */
     public static UpstreamProxy socksFor(String host) {
+        UpstreamProxy p = socksProxy();
+        if (p == null) return null;
         Settings s = settings;
-        if (s == null || !s.getBool(SOCKS_ON, false)) return null;
-        String proxyHost = s.get(SOCKS_HOST, "").trim();
-        if (proxyHost.isEmpty()) return null;
         for (String line : s.get(SOCKS_BYPASS, "").split("\n")) {
             String pattern = line.split("\t", -1)[0].trim();
             if (!pattern.isEmpty() && hostMatches(pattern, host)) return null;
         }
+        return p;
+    }
+
+    /** The SOCKS proxy that is switched on, whatever the host, or null. */
+    public static UpstreamProxy socksProxy() {
+        Settings s = settings;
+        if (s == null || !s.getBool(SOCKS_ON, false)) return null;
+        String proxyHost = s.get(SOCKS_HOST, "").trim();
+        if (proxyHost.isEmpty()) return null;
         UpstreamProxy p = new UpstreamProxy();
         p.type = UpstreamProxy.Type.SOCKS;
         p.host = proxyHost;

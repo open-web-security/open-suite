@@ -375,6 +375,23 @@ public final class ZapApi {
         browserAgent = arg;
     }
 
+    /**
+     * The SOCKS proxy the engine's own connections go through (its crawls, its audits and the traffic the
+     * proxy sends on through it); null turns it off.
+     *
+     * @param dns whether names are left to the SOCKS proxy to resolve
+     */
+    public synchronized void setSocksProxy(opensuite.core.UpstreamProxy proxy, boolean dns) throws Exception {
+        if (proxy == null) {
+            checked(call("network", "action", "setSocksProxyEnabled", p("enabled", "false")));
+            return;
+        }
+        checked(call("network", "action", "setSocksProxy", p("host", proxy.host, "port", String.valueOf(proxy.port),
+                "version", "5", "useDns", String.valueOf(dns),
+                "username", proxy.user == null ? "" : proxy.user, "password", proxy.pass == null ? "" : proxy.pass)));
+        checked(call("network", "action", "setSocksProxyEnabled", p("enabled", "true")));
+    }
+
     private int ownTimeout = -1;  // the engine's timeout before a scan first changed it
 
     /** How long the engine waits on a connection, in seconds: 0 is for ever, and below 0 puts back the engine's own. */

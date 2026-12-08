@@ -519,6 +519,8 @@ public final class ZapEngine {
                 // The engine has read its key; the file is not needed any longer.
                 try { Files.deleteIfExists(keyFile); } catch (IOException ignore) { }
                 if (installer) return;
+                // Settings > Network > Connections > SOCKS proxy covers the engine's connections too.
+                followSocks();
                 // The login add-on's notes on how a login works are not findings about the target.
                 try { api.disablePassiveChecks(EngineLogin.OWN_CHECKS); } catch (Exception ignore) { }
                 // Its browsers start so that the Live crawl view can show their pages.
@@ -528,6 +530,46 @@ public final class ZapEngine {
             Thread.sleep(1500);
         }
         throw new IOException("Scan engine did not become ready in time");
+    }
+
+    private volatile boolean socksFollowed;
+    private static boolean socksWatched;
+
+    /**
+     * Whether the engine has been given the SOCKS proxy setting as it stands. While it has not, nothing
+     * that must follow the setting may be sent on through the engine.
+     */
+    public boolean followsSocks() { return socksFollowed; }
+
+    /** Give the engine the SOCKS proxy setting, now and each time it changes. A start with the proxy on fails if the engine will not take it. */
+    private void followSocks() throws IOException {
+        synchronized (ZapEngine.class) {
+            if (!socksWatched) {
+                socksWatched = true;
+                opensuite.core.NetworkConfig.watchSocks(() -> {
+                    ZapEngine e = shared;
+                    if (e == null || e.api == null) return;
+                    e.socksFollowed = false;   // at once: the proxy stops sending on through the engine until it has the new setting
+                    Thread t = new Thread(() -> {
+                        try { e.giveSocks(); }
+                        catch (Exception ex) { opensuite.core.Debug.log("scan engine: SOCKS proxy setting not applied: " + ex); }
+                    }, "engine-socks");
+                    t.setDaemon(true);
+                    t.start();
+                });
+            }
+        }
+        try { giveSocks(); }
+        catch (Exception e) {
+            throw new IOException("the scan engine did not take the SOCKS proxy setting (" + e.getMessage() + ")");
+        }
+    }
+
+    /** One at a time, reading the setting inside the lock, so the last change is the one the engine ends up with. */
+    private synchronized void giveSocks() throws Exception {
+        socksFollowed = false;
+        api.setSocksProxy(opensuite.core.NetworkConfig.socksProxy(), opensuite.core.NetworkConfig.socksResolves());
+        socksFollowed = true;
     }
 
     private boolean responds() {

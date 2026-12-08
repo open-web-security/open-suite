@@ -87,6 +87,7 @@ public final class RunTests {
         new opensuite.core.MemoryUseTest().run();
         new opensuite.core.SiteProgressTest().run();
         new opensuite.engine.AlertFeedTest().run();
+        new opensuite.engine.EngineSocksTest().run();
         new opensuite.engine.RuleProgressTest().run();
         new opensuite.core.FreezeWatchTest().run();
         new opensuite.oast.CollaboratorServersTest().run();
