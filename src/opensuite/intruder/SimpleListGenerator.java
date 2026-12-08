@@ -21,6 +21,8 @@ class SimpleListGenerator extends AbstractGenerator {
     private final JTextField entry = Ui.field("");
     private final JLabel countLabel = Ui.label("0 items");
     private final JPanel panel;
+    private final JComboBox<String> limitBox = Ui.combo(ListChoices.limitNames());
+    private final JTextArea sqlNote = Ui.note("Detection payloads. Some can match every row, so take care on parameters that feed updates or deletes.");
 
     SimpleListGenerator() {
         Ui.styleTable(table);
@@ -50,25 +52,16 @@ class SimpleListGenerator extends AbstractGenerator {
         // built-in list chooser across the full width under that.
         table.setTableHeader(null);
         JPanel buttons = Ui.buttonColumn(paste, load, delete, clear, dedupe);
-        JComboBox<String> fromList = Ui.combo(BUILT_IN_NAMES);
-        // The lists on offer are the built-in ones, or the text files of the
-        // directory chosen under Settings > Tools > Intruder; read each time the list opens.
-        final java.util.List<java.io.File> files = new java.util.ArrayList<>();
+        JComboBox<String> fromList = Ui.combo(new String[]{ListChoices.FIRST_ROW});
+        // The lists on offer are the built-in ones, or the text files of the directory chosen under
+        // Settings > Tools > Intruder, then the SQL injection lists; made each time the list opens.
+        final java.util.List<ListChoices.Choice> offered = new java.util.ArrayList<>();
         fromList.addPopupMenuListener(new javax.swing.event.PopupMenuListener() {
             @Override public void popupMenuWillBecomeVisible(javax.swing.event.PopupMenuEvent e) {
-                java.io.File dir = customLists.get();
-                files.clear();
+                offered.clear();
+                offered.addAll(ListChoices.offered(customLists.get(), opensuite.intruder.sqli.SqlCatalogue.standard()));
                 DefaultComboBoxModel<String> m = new DefaultComboBoxModel<>();
-                if (dir != null && dir.isDirectory()) {
-                    m.addElement(BUILT_IN_NAMES[0]);
-                    java.io.File[] found = dir.listFiles(f -> f.isFile() && !f.isHidden());
-                    if (found != null) {
-                        java.util.Arrays.sort(found);
-                        for (java.io.File f : found) { files.add(f); m.addElement(f.getName().replaceFirst("\\.(txt|lst|list)$", "")); }
-                    }
-                } else {
-                    for (String n : BUILT_IN_NAMES) m.addElement(n);
-                }
+                for (ListChoices.Choice c : offered) m.addElement(c.name());
                 fromList.setModel(m);
             }
             @Override public void popupMenuWillBecomeInvisible(javax.swing.event.PopupMenuEvent e) { }
@@ -77,16 +70,12 @@ class SimpleListGenerator extends AbstractGenerator {
         fromList.addActionListener(e -> {
             int i = fromList.getSelectedIndex();
             if (i <= 0) return;
-            if (!files.isEmpty()) {
-                if (i - 1 < files.size()) {
-                    try { addAll(java.nio.file.Files.readAllLines(files.get(i - 1).toPath()).toArray(new String[0])); }
-                    catch (java.io.IOException | java.io.UncheckedIOException ex) {
-                        JOptionPane.showMessageDialog(fromList, "Could not read " + files.get(i - 1).getName() + ": " + ex.getMessage(),
-                                "Add from list", JOptionPane.ERROR_MESSAGE);
-                    }
+            if (i < offered.size() && offered.get(i).adds()) {
+                try { choose(offered.get(i), ListChoices.LIMITS[Math.max(0, limitBox.getSelectedIndex())]); }
+                catch (java.io.UncheckedIOException ex) {
+                    JOptionPane.showMessageDialog(fromList, "Could not read " + offered.get(i).name() + ": " + ex.getCause().getMessage(),
+                            "Add from list", JOptionPane.ERROR_MESSAGE);
                 }
-            } else if (i - 1 < BUILT_IN.length) {
-                addAll(BUILT_IN[i - 1]);
             }
             fromList.setSelectedIndex(0);
         });
@@ -112,7 +101,14 @@ class SimpleListGenerator extends AbstractGenerator {
         JPanel listWrap = new JPanel(new BorderLayout());
         listWrap.setOpaque(false);
         listWrap.setBorder(Ui.pad(5, 0, 0, 0));
-        listWrap.add(fromList, BorderLayout.CENTER);
+        limitBox.setToolTipText("How many payloads of a list to add: for a SQL injection list, the most likely first");
+        JPanel chooser = new JPanel(new BorderLayout(5, 0));
+        chooser.setOpaque(false);
+        chooser.add(fromList, BorderLayout.CENTER);
+        chooser.add(limitBox, BorderLayout.EAST);
+        listWrap.add(chooser, BorderLayout.CENTER);
+        sqlNote.setVisible(false);
+        listWrap.add(sqlNote, BorderLayout.SOUTH);
         lower.add(listWrap, BorderLayout.SOUTH);
 
         panel = new JPanel(new BorderLayout());
@@ -124,31 +120,18 @@ class SimpleListGenerator extends AbstractGenerator {
     /** The directory of custom payload lists, or null for the built-in ones; set by the Intruder tool. */
     static volatile java.util.function.Supplier<java.io.File> customLists = () -> null;
 
-    private static final String[] BUILT_IN_NAMES = {
-            "Add from list...", "Short words", "Common directories", "Common filenames",
-            "HTTP methods", "Fuzzing - quick", "Numbers 0-99", "User agents" };
-
-    /** The built-in lists the "Add from list ..." chooser offers. */
-    private static final String[][] BUILT_IN = {
-        {"a", "b", "c", "d", "e", "f", "g", "test", "foo", "bar"},
-        {"admin", "api", "assets", "backup", "cgi-bin", "config", "css", "images", "js", "logs",
-         "private", "public", "static", "tmp", "uploads"},
-        {"index.html", "index.php", "login.php", "admin.php", "config.php", "web.config",
-         ".env", ".git/HEAD", "robots.txt", "sitemap.xml", "backup.zip"},
-        {"GET", "POST", "PUT", "DELETE", "PATCH", "HEAD", "OPTIONS", "TRACE", "CONNECT"},
-        {"'", "\"", "<script>", "../", "..\\", "%00", "${7*7}", "{{7*7}}", "|id", ";id", "`id`"},
-        null,   // filled below: 0-99
-        {"Mozilla/5.0", "curl/8.5.0", "python-requests/2.31.0", "Googlebot/2.1", "Wget/1.21"},
-    };
-    static {
-        String[] nums = new String[100];
-        for (int i = 0; i < 100; i++) nums[i] = String.valueOf(i);
-        BUILT_IN[5] = nums;
-    }
-
-    private void addAll(String[] items) {
-        for (String i : items) model.addRow(new Object[]{i});
+    /** Add the first {@code limit} payloads of a chosen list (the most likely first, for a SQL injection list), leaving out what the table has already. */
+    void choose(ListChoices.Choice c, int limit) {
+        if (!c.adds()) return;
+        java.util.Set<String> have = new java.util.HashSet<>();
+        for (int r = 0; r < model.getRowCount(); r++) have.add(String.valueOf(model.getValueAt(r, 0)));
+        int skipped = 0;
+        for (String item : c.items().apply(limit)) {
+            if (have.add(item)) model.addRow(new Object[]{item}); else skipped++;
+        }
         changed();
+        if (skipped > 0) countLabel.setText(model.getRowCount() + " items, " + skipped + " already in the list");
+        sqlNote.setVisible(c.warns());
     }
 
     /** Drop repeated items, keeping the first of each. */
