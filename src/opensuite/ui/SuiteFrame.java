@@ -886,6 +886,8 @@ public class SuiteFrame extends JFrame implements ToolHost {
                     Debug.error("tool '" + m.name() + "' failed to shut down", e);
                 }
             }
+            try { opensuite.proxy.EmbeddedBrowser.shutdown(); }
+            catch (Throwable e) { Debug.error("the testing browser failed to close", e); }
             AutoBackup.onCleanExit(ctx);
             dispose();
             System.exit(0);
