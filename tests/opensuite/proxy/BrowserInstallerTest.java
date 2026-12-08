@@ -59,6 +59,30 @@ public final class BrowserInstallerTest {
             Expect.isTrue(new java.io.File(home, ".opensuite/bundled/browser/chrome-linux").isDirectory(), "the browser is still moved");
         } catch (java.io.IOException e) { throw new RuntimeException(e); } });
 
+        Harness.test("closing the suite closes the browser and removes its throwaway profile", () -> { try {
+            if (opensuite.core.Os.WINDOWS) return;
+            java.nio.file.Path profile = java.nio.file.Files.createTempDirectory("opensuite-browser");
+            java.nio.file.Files.writeString(profile.resolve("Local State"), "{}");
+            Process browser = new ProcessBuilder("sleep", "60").start();
+            EmbeddedBrowser.track(browser, profile);
+            EmbeddedBrowser.shutdown();
+            Expect.isTrue(!browser.isAlive(), "the browser is no longer running");
+            Expect.isTrue(!java.nio.file.Files.exists(profile), "its throwaway profile is gone");
+            EmbeddedBrowser.track(null, null);
+        } catch (java.io.IOException e) { throw new RuntimeException(e); } });
+
+        Harness.test("a kept profile stays when the browser is closed", () -> { try {
+            if (opensuite.core.Os.WINDOWS) return;
+            java.nio.file.Path profile = java.nio.file.Files.createTempDirectory("opensuite-kept");
+            Process browser = new ProcessBuilder("sleep", "60").start();
+            EmbeddedBrowser.track(browser, null);
+            EmbeddedBrowser.shutdown();
+            Expect.isTrue(!browser.isAlive(), "the browser is no longer running");
+            Expect.isTrue(java.nio.file.Files.isDirectory(profile), "a profile that is kept is not touched");
+            java.nio.file.Files.delete(profile);
+            EmbeddedBrowser.shutdown();
+        } catch (java.io.IOException e) { throw new RuntimeException(e); } });
+
         Harness.test("a browser that gives up as it starts is explained", () -> {
             Expect.isTrue(EmbeddedBrowser.startFailure(0, "anything") == null, "a clean exit is no failure");
             String sandbox = EmbeddedBrowser.startFailure(134,

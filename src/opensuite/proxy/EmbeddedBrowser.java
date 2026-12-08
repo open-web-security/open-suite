@@ -43,7 +43,9 @@ public final class EmbeddedBrowser {
         return out;
     }
 
-    private static Process running;
+    private static volatile Process running;
+    /** The throwaway profile of the running browser, removed when it ends; null when the profile is kept. */
+    private static volatile Path throwaway;
 
     /**
      * Whether a program file is there to be run. Windows has no execute bit, and
@@ -357,7 +359,7 @@ public final class EmbeddedBrowser {
                     .redirectOutput(ProcessBuilder.Redirect.DISCARD)
                     .redirectError(said)
                     .start();
-            running = started;
+            track(started, keep ? null : used);
             if (!opensuite.core.Os.MAC && !opensuite.core.Os.WINDOWS) BrowserWindowIcon.watch(running);
             started.onExit().thenRun(() -> {
                 String why = null;
@@ -439,7 +441,27 @@ public final class EmbeddedBrowser {
         return running != null && running.isAlive();
     }
 
+    /** Note the browser now running, and the throwaway profile to remove when it is closed (null when kept). */
+    static void track(Process browser, Path profile) {
+        running = browser;
+        throwaway = profile;
+    }
+
+    /**
+     * Close the testing browser as the suite exits. Left running it would point
+     * at a proxy that is gone, and a throwaway profile would be left on disk,
+     * since the exit callback that removes it never runs once the JVM has ended.
+     */
     public static void shutdown() {
-        if (running != null && running.isAlive()) running.destroy();
+        Process p = running;
+        if (p != null && p.isAlive()) {
+            p.descendants().forEach(ProcessHandle::destroy);
+            p.destroy();
+            try {
+                if (!p.waitFor(3, java.util.concurrent.TimeUnit.SECONDS)) p.destroyForcibly();
+            } catch (InterruptedException e) { Thread.currentThread().interrupt(); }
+        }
+        Path t = throwaway;
+        if (t != null) { throwaway = null; deleteTree(t.toFile()); }
     }
 }
