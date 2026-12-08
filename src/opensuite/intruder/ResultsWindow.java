@@ -593,7 +593,9 @@ public class ResultsWindow extends JFrame {
         int view = table.rowAtPoint(e.getPoint());
         if (view < 0) return;
         if (!table.isRowSelected(view)) table.setRowSelectionInterval(view, view);
-        final int[] chosen = table.getSelectedRows();
+        // Take the results now: results arriving while the menu is open move the rows under it.
+        final List<Result> chosen = new ArrayList<>();
+        for (int v : table.getSelectedRows()) chosen.add(rows.get(table.convertRowIndexToModel(v)));
         JPopupMenu m = new JPopupMenu();
         JMenu highlight = new JMenu("Highlight");
         highlight.setFont(Ui.PLAIN);
@@ -604,8 +606,8 @@ public class ResultsWindow extends JFrame {
             mi.setFont(Ui.PLAIN);
             if (!c[0].isEmpty()) { mi.setOpaque(true); mi.setBackground(Color.decode(c[0])); mi.setForeground(Color.BLACK); }
             mi.addActionListener(a -> {
-                for (int v : chosen) {
-                    int number = rows.get(table.convertRowIndexToModel(v)).number();
+                for (Result r : chosen) {
+                    int number = r.number();
                     if (c[0].isEmpty()) highlights.remove(number); else highlights.put(number, Color.decode(c[0]));
                 }
                 if (viewFilter.highlightedOnly) applyViewFilter();
@@ -617,11 +619,15 @@ public class ResultsWindow extends JFrame {
         JMenuItem comment = new JMenuItem("Add comment");
         comment.setFont(Ui.PLAIN);
         comment.addActionListener(a -> {
-            int row = table.convertRowIndexToModel(chosen[0]);
-            Object now = model.getValueAt(row, 10);
+            int first = rows.indexOf(chosen.get(0));
+            Object now = first < 0 ? null : model.getValueAt(first, 10);
             String typed = JOptionPane.showInputDialog(this, "Comment:", now == null ? "" : now.toString());
             if (typed == null) return;
-            for (int v : chosen) model.setValueAt(typed, table.convertRowIndexToModel(v), 10);
+            // The box is modal and results keep arriving, so look the rows up again.
+            for (Result r : chosen) {
+                int row = rows.indexOf(r);
+                if (row >= 0) model.setValueAt(typed, row, 10);
+            }
             if (viewFilter.notesOnly) applyViewFilter();
         });
         m.add(comment);
