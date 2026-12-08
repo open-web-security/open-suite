@@ -98,6 +98,9 @@ public class SiteMap {
         return false;
     }
 
+    /** Most folder levels a path gets in the tree; anything deeper is folded into the last one. */
+    static final int MAX_DEPTH = 64;
+
     public synchronized void add(LogEntry e) {
         if (e.service() == null || !e.hasRequest()) return;
         if (e.offSiteMap()) return;   // deleted by the user; the same address requested again is a new item and returns
@@ -114,8 +117,21 @@ public class SiteMap {
         String[] parts = path.split("/");
         Node cur = host;
         StringBuilder acc = new StringBuilder();
-        for (String p : parts) {
+        int depth = 0;
+        for (int i = 0; i < parts.length; i++) {
+            String p = parts[i];
             if (p.isEmpty()) continue;
+            if (++depth == MAX_DEPTH) {
+                // A path this deep is folded into one last node named by the rest of the path,
+                // so the tree stays shallow (the tree code recurses once per level).
+                StringBuilder rest = new StringBuilder(p);
+                for (int j = i + 1; j < parts.length; j++) {
+                    if (parts[j].isEmpty()) continue;
+                    rest.append('/').append(parts[j]);
+                }
+                p = rest.toString();
+                i = parts.length;
+            }
             acc.append('/').append(p);
             final String seg = p;
             Node child = cur.children.computeIfAbsent(seg, k -> {
