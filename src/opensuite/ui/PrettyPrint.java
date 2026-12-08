@@ -18,6 +18,7 @@ public final class PrettyPrint {
 
     /** Bodies above this size are shown as they arrived: formatting them is slow and nobody reads them whole. */
     static final int MAX_CHARS = 400_000;
+    private static final int MAX_INDENT_DEPTH = 20;
 
     /**
      * Break lines longer than {@code max} into display lines. This is Pretty
@@ -161,7 +162,8 @@ public final class PrettyPrint {
 
     private static void newline(StringBuilder out, int depth) {
         out.append('\n');
-        for (int i = 0; i < depth; i++) out.append(INDENT);
+        // Deeper levels share one indent: uncapped, output grows with the square of the nesting depth.
+        for (int i = Math.min(depth, MAX_INDENT_DEPTH); i > 0; i--) out.append(INDENT);
     }
 
     private static final Set<String> VOID = Set.of("area", "base", "br", "col", "embed", "hr", "img", "input",
