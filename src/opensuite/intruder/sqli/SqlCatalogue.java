@@ -8,6 +8,7 @@ import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
@@ -36,12 +37,14 @@ public final class SqlCatalogue {
         public List<String> items(int limit) {
             if (limit < 1) throw new IllegalArgumentException("the limit must be at least 1");
             int take = Math.min(limit, probes.size());
-            Set<Probe> chosen = new LinkedHashSet<>(probes.subList(0, take));
-            for (Probe p : probes.subList(0, take))
-                if (p.role() != null)
-                    for (Probe q : probes)
-                        if (q.pair().equals(p.pair()) && q.role() != p.role()) chosen.add(q);
-            return probes.stream().filter(chosen::contains).map(Probe::text).toList();
+            Set<String> pairs = new HashSet<>();
+            for (Probe p : probes.subList(0, take)) if (p.role() != null) pairs.add(p.pair());
+            List<String> out = new ArrayList<>();
+            for (int i = 0; i < probes.size(); i++) {
+                Probe p = probes.get(i);
+                if (i < take || (p.role() != null && pairs.contains(p.pair()))) out.add(p.text());
+            }
+            return out;
         }
     }
 
@@ -60,9 +63,9 @@ public final class SqlCatalogue {
 
     private static SqlCatalogue load() {
         List<Dbms> all = new ArrayList<>();
-        for (String id : lines("index.txt")) {
-            if (id.isBlank()) continue;
-            all.add(ProbeFile.parse(id.strip(), lines(id.strip() + ".txt")));
+        for (String raw : lines("index.txt")) {
+            String id = raw.strip();
+            if (!id.isEmpty()) all.add(ProbeFile.parse(id, lines(id + ".txt")));
         }
         return new SqlCatalogue(all);
     }

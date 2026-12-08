@@ -21,5 +21,5 @@ public record Probe(String text, Technique technique, String context, String pai
     public static final int MAX_DELAY_SECONDS = 5;
 
     /** The priorities a probe may have. */
-    public static final int MOST_LIKELY = 1, LEAST_LIKELY = 9;
+    static final int MOST_LIKELY = 1, LEAST_LIKELY = 9;
 }
