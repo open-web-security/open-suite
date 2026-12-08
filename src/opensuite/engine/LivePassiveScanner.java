@@ -109,7 +109,8 @@ public final class LivePassiveScanner {
     private ZapApi feedOf;
 
     private synchronized void startPoller() {
-        if (poller != null) return;
+        // One that has ended (it stops when the audit is off) is replaced, not taken for one still running.
+        if (poller != null && poller.isAlive()) return;
         poller = new Thread(() -> {
             // Only the latest poller goes on: one stopped while it waited on the
             // engine, and replaced since, ends instead of reading beside the new one.

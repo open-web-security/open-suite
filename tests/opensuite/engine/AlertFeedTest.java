@@ -187,9 +187,10 @@ public final class AlertFeedTest {
                     live.everyMs = 50;
                     ZapApi api = e.api();
                     opensuite.core.UpstreamProxy proxy = new opensuite.core.UpstreamProxy();
-                    // Switched on as the engine comes up, the way the Live audit task starts.
-                    live.setEnabled(true);
+                    // The stand-in engine first, then switched on: switched on with no engine yet, the
+                    // scanner starts the real one, which a test machine without it cannot, and turns itself off.
                     live.attach(() -> api, proxy);
+                    live.setEnabled(true);
                     e.raise(0, "http://app.test/before");
                     Expect.isTrue(await(() -> ctx.issues().size() == 1, 5000), "an alert raised while it runs becomes a finding");
                     // The Live audit task's pause and resume.
