@@ -240,10 +240,16 @@ public final class ProjectStore implements Closeable {
      * Walk every intact record from the start, in write order, calling {@code v}.
      * Body records are reported with null data (their payload is seeked over, not
      * read, so a large project opens quickly); other records are read and
-     * checksum-verified. A torn or corrupt tail ends the walk and the file is
-     * truncated to the last intact record. Sets the append point to that end.
+     * checksum-verified. A damaged record in the middle (bad checksum, bad
+     * compression, or a bad length) is logged and stepped over to the next
+     * record that checks out, so one flipped bit costs one record, not the rest
+     * of the project. Only a torn tail, with nothing intact after it, is cut off.
+     * Sets the append point to the end of the intact records.
      */
-    public void scan(Visitor v) throws IOException {
+    public void scan(Visitor v) throws IOException { scan(v, true); }
+
+    /** As {@link #scan(Visitor)}; with {@code repair} false the file is never changed. */
+    public void scan(Visitor v, boolean repair) throws IOException {
         long pos = HEADER;
         long size = ch.size();
         while (pos + FRAME <= size) {
@@ -252,33 +258,99 @@ public final class ProjectStore implements Closeable {
             f.flip();
             int plen = f.getInt();
             int crc = f.getInt();
-            if (plen < 1 || plen > MAX_RECORD || pos + FRAME + plen > size) break;   // torn tail
-            ByteBuffer tb = ByteBuffer.allocate(1);
-            readFully(tb, pos + FRAME);
-            byte type = tb.get(0);
-            if (type == BODY || type == BODY_Z) {
-                if (v != null) v.record(BODY, pos, null);   // skip the payload, just note it
-            } else {
-                ByteBuffer p = ByteBuffer.allocate(plen);
-                readFully(p, pos + FRAME);
-                byte[] payload = p.array();
-                CRC32 c = new CRC32();
-                c.update(payload, 0, plen);
-                if ((int) c.getValue() != crc) break;       // corrupt tail
-                if (type == SNAPSHOT || type == SNAPSHOT_Z) synchronized (lock) { snapshotBytes += FRAME + plen; lastSnapshotBytes = FRAME + plen; }
-                if (v != null) {
-                    byte[] data = new byte[plen - 1];
-                    System.arraycopy(payload, 1, data, 0, plen - 1);
-                    if (type == SNAPSHOT_Z) {
-                        try { data = inflate(data); type = SNAPSHOT; } catch (IOException bad) { break; }
+            boolean fits = plen >= 1 && plen <= MAX_RECORD && pos + FRAME + plen <= size;
+            boolean good = false;
+            if (fits) {
+                ByteBuffer tb = ByteBuffer.allocate(1);
+                readFully(tb, pos + FRAME);
+                byte type = tb.get(0);
+                if (type == BODY || type == BODY_Z) {
+                    if (v != null) v.record(BODY, pos, null);   // skip the payload, just note it
+                    good = true;
+                } else {
+                    ByteBuffer p = ByteBuffer.allocate(plen);
+                    readFully(p, pos + FRAME);
+                    byte[] payload = p.array();
+                    CRC32 c = new CRC32();
+                    c.update(payload, 0, plen);
+                    if ((int) c.getValue() == crc) {
+                        byte[] data = new byte[plen - 1];
+                        System.arraycopy(payload, 1, data, 0, plen - 1);
+                        if (type == SNAPSHOT_Z) {
+                            try { data = inflate(data); type = SNAPSHOT; } catch (IOException bad) { data = null; }
+                        }
+                        if (data != null) {
+                            if (type == SNAPSHOT) synchronized (lock) { snapshotBytes += FRAME + plen; lastSnapshotBytes = FRAME + plen; }
+                            if (v != null) v.record(type, pos, data);
+                            good = true;
+                        }
                     }
-                    v.record(type, pos, data);
                 }
             }
-            pos += FRAME + plen;
+            if (good) { pos += FRAME + plen; continue; }
+
+            // A damaged record. The length may be the damaged part, so the frame's own end
+            // is only trusted when a record that checks out starts there.
+            long next = -1;
+            if (fits) {
+                long after = pos + FRAME + plen;
+                if (after == size || validAt(after, size)) next = after;
+            }
+            if (next < 0) next = findValid(pos + 1, size);
+            if (next >= 0) {
+                Debug.error("project file: skipping a damaged record at " + pos + " (" + (next - pos) + " bytes)", null);
+                pos = next;
+                continue;
+            }
+            if (fits && pos + FRAME + plen == size) {
+                // A whole frame and then nothing: damaged rather than torn. Keep it instead of guessing.
+                Debug.error("project file: the last record at " + pos + " is damaged; left in place", null);
+                pos = size;
+            }
+            break;   // torn tail
         }
         synchronized (lock) { end = pos; }
-        if (pos < ch.size()) ch.truncate(pos);
+        if (repair && pos < ch.size()) ch.truncate(pos);
+    }
+
+    /** Whether a whole record whose checksum matches starts at {@code q}. */
+    private boolean validAt(long q, long size) throws IOException {
+        if (q + FRAME + 1 > size) return false;
+        ByteBuffer f = ByteBuffer.allocate(FRAME + 1);
+        readFully(f, q);
+        f.flip();
+        int plen = f.getInt();
+        int crc = f.getInt();
+        byte type = f.get();
+        if (type < BODY || type > SNAPSHOT_Z || plen < 1 || plen > MAX_RECORD || q + FRAME + plen > size) return false;
+        ByteBuffer p = ByteBuffer.allocate(plen);
+        readFully(p, q + FRAME);
+        CRC32 c = new CRC32();
+        c.update(p.array(), 0, plen);
+        return (int) c.getValue() == crc;
+    }
+
+    /** The first offset from {@code from} on where a record that checks out starts, or -1. */
+    private long findValid(long from, long size) throws IOException {
+        ByteBuffer w = ByteBuffer.allocate(1 << 20);
+        long ws = -1;
+        int wl = 0;
+        for (long q = from; q + FRAME + 1 <= size; q++) {
+            if (ws < 0 || q < ws || q + FRAME + 1 > ws + wl) {
+                w.clear().limit((int) Math.min(w.capacity(), size - q));
+                readFully(w, q);
+                ws = q;
+                wl = w.position();
+                if (wl < FRAME + 1) return -1;
+            }
+            int i = (int) (q - ws);
+            byte type = w.get(i + FRAME);
+            if (type < BODY || type > SNAPSHOT_Z) continue;
+            int plen = w.getInt(i);
+            if (plen < 1 || plen > MAX_RECORD || q + FRAME + plen > size) continue;
+            if (validAt(q, size)) return q;
+        }
+        return -1;
     }
 
     /** Flush buffered writes to disk. Called on an interval and before a save. */
