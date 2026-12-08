@@ -14,11 +14,34 @@ import java.util.regex.Pattern;
 public final class ContentFinder {
     private ContentFinder() {}
 
-    private static final Pattern SCRIPT = Pattern.compile(
-            "<script\\b([^>]*)>(.*?)</script\\s*>", Pattern.CASE_INSENSITIVE | Pattern.DOTALL);
+    private static final Pattern SCRIPT_OPEN = Pattern.compile("<script\\b", Pattern.CASE_INSENSITIVE);
+    private static final Pattern SCRIPT_CLOSE = Pattern.compile("</script\\s*>", Pattern.CASE_INSENSITIVE);
     private static final Pattern SRC = Pattern.compile(
             "\\bsrc\\s*=\\s*(?:\"([^\"]*)\"|'([^']*)'|([^\\s>]+))", Pattern.CASE_INSENSITIVE);
-    private static final Pattern HTML_COMMENT = Pattern.compile("<!--(.*?)-->", Pattern.DOTALL);
+
+    /** A script element: its attributes, its source, and where it sits in the page. */
+    private record Element(String attrs, String code, int start, int end) {}
+
+    /**
+     * Every complete script element, found in one pass. The opener, its ">" and
+     * the closing tag are each looked for once going forward, and the scan stops
+     * at the first one that is missing, since none can exist after that. (A
+     * lazy regex would rescan to the end of the page from every unclosed opener.)
+     */
+    private static List<Element> scriptElements(String body) {
+        List<Element> out = new ArrayList<>();
+        Matcher open = SCRIPT_OPEN.matcher(body);
+        Matcher close = SCRIPT_CLOSE.matcher(body);
+        int from = 0;
+        while (open.find(from)) {
+            int gt = body.indexOf('>', open.end());
+            if (gt < 0 || !close.find(gt + 1)) break;
+            out.add(new Element(body.substring(open.end(), gt), body.substring(gt + 1, close.start()),
+                    open.start(), close.end()));
+            from = close.end();
+        }
+        return out;
+    }
 
     /** True when the response is itself a script rather than a page. */
     static boolean isScript(HttpMessage resp) {
@@ -50,17 +73,21 @@ public final class ContentFinder {
         // Scripts are scanned with the script rules and cut out of the page, so
         // an "<!--" inside a string literal is not taken for an HTML comment.
         StringBuilder page = new StringBuilder();
-        Matcher m = SCRIPT.matcher(body);
         int last = 0;
         List<String> inScripts = new ArrayList<>();
-        while (m.find()) {
-            page.append(body, last, m.start());
-            last = m.end();
-            scriptComments(m.group(2), inScripts);
+        for (Element e : scriptElements(body)) {
+            page.append(body, last, e.start());
+            last = e.end();
+            scriptComments(e.code(), inScripts);
         }
         page.append(body.substring(last));
-        Matcher c = HTML_COMMENT.matcher(page);
-        while (c.find()) add(out, c.group(1));
+        int at = 0;
+        while ((at = page.indexOf("<!--", at)) >= 0) {
+            int end = page.indexOf("-->", at + 4);
+            if (end < 0) break;
+            add(out, page.substring(at + 4, end));
+            at = end + 3;
+        }
         out.addAll(inScripts);
         return out;
     }
@@ -134,14 +161,13 @@ public final class ContentFinder {
             if (!body.isBlank()) out.add(new Script(null, body));
             return out;
         }
-        Matcher m = SCRIPT.matcher(body);
-        while (m.find()) {
-            Matcher s = SRC.matcher(m.group(1));
+        for (Element e : scriptElements(body)) {
+            Matcher s = SRC.matcher(e.attrs());
             if (s.find()) {
                 String v = s.group(1) != null ? s.group(1) : s.group(2) != null ? s.group(2) : s.group(3);
                 out.add(new Script(v, ""));
-            } else if (!m.group(2).isBlank()) {
-                out.add(new Script(null, m.group(2)));
+            } else if (!e.code().isBlank()) {
+                out.add(new Script(null, e.code()));
             }
         }
         return out;
