@@ -94,6 +94,11 @@ public final class ScanConfigStore {
         Properties p = new Properties();
         try (InputStream in = Files.newInputStream(dir().resolve(fileName(name)))) {
             p.load(in);
+        } catch (IllegalArgumentException damaged) {
+            // A broken escape in the file is reported by Properties as an
+            // IllegalArgumentException; the callers expect a file that will not
+            // read to be an IOException, and let anything else through.
+            throw new IOException("the saved configuration is damaged: " + damaged.getMessage(), damaged);
         }
         ScanConfig d = ScanConfig.preset("Balanced");   // defaults for anything missing
         return new ScanConfig(

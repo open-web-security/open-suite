@@ -715,8 +715,9 @@ public final class SettingsDialog {
         JFileChooser fc = new opensuite.ui.FileChooser();
         if (fc.showOpenDialog(d) != JFileChooser.APPROVE_OPTION) return;
         java.util.Properties p = new java.util.Properties();
+        // A broken escape in the file is an IllegalArgumentException from Properties, not an IOException.
         try (var r = java.nio.file.Files.newBufferedReader(fc.getSelectedFile().toPath())) { p.load(r); }
-        catch (java.io.IOException e) { JOptionPane.showMessageDialog(d, "Could not load: " + e.getMessage(), "Load settings", JOptionPane.ERROR_MESSAGE); return; }
+        catch (java.io.IOException | IllegalArgumentException e) { JOptionPane.showMessageDialog(d, "Could not load: " + e.getMessage(), "Load settings", JOptionPane.ERROR_MESSAGE); return; }
         Map<String, String> read = new java.util.LinkedHashMap<>();
         for (String k : p.stringPropertyNames()) read.put(k, p.getProperty(k));
         Map<String, String> taken = settingsOfKind(read, kind);
