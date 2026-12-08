@@ -16,7 +16,7 @@ import java.util.regex.PatternSyntaxException;
 public final class ProbeFile {
     private ProbeFile() { }
 
-    private static final int PROBE_FIELDS = 8;   // probe, technique, context, pair, role, delay, note, payload
+    private static final int PROBE_FIELDS = 9;   // probe, technique, context, pair, role, delay, priority, note, payload
 
     /** @throws IllegalArgumentException with the file, the line and the reason when a line is not acceptable */
     public static Dbms parse(String id, List<String> lines) {
@@ -25,6 +25,7 @@ public final class ProbeFile {
         List<ErrorSignature> signatures = new ArrayList<>();
         Set<String> payloads = new HashSet<>();
         Map<String, Set<Probe.Role>> pairs = new HashMap<>();
+        Map<String, Integer> pairPriority = new HashMap<>();
         for (int n = 1; n <= lines.size(); n++) {
             String line = lines.get(n - 1);
             if (line.isEmpty() || line.startsWith("#")) continue;
@@ -44,7 +45,10 @@ public final class ProbeFile {
                         need(f.length == PROBE_FIELDS, "a probe line has " + PROBE_FIELDS + " fields");
                         Probe p = probe(f);
                         need(payloads.add(p.text()), "the payload is already in this file");
-                        if (p.role() != null) need(pairs.computeIfAbsent(p.pair(), k -> new HashSet<>()).add(p.role()), "the pair has this variant already");
+                        if (p.role() != null) {
+                            need(pairs.computeIfAbsent(p.pair(), k -> new HashSet<>()).add(p.role()), "the pair has this variant already");
+                            need(pairPriority.computeIfAbsent(p.pair(), k -> p.priority()) == p.priority(), "both variants of a pair share a priority");
+                        }
                         probes.add(p);
                     }
                     default -> throw new IllegalArgumentException("unknown line type '" + f[0] + "'");
@@ -70,6 +74,9 @@ public final class ProbeFile {
         } else {
             need(f[5].isEmpty(), "only a time probe has a delay");
         }
+        int priority;
+        try { priority = Integer.parseInt(f[6]); } catch (NumberFormatException e) { throw new IllegalArgumentException("a probe needs a priority, 1 to 9"); }
+        need(priority >= Probe.MOST_LIKELY && priority <= Probe.LEAST_LIKELY, "the priority must be " + Probe.MOST_LIKELY + " to " + Probe.LEAST_LIKELY);
         Probe.Role role = null;
         if (technique == Technique.BOOLEAN) {
             need(!f[3].isEmpty(), "a boolean probe needs a pair name");
@@ -77,8 +84,8 @@ public final class ProbeFile {
         } else {
             need(f[3].isEmpty() && f[4].isEmpty(), "only a boolean probe has a pair and a role");
         }
-        need(!f[7].isEmpty(), "the payload is empty");
-        return new Probe(f[7], technique, f[2], f[3], role, delay, f[6]);
+        need(!f[8].isEmpty(), "the payload is empty");
+        return new Probe(f[8], technique, f[2], f[3], role, delay, priority, f[7]);
     }
 
     private static void need(boolean ok, String reason) {

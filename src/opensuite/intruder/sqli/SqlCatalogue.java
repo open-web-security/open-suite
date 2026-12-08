@@ -19,8 +19,31 @@ import java.util.Set;
  */
 public final class SqlCatalogue {
 
-    /** One entry of the "Add from list" chooser: its title, with how many payloads, and the payloads. */
-    public record NamedList(String name, List<String> items) { }
+    /**
+     * One entry of the "Add from list" chooser: its title (with how many payloads) and its probes,
+     * the most likely first, each payload once.
+     */
+    public record NamedList(String name, List<Probe> probes) {
+        public NamedList { probes = List.copyOf(probes); }
+
+        /** Every payload, the most likely first. */
+        public List<String> items() { return items(Integer.MAX_VALUE); }
+
+        /**
+         * The first {@code limit} payloads, the most likely first. A true and a false variant are never parted:
+         * when the limit falls between them, the partner comes too, so the result may be one over.
+         */
+        public List<String> items(int limit) {
+            if (limit < 1) throw new IllegalArgumentException("the limit must be at least 1");
+            int take = Math.min(limit, probes.size());
+            Set<Probe> chosen = new LinkedHashSet<>(probes.subList(0, take));
+            for (Probe p : probes.subList(0, take))
+                if (p.role() != null)
+                    for (Probe q : probes)
+                        if (q.pair().equals(p.pair()) && q.role() != p.role()) chosen.add(q);
+            return probes.stream().filter(chosen::contains).map(Probe::text).toList();
+        }
+    }
 
     private static final String GENERIC = "generic";
 
@@ -58,8 +81,9 @@ public final class SqlCatalogue {
     public List<Dbms> databases() { return databases; }
 
     /**
-     * The lists the chooser offers: any database (generic probes), each database alphabetically (the generic
-     * probes, then its own), and all databases (every payload once).
+     * The lists the chooser offers: any database (the generic probes), each database alphabetically (the generic
+     * probes and its own), and all databases. Each runs from the most likely probe to the least, and holds
+     * a payload once.
      */
     public List<NamedList> lists() {
         Dbms generic = databases.stream().filter(d -> d.id().equals(GENERIC)).findFirst().orElseThrow();
@@ -67,28 +91,30 @@ public final class SqlCatalogue {
                 .sorted(Comparator.comparing(d -> d.title().toLowerCase(Locale.ROOT))).toList();
         List<NamedList> out = new ArrayList<>();
         out.add(named("any database", generic.probes()));
-        Set<Probe> everything = new LinkedHashSet<>(generic.probes());
+        List<Probe> everything = new ArrayList<>(generic.probes());
         for (Dbms d : others) {
             List<Probe> probes = new ArrayList<>(generic.probes());
             probes.addAll(d.probes());
             out.add(named(d.title(), probes));
             everything.addAll(d.probes());
         }
-        out.add(named("all databases", new ArrayList<>(everything)));
+        out.add(named("all databases", everything));
         return List.copyOf(out);
     }
 
     private static NamedList named(String what, List<Probe> probes) {
-        List<String> items = new ArrayList<>();
+        List<Probe> sorted = new ArrayList<>(probes);
+        sorted.sort(Comparator.comparingInt(Probe::priority));   // stable: equal priorities keep their order
+        List<Probe> once = new ArrayList<>();
         Set<String> seen = new LinkedHashSet<>();
         int waits = 0, delay = 0;
-        for (Probe p : probes) {
+        for (Probe p : sorted) {
             if (!seen.add(p.text())) continue;
-            items.add(p.text());
+            once.add(p);
             if (p.technique() == Technique.TIME) { waits++; delay = Math.max(delay, p.delaySeconds()); }
         }
-        String detail = items.size() + " payloads" + (waits > 0 ? ", " + waits + " wait " + delay + " s" : "");
-        return new NamedList("SQL injection for " + what + " (" + detail + ")", List.copyOf(items));
+        String detail = once.size() + " payloads" + (waits > 0 ? ", " + waits + " wait " + delay + " s" : "");
+        return new NamedList("SQL injection for " + what + " (" + detail + ")", once);
     }
 
     /** Every probe, in any database, whose payload is exactly this text; none when it is not one of ours. */

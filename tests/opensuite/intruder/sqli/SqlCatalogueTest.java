@@ -56,13 +56,41 @@ public final class SqlCatalogueTest {
                     middle.stream().map(n -> n.toLowerCase(Locale.ROOT)).toList(), "alphabetical");
         });
 
-        Harness.test("the any-database list has no delays, and a database list is the generic probes then its own", () -> {
+        Harness.test("the any-database list has no delays, and a database list holds the generic payloads and its own", () -> {
             SqlCatalogue.NamedList any = c.lists().get(0);
             for (String payload : any.items())
                 for (Probe p : c.probesFor(payload)) Expect.isTrue(p.technique() != Technique.TIME, "a delay in the any list: " + payload);
             SqlCatalogue.NamedList mysql = c.lists().stream().filter(l -> l.name().contains("MySQL")).findFirst().orElseThrow();
-            Expect.equal(mysql.items().subList(0, any.items().size()), any.items(), "starts with the generic payloads");
-            Expect.isTrue(mysql.items().size() > any.items().size(), "and has its own after");
+            Expect.isTrue(mysql.items().containsAll(any.items()), "the generic payloads are in it");
+            Expect.isTrue(mysql.items().size() > any.items().size(), "and its own besides");
+        });
+
+        Harness.test("a list runs from the most likely payload to the least", () -> {
+            for (SqlCatalogue.NamedList l : c.lists()) {
+                int last = 0;
+                for (Probe p : l.probes()) {
+                    Expect.isTrue(p.priority() >= last, l.name() + ": " + p.text() + " is out of order");
+                    last = p.priority();
+                }
+                Expect.equal(l.probes().get(0).priority(), 1, l.name() + " starts with a priority 1 payload");
+            }
+        });
+
+        Harness.test("a limit keeps the best payloads and never splits a true and false pair", () -> {
+            for (SqlCatalogue.NamedList l : c.lists()) {
+                List<String> all = l.items();
+                Expect.equal(l.items(Integer.MAX_VALUE), all, l.name() + ": no limit gives everything");
+                for (int n = 1; n <= all.size(); n++) {
+                    List<String> top = l.items(n);
+                    Expect.equal(top, all.subList(0, top.size()), l.name() + ": " + n + " is a prefix");
+                    Expect.isTrue(top.size() >= n && top.size() <= n + 1, l.name() + ": " + n + " gave " + top.size());
+                    for (Probe p : l.probes())
+                        if (p.role() != null && top.contains(p.text()))
+                            for (Probe q : l.probes())
+                                if (q.pair().equals(p.pair()) && q.role() != p.role())
+                                    Expect.isTrue(top.contains(q.text()), l.name() + ": " + n + " splits the pair " + p.pair());
+                }
+            }
         });
 
         Harness.test("all databases is the union, with no payload twice", () -> {

@@ -21,6 +21,7 @@ class SimpleListGenerator extends AbstractGenerator {
     private final JTextField entry = Ui.field("");
     private final JLabel countLabel = Ui.label("0 items");
     private final JPanel panel;
+    private final JComboBox<String> limitBox = Ui.combo(limitNames());
     private final JTextArea sqlNote = Ui.note("Detection payloads. Some can match every row, so take care on parameters that feed updates or deletes.");
 
     SimpleListGenerator() {
@@ -69,7 +70,7 @@ class SimpleListGenerator extends AbstractGenerator {
         fromList.addActionListener(e -> {
             int i = fromList.getSelectedIndex();
             if (i > 0 && i < offered.size()) {
-                try { choose(offered.get(i)); }
+                try { choose(offered.get(i), LIMITS[Math.max(0, limitBox.getSelectedIndex())]); }
                 catch (java.io.UncheckedIOException ex) {
                     JOptionPane.showMessageDialog(fromList, "Could not read " + offered.get(i).name() + ": " + ex.getCause().getMessage(),
                             "Add from list", JOptionPane.ERROR_MESSAGE);
@@ -99,7 +100,12 @@ class SimpleListGenerator extends AbstractGenerator {
         JPanel listWrap = new JPanel(new BorderLayout());
         listWrap.setOpaque(false);
         listWrap.setBorder(Ui.pad(5, 0, 0, 0));
-        listWrap.add(fromList, BorderLayout.CENTER);
+        limitBox.setToolTipText("How many payloads of a list to add: for a SQL injection list, the most likely first");
+        JPanel chooser = new JPanel(new BorderLayout(5, 0));
+        chooser.setOpaque(false);
+        chooser.add(fromList, BorderLayout.CENTER);
+        chooser.add(limitBox, BorderLayout.EAST);
+        listWrap.add(chooser, BorderLayout.CENTER);
         sqlNote.setVisible(false);
         listWrap.add(sqlNote, BorderLayout.SOUTH);
         lower.add(listWrap, BorderLayout.SOUTH);
@@ -135,8 +141,11 @@ class SimpleListGenerator extends AbstractGenerator {
         BUILT_IN[5] = nums;
     }
 
-    /** One row of the "Add from list" chooser; {@code items} is null for a row that adds nothing (the first, the header). */
-    record Choice(String name, java.util.function.Supplier<String[]> items) { }
+    /**
+     * One row of the "Add from list" chooser; {@code items} gives the first n payloads of the list, and is null
+     * for a row that adds nothing (the first, the header).
+     */
+    record Choice(String name, java.util.function.IntFunction<String[]> items) { }
 
     /** The header row above the SQL injection lists. */
     static final String SQL_HEADER = "SQL injection detection";
@@ -153,32 +162,44 @@ class SimpleListGenerator extends AbstractGenerator {
             if (found != null) {
                 java.util.Arrays.sort(found);
                 for (java.io.File f : found)
-                    out.add(new Choice(f.getName().replaceFirst("\\.(txt|lst|list)$", ""), () -> {
-                        try { return java.nio.file.Files.readAllLines(f.toPath()).toArray(new String[0]); }
+                    out.add(new Choice(f.getName().replaceFirst("\\.(txt|lst|list)$", ""), n -> {
+                        try { return first(java.nio.file.Files.readAllLines(f.toPath()).toArray(new String[0]), n); }
                         catch (java.io.IOException ex) { throw new java.io.UncheckedIOException(ex); }
                     }));
             }
         } else {
             for (int i = 1; i < BUILT_IN_NAMES.length; i++) {
                 String[] items = BUILT_IN[i - 1];
-                out.add(new Choice(BUILT_IN_NAMES[i], () -> items));
+                out.add(new Choice(BUILT_IN_NAMES[i], n -> first(items, n)));
             }
         }
         out.add(new Choice(SQL_HEADER, null));
         for (opensuite.intruder.sqli.SqlCatalogue.NamedList l : opensuite.intruder.sqli.SqlCatalogue.standard().lists()) {
-            String[] items = l.items().toArray(new String[0]);
-            out.add(new Choice(l.name(), () -> items));
+            out.add(new Choice(l.name(), n -> l.items(n).toArray(new String[0])));
         }
         return List.copyOf(out);
     }
 
-    /** Add what a chosen list holds, leaving out what the table has already. */
-    void choose(Choice c) {
+    private static String[] first(String[] items, int n) {
+        return n >= items.length ? items : java.util.Arrays.copyOf(items, n);
+    }
+
+    /** How many payloads of a list the chooser adds, and the words that say so. */
+    private static final int[] LIMITS = {Integer.MAX_VALUE, 10, 25, 50, 100, 500, 1000};
+
+    private static String[] limitNames() {
+        String[] names = new String[LIMITS.length];
+        for (int i = 0; i < LIMITS.length; i++) names[i] = LIMITS[i] == Integer.MAX_VALUE ? "All payloads" : "First " + LIMITS[i];
+        return names;
+    }
+
+    /** Add the first {@code limit} payloads of a chosen list (the most likely first, for a SQL injection list), leaving out what the table has already. */
+    void choose(Choice c, int limit) {
         if (c.items() == null) return;
         java.util.Set<String> have = new java.util.HashSet<>();
         for (int r = 0; r < model.getRowCount(); r++) have.add(String.valueOf(model.getValueAt(r, 0)));
         int skipped = 0;
-        for (String item : c.items().get()) {
+        for (String item : c.items().apply(limit)) {
             if (have.add(item)) model.addRow(new Object[]{item}); else skipped++;
         }
         changed();
