@@ -129,6 +129,7 @@ public final class WebSocketConnection {
                 // silently dead direction.
                 Debug.error("websocket s2c relay failed for " + service, e);
             }
+            finally { serverGone(); }
         }, "ws-s2c-" + id);
         s2c.setDaemon(true);
         s2c.start();
@@ -138,10 +139,30 @@ public final class WebSocketConnection {
             // Every exit path lands here: a runtime failure in the pump must
             // not leave a stale "live" entry in the WebSockets panel.
             open = false;
+            clientDone.countDown();
             try { s2c.join(1000); } catch (InterruptedException e) { Thread.currentThread().interrupt(); }
             LIVE.remove(this);
             liveChanged();
         }
+    }
+
+    /** The browser's end of the connection, closed once the server's end is gone. */
+    private volatile java.io.Closeable clientSide;
+    public void setClientSide(java.io.Closeable c) { clientSide = c; }
+    private final java.util.concurrent.CountDownLatch clientDone = new java.util.concurrent.CountDownLatch(1);
+
+    /**
+     * The server's end has closed. The browser learns of that only when its own
+     * connection ends: left alone, the client-to-server pump waits on a browser
+     * that has no reason to speak, the relay thread never returns, and the
+     * connection stays listed as live. A Close frame the server sent is
+     * answered by the browser at once, so it is given a moment to do so first.
+     */
+    private void serverGone() {
+        try { if (clientDone.await(2, java.util.concurrent.TimeUnit.SECONDS)) return; }
+        catch (InterruptedException e) { Thread.currentThread().interrupt(); }
+        java.io.Closeable c = clientSide;
+        if (c != null) try { c.close(); } catch (IOException ignored) { }
     }
 
     private void pump(InputStream in, Direction dir) {

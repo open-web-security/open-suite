@@ -58,6 +58,7 @@ public final class RunTests {
         new opensuite.proxy.WebSocketFrameTest().run();
         new opensuite.proxy.WebSocketInjectTest().run();
         new opensuite.proxy.WsMatchReplaceTest().run();
+        new opensuite.proxy.WebSocketRelayCloseTest().run();
         new opensuite.proxy.HistoryFilterTest().run();
         new opensuite.proxy.HistorySaveTest().run();
         new opensuite.engine.ScanConfigStoreTest().run();

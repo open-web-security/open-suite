@@ -609,7 +609,7 @@ public class ProxyServer {
             // A WebSocket upgrade leaves HTTP behind: hand the connection to the
             // relay, which streams and records frames both ways until it closes.
             if (isWebSocketUpgrade(request)) {
-                handleWebSocket(request, in, out, svc, client.getLocalPort());
+                handleWebSocket(request, in, out, svc, client.getLocalPort(), client);
                 return false;
             }
 
@@ -916,7 +916,8 @@ public class ProxyServer {
      * return its 101 to the browser, then stream frames both ways through the
      * {@link WebSocketConnection} relay until either side closes.
      */
-    private void handleWebSocket(HttpMessage request, InputStream clientIn, OutputStream clientOut, HttpService svc, int listenerPort) {
+    private void handleWebSocket(HttpMessage request, InputStream clientIn, OutputStream clientOut, HttpService svc, int listenerPort,
+                                 java.net.Socket client) {
         java.net.Socket up = null;
         try {
             up = HttpClient.openSocket(svc, 15000, 0); // no read timeout: WebSockets idle between frames
@@ -942,6 +943,7 @@ public class ProxyServer {
                     rulesApply(wsMatchReplaceInScopeOnly, svc, request) ? wsMatchReplace : List.of());
             relay.setHandshakeRequest(request);
             relay.setListenerPort(listenerPort);
+            relay.setClientSide(client);   // the raw socket, so closing it also ends a TLS read blocked above it
             relay.run(clientIn, upIn);
         } catch (Exception e) {
             ctx.alert("proxy", "WebSocket relay error: " + e.getMessage());
