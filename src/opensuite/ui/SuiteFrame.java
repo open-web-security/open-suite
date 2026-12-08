@@ -478,11 +478,16 @@ public class SuiteFrame extends JFrame implements ToolHost {
         JMenu size = new JMenu("Text size");
         size.setFont(Ui.PLAIN);
         int shortcut = java.awt.Toolkit.getDefaultToolkit().getMenuShortcutKeyMaskEx();
+        // Hotkeys are dispatched before menu accelerators, so a key a hotkey owns
+        // (by default "Go to next/previous tab" on Ctrl+= and Ctrl+-) would never
+        // reach these items; the shortcut is shown only while it can work.
         JMenuItem bigger = new JMenuItem("Increase text size");
-        bigger.setAccelerator(KeyStroke.getKeyStroke(java.awt.event.KeyEvent.VK_EQUALS, shortcut));
+        if (Hotkeys.bound(ctx.settings(), "Ctrl+Equals") == null)
+            bigger.setAccelerator(KeyStroke.getKeyStroke(java.awt.event.KeyEvent.VK_EQUALS, shortcut));
         bigger.addActionListener(e -> relaunchScaled(currentScale() + 0.25));
         JMenuItem smaller = new JMenuItem("Decrease text size");
-        smaller.setAccelerator(KeyStroke.getKeyStroke(java.awt.event.KeyEvent.VK_MINUS, shortcut));
+        if (Hotkeys.bound(ctx.settings(), "Ctrl+Minus") == null)
+            smaller.setAccelerator(KeyStroke.getKeyStroke(java.awt.event.KeyEvent.VK_MINUS, shortcut));
         smaller.addActionListener(e -> relaunchScaled(currentScale() - 0.25));
         JMenuItem reset = new JMenuItem("Reset text size");
         reset.setAccelerator(KeyStroke.getKeyStroke(java.awt.event.KeyEvent.VK_0, shortcut));
