@@ -67,6 +67,7 @@ public final class RunTests {
         new opensuite.proxy.ProxyOptionsTest().run();
         new opensuite.proxy.TlsPassThroughTest().run();
         new opensuite.proxy.ProxyConnectionsTest().run();
+        new opensuite.proxy.ProxyOversizeTest().run();
         new opensuite.proxy.InterceptExclusionTest().run();
         new opensuite.proxy.InterceptQueueTest().run();
         new opensuite.proxy.WebSocketFrameTest().run();

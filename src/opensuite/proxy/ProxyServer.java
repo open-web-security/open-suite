@@ -412,7 +412,9 @@ public class ProxyServer {
                 InputStream in = client.getInputStream();
                 OutputStream out = client.getOutputStream();
 
-                byte[] head = readHead(in);
+                byte[] head;
+                try { head = readHead(in); }
+                catch (HeadTooLarge tooLong) { refuseHead(out); return; }
                 if (head.length == 0) return;
                 HttpMessage first = new HttpMessage(head);
 
@@ -485,7 +487,9 @@ public class ProxyServer {
             tls.setSoTimeout(120000);
             readSide = tls;
             while (true) {
-                byte[] head = readHead(tin);
+                byte[] head;
+                try { head = readHead(tin); }
+                catch (HeadTooLarge tooLong) { refuseHead(tout); break; }
                 if (head.length == 0) break;
                 HttpMessage m = new HttpMessage(head);
                 if (!handlePlain(m, tin, tout, true, tunnelService)) break;
@@ -898,7 +902,12 @@ public class ProxyServer {
     }
 
     /** A request body sent gzip or deflate encoded, unpacked so it can be read and edited. */
-    static void unpackRequestBody(HttpMessage request) {
+    static void unpackRequestBody(HttpMessage request) { unpackRequestBody(request, MAX_UNPACKED); }
+
+    /** The most a packed request body may unpack to; a bigger one is passed on as it came. */
+    static final int MAX_UNPACKED = 64 * 1024 * 1024;
+
+    static void unpackRequestBody(HttpMessage request, int max) {
         String enc = request.header("Content-Encoding");
         if (enc == null || request.body().length == 0) return;
         String e = enc.trim().toLowerCase(java.util.Locale.ROOT);
@@ -907,8 +916,10 @@ public class ProxyServer {
             if (e.equals("gzip") || e.equals("x-gzip")) in = new java.util.zip.GZIPInputStream(new java.io.ByteArrayInputStream(request.body()));
             else if (e.equals("deflate")) in = new java.util.zip.InflaterInputStream(new java.io.ByteArrayInputStream(request.body()));
             else return;
-            // Bounded, so a small packed body cannot be made to fill the memory.
-            byte[] plain = in.readNBytes(64 * 1024 * 1024);
+            // Bounded, so a small packed body cannot be made to fill the memory. One past the
+            // limit means it does not fit: it goes on packed, not cut short with a shorter length.
+            byte[] plain = in.readNBytes(max + 1);
+            if (plain.length > max) return;
             request.setBody(plain);
             request.removeHeader("Content-Encoding");
             request.setHeader("Content-Length", String.valueOf(plain.length));
@@ -982,7 +993,23 @@ public class ProxyServer {
         }
     }
 
-    private static byte[] readHead(InputStream in) throws IOException {
+    /** The most a request or response head may hold; one longer is refused, not cut. */
+    static final int MAX_HEAD = 1024 * 1024;
+
+    /** A head longer than {@link #MAX_HEAD}. */
+    static final class HeadTooLarge extends IOException {
+        HeadTooLarge() { super("the head is longer than " + MAX_HEAD + " bytes"); }
+    }
+
+    /** Refuse a request whose head is too long: say so and let the connection close. */
+    private static void refuseHead(OutputStream out) {
+        try {
+            out.write(Bytes.bytes("HTTP/1.1 431 Request Header Fields Too Large\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"));
+            out.flush();
+        } catch (IOException ignored) { /* the client has gone */ }
+    }
+
+    static byte[] readHead(InputStream in) throws IOException {
         ByteArrayOutputStream buf = new ByteArrayOutputStream();
         int consecutive = 0;
         while (true) {
@@ -996,7 +1023,7 @@ public class ProxyServer {
             } else if (b != 13) {
                 consecutive = 0;
             }
-            if (buf.size() > 1024 * 1024) break;
+            if (buf.size() > MAX_HEAD) throw new HeadTooLarge();
         }
         return buf.toByteArray();
     }
