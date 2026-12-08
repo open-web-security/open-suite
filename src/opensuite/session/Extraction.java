@@ -37,7 +37,7 @@ public final class Extraction implements Serializable {
                     if (!m.find()) return null;
                     return m.groupCount() >= 1 ? m.group(1) : m.group(0);
             }
-        } catch (Exception e) {
+        } catch (Exception | StackOverflowError e) {   // a deep user regex on a big body must not kill the sender
             return null;
         }
     }

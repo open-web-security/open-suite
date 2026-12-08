@@ -241,7 +241,7 @@ public class HttpClient {
             HttpMessage start = request.copy();
             if (opt.session != null) {
                 try { opt.session.beforeSend(opt.sessionTool, svc, start); }
-                catch (Exception e) {
+                catch (Exception | StackOverflowError e) {
                     // A broken session rule must not be silent: the request goes
                     // out without the cookies or macro the user believes are
                     // applied, which silently changes what a test exercises.
@@ -253,7 +253,7 @@ public class HttpClient {
             if (opt.session == null || !r.ok()) break;
             boolean retry;
             try { retry = opt.session.afterResponse(opt.sessionTool, r.finalService, r.finalRequest, r.response); }
-            catch (Exception e) {
+            catch (Exception | StackOverflowError e) {
                 Debug.error("session rule " + opt.sessionTool + " afterResponse failed; not retrying", e);
                 retry = false;
             }
