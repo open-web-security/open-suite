@@ -52,6 +52,7 @@ public final class RunTests {
         new opensuite.csrf.CsrfPocTest().run();
         new opensuite.sequencer.SequencerStatsTest().run();
         new opensuite.sequencer.TokenHandlingTest().run();
+        new opensuite.comparer.DiffMemoryTest().run();
         new opensuite.organizer.OrganizerTest().run();
         new opensuite.engine.EngineMappingTest().run();
         new opensuite.engine.ScanCheckHookTest().run();
