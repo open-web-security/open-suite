@@ -119,7 +119,10 @@ public final class ScanConfigStore {
         List<ScanConfig.Skip> skips = null;
         if (p.getProperty("skips") != null) {
             skips = new ArrayList<>();
-            for (int i = 0, n = num(p, "skips", 0); i < n; i++) {
+            // Each skipped parameter is a line of its own, so the file cannot hold
+            // more than it has lines; a damaged count past that would otherwise
+            // be a loop of up to two billion lookups with the window frozen.
+            for (int i = 0, n = Math.min(num(p, "skips", 0), p.size()); i < n; i++) {
                 String[] f = p.getProperty("skip." + i, "").split("\t", 4);
                 if (f.length == 4) skips.add(new ScanConfig.Skip(f[1], f[2], f[3], Boolean.parseBoolean(f[0])));
             }
