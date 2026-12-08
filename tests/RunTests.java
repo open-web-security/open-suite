@@ -11,6 +11,8 @@ public final class RunTests {
     public static void main(String[] args) {
         System.out.println("Open Suite tests");
         System.out.println();
+        // The app's own look, as Main sets it, so a window a test opens looks like the real one.
+        opensuite.ui.Theme.install();
 
         new opensuite.core.ParameterParsingTest().run();
         new opensuite.core.SettingsTest().run();
