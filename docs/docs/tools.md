@@ -20,7 +20,7 @@ Open Suite is a shell that hosts independent tools around one shared context. Tr
 | **Scanner** | Crawl and audit a target, or audit a single request from any history. Scan checks are configured under **Settings > Tools > Scanner** rather than on the top tab strip. Scans stay logged in with your browser's session or a login of their own, watched with session checks you verify against the application. A live view shows the crawl and the rules run on each address; active and passive engine rules can be enabled, disabled or given a threshold. |
 | **Logger** | A complete record of every request Open Suite and the engine make, newest first and tagged by the tool that sent it. |
 | **Intruder** | Four attack types with payload sets and processing. |
-| **Repeater** | Edit and reissue a request, one numbered tab at a time. |
+| **Repeater** | Edit and reissue a request in numbered tabs; group tabs and send a group in sequence or in parallel to test race conditions. |
 | **Collaborator** | Out-of-band interaction capture for blind vulnerabilities. |
 | **Organizer** | Stash and annotate interesting requests for later. |
 | **Sequencer** | Token randomness analysis with entropy tests. |
