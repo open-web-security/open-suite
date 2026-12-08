@@ -169,6 +169,22 @@ public final class WebSocketTabTest {
         return server;
     }
 
+    /** Wait until the named thread has sat in a frame write for a whole second. */
+    private static void waitUntilStuckWriting(String name) throws InterruptedException {
+        long deadline = System.currentTimeMillis() + 20_000;
+        int still = 0;
+        while (System.currentTimeMillis() < deadline && still < 5) {
+            boolean writing = false;
+            for (java.util.Map.Entry<Thread, StackTraceElement[]> e : Thread.getAllStackTraces().entrySet()) {
+                if (!e.getKey().getName().equals(name)) continue;
+                for (StackTraceElement el : e.getValue()) if (el.getMethodName().equals("writeFrame")) writing = true;
+            }
+            still = writing ? still + 1 : 0;
+            Thread.sleep(200);
+        }
+        if (still < 5) throw new IllegalStateException(name + " never blocked writing");
+    }
+
     public void run() {
         Harness.suite("repeater WebSocket tab");
 
@@ -244,6 +260,61 @@ public final class WebSocketTabTest {
                 }
             }
             if (failure.get() != null) throw new RuntimeException(failure.get());
+        });
+
+        Harness.test("a server that stops reading cannot freeze the event thread on Send or Disconnect", () -> {
+            AtomicReference<Socket> accepted = new AtomicReference<>();
+            ServerSocket server = null;
+            WebSocketTab[] tab = new WebSocketTab[1];
+            try {
+                server = new ServerSocket();
+                server.setReceiveBufferSize(4096);
+                server.bind(new java.net.InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 1);
+                ServerSocket ss = server;
+                // The server completes the handshake, then sends pings without
+                // ever reading again: the tab's pongs fill the socket's buffers.
+                Thread t = new Thread(() -> {
+                    try (Socket s = ss.accept()) {
+                        accepted.set(s);
+                        InputStream in = new BufferedInputStream(s.getInputStream());
+                        OutputStream out = new BufferedOutputStream(s.getOutputStream());
+                        String key = "";
+                        for (String line : readHead(in).split("\r\n")) {
+                            if (line.toLowerCase().startsWith("sec-websocket-key:")) key = line.substring(18).trim();
+                        }
+                        out.write(("HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n"
+                                + "Sec-WebSocket-Accept: " + WebSocketTab.accept(key) + "\r\n\r\n").getBytes(StandardCharsets.US_ASCII));
+                        byte[] ping = WebSocketFrame.encode(true, 0x9, new byte[125], false);
+                        while (true) { out.write(ping); out.flush(); }
+                    } catch (Exception ignored) { }
+                }, "ws-test-unread-server");
+                t.setDaemon(true);
+                t.start();
+                int port = server.getLocalPort();
+                onEdt(() -> tab[0] = new WebSocketTab(new SuiteContext(), "ws://127.0.0.1:" + port + "/flood"));
+                Thread connector = new Thread(tab[0]::connectNow, "ws-test-connect");
+                connector.setDaemon(true);
+                connector.start();
+                waitUntil(tab[0]::connected, 8_000, "the connection");
+                waitUntilStuckWriting("ws-reader");   // the pongs have filled both buffers
+
+                java.util.concurrent.CountDownLatch sent = new java.util.concurrent.CountDownLatch(1);
+                SwingUtilities.invokeLater(() -> { tab[0].send(0x1, Bytes.bytes("hello")); sent.countDown(); });
+                Expect.isTrue(sent.await(3, java.util.concurrent.TimeUnit.SECONDS), "Send returns to the event thread");
+
+                java.util.concurrent.CountDownLatch closed = new java.util.concurrent.CountDownLatch(1);
+                SwingUtilities.invokeLater(() -> { tab[0].disconnect(); closed.countDown(); });
+                Expect.isTrue(closed.await(3, java.util.concurrent.TimeUnit.SECONDS), "Disconnect returns to the event thread");
+                Expect.isFalse(onEdt(tab[0]::connected), "the tab is disconnected");
+            } catch (Exception e) {
+                throw new RuntimeException(e);
+            } finally {
+                // Closing the server's end lets a write blocked on it fail, so a frozen event thread recovers for the tests after.
+                Socket s = accepted.get();
+                if (s != null) try { s.close(); } catch (Exception ignored) { }
+                if (server != null) try { server.close(); } catch (Exception ignored) { }
+                onEdt(() -> { });
+            }
         });
 
         Harness.test("send to repeater loads the frame into a new WebSocket tab", () -> {

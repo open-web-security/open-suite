@@ -110,6 +110,16 @@ public class WebSocketTab extends JPanel {
     String suggestedUrl = "";
 
     private final Object writeLock = new Object();
+    /**
+     * Writes the frames the tester sends, one at a time and in order, so the
+     * event thread never waits on the socket. Its one thread ends when idle.
+     */
+    private final java.util.concurrent.ThreadPoolExecutor writer = new java.util.concurrent.ThreadPoolExecutor(
+            0, 1, 5, java.util.concurrent.TimeUnit.SECONDS, new java.util.concurrent.LinkedBlockingQueue<>(), r -> {
+                Thread t = new Thread(r, "ws-writer");
+                t.setDaemon(true);
+                return t;
+            });
     private volatile Socket socket;
     private volatile InputStream in;
     private volatile OutputStream out;
@@ -523,7 +533,19 @@ public class WebSocketTab extends JPanel {
                 injecting.set(Boolean.TRUE);
                 try { relay.sendToServer(opcode, p); } finally { injecting.remove(); }
             } else {
-                writeFrame(opcode, p);
+                // Written on the tab's writer thread, not here: a server that
+                // stops reading fills the socket's buffers, and a write then
+                // waits until it reads again, which may be never. On the event
+                // thread that froze the whole suite.
+                OutputStream o = out;
+                if (o == null) throw new IOException("not connected");
+                writer.execute(() -> {
+                    try { writeFrame(o, opcode, p); }
+                    catch (IOException e) {
+                        String why = "Send failed: " + message(e);
+                        onEdt(() -> { if (out == o && !closedByUser) { status.setText(why); ended(why); } });
+                    }
+                });
             }
             addFrame("→", opcode, p, true);
             return true;
@@ -564,13 +586,32 @@ public class WebSocketTab extends JPanel {
             attached = null;
             // We don't close the proxy's own relay here; just stop attaching.
         } else {
-            try {
-                if (connected) writeFrame(0x8, new byte[]{0x03, (byte) 0xE8});
-            } catch (Exception ignored) {
-                // The other side may already be gone; closing the socket still ends it.
-            }
-            closeSocket();
+            // The Close frame is written after any sends still queued, then the
+            // socket is closed, all off the event thread. A server that has
+            // stopped reading would hold that write for ever, so the socket is
+            // closed anyway after a moment, which also ends the blocked write.
+            Socket s = socket;
+            OutputStream o = out;
+            boolean wasConnected = connected;
+            socket = null;
+            in = null;
+            out = null;
             connected = false;
+            java.util.concurrent.Future<?> bye = writer.submit(() -> {
+                try {
+                    if (wasConnected && o != null) writeFrame(o, 0x8, new byte[]{0x03, (byte) 0xE8});
+                } catch (Exception ignored) {
+                    // The other side may already be gone; closing the socket still ends it.
+                } finally {
+                    closeQuietly(s);
+                }
+            });
+            Thread watch = new Thread(() -> {
+                try { bye.get(2, java.util.concurrent.TimeUnit.SECONDS); }
+                catch (Exception e) { closeQuietly(s); }
+            }, "ws-disconnect");
+            watch.setDaemon(true);
+            watch.start();
         }
         onEdt(this::showDisconnected);
     }
@@ -754,9 +795,13 @@ public class WebSocketTab extends JPanel {
     }
 
     private void writeFrame(int opcode, byte[] payload) throws IOException {
+        OutputStream o = out;
+        if (o == null) throw new IOException("not connected");
+        writeFrame(o, opcode, payload);
+    }
+
+    private void writeFrame(OutputStream o, int opcode, byte[] payload) throws IOException {
         synchronized (writeLock) {
-            OutputStream o = out;
-            if (o == null) throw new IOException("not connected");
             o.write(WebSocketFrame.encode(true, opcode, payload == null ? new byte[0] : payload, true));
             o.flush();
         }
