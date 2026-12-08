@@ -518,8 +518,8 @@ public final class ZapScanner {
                     String cut = capped != null ? capped : timeLimitNote("Crawl", cfg.crawlDurationMin(), atLimit, now - c.lastNew);
                     if (cut != null) crawlTask.log(several ? label(c.seed) + ": " + cut : cut);
                     try { for (String u : api.spiderOutOfScope(id)) noteSkipped(u); } catch (Exception ignore) { /* the list is then shorter */ }
-                    readWsdls(site, crawlTask);
-                    if (cfg.more().graphqlCommon()) tryGraphql(site, crawlTask);
+                    if (cfg.more().readsWsdl()) readWsdls(site, crawlTask);
+                    if (cfg.more().asksGraphql()) tryGraphql(site, crawlTask);
                     if (several && c.lastLoc <= 0) {
                         // Nothing came back from it at all: there is nothing to crawl further or to audit.
                         crawlTask.log("No page could be fetched from " + label(c.seed) + ": it is left out of the rest of the scan");
