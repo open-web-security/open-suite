@@ -1,0 +1,112 @@
+package opensuite.target;
+
+import opensuite.core.Bytes;
+import opensuite.core.HttpMessage;
+import opensuite.core.HttpService;
+import opensuite.core.LogEntry;
+import opensuite.core.SuiteContext;
+import opensuite.core.ToolModule;
+import opensuite.testkit.Expect;
+import opensuite.testkit.Harness;
+
+import javax.swing.JComponent;
+import javax.swing.JTable;
+import javax.swing.JTextField;
+import javax.swing.JTree;
+import javax.swing.SwingUtilities;
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * The site map's Contents table can be searched, which filters its rows. The
+ * table picks its first row when another node is chosen, and keeps the chosen
+ * row as the site map grows; both counted the rows the search had hidden too.
+ */
+public final class SiteMapContentsFilterTest {
+
+    private static LogEntry entry(String host, String path) {
+        HttpService svc = new HttpService(host, 443, true);
+        LogEntry e = new LogEntry("proxy", svc, new HttpMessage(Bytes.bytes("GET " + path + " HTTP/1.1\r\nHost: " + host + "\r\n\r\n")));
+        e.setResponse(new HttpMessage(Bytes.bytes("HTTP/1.1 200 OK\r\nContent-Type: text/html\r\n\r\n<p>")));
+        return e;
+    }
+
+    public void run() {
+        Harness.suite("Site map Contents search");
+
+        Harness.test("choosing another node while the Contents search hides every row of it does not throw", () -> {
+            try {
+                SuiteContext ctx = new SuiteContext();
+                TargetTool target = new TargetTool();
+                target.init(ctx);
+                JComponent[] map = new JComponent[1];
+                SwingUtilities.invokeAndWait(() -> {
+                    for (ToolModule.Tab t : target.tabs()) if (t.title().equals("Site map")) map[0] = t.component();
+                });
+                List<LogEntry> entries = new ArrayList<>();
+                for (String host : new String[]{ "a.test", "b.test" })
+                    for (int i = 0; i < 3; i++) entries.add(entry(host, "/page" + i));
+                ctx.siteMapReloaded(entries);
+                Throwable[] thrown = {null};
+                int[] shown = {-1};
+                SwingUtilities.invokeAndWait(() -> {
+                    JTree tree = all(map[0], JTree.class).get(0);
+                    JTable items = null;
+                    for (JTable t : all(map[0], JTable.class)) if (t.getColumnCount() == 10 && "Host".equals(t.getColumnName(0))) items = t;
+                    // The Contents panel: the table's scroll pane and the heading with the search.
+                    java.awt.Container contents = items.getParent().getParent().getParent();
+                    JTextField search = all(contents, JTextField.class).get(0);
+                    search.setText("nothing-matches-this");
+                    int row = -1;
+                    for (int r = 0; r < tree.getRowCount(); r++)
+                        if (tree.getPathForRow(r).getLastPathComponent().toString().contains("b.test")) row = r;
+                    Expect.isTrue(row >= 0, "the second host is in the tree");
+                    try { tree.setSelectionRow(row); }
+                    catch (Throwable t) { thrown[0] = t; }
+                    shown[0] = items.getRowCount();
+                });
+                Expect.equal(thrown[0] == null ? null : thrown[0].toString(), null, "the node is chosen without an exception");
+                Expect.equal(shown[0], 0, "and the search still hides its rows");
+            } catch (Exception e) { throw new RuntimeException(e); }
+        });
+
+        Harness.test("the item shown is the row chosen, not the row in its place before the search", () -> {
+            try {
+                SuiteContext ctx = new SuiteContext();
+                TargetTool target = new TargetTool();
+                target.init(ctx);
+                JComponent[] map = new JComponent[1];
+                SwingUtilities.invokeAndWait(() -> {
+                    for (ToolModule.Tab t : target.tabs()) if (t.title().equals("Site map")) map[0] = t.component();
+                });
+                List<LogEntry> entries = new ArrayList<>();
+                for (int i = 0; i < 3; i++) entries.add(entry("a.test", "/page" + i));
+                ctx.siteMapReloaded(entries);
+                String[] path = {null};
+                SwingUtilities.invokeAndWait(() -> {
+                    JTree tree = all(map[0], JTree.class).get(0);
+                    JTable items = null;
+                    for (JTable t : all(map[0], JTable.class)) if (t.getColumnCount() == 10 && "Host".equals(t.getColumnName(0))) items = t;
+                    java.awt.Container contents = items.getParent().getParent().getParent();
+                    all(contents, JTextField.class).get(0).setText("page2");
+                    for (int r = 0; r < tree.getRowCount(); r++)
+                        if (tree.getPathForRow(r).getLastPathComponent().toString().contains("a.test")) tree.setSelectionRow(r);
+                    items.clearSelection();
+                    items.setRowSelectionInterval(0, 0);          // the one row the search leaves
+                    opensuite.ui.MessagePair pair = all(map[0], opensuite.ui.MessagePair.class).get(0);
+                    path[0] = pair.request().message().path();
+                });
+                Expect.equal(path[0], "/page2", "the request shown is the row's own");
+            } catch (Exception e) { throw new RuntimeException(e); }
+        });
+    }
+
+    private static <T> List<T> all(java.awt.Container c, Class<T> type) {
+        List<T> out = new ArrayList<>();
+        for (java.awt.Component k : c.getComponents()) {
+            if (type.isInstance(k)) out.add(type.cast(k));
+            if (k instanceof java.awt.Container kc) out.addAll(all(kc, type));
+        }
+        return out;
+    }
+}
