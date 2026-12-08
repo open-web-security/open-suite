@@ -264,8 +264,12 @@ final class Transforms {
                 i++;
                 continue;
             }
-            int end = s.indexOf(';', i + 1);
-            int cp = (end < 0 || end - i > 12) ? -1 : codePoint(s.substring(i + 1, end));
+            // only look a few characters ahead: scanning to the end for every "&" is quadratic
+            int end = -1;
+            for (int j = i + 1, stop = Math.min(s.length(), i + 13); j < stop; j++) {
+                if (s.charAt(j) == ';') { end = j; break; }
+            }
+            int cp = end < 0 ? -1 : codePoint(s.substring(i + 1, end));
             if (cp < 0) {
                 // not an entity we know: an unrecognised "&" stays as it was
                 out.write(c);
