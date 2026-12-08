@@ -64,4 +64,6 @@ if [ -r "$HOME/.opensuite/memory-mb" ]; then
     if [ -n "$MB" ] && [ "$MB" -ge 256 ]; then MEMORY=("-Xmx${MB}m"); fi
 fi
 export MALLOC_ARENA_MAX="${MALLOC_ARENA_MAX:-2}"
-exec java "${MEMORY[@]}" -XX:+UseG1GC -Xms64m -XX:MinHeapFreeRatio=10 -XX:MaxHeapFreeRatio=30 -XX:G1PeriodicGCInterval=15000 "${ARGS[@]}" -jar "$DIR/dist/opensuite.jar" "$@"
+# ${a[@]+"${a[@]}"}: an empty array is "unbound" under set -u in bash 3.2,
+# which is /bin/bash on macOS (what "env bash" finds without Homebrew on PATH).
+exec java "${MEMORY[@]}" -XX:+UseG1GC -Xms64m -XX:MinHeapFreeRatio=10 -XX:MaxHeapFreeRatio=30 -XX:G1PeriodicGCInterval=15000 ${ARGS[@]+"${ARGS[@]}"} -jar "$DIR/dist/opensuite.jar" "$@"
