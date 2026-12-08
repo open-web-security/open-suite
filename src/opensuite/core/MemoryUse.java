@@ -123,15 +123,22 @@ public final class MemoryUse {
             }
             return out;
         }
+        // Bounded, and the process always reaped: latest() holds its lock while
+        // this runs, and the status bar asks for it on the event thread.
+        Process p = null;
         try {
-            Process p = new ProcessBuilder("ps", "-A", "-o", "pid=,rss=").redirectErrorStream(true).start();
-            for (String line : new String(p.getInputStream().readAllBytes()).split("\n")) {
+            p = new ProcessBuilder("ps", "-A", "-o", "pid=,rss=").redirectErrorStream(true).start();
+            byte[] said;
+            try (java.io.InputStream in = p.getInputStream()) { said = in.readAllBytes(); }
+            for (String line : new String(said).split("\n")) {
                 String[] f = line.trim().split("\\s+");
                 if (f.length == 2) try { out.put(Long.parseLong(f[0]), Long.parseLong(f[1]) * 1024); } catch (NumberFormatException e) { /* a heading */ }
             }
-            p.waitFor();
+            p.waitFor(2, java.util.concurrent.TimeUnit.SECONDS);
         } catch (IOException | InterruptedException e) {
             // no ps: the reading falls back to the heap alone
+        } finally {
+            if (p != null && p.isAlive()) p.destroyForcibly();
         }
         return out;
     }
