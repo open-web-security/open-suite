@@ -168,7 +168,7 @@ public final class Export {
 
     private static String xml(String s) {
         if (s == null) return "";
-        return s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;");
+        return Report.stripInvalidXml(s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;"));
     }
 
     // ---------------- traffic ----------------

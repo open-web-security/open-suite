@@ -62,6 +62,25 @@ public final class Report {
         return s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;");
     }
 
+    /** esc() for XML 1.0 output: also drops characters the format forbids (C0 controls other than tab, CR, LF; U+FFFE/U+FFFF; unpaired surrogates). */
+    static String xmlEsc(String s) { return stripInvalidXml(esc(s)); }
+
+    static String stripInvalidXml(String s) {
+        StringBuilder b = null;
+        for (int k = 0; k < s.length(); k++) {
+            char c = s.charAt(k);
+            if (Character.isHighSurrogate(c) && k + 1 < s.length() && Character.isLowSurrogate(s.charAt(k + 1))) {
+                if (b != null) b.append(c).append(s.charAt(k + 1));
+                k++;
+                continue;
+            }
+            boolean ok = c >= 0x20 && !Character.isSurrogate(c) && c != 0xFFFE && c != 0xFFFF || c == '\t' || c == '\n' || c == '\r';
+            if (!ok && b == null) b = new StringBuilder(s.length()).append(s, 0, k);
+            else if (ok && b != null) b.append(c);
+        }
+        return b == null ? s : b.toString();
+    }
+
     private static String siteOf(Issue i) { return i.service() != null ? i.service().url() : i.host() == null ? "" : i.host(); }
 
     /** The top-level heading an issue goes under, by the chosen organisation. */
@@ -354,10 +373,10 @@ public final class Report {
     private static void raw(StringBuilder b, String tag, byte[] bytes, int limit, boolean base64) {
         if (limit > 0 && bytes.length > limit) bytes = java.util.Arrays.copyOf(bytes, limit);
         b.append("      <").append(tag).append(" base64=\"").append(base64).append("\">")
-         .append(base64 ? java.util.Base64.getEncoder().encodeToString(bytes) : esc(new String(bytes, StandardCharsets.ISO_8859_1)))
+         .append(base64 ? java.util.Base64.getEncoder().encodeToString(bytes) : xmlEsc(new String(bytes, StandardCharsets.ISO_8859_1)))
          .append("</").append(tag).append(">\n");
     }
 
     private static void el(StringBuilder b, String tag, String value) { if (value != null && !value.isBlank()) b.append(tag(tag, value)); }
-    private static String tag(String tag, String value) { return "    <" + tag + ">" + esc(value) + "</" + tag + ">\n"; }
+    private static String tag(String tag, String value) { return "    <" + tag + ">" + xmlEsc(value) + "</" + tag + ">\n"; }
 }
