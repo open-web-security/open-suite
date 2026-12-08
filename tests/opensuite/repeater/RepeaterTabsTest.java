@@ -64,6 +64,7 @@ public final class RepeaterTabsTest {
                     firstCtx[0] = new SuiteContext();
                     first[0].init(firstCtx[0]);
                     first[0].tabs();                    // blank tab 1
+                    send(firstCtx[0], "a.test");         // into the blank tab 1
                     send(firstCtx[0], "a.test");         // tab 2
                 });
                 SwingUtilities.invokeAndWait(() -> { }); // the tab is opened from a queued event

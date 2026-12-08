@@ -5,8 +5,6 @@ import opensuite.core.HttpClient;
 import opensuite.core.HttpMessage;
 import opensuite.core.HttpService;
 import opensuite.core.SuiteContext;
-import opensuite.race.RaceRunner;
-import opensuite.race.ReleaseStrategy;
 import opensuite.race.Sender;
 import opensuite.testkit.Expect;
 import opensuite.testkit.Harness;
@@ -21,7 +19,7 @@ import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.util.List;
 
-/** Building a group to send together: duplicating a tab N times. */
+/** A grouped tab's Send arrow and the group sends it chooses. */
 public final class GroupSendTest {
 
     private interface OnEdt { void run() throws Exception; }
@@ -102,7 +100,7 @@ public final class GroupSendTest {
             int k = 0;
             java.util.List<Component> members = new java.util.ArrayList<>();
             for (int i = 0; i < strip.getTabCount(); i++) {
-                if (strip.getComponentAt(i) instanceof RepeaterTool.RepeaterTab t && !"1".equals(strip.getTitleAt(i)) && k < n) { tabs[k++] = t; members.add(t); }
+                if (strip.getComponentAt(i) instanceof RepeaterTool.RepeaterTab t && !t.unused() && k < n) { tabs[k++] = t; members.add(t); }
             }
             g[0] = tool.createGroup("Coupon", new Color(0x26, 0x64, 0x9D), members);
         });
@@ -119,139 +117,128 @@ public final class GroupSendTest {
         }
     }
 
-    private static GroupSend.Job job(RepeaterTool.RepeaterTab[] tabs, int rounds) {
-        java.util.List<RepeaterTool.RepeaterTab> list = java.util.List.of(tabs);
-        java.util.List<RepeaterTool.RepeaterTab.Prepared> prepared = new java.util.ArrayList<>();
-        for (RepeaterTool.RepeaterTab t : tabs) prepared.add(t.prepare(false));
-        return new GroupSend.Job(list, prepared, new GroupSendDialog.Choice(ReleaseStrategy.all().get(0), rounds), 0, 0);
+    private static Object field(Object o, String name) {
+        try {
+            Field f = o.getClass().getDeclaredField(name);
+            f.setAccessible(true);
+            return f.get(o);
+        } catch (Exception e) { throw new RuntimeException(e); }
+    }
+
+    private static List<String> texts(JPopupMenu m) {
+        List<String> out = new java.util.ArrayList<>();
+        for (Component c : m.getComponents()) out.add(c instanceof JMenuItem mi ? mi.getText() : "---");
+        return out;
     }
 
     public void run() {
         Harness.suite("repeater group send");
 
-        Harness.test("duplicating a tab that has no group makes a group of it and its copies", () -> {
-            RepeaterTool[] tool = new RepeaterTool[1];
-            RepeaterTool.RepeaterTab[] first = new RepeaterTool.RepeaterTab[1];
-            List<RepeaterTool.RepeaterTab>[] copies = new List[1];
+        Harness.test("a grouped tab's Send has the arrow; a tab that leaves its group loses it", () -> {
+            Object[] set = setup(2);
+            RepeaterTool tool = (RepeaterTool) set[0];
+            RepeaterTool.RepeaterTab[] tabs = (RepeaterTool.RepeaterTab[]) set[2];
+            boolean[] seen = new boolean[3];
             onEdt(() -> {
-                tool[0] = makeTool();
-                first[0] = (RepeaterTool.RepeaterTab) tabsOf(tool[0]).getComponentAt(0);
-                copies[0] = tool[0].duplicateTab(first[0], 4);
+                seen[0] = ((javax.swing.JButton) field(tabs[0], "sendArrow")).isVisible();
+                Method leave = RepeaterTool.class.getDeclaredMethod("leaveGroup", Component.class);
+                leave.setAccessible(true);
+                leave.invoke(tool, tabs[0]);
+                seen[1] = ((javax.swing.JButton) field(tabs[0], "sendArrow")).isVisible();
+                seen[2] = ((javax.swing.JButton) field(tabs[1], "sendArrow")).isVisible();
             });
-            Expect.equal(copies[0].size(), 4, "four copies");
-            RepeaterTool.TabGroup g = tool[0].groupOfTab(first[0]);
-            Expect.notNull(g, "the tab is now in a group");
-            Expect.equal(g.members.size(), 5, "the group holds the tab and its four copies");
-            for (RepeaterTool.RepeaterTab c : copies[0]) Expect.equal(tool[0].groupOfTab(c), g, "a copy is in the same group");
+            Expect.isTrue(seen[0], "shown in a group");
+            Expect.isFalse(seen[1], "hidden once out of it");
+            Expect.isTrue(seen[2], "still shown on the tab left in the group");
         });
 
-        Harness.test("a copy of a grouped tab joins its group, and the count is kept to the limit", () -> {
-            RepeaterTool[] tool = new RepeaterTool[1];
-            RepeaterTool.RepeaterTab[] first = new RepeaterTool.RepeaterTab[1];
-            RepeaterTool.TabGroup[] g = new RepeaterTool.TabGroup[1];
+        Harness.test("the arrow's menu lists the group send rows, Send (current tab) ticked until another is chosen", () -> {
+            Object[] set = setup(2);
+            RepeaterTool.RepeaterTab[] tabs = (RepeaterTool.RepeaterTab[]) set[2];
+            RepeaterTool.TabGroup g = (RepeaterTool.TabGroup) set[3];
+            List<?>[] rows = new List<?>[1];
+            boolean[] ticked = new boolean[2];
             onEdt(() -> {
-                tool[0] = makeTool();
-                first[0] = (RepeaterTool.RepeaterTab) tabsOf(tool[0]).getComponentAt(0);
-                g[0] = tool[0].createGroup("Coupon", new Color(0x26, 0x64, 0x9D), List.of(first[0]));
-                tool[0].duplicateTab(first[0], 2);
-                tool[0].duplicateTab(first[0], 1000);
+                JPopupMenu m = tabs[0].sendMenu();
+                rows[0] = texts(m);
+                ticked[0] = ((JMenuItem) m.getComponent(2)).isSelected();
+                ((JMenuItem) m.getComponent(5)).doClick();
+                ticked[1] = ((JMenuItem) tabs[0].sendMenu().getComponent(5)).isSelected();
             });
-            Expect.equal(g[0].members.size(), 1 + 2 + RepeaterTool.MAX_COPIES, "the group has the tab, two copies and at most the limit more");
-            Expect.equal(g[0].name, "Coupon", "no second group was made");
+            Expect.equal(rows[0], List.of("Group send options", "---", "Send (current tab)",
+                    "Send group in sequence (single connection)", "Send group in sequence (separate connections)",
+                    "Send group in parallel (last-byte sync)"), "the rows in order, the parallel one named for HTTP/1");
+            Expect.isTrue(ticked[0], "Send (current tab) is ticked at first");
+            Expect.equal(g.mode, RepeaterTool.SendMode.PARALLEL, "choosing a row sets the group's send");
+            Expect.isTrue(ticked[1], "and that row is ticked next time");
+            Expect.equal(RepeaterTool.parallelTitle(opensuite.core.HttpMode.HTTP_2), "Send group in parallel (single-packet attack)", "named for HTTP/2 as a single-packet attack");
         });
 
-        Harness.test("a group send puts each response in its own tab, logs it, and fills the results", () -> {
-            Object[] t = setup(3);
-            RepeaterTool tool = (RepeaterTool) t[0];
-            SuiteContext ctx = (SuiteContext) t[1];
-            RepeaterTool.RepeaterTab[] tabs = (RepeaterTool.RepeaterTab[]) t[2];
-            GroupSend[] send = new GroupSend[1];
-            int before = ctx.store().size();
-            onEdt(() -> { send[0] = new GroupSend(tool, ctx, fake("ok")); send[0].run(job(tabs, 2)); });
-            waitFor(() -> "Close".equals(send[0].window().stopButton().getText()));
-            Expect.equal(ctx.store().size() - before, 6, "one Logger entry for each request of each round");
-            for (RepeaterTool.RepeaterTab tab : tabs) Expect.isTrue(tab.statusText().startsWith("Done"), "tab says " + tab.statusText());
-            Expect.equal(send[0].window().totalRows(), 6, "every request of every round is a row");
-            Expect.isTrue(send[0].window().summaryLines().get(0).contains("3 x 200"), "identical answers are grouped: " + send[0].window().summaryLines());
-            Expect.isTrue(send[0].window().againButton().isEnabled(), "the run can be repeated");
-            onEdt(() -> send[0].window().dispose());
+        Harness.test("a parallel send puts each answer in its own tab", () -> {
+            Object[] set = setup(3);
+            RepeaterTool.RepeaterTab[] tabs = (RepeaterTool.RepeaterTab[]) set[2];
+            GroupSend send = new GroupSend(fake("ok"));
+            onEdt(() -> send.send(List.of(tabs)));
+            waitFor(() -> !send.busy());
+            for (RepeaterTool.RepeaterTab t : tabs) {
+                String[] status = new String[1];
+                onEdt(() -> status[0] = t.statusText());
+                Expect.isTrue(status[0].startsWith("Done"), "answered in its tab: " + status[0]);
+            }
         });
 
-        Harness.test("choosing a result row brings its tab to the front; a summary line filters the rows", () -> {
-            Object[] t = setup(3);
-            RepeaterTool tool = (RepeaterTool) t[0];
-            SuiteContext ctx = (SuiteContext) t[1];
-            RepeaterTool.RepeaterTab[] tabs = (RepeaterTool.RepeaterTab[]) t[2];
-            GroupSend[] send = new GroupSend[1];
-            onEdt(() -> { send[0] = new GroupSend(tool, ctx, fake("ok")); send[0].run(job(tabs, 1)); });
-            waitFor(() -> "Close".equals(send[0].window().stopButton().getText()));
-            onEdt(() -> {
-                for (int row = 2; row >= 0; row--) {
-                    send[0].window().chooseRow(row);
-                    int idx = send[0].window().outcomeAt(row).index();
-                    Expect.equal(tabsOf(tool).getSelectedComponent(), tabs[idx], "row " + row + " brings its own tab to the front");
-                }
-                send[0].window().chooseSummary(0);
-                Expect.equal(send[0].window().rowCount(), 3, "the filter shows the group's rows");
-                send[0].window().dispose();
-            });
-        });
-
-        Harness.test("cancel ends a held run, restores the tabs and turns the button into Close", () -> {
-            Object[] t = setup(2);
-            RepeaterTool tool = (RepeaterTool) t[0];
-            SuiteContext ctx = (SuiteContext) t[1];
-            RepeaterTool.RepeaterTab[] tabs = (RepeaterTool.RepeaterTab[]) t[2];
-            GroupSend[] send = new GroupSend[1];
+        Harness.test("cancel ends a held parallel send and the tabs stop waiting", () -> {
+            Object[] set = setup(2);
+            RepeaterTool.RepeaterTab[] tabs = (RepeaterTool.RepeaterTab[]) set[2];
             Sender stuck = (svc, req, opt) -> {
-                try {
-                    if (req.path().equals("/1")) Thread.sleep(20_000);   // never reaches the meeting
-                    if (opt.writer != null) opt.writer.write(new java.io.ByteArrayOutputStream(), req.raw());
-                } catch (Exception e) { throw new RuntimeException(e); }
-                return answer("ok");
+                try { Thread.sleep(30_000); } catch (InterruptedException e) { Thread.currentThread().interrupt(); }
+                HttpClient.Result r = new HttpClient.Result();
+                r.error = "cancelled";
+                return r;
             };
-            onEdt(() -> { send[0] = new GroupSend(tool, ctx, stuck); send[0].run(job(tabs, 3)); });
-            try { Thread.sleep(300); } catch (InterruptedException ignored) { }
-            onEdt(() -> send[0].window().stopButton().doClick());
-            waitFor(() -> "Close".equals(send[0].window().stopButton().getText()));
-            Expect.equal(send[0].window().stopButton().getText(), "Close", "the run ended");
-            Expect.isFalse(send[0].busy(), "a new send can begin");
-            for (RepeaterTool.RepeaterTab tab : tabs) Expect.isFalse("Waiting".equals(tab.statusText()), "no tab is left waiting: " + tab.statusText());
-            onEdt(() -> send[0].window().dispose());
+            GroupSend send = new GroupSend(stuck);
+            onEdt(() -> send.send(List.of(tabs)));
+            onEdt(send::cancel);
+            waitFor(() -> !send.busy());
+            boolean[] busy = new boolean[1];
+            onEdt(() -> busy[0] = send.busy());
+            Expect.isFalse(busy[0], "the send ended");
+            for (RepeaterTool.RepeaterTab t : tabs) {
+                String[] status = new String[1];
+                onEdt(() -> status[0] = t.statusText());
+                Expect.isFalse("Waiting".equals(status[0]), "no tab is left waiting: " + status[0]);
+            }
         });
 
-        Harness.test("the menus offer Send group together, enabled with two request tabs and explained when not", () -> {
-            Object[] two = setup(2);
-            Object[] none = setup(1);
-            boolean[] results = new boolean[4];
-            String[] tips = new String[2];
+        Harness.test("the menus have no rows beyond the expected ones", () -> {
+            Object[] set = setup(2);
+            RepeaterTool tool = (RepeaterTool) set[0];
+            RepeaterTool.RepeaterTab[] tabs = (RepeaterTool.RepeaterTab[]) set[2];
+            List<?>[] rows = new List<?>[2];
             onEdt(() -> {
-                RepeaterTool toolTwo = (RepeaterTool) two[0];
-                JPopupMenu m = groupMenuOf(toolTwo, (RepeaterTool.TabGroup) two[3]);
-                JMenuItem first = (JMenuItem) m.getComponent(0);
-                results[0] = "Send group together...".equals(first.getText());
-                results[1] = first.isEnabled();
-                RepeaterTool toolOne = (RepeaterTool) none[0];
-                JMenuItem solo = (JMenuItem) groupMenuOf(toolOne, (RepeaterTool.TabGroup) none[3]).getComponent(0);
-                results[2] = !solo.isEnabled();
-                tips[0] = solo.getToolTipText();
-                RepeaterTool.RepeaterTab[] tabs = (RepeaterTool.RepeaterTab[]) two[2];
-                for (Component c : tabMenuOf(toolTwo, tabs[0]).getComponents()) {
-                    if (c instanceof JMenuItem mi && "Send all tabs together...".equals(mi.getText())) results[3] = true;
-                }
+                rows[0] = texts(tabMenuOf(tool, tabs[0]));
+                rows[1] = texts(groupMenuOf(tool, (RepeaterTool.TabGroup) set[3]));
             });
-            Expect.isTrue(results[0], "the group menu starts with the item");
-            Expect.isTrue(results[1], "enabled with two request tabs");
-            Expect.isTrue(results[2], "disabled with one");
-            Expect.isTrue(tips[0] != null && tips[0].contains("at least two"), "and it says why: " + tips[0]);
-            Expect.isTrue(results[3], "the tab menu offers Send all tabs together");
+            for (String gone : List.of("Duplicate tab N times...", "Send all tabs together...", "Send group together..."))
+                Expect.isFalse(rows[0].contains(gone) || rows[1].contains(gone), "no " + gone);
         });
 
-        Harness.test("the dialog states the cap and names the hosts", () -> {
-            Expect.isNull(GroupSendDialog.problem(RaceRunner.MAX_REQUESTS), "the cap itself is allowed");
-            Expect.equal(GroupSendDialog.problem(120), "Cap is 100 requests a round; this group has 120.", "over the cap is explained");
-            Expect.equal(GroupSendDialog.hostLine(List.of("a:1", "a:1")), "a:1", "one host once");
-            Expect.equal(GroupSendDialog.hostLine(List.of("a:1", "b:1", "c:1", "d:1")), "a:1, b:1 and 2 more", "many hosts shortened");
+        Harness.test("a grouped tab, its joined Send and the arrow's menu paint", () -> {
+            Object[] set = setup(2);
+            RepeaterTool.RepeaterTab[] tabs = (RepeaterTool.RepeaterTab[]) set[2];
+            onEdt(() -> {
+                RepeaterTool.RepeaterTab t = tabs[0];
+                t.setSize(1200, 700);
+                t.doLayout();
+                java.awt.image.BufferedImage img = new java.awt.image.BufferedImage(1200, 700, java.awt.image.BufferedImage.TYPE_INT_RGB);
+                java.awt.Graphics2D g2 = img.createGraphics();
+                t.printAll(g2);
+                JPopupMenu m = t.sendMenu();
+                m.setSize(m.getPreferredSize());
+                m.doLayout();
+                m.printAll(g2);
+                g2.dispose();
+            });
         });
     }
 }

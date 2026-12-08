@@ -62,37 +62,33 @@ public class PillTabbedPaneUI extends FlatTabbedPaneUI {
     }
 
     /**
-     * One tab of an expanded group, painted in the group's colour and joined
-     * to its neighbours: the block and its tabs read as one bar, with a
-     * hairline between them, rounded only at the bar's outer ends.
+     * One tab of an expanded group: the group's block and its tabs are one
+     * bar in the group's colour inside a hairline of a deeper shade, rounded only at the bar's ends, with
+     * a line of that shade between the parts. The chosen tab has the accent along its foot.
      */
     private void paintGroupMember(Graphics2D g2, int i, int x, int y, int w, int h, boolean sel, Color group) {
         boolean afterHeader = i > 0 && TabStrip.isGroupHeader(tabPane, i - 1);
-        boolean afterMember = groupColorAt(i - 1) != null;
-        boolean beforeMember = groupColorAt(i + 1) != null;
-        boolean joinedLeft = afterHeader || afterMember;
+        boolean last = groupColorAt(i + 1) == null;
         // The group's block leaves its right gap unpainted, so the first member
         // reaches back over it; later members already meet their neighbour.
         int x0 = afterHeader ? Math.max(0, x - GAP) : x;
-        int x1 = beforeMember ? x + w : x + w - GAP;
-        int width = Math.max(1, x1 - x0);
+        int x1 = last ? x + w - GAP : x + w;
+        g2.clipRect(x0, y, x1 - x0, h);
+        // The bar this part shows a piece of: it runs on past the left edge, and past the right unless this is the end.
+        RoundRectangle2D.Float bar = new RoundRectangle2D.Float(x0 - 20, y, (x1 - x0) + 20 + (last ? 0 : 20), h, 8, 8);
         g2.setColor(group);
-        g2.fillRoundRect(x0, y, width, h, 8, 8);
-        if (joinedLeft) g2.fillRect(x0, y, Math.min(8, width), h);
-        if (beforeMember) g2.fillRect(Math.max(x0, x1 - 8), y, Math.min(8, width), h);
-        if (joinedLeft) {
-            g2.setColor(separator(group));
-            g2.drawLine(x0, y + 2, x0, y + h - 3);
-        }
+        g2.fill(bar);
+        g2.setColor(TabStrip.groupLine(group));
+        g2.setStroke(new BasicStroke(1f));
+        g2.draw(new RoundRectangle2D.Float(bar.x + 0.5f, bar.y + 0.5f, bar.width - 1, bar.height - 1, 8, 8));
+        g2.fillRect(x0, y, 1, h);   // the line between this part and the one before
         if (sel) {
-            Color on = TabStrip.contrastOn(group);
-            g2.setColor(new Color(on.getRed(), on.getGreen(), on.getBlue(), 150));
-            g2.fillRect(x0, y + h - 3, width, 3);
+            // Over the hairline at the foot, marking the chosen tab.
+            g2.setColor(Theme.dark ? Theme.ACCENT : Theme.ACCENT_BRIGHT);
+            java.awt.geom.Area foot = new java.awt.geom.Area(bar);
+            foot.intersect(new java.awt.geom.Area(new Rectangle(x0 + 1, y + h - 2, x1 - x0, 2)));
+            g2.fill(foot);
         }
-    }
-
-    private static Color separator(Color c) {
-        return new Color(c.getRed() * 2 / 3, c.getGreen() * 2 / 3, c.getBlue() * 2 / 3);
     }
 
     @Override protected void paintTabBorder(Graphics g, int p, int i, int x, int y, int w, int h, boolean sel) {}

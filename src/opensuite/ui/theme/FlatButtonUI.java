@@ -22,6 +22,12 @@ public class FlatButtonUI extends BasicButtonUI {
     /** Client property: Boolean.TRUE draws the button white inside its outline. */
     public static final String OUTLINED = "opensuite.button.outlined";
 
+    /**
+     * Client property: "right" or "left" squares that side, for two buttons drawn as one, as Send and
+     * its arrow are in a grouped Repeater tab. The "left" one draws the dividing line on its left edge.
+     */
+    public static final String JOINED = "opensuite.button.joined";
+
     public static ComponentUI createUI(JComponent c) { return INSTANCE; }
 
     @Override protected void installDefaults(AbstractButton b) {
@@ -60,6 +66,22 @@ public class FlatButtonUI extends BasicButtonUI {
             g2.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_PURE);
             g2.setColor(fill);
             g2.fill(new RoundRectangle2D.Float(0, 0, c.getWidth(), c.getHeight(), Theme.RADIUS * 2, Theme.RADIUS * 2));
+            Object joined = b.getClientProperty(JOINED);
+            int corner = Theme.RADIUS * 2;
+            if ("right".equals(joined)) g2.fillRect(c.getWidth() - corner, 0, corner, c.getHeight());
+            else if ("left".equals(joined)) {
+                // The arrow part is drawn a shade darker, with a light line between it and its button.
+                if (primary && m.isEnabled() && !m.isRollover() && !m.isPressed()) {
+                    g2.setColor(Theme.ACCENT_DARK);
+                    g2.fill(new RoundRectangle2D.Float(0, 0, c.getWidth(), c.getHeight(), corner, corner));
+                } else if (primary && m.isEnabled()) {
+                    g2.setColor(Theme.shade(Theme.ACCENT_DARK, 0.88f));
+                    g2.fill(new RoundRectangle2D.Float(0, 0, c.getWidth(), c.getHeight(), corner, corner));
+                }
+                g2.fillRect(0, 0, corner, c.getHeight());
+                g2.setColor(Theme.BORDER);
+                g2.fillRect(0, 0, 1, c.getHeight());
+            }
             if (outlined || (!primary && !custom)) {
                 g2.setColor(Theme.BUTTON_BORDER);
                 g2.draw(new RoundRectangle2D.Float(0.5f, 0.5f, c.getWidth() - 1, c.getHeight() - 1,

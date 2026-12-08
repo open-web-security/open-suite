@@ -34,7 +34,7 @@ public class RepeaterTool implements ToolModule {
         this.ctx = ctx;
         ctx.registerSink("repeater", new SuiteContext.MessageSink() {
             @Override public void receive(HttpService service, HttpMessage request, HttpMessage response, String caption) {
-                SwingUtilities.invokeLater(() -> newTab(service, request, caption));
+                SwingUtilities.invokeLater(() -> receiveRequest(service, request, caption));
             }
             @Override public void receiveFrame(WebSocketMessage frame, WebSocketConnection conn) {
                 SwingUtilities.invokeLater(() -> sendFrameToTab(frame, conn));
@@ -87,7 +87,38 @@ public class RepeaterTool implements ToolModule {
         JPanel headerBody;
         GroupHeader header;
         JLabel note;
+        /** What Send does in this group's tabs, chosen under the Send arrow. */
+        SendMode mode = SendMode.CURRENT;
         TabGroup(String name, Color color) { this.name = name; this.color = color; }
+    }
+
+    /** The mark on the Send arrow: a small chevron pointing down, in the colour of text on the accent. */
+    static final class SendArrowMark implements Icon {
+        @Override public int getIconWidth() { return 10; }
+        @Override public int getIconHeight() { return 6; }
+        @Override public void paintIcon(Component c, Graphics g, int x, int y) {
+            Graphics2D g2 = (Graphics2D) g.create();
+            g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+            g2.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_PURE);
+            g2.setColor(c.isEnabled() ? Theme.ON_ACCENT : Theme.DISABLED_TEXT);
+            g2.setStroke(new BasicStroke(1.6f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+            java.awt.geom.Path2D.Float p = new java.awt.geom.Path2D.Float();
+            p.moveTo(x + 1, y + 1);
+            p.lineTo(x + 5, y + 5);
+            p.lineTo(x + 9, y + 1);
+            g2.draw(p);
+            g2.dispose();
+        }
+    }
+
+    /** The choices under the Send arrow of a grouped tab. */
+    enum SendMode {
+        CURRENT("Send (current tab)"),
+        SEQUENCE_SINGLE("Send group in sequence (single connection)"),
+        SEQUENCE_SEPARATE("Send group in sequence (separate connections)"),
+        PARALLEL("Send group in parallel");
+        final String title;
+        SendMode(String title) { this.title = title; }
     }
 
     /** A member's title and header, kept while its group is folded away. */
@@ -502,6 +533,7 @@ public class RepeaterTool implements ToolModule {
             TabStrip.setGroupColor(tabs.getTabComponentAt(i), owner == null ? null : owner.color);
         }
         tabs.repaint();
+        refreshSendArrows();   // a grouped tab's Send has the arrow, a standalone one has not
     }
 
     private void updateGroupHeader(TabGroup g) {
@@ -715,8 +747,10 @@ public class RepeaterTool implements ToolModule {
         @Override public Dimension getPreferredSize() {
             FontMetrics fm = getFontMetrics(groupFont());
             String count = String.valueOf(group.members.size());
-            int w = 9 + 14 + 9 + fm.stringWidth(group.name) + 9 + Math.max(22, fm.stringWidth(count) + 14) + 8 + 12 + 8;
-            return new Dimension(Math.max(52, w), 30);
+            FontMetrics bm = getFontMetrics(groupFont().deriveFont(Font.BOLD));
+            int w = 8 + 14 + 9 + fm.stringWidth(group.name) + 10 + Math.max(30, bm.stringWidth(count) + 18) + 10 + 12 + 10;
+            // As tall as the tabs beside it, so the block and its tabs line up as one bar.
+            return new Dimension(Math.max(52, w), opensuite.ui.theme.PillTabbedPaneUI.HEIGHT);
         }
 
         @Override public Dimension getMinimumSize() { return getPreferredSize(); }
@@ -726,18 +760,23 @@ public class RepeaterTool implements ToolModule {
             g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
             g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
             int w = getWidth(), h = getHeight();
+            boolean open = !group.collapsed && !group.members.isEmpty();
+            // One bar with its tabs: the group's colour inside a hairline of a
+            // deeper shade. An open group's tabs continue the bar, so this part runs on past its right edge.
+            java.awt.geom.RoundRectangle2D.Float bar = new java.awt.geom.RoundRectangle2D.Float(0, 0, open ? w + 20 : w, h, 8, 8);
+            g.clipRect(0, 0, w, h);
             g.setColor(group.color);
-            g.fillRoundRect(0, 0, Math.max(0, w), Math.max(0, h), 10, 10);
-            // An open group's tabs continue the block on the right, so that edge is square.
-            if (!group.collapsed && !group.members.isEmpty()) {
-                g.fillRect(Math.max(0, w - 10), 0, Math.min(10, w), h);
-            }
+            g.fill(bar);
+            Color line = TabStrip.groupLine(group.color);
+            g.setColor(line);
+            g.setStroke(new BasicStroke(1f));
+            g.draw(new java.awt.geom.RoundRectangle2D.Float(0.5f, 0.5f, bar.width - 1, h - 1, 8, 8));
 
-            // Drawn as a filled folder, the name, and the count in a darker badge.
-            Color ink = contrast(group.color), deeper = deeper(group.color);
-            g.setColor(deeper);
+            // A filled folder, the name, and the count in bold on a badge of the deeper shade.
+            Color ink = contrast(group.color);
+            g.setColor(line);
             java.awt.geom.Path2D folder = new java.awt.geom.Path2D.Double();
-            int fx = 9, fy = h / 2 - 6;
+            int fx = 8, fy = h / 2 - 6;
             folder.moveTo(fx, fy + 12); folder.lineTo(fx, fy); folder.lineTo(fx + 5, fy); folder.lineTo(fx + 7, fy + 2.5);
             folder.lineTo(fx + 14, fy + 2.5); folder.lineTo(fx + 14, fy + 12); folder.closePath();
             g.fill(folder);
@@ -749,23 +788,26 @@ public class RepeaterTool implements ToolModule {
             g.drawString(group.name, nameAt, y);
             int nameEnd = nameAt + fm.stringWidth(group.name);
             String count = String.valueOf(group.members.size());
-            int bw = Math.max(22, fm.stringWidth(count) + 14), bh = fm.getHeight() + 2, bx = nameEnd + 9, by = (h - bh) / 2;
-            g.setColor(deeper);
+            Font bold = groupFont().deriveFont(Font.BOLD);
+            FontMetrics bm = g.getFontMetrics(bold);
+            int bw = Math.max(30, bm.stringWidth(count) + 18), bh = 18, bx = nameEnd + 10, by = (h - bh) / 2;
+            g.setColor(line);
             g.fillRoundRect(bx, by, bw, bh, bh, bh);
             g.setColor(ink);
-            g.drawString(count, bx + (bw - fm.stringWidth(count)) / 2, y);
+            g.setFont(bold);
+            g.drawString(count, bx + (bw - bm.stringWidth(count)) / 2, y);
 
-            // The chevron points down when the group is open and right when folded.
+            // The chevron points left while the group is open (it folds the tabs away) and right when folded.
             int cx = w - 17, cy = h / 2;
             java.awt.geom.Path2D p = new java.awt.geom.Path2D.Double();
             if (group.collapsed) {
                 p.moveTo(cx - 2, cy - 4);
-                p.lineTo(cx + 3, cy);
+                p.lineTo(cx + 2, cy);
                 p.lineTo(cx - 2, cy + 4);
             } else {
-                p.moveTo(cx - 4, cy - 2);
-                p.lineTo(cx, cy + 3);
-                p.lineTo(cx + 4, cy - 2);
+                p.moveTo(cx + 2, cy - 4);
+                p.lineTo(cx - 2, cy);
+                p.lineTo(cx + 2, cy + 4);
             }
             g.setColor(contrast(group.color));
             g.setStroke(new BasicStroke(1.3f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
@@ -832,11 +874,18 @@ public class RepeaterTool implements ToolModule {
      * process (log in, then act) needs.
      */
     private void sendAllInSequence() {
-        java.util.List<RepeaterTab> all = requestTabs();
+        sendInSequence(requestTabs(), Boolean.FALSE);
+    }
+
+    /**
+     * Send tabs one after another, each waiting for the answer before the next. {@code oneConnection}
+     * true keeps the connection open for the next request; false gives each request a connection of its own.
+     */
+    private void sendInSequence(java.util.List<RepeaterTab> all, Boolean oneConnection) {
         Thread t = new Thread(() -> {
             for (RepeaterTab tab : all) {
                 try {
-                    SwingUtilities.invokeAndWait(tab::send);
+                    SwingUtilities.invokeAndWait(() -> tab.sendNow(oneConnection, false));
                     Thread w = tab.worker;
                     if (w != null) w.join();
                 } catch (InterruptedException e) {
@@ -851,49 +900,10 @@ public class RepeaterTool implements ToolModule {
         t.start();
     }
 
-    /** Most copies one "Duplicate tab N times" makes. */
-    static final int MAX_COPIES = 100;
-
-    private void duplicateDialog(RepeaterTab tab) {
-        JSpinner copies = new JSpinner(new SpinnerNumberModel(10, 1, MAX_COPIES, 1));
-        JPanel form = Ui.form("Copies:", Ui.natural(copies));
-        if (!Ask.confirm(ctx == null ? null : ctx.frame(), "Duplicate tab", form, "Duplicate", copies)) return;
-        duplicateTab(tab, ((Number) copies.getValue()).intValue());
-    }
-
-    /**
-     * Make {@code n} copies of a tab (1 to {@link #MAX_COPIES}) in the tab's group; a tab with no group gets
-     * a new one that holds it and its copies, so the set can be sent together.
-     */
-    java.util.List<RepeaterTab> duplicateTab(RepeaterTab tab, int n) {
-        n = Math.max(1, Math.min(MAX_COPIES, n));
-        java.util.List<RepeaterTab> copies = new java.util.ArrayList<>();
-        for (int i = 0; i < n; i++) copies.add(newTab(tab.service(), new HttpMessage(tab.reqEditor.bytes()), null));
-        TabGroup g = groupOf.get(tab);
-        if (g == null) {
-            java.util.List<Component> members = new java.util.ArrayList<>();
-            members.add(tab);
-            members.addAll(copies);
-            createGroup(freeGroupName(), GROUP_COLORS[tabGroups.size() % GROUP_COLORS.length], members);
-        } else {
-            for (RepeaterTab c : copies) joinGroup(g, c);
-        }
-        return copies;
-    }
-
-    private String freeGroupName() {
-        for (int k = tabGroups.size() + 1; ; k++) {
-            String name = "Group " + k;
-            boolean taken = false;
-            for (TabGroup g : tabGroups) taken |= g.name.equalsIgnoreCase(name);
-            if (!taken) return name;
-        }
-    }
-
     private GroupSend groupSend;
 
     private GroupSend groupSend() {
-        if (groupSend == null) groupSend = new GroupSend(this, ctx, opensuite.race.Sender.http());
+        if (groupSend == null) groupSend = new GroupSend(opensuite.race.Sender.http());
         return groupSend;
     }
 
@@ -904,32 +914,33 @@ public class RepeaterTool implements ToolModule {
         return out;
     }
 
-    /** Send a group's request tabs so that they arrive together. */
-    private void sendGroupTogether(TabGroup g) {
+    /** Send pressed in a grouped tab whose group is set to send as a group. */
+    void sendGroup(TabGroup g) {
         java.util.List<RepeaterTab> members = requestMembers(g);
-        groupSend().begin(members, g.name, g.members.size() - members.size());
+        switch (g.mode) {
+            case SEQUENCE_SINGLE -> sendInSequence(members, Boolean.TRUE);
+            case SEQUENCE_SEPARATE -> sendInSequence(members, Boolean.FALSE);
+            case PARALLEL -> groupSend().send(members);
+            default -> { }
+        }
     }
 
-    /** Send every request tab so that they arrive together. */
-    private void sendAllTogether() {
-        java.util.List<RepeaterTab> all = requestTabs();
-        groupSend().begin(all, null, visibleTabs().size() - all.size());
+    /** The parallel label names how the requests are held, which depends on the protocol of the tab. */
+    static String parallelTitle(HttpMode mode) {
+        return SendMode.PARALLEL.title + (mode == HttpMode.HTTP_1 ? " (last-byte sync)" : " (single-packet attack)");
     }
 
-    private static final String TOGETHER_TIP = "Opens every connection first and sends the last byte of all requests at once, to test race conditions.";
-    private static final String NEEDS_TWO_TIP = "Needs at least two request tabs. Use \"Duplicate tab N times\" on a tab to build a group.";
-
-    /** The tab names shown in the results window. */
-    String labelOf(Component tab) {
-        TabGroup g = groupOf.get(tab);
-        int i = tabs.indexOfComponent(tab);
-        if (i >= 0) return tabs.getTitleAt(i);
-        return g == null ? "tab" : titleOf(g, tab);
+    /** After a tab joins or leaves a group: show or hide each tab's Send arrow. */
+    private void refreshSendArrows() {
+        for (Component c : allRequestComponents()) if (c instanceof RepeaterTab t) t.refreshSendArrow();
     }
 
-    /** Bring a tab to the front. */
-    void showTab(Component tab) {
-        if (tabs.indexOfComponent(tab) >= 0) tabs.setSelectedComponent(tab);
+    /** Every request tab, shown or folded away in a group. */
+    private java.util.List<Component> allRequestComponents() {
+        java.util.List<Component> out = new java.util.ArrayList<>();
+        for (int i = 0; i < tabs.getTabCount(); i++) out.add(tabs.getComponentAt(i));
+        for (TabGroup g : tabGroups) for (Hidden h : g.hidden) out.add(h.tab);
+        return out;
     }
 
     /** Send every tab's request at the same moment, each on its own connection. */
@@ -951,15 +962,9 @@ public class RepeaterTool implements ToolModule {
         if (http) {
             RepeaterTab tab = (RepeaterTab) c;
             add(m, "Duplicate tab", () -> newTab(tab.service(), new HttpMessage(tab.reqEditor.bytes()), null));
-            add(m, "Duplicate tab N times...", () -> duplicateDialog(tab));
             m.addSeparator();
             add(m, "Send all tabs in sequence (separate connections)", this::sendAllInSequence);
-            add(m, "Send all tabs in parallel", this::sendAllInParallel)
-                    .setToolTipText("The tabs start one after another. Use \"together\" to test race conditions.");
-            JMenuItem together = add(m, "Send all tabs together...", this::sendAllTogether);
-            boolean enough = requestTabs().size() >= 2;
-            together.setEnabled(enough);
-            together.setToolTipText(enough ? TOGETHER_TIP : NEEDS_TWO_TIP);
+            add(m, "Send all tabs in parallel", this::sendAllInParallel);
         } else {
             WebSocketTab tab = (WebSocketTab) c;
             add(m, "Duplicate tab", () -> newWebSocketTab(tab.url()));
@@ -1010,11 +1015,6 @@ public class RepeaterTool implements ToolModule {
     /** The right-click menu of a group's block. */
     private JPopupMenu groupMenu(TabGroup g) {
         JPopupMenu m = new JPopupMenu();
-        JMenuItem together = add(m, "Send group together...", () -> sendGroupTogether(g));
-        boolean enough = requestMembers(g).size() >= 2;
-        together.setEnabled(enough);
-        together.setToolTipText(enough ? TOGETHER_TIP : NEEDS_TWO_TIP);
-        m.addSeparator();
         add(m, g.collapsed ? "Expand group" : "Collapse group", () -> setGroupCollapsed(g, !g.collapsed));
         add(m, "Edit group", () -> editGroupDialog(g));
         m.addSeparator();
@@ -1269,15 +1269,34 @@ public class RepeaterTool implements ToolModule {
         seq.addActionListener(e -> sendAllInSequence());
         JMenuItem par = new JMenuItem("Send all tabs in parallel");
         par.addActionListener(e -> sendAllInParallel());
-        par.setToolTipText("The tabs start one after another. Use \"together\" to test race conditions.");
-        JMenuItem together = new JMenuItem("Send all tabs together...");
-        together.addActionListener(e -> sendAllTogether());
-        boolean enough = requestTabs().size() >= 2;
-        together.setEnabled(enough);
-        together.setToolTipText(enough ? TOGETHER_TIP : NEEDS_TWO_TIP);
         JMenuItem reopen = new JMenuItem("Reopen closed tab");
         reopen.addActionListener(e -> reopenClosed());
-        for (JMenuItem m : new JMenuItem[]{ seq, par, together, reopen }) { m.setFont(Ui.PLAIN); menu.add(m); }
+        for (JMenuItem m : new JMenuItem[]{ seq, par, reopen }) { m.setFont(Ui.PLAIN); menu.add(m); }
+    }
+
+    /**
+     * A request sent here from another tool. It goes into the untouched tab 1 Repeater starts with,
+     * when that is still the only tab, rather than opening tab 2 beside an empty tab 1.
+     */
+    RepeaterTab receiveRequest(HttpService svc, HttpMessage req, String caption) {
+        if (TabStrip.count(tabs) == 1) {
+            for (int i = 0; i < tabs.getTabCount(); i++) {
+                if (!(tabs.getComponentAt(i) instanceof RepeaterTab blank) || !blank.unused() || groupOf.get(blank) != null) continue;
+                String title = caption != null && !caption.isBlank() ? caption : tabs.getTitleAt(i);
+                RepeaterTab tab = new RepeaterTab(svc == null ? new HttpService("127.0.0.1", 80, false) : svc,
+                        req == null ? new HttpMessage(Bytes.bytes("GET / HTTP/1.1\r\nHost: " + svc.host() + "\r\n\r\n")) : req);
+                movingTab = true;   // the empty tab is replaced, not closed: it is not offered for reopening
+                try {
+                    tabs.remove(i);
+                    closeIntro();
+                    tabs.insertTab(title, null, tab, null, i);
+                    TabStrip.closable(tabs, i);
+                    tabs.setSelectedComponent(tab);
+                } finally { movingTab = false; }
+                return tab;
+            }
+        }
+        return newTab(svc, req, caption);
     }
 
     /** Settings > Repeater: how a reissued request is prepared and followed. */
@@ -1462,6 +1481,8 @@ public class RepeaterTool implements ToolModule {
         private final JLabel status = Ui.label("ready");
         private final JLabel lengthLabel = Ui.label("");
         private final JButton go = Ui.primaryButton("Send", "Send the request");
+        /** Joined to Send in a grouped tab: what Send does there. */
+        private final JButton sendArrow = Ui.primaryButton("", "Group send options");
         private final JButton cancel = Ui.button("Cancel");
         private final opensuite.ui.SplitButton prev = new opensuite.ui.SplitButton(false, "Previous request and response in this tab");
         private final opensuite.ui.SplitButton next = new opensuite.ui.SplitButton(true, "Next request and response in this tab");
@@ -1739,11 +1760,19 @@ public class RepeaterTool implements ToolModule {
             go.setBorder(Ui.pad(0, 0, 0, 0));
             cancel.setBorder(Ui.pad(0, 0, 0, 0));
             go.setPreferredSize(new Dimension(Ui.column(61, go.getFont(), "Send"), Ui.tall(23)));
+            sendArrow.setIcon(new SendArrowMark());
+            sendArrow.setFocusable(false);
+            sendArrow.setBorder(Ui.pad(0, 0, 0, 0));
+            sendArrow.setPreferredSize(new Dimension(Ui.roomy(29), Ui.tall(23)));
+            sendArrow.putClientProperty(opensuite.ui.theme.FlatButtonUI.JOINED, "left");
+            sendArrow.addActionListener(e -> sendMenu().show(go, 0, go.getHeight()));
+            sendArrow.setVisible(false);
             cancel.setPreferredSize(new Dimension(Ui.column(79, cancel.getFont(), "Cancel"), Ui.tall(23)));
 
             JPanel left = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
             left.setOpaque(false);
             left.add(go);
+            left.add(sendArrow);
             left.add(Box.createHorizontalStrut(5));
             left.add(gear);
             left.add(Box.createHorizontalStrut(5));
@@ -1833,7 +1862,10 @@ public class RepeaterTool implements ToolModule {
             add(south, BorderLayout.SOUTH);
 
             go.addActionListener(e -> send());
-            cancel.addActionListener(e -> { if (worker != null) worker.interrupt(); });
+            cancel.addActionListener(e -> {
+                if (worker != null) worker.interrupt();
+                if (groupSend != null) groupSend.cancel();
+            });
         }
 
         private JLabel bold(String s) {
@@ -1853,9 +1885,21 @@ public class RepeaterTool implements ToolModule {
         /** What one send needs, read from the tab as it stands. */
         record Prepared(HttpService svc, HttpMessage req, HttpClient.Options opt) { }
 
+        /** Send, or in a group set to send as a group, the group's send. */
         private void send() {
-            Prepared p = prepare(true);
+            TabGroup g = groupOfTab(this);
+            if (g != null && g.mode != SendMode.CURRENT) { sendGroup(g); return; }
+            sendNow(null, true);
+        }
+
+        /**
+         * Send this tab's request. {@code keepAlive} overrides whether the connection is kept for the next
+         * request (null keeps the setting); {@code askForTarget} asks for a target when there is none.
+         */
+        void sendNow(Boolean keepAlive, boolean askForTarget) {
+            Prepared p = prepare(askForTarget);
             if (p == null) return;
+            if (keepAlive != null) p.opt().keepAlive = keepAlive;
             markSending();
             worker = new Thread(() -> {
                 try {
@@ -1872,6 +1916,52 @@ public class RepeaterTool implements ToolModule {
             }, "repeater-send");
             worker.setDaemon(true);
             worker.start();
+        }
+
+        /** Never used: no target, nothing typed and nothing sent, as the tab Repeater starts with. */
+        boolean unused() {
+            return hostField.getText().trim().isEmpty() && reqEditor.bytes().length == 0 && history.isEmpty();
+        }
+
+        /** The arrow shows on a grouped tab only, joined to Send. */
+        void refreshSendArrow() {
+            boolean grouped = groupOfTab(this) != null;
+            if (sendArrow.isVisible() == grouped) return;
+            sendArrow.setVisible(grouped);
+            go.putClientProperty(opensuite.ui.theme.FlatButtonUI.JOINED, grouped ? "right" : null);
+            go.repaint();
+            revalidate();
+        }
+
+        /** The Send arrow's menu: a heading row, then the four ways to send, the chosen one ticked. */
+        JPopupMenu sendMenu() {
+            TabGroup g = groupOfTab(this);
+            JPopupMenu m = new JPopupMenu();
+            JMenuItem options = new JMenuItem("Group send options", opensuite.ui.Glyphs.help(16, Theme.TEXT));
+            options.setFont(Ui.PLAIN);
+            options.addActionListener(e -> JOptionPane.showMessageDialog(ctx == null ? null : ctx.frame(),
+                    "<html><body style='width:380px'>A grouped tab's Send can send the whole group.<br><br>"
+                    + "<b>In sequence (single connection)</b>: one request after another over one connection.<br>"
+                    + "<b>In sequence (separate connections)</b>: one after another, each on a new connection.<br>"
+                    + "<b>In parallel</b>: every request arrives at the same moment, to test race conditions. "
+                    + "Over HTTP/1 the last byte of each is held back and all are released together.</body></html>",
+                    "Group send options", JOptionPane.INFORMATION_MESSAGE));
+            m.add(options);
+            m.addSeparator();
+            ButtonGroup choice = new ButtonGroup();
+            for (SendMode mode : SendMode.values()) {
+                String title = mode == SendMode.PARALLEL ? parallelTitle((HttpMode) modeCombo.getSelectedItem()) : mode.title;
+                JRadioButtonMenuItem item = new JRadioButtonMenuItem(title, g != null && g.mode == mode);
+                item.setFont(Ui.PLAIN);
+                if (mode == SendMode.CURRENT) {
+                    KeyStroke ks = opensuite.ui.Hotkeys.keyStroke(opensuite.ui.Hotkeys.bindingOf(ctx.settings(), "Send Repeater request"));
+                    if (ks != null) item.setAccelerator(ks);
+                }
+                item.addActionListener(e -> { if (g != null) g.mode = mode; });
+                choice.add(item);
+                m.add(item);
+            }
+            return m;
         }
 
         /**

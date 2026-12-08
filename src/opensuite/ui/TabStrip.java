@@ -40,6 +40,12 @@ public final class TabStrip {
         return v instanceof Color c ? c : null;
     }
 
+    /**
+     * The deeper shade of a group's colour that the suite draws its outline, the lines between its
+     * tabs, its folder and its count's badge in.
+     */
+    public static Color groupLine(Color c) { return Theme.shade(c, 0.89f); }
+
     /** Black or white, whichever reads better on {@code c}. */
     public static Color contrastOn(Color c) {
         double l = 0.299 * c.getRed() + 0.587 * c.getGreen() + 0.114 * c.getBlue();
