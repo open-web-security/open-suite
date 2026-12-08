@@ -130,8 +130,28 @@ if ($status -notmatch '"succeeded"') { Fail ("scan did not finish: " + $status.S
 Ok 'scan finished'
 if (-not ((& curl.exe -fs "$Rest/issues") -match 'Cross Site Scripting')) { Fail 'the reflected XSS was not reported' }
 Ok 'reflected XSS found'
+# On Windows the engine's browser crawler now and then loads the page, follows
+# its plain link and ends within seconds without clicking the link the page's
+# own script adds (about one release build in five; never seen on Linux or
+# macOS). That is the crawler's choice, not Open Suite's, so crawl once more
+# before calling it a failure: a crawl that never reaches the page still fails.
+$again = ''
+if (-not (Select-String -Quiet -Path "$Work\target.log" -Pattern '^/js-only-page')) {
+    Write-Host 'the browser crawl missed the script-only page; crawling once more'
+    Set-Content -Encoding ascii "$Work\crawl.json" '{"urls":["http://127.0.0.1:8765/"],"audit":false}'
+    $made = [string](& curl.exe -fs -X POST "$Rest/scan" -d "@$Work\crawl.json")
+    if ($made -match '"task_id":(\d+)') {
+        $id = $Matches[1]
+        foreach ($i in 1..60) {
+            $s = [string](& curl.exe -fs "$Rest/scan/$id")
+            if ($s -match '"succeeded"|"failed"') { break }
+            Start-Sleep -Seconds 5
+        }
+    }
+    $again = ' (on the second crawl)'
+}
 if (-not (Select-String -Quiet -Path "$Work\target.log" -Pattern '^/js-only-page')) { Fail 'the browser crawl did not reach the page only script links to' }
-Ok 'browser crawl reached the script-only page'
+Ok "browser crawl reached the script-only page$again"
 
 # The engine runs on the app's own runtime, as a process of its own.
 $engine = Ours | Where-Object { $_.Name -eq 'java.exe' }
