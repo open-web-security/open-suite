@@ -36,6 +36,21 @@ public final class Http2Client {
 
     private static volatile java.net.http.HttpClient shared;
 
+    /** Closes a response body that has sent nothing for the read timeout; one thread for every send. */
+    private static final java.util.concurrent.ScheduledThreadPoolExecutor READ_TIMER = readTimer();
+
+    private static java.util.concurrent.ScheduledThreadPoolExecutor readTimer() {
+        java.util.concurrent.ScheduledThreadPoolExecutor timer = new java.util.concurrent.ScheduledThreadPoolExecutor(1, r -> {
+            Thread t = new Thread(r, "http2-read-timeout");
+            t.setDaemon(true);
+            return t;
+        });
+        // One timeout is set and cancelled per read; a cancelled one leaves the queue at once
+        // rather than when it would have fired, or a large body would leave thousands behind.
+        timer.setRemoveOnCancelPolicy(true);
+        return timer;
+    }
+
     private static java.net.http.HttpClient client(HttpClient.Options opt, String host) throws Exception {
         // Without connection reuse every send gets a client, and so connections, of its own.
         // So does a host whose TLS is verified or that is shown a client certificate (Settings > Network > TLS).
@@ -114,13 +129,30 @@ public final class Http2Client {
             // The body is read up to the same limit as over HTTP/1, never all of whatever the server sends.
             HttpClient.CappedBody got = new HttpClient.CappedBody(HttpClient.bodyLimit());
             boolean cut = false;
+            // The request timeout above ends once the headers are in, and the body stream has no timeout
+            // of its own: a server that stops sending part way would hold this thread for good. Each read
+            // is given the read timeout, as a socket read is over HTTP/1, and the stream is closed past it.
+            java.util.concurrent.atomic.AtomicBoolean quiet = new java.util.concurrent.atomic.AtomicBoolean();
             try (java.io.InputStream in = resp.body()) {
                 byte[] buf = new byte[8192];
                 int k;
-                while ((k = in.read(buf)) > 0) got.write(buf, 0, k);
+                while (true) {
+                    java.util.concurrent.ScheduledFuture<?> giveUp = opt.readTimeoutMs <= 0 || opt.readTimeoutMs == Integer.MAX_VALUE ? null
+                            : READ_TIMER.schedule(() -> {
+                                quiet.set(true);
+                                try { in.close(); } catch (java.io.IOException ignored) {}
+                            }, opt.readTimeoutMs, java.util.concurrent.TimeUnit.MILLISECONDS);
+                    try { k = in.read(buf); }
+                    finally { if (giveUp != null) giveUp.cancel(false); }
+                    if (k <= 0) break;
+                    got.write(buf, 0, k);
+                }
             } catch (HttpClient.CappedBody.Full full) {
                 cut = true;
+            } catch (java.io.IOException e) {
+                if (!quiet.get()) throw e;
             }
+            if (quiet.get()) throw new java.net.http.HttpTimeoutException("timeout");
 
             StringBuilder sb = new StringBuilder();
             String verStr = resp.version() == java.net.http.HttpClient.Version.HTTP_2 ? "HTTP/2" : "HTTP/1.1";
