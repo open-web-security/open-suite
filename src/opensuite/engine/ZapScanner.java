@@ -853,13 +853,28 @@ public final class ZapScanner {
     public static java.util.List<String> sitemapLocations(String xml) {
         java.util.List<String> out = new ArrayList<>();
         if (xml == null) return out;
-        java.util.regex.Matcher m = java.util.regex.Pattern.compile("(?is)<loc>\\s*(?:<!\\[CDATA\\[)?\\s*(.*?)\\s*(?:\\]\\]>)?\\s*</loc>").matcher(xml);
-        while (m.find()) {
-            String u = m.group(1).replace("&amp;", "&").replace("&apos;", "'").replace("&quot;", "\"").replace("&lt;", "<").replace("&gt;", ">");
+        // Each entry is found by its tags, and its blanks and CDATA wrapper are
+        // taken off afterwards. One pattern did all of it once, with a run of
+        // blanks that several of its parts could each take: an entry left open
+        // before a few hundred blanks, in a site map the site writes itself,
+        // had the matcher try every way of sharing them out, for hours, and the
+        // crawl it was read for never started.
+        java.util.regex.Matcher open = LOC_OPEN.matcher(xml), close = LOC_CLOSE.matcher(xml);
+        int from = 0;
+        while (open.find(from)) {
+            if (!close.find(open.end())) break;   // none is closed after this one: nothing more to read
+            String u = xml.substring(open.end(), close.start()).strip();
+            if (u.regionMatches(true, 0, "<![CDATA[", 0, 9)) u = u.substring(9);
+            if (u.endsWith("]]>")) u = u.substring(0, u.length() - 3);
+            u = u.strip().replace("&amp;", "&").replace("&apos;", "'").replace("&quot;", "\"").replace("&lt;", "<").replace("&gt;", ">");
             if (!u.isBlank()) out.add(u);
+            from = close.end();
         }
         return out;
     }
+
+    private static final java.util.regex.Pattern LOC_OPEN = java.util.regex.Pattern.compile("(?i)<loc>"),
+            LOC_CLOSE = java.util.regex.Pattern.compile("(?i)</loc>");
 
     /**
      * Before a site's crawl, when the configuration limits what is taken from a site map: the map is

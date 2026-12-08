@@ -39,6 +39,21 @@ public final class EngineMappingTest {
             Expect.equal(ZapScanner.toolFor("0", "crawl"), "crawl", "a temporary record takes the phase");
         });
 
+        Harness.test("a site map the site pads with blanks is read at once, not for ever", () -> {
+            // The site writes its own sitemap.xml. An entry left open before a few
+            // hundred blanks kept the scan's crawl from starting, with a core busy.
+            String padded = "<urlset><url><loc>http://a.test/one</loc></url><url><loc>" + " \n".repeat(2000);
+            List<List<String>> got = new java.util.ArrayList<>();
+            Thread reader = new Thread(() -> got.add(ZapScanner.sitemapLocations(padded)), "sitemap-read");
+            reader.setDaemon(true);   // left spinning if it does not finish, so the run goes on
+            reader.start();
+            try { reader.join(5000); } catch (InterruptedException e) { Thread.currentThread().interrupt(); }
+            Expect.isFalse(reader.isAlive(), "read within five seconds");
+            Expect.equal(got.isEmpty() ? null : got.get(0), List.of("http://a.test/one"), "the entry that is closed, and not the one that is not");
+            Expect.equal(ZapScanner.sitemapLocations("<loc>" + " ".repeat(3000) + "http://a.test/far" + "\t".repeat(3000) + "</loc>"),
+                    List.of("http://a.test/far"), "an entry with many blanks about it is still read");
+        });
+
         Harness.test("a high-risk alert maps onto a HIGH issue with all fields", () -> {
             Issue i = ZapScanner.mapAlert(null, a);
             Expect.notNull(i, "mapped issue");
