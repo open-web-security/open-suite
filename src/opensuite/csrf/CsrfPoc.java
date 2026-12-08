@@ -5,6 +5,10 @@ import opensuite.core.HttpService;
 import opensuite.core.Param;
 
 import java.io.ByteArrayOutputStream;
+import java.nio.ByteBuffer;
+import java.nio.charset.CharacterCodingException;
+import java.nio.charset.Charset;
+import java.nio.charset.CodingErrorAction;
 import java.nio.charset.StandardCharsets;
 import java.util.Locale;
 
@@ -25,20 +29,21 @@ public final class CsrfPoc {
         if (method.equals("GET")) return formPoc(action, "GET", req, Param.Type.URL, false);
         if (ct.contains("x-www-form-urlencoded")) return formPoc(action, "POST", req, Param.Type.BODY, false);
         if (ct.contains("multipart/")) return formPoc(action, "POST", req, Param.Type.MULTIPART, true);
-        return fetchPoc(action, method, ct, req.bodyText());
+        return fetchPoc(action, method, ct, decode(req.body(), charset(req)));
     }
 
     private static String formPoc(String action, String method, HttpMessage req, Param.Type type, boolean multipart) {
+        Charset cs = charset(req);
         StringBuilder inputs = new StringBuilder();
         for (Param p : req.parameters()) {
             if (p.type() != type) continue;
-            String name = esc(multipart ? p.name() : urlDecode(p.name()));
-            String value = esc(multipart ? p.value() : urlDecode(p.value()));
+            String name = esc(multipart ? text(p.name(), cs) : urlDecode(p.name(), cs));
+            String value = esc(multipart ? text(p.value(), cs) : urlDecode(p.value(), cs));
             inputs.append("    <input type=\"hidden\" name=\"").append(name)
                   .append("\" value=\"").append(value).append("\">\n");
         }
         String enctype = multipart ? " enctype=\"multipart/form-data\"" : "";
-        return "<!doctype html>\n<html>\n<body onload=\"document.forms[0].submit()\">\n"
+        return "<!doctype html>\n<html>\n<head><meta charset=\"utf-8\"></head>\n<body onload=\"document.forms[0].submit()\">\n"
                 + "  <form action=\"" + esc(action) + "\" method=\"" + method + "\"" + enctype + ">\n"
                 + inputs
                 + "    <input type=\"submit\" value=\"submit\">\n"
@@ -47,7 +52,7 @@ public final class CsrfPoc {
 
     private static String fetchPoc(String action, String method, String ct, String body) {
         if (ct == null || ct.isEmpty()) ct = "text/plain";
-        return "<!doctype html>\n<html>\n<body>\n<script>\n"
+        return "<!doctype html>\n<html>\n<head><meta charset=\"utf-8\"></head>\n<body>\n<script>\n"
                 + "fetch(" + js(action) + ", {\n"
                 + "  method: " + js(method) + ",\n"
                 + "  mode: 'no-cors',\n"
@@ -59,7 +64,33 @@ public final class CsrfPoc {
 
     // ---- helpers ----
 
-    static String urlDecode(String s) {
+    /** The charset the request declares when Java knows it, else UTF-8. */
+    private static Charset charset(HttpMessage req) {
+        String name = req.charsetName();
+        if (!name.isEmpty()) {
+            try { return Charset.forName(name); } catch (RuntimeException ignored) { }
+        }
+        return StandardCharsets.UTF_8;
+    }
+
+    /** Bytes as text in cs; bytes that are not valid in cs are kept one char each (Latin-1) rather than lost. */
+    private static String decode(byte[] b, Charset cs) {
+        try {
+            return cs.newDecoder().onMalformedInput(CodingErrorAction.REPORT)
+                    .onUnmappableCharacter(CodingErrorAction.REPORT).decode(ByteBuffer.wrap(b)).toString();
+        } catch (CharacterCodingException | RuntimeException e) {
+            return new String(b, StandardCharsets.ISO_8859_1);
+        }
+    }
+
+    /** A parsed value holds the raw bytes one char each (Latin-1); read them as cs text. */
+    private static String text(String s, Charset cs) {
+        return s == null ? "" : decode(s.getBytes(StandardCharsets.ISO_8859_1), cs);
+    }
+
+    static String urlDecode(String s) { return urlDecode(s, StandardCharsets.UTF_8); }
+
+    static String urlDecode(String s, Charset cs) {
         if (s == null) return "";
         ByteArrayOutputStream out = new ByteArrayOutputStream(s.length());
         for (int i = 0; i < s.length(); i++) {
@@ -71,7 +102,7 @@ public final class CsrfPoc {
                 else out.write(c);
             } else out.write(c);
         }
-        return new String(out.toByteArray(), StandardCharsets.ISO_8859_1);
+        return decode(out.toByteArray(), cs);
     }
 
     private static int hex(char c) {
