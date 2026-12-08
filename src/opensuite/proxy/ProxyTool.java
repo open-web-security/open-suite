@@ -760,7 +760,13 @@ public class ProxyTool implements ToolModule {
                 }
             });
 
-            ctx.addScopeListener(() -> { filter.scope = ctx.scope(); applyFilter(); });
+            // A scope change can be told from any thread: a project restored on a thread
+            // of its own tells it from there. Refiltering changes the table's rows, which
+            // only the event thread may do, or a table being drawn asks for rows that are gone.
+            ctx.addScopeListener(() -> {
+                Runnable refilter = () -> { filter.scope = ctx.scope(); applyFilter(); };
+                if (SwingUtilities.isEventDispatchThread()) refilter.run(); else SwingUtilities.invokeLater(refilter);
+            });
             applyFilter();
         }
 
