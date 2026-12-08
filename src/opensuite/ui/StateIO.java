@@ -346,7 +346,7 @@ public final class StateIO {
             } catch (Exception ex) {
                 Debug.error("skipping a project record at " + offset + " that could not be read", ex);
             }
-        });
+        }, false);   // read-only: looking at a file must not cut it
         return new ArrayList<>(byNumber.values());
     }
 
