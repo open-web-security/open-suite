@@ -107,7 +107,12 @@ public class WebSocketsPanel extends JPanel {
         sync.run();
         add(body, BorderLayout.CENTER);
 
-        ctx.addScopeListener(() -> { filter.scope = ctx.scope(); applyFilter(); });
+        // Told from any thread (a project restore has one of its own); the row filter
+        // is the table's, so it changes on the event thread only.
+        ctx.addScopeListener(() -> {
+            Runnable refilter = () -> { filter.scope = ctx.scope(); applyFilter(); };
+            if (SwingUtilities.isEventDispatchThread()) refilter.run(); else SwingUtilities.invokeLater(refilter);
+        });
         applyFilter();
     }
 
