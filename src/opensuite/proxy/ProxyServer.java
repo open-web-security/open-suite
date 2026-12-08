@@ -340,6 +340,12 @@ public class ProxyServer {
                 : "listening on " + sb;
     }
 
+    /** Wait before accepting again; false when interrupted, so the loop ends. */
+    private static boolean pause(long ms) {
+        try { Thread.sleep(ms); return true; }
+        catch (InterruptedException ie) { Thread.currentThread().interrupt(); return false; }
+    }
+
     private void acceptLoop(ProxyListener cfg, ServerSocket ss) {
         while (!ss.isClosed()) {
             try {
@@ -356,9 +362,14 @@ public class ProxyServer {
                 });
             } catch (IOException e) {
                 if (ss.isClosed()) return;
+                // A persistent failure (too many open files, say) would otherwise
+                // retry at once forever, holding a core at full load.
+                Debug.log("proxy accept failed: " + e);
+                if (!pause(200)) return;
             } catch (OutOfMemoryError e) {
                 System.gc();
                 ctx.alert("proxy", "failed to allocate memory - consider saving your work");
+                if (!pause(1000)) return;
             }
         }
     }
