@@ -137,6 +137,7 @@ public final class RunTests {
         new opensuite.websocket.WebSocketsHistoryTest().run();
         new opensuite.target.IssueDefinitionsTest().run();
         new opensuite.target.SiteMapDiffTest().run();
+        new opensuite.target.SiteMapContentsFilterTest().run();
         new opensuite.intruder.AttackConfigTextTest().run();
         new opensuite.core.HttpClientOptionsTest().run();
         new opensuite.core.HttpClientHooksTest().run();

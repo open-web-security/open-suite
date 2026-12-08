@@ -841,7 +841,8 @@ public class TargetTool implements ToolModule {
         if (selectedNodes == null || selectedNodes.isEmpty()) return;
         int sel = itemsTable.getSelectedRow();
         itemsModel.setEntries(unionEntries(selectedNodes));
-        if (sel >= 0 && sel < itemsModel.getRowCount()) {
+        // Rows of the table as drawn: the Contents search can hide some of the model's.
+        if (sel >= 0 && sel < itemsTable.getRowCount()) {
             itemsTable.setRowSelectionInterval(sel, sel);
         }
     }
@@ -857,7 +858,9 @@ public class TargetTool implements ToolModule {
         }
         selectedNode = selectedNodes.isEmpty() ? null : selectedNodes.get(selectedNodes.size() - 1);
         itemsModel.setEntries(unionEntries(selectedNodes));
-        if (itemsModel.getRowCount() > 0) itemsTable.setRowSelectionInterval(0, 0);
+        // The table's own count, not the model's: with the Contents search hiding
+        // every row of this node there is no first row to select.
+        if (itemsTable.getRowCount() > 0) itemsTable.setRowSelectionInterval(0, 0);
         refreshIssues();
     }
 
@@ -876,7 +879,8 @@ public class TargetTool implements ToolModule {
 
     private void showItem() {
         int row = itemsTable.getSelectedRow();
-        pair.show(row < 0 ? null : itemsModel.at(row));
+        // A row as drawn: sorted or searched, the model holds it elsewhere.
+        pair.show(row < 0 ? null : itemsModel.at(itemsTable.convertRowIndexToModel(row)));
     }
 
     private void installTreeMenu() {
