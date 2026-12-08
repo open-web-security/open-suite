@@ -3,26 +3,28 @@
 #
 # Nothing large is uploaded from this machine. The script makes a draft
 # release targeting the pushed commit on main, and GitHub builds the Linux
-# AppImage, the macOS disk image and the Windows zip from that exact commit,
-# tests each end to end and attaches it to the draft (the Linux app, macOS
-# app and Windows app workflows). On --publish, once all three files are there,
+# AppImages (x86_64 and ARM64), the macOS disk images and the Windows zip from
+# that exact commit, tests each end to end and attaches it to the draft (the
+# Linux app, macOS app and Windows app workflows). On --publish, once all five
+# files are there,
 # the script reads their SHA-256 digests from GitHub, attaches SHA256SUMS,
 # fills in Checksums (SHA-256) in the release notes and publishes the release.
 #
 # The assets keep fixed names, so the permanent links
 #   https://github.com/open-web-security/open-suite/releases/latest/download/opensuite-x86_64.appimage
-#   .../opensuite-macos-arm64.dmg   .../opensuite-macos-x64.dmg   .../opensuite-windows-x64.zip   .../SHA256SUMS
+#   .../opensuite-macos-arm64.dmg   .../opensuite-macos-x64.dmg   .../opensuite-windows-x64.zip
+#   .../opensuite-aarch64.appimage   .../SHA256SUMS
 # always serve the newest release. The version is the release tag, and the app
 # shows it in its title bar and about box.
 #
 # Usage:
-#   ./publish.sh <notes-file>            draft the release and start the three builds
+#   ./publish.sh <notes-file>            draft the release and start the builds
 #   ./publish.sh --publish <timestamp>   attach checksums and make the draft public
 set -e
 DIR="$(cd "$(dirname "$0")" && pwd)"
 cd "$DIR"
 REPO="${OPENSUITE_REPO:-open-web-security/open-suite}"
-ASSETS="opensuite-x86_64.appimage opensuite-macos-arm64.dmg opensuite-macos-x64.dmg opensuite-windows-x64.zip"
+ASSETS="opensuite-x86_64.appimage opensuite-macos-arm64.dmg opensuite-macos-x64.dmg opensuite-windows-x64.zip opensuite-aarch64.appimage"
 
 if [ "${1:-}" = "--publish" ]; then
     TS="${2:?usage: ./publish.sh --publish <timestamp>}"
@@ -102,6 +104,6 @@ for wf in linux-app.yml macos-app.yml windows-app.yml; do
     gh workflow run "$wf" --repo "$REPO" --ref main -f release="$TS" -f commit="$SHA"
 done
 echo
-echo "Draft $TS made for $SHA and the three builds started. Watch them with:  gh run list --repo $REPO -L 5"
+echo "Draft $TS made for $SHA and the builds started (five files from three workflows). Watch them with:  gh run list --repo $REPO -L 5"
 echo "A build that fails its test attaches nothing: look at the failure, then run it again with -f commit=$SHA."
-echo "Once all three builds finish, publish with:  ./publish.sh --publish $TS"
+echo "Once all five files are attached, publish with:  ./publish.sh --publish $TS"

@@ -75,9 +75,10 @@ jobs:
           gh release upload "$RELEASE" dist/opensuite-x86_64.appimage --repo "$GITHUB_REPOSITORY" --clobber
           sha256sum dist/opensuite-x86_64.appimage | tee -a "$GITHUB_STEP_SUMMARY"
 
-  # The same AppImage for 64-bit ARM Linux, kept as a workflow artifact only.
-  # It carries no browser (no Chromium snapshot is built for ARM64 Linux), so
-  # it is not attached to a release.
+  # The same AppImage for 64-bit ARM Linux. It carries no browser (no Chromium
+  # snapshot is built for ARM64 Linux) and uses the system's Chromium and
+  # chromedriver. Like the x86_64 one, it is attached to a named release only
+  # once its test has passed.
   appimage-arm:
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 60
@@ -122,3 +123,17 @@ jobs:
           path: dist/opensuite-aarch64.appimage
           retention-days: 14
           compression-level: 0
+
+      - name: Attach to the release
+        if: inputs.release != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE: ${{ inputs.release }}
+        run: |
+          expected="$(gh release view "$RELEASE" --repo "$GITHUB_REPOSITORY" --json targetCommitish --jq '.targetCommitish')"
+          if [[ "$expected" =~ ^[0-9a-f]{40}$ ]] && [ "$(git rev-parse HEAD)" != "$expected" ]; then
+            echo "built commit $(git rev-parse HEAD) does not match release target $expected" >&2
+            exit 1
+          fi
+          gh release upload "$RELEASE" dist/opensuite-aarch64.appimage --repo "$GITHUB_REPOSITORY" --clobber
+          sha256sum dist/opensuite-aarch64.appimage | tee -a "$GITHUB_STEP_SUMMARY"

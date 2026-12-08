@@ -47,9 +47,9 @@ java -cp build opensuite.ui.Unbuilt ROADMAP.md
 Commit the regenerated file with the change, so the repository and the interface
 never disagree about what is open.
 
-## Release (the AppImage, the macOS disk image and the Windows zip)
+## Release (the AppImages, the macOS disk images and the Windows zip)
 
-All three files are built on GitHub from the pushed commit, so nothing large is
+All five files are built on GitHub from the pushed commit, so nothing large is
 uploaded from the maintainer's machine.
 
 Before releasing, check that nothing bundled is out of date:
@@ -72,8 +72,8 @@ Test a local build by hand (`./package-appimage.sh` makes
 `dist/opensuite-x86_64.appimage`), commit and push, then:
 
 ```
-./publish.sh <notes.md>               # drafts the release and starts the three builds
-./publish.sh --publish <timestamp>    # adds the checksums and makes the draft public once all three files are attached
+./publish.sh <notes.md>               # drafts the release and starts the builds
+./publish.sh --publish <timestamp>    # adds the checksums and makes the draft public once all five files are attached
 ```
 
 - The first command names the release by the time (`20261019-085441`), makes it
@@ -84,7 +84,10 @@ Test a local build by hand (`./package-appimage.sh` makes
   proxy over HTTP and HTTPS, a REST-started scan that must find a reflected XSS
   through the browser crawl, and no engine or browser left running once the app
   is killed) and attaches the file to the draft. A build that fails its test
-  attaches nothing; look at the failure and run that workflow again.
+  attaches nothing; look at the failure and run that workflow again. The Linux
+  app workflow makes two files: the x86_64 AppImage and the ARM64 one, which
+  carries no browser and is tested with Google Chrome and its chromedriver
+  installed on GitHub's ARM runner.
 - The draft is made for the commit that was pushed, and each build is told to
   build that commit and refuses to attach a file built from any other. A build
   run again by hand needs the same commit: `-f commit=<sha>`.
@@ -342,8 +345,10 @@ box, and it is the release tag.
 
 ## Known limitations and scope
 
-- **Linux x86_64, Apple Silicon macOS and 64-bit Windows only.** The release is an x86_64 Linux
-  AppImage, an arm64 macOS disk image and an x64 Windows zip. There are no Intel Mac or Linux ARM builds. The code is
+- **64-bit platforms only.** The release is an x86_64 and an ARM64 Linux
+  AppImage, arm64 and x64 macOS disk images and an x64 Windows zip. The ARM64
+  AppImage carries no browser and uses the system's Chromium and chromedriver.
+  There are no 32-bit builds. The code is
   portable Java, but the packaging, the bundled runtime and the browser are
   pinned per platform.
 - **The AppImage requires glibc 2.17 or newer** (see above), which covers
