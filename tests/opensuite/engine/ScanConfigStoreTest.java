@@ -88,6 +88,25 @@ public final class ScanConfigStoreTest {
                 try { ScanConfigStore.load("Damaged"); } catch (Throwable t) { thrown = t; }
                 Expect.isTrue(thrown instanceof java.io.IOException, "an IOException, got " + thrown);
             });
+
+            Harness.test("a damaged count of skipped parameters does not keep the loader busy", () -> {
+                // The count is read from the file; two billion of them was a loop of
+                // two billion lookups on the event thread, with the window frozen.
+                Path dir = tmp.resolve(".opensuite/scan-configs");
+                try {
+                    Files.createDirectories(dir);
+                    Files.writeString(dir.resolve("Huge count.properties"),
+                            "skips=2147483647\nskip.0=false\\tCookie\\tIs\\tsid\n");
+                } catch (java.io.IOException e) { throw new RuntimeException(e); }
+                ScanConfig[] back = new ScanConfig[1];
+                Thread t = new Thread(() -> back[0] = load("Huge count"), "load huge count");
+                t.setDaemon(true);
+                t.start();
+                try { t.join(5_000); } catch (InterruptedException e) { Thread.currentThread().interrupt(); }
+                Expect.isTrue(!t.isAlive(), "the configuration loaded within five seconds");
+                Expect.equal(back[0].more().skips(), java.util.List.of(new ScanConfig.Skip("Cookie", "Is", "sid", false)),
+                        "the one skipped parameter the file holds");
+            });
         } finally {
             System.setProperty("user.home", home);
             // The folder made for the test goes with it.
