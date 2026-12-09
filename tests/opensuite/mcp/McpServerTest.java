@@ -52,7 +52,7 @@ public final class McpServerTest {
                     "{\"jsonrpc\":\"2.0\",\"method\":\"notifications/initialized\"}"))).statusCode() == 202,
                     "initialization notification");
             check(post(client, server, "{\"jsonrpc\":\"2.0\",\"id\":2,\"method\":\"tools/list\"}")
-                    .get("result").get("tools").asArray().size() == 19, "tool discovery");
+                    .get("result").get("tools").asArray().size() == 20, "tool discovery");
             JsonValue page = call(client, server, "get_http_traffics", "{\"limit\":1}").get("structuredContent");
             check(page.get("total").asInt() == 2 && page.get("nextOffset").asInt() == 1, "HTTP pagination");
             JsonValue row = page.get("items").at(0);
@@ -98,6 +98,12 @@ public final class McpServerTest {
             check(longText.equals(finding.get("detail").asString())
                     && "Set an explicit cache policy.".equals(finding.get("remediation").asString()),
                     "complete scanner finding and remediation");
+            check(call(client, server, "get_collaborator_interactions", "{}").get("structuredContent")
+                    .get("total").asInt() == 0 && !context.collaborator().isRunning(), "reads the local callback cache");
+            var callback = JsonValue.parse(McpServer.interactionRow(new opensuite.oast.Interaction(
+                    "dns", "private.fixture.test", "192.0.2.1", "2026-01-01T00:00:00Z", "fixture-request", "", "AAAA")));
+            check("AAAA".equals(callback.get("queryType").asString()) && !callback.raw().contains("fixture"),
+                    "callback metadata excludes raw messages and payload identifiers");
             var project = call(client, server, "output_project_options", "{}").get("structuredContent");
             check(project.get("project_options").get("bodyCapBytes").asInt() == 8192
                     && !project.raw().contains("fixture-secret"), "allowlisted project options");

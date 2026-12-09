@@ -101,6 +101,8 @@ Copy the access token from the tab.
   reads the request, response and notes by the current list index.
 - `get_scanner_issues` lists findings already recorded in the project.
   `get_scanner_issue` reads the description and remediation by list index.
+- `get_collaborator_interactions` lists metadata for callbacks already
+  collected in the local Collaborator session.
 - `output_project_options` and `output_user_options` read selected storage,
   scope, editor and release-channel settings.
 - `set_project_options` saves the scope editor display mode for the next
