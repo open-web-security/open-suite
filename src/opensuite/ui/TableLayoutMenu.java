@@ -30,15 +30,9 @@ public final class TableLayoutMenu {
     private static final String HIDDEN = "opensuite.table.hidden";
     private static final String DEFAULT = "opensuite.table.default";
 
-    private static final String[] SAMPLE_NAMES = {
-        "Status code", "Method", "Response length", "Error status?"
-    };
-    private static final String[] SAMPLE_SCRIPTS = {
-        "return requestResponse.response() == null ? \"\" : requestResponse.response().statusCode();\n",
-        "return requestResponse.request().method();\n",
-        "return requestResponse.response() == null ? \"\" : requestResponse.response().body().length;\n",
-        "return requestResponse.hasResponse() && requestResponse.response().statusCode() >= 400;\n"
-    };
+    /** What the script box starts with: the status code of the response. */
+    private static final String FIRST_SCRIPT =
+        "return requestResponse.response() == null ? \"\" : requestResponse.response().statusCode();\n";
 
     /** Build the menu for a table with no custom-column support. */
     public static JPopupMenu build(JTable table) { return build(table, null); }
@@ -112,15 +106,11 @@ public final class TableLayoutMenu {
     /** Ask for a name and a script, compile it, and add a column that shows what it computes. */
     private static void addCustomColumn(JTable t, ColumnRows rows) {
         JTextField name = Ui.field("");
-        JTextArea script = new JTextArea(SAMPLE_SCRIPTS[0], 6, 48);
+        JTextArea script = new JTextArea(FIRST_SCRIPT, 6, 48);
         script.setFont(Ui.MONO);
-        JComboBox<String> samples = new JComboBox<>(SAMPLE_NAMES);
-        samples.setFont(Ui.PLAIN);
-        samples.addActionListener(e -> script.setText(SAMPLE_SCRIPTS[samples.getSelectedIndex()]));
         JPanel form = new JPanel(new BorderLayout(0, 6));
         form.add(Ui.form("Column name:", name), BorderLayout.NORTH);
-        form.add(Ui.vbox(Ui.form("Sample:", samples),
-                Ui.label("Script (Object column(HttpRequestResponse requestResponse, Utilities utilities)):"),
+        form.add(Ui.vbox(Ui.label("Script (Object column(HttpRequestResponse requestResponse, Utilities utilities)):"),
                 Ui.scroll(script)), BorderLayout.CENTER);
 
         int ok = JOptionPane.showConfirmDialog(t, form, "Add custom column",
