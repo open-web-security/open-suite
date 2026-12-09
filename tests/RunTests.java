@@ -102,6 +102,7 @@ public final class RunTests {
         new opensuite.dashboard.PageImageTest().run();
         new opensuite.engine.ScanAuthTest().run();
         new opensuite.engine.ClientCredentialsSourceTest().run();
+        new opensuite.engine.OAuth2SchemeTest().run();
         new opensuite.engine.SeenElsewhereTest().run();
         new opensuite.ui.SendToComparerTest().run();
         new opensuite.ui.ThemePaletteTest().run();
