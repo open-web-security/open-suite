@@ -93,6 +93,21 @@ public final class ScopeUrlRegexTest {
             Expect.isFalse(hits(r, "https://other.example/admin"), "another host");
         });
 
+        Harness.test("a file pattern that ends in $ ends with the path, not the query", () -> {
+            // The suite matches the file pattern against the path alone, so a
+            // page with a query is in scope; the engine's URLs keep the query.
+            Scope.Rule aspx = new Scope.Rule("any", "", "", "\\.aspx$");
+            Scope s = new Scope(); s.include().add(aspx);
+            HttpService site = new HttpService("testaspnet.vulnweb.com", 80, false);
+            Expect.isTrue(s.isInScope(site, "/ReadNews.aspx"), "the suite takes the page in");
+            Expect.isTrue(hits(aspx, "http://testaspnet.vulnweb.com/ReadNews.aspx?id=2"), "the page with a query");
+            Expect.isTrue(hits(aspx, "http://testaspnet.vulnweb.com/ReadNews.aspx"), "the page without one");
+            Expect.isFalse(hits(aspx, "http://testaspnet.vulnweb.com/ReadNews.aspx.bak"), "a path that goes on");
+            Scope.Rule logout = new Scope.Rule("https", "^\\Qapp.test\\E$", "", "^/logout$");
+            Expect.isTrue(hits(logout, "https://app.test/logout?next=/"), "an anchored path with a query");
+            Expect.isFalse(hits(logout, "https://app.test/logout/now"), "a longer path");
+        });
+
         Harness.test("a disabled rule yields nothing", () -> {
             Scope.Rule r = Scope.Rule.prefix("https://example.com", false);
             r.enabled = false;
