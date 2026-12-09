@@ -226,7 +226,12 @@ public class Scope implements Serializable {
                 if (pHost == null) return null;
                 String scheme = pScheme == null ? "https?" : Pattern.quote(pScheme);
                 String hostPart = (subdomains ? "(?:[^/:]+\\.)?" : "") + Pattern.quote(pHost);
-                String portPart = pPort > 0 ? "(?::" + pPort + ")?" : "(?::\\d+)?";
+                // A URL may leave out only its own scheme's default port: a
+                // site on a port of its own is that port only. A rule without
+                // a scheme takes either, so either default may be left out.
+                boolean dflt = pScheme == null ? pPort == 80 || pPort == 443
+                        : pPort == ("https".equals(pScheme) ? 443 : 80);
+                String portPart = pPort > 0 ? "(?::" + pPort + ")" + (dflt ? "?" : "") : "(?::\\d+)?";
                 String pathPart = (pPath.isEmpty() || pPath.equals("/"))
                         ? "(?:/.*)?" : Pattern.quote(pPath) + ".*";
                 return "(?i)^" + scheme + "://" + hostPart + portPart + pathPart + "$";
@@ -244,9 +249,11 @@ public class Scope implements Serializable {
             if (port == null || port.isBlank()) {
                 portPart = "(?::\\d+)?";
             } else {
-                // A port pattern that admits a default port must also accept a
-                // URL that leaves the port out, as the engine writes them.
-                boolean dflt = matchPort("80") || matchPort("443");
+                // A port pattern that admits the scheme's default port must
+                // also accept a URL that leaves the port out, as the engine
+                // writes them; "any" takes either scheme, so either default.
+                boolean dflt = "any".equalsIgnoreCase(protocol) ? matchPort("80") || matchPort("443")
+                        : matchPort("https".equalsIgnoreCase(protocol) ? "443" : "80");
                 portPart = "(?::\\d*(?:" + unanchored(port) + ")\\d*)" + (dflt ? "?" : "");
             }
             String pathPart;

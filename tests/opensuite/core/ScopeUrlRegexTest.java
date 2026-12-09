@@ -32,6 +32,31 @@ public final class ScopeUrlRegexTest {
             Expect.isFalse(hits(r, "http://www.testaspnet.vulnweb.com/"), "a subdomain when not asked for");
         });
 
+        Harness.test("a site on a port of its own is that port only", () -> {
+            Scope.Rule r = Scope.Rule.prefix("http://app.test:8080", false);
+            Expect.isTrue(hits(r, "http://app.test:8080/x"), "its own port");
+            Expect.isFalse(hits(r, "http://app.test/x"), "port 80, left out");
+            Expect.isFalse(hits(r, "http://app.test:80/x"), "port 80, spelled out");
+            Scope.Rule tls = Scope.Rule.prefix("https://app.test:8443", false);
+            Expect.isTrue(hits(tls, "https://app.test:8443/x"), "its own port over https");
+            Expect.isFalse(hits(tls, "https://app.test/x"), "port 443, left out");
+            for (String p : new String[] {"http://app.test", "http://app.test:80"}) {
+                Scope.Rule d = Scope.Rule.prefix(p, false);
+                Expect.isTrue(hits(d, "http://app.test/x"), p + ": the default port left out");
+                Expect.isTrue(hits(d, "http://app.test:80/x"), p + ": the default port spelled out");
+                Expect.isFalse(hits(d, "http://app.test:8080/x"), p + ": another port");
+            }
+        });
+
+        Harness.test("an advanced rule leaves out only its own scheme's default port", () -> {
+            Scope.Rule r = new Scope.Rule("https", "^\\Qapp.test\\E$", "^80\\d*$", "");
+            Expect.isTrue(hits(r, "https://app.test:8080/x"), "a port the pattern admits");
+            Expect.isFalse(hits(r, "https://app.test/x"), "port 443, left out");
+            Scope.Rule http = new Scope.Rule("http", "^\\Qapp.test\\E$", "80|8080", "");
+            Expect.isTrue(hits(http, "http://app.test/x"), "port 80, left out");
+            Expect.isTrue(hits(http, "http://app.test:8080/x"), "another port the pattern admits");
+        });
+
         Harness.test("include subdomains admits them and a path prefix stays a prefix", () -> {
             Scope.Rule r = Scope.Rule.prefix("https://example.com/app", true);
             Expect.isTrue(hits(r, "https://example.com/app"), "the prefix itself");
