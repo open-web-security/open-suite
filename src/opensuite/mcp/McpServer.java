@@ -65,12 +65,14 @@ public final class McpServer implements AutoCloseable {
             """;
     private static final String TEXT_SCHEMA = """
             {"type":"object","properties":{"text":{"type":"string"},"content":{"type":"string"}},
+             "oneOf":[{"required":["text"]},{"required":["content"]}],
              "additionalProperties":false}
             """;
     private static final String RANDOM_SCHEMA = """
             {"type":"object","properties":{"length":{"type":"integer","minimum":1},
              "characters":{"type":"string","minLength":1},"characterSet":{"type":"string","minLength":1}},
-             "required":["length"],"additionalProperties":false}
+             "required":["length"],"oneOf":[{"required":["characters"]},{"required":["characterSet"]}],
+             "additionalProperties":false}
             """;
 
     private record Tool(String name, String description, String schema, boolean readOnly) {

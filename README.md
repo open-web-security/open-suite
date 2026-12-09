@@ -134,6 +134,8 @@ Clients that expect other tool names can call `get_proxy_http_history`,
 using the Open Suite structured response format.
 `get_organizer_items` and `get_scanner_issues` include details in each row
 when called with `count` instead of `limit`.
+The text utilities accept a `content` argument as well as `text`, and
+`generate_random_string` accepts `characterSet` as well as `characters`.
 
 In a terminal with the copied token in the `OPENSUITE_MCP_TOKEN` environment
 variable, register the server with Codex using the URL shown in the tab:
