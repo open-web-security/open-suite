@@ -408,12 +408,14 @@ public final class H2Race {
                         if (len > 0) {
                             state.body.write(f.payload, off, len);
                             updateWindow(out, f.stream, len);
-                            if (state.body.size() > HttpClient.bodyLimit()) {
-                                state.cut = true;
-                                write(out, frame(RST_STREAM, 0, f.stream, ints(8)));   // CANCEL
-                            }
                         }
-                        if ((f.flags & END_STREAM) != 0) {
+                        if (state.body.size() > HttpClient.bodyLimit()) {
+                            state.cut = true;
+                            state.complete = true;
+                            state.endedNanos = System.nanoTime();
+                            left--;
+                            write(out, frame(RST_STREAM, 0, f.stream, ints(8)));   // CANCEL
+                        } else if ((f.flags & END_STREAM) != 0) {
                             state.complete = true;
                             state.endedNanos = System.nanoTime();
                             left--;
@@ -430,25 +432,41 @@ public final class H2Race {
                             len = Math.max(0, len - 1 - pad);
                         }
                         if ((f.flags & PRIORITY) != 0 && len >= 5) { off += 5; len -= 5; }
-                        state.headerBlock.write(f.payload, off, len);
-                        state.continuing = (f.flags & END_HEADERS) == 0;
-                        boolean failed = false;
-                        if (!state.continuing) failed = decode(decoder, state);
-                        if (failed) {
-                            left--;
-                        } else if ((f.flags & END_STREAM) != 0) {
+                        if (state.headerBlock.size() + len > MAX_HEADER_BYTES) {
+                            state.error = "the answer's headers are larger than " + MAX_HEADER_BYTES + " bytes";
                             state.complete = true;
                             state.endedNanos = System.nanoTime();
                             left--;
+                            write(out, frame(RST_STREAM, 0, f.stream, ints(11)));   // ENHANCE_YOUR_CALM
+                        } else {
+                            state.headerBlock.write(f.payload, off, len);
+                            state.continuing = (f.flags & END_HEADERS) == 0;
+                            boolean failed = false;
+                            if (!state.continuing) failed = decode(decoder, state);
+                            if (failed) {
+                                left--;
+                            } else if ((f.flags & END_STREAM) != 0) {
+                                state.complete = true;
+                                state.endedNanos = System.nanoTime();
+                                left--;
+                            }
                         }
                     }
                     break;
                 case CONTINUATION:
                     if (state != null && !state.complete && state.continuing) {
-                        state.headerBlock.write(f.payload, 0, f.payload.length);
-                        if ((f.flags & END_HEADERS) != 0) {
-                            state.continuing = false;
-                            if (decode(decoder, state)) left--;
+                        if (state.headerBlock.size() + f.payload.length > MAX_HEADER_BYTES) {
+                            state.error = "the answer's headers are larger than " + MAX_HEADER_BYTES + " bytes";
+                            state.complete = true;
+                            state.endedNanos = System.nanoTime();
+                            left--;
+                            write(out, frame(RST_STREAM, 0, f.stream, ints(11)));
+                        } else {
+                            state.headerBlock.write(f.payload, 0, f.payload.length);
+                            if ((f.flags & END_HEADERS) != 0) {
+                                state.continuing = false;
+                                if (decode(decoder, state)) left--;
+                            }
                         }
                     }
                     break;
@@ -533,7 +551,8 @@ public final class H2Race {
         }
         writeAscii(out, "\r\n");
         byte[] body = state.body.toByteArray();
-        out.write(body, 0, body.length);
+        int bodyLength = state.cut ? (int) Math.min(body.length, HttpClient.bodyLimit()) : body.length;
+        out.write(body, 0, bodyLength);
         return out.toByteArray();
     }
 
