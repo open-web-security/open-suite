@@ -126,6 +126,9 @@ initialization handshake can continue to connect.
   Repeater.
 - `create_repeater_tab` opens a supplied HTTP/1.1 request as an unsent Repeater
   draft for the provided host, port, and TLS setting. It does not send it.
+- `create_repeater_tab_http2` converts HTTP/2 pseudo-headers and regular headers
+  into a Repeater request draft and sets the tab to HTTP/2 mode. The request is
+  still unsent until the user presses Send.
 - `url_encode`, `url_decode`, `base64_encode`, `base64_decode` and
   `generate_random_string` provide local text utilities.
 

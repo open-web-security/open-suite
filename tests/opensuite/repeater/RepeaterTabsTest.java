@@ -2,6 +2,7 @@ package opensuite.repeater;
 
 import opensuite.core.Bytes;
 import opensuite.core.HttpMessage;
+import opensuite.core.HttpMode;
 import opensuite.core.HttpService;
 import opensuite.core.SuiteContext;
 import opensuite.testkit.Expect;
@@ -29,6 +30,14 @@ public final class RepeaterTabsTest {
         Method m = RepeaterTool.class.getDeclaredMethod("plusMenu");
         m.setAccessible(true);
         return (JPopupMenu) m.invoke(tool);
+    }
+
+    private static Object modeOfSelected(RepeaterTool tool) throws Exception {
+        JTabbedPane tabs = tabsOf(tool);
+        Object selected = tabs.getSelectedComponent();
+        Field mode = selected.getClass().getDeclaredField("modeCombo");
+        mode.setAccessible(true);
+        return ((javax.swing.JComboBox<?>) mode.get(selected)).getSelectedItem();
     }
 
     /** The tab captions, read on the event thread. */
@@ -108,6 +117,27 @@ public final class RepeaterTabsTest {
             Expect.equal(labels, List.of("New HTTP tab", "New WebSocket tab", "New tab group", "Close all tabs", "Reopen closed tab"), "items");
             Expect.isFalse(reopenEnabled[0], "nothing to reopen before a tab is closed");
             Expect.isFalse(missingIcon[0], "every item carries an icon");
+        });
+
+        Harness.test("an explicit HTTP/2 transport mode is retained on a received Repeater draft", () -> {
+            RepeaterTool[] tool = new RepeaterTool[1];
+            SuiteContext[] context = new SuiteContext[1];
+            try {
+                SwingUtilities.invokeAndWait(() -> {
+                    tool[0] = new RepeaterTool();
+                    context[0] = new SuiteContext();
+                    tool[0].init(context[0]);
+                    tool[0].tabs();
+                    context[0].sendTo("repeater", new HttpService("h2.test", 443, true),
+                            new HttpMessage(Bytes.bytes("GET / HTTP/1.1\r\nHost: h2.test\r\n\r\n")),
+                            null, "H2 draft", HttpMode.HTTP_2);
+                });
+                SwingUtilities.invokeAndWait(() -> { }); // drain the queued sink delivery
+            } catch (Exception e) { throw new RuntimeException(e); }
+            Object mode;
+            try { mode = modeOfSelected(tool[0]); }
+            catch (Exception e) { throw new RuntimeException(e); }
+            Expect.equal(HttpMode.HTTP_2, mode, "selected Repeater transport");
         });
     }
 }

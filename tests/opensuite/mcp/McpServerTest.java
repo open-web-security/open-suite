@@ -47,12 +47,23 @@ public final class McpServerTest {
         var draft = new java.util.concurrent.atomic.AtomicReference<HttpMessage>();
         var draftService = new java.util.concurrent.atomic.AtomicReference<HttpService>();
         var draftCaption = new java.util.concurrent.atomic.AtomicReference<String>();
+        var draftMode = new java.util.concurrent.atomic.AtomicReference<opensuite.core.HttpMode>();
         var lastToolCall = new java.util.concurrent.atomic.AtomicReference<String>();
         var lastToolAllowed = new java.util.concurrent.atomic.AtomicReference<Boolean>();
-        context.registerSink("repeater", (service, message, response, caption) -> {
-            draftService.set(service);
-            draftCaption.set(caption);
-            draft.set(message);
+        context.registerSink("repeater", new SuiteContext.MessageSink() {
+            private void capture(HttpService service, HttpMessage message, String caption, opensuite.core.HttpMode mode) {
+                draftService.set(service);
+                draftCaption.set(caption);
+                draftMode.set(mode);
+                draft.set(message);
+            }
+            @Override public void receive(HttpService service, HttpMessage message, HttpMessage response, String caption) {
+                capture(service, message, caption, null);
+            }
+            @Override public void receive(HttpService service, HttpMessage message, HttpMessage response, String caption,
+                                          opensuite.core.HttpMode mode) {
+                capture(service, message, caption, mode);
+            }
         });
         try (var server = new McpServer(context, 0); var client = HttpClient.newHttpClient()) {
             server.setToolCallListener((name, allowed) -> {
@@ -75,10 +86,11 @@ public final class McpServerTest {
                     "{\"jsonrpc\":\"2.0\",\"method\":\"notifications/initialized\"}"))).statusCode() == 202,
                     "initialization notification");
             check(post(client, server, "{\"jsonrpc\":\"2.0\",\"id\":2,\"method\":\"tools/list\"}")
-                    .get("result").get("tools").asArray().size() == 27, "tool discovery");
-            check(McpServer.toolSummaries().size() == 27
+                    .get("result").get("tools").asArray().size() == 28, "tool discovery");
+            check(McpServer.toolSummaries().size() == 28
                     && McpServer.toolSummaries().stream().anyMatch(s -> s.equals("create_repeater — changes local state"))
                     && McpServer.toolSummaries().stream().anyMatch(s -> s.equals("create_repeater_tab — changes local state"))
+                    && McpServer.toolSummaries().stream().anyMatch(s -> s.equals("create_repeater_tab_http2 — changes local state"))
                     && McpServer.toolSummaries().stream().anyMatch(s -> s.equals("set_active_editor_contents — changes local state")),
                     "UI tool inventory labels local changes");
             JsonValue page = call(client, server, "get_http_traffics", "{\"limit\":1}").get("structuredContent");
@@ -337,10 +349,24 @@ public final class McpServerTest {
                     && draftService.get().equals(new HttpService("draft.fixture.test", 8443, true))
                     && "MCP draft".equals(draftCaption.get()),
                     "custom HTTP request opens as an exact unsent Repeater draft beyond 5000 characters");
+            String http2Body = "h".repeat(6000);
+            String http2Args = "{\"pseudoHeaders\":{\":method\":\"POST\",\":path\":\"/h2\",\":scheme\":\"https\",\":authority\":\"h2.fixture.test:9443\"},"
+                    + "\"headers\":{\"content-type\":\"text/plain\"},\"requestBody\":" + quoteJson(http2Body)
+                    + ",\"targetHostname\":\"h2.fixture.test\",\"targetPort\":9443,\"usesHttps\":true,\"tabName\":\"H2 draft\"}";
+            var http2DraftResult = call(client, server, "create_repeater_tab_http2", http2Args);
+            String expectedHttp2Draft = "POST /h2 HTTP/1.1\r\nHost: h2.fixture.test:9443\r\ncontent-type: text/plain\r\n\r\n" + http2Body;
+            check("HTTP/2".equals(http2DraftResult.get("structuredContent").get("mode").asString())
+                    && expectedHttp2Draft.equals(new String(draft.get().raw(), java.nio.charset.StandardCharsets.UTF_8))
+                    && draftMode.get() == opensuite.core.HttpMode.HTTP_2
+                    && "H2 draft".equals(draftCaption.get()),
+                    "HTTP/2 pseudo-headers and full body open in an HTTP/2 Repeater draft");
             var lastDraft = draft.get();
             check(call(client, server, "create_repeater_tab", "{\"content\":\"GET / HTTP/1.1\",\"targetHostname\":\"bad/host\",\"targetPort\":80,\"usesHttps\":false}")
                     .get("isError").asBoolean() && draft.get() == lastDraft,
                     "invalid custom Repeater target is rejected without opening a draft");
+            check(call(client, server, "create_repeater_tab_http2", "{\"pseudoHeaders\":{\":method\":\"GET\",\":path\":\"/\",\":authority\":\"other.test\"},\"headers\":{},\"requestBody\":\"\",\"targetHostname\":\"h2.fixture.test\",\"targetPort\":443,\"usesHttps\":true}")
+                    .get("isError").asBoolean() && draft.get() == lastDraft,
+                    "mismatched HTTP/2 authority is rejected without opening a draft");
             var invalid = send(client, authenticated(server).POST(HttpRequest.BodyPublishers.ofString("{\"method\":\"ping\"}")));
             check(invalid.statusCode() == 400 && JsonValue.parse(invalid.body()).get("error").get("code").asInt() == -32600,
                     "malformed request");

@@ -36,6 +36,9 @@ public class RepeaterTool implements ToolModule {
             @Override public void receive(HttpService service, HttpMessage request, HttpMessage response, String caption) {
                 SwingUtilities.invokeLater(() -> receiveRequest(service, request, caption));
             }
+            @Override public void receive(HttpService service, HttpMessage request, HttpMessage response, String caption, HttpMode mode) {
+                SwingUtilities.invokeLater(() -> receiveRequest(service, request, caption, mode));
+            }
             @Override public void receiveFrame(WebSocketMessage frame, WebSocketConnection conn) {
                 SwingUtilities.invokeLater(() -> sendFrameToTab(frame, conn));
             }
@@ -1294,6 +1297,10 @@ public class RepeaterTool implements ToolModule {
      * when that is still the only tab, rather than opening tab 2 beside an empty tab 1.
      */
     RepeaterTab receiveRequest(HttpService svc, HttpMessage req, String caption) {
+        return receiveRequest(svc, req, caption, null);
+    }
+
+    RepeaterTab receiveRequest(HttpService svc, HttpMessage req, String caption, HttpMode mode) {
         if (TabStrip.count(tabs) == 1) {
             for (int i = 0; i < tabs.getTabCount(); i++) {
                 if (!(tabs.getComponentAt(i) instanceof RepeaterTab blank) || !blank.unused() || groupOf.get(blank) != null) continue;
@@ -1306,12 +1313,15 @@ public class RepeaterTool implements ToolModule {
                     closeIntro();
                     tabs.insertTab(title, null, tab, null, i);
                     TabStrip.closable(tabs, i);
+                    tab.setMode(mode);
                     tabs.setSelectedComponent(tab);
                 } finally { movingTab = false; }
                 return tab;
             }
         }
-        return newTab(svc, req, caption);
+        RepeaterTab tab = newTab(svc, req, caption);
+        tab.setMode(mode);
+        return tab;
     }
 
     /** Settings > Repeater: how a reissued request is prepared and followed. */
@@ -1520,6 +1530,10 @@ public class RepeaterTool implements ToolModule {
         private void refreshVersion() {
             Object m = modeCombo.getSelectedItem();
             versionChip.setText(m == HttpMode.HTTP_2 || m == HttpMode.HTTP_2_IGNORE_ALPN ? "HTTP/2" : "HTTP/1");
+        }
+
+        private void setMode(HttpMode mode) {
+            if (mode != null) modeCombo.setSelectedItem(mode);
         }
 
         /** Take the target of a URL pasted as a request. */

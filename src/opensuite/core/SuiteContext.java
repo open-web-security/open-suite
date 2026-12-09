@@ -17,6 +17,11 @@ public class SuiteContext {
         /** Receive a message sent from another tool. */
         void receive(HttpService service, HttpMessage request, HttpMessage response, String caption);
 
+        /** Receive a message with an optional requested transport mode. */
+        default void receive(HttpService service, HttpMessage request, HttpMessage response, String caption, HttpMode mode) {
+            receive(service, request, response, caption);
+        }
+
         /**
          * Receive a WebSocket frame sent from another tool's view, carrying the
          * connection the frame rode, so a tool that edits frames can load it.
@@ -380,8 +385,13 @@ public class SuiteContext {
     }
 
     public void sendTo(String toolName, HttpService svc, HttpMessage req, HttpMessage resp, String caption) {
+        sendTo(toolName, svc, req, resp, caption, null);
+    }
+
+    /** Send a message with an optional transport preference, such as an HTTP/2 Repeater draft. */
+    public void sendTo(String toolName, HttpService svc, HttpMessage req, HttpMessage resp, String caption, HttpMode mode) {
         MessageSink s = sinks.get(toolName);
-        if (s != null) s.receive(svc, req, resp, caption);
+        if (s != null) s.receive(svc, req, resp, caption, mode);
         for (java.util.function.Consumer<String> l : sendListeners) l.accept(toolName);
     }
 
