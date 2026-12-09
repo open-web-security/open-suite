@@ -1,8 +1,14 @@
 package opensuite.ui;
 
+import opensuite.script.Compiled;
+import opensuite.script.ScriptCompiler;
+import opensuite.script.TableColumnFn;
+
 import javax.swing.*;
 import javax.swing.table.TableColumn;
 import javax.swing.table.TableColumnModel;
+import javax.swing.table.TableModel;
+import java.awt.BorderLayout;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -12,16 +18,33 @@ import java.util.List;
  * column". Hidden columns are kept (removed from the column model, remembered
  * on the table) so they can be restored; the default layout is whatever the
  * table had the first time the menu saw it.
+ *
+ * <p>A table that can name the message behind a row passes {@link ColumnRows}
+ * to {@link #build(JTable, ColumnRows)}. Its custom columns are compiled and
+ * show the value the script computes. Other tables keep the old placeholder,
+ * so adding the menu to a table never required wiring a script API first.
  */
 public final class TableLayoutMenu {
     private TableLayoutMenu() {}
 
     private static final String HIDDEN = "opensuite.table.hidden";
     private static final String DEFAULT = "opensuite.table.default";
-    private static final String CUSTOM = "opensuite.table.customColumns";
+
+    private static final String[] SAMPLE_NAMES = {
+        "Status code", "Method", "Response length", "Error status?"
+    };
+    private static final String[] SAMPLE_SCRIPTS = {
+        "return requestResponse.response() == null ? \"\" : requestResponse.response().statusCode();\n",
+        "return requestResponse.request().method();\n",
+        "return requestResponse.response() == null ? \"\" : requestResponse.response().body().length;\n",
+        "return requestResponse.hasResponse() && requestResponse.response().statusCode() >= 400;\n"
+    };
+
+    /** Build the menu for a table with no custom-column support. */
+    public static JPopupMenu build(JTable table) { return build(table, null); }
 
     /** Build the menu for this table. */
-    public static JPopupMenu build(JTable table) {
+    public static JPopupMenu build(JTable table, ColumnRows rows) {
         JPopupMenu m = new JPopupMenu();
         JMenu layout = new JMenu("Table layout");
         layout.setFont(Ui.PLAIN);
@@ -54,7 +77,7 @@ public final class TableLayoutMenu {
         JMenuItem custom = new JMenuItem("Add custom column");
         custom.setFont(Ui.PLAIN);
         custom.setIcon(Glyphs.plus(14, Theme.MUTED));
-        custom.addActionListener(e -> addCustomColumn(table));
+        custom.addActionListener(e -> addCustomColumn(table, rows));
         m.add(custom);
         return m;
     }
@@ -86,20 +109,60 @@ public final class TableLayoutMenu {
         hidden(t).clear();
     }
 
-    /** A custom column: a name and a script; shown as a column whose cells say what it would compute. */
-    private static void addCustomColumn(JTable t) {
+    /** Ask for a name and a script, compile it, and add a column that shows what it computes. */
+    private static void addCustomColumn(JTable t, ColumnRows rows) {
         JTextField name = Ui.field("");
-        JTextArea script = new JTextArea("return requestResponse.response() == null ? \"\" : requestResponse.response().statusCode();", 6, 48);
+        JTextArea script = new JTextArea(SAMPLE_SCRIPTS[0], 6, 48);
         script.setFont(Ui.MONO);
-        JPanel form = new JPanel(new java.awt.BorderLayout(0, 6));
-        form.add(Ui.form("Column name:", name), java.awt.BorderLayout.NORTH);
-        form.add(Ui.vbox(Ui.label("Script (Object column(HttpRequestResponse requestResponse, Utilities utilities)):"),
-                Ui.scroll(script)), java.awt.BorderLayout.CENTER);
-        int ok = JOptionPane.showConfirmDialog(t, form, "Add custom column", JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE);
+        JComboBox<String> samples = new JComboBox<>(SAMPLE_NAMES);
+        samples.setFont(Ui.PLAIN);
+        samples.addActionListener(e -> script.setText(SAMPLE_SCRIPTS[samples.getSelectedIndex()]));
+        JPanel form = new JPanel(new BorderLayout(0, 6));
+        form.add(Ui.form("Column name:", name), BorderLayout.NORTH);
+        form.add(Ui.vbox(Ui.form("Sample:", samples),
+                Ui.label("Script (Object column(HttpRequestResponse requestResponse, Utilities utilities)):"),
+                Ui.scroll(script)), BorderLayout.CENTER);
+
+        int ok = JOptionPane.showConfirmDialog(t, form, "Add custom column",
+                JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE);
         if (ok != JOptionPane.OK_OPTION || name.getText().isBlank()) return;
+        String title = name.getText().strip();
+        String source = script.getText();
+
+        // A table with no message source keeps the old placeholder column.
+        if (rows == null) { addPlaceholder(t, title); return; }
+
+        ScriptCompiler compiler = ScriptCompiler.shared();
+        if (!compiler.available()) {
+            JOptionPane.showMessageDialog(t, "No Java compiler is available in this runtime.",
+                    "Add custom column", JOptionPane.ERROR_MESSAGE);
+            return;
+        }
+        Compiled<TableColumnFn> made = compiler.compileColumn(source);
+        if (!made.ok()) {
+            JOptionPane.showMessageDialog(t, String.join("\n", made.errors()),
+                    "Add custom column", JOptionPane.ERROR_MESSAGE);
+            return;
+        }
+
+        TableModel base = t.getModel();
+        CustomColumnModel model = base instanceof CustomColumnModel c ? c : new CustomColumnModel(base, rows);
+        if (model != base) {
+            // The existing columns keep their model indices and widths when the model is wrapped.
+            t.setAutoCreateColumnsFromModel(false);
+            t.setModel(model);
+        }
+        int index = model.add(title, made.fn());
+        TableColumn col = new TableColumn(index);
+        col.setHeaderValue(title);
+        col.setIdentifier("custom:" + title);
+        t.getColumnModel().addColumn(col);
+    }
+
+    private static void addPlaceholder(JTable t, String title) {
         TableColumn col = new TableColumn(0);
-        col.setHeaderValue(name.getText().strip());
-        col.setIdentifier("custom:" + name.getText().strip());
+        col.setHeaderValue(title);
+        col.setIdentifier("custom:" + title);
         col.setCellRenderer(new javax.swing.table.DefaultTableCellRenderer() {
             @Override public java.awt.Component getTableCellRendererComponent(JTable tb, Object v, boolean sel, boolean f, int r, int c) {
                 super.getTableCellRendererComponent(tb, "", sel, f, r, c);

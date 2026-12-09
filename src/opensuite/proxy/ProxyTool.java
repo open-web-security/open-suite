@@ -794,7 +794,17 @@ public class ProxyTool implements ToolModule {
             JButton help = opensuite.ui.Glyphs.button(opensuite.ui.Glyphs.help(), "About the history", () -> JOptionPane.showMessageDialog(this,
                     "All requests that have passed through the proxy, newest first.\nClick the filter bar to configure which items are shown.",
                     "HTTP history", JOptionPane.INFORMATION_MESSAGE));
-            JButton kebab = opensuite.ui.Glyphs.menuButton("Table layout and custom columns", () -> opensuite.ui.TableLayoutMenu.build(table));
+            JButton kebab = opensuite.ui.Glyphs.menuButton("Table layout and custom columns",
+                    () -> opensuite.ui.TableLayoutMenu.build(table, new opensuite.ui.ColumnRows() {
+                        @Override public Object key(int row) { return model.at(row); }
+                        @Override public opensuite.script.api.HttpRequestResponse message(int row) {
+                            opensuite.core.LogEntry e = model.at(row);
+                            if (e == null || e.request() == null) return null;
+                            return new opensuite.script.api.HttpRequestResponse(
+                                    opensuite.script.api.HttpRequest.of(e.service(), e.request()),
+                                    e.response() == null ? null : opensuite.script.api.HttpResponse.of(e.response()));
+                        }
+                    }));
             if (Ui.fontGrowth() > 0) {
                 // At the usual 13px the bar is as tall as its search field and no taller.
                 int h = urlSearch.getPreferredSize().height;

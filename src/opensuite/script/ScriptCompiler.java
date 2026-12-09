@@ -87,6 +87,10 @@ public final class ScriptCompiler {
     @SuppressWarnings("unchecked")
     public Compiled<FilterFn> compileFilter(String source) { return (Compiled<FilterFn>) compile(ScriptKind.FILTER, source); }
 
+    /** Compile a custom column, or take it from the cache. */
+    @SuppressWarnings("unchecked")
+    public Compiled<TableColumnFn> compileColumn(String source) { return (Compiled<TableColumnFn>) compile(ScriptKind.TABLE_COLUMN, source); }
+
     private static volatile ScriptCompiler shared;
 
     /** One compiler for the filter windows, which have no project context of their own to ask. */
