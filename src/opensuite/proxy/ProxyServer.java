@@ -551,6 +551,14 @@ public class ProxyServer {
                                     boolean secure, HttpService known) throws Exception {
             byte[] requestBody;
             try { requestBody = readBody(in, headMsg); }
+            catch (BodyFraming undetermined) {
+                // Refused, not forwarded: the bytes after this head cannot be
+                // attributed, so the connection ends with the answer.
+                out.write(Bytes.bytes("HTTP/1.1 400 Bad Request\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"));
+                out.flush();
+                ctx.alert("proxy", "Refused a request whose body length is unclear: " + undetermined.getMessage());
+                return false;
+            }
             catch (HttpClient.CappedBody.Full tooLarge) {
                 // A request body past the limit is refused rather than held in memory.
                 out.write(Bytes.bytes("HTTP/1.1 413 Content Too Large\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"));
@@ -1041,6 +1049,11 @@ public class ProxyServer {
         HeadTooLarge() { super("the head is longer than " + MAX_HEAD + " bytes"); }
     }
 
+    /** A request whose body length cannot be determined, so the connection cannot be trusted after it. */
+    static final class BodyFraming extends IOException {
+        BodyFraming(String why) { super(why); }
+    }
+
     /** Refuse a request whose head is too long: say so and let the connection close. */
     private static void refuseHead(OutputStream out) {
         try {
@@ -1073,9 +1086,30 @@ public class ProxyServer {
      *  body is streamed through a small buffer, so a bogus Content-Length or
      *  chunk header from a client costs nothing beyond the bytes that
      *  actually arrive. */
-    private static byte[] readBody(InputStream in, HttpMessage head) throws IOException {
-        String te = head.header("Transfer-Encoding");
-        if (te != null && te.toLowerCase(Locale.ROOT).contains("chunked")) {
+    static byte[] readBody(InputStream in, HttpMessage head) throws IOException {
+        List<String> te = head.headers("Transfer-Encoding");
+        if (!te.isEmpty()) {
+            // With Transfer-Encoding present the body's length comes from it and
+            // Content-Length is not to be believed: a request carrying both is the
+            // classic request-smuggling pair, and the two ends disagreeing about
+            // where the body ends leaves the next request to be read out of this
+            // one. Chunked is the only framing a request may use; anything else
+            // leaves the length undeterminable, so refuse it and close rather than
+            // hand the rest of the connection over to be parsed as requests.
+            StringBuilder codings = new StringBuilder();
+            for (String v : te) {
+                for (String one : v.split(",")) {
+                    String name = one.trim().toLowerCase(Locale.ROOT);
+                    if (name.isEmpty()) continue;
+                    if (codings.length() > 0) codings.append(',');
+                    codings.append(name);
+                }
+            }
+            String joined = codings.toString();
+            if (!joined.endsWith("chunked")) throw new BodyFraming("Transfer-Encoding without chunked");
+            head.removeHeader("Content-Length");
+        }
+        if (!te.isEmpty()) {
             HttpClient.CappedBody out = new HttpClient.CappedBody(HttpClient.bodyLimit());
             byte[] buf = new byte[8192];
             while (true) {
@@ -1085,8 +1119,12 @@ public class ProxyServer {
                 int semi = sz.indexOf(';');
                 if (semi >= 0) sz = sz.substring(0, semi);
                 int n;
-                try { n = Integer.parseInt(sz.trim(), 16); } catch (Exception e) { break; }
-                if (n < 0) break;
+                // A chunk size that cannot be read leaves the body's end unknown:
+                // stop here rather than let the rest of the connection be parsed
+                // as if it were requests.
+                try { n = Integer.parseInt(sz.trim(), 16); }
+                catch (NumberFormatException notHex) { throw new BodyFraming("a chunk size that is not hexadecimal"); }
+                if (n < 0) throw new BodyFraming("a negative chunk size");
                 out.write(Bytes.bytes(Integer.toHexString(n) + "\r\n"));
                 if (n == 0) {
                     // Read the whole trailer section: any field line after the
@@ -1109,14 +1147,26 @@ public class ProxyServer {
                     remaining -= k;
                 }
                 out.write(Bytes.bytes("\r\n"));
-                in.read(); in.read();
+                // The line break after the chunk's data, read as a line so a bare
+                // LF is consumed whole rather than taking a byte of the next one.
+                if (HttpClient.readChunkLine(in) == null) throw new BodyFraming("a chunk ended early");
             }
             return out.toByteArray();
         }
-        String cl = head.header("Content-Length");
-        if (cl == null) return new byte[0];
-        int n;
-        try { n = Integer.parseInt(cl.trim()); } catch (Exception e) { return new byte[0]; }
+        List<String> cls = head.headers("Content-Length");
+        if (cls.isEmpty()) return new byte[0];
+        // One value only, and a plain non-negative number. A second value that
+        // disagrees, a comma-joined pair, or a number too large for an int leaves
+        // the length uncertain; treating it as no body would leave the bytes on
+        // the connection to be read as the next request.
+        String cl = cls.get(0).trim();
+        for (String other : cls) if (!other.trim().equals(cl)) throw new BodyFraming("two Content-Length values that differ");
+        int n = 0;
+        if (!cl.isEmpty()) {
+            if (!cl.chars().allMatch(Character::isDigit)) throw new BodyFraming("Content-Length is not a number");
+            try { n = Integer.parseInt(cl); }
+            catch (NumberFormatException tooBig) { throw new BodyFraming("Content-Length is too large"); }
+        }
         if (n <= 0) return new byte[0];
         HttpClient.CappedBody out = new HttpClient.CappedBody(HttpClient.bodyLimit());
         byte[] buf = new byte[8192];
