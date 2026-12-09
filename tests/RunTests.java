@@ -32,6 +32,7 @@ public final class RunTests {
         new opensuite.core.ProjectObjectFilterTest().run();
         new opensuite.core.MessageStoreDiskTest().run();
         new opensuite.core.WebSocketStoreTest().run();
+        new opensuite.core.WebSocketPreviewTest().run();
         new opensuite.session.SessionTest().run();
         new opensuite.session.ExtractionOverflowTest().run();
         new opensuite.intruder.PayloadProcessorTest().run();
