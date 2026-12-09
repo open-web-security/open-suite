@@ -3158,13 +3158,13 @@ public class DashboardTool implements ToolModule {
             // Asked for: every URL is a scan of its own, with its own tasks and its own scope.
             for (String one : w.targetUrls()) {
                 startSpiderFor(java.util.List.of(one), w.crawlAndAudit(), w.config(), w.threads(), w.isolated(), w.apiOnly() ? "API scan" : null,
-                        w.login().auth(), custom);
+                        w.scanAuth(), custom);
             }
             return;
         }
         // One job for every URL listed: a single crawl task and audit task.
         startSpiderFor(w.targetUrls(), w.crawlAndAudit(), w.config(), w.threads(), w.isolated(), w.apiOnly() ? "API scan" : null,
-                w.login().auth(), custom);
+                w.scanAuth(), custom);
     }
 
     private final java.util.List<opensuite.engine.ZapScanner.Item> pendingActive = new ArrayList<>(), pendingPassive = new ArrayList<>();

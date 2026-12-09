@@ -31,7 +31,7 @@ import java.util.Set;
  */
 public final class ScanAuth {
 
-    public enum Mode { NONE, BROWSER, CREDENTIALS }
+    public enum Mode { NONE, BROWSER, CREDENTIALS, TOKEN }
 
     /**
      * One header the scanner sends. {@code site} is the service it belongs to,
@@ -169,6 +169,8 @@ public final class ScanAuth {
     public String loginUrl = "";
     /** Log in again by itself when the session ends. */
     public boolean relogin = true;
+    /** Where the bearer token comes from in {@link Mode#TOKEN}, or null. */
+    public TokenSource tokenSource;
 
     /** True when the scan sends nothing of its own: no session and no extra headers. */
     public boolean isEmpty() {
@@ -181,6 +183,7 @@ public final class ScanAuth {
         return switch (mode) {
             case BROWSER -> "the browser's session (" + names(headers) + ")" + extras;
             case CREDENTIALS -> "a login as " + username + extras;
+            case TOKEN -> "a bearer token (" + tokenSource.describe() + ")" + extras;
             case NONE -> extra.isEmpty() ? "no login" : extra.size() + " extra header(s)";
         };
     }
@@ -196,7 +199,7 @@ public final class ScanAuth {
         a.mode = mode; a.headers.addAll(headers); a.extra.addAll(extra); a.follow = follow;
         a.checks.addAll(checks); a.skipLogout = skipLogout; a.skipLoops = skipLoops; a.sessionMissing = sessionMissing; a.username = username; a.password = password;
         a.avoid.addAll(avoid); a.dropCookies.addAll(dropCookies); a.monitor = monitor; a.pauseOnLoss = pauseOnLoss;
-        a.loginUrl = loginUrl; a.relogin = relogin;
+        a.loginUrl = loginUrl; a.relogin = relogin; a.tokenSource = tokenSource;
         for (Map.Entry<String, Map<String, String>> e : storage.entrySet()) a.storage.put(e.getKey(), new LinkedHashMap<>(e.getValue()));
         return a;
     }

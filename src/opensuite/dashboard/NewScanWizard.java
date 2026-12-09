@@ -107,6 +107,12 @@ public class NewScanWizard extends JDialog {
     public int threads()           { return resourcePool.concurrency(); }
     public opensuite.core.ResourcePool resourcePool() { return resourcePool.selected(); }
     public ApplicationLoginPanel login() { return login; }
+
+    /** How the scan stays logged in: the API definition's token for an API-only scan that has one, else the login step's. */
+    public opensuite.engine.ScanAuth scanAuth() {
+        opensuite.engine.ScanAuth token = typeApiOnly.isSelected() ? apiDefinition.scanAuth() : null;
+        return token != null ? token : login.auth();
+    }
     public ApiDefinitionPanel apiDefinition() { return apiDefinition; }
 
     public String targetUrl() {

@@ -33,6 +33,31 @@ public final class ScanWizardTest {
     public void run() {
         Harness.suite("scan wizard");
 
+        Harness.test("an OpenAPI file with a client credentials scheme is read for it, and the entry makes a token scan", () -> {
+            ApiDefinitionPanel p = new ApiDefinitionPanel();
+            p.parse("{\"openapi\":\"3.0.0\",\"paths\":{\"/a\":{\"get\":{}}},\"components\":{\"securitySchemes\":{\"o\":{\"type\":\"oauth2\","
+                    + "\"flows\":{\"clientCredentials\":{\"tokenUrl\":\"https://auth.test/token\",\"scopes\":{\"read\":\"r\"}}}}}}}", "api.json");
+            Expect.isNull(p.scanAuth(), "the definition only seeds the entry: no secret, no token auth");
+            p.setOAuth2(new OAuth2Dialog.Entry("https://auth.test/token", "id", "secret", "read"));
+            opensuite.engine.ScanAuth a = p.scanAuth();
+            Expect.notNull(a, "token auth");
+            Expect.equal(a.mode, opensuite.engine.ScanAuth.Mode.TOKEN, "mode");
+            Expect.isFalse(a.describe().contains("secret"), "secret not shown");
+            p.setOAuth2(new OAuth2Dialog.Entry("https://auth.test/token", "id", "", ""));
+            Expect.isNull(p.scanAuth(), "an entry without a secret makes no token scan");
+        });
+
+        Harness.test("only an http address is warned about", () -> {
+            Expect.isTrue(OAuth2Dialog.plainHttp(" HTTP://auth.test/token"), "http");
+            Expect.isFalse(OAuth2Dialog.plainHttp("https://auth.test/token"), "https");
+            Expect.isFalse(OAuth2Dialog.plainHttp(""), "empty");
+        });
+
+        Harness.test("scopes are split on spaces and commas", () -> {
+            Expect.equal(new OAuth2Dialog.Entry("u", "i", "s", " read, write  admin ").scopeList(), java.util.List.of("read", "write", "admin"), "scopes");
+            Expect.equal(new OAuth2Dialog.Entry("u", "i", "s", "").scopeList(), java.util.List.of(), "none");
+        });
+
         Harness.test("a scope rule that names only a host offers a start only when there is one to offer", () -> {
             java.util.List<String> seen = java.util.List.of("http://127.0.0.1:3000", "https://shop.test", "http://127.0.0.1:4200", "http://one.test:8080");
             java.util.List<String> none = java.util.List.of();

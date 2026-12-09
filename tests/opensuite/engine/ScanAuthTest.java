@@ -36,6 +36,17 @@ public final class ScanAuthTest {
         HttpService app = HttpService.of("app.test", 443, true), api = HttpService.of("api.test", 443, true),
                 other = HttpService.of("elsewhere.test", 443, true);
 
+        Harness.test("a token scan is described by its client and never by a secret", () -> {
+            ScanAuth a = new ScanAuth();
+            a.mode = ScanAuth.Mode.TOKEN;
+            a.tokenSource = new ClientCredentialsSource("http://x/token", "client-7", "s3cr3t", List.of());
+            Expect.isTrue(a.describe().contains("client-7"), "client named");
+            Expect.isFalse(a.describe().contains("s3cr3t"), "secret not shown");
+            Expect.isFalse(a.isEmpty(), "a token scan is not an empty one");
+            Expect.isTrue(a.copy().tokenSource == a.tokenSource, "copy keeps the token source");
+            Expect.equal(a.copy().mode, ScanAuth.Mode.TOKEN, "copy keeps the mode");
+        });
+
         Harness.test("session headers are told from ordinary ones", () -> {
             for (String n : List.of("Cookie", "Authorization", "X-Api-Key", "X-Auth-Token", "X-CSRF-Token", "X-XSRF-TOKEN", "apikey"))
                 Expect.isTrue(ScanAuth.isAuthHeader(n), n);
