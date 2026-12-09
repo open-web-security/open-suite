@@ -57,7 +57,8 @@ final class McpContent {
         String media = type.split(";", 2)[0].strip().toLowerCase(Locale.ROOT);
         if (media.startsWith("text/") || media.endsWith("/json") || media.endsWith("+json")
                 || media.endsWith("/xml") || media.endsWith("+xml") || media.endsWith("/javascript")
-                || media.equals("application/x-www-form-urlencoded")) return StandardCharsets.UTF_8;
+                || media.equals("application/x-www-form-urlencoded") || media.equals("application/octet-stream")
+                || media.equals("application/binary")) return StandardCharsets.UTF_8;
         return null;
     }
 

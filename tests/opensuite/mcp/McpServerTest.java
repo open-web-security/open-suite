@@ -107,6 +107,17 @@ public final class McpServerTest {
                     "HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Encoding: br\r\n\r\n"
                             .getBytes(java.nio.charset.StandardCharsets.ISO_8859_1), brotliHello))));
             check("hello".equals(brotli.get("body").get("text").asString()), "Brotli text decodes");
+            var genericText = JsonValue.parse(McpContent.message(new HttpMessage(opensuite.core.Bytes.concat(
+                    "HTTP/1.1 200 OK\r\nContent-Type: application/octet-stream\r\n\r\n"
+                            .getBytes(java.nio.charset.StandardCharsets.ISO_8859_1),
+                    "plain UTF-8 response".getBytes(java.nio.charset.StandardCharsets.UTF_8)))));
+            check("plain UTF-8 response".equals(genericText.get("body").get("text").asString()),
+                    "UTF-8 text in a generic binary MIME type is readable");
+            var binaryHttp = JsonValue.parse(McpContent.message(new HttpMessage(opensuite.core.Bytes.concat(
+                    "HTTP/1.1 200 OK\r\nContent-Type: application/octet-stream\r\n\r\n"
+                            .getBytes(java.nio.charset.StandardCharsets.ISO_8859_1), new byte[]{0, 1, 2}))));
+            check("AAEC".equals(binaryHttp.get("body").get("base64").asString()),
+                    "control bytes in a generic binary MIME type stay Base64");
             check("AQI=".equals(call(client, server, "get_websocket_traffic", "{\"index\":0}")
                     .get("structuredContent").get("payload").get("base64").asString()), "binary WebSocket payload");
             check(longText.equals(call(client, server, "get_websocket_traffic", "{\"index\":1}")
