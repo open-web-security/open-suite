@@ -92,7 +92,9 @@ final class McpContent {
     }
 
     static boolean matches(Predicate<String> filter, opensuite.core.WebSocketMessage frame) {
-        if (frame.op != opensuite.core.WebSocketMessage.Op.TEXT) return false;
+        if (frame.op != opensuite.core.WebSocketMessage.Op.TEXT) {
+            return filter.test(Base64.getEncoder().encodeToString(frame.payload()));
+        }
         String text = decodedText(frame.payload(), StandardCharsets.UTF_8);
         return text != null && filter.test(text);
     }

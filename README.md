@@ -129,6 +129,8 @@ Listing tools accept optional `offset`, `limit`, and a case-insensitive
 `nextOffset` until it is null. The lists omit query strings, headers and payloads.
 For HTTP history, WebSocket history and Organizer, set `searchContent: true`
 to also match stored HTTP headers, text bodies or WebSocket text frames.
+Binary WebSocket frame searches match the Base64 payload shown by the detail
+tool.
 The detail tools return the recorded headers and payloads with their stored
 length. HTTP bodies using gzip, deflate or Brotli are decoded to readable text
 when possible; `wireBodyBase64` retains the compressed bytes. Other binary bytes

@@ -135,6 +135,14 @@ public final class McpServerTest {
                     "control bytes in a generic binary MIME type stay Base64");
             check("AQI=".equals(call(client, server, "get_websocket_traffic", "{\"index\":0}")
                     .get("structuredContent").get("payload").get("base64").asString()), "binary WebSocket payload");
+            check(call(client, server, "get_websocket_traffics",
+                    "{\"search\":\"AQI=\",\"searchContent\":true}")
+                    .get("structuredContent").get("total").asInt() == 1,
+                    "WebSocket content search matches returned Base64 for binary frames");
+            check(call(client, server, "get_proxy_websocket_history_regex",
+                    "{\"count\":10,\"offset\":0,\"regex\":\"AQI=\"}")
+                    .get("structuredContent").get("total").asInt() == 1,
+                    "WebSocket regex search matches binary payload output");
             check(longText.equals(call(client, server, "get_websocket_traffic", "{\"index\":1}")
                     .get("structuredContent").get("payload").get("text").asString()), "untruncated WebSocket text");
             check("a+b".equals(call(client, server, "url_encode", "{\"text\":\"a b\"}")
