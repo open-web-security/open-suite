@@ -22,6 +22,16 @@ public final class McpServer implements AutoCloseable {
     private static final String EMPTY_SCHEMA = """
             {"type":"object","properties":{},"additionalProperties":false}
             """;
+    private static final String PROJECT_OPTIONS_SCHEMA = """
+            {"type":"object","properties":{"advancedScopeEditor":{"type":"boolean"}},
+             "required":["advancedScopeEditor"],"additionalProperties":false}
+            """;
+    private static final String USER_OPTIONS_SCHEMA = """
+            {"type":"object","properties":{
+              "editorFontFamily":{"type":"string","minLength":1},
+              "editorFontSize":{"type":"integer","minimum":6,"maximum":40}},
+             "required":["editorFontFamily","editorFontSize"],"additionalProperties":false}
+            """;
     private static final String PAGE_SCHEMA = """
             {"type":"object","properties":{
               "offset":{"type":"integer","minimum":0,"default":0},
@@ -66,6 +76,8 @@ public final class McpServer implements AutoCloseable {
             new Tool("get_scanner_issues", "List recorded scanner findings. Use nextOffset to continue.", PAGE_SCHEMA, true),
             new Tool("output_project_options", "Read project storage and scope options.", EMPTY_SCHEMA, true),
             new Tool("output_user_options", "Read editor font and release channel preferences.", EMPTY_SCHEMA, true),
+            new Tool("set_project_options", "Save the scope editor display mode for the project.", PROJECT_OPTIONS_SCHEMA, false),
+            new Tool("set_user_options", "Save the message editor font preference.", USER_OPTIONS_SCHEMA, false),
             new Tool("get_active_editor_contents", "Read the most recently focused HTTP message editor in the main window.", EMPTY_SCHEMA, true),
             new Tool("url_encode", "Form-URL encode UTF-8 text.", TEXT_SCHEMA, true),
             new Tool("url_decode", "Decode form-URL encoded UTF-8 text.", TEXT_SCHEMA, true),
@@ -191,6 +203,8 @@ public final class McpServer implements AutoCloseable {
                 case "get_scanner_issues" -> page(arguments, context.issues(), McpServer::issueRow);
                 case "output_project_options" -> projectOptions(arguments);
                 case "output_user_options" -> userOptions(arguments);
+                case "set_project_options" -> setProjectOptions(arguments);
+                case "set_user_options" -> setUserOptions(arguments);
                 case "get_active_editor_contents" -> activeEditorContents(arguments);
                 case "url_encode" -> textResult(java.net.URLEncoder.encode(textArgument(arguments), StandardCharsets.UTF_8));
                 case "url_decode" -> textResult(java.net.URLDecoder.decode(textArgument(arguments), StandardCharsets.UTF_8));
@@ -232,6 +246,31 @@ public final class McpServer implements AutoCloseable {
 
     private static void requireEmpty(JsonValue arguments) {
         if (arguments != null && !arguments.keys().isEmpty()) throw new IllegalArgumentException();
+    }
+
+    private String setProjectOptions(JsonValue arguments) {
+        JsonValue advanced = arguments == null ? null : arguments.get("advancedScopeEditor");
+        if (advanced == null || !advanced.isBoolean() || !arguments.keys().equals(Set.of("advancedScopeEditor"))) {
+            throw new IllegalArgumentException();
+        }
+        context.settings().setBool(opensuite.core.ProjectOptions.SCOPE_ADVANCED, advanced.asBoolean());
+        return projectOptions(null);
+    }
+
+    private String setUserOptions(JsonValue arguments) {
+        int size = integer(arguments, "editorFontSize", 0);
+        String family = arguments == null ? null : string(arguments.get("editorFontFamily"));
+        if (size < 6 || size > 40 || family == null
+                || !arguments.keys().equals(Set.of("editorFontFamily", "editorFontSize"))) {
+            throw new IllegalArgumentException();
+        }
+        for (String candidate : java.awt.GraphicsEnvironment.getLocalGraphicsEnvironment().getAvailableFontFamilyNames()) {
+            if (candidate.equalsIgnoreCase(family)) {
+                context.settings().set("editor.font", candidate + " " + size + "pt");
+                return userOptions(null);
+            }
+        }
+        return toolError("Editor font family is not installed.");
     }
 
     private String activeEditorContents(JsonValue arguments) {

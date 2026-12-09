@@ -102,6 +102,9 @@ Copy the access token from the tab.
 - `get_scanner_issues` lists findings already recorded in the project.
 - `output_project_options` and `output_user_options` read selected storage,
   scope, editor and release-channel settings.
+- `set_project_options` saves the scope editor display mode for the next
+  opening. `set_user_options` saves an installed message editor font family
+  and size.
 - `get_active_editor_contents` reads the most recently focused HTTP message
   editor in the main window. Focus the editor before calling the tool.
 - `create_repeater` takes an HTTP history ID and opens an unsent draft in

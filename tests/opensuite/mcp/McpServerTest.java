@@ -52,7 +52,7 @@ public final class McpServerTest {
                     "{\"jsonrpc\":\"2.0\",\"method\":\"notifications/initialized\"}"))).statusCode() == 202,
                     "initialization notification");
             check(post(client, server, "{\"jsonrpc\":\"2.0\",\"id\":2,\"method\":\"tools/list\"}")
-                    .get("result").get("tools").asArray().size() == 16, "tool discovery");
+                    .get("result").get("tools").asArray().size() == 18, "tool discovery");
             JsonValue page = call(client, server, "get_http_traffics", "{\"limit\":1}").get("structuredContent");
             check(page.get("total").asInt() == 2 && page.get("nextOffset").asInt() == 1, "HTTP pagination");
             JsonValue row = page.get("items").at(0);
@@ -95,6 +95,21 @@ public final class McpServerTest {
             var user = call(client, server, "output_user_options", "{}").get("structuredContent");
             check("Monospaced 15pt".equals(user.get("user_options").get("editorFont").asString())
                     && !user.raw().contains("fixture-secret"), "allowlisted user options");
+            try {
+                check(call(client, server, "set_project_options", "{\"advancedScopeEditor\":true}")
+                        .get("structuredContent").get("project_options").get("advancedScopeEditor").asBoolean()
+                        && context.scope().isEmpty(), "project display mode preserves scope rules");
+                check("Monospaced 16pt".equals(call(client, server, "set_user_options",
+                        "{\"editorFontFamily\":\"Monospaced\",\"editorFontSize\":16}")
+                        .get("structuredContent").get("user_options").get("editorFont").asString()), "set editor font");
+                check(call(client, server, "set_user_options", "{\"rest.key\":\"changed\"}").get("isError").asBoolean()
+                        && "fixture-secret".equals(context.settings().get("rest.key", "")), "other settings are rejected");
+            } finally {
+                context.settings().remove(opensuite.core.ProjectOptions.SCOPE_ADVANCED);
+                context.settings().remove("editor.font");
+                context.settings().remove(opensuite.core.ProjectOptions.BODY_CAP_KB);
+                context.settings().remove("rest.key");
+            }
             check(call(client, server, "get_active_editor_contents", "{}").get("isError").asBoolean(),
                     "missing active editor");
             var editorFrame = new java.util.concurrent.FutureTask<java.awt.Frame>(() -> {

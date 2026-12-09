@@ -245,13 +245,14 @@ public class MessageEditor extends JPanel {
 
         // Installed before any text is set: swapping the kit resets the document.
         prettyPane.setEditorKit(new CharWrapKit());
-        prettyPane.setFont(Ui.MONO);
+        Font messageFont = configuredMessageFont(ctx);
+        prettyPane.setFont(messageFont);
         prettyPane.setEditable(editable);
         prettyPane.setBackground(Theme.CONTENT);   // white, as request/response editors are
         prettyPane.setMargin(new Insets(2, 5, 2, 4));
         rawArea.setMargin(new Insets(2, 5, 2, 4));
 
-        rawArea.setFont(Ui.MONO);
+        rawArea.setFont(messageFont);
         rawArea.setEditable(editable);
         rawArea.setLineWrap(true);
         rawArea.setWrapStyleWord(false);
@@ -965,6 +966,20 @@ public class MessageEditor extends JPanel {
     }
     public HttpService service()  { return service; }
     public byte[] bytes()         { return message.raw(); }
+
+    private static Font configuredMessageFont(SuiteContext context) {
+        if (context == null) return Ui.MONO;
+        String specification = context.settings().get("editor.font", "");
+        int split = specification.lastIndexOf(' ');
+        if (split <= 0 || !specification.endsWith("pt")) return Ui.MONO;
+        try {
+            int size = Integer.parseInt(specification.substring(split + 1, specification.length() - 2));
+            if (size >= 6 && size <= 40) return new Font(specification.substring(0, split), Font.PLAIN, size);
+        } catch (NumberFormatException ignored) {
+            // A malformed saved preference uses the default font.
+        }
+        return Ui.MONO;
+    }
 
     /** The context this editor was given; null for a viewer not yet given one. */
     SuiteContext context() { return ctx; }
