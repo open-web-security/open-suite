@@ -1,7 +1,9 @@
 package opensuite.mcp;
 
 import opensuite.core.HttpMessage;
+import opensuite.core.HttpClient;
 
+import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.charset.CharacterCodingException;
 import java.nio.charset.Charset;
@@ -18,13 +20,33 @@ final class McpContent {
 
     static String message(HttpMessage message) {
         if (message == null) return "null";
+        Body body = decodeBody(message);
+        String wireBody = body.decoded()
+                ? ",\"wireBodyBase64\":" + quote(Base64.getEncoder().encodeToString(message.body())) : "";
         return "{\"headers\":" + quote(message.headerText()) + ",\"body\":"
-                + payload(message.body(), textCharset(message)) + "}";
+                + payload(body.bytes(), textCharset(message, body.decoded())) + wireBody + "}";
     }
 
-    private static Charset textCharset(HttpMessage message) {
+    private record Body(byte[] bytes, boolean decoded) {}
+
+    private static Body decodeBody(HttpMessage message) {
+        byte[] wireBody = message.body();
         String encoding = message.header("Content-Encoding");
-        if (encoding != null && !encoding.isBlank() && !"identity".equalsIgnoreCase(encoding.trim())) return null;
+        if (encoding != null && !encoding.isBlank() && !"identity".equalsIgnoreCase(encoding.trim())) {
+            int maxDecodedBytes = (int) Math.min(64L << 20, HttpClient.unpackLimit());
+            try {
+                byte[] decoded = HttpClient.decodeBody(encoding, wireBody, maxDecodedBytes);
+                if (decoded != null) return new Body(decoded, true);
+            } catch (IOException | RuntimeException | LinkageError ignored) {
+                // Keep malformed, unknown, or oversized encodings byte-for-byte as captured.
+            }
+        }
+        return new Body(wireBody, false);
+    }
+
+    private static Charset textCharset(HttpMessage message, boolean contentDecoded) {
+        String encoding = message.header("Content-Encoding");
+        if (!contentDecoded && encoding != null && !encoding.isBlank() && !"identity".equalsIgnoreCase(encoding.trim())) return null;
         String declared = message.charsetName();
         if (!declared.isEmpty()) {
             try { return Charset.forName(declared); }
@@ -63,7 +85,8 @@ final class McpContent {
     static boolean matches(Predicate<String> filter, HttpMessage message) {
         if (message == null) return false;
         if (filter.test(message.headerText())) return true;
-        String text = decodedText(message.body(), textCharset(message));
+        Body body = decodeBody(message);
+        String text = decodedText(body.bytes(), textCharset(message, body.decoded()));
         return text != null && filter.test(text);
     }
 

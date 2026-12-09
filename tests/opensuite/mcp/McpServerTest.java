@@ -31,7 +31,14 @@ public final class McpServerTest {
                 entry.service(), request, entry.response(), "Example", "proxy"));
         context.scope().include().add(opensuite.core.Scope.Rule.prefix("https://scope.fixture.test/app", true));
         context.scope().exclude().add(new opensuite.core.Scope.Rule("https", "private\\.fixture\\.test", "443", ".*"));
-        context.store().add(new LogEntry("proxy", entry.service(), request));
+        var compressedEntry = new LogEntry("proxy", entry.service(),
+                new HttpMessage("GET /compressed HTTP/1.1\r\nHost: example.test\r\n\r\n".getBytes()));
+        String compressedLongText = "compressed-only-" + "xyz".repeat(3000);
+        byte[] compressedText = gzip(compressedLongText);
+        compressedEntry.setResponse(new HttpMessage(opensuite.core.Bytes.concat(
+                "HTTP/1.1 200 OK\r\nContent-Type: text/plain; charset=UTF-8\r\nContent-Encoding: gzip\r\n\r\n"
+                        .getBytes(java.nio.charset.StandardCharsets.ISO_8859_1), compressedText)));
+        context.store().add(compressedEntry);
         context.wsStore().add(new WebSocketMessage(7, "example.test", WebSocketMessage.Direction.S2C,
                 WebSocketMessage.Op.BINARY, new byte[]{1, 2}, false));
         context.wsStore().add(new WebSocketMessage(7, "example.test", WebSocketMessage.Direction.S2C,
@@ -83,6 +90,12 @@ public final class McpServerTest {
                     .get("structuredContent");
             check(longText.equals(exchange.get("response").get("body").get("text").asString()),
                     "HTTP text stays intact above 5000 characters");
+            var compressedExchange = call(client, server, "get_http_traffic", "{\"id\":" + compressedEntry.number() + "}")
+                    .get("structuredContent").get("response");
+            check(compressedLongText.equals(compressedExchange.get("body").get("text").asString())
+                    && java.util.Base64.getEncoder().encodeToString(compressedText)
+                    .equals(compressedExchange.get("wireBodyBase64").asString()),
+                    "compressed text is readable while wire bytes are preserved");
             check("AQI=".equals(call(client, server, "get_websocket_traffic", "{\"index\":0}")
                     .get("structuredContent").get("payload").get("base64").asString()), "binary WebSocket payload");
             check(longText.equals(call(client, server, "get_websocket_traffic", "{\"index\":1}")
@@ -114,6 +127,10 @@ public final class McpServerTest {
                 check(call(client, server, tool, "{\"search\":\"abcdefg.ij\",\"regex\":true,\"searchContent\":true}")
                         .get("structuredContent").get("total").asInt() == 1, "content search for " + tool);
             }
+            check(call(client, server, "get_http_traffics",
+                    "{\"search\":\"compressed-only\",\"searchContent\":true}")
+                    .get("structuredContent").get("total").asInt() == 1,
+                    "content search also reads decoded compressed text");
             String compatibleSearch = "{\"count\":1,\"offset\":0,\"regex\":\"abcdefg.ij\"}";
             var compatibleHttp = call(client, server, "get_proxy_http_history_regex", compatibleSearch)
                     .get("structuredContent").get("items").at(0);
@@ -301,5 +318,17 @@ public final class McpServerTest {
 
     private static void check(boolean condition, String step) {
         if (!condition) throw new AssertionError("MCP HTTP integration: " + step);
+    }
+
+    private static byte[] gzip(String text) {
+        try {
+            var bytes = new java.io.ByteArrayOutputStream();
+            try (var gzip = new java.util.zip.GZIPOutputStream(bytes)) {
+                gzip.write(text.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            }
+            return bytes.toByteArray();
+        } catch (java.io.IOException e) {
+            throw new AssertionError("Could not create compressed MCP fixture", e);
+        }
     }
 }

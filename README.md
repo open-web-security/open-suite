@@ -130,7 +130,9 @@ Listing tools accept optional `offset`, `limit`, and a case-insensitive
 For HTTP history, WebSocket history and Organizer, set `searchContent: true`
 to also match stored HTTP headers, text bodies or WebSocket text frames.
 The detail tools return the recorded headers and payloads with their stored
-length. Text is returned directly and binary or compressed bytes use Base64.
+length. HTTP bodies using gzip, deflate or Brotli are decoded to readable text
+when possible; `wireBodyBase64` retains the compressed bytes. Other binary bytes
+use Base64.
 
 Clients that expect other tool names can call `get_proxy_http_history`,
 `get_proxy_websocket_history`, or their `_regex` variants with `count` and
