@@ -34,9 +34,10 @@ public final class UpstreamProxy {
         }
         if (pat.indexOf('*') >= 0) {
             StringBuilder rx = new StringBuilder();
-            for (String piece : pat.split("\\*", -1)) {
-                if (rx.length() > 0) rx.append(".*");
-                if (!piece.isEmpty()) rx.append(java.util.regex.Pattern.quote(piece));
+            String[] pieces = pat.split("\\*", -1);
+            for (int i = 0; i < pieces.length; i++) {
+                if (i > 0) rx.append(".*");
+                rx.append(java.util.regex.Pattern.quote(pieces[i]));
             }
             try { return host.matches(rx.toString()); } catch (Exception e) { return host.contains(pat.replace("*", "")); }
         }

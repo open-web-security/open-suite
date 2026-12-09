@@ -29,6 +29,17 @@ public final class UpstreamProxyTest {
             Expect.isFalse(p.matches(new HttpService("api.example.com", 443, true)), "disabled never matches");
         });
 
+        Harness.test("a destination of * matches every host", () -> {
+            UpstreamProxy p = new UpstreamProxy();
+            p.host = "127.0.0.1"; p.port = 8080; p.hostPattern = "*";
+            Expect.isTrue(p.matches(new HttpService("example.com", 443, true)), "a bare domain matches *");
+            Expect.isTrue(p.matches(new HttpService("api.example.com", 80, false)), "another host matches *");
+            p.hostPattern = "**";
+            Expect.isTrue(p.matches(new HttpService("example.com", 443, true)), "a run of stars matches everything");
+            p.hostPattern = "*example.com";
+            Expect.isTrue(p.matches(new HttpService("www.example.com", 443, true)), "a leading star matches a host ending that way");
+        });
+
         Harness.test("an HTTP proxy rule routes the request through a CONNECT tunnel", () -> {
             AtomicReference<String> connectLine = new AtomicReference<>("");
             ServerSocket fakeProxy;
