@@ -91,6 +91,10 @@ licence.
 Open the **MCP** tab and select **Start**. The server listens on loopback.
 Copy the access token from the tab.
 
+The server supports MCP revision [2026-07-28](https://modelcontextprotocol.io/specification/2026-07-28)
+over Streamable HTTP and stdio. Clients using the older Streamable HTTP
+initialization handshake can continue to connect.
+
 - `get_http_traffics` lists HTTP history metadata, including the history ID,
   method, origin, path and response status.
 - `get_websocket_traffics` lists frame metadata, including the connection ID,

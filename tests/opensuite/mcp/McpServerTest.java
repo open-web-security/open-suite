@@ -48,6 +48,7 @@ public final class McpServerTest {
             check("2025-11-25".equals(post(client, server, init).get("result").get("protocolVersion").asString()),
                     "version negotiation");
             checkStdio(server, init);
+            checkModern(client, server);
             check(send(client, authenticated(server).POST(HttpRequest.BodyPublishers.ofString(
                     "{\"jsonrpc\":\"2.0\",\"method\":\"notifications/initialized\"}"))).statusCode() == 202,
                     "initialization notification");
@@ -152,11 +153,43 @@ public final class McpServerTest {
             check("queued".equals(call(client, server, "create_repeater", "{\"id\":" + entry.number() + "}")
                     .get("structuredContent").get("status").asString()) && draft.get() == request,
                     "existing history request sent to Repeater draft sink");
-            check(post(client, server, "{\"method\":\"ping\"}").get("error").get("code").asInt() == -32600,
+            var invalid = send(client, authenticated(server).POST(HttpRequest.BodyPublishers.ofString("{\"method\":\"ping\"}")));
+            check(invalid.statusCode() == 400 && JsonValue.parse(invalid.body()).get("error").get("code").asInt() == -32600,
                     "malformed request");
         } catch (Exception e) {
             throw new AssertionError("MCP HTTP integration", e);
         }
+    }
+
+    private static void checkModern(HttpClient client, McpServer server) throws Exception {
+        var discovery = modern(client, server, "server/discover", "server/discover", "2026-07-28", null, "");
+        var result = JsonValue.parse(discovery.body()).get("result");
+        check(discovery.statusCode() == 200 && "complete".equals(result.get("resultType").asString())
+                && "2026-07-28".equals(result.get("supportedVersions").at(0).asString()), "2026 discovery");
+        var calls = modern(client, server, "tools/list", "tools/list", "2026-07-28", null, "");
+        check(calls.statusCode() == 200 && JsonValue.parse(calls.body()).get("result").get("ttlMs").asInt() == 0,
+                "2026 tool list cache metadata");
+        String args = ",\"name\":\"url_encode\",\"arguments\":{\"text\":\"a b\"}";
+        var call = modern(client, server, "tools/call", "tools/call", "2026-07-28", "=?base64?dXJsX2VuY29kZQ==?=", args);
+        check(call.statusCode() == 200 && "a+b".equals(JsonValue.parse(call.body()).get("result")
+                .get("structuredContent").get("text").asString()), "2026 call with encoded routing name");
+        var mismatch = modern(client, server, "tools/call", "tools/call", "2026-07-28", "url_decode", args);
+        check(mismatch.statusCode() == 400 && JsonValue.parse(mismatch.body()).get("error").get("code").asInt() == -32020,
+                "2026 mismatched routing header");
+        var unsupported = modern(client, server, "server/discover", "server/discover", "2099-01-01", null, "");
+        check(unsupported.statusCode() == 400 && JsonValue.parse(unsupported.body()).get("error").get("code").asInt() == -32022,
+                "unsupported protocol version");
+    }
+
+    private static HttpResponse<String> modern(HttpClient client, McpServer server, String method,
+                                                String methodHeader, String version, String name, String args) throws Exception {
+        var builder = authenticated(server).header("MCP-Protocol-Version", version).header("Mcp-Method", methodHeader);
+        if (name != null) builder.header("Mcp-Name", name);
+        String request = """
+                {"jsonrpc":"2.0","id":5,"method":"%s","params":{
+                "_meta":{"io.modelcontextprotocol/protocolVersion":"%s","io.modelcontextprotocol/clientCapabilities":{}}%s}}
+                """.formatted(method, version, args);
+        return send(client, builder.POST(HttpRequest.BodyPublishers.ofString(request)));
     }
 
     private static void checkStdio(McpServer server, String init) throws Exception {

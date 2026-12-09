@@ -47,11 +47,25 @@ public final class McpStdio {
                         .header("Authorization", "Bearer " + token)
                         .header("Content-Type", "application/json")
                         .header("Accept", "application/json, text/event-stream")
-                        .POST(HttpRequest.BodyPublishers.ofString(line))
-                        .build();
-                var response = client.send(request, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+                        .POST(HttpRequest.BodyPublishers.ofString(line));
+                var message = opensuite.spider.Cdp.JsonValue.parse(line);
+                String version = McpServer.protocolVersion(message);
+                if (version != null) {
+                    String method = message.get("method").asString();
+                    request.header("MCP-Protocol-Version", version).header("Mcp-Method", method);
+                    if (McpServer.requiresName(method)) {
+                        String name = McpServer.routedName(message);
+                        if (name != null) {
+                            String base64 = java.util.Base64.getEncoder().encodeToString(name.getBytes(StandardCharsets.UTF_8));
+                            request.header("Mcp-Name", "=?base64?" + base64 + "?=");
+                        }
+                    }
+                }
+                var response = client.send(request.build(), HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
                 if (response.statusCode() == 202) continue;
-                if (response.statusCode() != 200) {
+                boolean rpcError = (response.statusCode() == 400 || response.statusCode() == 404)
+                        && response.headers().firstValue("Content-Type").orElse("").startsWith("application/json");
+                if (response.statusCode() != 200 && !rpcError) {
                     throw new java.io.IOException("The local MCP endpoint returned HTTP " + response.statusCode() + ".");
                 }
                 // Newlines inside JSON strings are already escaped. Remove framing

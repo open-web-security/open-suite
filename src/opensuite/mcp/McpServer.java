@@ -18,6 +18,10 @@ import java.util.Set;
 public final class McpServer implements AutoCloseable {
     private static final String VERSION = "2025-11-25";
     private static final Set<String> VERSIONS = Set.of(VERSION, "2025-06-18", "2025-03-26");
+    private static final String MODERN_VERSION = "2026-07-28";
+    private static final String SUPPORTED_VERSIONS = "[\"2026-07-28\",\"2025-11-25\",\"2025-06-18\",\"2025-03-26\"]";
+    private static final String SERVER_INFO = "{\"name\":\"open-suite\",\"version\":\"1.0.0\"}";
+    private static final String CACHE_HINTS = "\"ttlMs\":0,\"cacheScope\":\"private\"";
     private static final int REQUEST_LIMIT = 16 * 1024;
     private static final String EMPTY_SCHEMA = """
             {"type":"object","properties":{},"additionalProperties":false}
@@ -139,45 +143,98 @@ public final class McpServer implements AutoCloseable {
                 respond(exchange, 405, null);
                 return;
             }
-            String version = headers.getFirst("MCP-Protocol-Version");
-            if (version != null && !VERSIONS.contains(version)) {
-                respond(exchange, 400, null);
-                return;
-            }
             byte[] data = exchange.getRequestBody().readNBytes(REQUEST_LIMIT + 1);
             if (data.length > REQUEST_LIMIT) {
                 respond(exchange, 413, null);
                 return;
             }
-            String result = dispatch(new String(data, StandardCharsets.UTF_8));
-            respond(exchange, result == null ? 202 : 200, result);
+            Reply reply = dispatch(new String(data, StandardCharsets.UTF_8), headers);
+            respond(exchange, reply.status(), reply.body());
         }
     }
 
-    private String dispatch(String body) {
+    private record Reply(int status, String body) {}
+
+    private Reply dispatch(String body, com.sun.net.httpserver.Headers headers) {
         JsonValue request;
         try {
             request = JsonValue.parse(body);
-        } catch (IllegalArgumentException | IndexOutOfBoundsException | StackOverflowError e) {
-            return error("null", -32700, "Parse error");
+        } catch (RuntimeException | StackOverflowError e) {
+            return new Reply(400, error("null", -32700, "Parse error"));
         }
         if (!request.isObject() || !body.strip().equals(request.raw())
                 || !"2.0".equals(string(request.get("jsonrpc"))) || string(request.get("method")) == null) {
-            return error("null", -32600, "Invalid request");
+            return new Reply(400, error("null", -32600, "Invalid request"));
         }
-        if (!request.keys().contains("id")) return null;
         JsonValue id = request.get("id");
-        if (!id.isNumber() && !id.isString()) return error("null", -32600, "Invalid request ID");
+        if (id != null && !id.isNumber() && !id.isString()) {
+            return new Reply(400, error("null", -32600, "Invalid request ID"));
+        }
+        String requestId = id == null ? "null" : id.raw();
         JsonValue params = request.get("params");
-        String result = switch (request.get("method").asString()) {
-            case "initialize" -> initialize(params);
-            case "ping" -> "{}";
-            case "tools/list" -> "{\"tools\":[" + TOOL_LIST + "]}";
+        String method = request.get("method").asString();
+        String metaVersion = protocolVersion(request);
+        String headerVersion = headers.getFirst("MCP-Protocol-Version");
+        boolean modern = metaVersion != null || MODERN_VERSION.equals(headerVersion) || "server/discover".equals(method);
+        if (modern) {
+            String name = routedName(request);
+            if (metaVersion == null || !metaVersion.equals(headerVersion) || !method.equals(headers.getFirst("Mcp-Method"))
+                    || (requiresName(method) && (name == null || !name.equals(decodeHeaderName(headers.getFirst("Mcp-Name")))))) {
+                return new Reply(400, error(requestId, -32020, "Header mismatch"));
+            }
+            if (!MODERN_VERSION.equals(metaVersion)) return unsupportedVersion(requestId, metaVersion);
+        } else if (headerVersion != null && !VERSIONS.contains(headerVersion)) {
+            return unsupportedVersion(requestId, headerVersion);
+        }
+        if (id == null) return new Reply(202, null);
+        String result = switch (method) {
+            case "server/discover" -> "{\"supportedVersions\":" + SUPPORTED_VERSIONS
+                    + ",\"capabilities\":{\"tools\":{}}," + CACHE_HINTS + "}";
+            case "initialize" -> modern ? null : initialize(params);
+            case "ping" -> modern ? null : "{}";
+            case "tools/list" -> "{\"tools\":[" + TOOL_LIST + "]" + (modern ? "," + CACHE_HINTS : "") + "}";
             case "tools/call" -> call(params);
             default -> null;
         };
-        if (result == null) return error(id.raw(), -32601, "Method not found");
-        return "{\"jsonrpc\":\"2.0\",\"id\":" + id.raw() + ",\"result\":" + result + "}";
+        if (result == null) return new Reply(modern ? 404 : 200, error(requestId, -32601, "Method not found"));
+        if (modern) {
+            String metadata = "\"resultType\":\"complete\",\"_meta\":{\"io.modelcontextprotocol/serverInfo\":" + SERVER_INFO + "}";
+            result = "{" + metadata + (result.equals("{}") ? "}" : "," + result.substring(1));
+        }
+        return new Reply(200, "{\"jsonrpc\":\"2.0\",\"id\":" + requestId + ",\"result\":" + result + "}");
+    }
+
+    static String protocolVersion(JsonValue request) {
+        var params = request.get("params");
+        var meta = params == null ? null : params.get("_meta");
+        return meta == null ? null : string(meta.get("io.modelcontextprotocol/protocolVersion"));
+    }
+
+    static String routedName(JsonValue request) {
+        var params = request.get("params");
+        if (params == null) return null;
+        return string(params.get("resources/read".equals(string(request.get("method"))) ? "uri" : "name"));
+    }
+
+    static boolean requiresName(String method) {
+        return Set.of("tools/call", "resources/read", "prompts/get").contains(method);
+    }
+
+    private static String decodeHeaderName(String header) {
+        if (header == null || !header.startsWith("=?base64?") || !header.endsWith("?=")) return header;
+        try {
+            return StandardCharsets.UTF_8.newDecoder().decode(java.nio.ByteBuffer.wrap(
+                    Base64.getDecoder().decode(header.substring(9, header.length() - 2)))).toString();
+        } catch (IllegalArgumentException | java.nio.charset.CharacterCodingException e) {
+            return null;
+        }
+    }
+
+    private static Reply unsupportedVersion(String id, String version) {
+        return new Reply(400, """
+                {"jsonrpc":"2.0","id":%s,"error":{"code":-32022,"message":"Unsupported protocol version",
+                "data":{"supported":%s,"requested":%s}}}
+                """.formatted(id, SUPPORTED_VERSIONS, quote(version)));
     }
 
     private static String initialize(JsonValue params) {
