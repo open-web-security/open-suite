@@ -882,18 +882,24 @@ public class RepeaterTool implements ToolModule {
      * true keeps the connection open for the next request; false gives each request a connection of its own.
      */
     private void sendInSequence(java.util.List<RepeaterTab> all, Boolean oneConnection) {
+        if (groupSending) return;   // a group is already on its way; Send twice does not send it twice
+        groupSending = true;
         Thread t = new Thread(() -> {
-            for (RepeaterTab tab : all) {
-                try {
-                    SwingUtilities.invokeAndWait(() -> tab.sendNow(oneConnection, false));
-                    Thread w = tab.worker;
-                    if (w != null) w.join();
-                } catch (InterruptedException e) {
-                    Thread.currentThread().interrupt();
-                    return;
-                } catch (Exception e) {
-                    Debug.log("repeater sequence: " + e);
+            try {
+                for (RepeaterTab tab : all) {
+                    try {
+                        SwingUtilities.invokeAndWait(() -> tab.sendNow(oneConnection, false));
+                        Thread w = tab.worker;
+                        if (w != null) w.join();
+                    } catch (InterruptedException e) {
+                        Thread.currentThread().interrupt();
+                        return;
+                    } catch (Exception e) {
+                        Debug.log("repeater sequence: " + e);
+                    }
                 }
+            } finally {
+                groupSending = false;
             }
         }, "repeater-sequence");
         t.setDaemon(true);
@@ -901,6 +907,9 @@ public class RepeaterTool implements ToolModule {
     }
 
     private GroupSend groupSend;
+
+    /** A group is being sent one tab after another; a second Send while it runs is refused. */
+    private volatile boolean groupSending;
 
     private GroupSend groupSend() {
         if (groupSend == null) groupSend = new GroupSend(opensuite.race.Sender.http());
@@ -1894,6 +1903,9 @@ public class RepeaterTool implements ToolModule {
         /** What one send needs, read from the tab as it stands. */
         record Prepared(HttpService svc, HttpMessage req, HttpClient.Options opt) { }
 
+        /** Whether this tab's send is still out: Send is off until an answer, Cancel or the group puts it back. */
+        boolean sending() { return !go.isEnabled(); }
+
         /** Send, or in a group set to send as a group, the group's send. */
         private void send() {
             TabGroup g = groupOfTab(this);
@@ -1906,6 +1918,7 @@ public class RepeaterTool implements ToolModule {
          * request (null keeps the setting); {@code askForTarget} asks for a target when there is none.
          */
         void sendNow(Boolean keepAlive, boolean askForTarget) {
+            if (sending()) return;   // one send per tab: a second Send waits for the answer rather than racing it
             Prepared p = prepare(askForTarget);
             if (p == null) return;
             if (keepAlive != null) p.opt().keepAlive = keepAlive;
