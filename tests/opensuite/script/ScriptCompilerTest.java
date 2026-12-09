@@ -164,18 +164,16 @@ public final class ScriptCompilerTest {
             Expect.isTrue(c.ok(), "compiles: " + c.errors());
         });
 
-        Harness.test("a kind knows its entry method, and one that cannot be run yet is refused", () -> {
+        Harness.test("a kind knows its entry method, and every kind is runnable", () -> {
             Expect.equal(ScriptKind.CUSTOM_ACTION.entry(), "action", "action");
             Expect.equal(ScriptKind.SCAN_CHECK.entry(), "check", "check");
-            Expect.isTrue(ScriptKind.SCAN_CHECK.runnable() && ScriptKind.FILTER.runnable() && !ScriptKind.TABLE_COLUMN.runnable(), "runnable kinds");
+            Expect.equal(ScriptKind.TABLE_COLUMN.entry(), "column", "column");
+            Expect.isTrue(ScriptKind.SCAN_CHECK.runnable() && ScriptKind.FILTER.runnable()
+                    && ScriptKind.TABLE_COLUMN.runnable(), "runnable kinds");
             Compiled<?> filter = compiler().compile(ScriptKind.FILTER, "return requestResponse.request().method().equals(\"GET\");");
             Expect.isTrue(filter.ok() && filter.fn() instanceof FilterFn, "a filter compiles: " + filter.errors());
-            try {
-                compiler().compile(ScriptKind.TABLE_COLUMN, "return 1;");
-                Expect.isTrue(false, "should have been refused");
-            } catch (IllegalArgumentException e) {
-                Expect.isTrue(e.getMessage().contains("cannot be run yet"), e.getMessage());
-            }
+            Compiled<?> column = compiler().compile(ScriptKind.TABLE_COLUMN, "return 1;");
+            Expect.isTrue(column.ok() && column.fn() instanceof TableColumnFn, "a column compiles: " + column.errors());
             Compiled<?> viaKind = compiler().compile(ScriptKind.SCAN_CHECK, "return List.of();");
             Expect.isTrue(viaKind.ok(), "the generic path compiles a check: " + viaKind.errors());
         });

@@ -13,10 +13,10 @@ public enum ScriptKind {
     FILTER("Filter", "boolean matches(HttpRequestResponse requestResponse, Utilities utilities)", FilterFn.class, "F"),
     CUSTOM_ACTION("Custom action", "void action(HttpRequestResponse requestResponse, Utilities utilities)", CustomActionFn.class, "S"),
     SCAN_CHECK("Custom scan check", "List<Issue> check(HttpRequestResponse base, Utilities utilities)", CheckFn.class, "K"),
-    TABLE_COLUMN("Custom column", "Object column(HttpRequestResponse requestResponse, Utilities utilities)", null, "T");
+    TABLE_COLUMN("Custom column", "Object column(HttpRequestResponse requestResponse, Utilities utilities)", TableColumnFn.class, "T");
 
     public final String label, signature;
-    /** The interface a script of this kind is compiled to implement, or null for a kind that cannot be run yet. */
+    /** The interface a script of this kind is compiled to implement. */
     final Class<?> function;
     /** Starts the name of every class compiled for this kind, and so also its cache key. */
     final String prefix;
