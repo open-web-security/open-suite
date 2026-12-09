@@ -138,7 +138,19 @@ public final class Interactsh {
      * string or anything else from it.
      */
     public String newPayloadHost() {
-        return correlationId + random(NONCE_LEN) + "." + serverHost;
+        return newPayloadHost(null);
+    }
+
+    /** A correlation payload with optional DNS-label-safe custom data for the tester. */
+    public String newPayloadHost(String customData) {
+        String nonce = random(NONCE_LEN);
+        if (customData != null && !customData.isEmpty()) {
+            if (customData.length() > 29 || !customData.matches("[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?")) {
+                throw new IllegalArgumentException("Custom data must be a DNS label of at most 29 characters.");
+            }
+            nonce += "-" + customData.toLowerCase(java.util.Locale.ROOT);
+        }
+        return correlationId + nonce + "." + serverHost;
     }
 
     /** A convenience http URL for the payload host. */

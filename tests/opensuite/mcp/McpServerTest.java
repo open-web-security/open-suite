@@ -86,8 +86,8 @@ public final class McpServerTest {
                     "{\"jsonrpc\":\"2.0\",\"method\":\"notifications/initialized\"}"))).statusCode() == 202,
                     "initialization notification");
             check(post(client, server, "{\"jsonrpc\":\"2.0\",\"id\":2,\"method\":\"tools/list\"}")
-                    .get("result").get("tools").asArray().size() == 28, "tool discovery");
-            check(McpServer.toolSummaries().size() == 28
+                    .get("result").get("tools").asArray().size() == 29, "tool discovery");
+            check(McpServer.toolSummaries().size() == 29
                     && McpServer.toolSummaries().stream().anyMatch(s -> s.equals("create_repeater — changes local state"))
                     && McpServer.toolSummaries().stream().anyMatch(s -> s.equals("create_repeater_tab — changes local state"))
                     && McpServer.toolSummaries().stream().anyMatch(s -> s.equals("create_repeater_tab_http2 — changes local state"))
@@ -241,6 +241,41 @@ public final class McpServerTest {
                     "count pagination returns complete finding descriptions");
             check(call(client, server, "get_collaborator_interactions", "{}").get("structuredContent")
                     .get("total").asInt() == 0 && !context.collaborator().isRunning(), "reads the local callback cache");
+            check(call(client, server, "generate_collaborator_payload", "{}").get("isError").asBoolean(),
+                    "requires an already running Collaborator session");
+            var fakeInteractsh = new opensuite.oast.Interactsh("https://collab.fixture.test", "");
+            var registeredField = opensuite.oast.Interactsh.class.getDeclaredField("registered");
+            registeredField.setAccessible(true);
+            registeredField.setBoolean(fakeInteractsh, true);
+            var collaborator = context.collaborator();
+            var clientField = opensuite.oast.Collaborator.class.getDeclaredField("client");
+            clientField.setAccessible(true);
+            clientField.set(collaborator, fakeInteractsh);
+            var runningField = opensuite.oast.Collaborator.class.getDeclaredField("running");
+            runningField.setAccessible(true);
+            runningField.setBoolean(collaborator, true);
+            var generatedPayload = call(client, server, "generate_collaborator_payload", "{\"customData\":\"fixture-42\"}")
+                    .get("structuredContent");
+            String payloadId = generatedPayload.get("payloadId").asString();
+            String payloadHost = generatedPayload.get("payload").asString().substring("http://".length());
+            payloadHost = payloadHost.substring(0, payloadHost.indexOf('/'));
+            String callbackRequest = "GET /" + "q".repeat(6000);
+            var cachedInteraction = new opensuite.oast.Interaction("http", payloadHost, "192.0.2.44",
+                    "2026-12-10T00:00:00Z", callbackRequest, "response-" + "r".repeat(6000), "");
+            var interactionsField = opensuite.oast.Collaborator.class.getDeclaredField("interactions");
+            interactionsField.setAccessible(true);
+            cacheInteraction(interactionsField, collaborator, cachedInteraction);
+            var filteredCallbacks = call(client, server, "get_collaborator_interactions",
+                    "{\"payloadId\":" + quoteJson(payloadId) + ",\"count\":1}").get("structuredContent");
+            check(payloadHost.endsWith(".collab.fixture.test")
+                    && "fixture-42".equals(payloadId.substring(payloadId.indexOf('-') + 1))
+                    && filteredCallbacks.get("total").asInt() == 1
+                    && callbackRequest.equals(filteredCallbacks.get("items").at(0).get("rawRequest").asString())
+                    && ("response-" + "r".repeat(6000)).equals(filteredCallbacks.get("items").at(0).get("rawResponse").asString()),
+                    "payload correlation returns complete cached Collaborator messages without a 5000-character cap");
+            check(call(client, server, "generate_collaborator_payload", "{\"customData\":\"" + "x".repeat(30) + "\"}")
+                    .get("isError").asBoolean(), "custom Collaborator data respects DNS label length");
+            collaborator.stop();
             var callback = JsonValue.parse(McpServer.interactionRow(new opensuite.oast.Interaction(
                     "dns", "private.fixture.test", "192.0.2.1", "2026-01-01T00:00:00Z", "fixture-request", "", "AAAA")));
             check("AAAA".equals(callback.get("queryType").asString()) && !callback.raw().contains("fixture"),
@@ -468,6 +503,12 @@ public final class McpServerTest {
     private static String quoteJson(String value) {
         return "\"" + value.replace("\\", "\\\\").replace("\"", "\\\"")
                 .replace("\r", "\\r").replace("\n", "\\n") + "\"";
+    }
+
+    @SuppressWarnings("unchecked")
+    private static void cacheInteraction(java.lang.reflect.Field field, opensuite.oast.Collaborator collaborator,
+                                         opensuite.oast.Interaction interaction) throws IllegalAccessException {
+        ((java.util.List<opensuite.oast.Interaction>) field.get(collaborator)).add(interaction);
     }
 
     private static byte[] gzip(String text) {

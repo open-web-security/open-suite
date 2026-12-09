@@ -130,13 +130,23 @@ public final class Collaborator {
      * nonce in the host.
      */
     public String payloadHost() {
+        return payloadHost(null);
+    }
+
+    /** A fresh payload hostname with optional DNS-label-safe data attached to its correlation nonce. */
+    public String payloadHost(String customData) {
         Interactsh c = client;
-        return c != null && c.isRegistered() ? c.newPayloadHost() : null;
+        return c != null && c.isRegistered() ? c.newPayloadHost(customData) : null;
     }
 
     public String payloadUrl() {
+        return payloadUrl(null);
+    }
+
+    /** An HTTP URL for a fresh payload hostname with optional correlation data. */
+    public String payloadUrl(String customData) {
         Interactsh c = client;
-        return c != null && c.isRegistered() ? c.newPayloadUrl() : null;
+        return c != null && c.isRegistered() ? "http://" + c.newPayloadHost(customData) + "/" : null;
     }
 
     public String correlationId() {

@@ -91,6 +91,16 @@ public final class McpServer implements AutoCloseable {
              "required":["pseudoHeaders","headers","requestBody","targetHostname","targetPort","usesHttps"],
              "additionalProperties":false}
             """;
+    private static final String COLLABORATOR_PAYLOAD_SCHEMA = """
+            {"type":"object","properties":{"customData":{"type":"string","maxLength":29,
+             "pattern":"^[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?$"}},"additionalProperties":false}
+            """;
+    private static final String COLLABORATOR_INTERACTIONS_SCHEMA = """
+            {"type":"object","properties":{"payloadId":{"type":"string","minLength":1},
+              "offset":{"type":"integer","minimum":0,"default":0},
+              "limit":{"type":"integer","minimum":1,"maximum":200,"default":50},
+              "count":{"type":"integer","minimum":1,"maximum":200}},"additionalProperties":false}
+            """;
     private static final String TEXT_SCHEMA = """
             {"type":"object","properties":{"text":{"type":"string"},"content":{"type":"string"}},
              "oneOf":[{"required":["text"]},{"required":["content"]}],
@@ -126,7 +136,8 @@ public final class McpServer implements AutoCloseable {
             new Tool("get_organizer_items_regex", "Search Organizer items and include matching messages.", COMPAT_REGEX_SCHEMA, true),
             new Tool("get_scanner_issues", "List recorded scanner findings. Use nextOffset to continue.", PAGE_SCHEMA, true),
             new Tool("get_scanner_issue", "Read the description and remediation of a recorded finding by list index.", FRAME_SCHEMA, true),
-            new Tool("get_collaborator_interactions", "List metadata for Collaborator callbacks already recorded in this session.", PAGE_SCHEMA, true),
+            new Tool("generate_collaborator_payload", "Generate a Collaborator payload host and ID from the running session.", COLLABORATOR_PAYLOAD_SCHEMA, true),
+            new Tool("get_collaborator_interactions", "Read recorded Collaborator callbacks, optionally filtered by payloadId.", COLLABORATOR_INTERACTIONS_SCHEMA, true),
             new Tool("output_project_options", "Read project storage and scope options.", EMPTY_SCHEMA, true),
             new Tool("output_user_options", "Read editor font and release channel preferences.", EMPTY_SCHEMA, true),
             new Tool("set_project_options", "Save allowlisted project storage, logging, and scope-editor options.", PROJECT_OPTIONS_SCHEMA, false),
@@ -350,7 +361,8 @@ public final class McpServer implements AutoCloseable {
                 case "get_scanner_issues" -> page(arguments, context.issues(), McpServer::issueRow,
                         (issue, filter) -> false, usesCount(arguments) ? McpServer::issueFields : null);
                 case "get_scanner_issue" -> issueDetails(arguments);
-                case "get_collaborator_interactions" -> page(arguments, context.collaborator().interactions(), McpServer::interactionRow);
+                case "generate_collaborator_payload" -> generateCollaboratorPayload(arguments);
+                case "get_collaborator_interactions" -> collaboratorInteractions(arguments);
                 case "output_project_options" -> projectOptions(arguments);
                 case "output_user_options" -> userOptions(arguments);
                 case "set_project_options" -> setProjectOptions(arguments);
@@ -681,6 +693,60 @@ public final class McpServer implements AutoCloseable {
                 {"protocol":%s,"remoteAddress":%s,"timestamp":%s,"queryType":%s,"receivedAt":%d}
                 """.formatted(quote(interaction.protocol()), quote(interaction.remoteAddress()),
                 quote(interaction.timestamp()), quote(interaction.queryType()), interaction.receivedAt()).strip();
+    }
+
+    private String generateCollaboratorPayload(JsonValue arguments) {
+        if (arguments != null && (!arguments.isObject()
+                || arguments.keys().stream().anyMatch(key -> !key.equals("customData")))) throw new IllegalArgumentException();
+        String customData = arguments == null ? null : string(arguments.get("customData"));
+        if (arguments != null && arguments.get("customData") != null && customData == null) throw new IllegalArgumentException();
+        String host = context.collaborator().payloadHost(customData);
+        if (host == null) return toolError("Collaborator is not running. Start it in the Collaborator tab first.");
+        String label = host.substring(0, host.indexOf('.'));
+        String correlation = context.collaborator().correlationId();
+        String payloadId = label.startsWith(correlation) ? label.substring(correlation.length()) : label;
+        String server = host.substring(host.indexOf('.') + 1);
+        return toolResult("{\"payload\":" + quote("http://" + host + "/") + ",\"payloadId\":"
+                + quote(payloadId) + ",\"collaboratorServer\":" + quote(server) + "}");
+    }
+
+    private String collaboratorInteractions(JsonValue arguments) {
+        Set<String> allowed = Set.of("payloadId", "offset", "limit", "count");
+        if (arguments != null && (!arguments.isObject()
+                || arguments.keys().stream().anyMatch(key -> !allowed.contains(key)))) throw new IllegalArgumentException();
+        String payloadId = arguments == null ? null : string(arguments.get("payloadId"));
+        if (arguments != null && arguments.get("payloadId") != null && (payloadId == null || payloadId.isBlank())) {
+            throw new IllegalArgumentException();
+        }
+        boolean count = usesCount(arguments);
+        if (count && arguments.keys().contains("limit")) throw new IllegalArgumentException();
+        int offset = integer(arguments, "offset", 0);
+        int limit = integer(arguments, count ? "count" : "limit", 50);
+        if (offset < 0 || limit < 1 || limit > 200) throw new IllegalArgumentException();
+        String correlation = context.collaborator().correlationId();
+        List<opensuite.oast.Interaction> interactions = context.collaborator().interactions();
+        if (payloadId != null) {
+            String host = payloadId;
+            int scheme = host.indexOf("://");
+            if (scheme >= 0) host = host.substring(scheme + 3);
+            int slash = host.indexOf('/');
+            if (slash >= 0) host = host.substring(0, slash);
+            int dot = host.indexOf('.');
+            if (dot >= 0) host = host.substring(0, dot);
+            String nonce = host.startsWith(correlation) && !correlation.isEmpty()
+                    ? host.substring(correlation.length()) : host;
+            String targetNonce = nonce;
+            interactions = interactions.stream().filter(interaction -> interaction.nonce(correlation).equals(targetNonce)).toList();
+        }
+        String normalized = "{\"offset\":" + offset + ",\"limit\":" + limit + "}";
+        return page(JsonValue.parse(normalized), interactions, McpServer::interactionRow,
+                (interaction, filter) -> false, McpServer::interactionDetails);
+    }
+
+    private static String interactionDetails(opensuite.oast.Interaction interaction) {
+        return "\"fullId\":" + quote(interaction.fullId())
+                + ",\"rawRequest\":" + quote(interaction.rawRequest())
+                + ",\"rawResponse\":" + quote(interaction.rawResponse());
     }
 
     private String organizerDetails(JsonValue arguments) {

@@ -109,8 +109,11 @@ initialization handshake can continue to connect.
   reads the request, response and notes by the current list index.
 - `get_scanner_issues` lists findings already recorded in the project.
   `get_scanner_issue` reads the description and remediation by list index.
-- `get_collaborator_interactions` lists metadata for callbacks already
-  collected in the local Collaborator session.
+- `generate_collaborator_payload` makes a payload URL from an already running
+  Collaborator session. Optional custom data is added to its DNS label, which
+  limits it to 29 letters, digits, or internal hyphens.
+- `get_collaborator_interactions` returns callback metadata and raw messages,
+  optionally filtered by the generated `payloadId` and paginated with `count`.
 - `output_project_options` and `output_user_options` read selected storage,
   scope rules, editor and release-channel settings. Project scope output
   includes enabled state, include/exclude rules, URL prefixes, and regex fields.
