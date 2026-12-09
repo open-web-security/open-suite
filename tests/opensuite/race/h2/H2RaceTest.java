@@ -1,0 +1,297 @@
+package opensuite.race.h2;
+
+import opensuite.core.HttpMessage;
+import opensuite.core.HttpService;
+import opensuite.testkit.Expect;
+import opensuite.testkit.Harness;
+
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+
+/** The raw HTTP/2 race writer, against a scripted wire: frame shape, one release write, refusals, answers. */
+public final class H2RaceTest {
+
+    private static final HttpService SVC = new HttpService("example.test", 443, true);
+
+    /** Records every write separately, so the release can be shown to be one of them. */
+    private static final class Recorder extends OutputStream {
+        final List<byte[]> writes = new ArrayList<>();
+        @Override public void write(int b) { write(new byte[]{(byte) b}, 0, 1); }
+        @Override public void write(byte[] b, int off, int len) {
+            writes.add(Arrays.copyOfRange(b, off, off + len));
+        }
+    }
+
+    private static final class FakeWire implements H2Race.Wire {
+        final ByteArrayInputStream in;
+        final Recorder out = new Recorder();
+        FakeWire(byte[] input) { in = new ByteArrayInputStream(input); }
+        @Override public InputStream in() { return in; }
+        @Override public OutputStream out() { return out; }
+        @Override public void setSoTimeout(int millis) { }
+        @Override public String remoteIp() { return "192.0.2.1"; }
+        @Override public void close() { }
+    }
+
+    private static final class F {
+        final int type, flags, stream;
+        final byte[] payload;
+        F(int type, int flags, int stream, byte[] payload) { this.type = type; this.flags = flags; this.stream = stream; this.payload = payload; }
+    }
+
+    private static List<HttpMessage> requests(int n, String body) {
+        List<HttpMessage> out = new ArrayList<>();
+        for (int i = 0; i < n; i++) {
+            String head = (body.isEmpty() ? "GET" : "POST") + " /r" + (i + 1) + " HTTP/1.1\r\n"
+                    + "Host: example.test\r\n"
+                    + "X-Test: " + i + "\r\n"
+                    + (body.isEmpty() ? "" : "Content-Length: " + body.length() + "\r\n")
+                    + "\r\n";
+            out.add(new HttpMessage((head + body).getBytes(StandardCharsets.ISO_8859_1)));
+        }
+        return out;
+    }
+
+    private static byte[] frame(int type, int flags, int stream, byte[] payload) {
+        byte[] out = new byte[9 + payload.length];
+        out[0] = (byte) ((payload.length >> 16) & 0xff);
+        out[1] = (byte) ((payload.length >> 8) & 0xff);
+        out[2] = (byte) (payload.length & 0xff);
+        out[3] = (byte) type;
+        out[4] = (byte) flags;
+        out[5] = (byte) ((stream >> 24) & 0x7f);
+        out[6] = (byte) ((stream >> 16) & 0xff);
+        out[7] = (byte) ((stream >> 8) & 0xff);
+        out[8] = (byte) (stream & 0xff);
+        System.arraycopy(payload, 0, out, 9, payload.length);
+        return out;
+    }
+
+    private static byte[] settings(int id, int value) {
+        return new byte[]{0, (byte) id, 0, 0, (byte) (value >> 8), (byte) value};
+    }
+
+    private static byte[] cat(byte[]... parts) {
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        for (byte[] p : parts) out.write(p, 0, p.length);
+        return out.toByteArray();
+    }
+
+    private static byte[] answer(int stream, String body) {
+        try {
+            Hpack.Encoder enc = new Hpack.Encoder(4096);
+            byte[] block = enc.encode(List.of(
+                    new String[]{":status", "200"},
+                    new String[]{"content-type", "text/plain"},
+                    new String[]{"content-length", String.valueOf(body.length())}));
+            return cat(frame(1, 4, stream, block), frame(0, 1, stream, body.getBytes(StandardCharsets.ISO_8859_1)));
+        } catch (Hpack.HpackException e) {
+            throw new RuntimeException(e);
+        }
+    }
+
+    private static H2Race.Batch send(FakeWire wire, List<HttpMessage> requests, int settle, long answerMillis) {
+        try { return H2Race.sendAll(wire, SVC, requests, false, settle, answerMillis); }
+        catch (Exception e) { throw new RuntimeException(e); }
+    }
+
+    /** The refusal reason, or null when it was not refused. */
+    private static String refusal(FakeWire wire, List<HttpMessage> requests, long answerMillis) {
+        try { H2Race.sendAll(wire, SVC, requests, false, 0, answerMillis); return null; }
+        catch (H2Race.Refused e) { return e.reason; }
+        catch (Exception e) { throw new RuntimeException(e); }
+    }
+
+    private static byte[] server(int n, String prefix, String settingsPayload) {
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        byte[] settings = frame(4, 0, 0, settingsPayload.getBytes(StandardCharsets.ISO_8859_1));
+        out.write(settings, 0, settings.length);
+        for (int i = 0; i < n; i++) {
+            byte[] answer = answer(i * 2 + 1, prefix + (i + 1));
+            out.write(answer, 0, answer.length);
+        }
+        return out.toByteArray();
+    }
+
+    private static List<F> frames(byte[] bytes) {
+        int at = bytes.length >= 24 && bytes[0] == 'P' && bytes[1] == 'R' && bytes[2] == 'I' ? 24 : 0;
+        List<F> out = new ArrayList<>();
+        while (at + 9 <= bytes.length) {
+            int len = ((bytes[at] & 0xff) << 16) | ((bytes[at + 1] & 0xff) << 8) | (bytes[at + 2] & 0xff);
+            if (at + 9 + len > bytes.length) break;
+            out.add(new F(bytes[at + 3] & 0xff, bytes[at + 4] & 0xff, (bytes[at + 5] & 0x7f) << 24
+                    | (bytes[at + 6] & 0xff) << 16 | (bytes[at + 7] & 0xff) << 8 | (bytes[at + 8] & 0xff),
+                    Arrays.copyOfRange(bytes, at + 9, at + 9 + len)));
+            at += 9 + len;
+        }
+        return out;
+    }
+
+    private static byte[] release(FakeWire wire) {
+        for (byte[] write : wire.out.writes) {
+            List<F> fs = frames(write);
+            if (!fs.isEmpty() && fs.get(0).type == 6) return write;
+        }
+        return null;
+    }
+
+    private static byte[] before(FakeWire wire) {
+        for (byte[] write : wire.out.writes) {
+            List<F> fs = frames(write);
+            if (!fs.isEmpty() && fs.get(0).type == 1) return write;
+        }
+        return null;
+    }
+
+    public void run() {
+        Harness.suite("race h2 wire");
+
+        Harness.test("a GET group: headers before the release, every empty final DATA in one write", () -> {
+            FakeWire wire = new FakeWire(server(3, "ok:", ""));
+            H2Race.Batch batch = send(wire, requests(3, ""), 0, 1000);
+            Expect.equal(batch.spreadNanos, 0L, "the release is one write");
+            byte[] before = before(wire);
+            byte[] release = release(wire);
+            Expect.notNull(before, "the headers went before the release");
+            Expect.notNull(release, "the release was written");
+
+            Set<Integer> headersBefore = new HashSet<>();
+            for (F f : frames(before)) if (f.type == 1) headersBefore.add(f.stream);
+            Expect.equal(headersBefore, Set.of(1, 3, 5), "all three streams opened before the release");
+
+            Set<Integer> endedInRelease = new HashSet<>();
+            boolean ping = false;
+            for (F f : frames(release)) {
+                if (f.type == 6 && f.stream == 0) ping = true;
+                if (f.type == 0 && (f.flags & 1) != 0) endedInRelease.add(f.stream);
+                Expect.isFalse(f.type == 1, "no HEADERS was held back");
+            }
+            Expect.isTrue(ping, "the release carries the PING");
+            Expect.equal(endedInRelease, Set.of(1, 3, 5), "all three final DATA frames left together");
+
+            for (int i = 0; i < 3; i++) {
+                Expect.isTrue(batch.sent[i].result != null && batch.sent[i].result.ok(), "answer " + (i + 1));
+                Expect.equal(batch.sent[i].result.response.bodyText(), "ok:" + (i + 1), "body " + (i + 1));
+                Expect.equal(batch.sent[i].result.response.startLine(), "HTTP/2 200", "status " + (i + 1));
+            }
+        });
+
+        Harness.test("a POST body: all but the last byte before, the last byte and END_STREAM in the release", () -> {
+            FakeWire wire = new FakeWire(server(3, "ok:", ""));
+            H2Race.Batch batch = send(wire, requests(3, "hello"), 0, 1000);
+            byte[] before = before(wire);
+            Expect.notNull(before, "headers went before");
+
+            List<F> early = frames(before);
+            List<Integer> lengths = new ArrayList<>();
+            for (F f : early) if (f.type == 0 && f.stream == 1) lengths.add(f.payload.length);
+            Expect.equal(lengths, List.of(4), "all but the last byte of the body was sent early");
+
+            List<F> last = frames(release(wire));
+            int lastLength = -1;
+            for (F f : last) if (f.type == 0 && f.stream == 1 && (f.flags & 1) != 0) lastLength = f.payload.length;
+            Expect.equal(lastLength, 1, "the release carries the last byte");
+
+            List<String[]> headers = null;
+            for (F f : early) {
+                if (f.type == 1 && f.stream == 1) {
+                    try { headers = new Hpack.Decoder(4096).decode(f.payload); }
+                    catch (Hpack.HpackException e) { throw new RuntimeException(e); }
+                }
+            }
+            Expect.notNull(headers, "the request headers decode");
+            String method = null, path = null, authority = null, length = null, host = null, connection = null;
+            for (String[] h : headers) {
+                if (h[0].equals(":method")) method = h[1];
+                if (h[0].equals(":path")) path = h[1];
+                if (h[0].equals(":authority")) authority = h[1];
+                if (h[0].equals("content-length")) length = h[1];
+                if (h[0].equals("host")) host = h[1];
+                if (h[0].equals("connection")) connection = h[1];
+            }
+            Expect.equal(method, "POST", ":method");
+            Expect.equal(path, "/r1", ":path");
+            Expect.equal(authority, "example.test", ":authority");
+            Expect.equal(length, "5", "content-length");
+            Expect.isNull(host, "host is not sent twice");
+            Expect.isNull(connection, "connection is not sent");
+            Expect.isTrue(batch.sent[0].result != null && batch.sent[0].result.ok(), "the POST answered");
+        });
+
+        Harness.test("a server that allows two streams refuses three before any HEADERS", () -> {
+            FakeWire wire = new FakeWire(server(3, "ok:", "\u0000\u0003\u0000\u0000\u0000\u0002"));
+            String why = refusal(wire, requests(3, ""), 1000);
+            Expect.isTrue(why != null && why.contains("2"), "refused with the limit: " + why);
+            for (byte[] write : wire.out.writes) {
+                for (F f : frames(write)) Expect.isFalse(f.type == 1, "no HEADERS was written");
+            }
+        });
+
+        Harness.test("a body larger than the stream window is refused before any HEADERS", () -> {
+            // INITIAL_WINDOW_SIZE = 1000
+            FakeWire wire = new FakeWire(server(1, "ok:", "\u0000\u0004\u0000\u0000\u0003\u00e8"));
+            String why = refusal(wire, requests(1, "x".repeat(2000)), 1000);
+            Expect.isTrue(why != null && why.contains("window"), "refused with the window: " + why);
+            for (byte[] write : wire.out.writes) {
+                for (F f : frames(write)) Expect.isFalse(f.type == 1, "no HEADERS was written");
+            }
+        });
+
+        Harness.test("one stream reset by the server is that request's error, the others answer", () -> {
+            byte[] rst = frame(3, 0, 3, new byte[]{0, 0, 0, 8});
+            byte[] input = cat(server(1, "ok:", ""), rst, answer(5, "ok:3"));
+            FakeWire wire = new FakeWire(input);
+            H2Race.Batch batch = send(wire, requests(3, ""), 0, 1000);
+            Expect.isTrue(batch.sent[0].result != null && batch.sent[0].result.ok(), "stream 1 answered");
+            Expect.isTrue(batch.sent[1].result == null && batch.sent[1].error.contains("reset"), "stream 3 reports the reset");
+            Expect.isTrue(batch.sent[2].result != null && batch.sent[2].result.ok(), "stream 5 answered");
+        });
+
+        Harness.test("a header block over the frame size is HEADERS and CONTINUATION, not withheld", () -> {
+            List<HttpMessage> rs = requests(1, "");
+            String big = "GET /r1 HTTP/1.1\r\nHost: example.test\r\nX-Big: " + "a".repeat(20000) + "\r\n\r\n";
+            rs.set(0, new HttpMessage(big.getBytes(StandardCharsets.ISO_8859_1)));
+            FakeWire wire = new FakeWire(server(1, "ok:", ""));
+            send(wire, rs, 0, 1000);
+            List<F> early = frames(before(wire));
+            int headers = 0, continuations = 0;
+            for (F f : early) {
+                if (f.stream != 1) continue;
+                if (f.type == 1) headers++;
+                if (f.type == 9) continuations++;
+            }
+            Expect.equal(headers, 1, "one HEADERS");
+            Expect.isTrue(continuations >= 1, "at least one CONTINUATION");
+            for (F f : frames(release(wire))) Expect.isFalse(f.type == 1 || f.type == 9, "the header block was not withheld");
+        });
+
+        Harness.test("a body over the frame size is split, and only the last byte is withheld", () -> {
+            FakeWire wire = new FakeWire(server(1, "ok:", ""));
+            send(wire, requests(1, "x".repeat(20000)), 0, 1000);
+            List<Integer> early = new ArrayList<>();
+            for (F f : frames(before(wire))) if (f.type == 0 && f.stream == 1) early.add(f.payload.length);
+            Expect.equal(early, List.of(16384, 3615), "the early DATA frames");
+            int last = -1;
+            for (F f : frames(release(wire))) if (f.type == 0 && f.stream == 1) last = f.payload.length;
+            Expect.equal(last, 1, "the withheld byte");
+        });
+
+        Harness.test("a connection that ends after SETTINGS gives every request an error, not a hang", () -> {
+            FakeWire wire = new FakeWire(frame(4, 0, 0, new byte[0]));
+            H2Race.Batch batch = send(wire, requests(2, ""), 0, 200);
+            for (int i = 0; i < 2; i++) {
+                Expect.isNull(batch.sent[i].result, "no answer " + i);
+                Expect.notNull(batch.sent[i].error, "an error " + i);
+            }
+        });
+    }
+}
