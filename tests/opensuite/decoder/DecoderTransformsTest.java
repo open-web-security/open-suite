@@ -68,6 +68,16 @@ public final class DecoderTransformsTest {
             Expect.isTrue(dec("html", "&euro;").length > 0, "euro decodes to something");
         });
 
+        Harness.test("named HTML entities keep their case", () -> {
+            Expect.equal(dec("html", "&Eacute;")[0] & 0xff, 0xc9, "capital E acute");
+            Expect.equal(dec("html", "&eacute;")[0] & 0xff, 0xe9, "small e acute");
+            Expect.equal(dec("html", "&Uuml;")[0] & 0xff, 0xdc, "capital U umlaut");
+            Expect.isTrue(Arrays.equals(dec("html", "&Dagger;"), new byte[] { (byte) 0xe2, (byte) 0x80, (byte) 0xa1 }),
+                    "double dagger, not dagger");
+            Expect.equal(Bytes.str(dec("html", "&AMP;&LT;")), "&<", "all-caps names HTML defines");
+            Expect.equal(Bytes.str(dec("html", "&Amp;")), "&Amp;", "a spelling HTML does not define stays as it was");
+        });
+
         Harness.test("brotli round-trips every small size and alphabet", () -> {
             for (int size = 0; size <= 300; size++) {
                 for (int symbols : new int[] { 1, 2, 3, 4, 5, 17, 256 }) {
