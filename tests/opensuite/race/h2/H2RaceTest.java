@@ -163,9 +163,18 @@ public final class H2RaceTest {
             byte[] release = release(wire);
             Expect.notNull(before, "the headers went before the release");
             Expect.notNull(release, "the release was written");
+            int releases = 0;
+            for (byte[] write : wire.out.writes) {
+                List<F> fs = frames(write);
+                if (!fs.isEmpty() && fs.get(0).type == 6) releases++;
+            }
+            Expect.equal(releases, 1, "exactly one release write");
 
             Set<Integer> headersBefore = new HashSet<>();
-            for (F f : frames(before)) if (f.type == 1) headersBefore.add(f.stream);
+            for (F f : frames(before)) {
+                if (f.type == 1) headersBefore.add(f.stream);
+                Expect.isFalse(f.type == 0 && (f.flags & 1) != 0, "no final DATA was written before the release");
+            }
             Expect.equal(headersBefore, Set.of(1, 3, 5), "all three streams opened before the release");
 
             Set<Integer> endedInRelease = new HashSet<>();
@@ -193,7 +202,10 @@ public final class H2RaceTest {
 
             List<F> early = frames(before);
             List<Integer> lengths = new ArrayList<>();
-            for (F f : early) if (f.type == 0 && f.stream == 1) lengths.add(f.payload.length);
+            for (F f : early) {
+                if (f.type == 0 && f.stream == 1) lengths.add(f.payload.length);
+                Expect.isFalse(f.type == 0 && (f.flags & 1) != 0, "no body ended before the release");
+            }
             Expect.equal(lengths, List.of(4), "all but the last byte of the body was sent early");
 
             List<F> last = frames(release(wire));
