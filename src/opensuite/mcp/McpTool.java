@@ -50,8 +50,10 @@ public final class McpTool implements ToolModule {
             if (server == null) {
                 try {
                     server = new McpServer(context, (Integer) port.getValue());
-                    server.setToolCallListener(tool -> SwingUtilities.invokeLater(() -> lastCall.setText(
-                            "Last tool call: " + tool + " at " + LocalTime.now().format(DateTimeFormatter.ofPattern("HH:mm:ss")))));
+                    server.setToolCallListener((tool, allowed) -> SwingUtilities.invokeLater(() -> lastCall.setText(
+                            "Last tool call: " + tool + (allowed ? " (allowed)" : " (denied)") + " at "
+                                    + LocalTime.now().format(DateTimeFormatter.ofPattern("HH:mm:ss")))));
+                    server.setToolCallAuthorizer(tool -> confirmLocalChange(panel, tool));
                 } catch (IOException e) {
                     status.setText("Could not start: " + e.getMessage());
                     return;
@@ -69,6 +71,21 @@ public final class McpTool implements ToolModule {
         copy.addActionListener(event -> Toolkit.getDefaultToolkit().getSystemClipboard()
                 .setContents(new StringSelection(server.token()), null));
         return new Tab[]{new Tab("MCP", panel)};
+    }
+
+    private static boolean confirmLocalChange(JPanel parent, String tool) {
+        var answer = new java.util.concurrent.atomic.AtomicInteger(1);
+        Runnable prompt = () -> answer.set(JOptionPane.showOptionDialog(parent,
+                "The MCP client requests " + tool + ". This will change local Open Suite state. Allow it?",
+                "Confirm MCP action", JOptionPane.DEFAULT_OPTION, JOptionPane.QUESTION_MESSAGE,
+                null, new Object[]{"Allow", "Deny"}, "Deny"));
+        try {
+            if (SwingUtilities.isEventDispatchThread()) prompt.run();
+            else SwingUtilities.invokeAndWait(prompt);
+        } catch (Exception e) {
+            return false;
+        }
+        return answer.get() == 0;
     }
 
     @Override public void shutdown() {

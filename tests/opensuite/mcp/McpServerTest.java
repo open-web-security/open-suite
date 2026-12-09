@@ -38,9 +38,13 @@ public final class McpServerTest {
                 WebSocketMessage.Op.TEXT, longText.getBytes(java.nio.charset.StandardCharsets.UTF_8), false));
         var draft = new java.util.concurrent.atomic.AtomicReference<HttpMessage>();
         var lastToolCall = new java.util.concurrent.atomic.AtomicReference<String>();
+        var lastToolAllowed = new java.util.concurrent.atomic.AtomicReference<Boolean>();
         context.registerSink("repeater", (service, message, response, caption) -> draft.set(message));
         try (var server = new McpServer(context, 0); var client = HttpClient.newHttpClient()) {
-            server.setToolCallListener(lastToolCall::set);
+            server.setToolCallListener((name, allowed) -> {
+                lastToolCall.set(name);
+                lastToolAllowed.set(allowed);
+            });
             String init = """
                     {"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25"}}
                     """;
@@ -62,7 +66,8 @@ public final class McpServerTest {
                     && McpServer.toolSummaries().stream().anyMatch(s -> s.equals("create_repeater — changes local state")),
                     "UI tool inventory labels local changes");
             JsonValue page = call(client, server, "get_http_traffics", "{\"limit\":1}").get("structuredContent");
-            check("get_http_traffics".equals(lastToolCall.get()), "valid tool calls are reported to the UI");
+            check("get_http_traffics".equals(lastToolCall.get()) && Boolean.TRUE.equals(lastToolAllowed.get()),
+                    "valid tool calls are reported to the UI");
             check(page.get("total").asInt() == 2 && page.get("nextOffset").asInt() == 1, "HTTP pagination");
             JsonValue row = page.get("items").at(0);
             check(row.get("id").asInt() == entry.number() && "/demo".equals(row.get("path").asString()),
@@ -156,6 +161,11 @@ public final class McpServerTest {
             var user = call(client, server, "output_user_options", "{}").get("structuredContent");
             check("Monospaced 15pt".equals(user.get("user_options").get("editorFont").asString())
                     && !user.raw().contains("fixture-secret"), "allowlisted user options");
+            server.setToolCallAuthorizer(tool -> false);
+            check(call(client, server, "set_project_options", "{\"advancedScopeEditor\":true}").get("isError").asBoolean()
+                    && !context.settings().getBool(opensuite.core.ProjectOptions.SCOPE_ADVANCED, false)
+                    && Boolean.FALSE.equals(lastToolAllowed.get()), "denied local change is not applied");
+            server.setToolCallAuthorizer(tool -> true);
             try {
                 check(call(client, server, "set_project_options", "{\"advancedScopeEditor\":true}")
                         .get("structuredContent").get("project_options").get("advancedScopeEditor").asBoolean()

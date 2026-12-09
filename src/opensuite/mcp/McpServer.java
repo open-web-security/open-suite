@@ -116,7 +116,8 @@ public final class McpServer implements AutoCloseable {
     private final java.util.concurrent.ExecutorService workers;
     private final SuiteContext context;
     private final String token;
-    private volatile java.util.function.Consumer<String> toolCallListener = ignored -> {};
+    private volatile java.util.function.BiConsumer<String, Boolean> toolCallListener = (ignored, allowed) -> {};
+    private volatile java.util.function.Predicate<String> toolCallAuthorizer = ignored -> true;
 
     public McpServer(SuiteContext context, int port) throws IOException {
         this.context = context;
@@ -132,8 +133,11 @@ public final class McpServer implements AutoCloseable {
 
     public String endpoint() { return "http://" + authority() + "/mcp"; }
     public String token() { return token; }
-    public void setToolCallListener(java.util.function.Consumer<String> listener) {
-        toolCallListener = listener == null ? ignored -> {} : listener;
+    public void setToolCallListener(java.util.function.BiConsumer<String, Boolean> listener) {
+        toolCallListener = listener == null ? (ignored, allowed) -> {} : listener;
+    }
+    public void setToolCallAuthorizer(java.util.function.Predicate<String> authorizer) {
+        toolCallAuthorizer = authorizer == null ? ignored -> true : authorizer;
     }
     public static List<String> toolSummaries() {
         return TOOLS.stream().map(tool -> tool.name() + (tool.readOnly() ? " — read-only" : " — changes local state")).toList();
@@ -277,7 +281,17 @@ public final class McpServer implements AutoCloseable {
         if (arguments != null && !arguments.isObject()) return toolError("Expected an object for arguments.");
         String name = params == null ? null : string(params.get("name"));
         if (name == null) return toolError("Missing tool name.");
-        if (TOOLS.stream().anyMatch(tool -> tool.name().equals(name))) toolCallListener.accept(name);
+        Tool definition = TOOLS.stream().filter(tool -> tool.name().equals(name)).findFirst().orElse(null);
+        if (definition != null) {
+            boolean allowed;
+            try {
+                allowed = definition.readOnly() || toolCallAuthorizer.test(name);
+            } catch (RuntimeException e) {
+                allowed = false;
+            }
+            toolCallListener.accept(name, allowed);
+            if (!allowed) return toolError("User denied this local change.");
+        }
         try {
             return switch (name) {
                 case "get_http_traffics" -> page(arguments, context.store().all(), McpServer::httpRow,
