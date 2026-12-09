@@ -46,6 +46,13 @@ public final class LinkFinderTest {
             Expect.equal(LinkFinder.pathOn("http://example.com", "http://example.com:8080/a"), null, "other port");
         });
 
+        Harness.test("a link broken over two lines is still one link", () -> {
+            List<String> l = LinkFinder.links("http://example.com/products",
+                    "<a href=\"/offers/spring\n?page=2\">x</a><a href='/a\t/b'>y</a>");
+            Expect.equal(l, List.of("http://example.com/offers/spring?page=2", "http://example.com/a/b"),
+                    "the line break and the tab are not part of either URL");
+        });
+
         Harness.test("bad input gives no links", () -> {
             Expect.isTrue(LinkFinder.links(null, "<a href='/x'>").isEmpty(), "no base");
             Expect.isTrue(LinkFinder.links("http://example.com/", null).isEmpty(), "no body");
