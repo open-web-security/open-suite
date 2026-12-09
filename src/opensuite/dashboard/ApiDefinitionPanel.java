@@ -1,5 +1,7 @@
 package opensuite.dashboard;
 
+import opensuite.engine.OAuth2Scheme;
+import opensuite.engine.ScanAuth;
 import opensuite.spider.Cdp.JsonValue;
 import opensuite.ui.Theme;
 import opensuite.ui.Ui;
@@ -39,6 +41,9 @@ public final class ApiDefinitionPanel extends JPanel {
     private String source = "";
     private String baseUrl = "";
     private Auth auth;
+    private OAuth2Scheme scheme;
+    private OAuth2Dialog.Entry oauth2;
+    private final JButton oauth2Button = Ui.button("OAuth2 client credentials...", "Log the scan in to the API with a token it keeps renewed");
     private Runnable onChange;
 
     public ApiDefinitionPanel() {
@@ -90,6 +95,15 @@ public final class ApiDefinitionPanel extends JPanel {
             if (fc.showOpenDialog(this) == JFileChooser.APPROVE_OPTION) loadFile(fc.getSelectedFile());
         });
         add(col, pick);
+        add(col, Box.createVerticalStrut(14));
+        add(col, Ui.bold("Authorisation for the scan"));
+        oauth2Button.addActionListener(e -> {
+            OAuth2Dialog.Entry now = oauth2 != null ? oauth2 : new OAuth2Dialog.Entry(
+                    scheme == null ? "" : scheme.tokenUrl(), "", "", scheme == null ? "" : String.join(" ", scheme.scopes()));
+            OAuth2Dialog.Entry made = OAuth2Dialog.show(this, now);
+            if (made != null) setOAuth2(made);
+        });
+        add(col, oauth2Button);
         add(col, Box.createVerticalStrut(10));
         status.setForeground(Theme.MUTED);
         add(col, status);
@@ -109,6 +123,20 @@ public final class ApiDefinitionPanel extends JPanel {
     public String source() { return source; }
     public String baseUrl() { return baseUrl; }
     public Auth auth() { return auth; }
+
+    /** What the scan logs in with: a token kept renewed from the OAuth2 entry, or null when none was entered. */
+    public ScanAuth scanAuth() {
+        if (oauth2 == null || !oauth2.complete()) return null;
+        ScanAuth a = new ScanAuth();
+        a.mode = ScanAuth.Mode.TOKEN;
+        a.tokenSource = oauth2.source();
+        return a;
+    }
+
+    void setOAuth2(OAuth2Dialog.Entry entry) {
+        oauth2 = entry;
+        oauth2Button.setText(entry.complete() ? "OAuth2: " + entry.clientId() : "OAuth2 client credentials...");
+    }
 
     /** Seed URLs for the scan: one per endpoint, under the definition's base URL. */
     public List<String> seedUrls() {
@@ -162,13 +190,15 @@ public final class ApiDefinitionPanel extends JPanel {
     }
 
     /** OpenAPI 3 / Swagger 2 JSON, or a WSDL: pull out the operations. */
-    private void parse(String text, String from) {
+    void parse(String text, String from) {
         endpoints.clear();
         baseUrl = "";
+        scheme = null;
         String t = text.strip();
         try {
             if (t.startsWith("{")) {
                 JsonValue root = JsonValue.parse(t);
+                scheme = OAuth2Scheme.find(root);
                 JsonValue servers = root.get("servers");
                 if (servers != null && servers.isArray() && !servers.asArray().isEmpty()) {
                     JsonValue s0 = servers.at(0).get("url");
@@ -212,7 +242,8 @@ public final class ApiDefinitionPanel extends JPanel {
             return;
         }
         source = from;
-        status.setText(endpoints.size() + " endpoint(s) found in " + from + (baseUrl.isEmpty() ? "" : "  (base " + baseUrl + ")"));
+        status.setText(endpoints.size() + " endpoint(s) found in " + from + (baseUrl.isEmpty() ? "" : "  (base " + baseUrl + ")")
+                + (scheme == null || oauth2 != null ? "" : ". This API uses OAuth2 client credentials: enter them under Authorisation for the scan."));
         if (onChange != null) onChange.run();
     }
 
