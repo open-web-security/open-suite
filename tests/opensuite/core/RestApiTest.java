@@ -78,6 +78,37 @@ public final class RestApiTest {
             } finally { s.remove(RestApi.NO_KEY); }
         });
 
+        Harness.test("a closing bracket inside a username or a password does not end the login", () -> {
+            String logins = RestApi.section("{\"urls\": [\"http://a.test/\"], \"application_logins\": [{\"username\": \"al]ice\", \"password\": \"pa]s\\\"]s\"}], \"x\": []}",
+                    "application_logins");
+            Expect.equal(RestApi.field(logins, "username"), "al]ice", "the username whole");
+            Expect.equal(RestApi.field(logins, "password"), "pa]s\"]s", "the password whole, an escaped quote and all");
+            Expect.equal(RestApi.section("{\"a\": [[1, 2], [3]], \"b\": [4]}", "a"), "[1, 2], [3]", "an array within is passed over");
+            Expect.equal(RestApi.section("{\"a\": [\"never closed]", "a"), "", "a bracket in a value that never ends closes nothing");
+        });
+
+        Harness.test("a scan configuration that does not exist is refused, and nothing is started", () -> {
+            SuiteContext ctx = new SuiteContext();
+            Settings s = ctx.settings();
+            try {
+                s.set(RestApi.NO_KEY, "true");
+                RestApi api = ctx.restApi();
+                List<String> launched = new ArrayList<>();
+                ctx.setScanLauncher(new SuiteContext.ScanLauncher() {
+                    @Override public void launch(String url, boolean audit) { launched.add(url); }
+                    @Override public void launch(String url, boolean audit, String configuration, String username, String password) { launched.add(url + " [" + configuration + "]"); }
+                    @Override public boolean knows(String configuration) { return configuration.equals("Deep"); }
+                });
+                String[] refused = api.handle("POST", "/v0.1/scan", "{\"urls\": [\"http://a.test/\"], \"scan_configurations\": [{\"name\": \"Nope\"}]}");
+                Expect.isTrue(refused[0].startsWith("400"), refused[0]);
+                Expect.isTrue(refused[1].contains("Nope"), "the answer names it: " + refused[1]);
+                Expect.isTrue(launched.isEmpty(), "nothing started: " + launched);
+                String[] made = api.handle("POST", "/v0.1/scan", "{\"urls\": [\"http://a.test/\"], \"scan_configurations\": [{\"name\": \"Deep\"}]}");
+                Expect.isTrue(made[0].startsWith("201"), made[0]);
+                Expect.isTrue(launched.equals(List.of("http://a.test/ [Deep]")), "one that exists is started: " + launched);
+            } finally { s.remove(RestApi.NO_KEY); }
+        });
+
         Harness.test("a scan request with very long values is read, not choked on", () -> {
             // A client writes the body and may send a megabyte of it: reading it must not depend on its length.
             String longName = "u".repeat(900_000), quotes = "\\\"".repeat(100_000);

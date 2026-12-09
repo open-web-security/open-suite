@@ -424,6 +424,8 @@ public class SuiteContext {
          * null or empty. A launcher that knows neither starts the plain scan.
          */
         default void launch(String url, boolean audit, String configuration, String username, String password) { launch(url, audit); }
+        /** Whether a scan configuration of this name can be run. A launcher that takes no names knows none to refuse. */
+        default boolean knows(String configuration) { return true; }
     }
 
     private volatile ScanLauncher scanLauncher;
@@ -477,6 +479,12 @@ public class SuiteContext {
     public void launchScan(String url, boolean audit, String configuration, String username, String password) {
         ScanLauncher l = scanLauncher;
         if (l != null && url != null && !url.isBlank()) l.launch(url, audit, configuration, username, password);
+    }
+
+    /** Whether a scan can be started with the configuration of this name. */
+    public boolean knowsScanConfiguration(String configuration) {
+        ScanLauncher l = scanLauncher;
+        return l != null && configuration != null && l.knows(configuration);
     }
 
     // ---- history ----

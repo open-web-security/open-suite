@@ -221,13 +221,16 @@ public final class RestApi {
                 if (!(l.startsWith("http://") || l.startsWith("https://"))) return error("400 Bad Request", "Not an http or https URL: " + u);
             }
             boolean audit = !Pattern.compile("\"audit\"\\s*:\\s*false").matcher(body).find();
+            String configuration = field(section(body, "scan_configurations"), "name");
+            String logins = section(body, "application_logins");
+            String username = field(logins, "username"), password = field(logins, "password");
+            // Said before anything starts: a scan under another configuration than the one asked for is not what was asked for.
+            if (!configuration.isBlank() && !ctx.knowsScanConfiguration(configuration))
+                return error("400 Bad Request", "There is no scan configuration called " + configuration + ".");
             int after = 0;
             for (ScanTask t : ctx.tasks()) after = Math.max(after, t.number);
             int id = nextScan.getAndIncrement();
             scans.put(id, new Started(urls, after, System.currentTimeMillis()));
-            String configuration = field(section(body, "scan_configurations"), "name");
-            String logins = section(body, "application_logins");
-            String username = field(logins, "username"), password = field(logins, "password");
             if (configuration.isEmpty() && username.isEmpty()) for (String u : urls) ctx.launchScan(u, audit);
             else for (String u : urls) ctx.launchScan(u, audit, configuration, username, password);
             return new String[] { "201 Created", "{\"task_id\":" + id + "}", String.valueOf(id) };
@@ -287,14 +290,26 @@ public final class RestApi {
         return -1;
     }
 
-    /** The text of the array called {@code name} in a request body, or empty: enough for the flat objects a scan request holds. */
+    /**
+     * The text of the array called {@code name} in a request body, or empty. The array ends at the bracket that
+     * closes it: one inside a quoted value, a password say, or closing an array within, is passed over.
+     */
     static String section(String body, String name) {
         if (body == null) return "";
         for (int from = 0; ; ) {
             int start = valueAfter(body, name, '[', from);
             if (start < 0) return "";
-            int end = body.indexOf(']', start);
-            if (end >= 0) return body.substring(start, end);
+            int depth = 1;
+            boolean quoted = false;
+            for (int i = start; i < body.length(); i++) {
+                char c = body.charAt(i);
+                if (quoted) {
+                    if (c == '\\') i++;
+                    else if (c == '"') quoted = false;
+                } else if (c == '"') quoted = true;
+                else if (c == '[') depth++;
+                else if (c == ']' && --depth == 0) return body.substring(start, i);
+            }
             from = start;
         }
     }

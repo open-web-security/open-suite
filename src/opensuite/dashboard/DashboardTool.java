@@ -190,6 +190,9 @@ public class DashboardTool implements ToolModule {
             @Override public void launch(String url, boolean audit) {
                 startSpiderFor(url, audit, opensuite.engine.ScanConfig.preset("Balanced"), 10);
             }
+            @Override public boolean knows(String configuration) {
+                return opensuite.engine.ScanConfig.PRESET_NAMES.contains(configuration.strip());
+            }
             // The REST API's scan request may name a configuration and give a login.
             @Override public void launch(String url, boolean audit, String configuration, String username, String password) {
                 opensuite.engine.ScanConfig cfg = opensuite.engine.ScanConfig.preset(

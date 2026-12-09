@@ -141,6 +141,9 @@ public record ScanConfig(
      * depth, the AJAX discovery budget and the per-rule attack strength vary.
      * An unknown name falls back to "Balanced".
      */
+    /** The names {@link #preset} has a configuration for. */
+    public static final java.util.List<String> PRESET_NAMES = java.util.List.of("Lightweight", "Fast", "Balanced", "Deep");
+
     public static ScanConfig preset(String name) {
         return switch (name == null ? "" : name) {
             case "Lightweight" -> new ScanConfig(
