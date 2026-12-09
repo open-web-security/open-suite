@@ -116,6 +116,7 @@ public final class RunTests {
         new opensuite.race.RaceSocketsTest().run();
         new opensuite.race.HpackTest().run();
         new opensuite.race.h2.H2RaceTest().run();
+        new opensuite.race.SinglePacketH2Test().run();
         new opensuite.repeater.WebSocketTabTest().run();
         new opensuite.target.LinkFinderTest().run();
         new opensuite.intruder.AttackFileTest().run();

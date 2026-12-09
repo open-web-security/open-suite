@@ -5,6 +5,9 @@ import opensuite.core.HttpClient;
 import opensuite.core.HttpMessage;
 import opensuite.core.HttpService;
 import opensuite.core.SuiteContext;
+import opensuite.race.BatchSender;
+import opensuite.race.Outcome;
+import opensuite.race.Round;
 import opensuite.race.Sender;
 import opensuite.testkit.Expect;
 import opensuite.testkit.Harness;
@@ -17,7 +20,9 @@ import java.awt.Color;
 import java.awt.Component;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicInteger;
 
 /** A grouped tab's Send arrow and the group sends it chooses. */
 public final class GroupSendTest {
@@ -187,6 +192,24 @@ public final class GroupSendTest {
                 onEdt(() -> status[0] = t.statusText());
                 Expect.isTrue(status[0].startsWith("Done"), "answered in its tab: " + status[0]);
             }
+        });
+
+        Harness.test("a group send offers the whole group to the batch sender before the per-request one", () -> {
+            Object[] set = setup(2);
+            RepeaterTool.RepeaterTab[] tabs = (RepeaterTool.RepeaterTab[]) set[2];
+            AtomicInteger took = new AtomicInteger();
+            BatchSender batch = (number, requests, answerMillis) -> {
+                took.set(requests.size());
+                List<Outcome> out = new ArrayList<>();
+                for (int i = 0; i < requests.size(); i++) {
+                    out.add(new Outcome(number, i, requests.get(i).label(), null, "batch", 0, 0));
+                }
+                return new Round(number, out, false, 0);
+            };
+            GroupSend send = new GroupSend(fake("ok"), batch);
+            onEdt(() -> send.send(List.of(tabs)));
+            waitFor(() -> !send.busy());
+            Expect.equal(took.get(), 2, "the batch was offered both tabs");
         });
 
         Harness.test("cancel ends a held parallel send and the tabs stop waiting", () -> {
