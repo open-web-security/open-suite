@@ -20,6 +20,7 @@ public final class McpServerTest {
         SuiteContext context = new SuiteContext();
         context.settings().setInt(opensuite.core.ProjectOptions.BODY_CAP_KB, 8);
         context.settings().set("editor.font", "Monospaced 15pt");
+        context.settings().set("updates.channel", "Stable");
         context.settings().set("rest.key", "fixture-secret");
         var request = new HttpMessage("GET /demo?secret=value HTTP/1.1\r\nHost: example.test\r\n\r\n".getBytes());
         var entry = new LogEntry("proxy", new HttpService("example.test", 443, true), request);
@@ -239,11 +240,21 @@ public final class McpServerTest {
                 check("Monospaced 16pt".equals(call(client, server, "set_user_options",
                         "{\"editorFontFamily\":\"Monospaced\",\"editorFontSize\":16}")
                         .get("structuredContent").get("user_options").get("editorFont").asString()), "set editor font");
+                var updatedChannel = call(client, server, "set_user_options", "{\"releaseChannel\":\"Early Adopter\"}")
+                        .get("structuredContent").get("user_options");
+                check("Early Adopter".equals(updatedChannel.get("releaseChannel").asString())
+                        && "Monospaced 16pt".equals(updatedChannel.get("editorFont").asString()),
+                        "set allowlisted release channel without changing other user options");
+                check(call(client, server, "set_user_options", "{\"releaseChannel\":\"Preview\"}")
+                        .get("isError").asBoolean()
+                        && "Early Adopter".equals(context.settings().get("updates.channel", "")),
+                        "reject unlisted release channels");
                 check(call(client, server, "set_user_options", "{\"rest.key\":\"changed\"}").get("isError").asBoolean()
                         && "fixture-secret".equals(context.settings().get("rest.key", "")), "other settings are rejected");
             } finally {
                 context.settings().remove(opensuite.core.ProjectOptions.SCOPE_ADVANCED);
                 context.settings().remove("editor.font");
+                context.settings().remove("updates.channel");
                 context.settings().remove(opensuite.core.ProjectOptions.BODY_CAP_KB);
                 context.settings().remove("rest.key");
             }

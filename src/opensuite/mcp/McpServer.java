@@ -33,8 +33,11 @@ public final class McpServer implements AutoCloseable {
     private static final String USER_OPTIONS_SCHEMA = """
             {"type":"object","properties":{
               "editorFontFamily":{"type":"string","minLength":1},
-              "editorFontSize":{"type":"integer","minimum":6,"maximum":40}},
-             "required":["editorFontFamily","editorFontSize"],"additionalProperties":false}
+              "editorFontSize":{"type":"integer","minimum":6,"maximum":40},
+              "releaseChannel":{"type":"string","enum":["Stable","Early Adopter"]}},
+             "anyOf":[{"required":["editorFontFamily","editorFontSize"]},{"required":["releaseChannel"]}],
+             "dependentRequired":{"editorFontFamily":["editorFontSize"],"editorFontSize":["editorFontFamily"]},
+             "additionalProperties":false}
             """;
     private static final String PAGE_SCHEMA = """
             {"type":"object","properties":{
@@ -102,7 +105,7 @@ public final class McpServer implements AutoCloseable {
             new Tool("output_project_options", "Read project storage and scope options.", EMPTY_SCHEMA, true),
             new Tool("output_user_options", "Read editor font and release channel preferences.", EMPTY_SCHEMA, true),
             new Tool("set_project_options", "Save the scope editor display mode for the project.", PROJECT_OPTIONS_SCHEMA, false),
-            new Tool("set_user_options", "Save the message editor font preference.", USER_OPTIONS_SCHEMA, false),
+            new Tool("set_user_options", "Save the message editor font or release channel preference.", USER_OPTIONS_SCHEMA, false),
             new Tool("get_active_editor_contents", "Read the most recently focused HTTP message editor in the main window.", EMPTY_SCHEMA, true),
             new Tool("url_encode", "Form-URL encode UTF-8 text.", TEXT_SCHEMA, true),
             new Tool("url_decode", "Decode form-URL encoded UTF-8 text.", TEXT_SCHEMA, true),
@@ -392,19 +395,32 @@ public final class McpServer implements AutoCloseable {
     }
 
     private String setUserOptions(JsonValue arguments) {
-        int size = integer(arguments, "editorFontSize", 0);
-        String family = arguments == null ? null : string(arguments.get("editorFontFamily"));
-        if (size < 6 || size > 40 || family == null
-                || !arguments.keys().equals(Set.of("editorFontFamily", "editorFontSize"))) {
+        if (arguments == null) throw new IllegalArgumentException();
+        Set<String> keys = arguments.keys();
+        Set<String> allowed = Set.of("editorFontFamily", "editorFontSize", "releaseChannel");
+        boolean hasFamily = keys.contains("editorFontFamily"), hasSize = keys.contains("editorFontSize");
+        String channel = string(arguments.get("releaseChannel"));
+        if (keys.isEmpty() || !allowed.containsAll(keys) || hasFamily != hasSize
+                || (!hasFamily && channel == null) || (keys.contains("releaseChannel") && channel == null)
+                || (channel != null && !Set.of("Stable", "Early Adopter").contains(channel))) {
             throw new IllegalArgumentException();
         }
-        for (String candidate : java.awt.GraphicsEnvironment.getLocalGraphicsEnvironment().getAvailableFontFamilyNames()) {
-            if (candidate.equalsIgnoreCase(family)) {
-                context.settings().set("editor.font", candidate + " " + size + "pt");
-                return userOptions(null);
+        String font = null;
+        if (hasFamily) {
+            int size = integer(arguments, "editorFontSize", 0);
+            String family = string(arguments.get("editorFontFamily"));
+            if (size < 6 || size > 40 || family == null) throw new IllegalArgumentException();
+            for (String candidate : java.awt.GraphicsEnvironment.getLocalGraphicsEnvironment().getAvailableFontFamilyNames()) {
+                if (candidate.equalsIgnoreCase(family)) {
+                    font = candidate + " " + size + "pt";
+                    break;
+                }
             }
+            if (font == null) return toolError("Editor font family is not installed.");
         }
-        return toolError("Editor font family is not installed.");
+        if (font != null) context.settings().set("editor.font", font);
+        if (channel != null) context.settings().set("updates.channel", channel);
+        return userOptions(null);
     }
 
     private String activeEditorContents(JsonValue arguments) {
