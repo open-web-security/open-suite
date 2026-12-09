@@ -1,5 +1,6 @@
 package opensuite.extensions;
 
+import broken.BrokenTabsExtension;
 import hello.HelloExtension;
 import libsupport.Greeting;
 import needslib.NeedsLibExtension;
@@ -132,6 +133,7 @@ public final class ExtensionLoaderTest {
         Harness.test("a saved state a project file may not hold is refused when saved, and the project still opens", () -> caseStateRefused());
         Harness.test("a state a project saved before the extension loaded is given to it as it loads", () -> caseHeldStateAtLoad());
         Harness.test("a held state that does not restore in time has the extension disabled as it loads", () -> caseHeldStateHung());
+        Harness.test("a load that fails after its sink is registered leaves no Send to destination", () -> caseFailedLoadLeavesNoSink());
         Harness.test("the library folder puts its jars on the extension's own class path", () -> caseLibraryFolder());
         Harness.test("an extension's traffic handler changes what any tool sends and gets, on its own thread", () -> caseHookedTraffic());
         Harness.test("an extension's menu items show under Extensions and run on its own thread", () -> caseHookedMenu());
@@ -597,6 +599,32 @@ public final class ExtensionLoaderTest {
             Expect.isTrue(x.status.startsWith("Disabled: restoring its saved state did not finish in "), "status: " + x.status);
             Expect.isTrue(rig.host.added.isEmpty(), "nothing was given to the shell");
             Expect.isNull(rig.ctx.takeHeldToolState("slowly"), "the state was taken, and not put back");
+        } finally {
+            System.clearProperty(SlowExtension.MODE);
+            rig.close();
+        }
+    }
+
+    /**
+     * A load that stops after the extension's declared sink was registered.
+     * The suite says a failed load leaves nothing of the extension behind, so
+     * the destination must not stay in the Send to menus with nothing behind it.
+     */
+    private void caseFailedLoadLeavesNoSink() {
+        Rig rig = new Rig(SHORT);
+        try {
+            LoadedExtension broken = rig.add(jar(rig, "broken", BrokenTabsExtension.class));
+            Expect.isTrue(broken.status.startsWith("Failed: tabs() threw"), "status: " + broken.status);
+            Expect.isFalse(rig.ctx.hasSink("broken-tabs"), "a load that failed leaves no sink registered");
+            Expect.isFalse(rig.ctx.sinkNames().contains("broken-tabs"), "and no Send to destination: " + rig.ctx.sinkNames());
+            Expect.isTrue(rig.ctx.tools().isEmpty(), "nor a tool");
+
+            // The same for a load that is given up on rather than throws: its sink was registered too.
+            System.setProperty(SlowExtension.MODE, "tabs-sleep");
+            LoadedExtension slow = rig.add(jar(rig, "slowly", SlowExtension.class));
+            Expect.isTrue(slow.status.startsWith("Disabled: tabs() did not finish in "), "status: " + slow.status);
+            Expect.isFalse(rig.ctx.hasSink("slowly"), "no sink left by a load that was given up on");
+            Expect.isTrue(rig.ctx.tools().isEmpty(), "and still no tool");
         } finally {
             System.clearProperty(SlowExtension.MODE);
             rig.close();
