@@ -86,6 +86,22 @@ It is built for penetration testers, bug bounty hunters, AppSec engineers and
 students who want a professional intercepting-proxy workflow without a commercial
 licence.
 
+## Connect a local MCP client
+
+Open the **MCP** tab and select **Start**. The server listens on loopback and
+shares counts for scope rules, captured traffic and findings. Copy the access
+token from the tab.
+
+In a terminal with the copied token in the `OPENSUITE_MCP_TOKEN` environment
+variable, register the server with Codex using the URL shown in the tab:
+
+```sh
+codex mcp add opensuite --url http://127.0.0.1:9877/mcp --bearer-token-env-var OPENSUITE_MCP_TOKEN
+```
+
+Start Codex from the same environment. The token changes when you restart the
+server, so update the environment before reconnecting.
+
 ## See it in action
 
 <table>

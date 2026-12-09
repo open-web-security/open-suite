@@ -13,6 +13,7 @@ public final class RunTests {
         System.out.println();
         // The app's own look, as Main sets it, so a window a test opens looks like the real one.
         opensuite.ui.Theme.install();
+        opensuite.mcp.McpServerTest.run();
 
         new opensuite.core.ParameterParsingTest().run();
         new opensuite.core.SettingsTest().run();
