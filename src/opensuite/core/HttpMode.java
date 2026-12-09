@@ -3,7 +3,9 @@ package opensuite.core;
 /**
  * How a request is put on the wire. HTTP/1.x is the byte-exact raw path and the
  * default; the HTTP/2 modes delegate to the JDK's HTTP client, which negotiates
- * ALPN and manages HPACK.
+ * ALPN and manages HPACK. The one exception is a parallel group send over
+ * HTTP/2, which uses {@code opensuite.race.h2} to write its own frames so the
+ * final frame of every stream can leave in one write.
  */
 public enum HttpMode {
     /** Byte-exact HTTP/1.x over a raw socket (default). */
