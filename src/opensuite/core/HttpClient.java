@@ -215,7 +215,8 @@ public class HttpClient {
         SSLSocket s = (SSLSocket) NetworkConfig.context(svc.host()).getSocketFactory().createSocket(base, svc.host(), svc.port(), true);
         try {
             SSLParameters p = s.getSSLParameters();
-            p.setServerNames(java.util.List.of(new SNIHostName(svc.host())));
+            // SNI cannot name an IP address; ALPN must still be offered when it cannot be set.
+            try { p.setServerNames(java.util.List.of(new SNIHostName(svc.host()))); } catch (Exception ignored) { }
             if (alpn != null && alpn.length > 0) p.setApplicationProtocols(alpn);
             s.setSSLParameters(p);
         } catch (Exception ignored) {}
