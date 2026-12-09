@@ -3334,6 +3334,7 @@ public class DashboardTool implements ToolModule {
                 } catch (Exception ex) {
                     task.log("The scan was not started: " + ex.getMessage());
                     task.setNote("Not started: " + ex.getMessage());
+                    task.setFailure(String.valueOf(ex.getMessage()));
                     task.setState(opensuite.core.ScanTask.State.FINISHED);
                     ctx.taskChanged(task);
                     ctx.alert("scanner", "Scan " + task.number + " was not started: " + ex.getMessage());

@@ -36,6 +36,7 @@ import java.util.regex.Pattern;
  *                                               Optional: "scan_configurations": [{"name": "Deep", "type": "NamedConfiguration"}]
  *                                               and "application_logins": [{"username": "...", "password": "..."}]
  * GET  /v0.1/scan/{task id}                     the scan's status, counts and the issues found on its hosts
+ *                                               ("failed" with a "message" when the scan could not start)
  * GET  /v0.1/issues                             every issue in the project
  * GET  /v0.1/history?limit=N                    the newest N requests of the history (100 unless given)
  * </pre>
@@ -238,6 +239,7 @@ public final class RestApi {
             if (st == null) return error("404 Not Found", "No scan matches that task ID.");
             int requests = 0, total = 0, done = 0;
             boolean any = false, running = false, paused = false;
+            String failure = "";
             for (ScanTask t : ctx.tasks()) {
                 // A scan is one task: a crawl while it crawls, an audit once it goes on to audit.
                 if (t.number <= st.afterTask() || t.type() == ScanTask.Type.LIVE_PASSIVE) continue;
@@ -245,8 +247,11 @@ public final class RestApi {
                 requests += t.requests(); total += t.itemsTotal(); done += t.itemsDone();
                 running |= t.state() == ScanTask.State.RUNNING;
                 paused |= t.state() == ScanTask.State.PAUSED;
+                if (failure.isEmpty()) failure = t.failure();
             }
-            String status = !any ? "initializing" : running ? "running" : paused ? "paused" : "succeeded";
+            // A scan that could not start has found nothing because it looked at nothing: that is not success.
+            String status = !any ? "initializing" : running ? "running" : paused ? "paused"
+                    : failure.isEmpty() ? "succeeded" : "failed";
             List<Issue> found = new ArrayList<>();
             for (Issue i : ctx.issues()) {
                 if (i.time() < st.at()) continue;
@@ -257,7 +262,8 @@ public final class RestApi {
             return ok("{\"task_id\":" + parts.get(1) + ",\"scan_status\":" + str(status)
                     + ",\"scan_metrics\":{\"audit_requests_made\":" + requests + ",\"audit_queue_items_completed\":" + done
                     + ",\"audit_queue_items_waiting\":" + Math.max(0, total - done) + ",\"issue_events\":" + found.size() + "}"
-                    + ",\"issue_events\":" + issues(found) + "}");
+                    + ",\"issue_events\":" + issues(found)
+                    + ("failed".equals(status) ? ",\"message\":" + str(failure) : "") + "}");
         }
         return error("404 Not Found", "Unknown path. GET /v0.1/ lists the endpoints.");
     }

@@ -133,6 +133,10 @@ public class ScanTask {
         this.caution = shortly == null ? "" : shortly;
         this.cautionDetail = inFull == null ? "" : inFull;
     }
+    private volatile String failure = "";
+    /** Why the task could not start at all, or empty for one that started. */
+    public String failure()       { return failure; }
+    public void setFailure(String why) { this.failure = why == null ? "" : why; }
     public boolean cancelled()    { return cancelled; }
     public void cancel()          { this.cancelled = true; }
 

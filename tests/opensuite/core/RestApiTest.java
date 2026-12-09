@@ -92,6 +92,27 @@ public final class RestApiTest {
             Expect.isTrue("".equals(RestApi.section(null, "a")) && "".equals(RestApi.field(null, "a")), "nothing in, nothing out");
         });
 
+        Harness.test("a scan that could not start is reported as failed, with the reason", () -> {
+            SuiteContext ctx = new SuiteContext();
+            Settings s = ctx.settings();
+            try {
+                s.set(RestApi.NO_KEY, "true");
+                RestApi api = ctx.restApi();
+                ctx.setScanLauncher((url, audit) -> { });
+                String id = api.handle("POST", "/v0.1/scan", "{\"urls\": [\"http://a.test/\"]}")[2];
+                ScanTask t = new ScanTask(ScanTask.Type.AUDIT, "Crawl and audit of a.test", "Fast");
+                ctx.addTask(t);
+                Expect.isTrue(api.handle("GET", "/v0.1/scan/" + id, "")[1].contains("\"scan_status\":\"running\""), "running while it runs");
+                t.setState(ScanTask.State.FINISHED);
+                String done = api.handle("GET", "/v0.1/scan/" + id, "")[1];
+                Expect.isTrue(done.contains("\"scan_status\":\"succeeded\"") && !done.contains("\"message\""), "one that ran to its end succeeded: " + done);
+                t.setFailure("could not log in: the \"login\" was refused");
+                String failed = api.handle("GET", "/v0.1/scan/" + id, "")[1];
+                Expect.isTrue(failed.contains("\"scan_status\":\"failed\""), "one that could not start failed: " + failed);
+                Expect.isTrue(failed.contains("\"message\":\"could not log in: the \\\"login\\\" was refused\""), "and says why: " + failed);
+            } finally { s.remove(RestApi.NO_KEY); }
+        });
+
         Harness.test("text is escaped in the JSON it answers with", () -> {
             Expect.isTrue("\"a\\\"b\\\\c\\nd\\u0001\"".equals(RestApi.str("a\"b\\c\nd\u0001")), RestApi.str("a\"b\\c\nd\u0001"));
         });
