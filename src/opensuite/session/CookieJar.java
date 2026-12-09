@@ -64,6 +64,7 @@ public final class CookieJar implements Serializable {
         c.name = parts[0].substring(0, eq).trim();
         c.value = parts[0].substring(eq + 1).trim();
         c.domain = host;
+        c.hostOnly = true;   // no Domain attribute: sent back to that host alone (RFC 6265 5.3)
         c.path = "/";
         for (int i = 1; i < parts.length; i++) {
             String a = parts[i].trim();
@@ -77,6 +78,7 @@ public final class CookieJar implements Serializable {
                 if (d.isEmpty()) continue;
                 if (!mayScopeTo(host, d)) return null;
                 c.domain = d;
+                c.hostOnly = false;
             }
             else if (al.startsWith("path=")) c.path = a.substring(5).trim();
             else if (al.equals("secure")) c.secure = true;
