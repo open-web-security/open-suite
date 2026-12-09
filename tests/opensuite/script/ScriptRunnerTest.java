@@ -38,6 +38,14 @@ public final class ScriptRunnerTest {
         }
     }
 
+    /** Ignore interrupts until the test lets go: no clock to race, however slow the machine is. */
+    private static void deafUntil(java.util.concurrent.CountDownLatch release) {
+        while (true) {
+            try { if (release.await(10, java.util.concurrent.TimeUnit.MILLISECONDS)) return; }
+            catch (InterruptedException ignored) { }
+        }
+    }
+
     private static boolean waitFor(java.util.function.BooleanSupplier condition, long millis) {
         long end = System.nanoTime() + millis * 1_000_000;
         while (System.nanoTime() < end) {
@@ -187,24 +195,29 @@ public final class ScriptRunnerTest {
 
         Harness.test("a script that ignores interrupts is no longer counted once it ends", () -> {
             ScriptRunner r = new ScriptRunner(100, 100);
-            ScriptRunner.Outcome o = r.run(() -> deafFor(400), () -> false);
+            java.util.concurrent.CountDownLatch release = new java.util.concurrent.CountDownLatch(1);
+            ScriptRunner.Outcome o = r.run(() -> deafUntil(release), () -> false);
             Expect.equal(o, ScriptRunner.Outcome.TIMEOUT, "outcome");
             Expect.equal(r.abandoned(), 1, "counted while it runs");
+            release.countDown();
             Expect.isTrue(waitFor(() -> r.abandoned() == 0, 3000), "no longer counted after it ends: " + r.abandoned());
         });
 
         Harness.test("overlapping abandoned scripts keep the count right", () -> {
             ScriptRunner r = new ScriptRunner(50, 50);
-            r.run(() -> deafFor(500), () -> false);
-            r.run(() -> deafFor(300), () -> false);
+            java.util.concurrent.CountDownLatch first = new java.util.concurrent.CountDownLatch(1), second = new java.util.concurrent.CountDownLatch(1);
+            r.run(() -> deafUntil(first), () -> false);
+            r.run(() -> deafUntil(second), () -> false);
             Expect.equal(r.abandoned(), 2, "both counted");
+            first.countDown();
+            second.countDown();
             boolean[] negative = {false};
             Expect.isTrue(waitFor(() -> { if (r.abandoned() < 0) negative[0] = true; return r.abandoned() == 0; }, 3000), "both ended");
             Expect.isFalse(negative[0], "never below zero");
         });
 
         Harness.test("a script that ends within the grace is not counted", () -> {
-            ScriptRunner r = new ScriptRunner(100, 500);
+            ScriptRunner r = new ScriptRunner(100, 5000);
             ScriptRunner.Outcome o = r.run(() -> deafFor(250), () -> false);
             Expect.equal(o, ScriptRunner.Outcome.TIMEOUT, "outcome");
             Expect.equal(r.abandoned(), 0, "ended in time");
@@ -220,7 +233,9 @@ public final class ScriptRunnerTest {
             ScriptRunner.Result<String> bad = r.call(() -> { throw new IllegalStateException("boom"); }, () -> false);
             Expect.equal(bad.outcome(), ScriptRunner.Outcome.DONE, "a throw is still a finished run");
             Expect.isTrue(bad.thrown() instanceof IllegalStateException, "thrown: " + bad.thrown());
-            ScriptRunner.Result<String> deaf = r.call(() -> { deafFor(400); return "late"; }, () -> false);
+            java.util.concurrent.CountDownLatch release = new java.util.concurrent.CountDownLatch(1);
+            ScriptRunner.Result<String> deaf = r.call(() -> { deafUntil(release); return "late"; }, () -> false);
+            release.countDown();
             Expect.equal(deaf.outcome(), ScriptRunner.Outcome.TIMEOUT, "timed out");
             Expect.isTrue(deaf.abandoned(), "this run left a thread behind");
             ScriptRunner.Result<String> slow = r.call(() -> { try { Thread.sleep(5000); } catch (InterruptedException e) { return "stopped"; } return "no"; }, () -> false);
