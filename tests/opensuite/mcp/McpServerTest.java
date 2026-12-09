@@ -20,10 +20,17 @@ public final class McpServerTest {
         SuiteContext context = new SuiteContext();
         var request = new HttpMessage("GET /demo?secret=value HTTP/1.1\r\nHost: example.test\r\n\r\n".getBytes());
         var entry = new LogEntry("proxy", new HttpService("example.test", 443, true), request);
+        String longText = "abcdefghij".repeat(700);
+        entry.setResponse(new HttpMessage(("HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\n\r\n" + longText)
+                .getBytes(java.nio.charset.StandardCharsets.UTF_8)));
         context.store().add(entry);
+        context.organizer().add(new opensuite.organizer.OrganizerItem(
+                entry.service(), request, entry.response(), "Example", "proxy"));
         context.store().add(new LogEntry("proxy", entry.service(), request));
         context.wsStore().add(new WebSocketMessage(7, "example.test", WebSocketMessage.Direction.S2C,
-                WebSocketMessage.Op.TEXT, new byte[]{1, 2}, false));
+                WebSocketMessage.Op.BINARY, new byte[]{1, 2}, false));
+        context.wsStore().add(new WebSocketMessage(7, "example.test", WebSocketMessage.Direction.S2C,
+                WebSocketMessage.Op.TEXT, longText.getBytes(java.nio.charset.StandardCharsets.UTF_8), false));
         var draft = new java.util.concurrent.atomic.AtomicReference<HttpMessage>();
         context.registerSink("repeater", (service, message, response, caption) -> draft.set(message));
         try (var server = new McpServer(context, 0); var client = HttpClient.newHttpClient()) {
@@ -41,7 +48,7 @@ public final class McpServerTest {
                     "{\"jsonrpc\":\"2.0\",\"method\":\"notifications/initialized\"}"))).statusCode() == 202,
                     "initialization notification");
             check(post(client, server, "{\"jsonrpc\":\"2.0\",\"id\":2,\"method\":\"tools/list\"}")
-                    .get("result").get("tools").asArray().size() == 3, "tool discovery");
+                    .get("result").get("tools").asArray().size() == 12, "tool discovery");
             JsonValue page = call(client, server, "get_http_traffics", "{\"limit\":1}").get("structuredContent");
             check(page.get("total").asInt() == 2 && page.get("nextOffset").asInt() == 1, "HTTP pagination");
             JsonValue row = page.get("items").at(0);
@@ -54,6 +61,22 @@ public final class McpServerTest {
                     .get("items").at(0);
             check(frame.get("connectionId").asInt() == 7 && frame.get("payloadBytes").asInt() == 2,
                     "WebSocket frame metadata");
+            var exchange = call(client, server, "get_http_traffic", "{\"id\":" + entry.number() + "}")
+                    .get("structuredContent");
+            check(longText.equals(exchange.get("response").get("body").get("text").asString()),
+                    "HTTP text stays intact above 5000 characters");
+            check("AQI=".equals(call(client, server, "get_websocket_traffic", "{\"index\":0}")
+                    .get("structuredContent").get("payload").get("base64").asString()), "binary WebSocket payload");
+            check(longText.equals(call(client, server, "get_websocket_traffic", "{\"index\":1}")
+                    .get("structuredContent").get("payload").get("text").asString()), "untruncated WebSocket text");
+            check("a+b".equals(call(client, server, "url_encode", "{\"text\":\"a b\"}")
+                    .get("structuredContent").get("text").asString()), "URL encoding");
+            check("abc".equals(call(client, server, "base64_decode", "{\"text\":\"YWJj\"}")
+                    .get("structuredContent").get("text").asString()), "Base64 decoding");
+            check(call(client, server, "get_organizer_items", "{}").get("structuredContent")
+                    .get("items").at(0).get("index").asInt() == 0, "Organizer list index");
+            check(longText.equals(call(client, server, "get_organizer_item", "{\"index\":0}")
+                    .get("structuredContent").get("response").get("body").get("text").asString()), "Organizer text");
             check(call(client, server, "create_repeater", "{\"id\":0}").get("isError").asBoolean()
                     && draft.get() == null, "invalid history ID");
             check("queued".equals(call(client, server, "create_repeater", "{\"id\":" + entry.number() + "}")

@@ -95,11 +95,19 @@ Copy the access token from the tab.
   method, origin, path and response status.
 - `get_websocket_traffics` lists frame metadata, including the connection ID,
   direction, opcode and payload length.
+- `get_http_traffic` reads one captured exchange by history ID.
+- `get_websocket_traffic` reads one captured frame by its current list index.
+- `get_organizer_items` lists saved Organizer items. `get_organizer_item`
+  reads the request, response and notes by the current list index.
 - `create_repeater` takes an HTTP history ID and opens an unsent draft in
   Repeater.
+- `url_encode`, `url_decode`, `base64_encode`, `base64_decode` and
+  `generate_random_string` provide local text utilities.
 
-Both listing tools accept an optional `offset` and `limit`. Use the returned
+Listing tools accept an optional `offset` and `limit`. Use the returned
 `nextOffset` until it is null. The lists omit query strings, headers and payloads.
+The detail tools return the recorded headers and payloads with their stored
+length. Text is returned directly and binary or compressed bytes use Base64.
 
 In a terminal with the copied token in the `OPENSUITE_MCP_TOKEN` environment
 variable, register the server with Codex using the URL shown in the tab:

@@ -29,6 +29,18 @@ public final class McpServer implements AutoCloseable {
             {"type":"object","properties":{"id":{"type":"integer","minimum":1}},
              "required":["id"],"additionalProperties":false}
             """;
+    private static final String FRAME_SCHEMA = """
+            {"type":"object","properties":{"index":{"type":"integer","minimum":0}},
+             "required":["index"],"additionalProperties":false}
+            """;
+    private static final String TEXT_SCHEMA = """
+            {"type":"object","properties":{"text":{"type":"string"}},
+             "required":["text"],"additionalProperties":false}
+            """;
+    private static final String RANDOM_SCHEMA = """
+            {"type":"object","properties":{"length":{"type":"integer","minimum":1},"characters":{"type":"string","minLength":1}},
+             "required":["length","characters"],"additionalProperties":false}
+            """;
 
     private record Tool(String name, String description, String schema, boolean readOnly) {
         String definition() {
@@ -42,6 +54,15 @@ public final class McpServer implements AutoCloseable {
     private static final List<Tool> TOOLS = List.of(
             new Tool("get_http_traffics", "List HTTP history metadata. Use nextOffset to continue.", PAGE_SCHEMA, true),
             new Tool("get_websocket_traffics", "List captured WebSocket frame metadata. Use nextOffset to continue.", PAGE_SCHEMA, true),
+            new Tool("get_http_traffic", "Read one captured HTTP exchange by history ID.", ID_SCHEMA, true),
+            new Tool("get_websocket_traffic", "Read one captured WebSocket frame by its current history index.", FRAME_SCHEMA, true),
+            new Tool("get_organizer_items", "List saved Organizer items. Use nextOffset to continue.", PAGE_SCHEMA, true),
+            new Tool("get_organizer_item", "Read a saved Organizer item by its current list index.", FRAME_SCHEMA, true),
+            new Tool("url_encode", "Form-URL encode UTF-8 text.", TEXT_SCHEMA, true),
+            new Tool("url_decode", "Decode form-URL encoded UTF-8 text.", TEXT_SCHEMA, true),
+            new Tool("base64_encode", "Base64 encode UTF-8 text.", TEXT_SCHEMA, true),
+            new Tool("base64_decode", "Decode Base64 as UTF-8 text, preserving binary as Base64.", TEXT_SCHEMA, true),
+            new Tool("generate_random_string", "Generate random text from the supplied characters.", RANDOM_SCHEMA, true),
             new Tool("create_repeater", "Open an existing HTTP history entry as an unsent Repeater draft.", ID_SCHEMA, false));
     private static final String TOOL_LIST = String.join(",", TOOLS.stream().map(Tool::definition).toList());
 
@@ -154,6 +175,15 @@ public final class McpServer implements AutoCloseable {
             return switch (name) {
                 case "get_http_traffics" -> page(arguments, context.store().all(), McpServer::httpRow);
                 case "get_websocket_traffics" -> page(arguments, context.wsStore().all(), McpServer::webSocketRow);
+                case "get_http_traffic" -> httpDetails(arguments);
+                case "get_websocket_traffic" -> webSocketDetails(arguments);
+                case "get_organizer_items" -> page(arguments, context.organizer().all(), McpServer::organizerRow);
+                case "get_organizer_item" -> organizerDetails(arguments);
+                case "url_encode" -> textResult(java.net.URLEncoder.encode(textArgument(arguments), StandardCharsets.UTF_8));
+                case "url_decode" -> textResult(java.net.URLDecoder.decode(textArgument(arguments), StandardCharsets.UTF_8));
+                case "base64_encode" -> textResult(Base64.getEncoder().encodeToString(textArgument(arguments).getBytes(StandardCharsets.UTF_8)));
+                case "base64_decode" -> toolResult(McpContent.payload(Base64.getDecoder().decode(textArgument(arguments)), StandardCharsets.UTF_8));
+                case "generate_random_string" -> randomString(arguments);
                 case "create_repeater" -> createRepeater(arguments);
                 default -> toolError("Unknown tool.");
             };
@@ -175,9 +205,79 @@ public final class McpServer implements AutoCloseable {
         if (offset < 0 || limit < 1 || limit > 200) throw new IllegalArgumentException();
         int start = Math.min(entries.size(), offset);
         int end = start + Math.min(limit, entries.size() - start);
-        String items = String.join(",", entries.subList(start, end).stream().map(row).toList());
+        var items = new java.util.StringJoiner(",");
+        for (int index = start; index < end; index++) {
+            items.add("{\"index\":" + index + "," + row.apply(entries.get(index)).substring(1));
+        }
         String next = end < entries.size() ? Integer.toString(end) : "null";
         return toolResult("{\"items\":[" + items + "],\"total\":" + entries.size() + ",\"nextOffset\":" + next + "}");
+    }
+
+    private String httpDetails(JsonValue arguments) {
+        int id = requiredInteger(arguments, "id", 1);
+        for (var entry : context.store().all()) {
+            if (entry.number() == id) {
+                return toolResult("""
+                        {"id":%d,"request":%s,"response":%s,"bodyDropped":%s,"bodyTruncated":%s}
+                        """.formatted(id, McpContent.message(entry.request()), McpContent.message(entry.response()),
+                        entry.bodyDropped(), entry.bodyTruncated()).strip());
+            }
+        }
+        return toolError("No HTTP history entry found for this ID.");
+    }
+
+    private String webSocketDetails(JsonValue arguments) {
+        int index = requiredInteger(arguments, "index", 0);
+        var frame = context.wsStore().get(index);
+        if (frame == null) return toolError("No WebSocket frame found for this index.");
+        var charset = frame.op == opensuite.core.WebSocketMessage.Op.TEXT ? StandardCharsets.UTF_8 : null;
+        return toolResult("{\"index\":" + index + ",\"frame\":" + webSocketRow(frame)
+                + ",\"payload\":" + McpContent.payload(frame.payload(), charset) + "}");
+    }
+
+    private static String organizerRow(opensuite.organizer.OrganizerItem item) {
+        return """
+                {"caption":%s,"collection":%s,"status":%s,"host":%s,"path":%s,"time":%d}
+                """.formatted(quote(item.caption), quote(item.collection()), quote(item.statusLabel()),
+                quote(item.host()), quote(item.path()), item.time).strip();
+    }
+
+    private String organizerDetails(JsonValue arguments) {
+        int index = requiredInteger(arguments, "index", 0);
+        var items = context.organizer().all();
+        if (index >= items.size()) return toolError("No Organizer item found for this index.");
+        var item = items.get(index);
+        return toolResult("{\"index\":" + index + ",\"item\":" + organizerRow(item)
+                + ",\"notes\":" + quote(item.notes) + ",\"request\":" + McpContent.message(item.request)
+                + ",\"response\":" + McpContent.message(item.response) + "}");
+    }
+
+    private static String textArgument(JsonValue arguments) {
+        String text = arguments == null ? null : string(arguments.get("text"));
+        if (text == null || !arguments.keys().equals(Set.of("text"))) throw new IllegalArgumentException();
+        return text;
+    }
+
+    private static String randomString(JsonValue arguments) {
+        int length = integer(arguments, "length", 0);
+        String characters = arguments == null ? null : string(arguments.get("characters"));
+        if (length < 1 || length > 65_536 || characters == null || characters.isEmpty()
+                || !arguments.keys().equals(Set.of("length", "characters"))) throw new IllegalArgumentException();
+        int[] alphabet = characters.codePoints().toArray();
+        var random = new SecureRandom();
+        var text = new StringBuilder(length);
+        for (int i = 0; i < length; i++) text.appendCodePoint(alphabet[random.nextInt(alphabet.length)]);
+        return textResult(text.toString());
+    }
+
+    private static String textResult(String text) {
+        return toolResult("{\"text\":" + quote(text) + "}");
+    }
+
+    private static int requiredInteger(JsonValue arguments, String field, int minimum) {
+        int value = integer(arguments, field, -1);
+        if (value < minimum || !arguments.keys().equals(Set.of(field))) throw new IllegalArgumentException();
+        return value;
     }
 
     private static int integer(JsonValue arguments, String field, int fallback) {
@@ -204,8 +304,7 @@ public final class McpServer implements AutoCloseable {
     }
 
     private String createRepeater(JsonValue arguments) {
-        int id = integer(arguments, "id", 0);
-        if (id < 1 || !arguments.keys().equals(Set.of("id"))) throw new IllegalArgumentException();
+        int id = requiredInteger(arguments, "id", 1);
         for (var entry : context.store().all()) {
             if (entry.number() != id) continue;
             var request = entry.request();
@@ -216,7 +315,7 @@ public final class McpServer implements AutoCloseable {
         return toolError("No HTTP request found for this history ID.");
     }
 
-    private static String quote(String value) {
+    static String quote(String value) {
         return "\"" + opensuite.spider.Cdp.jsonEscape(value) + "\"";
     }
 

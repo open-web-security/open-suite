@@ -1,0 +1,55 @@
+package opensuite.mcp;
+
+import opensuite.core.HttpMessage;
+
+import java.nio.ByteBuffer;
+import java.nio.charset.CharacterCodingException;
+import java.nio.charset.Charset;
+import java.nio.charset.StandardCharsets;
+import java.util.Base64;
+import java.util.Locale;
+
+import static opensuite.mcp.McpServer.quote;
+
+/** Presents captured text directly and preserves binary bytes separately. */
+final class McpContent {
+    private McpContent() {}
+
+    static String message(HttpMessage message) {
+        if (message == null) return "null";
+        return "{\"headers\":" + quote(message.headerText()) + ",\"body\":"
+                + payload(message.body(), textCharset(message)) + "}";
+    }
+
+    private static Charset textCharset(HttpMessage message) {
+        String encoding = message.header("Content-Encoding");
+        if (encoding != null && !encoding.isBlank() && !"identity".equalsIgnoreCase(encoding.trim())) return null;
+        String declared = message.charsetName();
+        if (!declared.isEmpty()) {
+            try { return Charset.forName(declared); }
+            catch (IllegalArgumentException ignored) { return null; }
+        }
+        String type = message.header("Content-Type");
+        if (type == null || type.isBlank()) return StandardCharsets.UTF_8;
+        String media = type.split(";", 2)[0].strip().toLowerCase(Locale.ROOT);
+        if (media.startsWith("text/") || media.endsWith("/json") || media.endsWith("+json")
+                || media.endsWith("/xml") || media.endsWith("+xml") || media.endsWith("/javascript")
+                || media.equals("application/x-www-form-urlencoded")) return StandardCharsets.UTF_8;
+        return null;
+    }
+
+    static String payload(byte[] bytes, Charset charset) {
+        if (bytes.length == 0) return "{\"text\":\"\"}";
+        if (charset != null) {
+            try {
+                String text = charset.newDecoder().decode(ByteBuffer.wrap(bytes)).toString();
+                boolean binary = text.codePoints().anyMatch(c -> Character.isISOControl(c)
+                        && c != '\t' && c != '\n' && c != '\r');
+                if (!binary) return "{\"text\":" + quote(text) + "}";
+            } catch (CharacterCodingException ignored) {
+                // Preserve the original bytes when the declared charset cannot decode them.
+            }
+        }
+        return "{\"base64\":" + quote(Base64.getEncoder().encodeToString(bytes)) + "}";
+    }
+}
