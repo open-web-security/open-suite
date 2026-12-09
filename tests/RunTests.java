@@ -37,6 +37,7 @@ public final class RunTests {
         new opensuite.intruder.PayloadProcessorTest().run();
         new opensuite.intruder.ResponseGrepTest().run();
         new opensuite.intruder.PayloadGeneratorsTest().run();
+        new opensuite.intruder.NumbersGeneratorRangeTest().run();
         new opensuite.intruder.IntruderOptionsTest().run();
         new opensuite.report.ExportTest().run();
         new opensuite.report.ReportTest().run();
