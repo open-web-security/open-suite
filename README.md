@@ -102,6 +102,8 @@ Copy the access token from the tab.
 - `get_scanner_issues` lists findings already recorded in the project.
 - `output_project_options` and `output_user_options` read selected storage,
   scope, editor and release-channel settings.
+- `get_active_editor_contents` reads the most recently focused HTTP message
+  editor in the main window. Focus the editor before calling the tool.
 - `create_repeater` takes an HTTP history ID and opens an unsent draft in
   Repeater.
 - `url_encode`, `url_decode`, `base64_encode`, `base64_decode` and

@@ -66,6 +66,7 @@ public final class McpServer implements AutoCloseable {
             new Tool("get_scanner_issues", "List recorded scanner findings. Use nextOffset to continue.", PAGE_SCHEMA, true),
             new Tool("output_project_options", "Read project storage and scope options.", EMPTY_SCHEMA, true),
             new Tool("output_user_options", "Read editor font and release channel preferences.", EMPTY_SCHEMA, true),
+            new Tool("get_active_editor_contents", "Read the most recently focused HTTP message editor in the main window.", EMPTY_SCHEMA, true),
             new Tool("url_encode", "Form-URL encode UTF-8 text.", TEXT_SCHEMA, true),
             new Tool("url_decode", "Decode form-URL encoded UTF-8 text.", TEXT_SCHEMA, true),
             new Tool("base64_encode", "Base64 encode UTF-8 text.", TEXT_SCHEMA, true),
@@ -190,6 +191,7 @@ public final class McpServer implements AutoCloseable {
                 case "get_scanner_issues" -> page(arguments, context.issues(), McpServer::issueRow);
                 case "output_project_options" -> projectOptions(arguments);
                 case "output_user_options" -> userOptions(arguments);
+                case "get_active_editor_contents" -> activeEditorContents(arguments);
                 case "url_encode" -> textResult(java.net.URLEncoder.encode(textArgument(arguments), StandardCharsets.UTF_8));
                 case "url_decode" -> textResult(java.net.URLDecoder.decode(textArgument(arguments), StandardCharsets.UTF_8));
                 case "base64_encode" -> textResult(Base64.getEncoder().encodeToString(textArgument(arguments).getBytes(StandardCharsets.UTF_8)));
@@ -230,6 +232,31 @@ public final class McpServer implements AutoCloseable {
 
     private static void requireEmpty(JsonValue arguments) {
         if (arguments != null && !arguments.keys().isEmpty()) throw new IllegalArgumentException();
+    }
+
+    private String activeEditorContents(JsonValue arguments) {
+        requireEmpty(arguments);
+        var read = new java.util.concurrent.FutureTask<String>(() -> {
+            var frame = context.frame();
+            var focus = frame == null ? null : frame.getMostRecentFocusOwner();
+            for (var component = focus; component != null; component = component.getParent()) {
+                if (component instanceof opensuite.ui.MessageEditor editor) {
+                    return toolResult("{\"message\":" + McpContent.message(editor.message()) + "}");
+                }
+            }
+            return toolError("No focused HTTP message editor.");
+        });
+        javax.swing.SwingUtilities.invokeLater(read);
+        try {
+            return read.get(2, java.util.concurrent.TimeUnit.SECONDS);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            return toolError("Editor read interrupted.");
+        } catch (java.util.concurrent.ExecutionException | java.util.concurrent.TimeoutException e) {
+            return toolError("Could not read the active editor.");
+        } finally {
+            read.cancel(false);
+        }
     }
 
     private static <T> String page(JsonValue arguments, List<T> entries, java.util.function.Function<T, String> row) {
