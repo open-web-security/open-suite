@@ -27,6 +27,16 @@ public interface PayloadGenerator {
     /** Payload count, or -1 when the count is unknown or unbounded. */
     int count();
 
+    /**
+     * A chain when this type takes each payload from the answer to the one
+     * before; null for the usual kind, whose payloads are known before the
+     * attack starts. {@code base} is the value of the position it is for.
+     */
+    default PayloadChain chain(String base) { return null; }
+
+    /** What stops this type being used with {@code type}, or is wrong with its settings, to be said before the attack starts; else null. */
+    default String problem(AttackType type) { return null; }
+
     /** Register a callback fired whenever the configuration changes. */
     default void onChange(Runnable r) {}
 

@@ -25,6 +25,7 @@ public class PayloadSet extends JPanel {
             new CharacterBlocksGenerator(),
             new CharacterFrobberGenerator(),
             new BitFlipperGenerator(),
+            new RecursiveGrepGenerator(),
     };
 
     private final JComboBox<String> typeCombo;
@@ -113,6 +114,38 @@ public class PayloadSet extends JPanel {
 
     /** Whether the payloads depend on the value of the position they go into. */
     public boolean usesBase() { return processor.usesBase(); }
+
+    /** Whether this set takes each payload from the answer to the one before. */
+    public boolean isChain() { return current().chain("") != null; }
+
+    /** What stops this set being used with the attack type, or is wrong with its settings; null when nothing is. */
+    public String problem(AttackType type) { return current().problem(type); }
+
+    /**
+     * A new chain for one run of the attack, its payloads put through the processing rules. The rules read their
+     * panel, so each payload is processed on the event thread; a rule that drops a payload ends the chain.
+     */
+    public PayloadChain chain(String base) {
+        PayloadChain inner = current().chain(base);
+        if (inner == null) return null;
+        return new PayloadChain() {
+            @Override public String first() { return processed(inner.first()); }
+            @Override public String next(opensuite.core.HttpMessage answer) { return processed(inner.next(answer)); }
+            @Override public int limit() { return inner.limit(); }
+            private String processed(String raw) {
+                if (raw == null) return null;
+                String[] out = new String[1];
+                try {
+                    if (javax.swing.SwingUtilities.isEventDispatchThread()) out[0] = processor.process(raw, base);
+                    else javax.swing.SwingUtilities.invokeAndWait(() -> out[0] = processor.process(raw, base));
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                    return null;
+                } catch (Exception e) { return null; }
+                return out[0];
+            }
+        };
+    }
 
     /** The processed payloads this set will contribute to an attack. */
     public List<String> payloads() { return payloads(""); }
