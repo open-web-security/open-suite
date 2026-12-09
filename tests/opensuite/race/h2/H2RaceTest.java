@@ -17,6 +17,7 @@ import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 /** The raw HTTP/2 race writer, against a scripted wire: frame shape, one release write, refusals, answers. */
 public final class H2RaceTest {
@@ -247,6 +248,18 @@ public final class H2RaceTest {
             Expect.isNull(host, "host is not sent twice");
             Expect.isNull(connection, "connection is not sent");
             Expect.isTrue(batch.sent[0].result != null && batch.sent[0].result.ok(), "the POST answered");
+        });
+
+        Harness.test("the preparer runs only after the server has room for the group", () -> {
+            AtomicBoolean called = new AtomicBoolean();
+            H2Race.Preparer preparer = rs -> { called.set(true); return rs; };
+            FakeWire wire = new FakeWire(server(3, "ok:", "\u0000\u0003\u0000\u0000\u0000\u0002"));
+            boolean refused = false;
+            try { H2Race.sendAll(wire, SVC, requests(3, ""), preparer, false, 0, 1000); }
+            catch (H2Race.Refused e) { refused = true; }
+            catch (IOException e) { throw new RuntimeException(e); }
+            Expect.isTrue(refused, "refused");
+            Expect.isFalse(called.get(), "the preparer did not run");
         });
 
         Harness.test("a server that allows two streams refuses three before any HEADERS", () -> {

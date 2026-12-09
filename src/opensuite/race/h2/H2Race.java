@@ -94,6 +94,15 @@ public final class H2Race {
         }
     }
 
+    /**
+     * Builds the requests that actually go on the wire. It is called once the connection has
+     * room for the whole group, so a rule that changes a request runs only when the batch will
+     * really take it.
+     */
+    public interface Preparer {
+        List<HttpMessage> prepare(List<HttpMessage> requests) throws Refused;
+    }
+
     /** The group cannot go on one connection; no request frame has been written. */
     public static final class Refused extends Exception {
         public final String reason;
@@ -129,6 +138,13 @@ public final class H2Race {
     public static Batch sendAll(Wire wire, HttpService service, List<HttpMessage> requests,
                                 boolean unpackGzip, int settleMillis, long answerMillis)
             throws IOException, Refused {
+        return sendAll(wire, service, requests, null, unpackGzip, settleMillis, answerMillis);
+    }
+
+    /** The same, with the session and traffic rules applied only once the batch is certain. */
+    public static Batch sendAll(Wire wire, HttpService service, List<HttpMessage> requests,
+                                Preparer preparer, boolean unpackGzip, int settleMillis, long answerMillis)
+            throws IOException, Refused {
         if (requests.isEmpty()) throw new IllegalArgumentException("no requests");
         long startedNanos = System.nanoTime();
         InputStream in = wire.in();
@@ -152,11 +168,19 @@ public final class H2Race {
             throw new Refused("the server asked for an invalid maximum frame size (" + settings.maxFrameSize + ")");
         }
 
+        List<HttpMessage> onWire = requests;
+        if (preparer != null) {
+            onWire = preparer.prepare(requests);
+            if (onWire == null || onWire.size() != n) {
+                throw new Refused("the prepared group is not the same size as the one offered");
+            }
+        }
+
         Hpack.Encoder encoder = new Hpack.Encoder(settings.headerTableSize);
         Prepared[] prepared = new Prepared[n];
         long bodyBytes = 0;
         for (int i = 0; i < n; i++) {
-            HttpMessage request = requests.get(i);
+            HttpMessage request = onWire.get(i);
             if (request.body().length > settings.initialWindowSize) {
                 throw new Refused("a request body is larger than the server's stream window ("
                         + settings.initialWindowSize + " bytes)");
@@ -185,7 +209,7 @@ public final class H2Race {
         out.write(release.toByteArray());
         out.flush();
 
-        return readAnswers(wire, service, requests, prepared, unpackGzip, answerMillis,
+        return readAnswers(wire, service, onWire, prepared, unpackGzip, answerMillis,
                 startedNanos, sentAt, releasedNanos);
     }
 

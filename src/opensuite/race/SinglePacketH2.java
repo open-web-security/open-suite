@@ -10,6 +10,7 @@ import opensuite.race.h2.H2Race;
 import java.io.IOException;
 import java.net.Socket;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 
 /**
@@ -47,27 +48,17 @@ public final class SinglePacketH2 implements BatchSender {
 
         HttpMessage[] starts = new HttpMessage[requests.size()];
         try {
-            for (int i = 0; i < requests.size(); i++) {
-                RaceRequest rq = requests.get(i);
-                HttpClient.Options opt = rq.options();
-                if (opt.gate != null) opt.gate.await();
-                starts[i] = rq.request().copy();
-                if (opt.session != null) {
-                    try { opt.session.beforeSend(opt.sessionTool, service, starts[i]); }
-                    catch (Exception | StackOverflowError e) {
-                        Debug.error("session rule " + opt.sessionTool
-                                + " beforeSend failed; sending the request without session handling", e);
-                    }
-                }
-                starts[i] = HttpClient.handledRequest(opt.sessionTool, service, starts[i]);
-                String refused = HttpClient.refusedReason(service, starts[i]);
-                if (refused != null) { refusal = refused; return null; }
+            for (RaceRequest rq : requests) {
+                if (rq.options().gate != null) rq.options().gate.await();
             }
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             refusal = "cancelled before the group was sent";
             return null;
         }
+
+        List<HttpMessage> raw = new ArrayList<>(requests.size());
+        for (RaceRequest rq : requests) raw.add(rq.request());
 
         Socket s;
         try {
@@ -101,7 +92,25 @@ public final class SinglePacketH2 implements BatchSender {
 
         H2Race.Batch batch;
         try {
-            batch = H2Race.sendAll(H2Race.wire(s), service, List.of(starts),
+            batch = H2Race.sendAll(H2Race.wire(s), service, raw,
+                    offered -> {
+                        for (int i = 0; i < offered.size(); i++) {
+                            HttpClient.Options opt = requests.get(i).options();
+                            HttpMessage start = offered.get(i).copy();
+                            if (opt.session != null) {
+                                try { opt.session.beforeSend(opt.sessionTool, service, start); }
+                                catch (Exception | StackOverflowError e) {
+                                    Debug.error("session rule " + opt.sessionTool
+                                            + " beforeSend failed; sending the request without session handling", e);
+                                }
+                            }
+                            start = HttpClient.handledRequest(opt.sessionTool, service, start);
+                            String refused = HttpClient.refusedReason(service, start);
+                            if (refused != null) throw new H2Race.Refused(refused);
+                            starts[i] = start;
+                        }
+                        return Arrays.asList(starts);
+                    },
                     requests.get(0).options().unpackGzip, SETTLE_MILLIS, answerMillis);
         } catch (H2Race.Refused e) {
             refusal = e.reason;
