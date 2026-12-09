@@ -14,28 +14,35 @@ import java.util.Base64;
 import java.util.List;
 import java.util.Set;
 
-/** Local, stateless MCP Streamable HTTP transport for project summaries. */
+/** Local, stateless MCP Streamable HTTP transport for the current project. */
 public final class McpServer implements AutoCloseable {
     private static final String VERSION = "2025-11-25";
     private static final Set<String> VERSIONS = Set.of(VERSION, "2025-06-18", "2025-03-26");
     private static final int REQUEST_LIMIT = 16 * 1024;
-    private static final String EMPTY_SCHEMA = """
-            {"type":"object","properties":{},"additionalProperties":false}
+    private static final String PAGE_SCHEMA = """
+            {"type":"object","properties":{
+              "offset":{"type":"integer","minimum":0,"default":0},
+              "limit":{"type":"integer","minimum":1,"maximum":200,"default":50}},
+             "additionalProperties":false}
+            """;
+    private static final String ID_SCHEMA = """
+            {"type":"object","properties":{"id":{"type":"integer","minimum":1}},
+             "required":["id"],"additionalProperties":false}
             """;
 
-    private record Tool(String name, String description) {
+    private record Tool(String name, String description, String schema, boolean readOnly) {
         String definition() {
             return """
                     {"name":"%s","description":"%s","inputSchema":%s,
-                     "annotations":{"readOnlyHint":true,"openWorldHint":false}}
-                    """.formatted(name, description, EMPTY_SCHEMA);
+                     "annotations":{"readOnlyHint":%s,"destructiveHint":false,"openWorldHint":false}}
+                    """.formatted(name, description, schema, readOnly);
         }
     }
 
     private static final List<Tool> TOOLS = List.of(
-            new Tool("scope_summary", "Count include and exclude rules in the current project scope."),
-            new Tool("traffic_summary", "Count HTTP exchanges and WebSocket frames in the current project."),
-            new Tool("findings_summary", "Count recorded findings by severity in the current project."));
+            new Tool("get_http_traffics", "List HTTP history metadata. Use nextOffset to continue.", PAGE_SCHEMA, true),
+            new Tool("get_websocket_traffics", "List captured WebSocket frame metadata. Use nextOffset to continue.", PAGE_SCHEMA, true),
+            new Tool("create_repeater", "Open an existing HTTP history entry as an unsent Repeater draft.", ID_SCHEMA, false));
     private static final String TOOL_LIST = String.join(",", TOOLS.stream().map(Tool::definition).toList());
 
     private final HttpServer server;
@@ -140,36 +147,81 @@ public final class McpServer implements AutoCloseable {
 
     private String call(JsonValue params) {
         JsonValue arguments = params == null ? null : params.get("arguments");
-        if (arguments != null && (!arguments.isObject() || !arguments.keys().isEmpty())) {
-            return toolError("This tool takes no arguments.");
-        }
+        if (arguments != null && !arguments.isObject()) return toolError("Expected an object for arguments.");
         String name = params == null ? null : string(params.get("name"));
         if (name == null) return toolError("Missing tool name.");
-        String summary = switch (name) {
-            case "scope_summary" -> "{\"includeRules\":%d,\"excludeRules\":%d}"
-                    .formatted(context.scope().include().size(), context.scope().exclude().size());
-            case "traffic_summary" -> "{\"httpExchanges\":%d,\"webSocketFrames\":%d}"
-                    .formatted(context.store().size(), context.wsStore().size());
-            case "findings_summary" -> findings();
-            default -> null;
-        };
-        if (summary == null) return toolError("Unknown tool.");
-        return "{\"content\":[{\"type\":\"text\",\"text\":\""
-                + opensuite.spider.Cdp.jsonEscape(summary) + "\"}],\"structuredContent\":" + summary + "}";
+        try {
+            return switch (name) {
+                case "get_http_traffics" -> page(arguments, context.store().all(), McpServer::httpRow);
+                case "get_websocket_traffics" -> page(arguments, context.wsStore().all(), McpServer::webSocketRow);
+                case "create_repeater" -> createRepeater(arguments);
+                default -> toolError("Unknown tool.");
+            };
+        } catch (IllegalArgumentException e) {
+            return toolError("Invalid tool arguments.");
+        }
     }
 
     private static String string(JsonValue value) {
         return value != null && value.isString() ? value.asString() : null;
     }
 
-    private String findings() {
-        var counts = new java.util.EnumMap<opensuite.core.Issue.Severity, Integer>(opensuite.core.Issue.Severity.class);
-        for (var issue : context.issues()) counts.merge(issue.severity(), 1, Integer::sum);
-        var fields = new java.util.StringJoiner(",", "{", "}");
-        for (var severity : opensuite.core.Issue.Severity.values()) {
-            fields.add("\"" + severity.name().toLowerCase(java.util.Locale.ROOT) + "\":" + counts.getOrDefault(severity, 0));
+    private static <T> String page(JsonValue arguments, List<T> entries, java.util.function.Function<T, String> row) {
+        if (arguments != null && !Set.of("offset", "limit").containsAll(arguments.keys())) {
+            throw new IllegalArgumentException();
         }
-        return fields.toString();
+        int offset = integer(arguments, "offset", 0);
+        int limit = integer(arguments, "limit", 50);
+        if (offset < 0 || limit < 1 || limit > 200) throw new IllegalArgumentException();
+        int start = Math.min(entries.size(), offset);
+        int end = start + Math.min(limit, entries.size() - start);
+        String items = String.join(",", entries.subList(start, end).stream().map(row).toList());
+        String next = end < entries.size() ? Integer.toString(end) : "null";
+        return toolResult("{\"items\":[" + items + "],\"total\":" + entries.size() + ",\"nextOffset\":" + next + "}");
+    }
+
+    private static int integer(JsonValue arguments, String field, int fallback) {
+        JsonValue value = arguments == null ? null : arguments.get(field);
+        if (value == null) return fallback;
+        if (!value.isNumber()) throw new IllegalArgumentException();
+        return Integer.parseInt(value.raw());
+    }
+
+    private static String httpRow(opensuite.core.LogEntry entry) {
+        var service = entry.service();
+        return """
+                {"id":%d,"tool":%s,"method":%s,"origin":%s,"path":%s,"status":%d,"responseBytes":%d,"time":%d}
+                """.formatted(entry.number(), quote(entry.tool()), quote(entry.method()),
+                quote(service == null ? "" : service.url()), quote(entry.requestPath()),
+                entry.status(), entry.responseLen(), entry.time().getTime()).strip();
+    }
+
+    private static String webSocketRow(opensuite.core.WebSocketMessage frame) {
+        return """
+                {"connectionId":%d,"host":%s,"direction":%s,"opcode":%s,"payloadBytes":%d,"time":%d}
+                """.formatted(frame.connectionId, quote(frame.host), quote(frame.direction.name()),
+                quote(frame.op.name()), frame.length(), frame.time).strip();
+    }
+
+    private String createRepeater(JsonValue arguments) {
+        int id = integer(arguments, "id", 0);
+        if (id < 1 || !arguments.keys().equals(Set.of("id"))) throw new IllegalArgumentException();
+        for (var entry : context.store().all()) {
+            if (entry.number() != id) continue;
+            var request = entry.request();
+            if (request == null || entry.service() == null) break;
+            context.sendTo("repeater", entry.service(), request, null, "History #" + id);
+            return toolResult("{\"historyId\":" + id + ",\"status\":\"queued\"}");
+        }
+        return toolError("No HTTP request found for this history ID.");
+    }
+
+    private static String quote(String value) {
+        return "\"" + opensuite.spider.Cdp.jsonEscape(value) + "\"";
+    }
+
+    private static String toolResult(String json) {
+        return "{\"content\":[{\"type\":\"text\",\"text\":" + quote(json) + "}],\"structuredContent\":" + json + "}";
     }
 
     private static String toolError(String message) {

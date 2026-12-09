@@ -34,7 +34,7 @@ public final class McpTool implements ToolModule {
         controls.add(port);
         controls.add(toggle);
         controls.add(copy);
-        panel.add(Ui.vbox(new JLabel("Share project summaries with a local MCP client."),
+        panel.add(Ui.vbox(new JLabel("Share traffic history and open Repeater drafts from a local MCP client."),
                 controls, status, endpoint), BorderLayout.NORTH);
 
         toggle.addActionListener(event -> {

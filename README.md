@@ -88,9 +88,18 @@ licence.
 
 ## Connect a local MCP client
 
-Open the **MCP** tab and select **Start**. The server listens on loopback and
-shares counts for scope rules, captured traffic and findings. Copy the access
-token from the tab.
+Open the **MCP** tab and select **Start**. The server listens on loopback.
+Copy the access token from the tab.
+
+- `get_http_traffics` lists HTTP history metadata, including the history ID,
+  method, origin, path and response status.
+- `get_websocket_traffics` lists frame metadata, including the connection ID,
+  direction, opcode and payload length.
+- `create_repeater` takes an HTTP history ID and opens an unsent draft in
+  Repeater.
+
+Both listing tools accept an optional `offset` and `limit`. Use the returned
+`nextOffset` until it is null. The lists omit query strings, headers and payloads.
 
 In a terminal with the copied token in the `OPENSUITE_MCP_TOKEN` environment
 variable, register the server with Codex using the URL shown in the tab:
