@@ -104,7 +104,7 @@ final class Transforms {
         return switch (name) {
             case "url"       -> urlDecode(data);
             case "html"      -> htmlDecode(data);
-            case "base64"    -> Base64.getMimeDecoder().decode(Bytes.str(data));
+            case "base64"    -> base64Decode(data);
             case "ascii hex" -> fromBase(Bytes.str(data), 16, 2);
             case "hex"       -> fromBase(Bytes.str(data), 16, 2);
             case "octal"     -> fromBase(Bytes.str(data), 8, 3);
@@ -179,9 +179,7 @@ final class Transforms {
         if (t.isEmpty() || t.length() % 4 != 0) return false;
         for (int i = 0; i < t.length(); i++) {
             char c = t.charAt(i);
-            boolean ok = (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9')
-                      || c == '+' || c == '/' || c == '=';
-            if (!ok) return false;
+            if (!base64Char(c) && c != '-' && c != '_') return false;
         }
         return true;
     }
@@ -190,6 +188,39 @@ final class Transforms {
         if (s.isEmpty() || s.length() % 2 != 0) return false;
         for (int i = 0; i < s.length(); i++) if (nibble(s.charAt(i)) < 0) return false;
         return true;
+    }
+
+    // ---- base64 ----
+
+    /**
+     * Base64 as it arrives from the wire: the URL-safe alphabet, which a JWT
+     * is written in, and the trailing padding left off. A character outside
+     * either alphabet is refused, because the MIME decoder drops what it does
+     * not recognise instead, and a token holding '-' or '_' then decoded to
+     * different bytes with no error at all.
+     */
+    private static byte[] base64Decode(byte[] data) throws Failure {
+        String text = stripWhitespace(Bytes.str(data));
+        StringBuilder s = new StringBuilder(text.length() + 3);
+        for (int i = 0; i < text.length(); i++) {
+            char c = text.charAt(i);
+            if (c == '-') c = '+';
+            else if (c == '_') c = '/';
+            if (!base64Char(c)) throw new Failure("'" + c + "' is not a base64 character");
+            s.append(c);
+        }
+        // a decoder is expected to take base64 whose padding was left off
+        for (int pad = (4 - s.length() % 4) % 4; pad > 0; pad--) s.append('=');
+        try {
+            return Base64.getDecoder().decode(s.toString());
+        } catch (IllegalArgumentException e) {
+            throw new Failure("not a whole number of base64 groups");
+        }
+    }
+
+    private static boolean base64Char(char c) {
+        return (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9')
+            || c == '+' || c == '/' || c == '=';
     }
 
     // ---- url ----
