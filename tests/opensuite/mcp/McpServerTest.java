@@ -96,6 +96,17 @@ public final class McpServerTest {
                     && java.util.Base64.getEncoder().encodeToString(compressedText)
                     .equals(compressedExchange.get("wireBodyBase64").asString()),
                     "compressed text is readable while wire bytes are preserved");
+            String stackedText = "stacked-content-" + "deflate".repeat(1200);
+            byte[] stackedWire = gzip(deflate(stackedText));
+            var stacked = JsonValue.parse(McpContent.message(new HttpMessage(opensuite.core.Bytes.concat(
+                    "HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Encoding: deflate, gzip\r\n\r\n"
+                            .getBytes(java.nio.charset.StandardCharsets.ISO_8859_1), stackedWire))));
+            check(stackedText.equals(stacked.get("body").get("text").asString()), "stacked deflate and gzip decode");
+            byte[] brotliHello = {0x0b, 0x02, (byte) 0x80, 'h', 'e', 'l', 'l', 'o', 0x03};
+            var brotli = JsonValue.parse(McpContent.message(new HttpMessage(opensuite.core.Bytes.concat(
+                    "HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Encoding: br\r\n\r\n"
+                            .getBytes(java.nio.charset.StandardCharsets.ISO_8859_1), brotliHello))));
+            check("hello".equals(brotli.get("body").get("text").asString()), "Brotli text decodes");
             check("AQI=".equals(call(client, server, "get_websocket_traffic", "{\"index\":0}")
                     .get("structuredContent").get("payload").get("base64").asString()), "binary WebSocket payload");
             check(longText.equals(call(client, server, "get_websocket_traffic", "{\"index\":1}")
@@ -321,14 +332,30 @@ public final class McpServerTest {
     }
 
     private static byte[] gzip(String text) {
+        return gzip(text.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+    }
+
+    private static byte[] gzip(byte[] input) {
         try {
             var bytes = new java.io.ByteArrayOutputStream();
             try (var gzip = new java.util.zip.GZIPOutputStream(bytes)) {
-                gzip.write(text.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+                gzip.write(input);
             }
             return bytes.toByteArray();
         } catch (java.io.IOException e) {
             throw new AssertionError("Could not create compressed MCP fixture", e);
+        }
+    }
+
+    private static byte[] deflate(String text) {
+        try {
+            var bytes = new java.io.ByteArrayOutputStream();
+            try (var deflate = new java.util.zip.DeflaterOutputStream(bytes)) {
+                deflate.write(text.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            }
+            return bytes.toByteArray();
+        } catch (java.io.IOException e) {
+            throw new AssertionError("Could not create deflate MCP fixture", e);
         }
     }
 }
