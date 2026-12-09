@@ -1036,14 +1036,16 @@ public class SequencerTool implements ToolModule {
         double[] out = new double[n];
         for (int p = 0; p < n; p++) {
             Map<String, Integer> counts = new LinkedHashMap<>();
+            Map<Character, Integer> before = new LinkedHashMap<>();
             int total = 0;
             for (String s : tokens) {
                 if (p + 1 < s.length()) {
                     counts.merge("" + s.charAt(p) + s.charAt(p + 1), 1, Integer::sum);
+                    before.merge(s.charAt(p), 1, Integer::sum);
                     total++;
                 }
             }
-            out[p] = shannon(counts.values(), total);
+            out[p] = shannon(counts.values(), total) - shannon(before.values(), total);
         }
         return out;
     }
