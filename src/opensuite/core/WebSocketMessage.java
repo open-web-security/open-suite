@@ -38,6 +38,8 @@ public final class WebSocketMessage implements Serializable {
     // Preview snapshot, taken from the payload the moment it is offloaded, so
     // the history table never loads a payload back from disk to paint a row.
     private String mPreview = "";
+    /** How much of a frame's payload the one-line preview shows. */
+    private static final int PREVIEW_CHARS = 120;
     // Where the message travelled and what the user has marked on it, for the
     // WebSockets history columns. Older project records lack them and read as empty.
     private String url = "";
@@ -117,8 +119,21 @@ public final class WebSocketMessage implements Serializable {
     public String preview() {
         byte[] p = payload;
         if (p == null) return mPreview;
-        String t = text().replaceAll("\\s+", " ");
-        return t.length() > 120 ? t.substring(0, 120) + "..." : t;
+        return previewOf(p);
+    }
+
+    /**
+     * The first {@link #PREVIEW_CHARS} characters of a payload, as the history
+     * shows them. Only the bytes that can reach the preview are turned into
+     * text: hexing a whole multi-megabyte binary frame to keep 120 characters
+     * allocates hundreds of times the frame's size, on the one offload thread
+     * every other frame waits behind.
+     */
+    private String previewOf(byte[] p) {
+        String t = op == Op.TEXT
+                ? new String(p, StandardCharsets.UTF_8).replaceAll("\\s+", " ")
+                : Bytes.toHex(Bytes.slice(p, 0, PREVIEW_CHARS / 2 + 1));
+        return t.length() > PREVIEW_CHARS ? t.substring(0, PREVIEW_CHARS) + "..." : t;
     }
 
     /** Whether this frame's payload lives on disk rather than in the heap. */
@@ -135,9 +150,7 @@ public final class WebSocketMessage implements Serializable {
     void offload(ProjectStore store) throws java.io.IOException {
         byte[] p = payload;
         if (p == null) return;
-        String t = (op == Op.TEXT ? new String(p, StandardCharsets.UTF_8) : Bytes.toHex(p))
-                .replaceAll("\\s+", " ");
-        mPreview = t.length() > 120 ? t.substring(0, 120) + "..." : t;
+        mPreview = previewOf(p);
         this.payloadStore = store;
         this.off = store.append(ProjectStore.BODY, p);
         this.len = p.length;
