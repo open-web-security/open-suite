@@ -716,11 +716,18 @@ public class ProxyServer {
                             Bytes.slice(rawResponse, eol + 1, rawResponse.length)));
                 }
             }
+            // A response with no Content-Length and no chunked encoding is delimited
+            // by the connection closing. Handing it on over a kept connection leaves
+            // the browser unable to tell where the body ended, and the next response
+            // is read as part of it. So say so, and let the connection close with it.
+            boolean keep = keepConnectionAfter(request, response);
+            if (!keep) {
+                response = response.copy();
+                response.setHeader("Connection", "close");
+            }
             out.write(response.raw());
             out.flush();
-
-            String conn = response.header("Connection");
-            return conn == null || !conn.toLowerCase(Locale.ROOT).contains("close");
+            return keep;
         }
 
         private boolean isLocalRequest(HttpMessage req, HttpService svc) {
@@ -995,6 +1002,29 @@ public class ProxyServer {
 
     /** The most a request or response head may hold; one longer is refused, not cut. */
     static final int MAX_HEAD = 1024 * 1024;
+
+    /**
+     * Whether the browser's connection may carry another exchange after this
+     * response. It may when the response's end is marked by its own bytes and
+     * neither side asked to close.
+     */
+    static boolean keepConnectionAfter(HttpMessage request, HttpMessage response) {
+        String conn = response.header("Connection");
+        boolean serverCloses = conn != null && conn.toLowerCase(Locale.ROOT).contains("close");
+        return hasBodyFraming(request, response) && !serverCloses;
+    }
+
+    /**
+     * Whether the response's end is marked by its own bytes: a Content-Length, a
+     * chunked body, or a status and method that carry no body at all. When it is
+     * not, only the connection closing ends it.
+     */
+    static boolean hasBodyFraming(HttpMessage request, HttpMessage response) {
+        int status = response.statusCode();
+        if ("HEAD".equalsIgnoreCase(request.method())) return true;
+        if (status == 204 || status == 304 || (status >= 100 && status < 200)) return true;
+        return response.header("Content-Length") != null || response.header("Transfer-Encoding") != null;
+    }
 
     /** A head longer than {@link #MAX_HEAD}. */
     static final class HeadTooLarge extends IOException {
