@@ -641,6 +641,36 @@ public class HttpClient {
         return r;
     }
 
+    /** The last transfer coding named by the headers, lower-cased, or null when there are none. */
+    private static String lastCoding(List<String> values) {
+        String last = null;
+        for (String v : values) {
+            for (String one : v.split(",")) {
+                String name = one.trim().toLowerCase(Locale.ROOT);
+                if (!name.isEmpty()) last = name;
+            }
+        }
+        return last;
+    }
+
+    /**
+     * The one Content-Length the headers agree on, or null when there is none, when two
+     * values differ, or when the value is not a plain non-negative number that fits an int.
+     * Null means the length is unknown, which is read as a close-delimited body.
+     */
+    private static String oneContentLength(List<String> values) {
+        String found = null;
+        for (String v : values) {
+            String one = v.trim();
+            if (found != null && !found.equals(one)) return null;
+            found = one;
+        }
+        if (found == null || found.isEmpty()) return null;
+        if (!found.chars().allMatch(Character::isDigit)) return null;
+        try { Integer.parseInt(found); } catch (NumberFormatException tooBig) { return null; }
+        return found;
+    }
+
     private static boolean closes(HttpMessage m) {
         String c = m.header("Connection");
         if (c != null && c.toLowerCase(Locale.ROOT).contains("close")) return true;
@@ -722,9 +752,16 @@ public class HttpClient {
             // One scratch buffer for every body framing below; sizes claimed in
             // framing headers are never trusted for allocation.
             byte[] buf = new byte[8192];
-            String te = probe.header("Transfer-Encoding");
-            String cl = probe.header("Content-Length");
-            boolean chunked = te != null && te.toLowerCase(Locale.ROOT).contains("chunked");
+            // The framing is decided once, and anything that cannot be decided is read
+            // to the close. A Transfer-Encoding whose last coding is not chunked marks no
+            // end of its own, so the close is the end whatever Content-Length says; two
+            // Content-Length values that disagree, or one that is not a number, leave the
+            // length unknown. Treating either as a known length would cut the body short
+            // and leave the rest of it to be read as the next response on a kept connection.
+            List<String> te = probe.headers("Transfer-Encoding");
+            boolean chunked = "chunked".equals(lastCoding(te));
+            // Any Transfer-Encoding at all puts the length out of Content-Length's hands.
+            String cl = (!te.isEmpty()) ? null : oneContentLength(probe.headers("Content-Length"));
             String type = probe.header("Content-Type");
             boolean endless = streamUrl || (NetworkConfig.eventStreamsStream() && type != null
                     && type.toLowerCase(Locale.ROOT).contains("text/event-stream"));
@@ -741,7 +778,7 @@ public class HttpClient {
             if (framed != null) framed[0] = !streaming && (chunked || cl != null);
             if (framed != null && framed.length > 1) framed[1] = endless;
 
-            if (te != null && te.toLowerCase(Locale.ROOT).contains("chunked")) {
+            if (chunked) {
                 // A streaming response may keep its chunk framing, so each piece is seen as the server sent it.
                 boolean keepFraming = endless && !NetworkConfig.stripsChunked();
                 while (true) {
