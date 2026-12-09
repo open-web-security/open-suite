@@ -47,6 +47,7 @@ public final class McpServerTest {
             check(send(client, authenticated(server).GET()).statusCode() == 405, "GET without SSE");
             check("2025-11-25".equals(post(client, server, init).get("result").get("protocolVersion").asString()),
                     "version negotiation");
+            checkStdio(server, init);
             check(send(client, authenticated(server).POST(HttpRequest.BodyPublishers.ofString(
                     "{\"jsonrpc\":\"2.0\",\"method\":\"notifications/initialized\"}"))).statusCode() == 202,
                     "initialization notification");
@@ -125,6 +126,30 @@ public final class McpServerTest {
                     "malformed request");
         } catch (Exception e) {
             throw new AssertionError("MCP HTTP integration", e);
+        }
+    }
+
+    private static void checkStdio(McpServer server, String init) throws Exception {
+        var executable = java.nio.file.Path.of(System.getProperty("java.home"), "bin",
+                opensuite.core.Os.WINDOWS ? "java.exe" : "java");
+        var command = new ProcessBuilder(executable.toString(), "-cp", System.getProperty("java.class.path"),
+                McpStdio.class.getName(), server.endpoint());
+        command.environment().put("OPENSUITE_MCP_TOKEN", server.token());
+        command.redirectError(ProcessBuilder.Redirect.INHERIT);
+        var process = command.start();
+        try {
+            try (var stdin = process.getOutputStream()) {
+                String messages = init.strip() + "\n{\"jsonrpc\":\"2.0\",\"method\":\"notifications/initialized\"}\n";
+                stdin.write(messages.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            }
+            check(process.waitFor(10, java.util.concurrent.TimeUnit.SECONDS) && process.exitValue() == 0,
+                    "stdio bridge exits cleanly");
+            var replies = new String(process.getInputStream().readAllBytes(), java.nio.charset.StandardCharsets.UTF_8)
+                    .lines().toList();
+            check(replies.size() == 1 && JsonValue.parse(replies.getFirst()).get("id").asInt() == 1,
+                    "stdio emits one line per response and skips notifications");
+        } finally {
+            process.destroyForcibly();
         }
     }
 

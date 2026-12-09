@@ -125,6 +125,13 @@ codex mcp add opensuite --url http://127.0.0.1:9877/mcp --bearer-token-env-var O
 Start Codex from the same environment. The token changes when you restart the
 server, so update the environment before reconnecting.
 
+For a client that uses stdio, launch the bridge with the same token in its
+environment. Keep the server running in the Open Suite window.
+
+```sh
+java -cp dist/opensuite.jar opensuite.mcp.McpStdio http://127.0.0.1:9877/mcp
+```
+
 ## See it in action
 
 <table>
