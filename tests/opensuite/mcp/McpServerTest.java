@@ -96,6 +96,20 @@ public final class McpServerTest {
                     && java.util.Base64.getEncoder().encodeToString(compressedText)
                     .equals(compressedExchange.get("wireBodyBase64").asString()),
                     "compressed text is readable while wire bytes are preserved");
+            long previousUnpackLimit = opensuite.core.HttpClient.unpackLimitBytes;
+            JsonValue oversizedEncoded;
+            try {
+                opensuite.core.HttpClient.unpackLimitBytes = 8;
+                byte[] largerThanLimit = gzip("oversized compressed body");
+                oversizedEncoded = JsonValue.parse(McpContent.message(new HttpMessage(opensuite.core.Bytes.concat(
+                        "HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Encoding: gzip\r\n\r\n"
+                                .getBytes(java.nio.charset.StandardCharsets.ISO_8859_1), largerThanLimit))));
+                check(java.util.Base64.getEncoder().encodeToString(largerThanLimit)
+                        .equals(oversizedEncoded.get("body").get("base64").asString()),
+                        "oversize compressed text falls back to original bytes");
+            } finally {
+                opensuite.core.HttpClient.unpackLimitBytes = previousUnpackLimit;
+            }
             String stackedText = "stacked-content-" + "deflate".repeat(1200);
             byte[] stackedWire = gzip(deflate(stackedText));
             var stacked = JsonValue.parse(McpContent.message(new HttpMessage(opensuite.core.Bytes.concat(
