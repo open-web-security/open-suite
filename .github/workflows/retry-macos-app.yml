@@ -1,0 +1,54 @@
+# Start the macOS app build again when it ended only because GitHub had no
+# Apple Silicon machine free.
+#
+# GitHub gives up on a job that has waited fifteen minutes for a machine and
+# marks it cancelled. This looks at a finished macOS app run: if no Apple
+# Silicon job produced the image, and every one that did not was cancelled
+# before any machine took it, it waits ten minutes and runs the unfinished jobs
+# again. A job that started and then failed is a real failure and is left for
+# a person to look at. It stops after sixteen tries, about seven hours.
+
+name: Retry macOS app
+
+on:
+  workflow_run:
+    workflows: ["macOS app"]
+    types: [completed]
+
+permissions:
+  actions: write
+  contents: read
+
+jobs:
+  retry:
+    if: github.event.workflow_run.conclusion != 'success' && github.event.workflow_run.run_attempt < 16
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Run it again if no machine was the only reason
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN: ${{ github.event.workflow_run.id }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN/jobs?filter=latest&per_page=100" > jobs.json
+          verdict="$(python3 - <<'PY'
+          import json
+          jobs = [j for j in json.load(open("jobs.json"))["jobs"] if j["name"].startswith("dmg")]
+          arm = [j for j in jobs if "arm64" in j["name"]]
+          no_machine = [j for j in arm if j["conclusion"] == "cancelled" and not j.get("runner_name")]
+          if any(j["conclusion"] == "success" for j in arm): print("built")
+          elif any(j["conclusion"] == "failure" for j in jobs): print("failed")
+          elif no_machine and len(no_machine) == len(arm): print("retry")
+          else: print("other")
+          PY
+          )"
+          case "$verdict" in
+            built)  echo "The Apple Silicon image was built: nothing to do" ;;
+            failed) echo "A job started and failed: left for a person to look at" ;;
+            other)  echo "Not a plain case of no machine: left alone" ;;
+            retry)
+              echo "No Apple Silicon machine took the job: trying again in ten minutes" | tee -a "$GITHUB_STEP_SUMMARY"
+              sleep 600
+              gh run rerun "$RUN" --repo "$GITHUB_REPOSITORY" --failed ;;
+          esac

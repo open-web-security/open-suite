@@ -6,6 +6,14 @@
 # file is also attached to that release, which saves moving it through the
 # maintainer's own machine. Nothing is attached if the test fails.
 # The app is signed ad hoc, not notarised.
+#
+# GitHub often has no Apple Silicon machine free, and gives up on a job that
+# has waited fifteen minutes for one. So the Apple Silicon image is asked of
+# both kinds of machine GitHub offers; whichever finishes first attaches its
+# file and the other leaves it alone. A run that ends with no machine found
+# is started again by retry-macos-app.yml. When the file reaches a release
+# that was published without it, the last job adds its checksum and takes the
+# "Not here yet" note out.
 
 name: macOS app
 
@@ -31,7 +39,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - runner: macos-26         # Apple Silicon (GitHub often has no macos-15 Apple Silicon machine free)
+          - runner: macos-26         # Apple Silicon
+            arch: arm64
+          - runner: macos-15         # Apple Silicon, the other kind of machine
             arch: arm64
           - runner: macos-15-intel   # Intel
             arch: x64
@@ -41,39 +51,109 @@ jobs:
       # The app shows its version; for a release that is the release's name.
       OPENSUITE_BUILD: ${{ inputs.release }}
     steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: ${{ inputs.commit || github.ref }}
-
-      - name: Fetch the pinned JDK, scan engine and browser
-        run: ./fetch-jdk.sh && ./fetch-zap.sh && ./fetch-browser.sh
-
-      - name: Package OpenSuite.app and the disk image
-        run: ./package-macos.sh
-
-      - name: Test the app end to end
-        run: tools/smoke-test-macos.sh
-
-      # Kept even when the test above fails, so the image can be looked at.
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: opensuite-macos-${{ matrix.arch }}
-          path: dist/opensuite-macos-${{ matrix.arch }}.dmg
-          retention-days: 14
-
-      - name: Attach to the release
+      # A file that is already on the release is left alone: the other machine
+      # got there first, or this is a second try after only one image was missing.
+      - name: Is the file already on the release?
+        id: have
         if: inputs.release != ''
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
           RELEASE: ${{ inputs.release }}
-          DMG: dist/opensuite-macos-${{ matrix.arch }}.dmg
+          NAME: opensuite-macos-${{ matrix.arch }}.dmg
         run: |
+          if gh release view "$RELEASE" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name' | grep -qx "$NAME"; then
+            echo "$NAME is already attached to $RELEASE: nothing to build" | tee -a "$GITHUB_STEP_SUMMARY"
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/checkout@v4
+        if: steps.have.outputs.skip != 'true'
+        with:
+          ref: ${{ inputs.commit || github.ref }}
+
+      - name: Fetch the pinned JDK, scan engine and browser
+        if: steps.have.outputs.skip != 'true'
+        run: ./fetch-jdk.sh && ./fetch-zap.sh && ./fetch-browser.sh
+
+      - name: Package OpenSuite.app and the disk image
+        if: steps.have.outputs.skip != 'true'
+        run: ./package-macos.sh
+
+      - name: Test the app end to end
+        if: steps.have.outputs.skip != 'true'
+        run: tools/smoke-test-macos.sh
+
+      # Kept even when the test above fails, so the image can be looked at.
+      - uses: actions/upload-artifact@v4
+        if: always() && steps.have.outputs.skip != 'true'
+        with:
+          name: opensuite-macos-${{ matrix.arch }}-${{ matrix.runner }}
+          path: dist/opensuite-macos-${{ matrix.arch }}.dmg
+          retention-days: 14
+
+      # Never replaces a file: a checksum may already have been published for it.
+      - name: Attach to the release
+        if: inputs.release != '' && steps.have.outputs.skip != 'true'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE: ${{ inputs.release }}
+          NAME: opensuite-macos-${{ matrix.arch }}.dmg
+        run: |
+          DMG="dist/$NAME"
           expected="$(gh release view "$RELEASE" --repo "$GITHUB_REPOSITORY" --json targetCommitish --jq '.targetCommitish')"
           if [[ "$expected" =~ ^[0-9a-f]{40}$ ]] && [ "$(git rev-parse HEAD)" != "$expected" ]; then
             echo "built commit $(git rev-parse HEAD) does not match release target $expected" >&2
             exit 1
           fi
-          gh release upload "$RELEASE" "$DMG" --repo "$GITHUB_REPOSITORY" --clobber
+          attached() { gh release view "$RELEASE" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name' | grep -qx "$NAME"; }
+          if attached; then
+            echo "$NAME was attached by the other machine meanwhile: this copy is not used" | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          if ! gh release upload "$RELEASE" "$DMG" --repo "$GITHUB_REPOSITORY"; then
+            # Both machines finishing together: one upload wins and the other is refused.
+            attached || exit 1
+            echo "$NAME was attached by the other machine meanwhile: this copy is not used" | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
           { sha256sum "$DMG" 2>/dev/null || shasum -a 256 "$DMG"; } | tee -a "$GITHUB_STEP_SUMMARY"
+
+  # A release published while a file had no machine says so in its notes. Once
+  # every file is there, publish.sh adds the late file's checksum and takes the
+  # note out. A draft is never published from here: that stays with the maintainer.
+  late-file:
+    needs: dmg
+    if: always() && inputs.release != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Add the late file's checksum to a published release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE: ${{ inputs.release }}
+          OPENSUITE_REPO: ${{ github.repository }}
+        run: |
+          gh release view "$RELEASE" --repo "$GITHUB_REPOSITORY" --json isDraft,body,assets > release.json
+          state="$(python3 - <<'PY'
+          import json, re
+          r = json.load(open("release.json"))
+          want = ["opensuite-x86_64.appimage", "opensuite-macos-arm64.dmg", "opensuite-macos-x64.dmg",
+                  "opensuite-windows-x64.zip", "opensuite-aarch64.appimage"]
+          have = {a["name"] for a in r["assets"]}
+          if r["isDraft"]: print("draft")
+          elif not re.search(r"^## Not here yet", r["body"] or "", re.M): print("complete")
+          elif any(n not in have for n in want): print("waiting")
+          else: print("finish")
+          PY
+          )"
+          rm -f release.json
+          case "$state" in
+            draft)    echo "$RELEASE is a draft: publishing is left to the maintainer" ;;
+            complete) echo "$RELEASE has no file marked as missing: nothing to do" ;;
+            waiting)  echo "$RELEASE still lacks a file: nothing to do yet" ;;
+            finish)   ./publish.sh --publish "$RELEASE" ;;
+          esac

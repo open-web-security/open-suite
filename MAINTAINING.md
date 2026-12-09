@@ -104,11 +104,14 @@ Test a local build by hand (`./package-appimage.sh` makes
   free for hours, and a job that gets no machine is cancelled), publish the rest
   rather than hold a fix back:
   `./publish.sh --publish <timestamp> --without opensuite-macos-arm64.dmg --why "GitHub had no Apple Silicon Mac free to build and test it."`
-  The notes gain a `## Not here yet` section naming the file. Rerun the failed
-  job (`gh run rerun <id> --failed`) until it attaches, then run
-  `./publish.sh --publish <timestamp>` again: it adds the file's checksum and
-  takes the section out. If a newer release has come out meanwhile, it leaves
-  that one as latest.
+  The notes gain a `## Not here yet` section naming the file. The rest happens
+  on GitHub: the macOS app workflow asks both kinds of Apple Silicon machine,
+  `retry-macos-app.yml` starts it again every time no machine took the job (up
+  to sixteen tries), and once the file is attached the workflow's last job runs
+  `./publish.sh --publish <timestamp>` itself, which adds the file's checksum
+  and takes the section out. If a newer release has come out meanwhile, it
+  leaves that one as latest. By hand, the same is `gh run rerun <id> --failed`
+  and then `./publish.sh --publish <timestamp>`.
 - CI runs its macOS job on an Intel Mac for the same reason; Apple Silicon is
   tested by the release build.
 
