@@ -47,6 +47,12 @@ public final class ScanWizardTest {
             Expect.isNull(p.scanAuth(), "an entry without a secret makes no token scan");
         });
 
+        Harness.test("only an http address is warned about", () -> {
+            Expect.isTrue(OAuth2Dialog.plainHttp(" HTTP://auth.test/token"), "http");
+            Expect.isFalse(OAuth2Dialog.plainHttp("https://auth.test/token"), "https");
+            Expect.isFalse(OAuth2Dialog.plainHttp(""), "empty");
+        });
+
         Harness.test("scopes are split on spaces and commas", () -> {
             Expect.equal(new OAuth2Dialog.Entry("u", "i", "s", " read, write  admin ").scopeList(), java.util.List.of("read", "write", "admin"), "scopes");
             Expect.equal(new OAuth2Dialog.Entry("u", "i", "s", "").scopeList(), java.util.List.of(), "none");

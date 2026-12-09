@@ -41,6 +41,14 @@ public final class OAuth2SchemeTest {
             Expect.isNull(find("{\"components\":{\"securitySchemes\":{\"o\":{\"type\":\"oauth2\",\"flows\":{\"clientCredentials\":\"x\"}}}}}"), "flow not an object");
         });
 
+        Harness.test("a relative token URL is made whole from the base URL, and an absolute one is left alone", () -> {
+            OAuth2Scheme rel = new OAuth2Scheme("/oauth/token", List.of());
+            Expect.equal(rel.resolvedAgainst("https://api.test/v1").tokenUrl(), "https://api.test/oauth/token", "root-relative");
+            Expect.equal(new OAuth2Scheme("oauth/token", List.of()).resolvedAgainst("https://api.test/v1").tokenUrl(), "https://api.test/v1/oauth/token", "path-relative");
+            Expect.equal(new OAuth2Scheme("https://auth.test/t", List.of()).resolvedAgainst("https://api.test").tokenUrl(), "https://auth.test/t", "absolute");
+            Expect.equal(rel.resolvedAgainst("").tokenUrl(), "/oauth/token", "no base: unchanged");
+        });
+
         Harness.test("a flow without scopes gives an empty list", () -> {
             OAuth2Scheme s = find("{\"components\":{\"securitySchemes\":{\"o\":{\"type\":\"oauth2\",\"flows\":{\"clientCredentials\":"
                     + "{\"tokenUrl\":\"https://auth.test/token\"}}}}}}");

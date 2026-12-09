@@ -194,10 +194,6 @@ public final class ApiDefinitionPanel extends JPanel {
         try {
             if (t.startsWith("{")) {
                 JsonValue root = JsonValue.parse(t);
-                OAuth2Scheme found = OAuth2Scheme.find(root);
-                // What the definition says seeds the entry, unless the user has typed a complete one.
-                if (found != null && (oauth2 == null || !oauth2.complete()))
-                    setOAuth2(new OAuth2Dialog.Entry(found.tokenUrl(), oauth2 == null ? "" : oauth2.clientId(), "", String.join(" ", found.scopes())));
                 JsonValue servers = root.get("servers");
                 if (servers != null && servers.isArray() && !servers.asArray().isEmpty()) {
                     JsonValue s0 = servers.at(0).get("url");
@@ -225,6 +221,12 @@ public final class ApiDefinitionPanel extends JPanel {
                     }
                 }
                 if (baseUrl.isEmpty() && from.startsWith("http")) baseUrl = guessBase();
+                // What the definition says seeds the entry, unless the user has typed a complete one.
+                OAuth2Scheme found = OAuth2Scheme.find(root);
+                if (found != null && (oauth2 == null || !oauth2.complete())) {
+                    found = found.resolvedAgainst(baseUrl);
+                    setOAuth2(new OAuth2Dialog.Entry(found.tokenUrl(), oauth2 == null ? "" : oauth2.clientId(), "", String.join(" ", found.scopes())));
+                }
             } else if (t.contains("<definitions") || t.contains("wsdl:definitions") || t.contains("<description")) {
                 Matcher loc = Pattern.compile("location=\"([^\"]+)\"").matcher(t);
                 if (loc.find()) baseUrl = loc.group(1);

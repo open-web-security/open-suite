@@ -27,6 +27,9 @@ final class OAuth2Dialog {
 
     private OAuth2Dialog() { }
 
+    /** True for an http:// address, which would send the secret unencrypted. */
+    static boolean plainHttp(String url) { return url.strip().regionMatches(true, 0, "http://", 0, 7); }
+
     /** Ask for the entry, starting from {@code current} (or the definition's own scheme). Null when cancelled. */
     static Entry show(Component parent, Entry current) {
         JTextField url = Ui.field(current.tokenUrl()), id = Ui.field(current.clientId()), scopes = Ui.field(current.scopes());
@@ -51,6 +54,15 @@ final class OAuth2Dialog {
                 SwingUtilities.invokeLater(() -> { result.setText(shown); test.setEnabled(true); });
             }, "oauth2-get-token").start();
         });
+        JLabel plain = Ui.label("Warning: http sends the secret unencrypted. Use https.");
+        plain.setForeground(Theme.MUTED);
+        plain.setVisible(plainHttp(url.getText()));
+        url.getDocument().addDocumentListener(new javax.swing.event.DocumentListener() {
+            private void sync() { plain.setVisible(plainHttp(url.getText())); }
+            @Override public void insertUpdate(javax.swing.event.DocumentEvent e) { sync(); }
+            @Override public void removeUpdate(javax.swing.event.DocumentEvent e) { sync(); }
+            @Override public void changedUpdate(javax.swing.event.DocumentEvent e) { sync(); }
+        });
         JPanel form = Ui.form("Token URL:", url, "Client id:", id, "Client secret:", secret, "Scopes:", scopes);
         JPanel body = new JPanel(new BorderLayout(0, 6));
         body.setOpaque(false);
@@ -59,7 +71,11 @@ final class OAuth2Dialog {
         south.setOpaque(false);
         south.add(test);
         south.add(result);
-        body.add(south, BorderLayout.SOUTH);
+        JPanel notes = new JPanel(new BorderLayout());
+        notes.setOpaque(false);
+        notes.add(plain, BorderLayout.NORTH);
+        notes.add(south, BorderLayout.SOUTH);
+        body.add(notes, BorderLayout.SOUTH);
         if (JOptionPane.showConfirmDialog(parent, body, "OAuth2 client credentials", JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE)
                 != JOptionPane.OK_OPTION) return null;
         return typed.get();

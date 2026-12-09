@@ -36,6 +36,18 @@ public record OAuth2Scheme(String tokenUrl, List<String> scopes) {
         return null;
     }
 
+    /** The same scheme with a relative token URL (allowed by OpenAPI 3) made whole from the definition's base URL. */
+    public OAuth2Scheme resolvedAgainst(String baseUrl) {
+        try {
+            java.net.URI token = java.net.URI.create(tokenUrl);
+            if (token.isAbsolute() || baseUrl == null || baseUrl.isBlank()) return this;
+            java.net.URI base = java.net.URI.create(baseUrl.endsWith("/") ? baseUrl : baseUrl + "/");
+            return new OAuth2Scheme(base.resolve(tokenUrl).toString(), scopes);
+        } catch (IllegalArgumentException e) {
+            return this;
+        }
+    }
+
     private static OAuth2Scheme of(JsonValue flow) {
         String url = text(flow, "tokenUrl");
         if (url == null || url.isBlank()) return null;
