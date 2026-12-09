@@ -550,10 +550,21 @@ public class IntruderTool implements ToolModule {
         for (PayloadSet s : sets) s.setBase(base);
         final List<List<String>> materialised = new ArrayList<>();
         PayloadProcessor.collaborator = ctx::collaborator;
+        // A payload type whose next payload comes from the last response is run as a chain, not as a list.
+        final PayloadSet chainSet = sets.size() == 1 && sets.get(0).isChain() ? sets.get(0) : null;
+        if (chainSet != null) {
+            String why = RecursiveGrepChain.refusal(positions.attackType());
+            if (why == null) why = chainSet.chainProblem();
+            // Nothing is sent from a chain that cannot run, so this is not one of the problems that can be ignored.
+            if (why != null) {
+                JOptionPane.showMessageDialog(ctx.frame(), why, "Recursive grep", JOptionPane.WARNING_MESSAGE);
+                return;
+            }
+        }
         // A sniper attack puts one set into every position in turn. Where a rule
         // works from the position's own value, each position gets payloads of its own.
         boolean perPosition = positions.attackType() == AttackType.SNIPER && sets.size() == 1 && sets.get(0).usesBase();
-        for (int k = 0; k < (perPosition ? positionCount : sets.size()); k++) {
+        for (int k = 0; chainSet == null && k < (perPosition ? positionCount : sets.size()); k++) {
             List<String> p = sets.get(perPosition ? 0 : k).payloads(k < base.size() ? base.get(k) : "");
             materialised.add(p);
             if (p.isEmpty() && (!perPosition || k == 0)) errors.add("Payload position " + (k + 1) + ": The payload list is empty.");
@@ -569,7 +580,7 @@ public class IntruderTool implements ToolModule {
         final ResponseGrep grep = options.responseGrep();
         // What each payload was before it was URL-encoded, for "Match against pre-URL-encoded payloads".
         java.util.Map<String, String> originals = new java.util.HashMap<>();
-        for (int k = 0; k < (perPosition ? positionCount : sets.size()); k++)
+        for (int k = 0; chainSet == null && k < (perPosition ? positionCount : sets.size()); k++)
             originals.putAll(sets.get(perPosition ? 0 : k).originals(k < base.size() ? base.get(k) : ""));
         grep.setOriginals(originals);
         String text = positions.markedText();
@@ -589,6 +600,7 @@ public class IntruderTool implements ToolModule {
             window.setSaveToProject(engineOptions.saveToProject);
             window.setOnClose(engine::stop);
             window.setPauseControl(engine::setPaused);
+            if (chainSet != null) engine.setChain(p -> chainSet.chain(p < 0 || p >= base.size() ? "" : base.get(p)));
             window.setVisible(true);
             engine.start();
         };

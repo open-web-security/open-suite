@@ -37,6 +37,9 @@ public class AttackEngine {
     private final Options opts;
 
     private volatile ExecutorService pool;
+    /** Set when a payload set takes each payload from the answer to the one before: one request at a time on one thread. */
+    private volatile java.util.function.IntFunction<PayloadChain> chains;
+    private volatile Thread chainThread;
     private volatile boolean stopped;
     private volatile boolean paused;
 
@@ -109,7 +112,11 @@ public class AttackEngine {
     /** One request: the per-position payloads (null = keep base) and a label. */
     private record Combo(String[] values, String label) {}
 
+    /** Run the attack as a chain: {@code chains} gives a new chain for a position (its index; -1 for all positions at once). */
+    public void setChain(java.util.function.IntFunction<PayloadChain> chains) { this.chains = chains; }
+
     public void start() {
+        if (chains != null) { startChain(); return; }
         List<Combo> combos = buildCombos();
         // An unmodified baseline request goes first, so results can be compared to it.
         if (opts.baselineRequest) combos.add(0, new Combo(new String[positions], ""));
@@ -151,17 +158,68 @@ public class AttackEngine {
     public void stop() {
         stopped = true;
         if (pool != null) pool.shutdownNow();
+        Thread t = chainThread;
+        if (t != null) t.interrupt();
+    }
+
+    /**
+     * A chain attack: the baseline if asked for, then for each position in turn (Sniper) or for all of them at
+     * once (Battering ram) a chain run, one request at a time. The window is told how each chain ended.
+     */
+    private void startChain() {
+        boolean sniper = type == AttackType.SNIPER;
+        int targets = sniper ? Math.max(1, positions) : 1;
+        window.setTotal((opts.baselineRequest ? 1 : 0) + targets * chains.apply(sniper ? 0 : -1).limit());
+        Thread t = new Thread(() -> {
+            StringBuilder ended = new StringBuilder();
+            try {
+                int[] number = {0};
+                if (opts.baselineRequest) runOne(number[0], new Combo(new String[positions], ""));
+                for (int k = 0; k < targets && !stopped; k++) {
+                    int target = sniper ? k : -1;
+                    ChainRun.Ran ran = ChainRun.run(chains.apply(target), payload -> runOne(++number[0], chainCombo(target, payload)), () -> stopped);
+                    if (ended.length() > 0) ended.append("; ");
+                    if (sniper && positions > 1) ended.append("position ").append(k + 1).append(": ");
+                    ended.append(endText(ran));
+                }
+            } catch (Exception e) {
+                Debug.log("intruder chain: " + e);
+            } finally {
+                window.note("chain " + ended);
+                finish();
+            }
+        }, "intruder-chain");
+        t.setDaemon(true);
+        chainThread = t;
+        t.start();
+    }
+
+    private Combo chainCombo(int target, String payload) {
+        String[] values = new String[positions];
+        if (target < 0) java.util.Arrays.fill(values, payload); else values[target] = payload;
+        return new Combo(values, payload);
+    }
+
+    private static String endText(ChainRun.Ran ran) {
+        String requests = ran.sent() + (ran.sent() == 1 ? " request" : " requests");
+        return switch (ran.end()) {
+            case NOTHING_FOUND -> "ended after " + requests + ": no next payload was found, or it repeated";
+            case LIMIT -> "ended at the maximum of " + requests;
+            case STOPPED -> "stopped after " + requests;
+            case FAILED -> "ended after " + requests + ": a request failed";
+        };
     }
 
     private void finish() { window.finished(); }
 
-    private void runOne(int number, Combo combo) {
+    /** Send one request and record it; the response, or null when none came (or the attack was stopped first). */
+    private HttpMessage runOne(int number, Combo combo) {
         // Honour pause (and throttle) before issuing the request.
         while (paused && !stopped && !Thread.currentThread().isInterrupted()) {
-            try { Thread.sleep(100); } catch (InterruptedException e) { Thread.currentThread().interrupt(); return; }
+            try { Thread.sleep(100); } catch (InterruptedException e) { Thread.currentThread().interrupt(); return null; }
         }
-        if (stopped) return;
-        if (throttleMs > 0) { try { Thread.sleep(throttleMs); } catch (InterruptedException e) { Thread.currentThread().interrupt(); return; } }
+        if (stopped) return null;
+        if (throttleMs > 0) { try { Thread.sleep(throttleMs); } catch (InterruptedException e) { Thread.currentThread().interrupt(); return null; } }
 
         String substituted = substitute(markedText, combo.values());
         HttpMessage req = new HttpMessage(Bytes.bytes(substituted));
@@ -190,7 +248,7 @@ public class AttackEngine {
         for (int attempt = 0; attempt < opts.retries && !r.ok() && !stopped; attempt++) {
             if (opts.retryPauseMs > 0) {
                 try { Thread.sleep(opts.retryPauseMs); }
-                catch (InterruptedException e) { Thread.currentThread().interrupt(); return; }
+                catch (InterruptedException e) { Thread.currentThread().interrupt(); return null; }
             }
             r = new HttpClient().send(svc, req, opt);
         }
@@ -214,6 +272,7 @@ public class AttackEngine {
             window.autoPaused(number);
         }
         record(req, resp, r.remoteIp, ms, error);
+        return resp;
     }
 
     /** Whether any of auto-pause's own expressions appears in the response. */

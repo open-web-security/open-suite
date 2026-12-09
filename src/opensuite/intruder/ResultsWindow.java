@@ -832,12 +832,17 @@ public class ResultsWindow extends JFrame {
     private volatile boolean saveToProject;
     private volatile boolean keptWithProject;
 
+    private volatile String endNote = "";
+
+    /** How the attack ended, for the status line once it has finished. */
+    public void note(String how) { endNote = how == null ? "" : how; }
+
     public void finished() {
         done = true;
         if (saveToProject && !keptWithProject) {
             SwingUtilities.invokeLater(() -> { if (!keptWithProject && saveWithProject()) keptWithProject = true; });
         }
-        SwingUtilities.invokeLater(() -> { progress.setValue(progress.getMaximum()); status.setText("Finished"); });
+        SwingUtilities.invokeLater(() -> { progress.setValue(progress.getMaximum()); status.setText(endNote.isEmpty() ? "Finished" : "Finished: " + endNote); });
     }
 
     /** The attack auto-paused on result {@code number}; tell the user why. */
