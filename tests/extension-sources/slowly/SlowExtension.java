@@ -62,7 +62,10 @@ public class SlowExtension implements ToolModule {
         return (svc, req, resp, caption) -> { sends++; if (is("sink-sleep")) sleep(); };
     }
 
-    @Override public Tab[] tabs() { return new Tab[]{ new Tab("slowly", new JPanel()) }; }
+    @Override public Tab[] tabs() {
+        if (is("tabs-sleep")) sleep();
+        return new Tab[]{ new Tab("slowly", new JPanel()) };
+    }
 
     @Override public void shutdown() { ctx.alert("slowly", "shutdown"); }
 

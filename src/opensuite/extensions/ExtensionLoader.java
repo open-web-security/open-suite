@@ -401,6 +401,10 @@ public final class ExtensionLoader {
         if (thread == null) return false;
         // First, so that nothing is offered to the extension on its way out.
         thread.unregisterEverything();
+        // The sink it declared was registered by the loader, not by its own code, so
+        // it is not among the undos above. A load that stopped after sink() never
+        // reached detach, which is the other place this is done.
+        if (x.sinkUnder != null) { ctx.unregisterSink(x.sinkUnder); x.sinkUnder = null; }
         ToolModule target = x.target;
         if (x.initialised && target != null && !x.unresponsive) {
             // One that is unresponsive cannot run it, and waiting would only cost the limit.
