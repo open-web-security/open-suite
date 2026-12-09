@@ -595,8 +595,13 @@ public class ProxyTool implements ToolModule {
         }
 
         /** Called on any thread with the messages now held: refill the queue and keep the chosen one on show. */
-        @Override public void heldChanged(java.util.List<InterceptQueue.Pending> held) {
+        @Override public void heldChanged(java.util.List<InterceptQueue.Pending> snapshot) {
             SwingUtilities.invokeLater(() -> {
+                // The queue is the truth, not the list this was told with. Two messages
+                // arriving together tell twice, and the older of the two runnables can run
+                // last: applying its list left the tab showing one held message while two
+                // were held, and nothing told it again. So read the queue now.
+                java.util.List<InterceptQueue.Pending> held = server.interceptQueue().held();
                 stash();
                 InterceptQueue.Pending keep = current;
                 refilling = true;

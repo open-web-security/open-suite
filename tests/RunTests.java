@@ -77,6 +77,7 @@ public final class RunTests {
         new opensuite.proxy.ChunkedTrailerTest().run();
         new opensuite.proxy.ResponseFramingTest().run();
         new opensuite.proxy.PlainKeepAliveTest().run();
+        new opensuite.proxy.InterceptStaleSnapshotTest().run();
         new opensuite.proxy.InterceptExclusionTest().run();
         new opensuite.proxy.InterceptQueueTest().run();
         new opensuite.proxy.WebSocketFrameTest().run();
