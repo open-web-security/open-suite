@@ -51,6 +51,11 @@ public final class Unbuilt {
 
     public static final Unbuilt EXT_SCRIPTS = of("OT-EXT-SCRIPTS", "Extensions > Script library > Running saved scripts from the tools");
 
+    // The listener never offers h2 on its TLS handshake, so every intercepted
+    // connection falls back to HTTP/1.1. The checkbox that claimed otherwise
+    // was removed rather than left lying.
+    public static final Unbuilt PROXY_H2 = of("OT-PROXY-H2", "Proxy > Listener > HTTP/2 interception");
+
     // A built-in Android device: planned, and not in the interface yet. It is driven by the standard
     // Android Emulator with its free rootable images, fetched on first use.
     private static final String ANDROID = "Android device > ";
@@ -90,6 +95,10 @@ public final class Unbuilt {
                 : "Android device".equals(group)
                 ? "Planned, and not in the interface yet: an Android device inside Open Suite, for testing mobile apps without a phone. "
                   + "It runs the standard Android Emulator with its free rootable images, and comes up already set to send its traffic through the proxy."
+                : "Proxy".equals(group)
+                ? "The listener speaks HTTP/1.1 to the browser: it never offers h2 in the TLS handshake "
+                  + "(`src/opensuite/proxy/ProxyServer.java`, the CONNECT path and `applyProtocols`). "
+                  + "Intercepting h2 needs a server-side h2 stack and a frame relay there."
                 : null;
     }
 
