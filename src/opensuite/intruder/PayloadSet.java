@@ -116,10 +116,10 @@ public class PayloadSet extends JPanel {
     public boolean usesBase() { return processor.usesBase(); }
 
     /** Whether this set takes each payload from the answer to the one before. */
-    public boolean isChain() { return current() instanceof RecursiveGrepGenerator; }
+    public boolean isChain() { return current().chain("") != null; }
 
-    /** What is wrong with this set's chain settings, or null; null as well for a set that is not a chain. */
-    public String chainProblem() { return current() instanceof RecursiveGrepGenerator g ? g.settings().problem() : null; }
+    /** What stops this set being used with the attack type, or is wrong with its settings; null when nothing is. */
+    public String problem(AttackType type) { return current().problem(type); }
 
     /**
      * A new chain for one run of the attack, its payloads put through the processing rules. The rules read their

@@ -553,11 +553,10 @@ public class IntruderTool implements ToolModule {
         // A payload type whose next payload comes from the last response is run as a chain, not as a list.
         final PayloadSet chainSet = sets.size() == 1 && sets.get(0).isChain() ? sets.get(0) : null;
         if (chainSet != null) {
-            String why = RecursiveGrepChain.refusal(positions.attackType());
-            if (why == null) why = chainSet.chainProblem();
+            String why = chainSet.problem(positions.attackType());
             // Nothing is sent from a chain that cannot run, so this is not one of the problems that can be ignored.
             if (why != null) {
-                JOptionPane.showMessageDialog(ctx.frame(), why, "Recursive grep", JOptionPane.WARNING_MESSAGE);
+                JOptionPane.showMessageDialog(ctx.frame(), why, "Payload set", JOptionPane.WARNING_MESSAGE);
                 return;
             }
         }

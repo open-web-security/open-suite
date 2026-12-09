@@ -49,8 +49,7 @@ final class RecursiveGrepChain implements PayloadChain {
     }
 
     @Override public String first() {
-        current = settings.initial().isEmpty() ? null : settings.initial();
-        return current;
+        return current = settings.initial();
     }
 
     @Override public String next(HttpMessage answer) {

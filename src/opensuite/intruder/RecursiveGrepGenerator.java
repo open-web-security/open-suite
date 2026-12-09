@@ -55,4 +55,9 @@ class RecursiveGrepGenerator extends AbstractGenerator {
     @Override public int count() { return settings().limit(); }
     @Override public List<String> generate() { return List.of(initial.getText()); }
     @Override public PayloadChain chain(String base) { return new RecursiveGrepChain(settings()); }
+
+    @Override public String problem(AttackType type) {
+        String refused = RecursiveGrepChain.refusal(type);
+        return refused != null ? refused : settings().problem();
+    }
 }

@@ -34,6 +34,9 @@ public interface PayloadGenerator {
      */
     default PayloadChain chain(String base) { return null; }
 
+    /** What stops this type being used with {@code type}, or is wrong with its settings, to be said before the attack starts; else null. */
+    default String problem(AttackType type) { return null; }
+
     /** Register a callback fired whenever the configuration changes. */
     default void onChange(Runnable r) {}
 

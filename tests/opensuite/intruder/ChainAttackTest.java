@@ -51,7 +51,9 @@ public final class ChainAttackTest {
             long end = System.currentTimeMillis() + 15_000;
             while (!status.getText().startsWith("Finished") && System.currentTimeMillis() < end) Thread.sleep(50);
             results[0] = ((List<?>) field(w, "rows")).size();
-            return status.getText();
+            String said = status.getText();
+            w.dispose();
+            return said;
         } finally { server.stop(0); }
     }
 
