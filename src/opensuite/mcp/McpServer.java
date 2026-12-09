@@ -41,7 +41,8 @@ public final class McpServer implements AutoCloseable {
               "offset":{"type":"integer","minimum":0,"default":0},
               "limit":{"type":"integer","minimum":1,"maximum":200,"default":50},
               "search":{"type":"string","description":"Case-insensitive search in the listed metadata."},
-              "regex":{"type":"boolean","default":false,"description":"Interpret search as a regular expression."}},
+              "regex":{"type":"boolean","default":false,"description":"Interpret search as a regular expression."},
+              "searchContent":{"type":"boolean","default":false,"description":"Also search recorded text when available."}},
              "additionalProperties":false}
             """;
     private static final String ID_SCHEMA = """
@@ -253,11 +254,14 @@ public final class McpServer implements AutoCloseable {
         if (name == null) return toolError("Missing tool name.");
         try {
             return switch (name) {
-                case "get_http_traffics" -> page(arguments, context.store().all(), McpServer::httpRow);
-                case "get_websocket_traffics" -> page(arguments, context.wsStore().all(), McpServer::webSocketRow);
+                case "get_http_traffics" -> page(arguments, context.store().all(), McpServer::httpRow,
+                        (entry, filter) -> McpContent.matches(filter, entry.request()) || McpContent.matches(filter, entry.response()));
+                case "get_websocket_traffics" -> page(arguments, context.wsStore().all(), McpServer::webSocketRow,
+                        (frame, filter) -> McpContent.matches(filter, frame));
                 case "get_http_traffic" -> httpDetails(arguments);
                 case "get_websocket_traffic" -> webSocketDetails(arguments);
-                case "get_organizer_items" -> page(arguments, context.organizer().all(), McpServer::organizerRow);
+                case "get_organizer_items" -> page(arguments, context.organizer().all(), McpServer::organizerRow,
+                        (item, filter) -> McpContent.matches(filter, item.request) || McpContent.matches(filter, item.response));
                 case "get_organizer_item" -> organizerDetails(arguments);
                 case "get_scanner_issues" -> page(arguments, context.issues(), McpServer::issueRow);
                 case "get_scanner_issue" -> issueDetails(arguments);
@@ -360,7 +364,12 @@ public final class McpServer implements AutoCloseable {
     }
 
     private static <T> String page(JsonValue arguments, List<T> entries, java.util.function.Function<T, String> row) {
-        if (arguments != null && !Set.of("offset", "limit", "search", "regex").containsAll(arguments.keys())) {
+        return page(arguments, entries, row, (entry, filter) -> false);
+    }
+
+    private static <T> String page(JsonValue arguments, List<T> entries, java.util.function.Function<T, String> row,
+                                   java.util.function.BiPredicate<T, java.util.function.Predicate<String>> contentFilter) {
+        if (arguments != null && !Set.of("offset", "limit", "search", "regex", "searchContent").containsAll(arguments.keys())) {
             throw new IllegalArgumentException();
         }
         int offset = integer(arguments, "offset", 0);
@@ -371,6 +380,9 @@ public final class McpServer implements AutoCloseable {
         String search = searchValue == null ? "" : searchValue.asString();
         JsonValue regex = arguments == null ? null : arguments.get("regex");
         if (regex != null && !regex.isBoolean()) throw new IllegalArgumentException();
+        JsonValue searchContent = arguments == null ? null : arguments.get("searchContent");
+        if (searchContent != null && !searchContent.isBoolean()) throw new IllegalArgumentException();
+        boolean inspectContent = searchContent != null && searchContent.asBoolean();
         var filter = McpSearch.filter(search, regex != null && regex.asBoolean());
         var items = new java.util.StringJoiner(",");
         int total = search.isEmpty() ? entries.size() : 0;
@@ -378,9 +390,10 @@ public final class McpServer implements AutoCloseable {
         int end = search.isEmpty() ? first + Math.min(limit, entries.size() - first) : entries.size();
         int returned = 0;
         for (int index = first; index < end; index++) {
-            String metadata = row.apply(entries.get(index));
+            T entry = entries.get(index);
+            String metadata = row.apply(entry);
             if (!search.isEmpty()) {
-                if (!filter.test(metadata)) continue;
+                if (!filter.test(metadata) && (!inspectContent || !contentFilter.test(entry, filter))) continue;
                 if (total++ < offset || returned == limit) continue;
             }
             items.add("{\"index\":" + index + "," + metadata.substring(1));

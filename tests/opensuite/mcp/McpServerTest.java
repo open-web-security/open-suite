@@ -88,6 +88,12 @@ public final class McpServerTest {
                     .get("structuredContent").get("total").asInt() == 1, "regex on listed metadata");
             check(call(client, server, "get_organizer_items", "{\"search\":\"[\",\"regex\":true}")
                     .get("isError").asBoolean(), "invalid regex produces a tool error");
+            for (String tool : java.util.List.of("get_http_traffics", "get_websocket_traffics", "get_organizer_items")) {
+                check(call(client, server, tool, "{\"search\":\"abcdefg.ij\",\"regex\":true}")
+                        .get("structuredContent").get("total").asInt() == 0, "metadata search for " + tool);
+                check(call(client, server, tool, "{\"search\":\"abcdefg.ij\",\"regex\":true,\"searchContent\":true}")
+                        .get("structuredContent").get("total").asInt() == 1, "content search for " + tool);
+            }
             check(call(client, server, "get_scanner_issues", "{}").get("structuredContent")
                     .get("total").asInt() == 0, "empty scanner findings");
             context.addIssue(opensuite.core.Issue.builder("Missing cache policy").service(entry.service())

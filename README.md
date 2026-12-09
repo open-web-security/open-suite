@@ -122,6 +122,8 @@ initialization handshake can continue to connect.
 Listing tools accept optional `offset`, `limit`, and a case-insensitive
 `search` over the returned metadata. Set `regex: true` for a regular expression. Use the returned
 `nextOffset` until it is null. The lists omit query strings, headers and payloads.
+For HTTP history, WebSocket history and Organizer, set `searchContent: true`
+to also match stored HTTP headers, text bodies or WebSocket text frames.
 The detail tools return the recorded headers and payloads with their stored
 length. Text is returned directly and binary or compressed bytes use Base64.
 

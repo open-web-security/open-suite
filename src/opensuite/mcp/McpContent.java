@@ -8,6 +8,7 @@ import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
 import java.util.Base64;
 import java.util.Locale;
+import java.util.function.Predicate;
 
 import static opensuite.mcp.McpServer.quote;
 
@@ -39,17 +40,36 @@ final class McpContent {
     }
 
     static String payload(byte[] bytes, Charset charset) {
-        if (bytes.length == 0) return "{\"text\":\"\"}";
+        String text = decodedText(bytes, charset);
+        return text == null ? "{\"base64\":" + quote(Base64.getEncoder().encodeToString(bytes)) + "}"
+                : "{\"text\":" + quote(text) + "}";
+    }
+
+    private static String decodedText(byte[] bytes, Charset charset) {
+        if (bytes.length == 0) return "";
         if (charset != null) {
             try {
                 String text = charset.newDecoder().decode(ByteBuffer.wrap(bytes)).toString();
                 boolean binary = text.codePoints().anyMatch(c -> Character.isISOControl(c)
                         && c != '\t' && c != '\n' && c != '\r');
-                if (!binary) return "{\"text\":" + quote(text) + "}";
+                if (!binary) return text;
             } catch (CharacterCodingException ignored) {
                 // Preserve the original bytes when the declared charset cannot decode them.
             }
         }
-        return "{\"base64\":" + quote(Base64.getEncoder().encodeToString(bytes)) + "}";
+        return null;
+    }
+
+    static boolean matches(Predicate<String> filter, HttpMessage message) {
+        if (message == null) return false;
+        if (filter.test(message.headerText())) return true;
+        String text = decodedText(message.body(), textCharset(message));
+        return text != null && filter.test(text);
+    }
+
+    static boolean matches(Predicate<String> filter, opensuite.core.WebSocketMessage frame) {
+        if (frame.op != opensuite.core.WebSocketMessage.Op.TEXT) return false;
+        String text = decodedText(frame.payload(), StandardCharsets.UTF_8);
+        return text != null && filter.test(text);
     }
 }
