@@ -10,6 +10,8 @@ import java.awt.FlowLayout;
 import java.awt.Toolkit;
 import java.awt.datatransfer.StringSelection;
 import java.io.IOException;
+import java.time.LocalTime;
+import java.time.format.DateTimeFormatter;
 
 /** Built-in tab for starting and stopping the MCP server for this application instance. */
 public final class McpTool implements ToolModule {
@@ -29,18 +31,27 @@ public final class McpTool implements ToolModule {
         var toggle = new JButton("Start");
         var copy = new JButton("Copy access token");
         copy.setEnabled(false);
+        var lastCall = new JLabel("Last tool call: none");
+        var exposedTools = new JTextArea(String.join("\n", McpServer.toolSummaries()), 12, 42);
+        exposedTools.setEditable(false);
+        exposedTools.setLineWrap(false);
+        exposedTools.setCaretPosition(0);
         var controls = new JPanel(new FlowLayout(FlowLayout.LEADING));
         controls.add(new JLabel("Port"));
         controls.add(port);
         controls.add(toggle);
         controls.add(copy);
         panel.add(Ui.vbox(new JLabel("Read traffic and findings, and open Repeater drafts from a local MCP client."),
-                controls, status, endpoint), BorderLayout.NORTH);
+                controls, status, endpoint, lastCall,
+                new JLabel("Tools shared with the MCP client (read-only or local changes):")), BorderLayout.NORTH);
+        panel.add(new JScrollPane(exposedTools), BorderLayout.CENTER);
 
         toggle.addActionListener(event -> {
             if (server == null) {
                 try {
                     server = new McpServer(context, (Integer) port.getValue());
+                    server.setToolCallListener(tool -> SwingUtilities.invokeLater(() -> lastCall.setText(
+                            "Last tool call: " + tool + " at " + LocalTime.now().format(DateTimeFormatter.ofPattern("HH:mm:ss")))));
                 } catch (IOException e) {
                     status.setText("Could not start: " + e.getMessage());
                     return;

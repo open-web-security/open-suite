@@ -37,8 +37,10 @@ public final class McpServerTest {
         context.wsStore().add(new WebSocketMessage(7, "example.test", WebSocketMessage.Direction.S2C,
                 WebSocketMessage.Op.TEXT, longText.getBytes(java.nio.charset.StandardCharsets.UTF_8), false));
         var draft = new java.util.concurrent.atomic.AtomicReference<HttpMessage>();
+        var lastToolCall = new java.util.concurrent.atomic.AtomicReference<String>();
         context.registerSink("repeater", (service, message, response, caption) -> draft.set(message));
         try (var server = new McpServer(context, 0); var client = HttpClient.newHttpClient()) {
+            server.setToolCallListener(lastToolCall::set);
             String init = """
                     {"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25"}}
                     """;
@@ -56,7 +58,11 @@ public final class McpServerTest {
                     "initialization notification");
             check(post(client, server, "{\"jsonrpc\":\"2.0\",\"id\":2,\"method\":\"tools/list\"}")
                     .get("result").get("tools").asArray().size() == 25, "tool discovery");
+            check(McpServer.toolSummaries().size() == 25
+                    && McpServer.toolSummaries().stream().anyMatch(s -> s.equals("create_repeater — changes local state")),
+                    "UI tool inventory labels local changes");
             JsonValue page = call(client, server, "get_http_traffics", "{\"limit\":1}").get("structuredContent");
+            check("get_http_traffics".equals(lastToolCall.get()), "valid tool calls are reported to the UI");
             check(page.get("total").asInt() == 2 && page.get("nextOffset").asInt() == 1, "HTTP pagination");
             JsonValue row = page.get("items").at(0);
             check(row.get("id").asInt() == entry.number() && "/demo".equals(row.get("path").asString()),
