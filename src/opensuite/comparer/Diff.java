@@ -46,7 +46,13 @@ final class Diff {
                     ? tokenDiff(splitWords(left), splitWords(right))
                     : tokenDiff(splitBytes(left), splitBytes(right));
         }
-        if (blocks == null) blocks = tokenDiff(splitLines(left), splitLines(right));
+        if (blocks == null) {
+            String[] leftLines = splitLines(left);
+            String[] rightLines = splitLines(right);
+            // One line on each side is one token each, which can only say the whole
+            // item changed. Leave that to the prefix/suffix split below.
+            if (leftLines.length > 1 || rightLines.length > 1) blocks = tokenDiff(leftLines, rightLines);
+        }
         if (blocks == null) blocks = coarse(left, right);
         return blocks;
     }
