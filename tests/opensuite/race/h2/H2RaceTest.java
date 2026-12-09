@@ -23,6 +23,9 @@ import java.util.concurrent.atomic.AtomicBoolean;
 public final class H2RaceTest {
 
     private static final HttpService SVC = new HttpService("example.test", 443, true);
+    private static final int END_STREAM = 1;
+    private static final int END_HEADERS = 4;
+    private static final int PADDED = 8;
 
     /** Records every write separately, so the release can be shown to be one of them. */
     private static final class Recorder extends OutputStream {
@@ -95,6 +98,30 @@ public final class H2RaceTest {
         } catch (Hpack.HpackException e) {
             throw new RuntimeException(e);
         }
+    }
+
+    private static byte[] block(String[]... fields) {
+        try {
+            return new Hpack.Encoder(4096).encode(Arrays.asList(fields));
+        } catch (Hpack.HpackException e) {
+            throw new RuntimeException(e);
+        }
+    }
+
+    private static byte[] goaway(int last) {
+        return new byte[]{(byte) ((last >> 24) & 0x7f), (byte) (last >> 16), (byte) (last >> 8), (byte) last, 0, 0, 0, 0};
+    }
+
+    private static List<Integer> windowIncrements(FakeWire wire) {
+        List<Integer> out = new ArrayList<>();
+        for (byte[] write : wire.out.writes) {
+            for (F f : frames(write)) {
+                if (f.type != 8 || f.payload.length < 4) continue;
+                out.add(((f.payload[0] & 0x7f) << 24) | ((f.payload[1] & 0xff) << 16)
+                        | ((f.payload[2] & 0xff) << 8) | (f.payload[3] & 0xff));
+            }
+        }
+        return out;
     }
 
     private static byte[] answer(int stream, String body) {
@@ -342,6 +369,71 @@ public final class H2RaceTest {
             } finally {
                 HttpClient.bodyLimitBytes = old;
             }
+        });
+
+        Harness.test("a GOAWAY keeps the streams it says it processed", () -> {
+            byte[] input = cat(server(1, "ok:", ""), frame(7, 0, 0, goaway(3)), answer(3, "ok:2"));
+            FakeWire wire = new FakeWire(input);
+            H2Race.Batch batch = send(wire, requests(3, ""), 0, 500);
+            Expect.isTrue(batch.sent[0].result != null && batch.sent[0].result.ok(), "stream 1 answered");
+            Expect.isTrue(batch.sent[1].result != null && batch.sent[1].result.ok(), "stream 3 answered after the GOAWAY");
+            Expect.isTrue(batch.sent[2].result == null && batch.sent[2].error.contains("GOAWAY"), "stream 5 is the one it did not process");
+        });
+
+        Harness.test("a split header block with END_STREAM completes after its CONTINUATION", () -> {
+            byte[] whole = block(new String[]{":status", "200"}, new String[]{"x-big", "a".repeat(20000)});
+            int cut = whole.length / 2;
+            byte[] first = Arrays.copyOfRange(whole, 0, cut);
+            byte[] rest = Arrays.copyOfRange(whole, cut, whole.length);
+            byte[] input = cat(frame(4, 0, 0, new byte[0]), frame(1, END_STREAM, 1, first),
+                    frame(9, END_HEADERS, 1, rest));
+            FakeWire wire = new FakeWire(input);
+            H2Race.Batch batch = send(wire, requests(1, ""), 0, 500);
+            Expect.isTrue(batch.sent[0].result != null && batch.sent[0].result.ok(), "the answer: " + batch.sent[0].error);
+            Expect.equal(batch.sent[0].result.response.startLine(), "HTTP/2 200", "the final status");
+        });
+
+        Harness.test("padded DATA returns the whole payload length to the windows", () -> {
+            int pad = 5, data = 20;
+            byte[] payload = new byte[1 + data + pad];
+            payload[0] = (byte) pad;
+            Arrays.fill(payload, 1, 1 + data, (byte) 'x');
+            byte[] input = cat(frame(4, 0, 0, new byte[0]), frame(1, END_HEADERS, 1, statusBlock()),
+                    frame(0, PADDED | END_STREAM, 1, payload));
+            FakeWire wire = new FakeWire(input);
+            H2Race.Batch batch = send(wire, requests(1, ""), 0, 500);
+            Expect.equal(batch.sent[0].result.response.body().length, data, "the data bytes");
+            List<Integer> increments = windowIncrements(wire);
+            Expect.equal(increments, List.of(26, 26), "both windows got the padding too");
+        });
+
+        Harness.test("an interim 103 is replaced by the final 200", () -> {
+            byte[] input = cat(frame(4, 0, 0, new byte[0]),
+                    frame(1, END_HEADERS, 1, block(new String[]{":status", "103"}, new String[]{"link", "</x>"})),
+                    frame(1, END_HEADERS, 1, block(new String[]{":status", "200"}, new String[]{"content-type", "text/plain"})),
+                    frame(0, END_STREAM, 1, "ok".getBytes(StandardCharsets.ISO_8859_1)));
+            FakeWire wire = new FakeWire(input);
+            H2Race.Batch batch = send(wire, requests(1, ""), 0, 500);
+            Expect.isTrue(batch.sent[0].result != null && batch.sent[0].result.ok(), "the answer");
+            Expect.equal(batch.sent[0].result.response.startLine(), "HTTP/2 200", "the final status");
+        });
+
+        Harness.test("a frame cut in half ends the unfinished streams, not the batch", () -> {
+            byte[] input = cat(server(1, "ok:", ""), new byte[]{0, 0, 10, 0, 0, 0, 0, 0, 3});
+            FakeWire wire = new FakeWire(input);
+            H2Race.Batch batch = send(wire, requests(2, ""), 0, 500);
+            Expect.isTrue(batch.sent[0].result != null && batch.sent[0].result.ok(), "stream 1 answered");
+            Expect.isTrue(batch.sent[1].result == null && batch.sent[1].error != null, "stream 3 failed");
+        });
+
+        Harness.test("the server's MAX_FRAME_SIZE splits the early body", () -> {
+            // MAX_FRAME_SIZE = 32768
+            byte[] input = cat(frame(4, 0, 0, new byte[]{0, 5, 0, 0, (byte) 0x80, 0}), answer(1, "ok:1"));
+            FakeWire wire = new FakeWire(input);
+            send(wire, requests(1, "x".repeat(40000)), 0, 500);
+            List<Integer> early = new ArrayList<>();
+            for (F f : frames(before(wire))) if (f.type == 0 && f.stream == 1) early.add(f.payload.length);
+            Expect.equal(early, List.of(32768, 7231), "the early frames at the server's size");
         });
 
         Harness.test("a connection that ends after SETTINGS gives every request an error, not a hang", () -> {

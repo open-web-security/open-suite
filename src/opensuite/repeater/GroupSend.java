@@ -27,18 +27,26 @@ final class GroupSend {
     static final long ANSWER_MILLIS = 60_000;
 
     private final Sender sender;
-    private final BatchSender batch;
+    private final java.util.function.Supplier<BatchSender> batches;
     private volatile RaceRunner runner;
     private boolean busy;
 
     GroupSend(Sender sender) {
-        this(sender, new SinglePacketH2());
+        this(sender, SinglePacketH2::new);
     }
 
     /** A test gives its own batch; the real one opens one HTTP/2 connection for the whole group. */
     GroupSend(Sender sender, BatchSender batch) {
+        this(sender, () -> batch);
+    }
+
+    /**
+     * A new batch for every send: a cancelled one is not reused, so a cancel cannot leak into the
+     * next group.
+     */
+    GroupSend(Sender sender, java.util.function.Supplier<BatchSender> batches) {
         this.sender = sender;
-        this.batch = batch;
+        this.batches = batches;
     }
 
     boolean busy() { return busy; }
@@ -71,7 +79,7 @@ final class GroupSend {
         }
         // HTTP/2 groups get one connection and one release write; HTTP/1 and mixed groups keep
         // last-byte sync. Anything the batch cannot take falls through to the per-request strategy.
-        RaceRunner r = new RaceRunner(sender, batch, new LastByteRelease(), MEET_MILLIS, ANSWER_MILLIS);
+        RaceRunner r = new RaceRunner(sender, batches.get(), new LastByteRelease(), MEET_MILLIS, ANSWER_MILLIS);
         runner = r;
         List<RepeaterTool.RepeaterTab> sent = tabs;
         List<RepeaterTool.RepeaterTab.Prepared> read = prepared;

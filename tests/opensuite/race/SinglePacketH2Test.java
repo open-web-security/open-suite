@@ -71,6 +71,14 @@ public final class SinglePacketH2Test {
             Expect.isTrue(sender.refusal().contains("path"), sender.refusal());
         });
 
+        Harness.test("a cancel before the send starts sends nothing and is reported", () -> {
+            SinglePacketH2 sender = new SinglePacketH2();
+            sender.cancel();
+            Round round = sender.send(1, requests(2, HttpMode.HTTP_2), 1000);
+            Expect.notNull(round, "a round");
+            for (Outcome o : round.outcomes()) Expect.equal(o.error(), "cancelled", "each tab says it was cancelled");
+        });
+
         Harness.test("the settle is 100 ms", () -> {
             Expect.equal(SinglePacketH2.SETTLE_MILLIS, 100, "a 100 ms settle");
         });

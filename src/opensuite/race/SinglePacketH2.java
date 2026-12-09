@@ -38,8 +38,8 @@ public final class SinglePacketH2 implements BatchSender {
 
     @Override public Round send(int number, List<RaceRequest> requests, long answerMillis) {
         refusal = "";
-        cancelled = false;
         if (requests.isEmpty()) return null;
+        if (cancelled) return failed(number, requests, "cancelled");
         HttpService service = requests.get(0).service();
         for (RaceRequest rq : requests) {
             String why = cannotSend(rq, service);
@@ -50,6 +50,8 @@ public final class SinglePacketH2 implements BatchSender {
         try {
             for (RaceRequest rq : requests) {
                 if (rq.options().gate != null) rq.options().gate.await();
+                String refused = HttpClient.refusedReason(service, rq.request());
+                if (refused != null) { refusal = refused; return null; }
             }
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
@@ -105,13 +107,16 @@ public final class SinglePacketH2 implements BatchSender {
                                 }
                             }
                             start = HttpClient.handledRequest(opt.sessionTool, service, start);
-                            String refused = HttpClient.refusedReason(service, start);
-                            if (refused != null) throw new H2Race.Refused(refused);
                             starts[i] = start;
                         }
                         return Arrays.asList(starts);
                     },
                     requests.get(0).options().unpackGzip, SETTLE_MILLIS, answerMillis);
+        } catch (H2Race.NothingSent e) {
+            refusal = shortReason(e);
+            close(s);
+            socket = null;
+            return null;
         } catch (H2Race.Refused e) {
             refusal = e.reason;
             close(s);

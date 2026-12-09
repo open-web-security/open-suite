@@ -103,6 +103,11 @@ public final class H2Race {
         List<HttpMessage> prepare(List<HttpMessage> requests) throws Refused;
     }
 
+    /** The connection failed before any request frame; nothing of the group was sent. */
+    public static final class NothingSent extends IOException {
+        public NothingSent(String message, Throwable cause) { super(message, cause); }
+    }
+
     /** The group cannot go on one connection; no request frame has been written. */
     public static final class Refused extends Exception {
         public final String reason;
@@ -150,15 +155,20 @@ public final class H2Race {
         InputStream in = wire.in();
         OutputStream out = wire.out();
 
-        out.write(PREFACE);
-        out.write(frame(SETTINGS, 0, 0, settingsPayload()));
-        out.flush();
-
         Settings settings;
-        wire.setSoTimeout((int) Math.min(Math.max(1000, answerMillis), 10_000));
-        settings = readSettings(in, out);
-        out.write(frame(SETTINGS, ACK, 0, EMPTY));
-        out.flush();
+        try {
+            out.write(PREFACE);
+            out.write(frame(SETTINGS, 0, 0, settingsPayload()));
+            out.flush();
+            wire.setSoTimeout((int) Math.min(Math.max(1000, answerMillis), 10_000));
+            settings = readSettings(in, out);
+            out.write(frame(SETTINGS, ACK, 0, EMPTY));
+            out.flush();
+        } catch (Refused e) {
+            throw e;
+        } catch (IOException e) {
+            throw new NothingSent("the HTTP/2 connection failed before the requests were sent", e);
+        }
 
         int n = requests.size();
         if (settings.maxConcurrentStreams < n) {
@@ -168,29 +178,20 @@ public final class H2Race {
             throw new Refused("the server asked for an invalid maximum frame size (" + settings.maxFrameSize + ")");
         }
 
+        checkWindows(settings, requests);
         List<HttpMessage> onWire = requests;
         if (preparer != null) {
             onWire = preparer.prepare(requests);
             if (onWire == null || onWire.size() != n) {
                 throw new Refused("the prepared group is not the same size as the one offered");
             }
+            checkWindows(settings, onWire);
         }
 
         Hpack.Encoder encoder = new Hpack.Encoder(settings.headerTableSize);
         Prepared[] prepared = new Prepared[n];
-        long bodyBytes = 0;
         for (int i = 0; i < n; i++) {
-            HttpMessage request = onWire.get(i);
-            if (request.body().length > settings.initialWindowSize) {
-                throw new Refused("a request body is larger than the server's stream window ("
-                        + settings.initialWindowSize + " bytes)");
-            }
-            bodyBytes += request.body().length;
-            if (bodyBytes > CONNECTION_WINDOW) {
-                throw new Refused("the group's bodies are larger than the connection window ("
-                        + CONNECTION_WINDOW + " bytes)");
-            }
-            prepared[i] = prepare(request, service, i * 2 + 1, settings.maxFrameSize, encoder);
+            prepared[i] = prepare(onWire.get(i), service, i * 2 + 1, settings.maxFrameSize, encoder);
         }
 
         ByteArrayOutputStream before = new ByteArrayOutputStream();
@@ -214,6 +215,21 @@ public final class H2Race {
     }
 
     // ---- requests ----
+
+    private static void checkWindows(Settings settings, List<HttpMessage> requests) throws Refused {
+        long bodyBytes = 0;
+        for (HttpMessage request : requests) {
+            if (request.body().length > settings.initialWindowSize) {
+                throw new Refused("a request body is larger than the server's stream window ("
+                        + settings.initialWindowSize + " bytes)");
+            }
+            bodyBytes += request.body().length;
+            if (bodyBytes > CONNECTION_WINDOW) {
+                throw new Refused("the group's bodies are larger than the connection window ("
+                        + CONNECTION_WINDOW + " bytes)");
+            }
+        }
+    }
 
     private static Prepared prepare(HttpMessage request, HttpService service, int streamId,
                                     int maxFrame, Hpack.Encoder encoder) throws Refused {
@@ -366,10 +382,8 @@ public final class H2Race {
                                      long startedNanos, long sentAt, long releasedNanos) throws IOException {
         int n = requests.size();
         Map<Integer, State> byStream = new HashMap<>();
-        Map<Integer, Integer> index = new HashMap<>();
         for (int i = 0; i < n; i++) {
             byStream.put(prepared[i].streamId, new State(prepared[i].streamId));
-            index.put(prepared[i].streamId, i);
         }
         Hpack.Decoder decoder = new Hpack.Decoder(DEFAULT_TABLE);
         InputStream in = wire.in();
@@ -387,22 +401,29 @@ public final class H2Race {
             try {
                 f = readFrame(in);
             } catch (SocketTimeoutException e) {
-                continue;
+                break;
+            } catch (IOException e) {
+                closed = true;
+                break;
             }
             if (f == null) { closed = true; break; }
 
             State state = byStream.get(f.stream);
             switch (f.type) {
                 case SETTINGS:
-                    if ((f.flags & ACK) == 0) write(out, frame(SETTINGS, ACK, 0, EMPTY));
+                    if ((f.flags & ACK) == 0) {
+                        if (f.payload.length % 6 != 0) throw new IOException("a SETTINGS frame is not a multiple of 6 bytes");
+                        write(out, frame(SETTINGS, ACK, 0, EMPTY));
+                    }
                     break;
                 case PING:
+                    if (f.payload.length != 8) throw new IOException("a PING frame did not carry 8 bytes");
                     if ((f.flags & ACK) == 0) write(out, frame(PING, ACK, 0, f.payload));
                     break;
                 case WINDOW_UPDATE:
                     break;
                 case GOAWAY:
-                    int last = f.stream & 0x7fffffff;
+                    int last = lastStreamId(f.payload);
                     for (State s : byStream.values()) {
                         if (s.complete || s.streamId <= last) continue;
                         s.error = "the server did not process the request (GOAWAY)";
@@ -410,7 +431,6 @@ public final class H2Race {
                         s.endedNanos = System.nanoTime();
                         left--;
                     }
-                    closed = true;
                     break;
                 case RST_STREAM:
                     if (state != null && !state.complete) {
@@ -427,13 +447,23 @@ public final class H2Race {
                         if ((f.flags & PADDED) != 0 && len > 0) {
                             int pad = f.payload[0] & 0xff;
                             off = 1;
-                            len = Math.max(0, len - 1 - pad);
+                            len = len - 1 - pad;
                         }
-                        if (len > 0) {
+                        if (len < 0) {
+                            state.error = "a padded DATA frame was shorter than its padding";
+                            state.complete = true;
+                            state.endedNanos = System.nanoTime();
+                            left--;
+                            write(out, frame(RST_STREAM, 0, f.stream, ints(1)));   // PROTOCOL_ERROR
+                        } else if (len > 0) {
                             state.body.write(f.payload, off, len);
-                            updateWindow(out, f.stream, len);
+                            updateWindow(out, f.stream, f.payload.length);
+                        } else if (f.payload.length > 0) {
+                            updateWindow(out, f.stream, f.payload.length);
                         }
-                        if (state.body.size() > HttpClient.bodyLimit()) {
+                        if (state.complete) {
+                            // nothing more for this stream
+                        } else if (state.body.size() > HttpClient.bodyLimit()) {
                             state.cut = true;
                             state.complete = true;
                             state.endedNanos = System.nanoTime();
@@ -453,10 +483,16 @@ public final class H2Race {
                         if ((f.flags & PADDED) != 0 && len > 0) {
                             int pad = f.payload[0] & 0xff;
                             off = 1;
-                            len = Math.max(0, len - 1 - pad);
+                            len = len - 1 - pad;
                         }
                         if ((f.flags & PRIORITY) != 0 && len >= 5) { off += 5; len -= 5; }
-                        if (state.headerBlock.size() + len > MAX_HEADER_BYTES) {
+                        if (len < 0) {
+                            state.error = "a padded HEADERS frame was shorter than its padding";
+                            state.complete = true;
+                            state.endedNanos = System.nanoTime();
+                            left--;
+                            write(out, frame(RST_STREAM, 0, f.stream, ints(1)));
+                        } else if (state.headerBlock.size() + len > MAX_HEADER_BYTES) {
                             state.error = "the answer's headers are larger than " + MAX_HEADER_BYTES + " bytes";
                             state.complete = true;
                             state.endedNanos = System.nanoTime();
@@ -465,11 +501,12 @@ public final class H2Race {
                         } else {
                             state.headerBlock.write(f.payload, off, len);
                             state.continuing = (f.flags & END_HEADERS) == 0;
+                            state.endStreamAfterHeaders = state.continuing && (f.flags & END_STREAM) != 0;
                             boolean failed = false;
                             if (!state.continuing) failed = decode(decoder, state);
                             if (failed) {
                                 left--;
-                            } else if ((f.flags & END_STREAM) != 0) {
+                            } else if (!state.continuing && (f.flags & END_STREAM) != 0) {
                                 state.complete = true;
                                 state.endedNanos = System.nanoTime();
                                 left--;
@@ -489,18 +526,24 @@ public final class H2Race {
                             state.headerBlock.write(f.payload, 0, f.payload.length);
                             if ((f.flags & END_HEADERS) != 0) {
                                 state.continuing = false;
-                                if (decode(decoder, state)) left--;
+                                boolean failed = decode(decoder, state);
+                                if (failed) {
+                                    left--;
+                                } else if (state.endStreamAfterHeaders) {
+                                    state.endStreamAfterHeaders = false;
+                                    state.complete = true;
+                                    state.endedNanos = System.nanoTime();
+                                    left--;
+                                }
                             }
                         }
                     }
                     break;
                 case PUSH_PROMISE:
-                    if (f.payload.length >= 4) {
-                        int promised = ((f.payload[0] & 0x7f) << 24) | ((f.payload[1] & 0xff) << 16)
-                                | ((f.payload[2] & 0xff) << 8) | (f.payload[3] & 0xff);
-                        write(out, frame(RST_STREAM, 0, promised, ints(7)));   // REFUSED_STREAM
-                    }
-                    break;
+                    // Push was disabled in our SETTINGS; a push also carries a header block that
+                    // would have to be decoded to keep the shared HPACK table in step. Closing is
+                    // the only safe answer.
+                    throw new IOException("the server pushed a stream after push was disabled");
                 default:
                     break;
             }
@@ -528,7 +571,8 @@ public final class H2Race {
             if (unpackGzip) HttpClient.unpack(response);
             HttpClient.Result result = new HttpClient.Result();
             result.response = response;
-            result.remoteIp = wire.remoteIp();
+            String ip = wire.remoteIp();
+            result.remoteIp = ip == null ? "" : ip;
             result.sentAt = sentAt;
             result.firstByteMillis = s.firstByteNanos == 0 ? -1 : (s.firstByteNanos - releasedNanos) / 1_000_000L;
             result.millis = (s.endedNanos - startedNanos) / 1_000_000L;
@@ -546,7 +590,8 @@ public final class H2Race {
         try {
             List<String[]> fields = decoder.decode(state.headerBlock.toByteArray());
             state.headerBlock.reset();
-            if (state.headers.isEmpty() && hasStatus(fields)) state.headers = fields;
+            if (state.headers.isEmpty()) state.headers = fields;
+            else if (isInterim(state.headers) && hasStatus(fields)) state.headers = fields;
             else state.trailers.addAll(fields);
             return false;
         } catch (Hpack.HpackException e) {
@@ -560,6 +605,19 @@ public final class H2Race {
     private static boolean hasStatus(List<String[]> fields) {
         for (String[] f : fields) if (":status".equals(f[0])) return true;
         return false;
+    }
+
+    private static boolean isInterim(List<String[]> fields) {
+        for (String[] f : fields) {
+            if (":status".equals(f[0])) return f[1].startsWith("1");
+        }
+        return false;
+    }
+
+    private static int lastStreamId(byte[] payload) {
+        if (payload.length < 4) return 0;
+        return ((payload[0] & 0x7f) << 24) | ((payload[1] & 0xff) << 16)
+                | ((payload[2] & 0xff) << 8) | (payload[3] & 0xff);
     }
 
     private static byte[] responseBytes(State state, String status) {
@@ -587,6 +645,7 @@ public final class H2Race {
         List<String[]> headers = new ArrayList<>();
         final List<String[]> trailers = new ArrayList<>();
         boolean continuing;
+        boolean endStreamAfterHeaders;
         boolean complete;
         boolean cut;
         String error;
