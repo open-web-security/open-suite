@@ -75,10 +75,11 @@ public final class McpServerTest {
                     "{\"jsonrpc\":\"2.0\",\"method\":\"notifications/initialized\"}"))).statusCode() == 202,
                     "initialization notification");
             check(post(client, server, "{\"jsonrpc\":\"2.0\",\"id\":2,\"method\":\"tools/list\"}")
-                    .get("result").get("tools").asArray().size() == 26, "tool discovery");
-            check(McpServer.toolSummaries().size() == 26
+                    .get("result").get("tools").asArray().size() == 27, "tool discovery");
+            check(McpServer.toolSummaries().size() == 27
                     && McpServer.toolSummaries().stream().anyMatch(s -> s.equals("create_repeater — changes local state"))
-                    && McpServer.toolSummaries().stream().anyMatch(s -> s.equals("create_repeater_tab — changes local state")),
+                    && McpServer.toolSummaries().stream().anyMatch(s -> s.equals("create_repeater_tab — changes local state"))
+                    && McpServer.toolSummaries().stream().anyMatch(s -> s.equals("set_active_editor_contents — changes local state")),
                     "UI tool inventory labels local changes");
             JsonValue page = call(client, server, "get_http_traffics", "{\"limit\":1}").get("structuredContent");
             check("get_http_traffics".equals(lastToolCall.get()) && Boolean.TRUE.equals(lastToolAllowed.get()),
@@ -295,7 +296,7 @@ public final class McpServerTest {
             check(call(client, server, "get_active_editor_contents", "{}").get("isError").asBoolean(),
                     "missing active editor");
             var editorFrame = new java.util.concurrent.FutureTask<java.awt.Frame>(() -> {
-                var editor = new opensuite.ui.MessageEditor(context, opensuite.ui.MessageEditor.RESPONSE, false);
+                var editor = new opensuite.ui.MessageEditor(context, opensuite.ui.MessageEditor.RESPONSE, true);
                 editor.setMessage(entry.service(), entry.response());
                 return new javax.swing.JFrame() {
                     @Override public java.awt.Component getMostRecentFocusOwner() { return editor; }
@@ -307,6 +308,13 @@ public final class McpServerTest {
                 check(longText.equals(call(client, server, "get_active_editor_contents", "{}")
                         .get("structuredContent").get("message").get("body").get("text").asString()),
                         "active editor text");
+                String replacement = "HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\n\r\n" + "z".repeat(7000);
+                var edited = call(client, server, "set_active_editor_contents", "{\"text\":" + quoteJson(replacement) + "}");
+                var editedRead = call(client, server, "get_active_editor_contents", "{}");
+                check(edited.get("structuredContent").get("updated").asBoolean()
+                        && edited.get("structuredContent").get("length").asInt() == replacement.length()
+                        && ("z".repeat(7000).equals(editedRead.get("structuredContent").get("message").get("body").get("text").asString())),
+                        "active editable message editor accepts complete replacement text beyond 5000 characters");
             } finally {
                 context.setFrame(null);
                 var fixtureFrame = editorFrame.get();

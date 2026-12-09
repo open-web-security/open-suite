@@ -1014,6 +1014,13 @@ public class MessageEditor extends JPanel {
         messageChanged();
     }
 
+    /** Replace an editable message from an explicitly confirmed local automation action. */
+    public boolean replaceMessageText(String text) {
+        if (!editable || text == null) return false;
+        replaceMessageUndoably(new HttpMessage(text.getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+        return true;
+    }
+
     /**
      * The charset the message's text is shown in.
      *

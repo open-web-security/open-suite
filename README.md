@@ -92,8 +92,8 @@ Open the **MCP** tab and select **Start**. The server listens on loopback.
 Copy the access token from the tab.
 The tab shows the tools exposed to the client, whether each is read-only or
 changes local state, and the name and time of the latest tool call.
-The server asks for confirmation before a tool changes local preferences or
-opens a Repeater draft. Read-only tools do not prompt.
+The server asks for confirmation before a tool changes local preferences,
+replaces the active editor contents, or opens a Repeater draft. Read-only tools do not prompt.
 
 The server supports MCP revision [2026-07-28](https://modelcontextprotocol.io/specification/2026-07-28)
 over Streamable HTTP and stdio. Clients using the older Streamable HTTP
@@ -120,6 +120,8 @@ initialization handshake can continue to connect.
   and size, or selects the Stable/Early Adopter release channel.
 - `get_active_editor_contents` reads the most recently focused HTTP message
   editor in the main window. Focus the editor before calling the tool.
+- `set_active_editor_contents` replaces the complete contents of the focused
+  editable HTTP message editor.
 - `create_repeater` takes an HTTP history ID and opens an unsent draft in
   Repeater.
 - `create_repeater_tab` opens a supplied HTTP/1.1 request as an unsent Repeater

@@ -77,6 +77,10 @@ public final class McpServer implements AutoCloseable {
               "tabName":{"type":"string"}},
              "required":["content","targetHostname","targetPort","usesHttps"],"additionalProperties":false}
             """;
+    private static final String EDITOR_CONTENT_SCHEMA = """
+            {"type":"object","properties":{"text":{"type":"string"}},
+             "required":["text"],"additionalProperties":false}
+            """;
     private static final String TEXT_SCHEMA = """
             {"type":"object","properties":{"text":{"type":"string"},"content":{"type":"string"}},
              "oneOf":[{"required":["text"]},{"required":["content"]}],
@@ -118,6 +122,7 @@ public final class McpServer implements AutoCloseable {
             new Tool("set_project_options", "Save allowlisted project storage, logging, and scope-editor options.", PROJECT_OPTIONS_SCHEMA, false),
             new Tool("set_user_options", "Save the message editor font or release channel preference.", USER_OPTIONS_SCHEMA, false),
             new Tool("get_active_editor_contents", "Read the most recently focused HTTP message editor in the main window.", EMPTY_SCHEMA, true),
+            new Tool("set_active_editor_contents", "Replace the contents of the focused editable HTTP message editor.", EDITOR_CONTENT_SCHEMA, false),
             new Tool("url_encode", "Form-URL encode UTF-8 text.", TEXT_SCHEMA, true),
             new Tool("url_decode", "Decode form-URL encoded UTF-8 text.", TEXT_SCHEMA, true),
             new Tool("base64_encode", "Base64 encode UTF-8 text.", TEXT_SCHEMA, true),
@@ -340,6 +345,7 @@ public final class McpServer implements AutoCloseable {
                 case "set_project_options" -> setProjectOptions(arguments);
                 case "set_user_options" -> setUserOptions(arguments);
                 case "get_active_editor_contents" -> activeEditorContents(arguments);
+                case "set_active_editor_contents" -> setActiveEditorContents(arguments);
                 case "url_encode" -> textResult(java.net.URLEncoder.encode(textArgument(arguments), StandardCharsets.UTF_8));
                 case "url_decode" -> textResult(java.net.URLDecoder.decode(textArgument(arguments), StandardCharsets.UTF_8));
                 case "base64_encode" -> textResult(Base64.getEncoder().encodeToString(textArgument(arguments).getBytes(StandardCharsets.UTF_8)));
@@ -491,6 +497,39 @@ public final class McpServer implements AutoCloseable {
         } finally {
             read.cancel(false);
         }
+    }
+
+    private String setActiveEditorContents(JsonValue arguments) {
+        if (arguments == null || !arguments.keys().equals(Set.of("text")) || string(arguments.get("text")) == null) {
+            throw new IllegalArgumentException();
+        }
+        String text = arguments.get("text").asString();
+        var write = new java.util.concurrent.FutureTask<String>(() -> {
+            var editor = focusedMessageEditor();
+            if (editor == null) return toolError("No focused HTTP message editor.");
+            if (!editor.replaceMessageText(text)) return toolError("The focused HTTP message editor is read-only.");
+            return toolResult("{\"updated\":true,\"length\":" + text.length() + "}");
+        });
+        javax.swing.SwingUtilities.invokeLater(write);
+        try {
+            return write.get(2, java.util.concurrent.TimeUnit.SECONDS);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            return toolError("Editor update interrupted.");
+        } catch (java.util.concurrent.ExecutionException | java.util.concurrent.TimeoutException e) {
+            return toolError("Could not update the active editor.");
+        } finally {
+            write.cancel(false);
+        }
+    }
+
+    private opensuite.ui.MessageEditor focusedMessageEditor() {
+        var frame = context.frame();
+        var focus = frame == null ? null : frame.getMostRecentFocusOwner();
+        for (var component = focus; component != null; component = component.getParent()) {
+            if (component instanceof opensuite.ui.MessageEditor editor) return editor;
+        }
+        return null;
     }
 
     private static <T> String page(JsonValue arguments, List<T> entries, java.util.function.Function<T, String> row) {
