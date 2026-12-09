@@ -121,6 +121,8 @@ initialization handshake can continue to connect.
   caps, out-of-scope logging, or the scope editor display mode. `set_user_options`
   saves an installed message editor font family
   and size, or selects the Stable/Early Adopter release channel.
+- `set_task_execution_engine_state` pauses or resumes project tasks after the
+  in-app confirmation.
 - `get_active_editor_contents` reads the most recently focused HTTP message
   editor in the main window. Focus the editor before calling the tool.
 - `set_active_editor_contents` replaces the complete contents of the focused
