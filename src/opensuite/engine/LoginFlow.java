@@ -5,6 +5,7 @@ import opensuite.core.HttpClient;
 import opensuite.core.HttpMessage;
 import opensuite.core.HttpService;
 import opensuite.core.LogEntry;
+import opensuite.core.Urls;
 
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
@@ -243,7 +244,7 @@ public final class LoginFlow {
     static String resolve(HttpService svc, String fromPath, String href) {
         try {
             java.net.URI base = java.net.URI.create(svc.url() + (fromPath == null || fromPath.isEmpty() ? "/" : pathOnly(fromPath)));
-            java.net.URI u = base.resolve(href.trim().replace(" ", "%20"));
+            java.net.URI u = Urls.resolve(base, java.net.URI.create(href.trim().replace(" ", "%20")));
             HttpService to = HttpService.parse(u.toString());
             if (to == null || !to.equals(svc)) return null;
             String p = u.getRawPath() == null || u.getRawPath().isEmpty() ? "/" : u.getRawPath();

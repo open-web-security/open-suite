@@ -379,6 +379,12 @@ public final class ScanAuthTest {
             Expect.isNull(LoginFlow.resolve(app, "/a/b", "http://app.test/z"), "another scheme is another service");
         });
 
+        Harness.test("a link or redirect that is only a query keeps the page's path", () -> {
+            Expect.equal(LoginFlow.resolve(app, "/account/login", "?next=%2Fhome"), "/account/login?next=%2Fhome", "a query alone");
+            Expect.equal(LoginFlow.resolve(app, "/account/login?x=1", "?step=2"), "/account/login?step=2", "the page's own query is replaced");
+            Expect.equal(LoginFlow.resolve(app, "/account/login", ""), "/account/login", "an empty reference is the page itself");
+        });
+
         Harness.test("an unpacked engine is replaced when its add-ons differ", () -> {
             Expect.equal(ZapEngine.marker("2.17.0", "abc123"), "2.17.0 abc123", "version and contents");
             Expect.isFalse("2.17.0".equals(ZapEngine.marker("2.17.0", "abc123")), "an older unpacking marked by version alone no longer matches");

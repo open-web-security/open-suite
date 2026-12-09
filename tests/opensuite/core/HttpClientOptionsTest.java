@@ -106,6 +106,20 @@ public final class HttpClientOptionsTest {
             } catch (Exception e) { throw new RuntimeException(e); }
         });
 
+        Harness.test("a redirect to a query alone keeps the request's path", () -> {
+            try (Server s = new Server((req, out) -> {
+                if (req.startsWith("GET /login ")) send(out, "HTTP/1.1 302 Found\r\nLocation: ?step=2\r\nContent-Length: 0\r\n\r\n");
+                else send(out, OK);
+            })) {
+                HttpClient.Options opt = new HttpClient.Options();
+                opt.followRedirects = true;
+                HttpClient.Result r = new HttpClient().send(s.service(), get("/login"), opt);
+                Expect.isTrue(r.ok() && r.redirectsFollowed == 1, "the redirect is followed: " + r.error);
+                String last = s.requests.get(s.requests.size() - 1);
+                Expect.isTrue(last.startsWith("GET /login?step=2 "), "to the same path with the new query: " + last.split("\r\n")[0]);
+            } catch (Exception e) { throw new RuntimeException(e); }
+        });
+
         Harness.test("connection reuse sends a second request down the first connection", () -> {
             try (Server s = new Server((req, out) -> send(out, OK))) {
                 HttpClient.Options opt = new HttpClient.Options();

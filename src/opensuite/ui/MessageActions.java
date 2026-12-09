@@ -5,6 +5,7 @@ import opensuite.core.HttpService;
 import opensuite.core.LogEntry;
 import opensuite.core.SuiteContext;
 import opensuite.core.ToolModule;
+import opensuite.core.Urls;
 import opensuite.proxy.ProxyListener;
 import opensuite.proxy.ProxyServer;
 import opensuite.proxy.ProxyTool;
@@ -159,7 +160,7 @@ public final class MessageActions {
 
     /** Resolve {@code ref} against {@code base} into an absolute URL, best effort. */
     private static String resolve(String base, String ref) {
-        try { return java.net.URI.create(base).resolve(ref).toString(); }
+        try { return Urls.resolve(java.net.URI.create(base), java.net.URI.create(ref)).toString(); }
         catch (Exception e) { return ref; }
     }
 

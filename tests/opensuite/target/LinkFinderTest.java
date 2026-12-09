@@ -3,6 +3,7 @@ package opensuite.target;
 import opensuite.testkit.Expect;
 import opensuite.testkit.Harness;
 
+import java.net.URI;
 import java.util.List;
 
 /** Tests the link extraction behind the live passive crawl. */
@@ -32,6 +33,19 @@ public final class LinkFinderTest {
         Harness.test("queries are kept, entities decoded and default ports omitted", () -> {
             List<String> l = LinkFinder.links("http://example.com:80/", "<a href='/s?q=1&amp;id=2'></a><a href='http://EXAMPLE.com:8080/z'></a>");
             Expect.equal(l, List.of("http://example.com/s?q=1&id=2", "http://example.com:8080/z"), "normalised");
+        });
+
+        Harness.test("a link that is only a query keeps the page's path", () -> {
+            List<String> l = LinkFinder.links("http://example.com/products", "<a href=\"?page=2\">2</a>");
+            Expect.equal(l, List.of("http://example.com/products?page=2"), "the page's path with the new query");
+            List<String> q = LinkFinder.links("http://example.com/products?sort=asc", "<a href='?page=3'>3</a>");
+            Expect.equal(q, List.of("http://example.com/products?page=3"), "the page's own query is replaced");
+        });
+
+        Harness.test("a query-only reference resolves as RFC 3986 section 5.4.1 gives it", () -> {
+            URI base = URI.create("http://a/b/c/d;p?q");
+            Expect.equal(LinkFinder.resolve(base, "?y"), "http://a/b/c/d;p?y", "?y");
+            Expect.equal(LinkFinder.resolve(base, "g?y"), "http://a/b/c/g?y", "g?y");
         });
 
         Harness.test("an attribute name inside another word is not a link", () -> {
