@@ -259,6 +259,10 @@ public final class McpServerTest {
             check(call(client, server, "set_project_options", "{\"advancedScopeEditor\":true}").get("isError").asBoolean()
                     && !context.settings().getBool(opensuite.core.ProjectOptions.SCOPE_ADVANCED, false)
                     && Boolean.FALSE.equals(lastToolAllowed.get()), "denied local change is not applied");
+            check(call(client, server, "create_repeater_tab_http2",
+                    "{\"pseudoHeaders\":{\":method\":\"GET\",\":path\":\"/\"},\"headers\":{},\"requestBody\":\"\",\"targetHostname\":\"h2.fixture.test\",\"targetPort\":443,\"usesHttps\":true}")
+                    .get("isError").asBoolean() && draft.get() == null && Boolean.FALSE.equals(lastToolAllowed.get()),
+                    "denied HTTP/2 Repeater draft does not reach the local tool sink");
             server.setToolCallAuthorizer(tool -> true);
             try {
                 check(call(client, server, "set_project_options", "{\"advancedScopeEditor\":true}")
