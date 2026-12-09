@@ -101,6 +101,40 @@ public final class CustomColumnTest {
             Expect.equal(model.getValueAt(0, col), 500, "refreshed after the row changed");
         });
 
+        Harness.test("definitions can be saved and added back to a fresh model", () -> {
+            String src = "return requestResponse.response() == null ? 0 : requestResponse.response().statusCode();";
+            FakeModel base = new FakeModel();
+            base.rows.add(new Row(new Object(), exchange(200)));
+            CustomColumnModel model = new CustomColumnModel(base, source(base));
+            Compiled<TableColumnFn> c = compiler().compileColumn(src);
+            Expect.isTrue(c.ok(), "compiled: " + c.errors());
+            model.add("Status", src, c.fn());
+
+            List<CustomColumnState.Def> saved = model.definitions();
+            Expect.equal(saved.size(), 1, "one definition");
+            Expect.equal(saved.get(0).name(), "Status", "name saved");
+            Expect.equal(saved.get(0).source(), src, "source saved");
+
+            FakeModel base2 = new FakeModel();
+            base2.rows.add(new Row(new Object(), exchange(404)));
+            CustomColumnModel restored = new CustomColumnModel(base2, source(base2));
+            Compiled<TableColumnFn> again = compiler().compileColumn(saved.get(0).source());
+            Expect.isTrue(again.ok(), "recompiled: " + again.errors());
+            int col = restored.add(saved.get(0).name(), saved.get(0).source(), again.fn());
+            Expect.equal(restored.getColumnName(col), "Status", "name restored");
+            Expect.equal(restored.getValueAt(0, col), 404, "value from the restored script");
+        });
+
+        Harness.test("a kept-but-not-run column says so without a function", () -> {
+            FakeModel base = new FakeModel();
+            base.rows.add(new Row(new Object(), exchange(200)));
+            CustomColumnModel model = new CustomColumnModel(base, source(base));
+            int col = model.addInactive("Status", "return 1;");
+            Expect.isTrue(String.valueOf(model.getValueAt(0, col)).contains("not run"), "held back");
+            Expect.equal(model.definitions().size(), 1, "still saved so it is not lost");
+            Expect.equal(model.getValueAt(0, 0), "/x", "the ordinary column still reads");
+        });
+
         Harness.test("a throwing script shows an error cell and the table still works", () -> {
             FakeModel base = new FakeModel();
             base.rows.add(new Row(new Object(), exchange(200)));
