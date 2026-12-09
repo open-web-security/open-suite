@@ -935,14 +935,6 @@ public class DashboardTool implements ToolModule {
         box.add(c);
     }
 
-    /** A thin horizontal rule between card sections. */
-    private static JComponent divider() {
-        JSeparator s = new JSeparator(SwingConstants.HORIZONTAL);
-        s.setForeground(Ui.GRID);
-        s.setMaximumSize(new Dimension(Integer.MAX_VALUE, 1));
-        return s;
-    }
-
     /** A flat, softly rounded card in the page colour, set on the white of the summary. */
     private static JPanel card() {
         JPanel p = new JPanel() {
@@ -1197,21 +1189,6 @@ public class DashboardTool implements ToolModule {
         return Ui.issueBadge(sev, conf);
     }
 
-    /** A small pennant/flag glyph shown to the left of the task title. */
-    private static javax.swing.Icon pennantIcon() {
-        int s = 18;
-        java.awt.image.BufferedImage img =
-                new java.awt.image.BufferedImage(s, s, java.awt.image.BufferedImage.TYPE_INT_ARGB);
-        Graphics2D g = img.createGraphics();
-        g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-        g.setColor(Theme.MUTED);
-        g.setStroke(new BasicStroke(1.4f));
-        g.drawLine(5, 2, 5, 16);
-        g.drawPolygon(new int[]{5, 15, 5}, new int[]{3, 7, 11}, 3);
-        g.dispose();
-        return new javax.swing.ImageIcon(img);
-    }
-
     /** A round header control button (play/pause, settings or help glyph). */
     private HeaderIconButton playPauseBtn;
 
@@ -1419,6 +1396,11 @@ public class DashboardTool implements ToolModule {
         // keeps its place at no width, so the others keep their numbers.
         more.addActionListener(e -> {
             JPopupMenu m = new JPopupMenu();
+            JMenuItem report = new JMenuItem("Report issues ...");
+            report.setFont(Ui.PLAIN);
+            report.addActionListener(a -> exportIssuesReport());
+            m.add(report);
+            m.addSeparator();
             javax.swing.table.TableColumnModel cm = issuesTable.getColumnModel();
             for (int c = 0; c < issuesModel.getColumnCount(); c++) {
                 javax.swing.table.TableColumn col = cm.getColumn(issuesTable.convertColumnIndexToView(c));
@@ -1487,10 +1469,27 @@ public class DashboardTool implements ToolModule {
         col.setResizable(show);
     }
 
+    /**
+     * The issues a report from the Issues tab covers: the rows the table is
+     * showing, in the order it shows them. The filter and the sort are what the
+     * user sees, so a report of a narrowed list is a report of that list.
+     *
+     * <p>Kept free of Swing so it can be held to a plain case: the caller passes
+     * how many rows show, how a shown row maps to a model row, and what the
+     * model holds at a row.
+     */
+    static List<Issue> listedIssues(int rows, java.util.function.IntUnaryOperator viewToModel,
+                                    java.util.function.IntFunction<Issue> issueAtModelRow) {
+        List<Issue> out = new ArrayList<>();
+        for (int i = 0; i < rows; i++) {
+            Issue is = issueAtModelRow.apply(viewToModel.applyAsInt(i));
+            if (is != null) out.add(is);
+        }
+        return out;
+    }
+
     private void exportIssuesReport() {
-        // The report is of what the tab lists: this task's findings, at the one site shown if it is narrowed to one.
-        List<Issue> listed = new ArrayList<>();
-        for (int i = 0; i < issuesModel.getRowCount(); i++) { Issue is = issuesModel.issueAt(i); if (is != null) listed.add(is); }
+        List<Issue> listed = listedIssues(issuesTable.getRowCount(), issuesTable::convertRowIndexToModel, issuesModel::issueAt);
         String name = "opensuite-report";
         if (siteFilter != null && selected != null) {
             opensuite.core.SiteProgress.Site st = selected.sites().get(siteFilter);

@@ -3122,22 +3122,6 @@ public class MessageEditor extends JPanel {
     /** The response this request pane is shown beside, so its menu can offer what is done with a response. */
     public void setRelatedResponse(java.util.function.Supplier<HttpMessage> response) { relatedResponse = response; }
 
-    private String asCurl() {
-        StringBuilder b = new StringBuilder("curl -i -s -k ");
-        b.append("-X ").append(message.method()).append(' ');
-        for (String line : message.headerLines()) {
-            int c = line.indexOf(':');
-            if (c < 0) continue;
-            String n = line.substring(0, c).trim();
-            if (n.equalsIgnoreCase("content-length")) continue;
-            b.append("-H '").append(line.replace("'", "'\\''")).append("' ");
-        }
-        byte[] body = message.body();
-        if (body.length > 0) b.append("--data-raw '").append(message.bodyText().replace("'", "'\\''")).append("' ");
-        b.append('\'').append(service == null ? "" : service.url()).append(message.requestTarget()).append('\'');
-        return b.toString();
-    }
-
     private static void clip(String s) {
         Toolkit.getDefaultToolkit().getSystemClipboard().setContents(new java.awt.datatransfer.StringSelection(s), null);
     }

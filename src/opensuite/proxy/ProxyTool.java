@@ -162,13 +162,6 @@ public class ProxyTool implements ToolModule {
         };
     }
 
-    /** Hug a settings page to the top of its tab instead of stretching it to fill. */
-    private static JComponent topAligned(JComponent page) {
-        JPanel holder = new JPanel(new BorderLayout());
-        holder.add(page, BorderLayout.NORTH);
-        return Ui.scroll(holder);
-    }
-
     // ---------------- intercept tab ----------------
 
     /**

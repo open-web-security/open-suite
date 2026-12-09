@@ -1045,13 +1045,6 @@ public final class ZapScanner {
         return scanScope;
     }
 
-    /** Short label for a job that may cover several targets. */
-    private static String targetLabel(java.util.List<Seed> seeds) {
-        if (seeds.isEmpty()) return "targets";
-        String first = seeds.get(0).service().host();
-        return seeds.size() == 1 ? first : first + " +" + (seeds.size() - 1) + " more";
-    }
-
     /** Unique discovered locations across every seed host, or -1 if none known. */
     private int totalLocations(java.util.List<Seed> seeds) {
         int total = 0; boolean any = false;

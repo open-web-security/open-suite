@@ -818,11 +818,6 @@ public class RepeaterTool implements ToolModule {
 
     private static Font groupFont() { return Ui.PLAIN; }
 
-    /** A shade of a group's colour for the marks drawn on it: the folder and the count's badge. */
-    private static Color deeper(Color c) {
-        return new Color(c.getRed() * 4 / 5, c.getGreen() * 4 / 5, c.getBlue() * 4 / 5);
-    }
-
     private static Icon swatch(Color c, boolean selected) {
         return new Icon() {
             @Override public int getIconWidth() { return 20; }

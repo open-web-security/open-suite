@@ -21,15 +21,6 @@ public final class Advisory {
 
     private Advisory() {}
 
-    private static String colourFor(Issue.Severity s) {
-        return switch (s) {
-            case HIGH        -> "#E0474C";
-            case MEDIUM      -> "#7E57C2";
-            case LOW         -> "#4477CC";
-            case INFORMATION -> "#888888";
-        };
-    }
-
     /** The full advisory, for the target tab's wide panel. */
     public static String render(Issue i) {
         return render(i, true);
