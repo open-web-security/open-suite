@@ -1,5 +1,6 @@
 package opensuite.engine;
 
+import opensuite.core.HttpService;
 import opensuite.spider.Cdp.JsonValue;
 
 import java.util.ArrayList;
@@ -29,10 +30,34 @@ public final class AlertFeed {
     private int last = -1;
     private boolean more;
 
-    /** @param baseurl the alerts wanted are those on URLs beginning with this; empty for all */
+    /** @param baseurl the alerts wanted are those on this site; empty for all */
     public AlertFeed(ZapApi api, String baseurl) {
         this.api = api;
         this.baseurl = baseurl == null ? "" : baseurl;
+    }
+
+    /**
+     * Whether an alert's URL is on this site. A site's address is not a prefix
+     * of another's: the alerts of http://10.0.0.10 are not those of
+     * http://10.0.0.1, though one address begins with the other, and a
+     * neighbour on another port is another site too. The engine names its
+     * alerts by the beginning of their addresses, so those it names for a
+     * site are told apart here. Where the caller named an address under a
+     * site, and not the site itself, the address is matched as it was.
+     */
+    static boolean onSite(String url, String baseurl) {
+        if (baseurl.isEmpty()) return true;
+        HttpService site = HttpService.parse(baseurl);
+        if (site == null) return true;   // not an address to compare with: left as it was
+        if (!namesSite(baseurl)) return url != null && url.startsWith(baseurl);
+        return site.equals(url == null ? null : HttpService.parse(url));
+    }
+
+    /** Whether the address is a site itself: a host and port, and no path of its own. */
+    private static boolean namesSite(String address) {
+        int scheme = address.indexOf("://");
+        int path = address.indexOf('/', scheme < 0 ? 0 : scheme + 3);
+        return path < 0 || path == address.length() - 1;
     }
 
     /**
@@ -41,17 +66,23 @@ public final class AlertFeed {
      */
     public synchronized List<JsonValue> next() throws Exception {
         more = false;
-        if (api.gateVersion() < NEEDS_GATE) return api.alerts(baseurl, 0, WHOLE);
+        List<JsonValue> out = new ArrayList<>();
+        if (api.gateVersion() < NEEDS_GATE) {
+            for (JsonValue a : api.alerts(baseurl, 0, WHOLE))
+                if (onSite(ZapApi.str(a, "url"), baseurl)) out.add(a);
+            return out;
+        }
         ZapApi.NewAlerts found = api.alertIdsAfter(last, baseurl);
         if (found.top() < last) {
             // The engine has fewer alerts than were read: it began again. So does this.
             last = -1;
             found = api.alertIdsAfter(last, baseurl);
         }
-        List<JsonValue> out = new ArrayList<>(found.ids().size());
         for (int id : found.ids()) {
             JsonValue a = api.alert(id);
-            if (a != null) out.add(a);   // one deleted since it was named is not there to read
+            // One deleted since it was named is not there to read; one on a
+            // neighbour of the site is not the site's, however it was named.
+            if (a != null && onSite(ZapApi.str(a, "url"), baseurl)) out.add(a);
         }
         // Moved on only now, so a call that failed part way is made again in full.
         more = found.last() > last && found.last() < found.top();
