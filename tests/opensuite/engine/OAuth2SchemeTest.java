@@ -35,11 +35,8 @@ public final class OAuth2SchemeTest {
                     + "{\"authorizationUrl\":\"https://a/auth\",\"tokenUrl\":\"https://a/t\",\"scopes\":{}}}}}}}"), "not client credentials");
         });
 
-        Harness.test("returns null for a definition with no security schemes", () -> {
+        Harness.test("returns null when there are no security schemes or they are malformed", () -> {
             Expect.isNull(find("{\"paths\":{}}"), "none");
-        });
-
-        Harness.test("returns null for malformed security schemes", () -> {
             Expect.isNull(find("{\"components\":{\"securitySchemes\":[1,2]}}"), "array");
             Expect.isNull(find("{\"components\":{\"securitySchemes\":{\"o\":{\"type\":\"oauth2\",\"flows\":{\"clientCredentials\":\"x\"}}}}}"), "flow not an object");
         });

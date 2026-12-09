@@ -20,6 +20,9 @@ public final class ClientCredentialsSource implements TokenSource {
 
     private static final long DEFAULT_SECONDS = 300, LEAST_SECONDS = 60;
 
+    /** Java's own client, not the suite's: the secret must not be written to the suite's history. */
+    private static final HttpClient HTTP = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(15)).build();
+
     private final String tokenUrl, clientId, clientSecret;
     private final List<String> scopes;
 
@@ -33,7 +36,7 @@ public final class ClientCredentialsSource implements TokenSource {
     @Override public Token fetch() throws Exception {
         StringBuilder form = new StringBuilder("grant_type=client_credentials");
         if (!scopes.isEmpty()) form.append("&scope=").append(URLEncoder.encode(String.join(" ", scopes), StandardCharsets.UTF_8));
-        String basic = Base64.getEncoder().encodeToString((form(clientId) + ":" + form(clientSecret)).getBytes(StandardCharsets.UTF_8));
+        String basic = Base64.getEncoder().encodeToString((enc(clientId) + ":" + enc(clientSecret)).getBytes(StandardCharsets.UTF_8));
         URI uri;
         try { uri = URI.create(tokenUrl); } catch (IllegalArgumentException e) { throw new Exception("the token URL is not a valid address"); }
         if (uri.getScheme() == null || !uri.getScheme().matches("(?i)https?") || uri.getHost() == null)
@@ -45,7 +48,7 @@ public final class ClientCredentialsSource implements TokenSource {
                 .header("Authorization", "Basic " + basic)
                 .POST(HttpRequest.BodyPublishers.ofString(form.toString()))
                 .build();
-        HttpResponse<String> answer = HttpClient.newHttpClient().send(request, HttpResponse.BodyHandlers.ofString());
+        HttpResponse<String> answer = HTTP.send(request, HttpResponse.BodyHandlers.ofString());
         if (answer.statusCode() / 100 != 2) throw new Exception("token request failed: HTTP " + answer.statusCode());
         JsonValue json;
         try { json = JsonValue.parse(answer.body()); }
@@ -58,7 +61,7 @@ public final class ClientCredentialsSource implements TokenSource {
     }
 
     /** RFC 6749, 2.3.1: the id and secret are form-encoded before they are put in the Basic header. */
-    private static String form(String v) { return URLEncoder.encode(v, StandardCharsets.UTF_8); }
+    private static String enc(String v) { return URLEncoder.encode(v, StandardCharsets.UTF_8); }
 
     @Override public String describe() { return "OAuth2 client " + clientId; }
 }

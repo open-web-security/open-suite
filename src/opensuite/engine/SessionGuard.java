@@ -306,11 +306,9 @@ public final class SessionGuard {
             live = new ArrayList<>(r.headers());
             task.log("Login completed as " + auth.username + ": a session was received");
         } else if (auth.mode == ScanAuth.Mode.TOKEN) {
-            task.log("Fetching a token for " + auth.tokenSource.describe());
             tokens = new TokenSession(auth.tokenSource);
             try { tokens.start(); } catch (Exception e) { throw new Exception("could not get a token: " + e.getMessage()); }
             live = new ArrayList<>(List.of(tokens.header()));
-            task.log("Token received for " + auth.tokenSource.describe() + "; it is renewed before it ends");
         } else if (auth.mode == ScanAuth.Mode.BROWSER) {
             live = new ArrayList<>(auth.headers);
             if (live.isEmpty()) throw new Exception("the browser's session was chosen but no session header is selected");
@@ -629,7 +627,7 @@ public final class SessionGuard {
         lost("The session has ended (the check " + failed + v.detail() + ")");
     }
 
-    /** Get a new bearer token and give it to the engine; after three failures in a row, pause until one can be had. */
+    /** Get a new bearer token and give it to the engine; once the token has run out, pause until one can be had. */
     private void renewToken() throws Exception {
         // Resumed by hand while waiting: the user has taken over, so a renewal that keeps failing pauses the scan again.
         if (pausedHere && task.state() == ScanTask.State.RUNNING) pausedHere = false;
@@ -653,7 +651,7 @@ public final class SessionGuard {
         } else if (tokens.exhausted()) {
             if (!pausedHere && lostAt == 0) lost("The token could not be renewed and has run out (" + tokens.error() + ")");
         } else {
-            task.log("Token renewal failed, " + tokens.failures() + " time(s) so far: " + tokens.error());
+            task.log("Token renewal failed: " + tokens.error());
         }
     }
 

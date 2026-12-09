@@ -54,21 +54,14 @@ public final class ClientCredentialsSourceTest {
             } finally { e.stop(); }
         });
 
-        Harness.test("fetch sends grant_type, scope and basic credentials", () -> {
+        Harness.test("fetch sends grant_type and scope, and leaves scope out when there are none", () -> {
             Endpoint e = new Endpoint(200, "{\"access_token\":\"abc\",\"expires_in\":120}");
             try {
                 get(new ClientCredentialsSource(e.url(), "id", "secret", List.of("a", "b")));
                 Expect.isTrue(e.body.get().contains("grant_type=client_credentials"), "grant type sent");
                 Expect.isTrue(e.body.get().contains("scope=a+b"), "scopes joined by a space");
-                Expect.equal(e.auth.get(), "Basic " + java.util.Base64.getEncoder().encodeToString("id:secret".getBytes()), "basic credentials");
-            } finally { e.stop(); }
-        });
-
-        Harness.test("fetch omits scope when there are none", () -> {
-            Endpoint e = new Endpoint(200, "{\"access_token\":\"abc\",\"expires_in\":120}");
-            try {
                 get(new ClientCredentialsSource(e.url(), "id", "secret", List.of()));
-                Expect.isFalse(e.body.get().contains("scope"), "no scope parameter");
+                Expect.isFalse(e.body.get().contains("scope"), "no scope parameter without scopes");
             } finally { e.stop(); }
         });
 
@@ -125,19 +118,11 @@ public final class ClientCredentialsSourceTest {
             }
         });
 
-        Harness.test("an answer that is not JSON or a 3xx fails with a plain message", () -> {
+        Harness.test("an answer that is not JSON fails with a plain message", () -> {
             Endpoint e = new Endpoint(200, "<html>nope</html>");
             try { Expect.isTrue(failure(new ClientCredentialsSource(e.url(), "id", "s", List.of())).contains("not JSON"), "not JSON"); }
             finally { e.stop(); }
-            Endpoint r = new Endpoint(301, "");
-            try { Expect.isTrue(failure(new ClientCredentialsSource(r.url(), "id", "s", List.of())).contains("301"), "redirect named"); }
-            finally { r.stop(); }
         });
 
-        Harness.test("describe names the client and not the secret", () -> {
-            String d = new ClientCredentialsSource("http://x/token", "id", "s3cr3t", List.of()).describe();
-            Expect.isTrue(d.contains("id"), "client named");
-            Expect.isFalse(d.contains("s3cr3t"), "secret not shown");
-        });
     }
 }

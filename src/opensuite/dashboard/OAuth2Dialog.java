@@ -34,16 +34,17 @@ final class OAuth2Dialog {
         secret.setFont(Ui.PLAIN);
         JLabel result = Ui.label(" ");
         result.setForeground(Theme.MUTED);
+        java.util.function.Supplier<Entry> typed = () -> new Entry(url.getText().strip(), id.getText().strip(), new String(secret.getPassword()), scopes.getText().strip());
         JButton test = Ui.button("Get token", "Ask the token URL for a token now, to check the credentials");
         test.addActionListener(e -> {
-            Entry typed = new Entry(url.getText().strip(), id.getText().strip(), new String(secret.getPassword()), scopes.getText());
-            if (!typed.complete()) { result.setText("Enter the token URL, the client id and the secret."); return; }
+            Entry entry = typed.get();
+            if (!entry.complete()) { result.setText("Enter the token URL, the client id and the secret."); return; }
             test.setEnabled(false);
             result.setText("Asking for a token ...");
             new Thread(() -> {
                 String said;
                 try {
-                    TokenSource.Token t = typed.source().fetch();
+                    TokenSource.Token t = entry.source().fetch();
                     said = "Token received, valid for " + Math.max(0, (t.expiresAtMillis() - System.currentTimeMillis()) / 1000) + " s.";
                 } catch (Exception ex) { said = "No token: " + ex.getMessage(); }
                 String shown = said;
@@ -61,6 +62,6 @@ final class OAuth2Dialog {
         body.add(south, BorderLayout.SOUTH);
         if (JOptionPane.showConfirmDialog(parent, body, "OAuth2 client credentials", JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE)
                 != JOptionPane.OK_OPTION) return null;
-        return new Entry(url.getText().strip(), id.getText().strip(), new String(secret.getPassword()), scopes.getText().strip());
+        return typed.get();
     }
 }

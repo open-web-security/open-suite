@@ -4,20 +4,18 @@ import java.util.function.LongSupplier;
 
 /**
  * The life of the bearer token a scan sends: fetched once at the start,
- * renewed shortly before it ends, and given up on after three failed
- * renewals in a row. It knows nothing of the engine: the scan's session
+ * renewed shortly before it ends, and counted as lost once a renewal has
+ * failed and the token in hand has run out. It knows nothing of the engine: the scan's session
  * handling asks it for the header and for when to renew.
  */
 public final class TokenSession {
 
     static final long RENEW_BEFORE_MS = 30_000;
     static final long RETRY_AFTER_MS = 5_000;
-    static final int MOST_FAILURES = 3;
 
     private final TokenSource source;
     private final LongSupplier clock;
     private volatile TokenSource.Token token;
-    private volatile int failures;
     private volatile long nextTry;
     private volatile String error = "";
 
@@ -44,20 +42,16 @@ public final class TokenSession {
     public boolean refresh() {
         try {
             token = source.fetch();
-            failures = 0;
-            nextTry = 0;
             error = "";
             return true;
         } catch (Exception e) {
-            failures++;
             nextTry = clock.getAsLong() + RETRY_AFTER_MS;
             error = String.valueOf(e.getMessage());
             return false;
         }
     }
 
-    /** Three renewals have failed and the token in hand has run out: nothing authorised can be sent now. */
-    public boolean exhausted() { return failures >= MOST_FAILURES && clock.getAsLong() >= token.expiresAtMillis(); }
-    public int failures() { return failures; }
+    /** A renewal has failed and the token in hand has run out: nothing authorised can be sent now. */
+    public boolean exhausted() { return !error.isEmpty() && clock.getAsLong() >= token.expiresAtMillis(); }
     public String error() { return error; }
 }

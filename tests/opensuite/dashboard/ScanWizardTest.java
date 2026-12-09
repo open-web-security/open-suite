@@ -35,20 +35,16 @@ public final class ScanWizardTest {
 
         Harness.test("an OpenAPI file with a client credentials scheme is read for it, and the entry makes a token scan", () -> {
             ApiDefinitionPanel p = new ApiDefinitionPanel();
-            Expect.isNull(p.scanAuth(), "nothing entered: no token auth");
             p.parse("{\"openapi\":\"3.0.0\",\"paths\":{\"/a\":{\"get\":{}}},\"components\":{\"securitySchemes\":{\"o\":{\"type\":\"oauth2\","
                     + "\"flows\":{\"clientCredentials\":{\"tokenUrl\":\"https://auth.test/token\",\"scopes\":{\"read\":\"r\"}}}}}}}", "api.json");
+            Expect.isNull(p.scanAuth(), "the definition only seeds the entry: no secret, no token auth");
             p.setOAuth2(new OAuth2Dialog.Entry("https://auth.test/token", "id", "secret", "read"));
             opensuite.engine.ScanAuth a = p.scanAuth();
             Expect.notNull(a, "token auth");
             Expect.equal(a.mode, opensuite.engine.ScanAuth.Mode.TOKEN, "mode");
             Expect.isFalse(a.describe().contains("secret"), "secret not shown");
-        });
-
-        Harness.test("an OAuth2 entry without a secret makes no token scan", () -> {
-            ApiDefinitionPanel p = new ApiDefinitionPanel();
             p.setOAuth2(new OAuth2Dialog.Entry("https://auth.test/token", "id", "", ""));
-            Expect.isNull(p.scanAuth(), "incomplete");
+            Expect.isNull(p.scanAuth(), "an entry without a secret makes no token scan");
         });
 
         Harness.test("scopes are split on spaces and commas", () -> {

@@ -41,7 +41,6 @@ public final class ApiDefinitionPanel extends JPanel {
     private String source = "";
     private String baseUrl = "";
     private Auth auth;
-    private OAuth2Scheme scheme;
     private OAuth2Dialog.Entry oauth2;
     private final JButton oauth2Button = Ui.button("OAuth2 client credentials...", "Log the scan in to the API with a token it keeps renewed");
     private Runnable onChange;
@@ -98,9 +97,7 @@ public final class ApiDefinitionPanel extends JPanel {
         add(col, Box.createVerticalStrut(14));
         add(col, Ui.bold("Authorisation for the scan"));
         oauth2Button.addActionListener(e -> {
-            OAuth2Dialog.Entry now = oauth2 != null ? oauth2 : new OAuth2Dialog.Entry(
-                    scheme == null ? "" : scheme.tokenUrl(), "", "", scheme == null ? "" : String.join(" ", scheme.scopes()));
-            OAuth2Dialog.Entry made = OAuth2Dialog.show(this, now);
+            OAuth2Dialog.Entry made = OAuth2Dialog.show(this, oauth2 != null ? oauth2 : new OAuth2Dialog.Entry("", "", "", ""));
             if (made != null) setOAuth2(made);
         });
         add(col, oauth2Button);
@@ -193,12 +190,14 @@ public final class ApiDefinitionPanel extends JPanel {
     void parse(String text, String from) {
         endpoints.clear();
         baseUrl = "";
-        scheme = null;
         String t = text.strip();
         try {
             if (t.startsWith("{")) {
                 JsonValue root = JsonValue.parse(t);
-                scheme = OAuth2Scheme.find(root);
+                OAuth2Scheme found = OAuth2Scheme.find(root);
+                // What the definition says seeds the entry, unless the user has typed a complete one.
+                if (found != null && (oauth2 == null || !oauth2.complete()))
+                    setOAuth2(new OAuth2Dialog.Entry(found.tokenUrl(), oauth2 == null ? "" : oauth2.clientId(), "", String.join(" ", found.scopes())));
                 JsonValue servers = root.get("servers");
                 if (servers != null && servers.isArray() && !servers.asArray().isEmpty()) {
                     JsonValue s0 = servers.at(0).get("url");
@@ -243,7 +242,7 @@ public final class ApiDefinitionPanel extends JPanel {
         }
         source = from;
         status.setText(endpoints.size() + " endpoint(s) found in " + from + (baseUrl.isEmpty() ? "" : "  (base " + baseUrl + ")")
-                + (scheme == null || oauth2 != null ? "" : ". This API uses OAuth2 client credentials: enter them under Authorisation for the scan."));
+                + (oauth2 == null || oauth2.complete() ? "" : ". This API uses OAuth2 client credentials: enter them under Authorisation for the scan."));
         if (onChange != null) onChange.run();
     }
 
