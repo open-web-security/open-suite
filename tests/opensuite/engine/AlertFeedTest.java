@@ -143,6 +143,28 @@ public final class AlertFeedTest {
             }
         });
 
+        test("a site's alerts are not another's, though its address begins with the site's", () -> {
+            try (Engine e = new Engine()) {
+                // Two hosts of one network on the usual port, so one address is a prefix of the other.
+                e.raise(0, "http://10.0.0.1/admin");
+                e.raise(1, "http://10.0.0.10/admin");
+                e.raise(2, "http://10.0.0.1:8080/admin");
+                e.raise(3, "http://10.0.0.1:80/admin");
+                e.raise(4, "http://10.0.0.1/admin/users/1");
+                AlertFeed feed = new AlertFeed(e.api(), "http://10.0.0.1");
+                Expect.equal(ids(feed.next()), List.of("0", "3", "4"), "its own site, on the usual port however it is written");
+                // An audit of one request names an address under the site, not the site: matched as before.
+                AlertFeed one = new AlertFeed(e.api(), "http://10.0.0.1/admin/users");
+                Expect.equal(ids(one.next()), List.of("4"), "the address audited, and what is under it");
+                // The engine of an older add-on is read whole; the same rule still decides what is the scan's.
+                e.gate = 2;
+                AlertFeed whole = new AlertFeed(e.api(), "http://10.0.0.1");
+                Expect.equal(ids(whole.next()), List.of("0", "3", "4"), "the whole listing, by the same rule");
+                // With no site named every alert is the caller's: the live audit's.
+                Expect.equal(ids(new AlertFeed(e.api(), "").next()), List.of("0", "1", "2", "3", "4"), "all of them");
+            }
+        });
+
         test("a long backlog is read in parts", () -> {
             try (Engine e = new Engine()) {
                 e.most = 3;
