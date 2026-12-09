@@ -127,6 +127,12 @@ to also match stored HTTP headers, text bodies or WebSocket text frames.
 The detail tools return the recorded headers and payloads with their stored
 length. Text is returned directly and binary or compressed bytes use Base64.
 
+Clients that expect other tool names can call `get_proxy_http_history`,
+`get_proxy_websocket_history`, or their `_regex` variants with `count` and
+`offset`. Regex variants and `get_organizer_items_regex` also accept a
+`regex` string. These tools include the stored messages in each returned row
+using the Open Suite structured response format.
+
 In a terminal with the copied token in the `OPENSUITE_MCP_TOKEN` environment
 variable, register the server with Codex using the URL shown in the tab:
 

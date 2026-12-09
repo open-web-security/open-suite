@@ -53,7 +53,7 @@ public final class McpServerTest {
                     "{\"jsonrpc\":\"2.0\",\"method\":\"notifications/initialized\"}"))).statusCode() == 202,
                     "initialization notification");
             check(post(client, server, "{\"jsonrpc\":\"2.0\",\"id\":2,\"method\":\"tools/list\"}")
-                    .get("result").get("tools").asArray().size() == 20, "tool discovery");
+                    .get("result").get("tools").asArray().size() == 25, "tool discovery");
             JsonValue page = call(client, server, "get_http_traffics", "{\"limit\":1}").get("structuredContent");
             check(page.get("total").asInt() == 2 && page.get("nextOffset").asInt() == 1, "HTTP pagination");
             JsonValue row = page.get("items").at(0);
@@ -94,6 +94,19 @@ public final class McpServerTest {
                 check(call(client, server, tool, "{\"search\":\"abcdefg.ij\",\"regex\":true,\"searchContent\":true}")
                         .get("structuredContent").get("total").asInt() == 1, "content search for " + tool);
             }
+            String compatibleSearch = "{\"count\":1,\"offset\":0,\"regex\":\"abcdefg.ij\"}";
+            var compatibleHttp = call(client, server, "get_proxy_http_history_regex", compatibleSearch)
+                    .get("structuredContent").get("items").at(0);
+            check(longText.equals(compatibleHttp.get("response").get("body").get("text").asString()),
+                    "compatible HTTP regex tool returns complete matched message");
+            var compatibleWs = call(client, server, "get_proxy_websocket_history",
+                    "{\"count\":1,\"offset\":1}").get("structuredContent").get("items").at(0);
+            check(longText.equals(compatibleWs.get("payload").get("text").asString()),
+                    "compatible WebSocket history tool returns complete payload");
+            var compatibleOrganizer = call(client, server, "get_organizer_items_regex", compatibleSearch)
+                    .get("structuredContent").get("items").at(0);
+            check(longText.equals(compatibleOrganizer.get("response").get("body").get("text").asString()),
+                    "compatible Organizer regex returns complete matched message");
             check(call(client, server, "get_scanner_issues", "{}").get("structuredContent")
                     .get("total").asInt() == 0, "empty scanner findings");
             context.addIssue(opensuite.core.Issue.builder("Missing cache policy").service(entry.service())

@@ -45,6 +45,15 @@ public final class McpServer implements AutoCloseable {
               "searchContent":{"type":"boolean","default":false,"description":"Also search recorded text when available."}},
              "additionalProperties":false}
             """;
+    private static final String COMPAT_PAGE_SCHEMA = """
+            {"type":"object","properties":{"count":{"type":"integer","minimum":1,"maximum":200},
+              "offset":{"type":"integer","minimum":0}},"required":["count","offset"],"additionalProperties":false}
+            """;
+    private static final String COMPAT_REGEX_SCHEMA = """
+            {"type":"object","properties":{"count":{"type":"integer","minimum":1,"maximum":200},
+              "offset":{"type":"integer","minimum":0},"regex":{"type":"string"}},
+              "required":["count","offset","regex"],"additionalProperties":false}
+            """;
     private static final String ID_SCHEMA = """
             {"type":"object","properties":{"id":{"type":"integer","minimum":1}},
              "required":["id"],"additionalProperties":false}
@@ -78,6 +87,11 @@ public final class McpServer implements AutoCloseable {
             new Tool("get_websocket_traffic", "Read one captured WebSocket frame by its current history index.", FRAME_SCHEMA, true),
             new Tool("get_organizer_items", "List saved Organizer items. Use nextOffset to continue.", PAGE_SCHEMA, true),
             new Tool("get_organizer_item", "Read a saved Organizer item by its current list index.", FRAME_SCHEMA, true),
+            new Tool("get_proxy_http_history", "Read captured HTTP history with messages.", COMPAT_PAGE_SCHEMA, true),
+            new Tool("get_proxy_http_history_regex", "Search HTTP history and include matching messages.", COMPAT_REGEX_SCHEMA, true),
+            new Tool("get_proxy_websocket_history", "Read WebSocket history with frame payloads.", COMPAT_PAGE_SCHEMA, true),
+            new Tool("get_proxy_websocket_history_regex", "Search WebSocket history and include matching payloads.", COMPAT_REGEX_SCHEMA, true),
+            new Tool("get_organizer_items_regex", "Search Organizer items and include matching messages.", COMPAT_REGEX_SCHEMA, true),
             new Tool("get_scanner_issues", "List recorded scanner findings. Use nextOffset to continue.", PAGE_SCHEMA, true),
             new Tool("get_scanner_issue", "Read the description and remediation of a recorded finding by list index.", FRAME_SCHEMA, true),
             new Tool("get_collaborator_interactions", "List metadata for Collaborator callbacks already recorded in this session.", PAGE_SCHEMA, true),
@@ -263,6 +277,18 @@ public final class McpServer implements AutoCloseable {
                 case "get_organizer_items" -> page(arguments, context.organizer().all(), McpServer::organizerRow,
                         (item, filter) -> McpContent.matches(filter, item.request) || McpContent.matches(filter, item.response));
                 case "get_organizer_item" -> organizerDetails(arguments);
+                case "get_proxy_http_history", "get_proxy_http_history_regex" ->
+                        page(compatPage(arguments, name.endsWith("_regex")), context.store().all(), McpServer::httpRow,
+                                (entry, filter) -> McpContent.matches(filter, entry.request()) || McpContent.matches(filter, entry.response()),
+                                entry -> exchangeFields(entry.request(), entry.response()));
+                case "get_proxy_websocket_history", "get_proxy_websocket_history_regex" ->
+                        page(compatPage(arguments, name.endsWith("_regex")), context.wsStore().all(), McpServer::webSocketRow,
+                                (frame, filter) -> McpContent.matches(filter, frame),
+                                frame -> "\"payload\":" + framePayload(frame));
+                case "get_organizer_items_regex" ->
+                        page(compatPage(arguments, true), context.organizer().all(), McpServer::organizerRow,
+                                (item, filter) -> McpContent.matches(filter, item.request) || McpContent.matches(filter, item.response),
+                                item -> exchangeFields(item.request, item.response) + ",\"notes\":" + quote(item.notes));
                 case "get_scanner_issues" -> page(arguments, context.issues(), McpServer::issueRow);
                 case "get_scanner_issue" -> issueDetails(arguments);
                 case "get_collaborator_interactions" -> page(arguments, context.collaborator().interactions(), McpServer::interactionRow);
@@ -369,6 +395,12 @@ public final class McpServer implements AutoCloseable {
 
     private static <T> String page(JsonValue arguments, List<T> entries, java.util.function.Function<T, String> row,
                                    java.util.function.BiPredicate<T, java.util.function.Predicate<String>> contentFilter) {
+        return page(arguments, entries, row, contentFilter, null);
+    }
+
+    private static <T> String page(JsonValue arguments, List<T> entries, java.util.function.Function<T, String> row,
+                                   java.util.function.BiPredicate<T, java.util.function.Predicate<String>> contentFilter,
+                                   java.util.function.Function<T, String> details) {
         if (arguments != null && !Set.of("offset", "limit", "search", "regex", "searchContent").containsAll(arguments.keys())) {
             throw new IllegalArgumentException();
         }
@@ -396,12 +428,34 @@ public final class McpServer implements AutoCloseable {
                 if (!filter.test(metadata) && (!inspectContent || !contentFilter.test(entry, filter))) continue;
                 if (total++ < offset || returned == limit) continue;
             }
-            items.add("{\"index\":" + index + "," + metadata.substring(1));
+            String item = "{\"index\":" + index + "," + metadata.substring(1);
+            if (details != null) item = item.substring(0, item.length() - 1) + "," + details.apply(entry) + "}";
+            items.add(item);
             returned++;
         }
         long nextOffset = (long) offset + returned;
         String next = nextOffset < total ? Long.toString(nextOffset) : "null";
         return toolResult("{\"items\":[" + items + "],\"total\":" + total + ",\"nextOffset\":" + next + "}");
+    }
+
+    private static JsonValue compatPage(JsonValue arguments, boolean regex) {
+        int count = integer(arguments, "count", 0);
+        int offset = integer(arguments, "offset", -1);
+        if (count < 1 || offset < 0 || !arguments.keys().equals(regex ? Set.of("count", "offset", "regex")
+                : Set.of("count", "offset"))) throw new IllegalArgumentException();
+        String pattern = regex ? string(arguments.get("regex")) : "";
+        if (pattern == null) throw new IllegalArgumentException();
+        return JsonValue.parse("{\"offset\":" + offset + ",\"limit\":" + count
+                + ",\"search\":" + quote(pattern) + ",\"regex\":" + regex + ",\"searchContent\":true}");
+    }
+
+    private static String exchangeFields(opensuite.core.HttpMessage request, opensuite.core.HttpMessage response) {
+        return "\"request\":" + McpContent.message(request) + ",\"response\":" + McpContent.message(response);
+    }
+
+    private static String framePayload(opensuite.core.WebSocketMessage frame) {
+        var charset = frame.op == opensuite.core.WebSocketMessage.Op.TEXT ? StandardCharsets.UTF_8 : null;
+        return McpContent.payload(frame.payload(), charset);
     }
 
     private String httpDetails(JsonValue arguments) {
@@ -421,9 +475,8 @@ public final class McpServer implements AutoCloseable {
         int index = requiredInteger(arguments, "index", 0);
         var frame = context.wsStore().get(index);
         if (frame == null) return toolError("No WebSocket frame found for this index.");
-        var charset = frame.op == opensuite.core.WebSocketMessage.Op.TEXT ? StandardCharsets.UTF_8 : null;
         return toolResult("{\"index\":" + index + ",\"frame\":" + webSocketRow(frame)
-                + ",\"payload\":" + McpContent.payload(frame.payload(), charset) + "}");
+                + ",\"payload\":" + framePayload(frame) + "}");
     }
 
     private static String organizerRow(opensuite.organizer.OrganizerItem item) {
