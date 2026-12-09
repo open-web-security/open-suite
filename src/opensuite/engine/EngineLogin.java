@@ -4,6 +4,7 @@ import opensuite.core.Bytes;
 import opensuite.core.HttpMessage;
 import opensuite.core.HttpService;
 import opensuite.core.Settings;
+import opensuite.spider.Cdp.JsonValue;
 
 import java.util.ArrayList;
 import java.util.Collection;
@@ -71,31 +72,72 @@ public final class EngineLogin {
             for (String site : all) api.includeInContext(CONTEXT, SessionGuard.regex(site) + "(/.*)?");
             api.setBrowserLogin(ctx, loginUrl);
             String user = api.newUser(ctx, username, password);
-            java.util.Map<String, Integer> before = new java.util.LinkedHashMap<>();
-            for (String site : all) before.put(site, Math.max(0, api.messageCount(site)));
+            Mark mark = mark(api, all);
             api.authenticateAsUser(ctx, user);
             if (api.lastLogin(ctx, user) == 0)
                 return Result.failed("the browser could not be started to open the login page");
-            // A crawl or an audit may be running against the same site: only what the
-            // login's own browser sent is read.
-            for (String site : all) {
-                int from = before.get(site);
-                for (int batch = 0; batch < 10; batch++) {
-                    List<ZapApi.Recorded> got = api.messagesAfter(site, from, 500);
-                    for (ZapApi.Recorded r : got) {
-                        if (!ZapApi.LOGIN_TRAFFIC.equals(r.type())) continue;
-                        Seen s = seen(r);
-                        if (s != null) seen.add(s);
-                    }
-                    if (got.size() < 500) break;
-                    from += got.size();
-                }
-            }
+            seen.addAll(since(api, all, mark));
             try { api.removeContext(CONTEXT); } catch (Exception ignore) { }
         } catch (Exception e) {
             return Result.failed("the scan engine could not run the login (" + e.getMessage() + ")");
         }
         return judge(seen, username);
+    }
+
+    /**
+     * Where the engine's record of requests stands, to read later only what
+     * came after: the number of the last request by way of Open Suite's
+     * add-on, or with an older add-on how many requests each site has.
+     */
+    record Mark(boolean byAddOn, int last, java.util.Map<String, Integer> counts) {}
+
+    static Mark mark(ZapApi api, Collection<String> sites) throws Exception {
+        if (api.gateVersion() >= ZapApi.LAST_MESSAGE_NEEDS_GATE) return new Mark(true, Math.max(0, api.lastMessage()), java.util.Map.of());
+        java.util.Map<String, Integer> counts = new java.util.LinkedHashMap<>();
+        for (String site : sites) counts.put(site, Math.max(0, api.messageCount(site)));
+        return new Mark(false, 0, counts);
+    }
+
+    /**
+     * What the login's browser sent to these sites since the mark. A crawl or
+     * an audit may be running against the same site: only the login's own
+     * requests are taken.
+     *
+     * <p>Open Suite's add-on is asked where it can be. The engine's own listing
+     * fails as a whole once the engine holds one request it cannot read back,
+     * which an audit that tests malformed headers leaves behind; the login
+     * would then seem to have sent nothing.
+     */
+    static List<Seen> since(ZapApi api, Collection<String> sites, Mark mark) throws Exception {
+        List<Seen> seen = new ArrayList<>();
+        if (mark.byAddOn()) {
+            for (int from = mark.last(), batch = 0; batch < 200; batch++) {
+                ZapApi.History h = api.messagesAfter(from, 500);
+                for (JsonValue m : h.messages()) {
+                    if (!ZapApi.LOGIN_TRAFFIC.equals(ZapApi.str(m, "type"))) continue;
+                    Seen s = seen(new ZapApi.Recorded(ZapApi.str(m, "type"), ZapApi.str(m, "requestHeader"), ZapApi.str(m, "requestBody"),
+                            ZapApi.str(m, "responseHeader"), ZapApi.str(m, "responseBody")));
+                    if (s != null && sites.contains(s.service().url())) seen.add(s);
+                }
+                if (h.next() <= from || !h.more()) break;
+                from = h.next();
+            }
+            return seen;
+        }
+        for (String site : sites) {
+            int from = mark.counts().getOrDefault(site, 0);
+            for (int batch = 0; batch < 10; batch++) {
+                List<ZapApi.Recorded> got = api.messagesAfter(site, from, 500);
+                for (ZapApi.Recorded r : got) {
+                    if (!ZapApi.LOGIN_TRAFFIC.equals(r.type())) continue;
+                    Seen s = seen(r);
+                    if (s != null) seen.add(s);
+                }
+                if (got.size() < 500) break;
+                from += got.size();
+            }
+        }
+        return seen;
     }
 
     /** Work out from what the browser did whether the login was accepted, and what the session is. */

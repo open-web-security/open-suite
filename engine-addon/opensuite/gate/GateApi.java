@@ -41,6 +41,7 @@ public class GateApi extends ApiImplementor {
     private static final String VIEW_ALERT_IDS = "alertIds";
     private static final String VIEW_RULE_STEPS = "ruleSteps";
     private static final String VIEW_MESSAGES = "messages";
+    private static final String VIEW_LAST_MESSAGE = "lastMessage";
     private static final int MOST = 2000;
     /** The most steps given in one answer; the caller asks again for the rest. */
     private static final int STEPS = 50_000;
@@ -49,6 +50,7 @@ public class GateApi extends ApiImplementor {
         addApiView(new ApiView(VIEW_ALERT_IDS, new String[]{"after"}, new String[]{"baseurl", "count"}));
         addApiView(new ApiView(VIEW_RULE_STEPS, new String[]{"scanId"}, new String[]{"after", "names", "addresses"}));
         addApiView(new ApiView(VIEW_MESSAGES, new String[]{"after"}, new String[]{"count"}));
+        addApiView(new ApiView(VIEW_LAST_MESSAGE));
     }
 
     @Override public String getPrefix() { return PREFIX; }
@@ -57,6 +59,12 @@ public class GateApi extends ApiImplementor {
     public ApiResponse handleApiView(String name, JSONObject params) throws ApiException {
         if (VIEW_RULE_STEPS.equals(name)) return ruleSteps(params);
         if (VIEW_MESSAGES.equals(name)) return messages(params);
+        if (VIEW_LAST_MESSAGE.equals(name)) {
+            // The number of the last request recorded, to ask later for the ones after it.
+            Map<String, String> out = new LinkedHashMap<>();
+            out.put("last", String.valueOf(Model.getSingleton().getDb().getTableHistory().lastIndex()));
+            return new ApiResponseSet<>(VIEW_LAST_MESSAGE, out);
+        }
         if (!VIEW_ALERT_IDS.equals(name)) throw new ApiException(ApiException.Type.BAD_VIEW);
         int after, most;
         try {

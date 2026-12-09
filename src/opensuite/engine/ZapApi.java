@@ -519,7 +519,8 @@ public final class ZapApi {
      * given one, so they need not all be listed again each time. Version 4
      * tells which rules an audit has started on which addresses. Version 5
      * lists the requests recorded since a given one, passing over any the
-     * engine cannot read back.
+     * engine cannot read back. Version 6 tells the number of the last request
+     * recorded.
      */
     public int gateVersion() {
         int v = gateVersion;
@@ -715,6 +716,13 @@ public final class ZapApi {
 
     /** The version of the add-on that lists the engine's requests from a given one on, passing over any it cannot read. */
     public static final int HISTORY_NEEDS_GATE = 5;
+    public static final int LAST_MESSAGE_NEEDS_GATE = 6;
+
+    /** The number of the last request the engine recorded. Needs version {@link #LAST_MESSAGE_NEEDS_GATE} of the add-on. */
+    public int lastMessage() throws Exception {
+        return intOf(call("opensuitegate", "view", "lastMessage", null), "last");
+    }
+
 
     /**
      * Ask Open Suite's add-on for the requests recorded after the one numbered

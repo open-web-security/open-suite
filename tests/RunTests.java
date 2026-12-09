@@ -101,6 +101,7 @@ public final class RunTests {
         new opensuite.oast.CollaboratorRestartTest().run();
         new opensuite.dashboard.PageImageTest().run();
         new opensuite.engine.ScanAuthTest().run();
+        new opensuite.engine.EngineLoginTest().run();
         new opensuite.engine.SeenElsewhereTest().run();
         new opensuite.ui.SendToComparerTest().run();
         new opensuite.ui.ThemePaletteTest().run();
