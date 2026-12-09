@@ -138,6 +138,9 @@ public class PayloadSet extends JPanel {
                 try {
                     if (javax.swing.SwingUtilities.isEventDispatchThread()) out[0] = processor.process(raw, base);
                     else javax.swing.SwingUtilities.invokeAndWait(() -> out[0] = processor.process(raw, base));
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                    return null;
                 } catch (Exception e) { return null; }
                 return out[0];
             }

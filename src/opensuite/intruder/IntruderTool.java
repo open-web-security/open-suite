@@ -551,15 +551,18 @@ public class IntruderTool implements ToolModule {
         final List<List<String>> materialised = new ArrayList<>();
         PayloadProcessor.collaborator = ctx::collaborator;
         // A payload type whose next payload comes from the last response is run as a chain, not as a list.
-        final PayloadSet chainSet = sets.size() == 1 && sets.get(0).isChain() ? sets.get(0) : null;
-        if (chainSet != null) {
-            String why = chainSet.problem(positions.attackType());
+        PayloadSet chain = null;
+        for (PayloadSet s : sets) {
+            if (!s.isChain()) continue;
+            chain = sets.size() == 1 ? s : null;
+            String why = positionCount == 0 ? "No payload positions defined." : s.problem(positions.attackType());
             // Nothing is sent from a chain that cannot run, so this is not one of the problems that can be ignored.
             if (why != null) {
                 JOptionPane.showMessageDialog(ctx.frame(), why, "Payload set", JOptionPane.WARNING_MESSAGE);
                 return;
             }
         }
+        final PayloadSet chainSet = chain;
         // A sniper attack puts one set into every position in turn. Where a rule
         // works from the position's own value, each position gets payloads of its own.
         boolean perPosition = positions.attackType() == AttackType.SNIPER && sets.size() == 1 && sets.get(0).usesBase();

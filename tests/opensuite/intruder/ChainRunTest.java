@@ -52,6 +52,12 @@ public final class ChainRunTest {
             Expect.equal(r.end(), ChainRun.End.STOPPED, "end");
         });
 
+        Harness.test("a stop pressed during the last request is a stop, not a chain that found nothing", () -> {
+            AtomicBoolean stop = new AtomicBoolean();
+            ChainRun.Ran r = ChainRun.run(over(10, "a"), p -> { stop.set(true); return answer("x"); }, stop::get);
+            Expect.equal(r.end(), ChainRun.End.STOPPED, "end");
+        });
+
         Harness.test("a request that brings no answer ends the chain as failed", () -> {
             ChainRun.Ran r = ChainRun.run(over(10, "a", "b"), p -> null, () -> false);
             Expect.equal(r.end(), ChainRun.End.FAILED, "end");

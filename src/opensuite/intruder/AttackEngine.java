@@ -169,7 +169,10 @@ public class AttackEngine {
     private void startChain() {
         boolean sniper = type == AttackType.SNIPER;
         int targets = sniper ? Math.max(1, positions) : 1;
-        window.setTotal((opts.baselineRequest ? 1 : 0) + targets * chains.apply(sniper ? 0 : -1).limit());
+        // Built here, where the panels may be read, so that the chain thread never touches them.
+        List<PayloadChain> runs = new ArrayList<>();
+        for (int k = 0; k < targets; k++) runs.add(chains.apply(sniper ? k : -1));
+        window.setTotal((opts.baselineRequest ? 1 : 0) + targets * runs.get(0).limit());
         Thread t = new Thread(() -> {
             StringBuilder ended = new StringBuilder();
             try {
@@ -177,7 +180,7 @@ public class AttackEngine {
                 if (opts.baselineRequest) runOne(number[0], new Combo(new String[positions], ""));
                 for (int k = 0; k < targets && !stopped; k++) {
                     int target = sniper ? k : -1;
-                    ChainRun.Ran ran = ChainRun.run(chains.apply(target), payload -> runOne(++number[0], chainCombo(target, payload)), () -> stopped);
+                    ChainRun.Ran ran = ChainRun.run(runs.get(k), payload -> runOne(++number[0], chainCombo(target, payload)), () -> stopped);
                     if (ended.length() > 0) ended.append("; ");
                     if (sniper && positions > 1) ended.append("position ").append(k + 1).append(": ");
                     ended.append(endText(ran));
@@ -203,7 +206,7 @@ public class AttackEngine {
     private static String endText(ChainRun.Ran ran) {
         String requests = ran.sent() + (ran.sent() == 1 ? " request" : " requests");
         return switch (ran.end()) {
-            case NOTHING_FOUND -> "ended after " + requests + ": no next payload was found, or it repeated";
+            case NOTHING_FOUND -> "ended after " + requests + ": no next payload was found, it repeated, or a rule dropped it";
             case LIMIT -> "ended at the maximum of " + requests;
             case STOPPED -> "stopped after " + requests;
             case FAILED -> "ended after " + requests + ": a request failed";

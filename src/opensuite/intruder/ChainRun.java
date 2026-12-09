@@ -26,6 +26,7 @@ final class ChainRun {
             sent++;
             if (answer == null) return new Ran(stopped.getAsBoolean() ? End.STOPPED : End.FAILED, sent);
             payload = chain.next(answer);
+            if (payload == null && stopped.getAsBoolean()) return new Ran(End.STOPPED, sent);
         }
         return new Ran(End.NOTHING_FOUND, sent);
     }
