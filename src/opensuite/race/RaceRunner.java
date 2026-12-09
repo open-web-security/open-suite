@@ -17,6 +17,7 @@ public final class RaceRunner {
     public static final int MAX_ROUNDS = 100;
 
     private final Sender sender;
+    private final BatchSender batch;
     private final ReleaseStrategy strategy;
     private final long meetMillis;
     private final long answerMillis;
@@ -29,7 +30,16 @@ public final class RaceRunner {
      * @param answerMillis how long, after the release, the answers are waited for
      */
     public RaceRunner(Sender sender, ReleaseStrategy strategy, long meetMillis, long answerMillis) {
+        this(sender, null, strategy, meetMillis, answerMillis);
+    }
+
+    /**
+     * @param batch a sender that can take the whole group at once, tried before {@code strategy};
+     *              null when there is none
+     */
+    public RaceRunner(Sender sender, BatchSender batch, ReleaseStrategy strategy, long meetMillis, long answerMillis) {
         this.sender = sender;
+        this.batch = batch;
         this.strategy = strategy;
         this.meetMillis = meetMillis;
         this.answerMillis = answerMillis;
@@ -38,6 +48,8 @@ public final class RaceRunner {
     /** Stop now: waiting requests are let go unsent, answers still awaited are given up on, no further round starts. */
     public void cancel() {
         cancelled = true;
+        BatchSender b = batch;
+        if (b != null) b.cancel();
         Rendezvous r = current;
         if (r != null) r.abort();
         for (Thread t : threads) t.interrupt();
@@ -56,11 +68,21 @@ public final class RaceRunner {
     }
 
     private Round oneRound(int number, List<RaceRequest> requests) {
+        String declined = "";
+        if (batch != null) {
+            Round atOnce = batch.send(number, requests, answerMillis);
+            if (atOnce != null) {
+                current = null;
+                return atOnce;
+            }
+            declined = batch.refusal();
+        }
         int n = requests.size();
         Rendezvous meeting = new Rendezvous(n, meetMillis);
         current = meeting;
         HttpClient.Result[] results = new HttpClient.Result[n];
         String[] errors = new String[n];
+        boolean[] fellBack = new boolean[n];
         long[] ended = new long[n];
         long[] started = new long[n];
         Thread[] ts = new Thread[n];
@@ -69,6 +91,7 @@ public final class RaceRunner {
             RaceRequest rq = requests.get(i);
             // A request this strategy cannot serve still takes part, by starting together with the rest.
             ReleaseStrategy use = strategy.supports(rq.options().mode) ? strategy : new StartTogether();
+            fellBack[idx] = use != strategy;
             Hold hold = use.hold(meeting, idx);
             HttpClient.Options opt = rq.options().copy();
             opt.writer = hold.writer();
@@ -104,11 +127,12 @@ public final class RaceRunner {
             }
         }
         current = null;
-        return build(number, requests, results, errors, ended, started, meeting, strategy.measuresRelease());
+        return build(number, requests, results, errors, fellBack, declined, ended, started, meeting, strategy.measuresRelease());
     }
 
     private static Round build(int number, List<RaceRequest> requests, HttpClient.Result[] results, String[] errors,
-                               long[] ended, long[] started, Rendezvous meeting, boolean measured) {
+                               boolean[] fellBack, String declined, long[] ended, long[] started,
+                               Rendezvous meeting, boolean measured) {
         int n = requests.size();
         Integer[] byEnd = new Integer[n];
         for (int i = 0; i < n; i++) byEnd[i] = i;
@@ -118,6 +142,12 @@ public final class RaceRunner {
         for (int i : byEnd) if (ended[i] != 0 && results[i] != null && results[i].ok()) order[i] = ++rank;
         List<Outcome> outcomes = new ArrayList<>();
         for (int i = 0; i < n; i++) {
+            if (fellBack[i] && results[i] != null && results[i].ok()
+                    && !results[i].note.startsWith("Sent with start-together")) {
+                String why = declined.isEmpty() ? "" : ": " + declined;
+                String note = "Sent with start-together, not a single packet" + why + ".";
+                results[i].note = results[i].note.isEmpty() ? note : results[i].note + " " + note;
+            }
             String err = errors[i] != null ? errors[i] : results[i] != null && !results[i].ok() ? results[i].error : null;
             long ms = ended[i] == 0 ? 0 : (ended[i] - started[i]) / 1_000_000L;
             outcomes.add(new Outcome(number, i, requests.get(i).label(), results[i], err, order[i], ms));

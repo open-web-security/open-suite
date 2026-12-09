@@ -1,6 +1,7 @@
 package opensuite.repeater;
 
 import opensuite.core.Debug;
+import opensuite.race.BatchSender;
 import opensuite.race.LastByteRelease;
 import opensuite.race.Outcome;
 import opensuite.race.RaceReport;
@@ -8,6 +9,7 @@ import opensuite.race.RaceRequest;
 import opensuite.race.RaceRunner;
 import opensuite.race.Round;
 import opensuite.race.Sender;
+import opensuite.race.SinglePacketH2;
 
 import javax.swing.*;
 import java.util.ArrayList;
@@ -25,11 +27,26 @@ final class GroupSend {
     static final long ANSWER_MILLIS = 60_000;
 
     private final Sender sender;
+    private final java.util.function.Supplier<BatchSender> batches;
     private volatile RaceRunner runner;
     private boolean busy;
 
     GroupSend(Sender sender) {
+        this(sender, SinglePacketH2::new);
+    }
+
+    /** A test gives its own batch; the real one opens one HTTP/2 connection for the whole group. */
+    GroupSend(Sender sender, BatchSender batch) {
+        this(sender, () -> batch);
+    }
+
+    /**
+     * A new batch for every send: a cancelled one is not reused, so a cancel cannot leak into the
+     * next group.
+     */
+    GroupSend(Sender sender, java.util.function.Supplier<BatchSender> batches) {
         this.sender = sender;
+        this.batches = batches;
     }
 
     boolean busy() { return busy; }
@@ -61,8 +78,9 @@ final class GroupSend {
             tabs.get(i).markSending();
             requests.add(new RaceRequest("tab " + (i + 1), p.svc(), p.req(), p.opt()));
         }
-        // HTTP/1 requests are held back by their last byte; any other request starts together with them.
-        RaceRunner r = new RaceRunner(sender, new LastByteRelease(), MEET_MILLIS, ANSWER_MILLIS);
+        // HTTP/2 groups get one connection and one release write; HTTP/1 and mixed groups keep
+        // last-byte sync. Anything the batch cannot take falls through to the per-request strategy.
+        RaceRunner r = new RaceRunner(sender, batches.get(), new LastByteRelease(), MEET_MILLIS, ANSWER_MILLIS);
         runner = r;
         List<RepeaterTool.RepeaterTab> sent = tabs;
         List<RepeaterTool.RepeaterTab.Prepared> read = prepared;

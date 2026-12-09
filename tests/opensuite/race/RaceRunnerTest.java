@@ -144,6 +144,82 @@ public final class RaceRunnerTest {
             Expect.isTrue(ms < 5000, "after about the limit, not the sender's time (" + ms + " ms)");
         });
 
+        Harness.test("a batch sender that takes the group is used, and the per-request one is not", () -> {
+            AtomicInteger single = new AtomicInteger();
+            Sender s = (svc, req, opt) -> {
+                single.incrementAndGet();
+                try { return act(req, opt, "ok"); } catch (Exception e) { throw new RuntimeException(e); }
+            };
+            AtomicInteger took = new AtomicInteger();
+            BatchSender b = (number, rs, answerMillis) -> {
+                took.set(rs.size());
+                List<Outcome> out = new ArrayList<>();
+                for (int i = 0; i < rs.size(); i++) {
+                    out.add(new Outcome(number, i, rs.get(i).label(), answer("ok"), null, i + 1, 1));
+                }
+                return new Round(number, out, false, 0);
+            };
+            Round r = new RaceRunner(s, b, new LastByteRelease(), 5000, 5000).run(requests(3), 1, null).rounds().get(0);
+            Expect.equal(took.get(), 3, "the batch took all three");
+            Expect.equal(single.get(), 0, "no request went on its own");
+            Expect.equal(r.outcomes().size(), 3, "three outcomes");
+            Expect.equal(r.spreadNanos(), 0L, "the batch measured no spread");
+        });
+
+        Harness.test("a batch that declines leaves the group to its own strategy, and the fallback says why", () -> {
+            AtomicInteger single = new AtomicInteger();
+            Sender s = (svc, req, opt) -> {
+                single.incrementAndGet();
+                try { return act(req, opt, "ok"); } catch (Exception e) { throw new RuntimeException(e); }
+            };
+            BatchSender b = new BatchSender() {
+                @Override public Round send(int number, List<RaceRequest> rs, long answerMillis) { return null; }
+                @Override public String refusal() { return "the server allows only 2 streams"; }
+            };
+            List<RaceRequest> rs = requests(2);
+            for (RaceRequest rq : rs) rq.options().mode = HttpMode.HTTP_2;
+            Round r = new RaceRunner(s, b, new LastByteRelease(), 5000, 5000).run(rs, 1, null).rounds().get(0);
+            Expect.equal(single.get(), 2, "both went the ordinary way");
+            for (Outcome o : r.outcomes()) {
+                Expect.isTrue(o.result() != null && o.result().note.contains("not a single packet")
+                        && o.result().note.contains("only 2 streams"), "the note: "
+                        + (o.result() == null ? "none" : o.result().note));
+            }
+        });
+
+        Harness.test("a mixed group uses each request's strategy, and the HTTP/2 tabs say they did not get one packet", () -> {
+            AtomicInteger writers = new AtomicInteger(), gates = new AtomicInteger();
+            Sender s = (svc, req, opt) -> {
+                if (opt.writer != null) writers.incrementAndGet();
+                if (opt.gate != null) gates.incrementAndGet();
+                try { return act(req, opt, "ok"); } catch (Exception e) { throw new RuntimeException(e); }
+            };
+            BatchSender b = new BatchSender() {
+                @Override public Round send(int number, List<RaceRequest> rs, long answerMillis) { return null; }
+                @Override public String refusal() { return "not every tab is set to HTTP/2"; }
+            };
+            List<RaceRequest> rs = requests(3);
+            rs.get(2).options().mode = HttpMode.HTTP_2;
+            Round r = new RaceRunner(s, b, new LastByteRelease(), 5000, 5000).run(rs, 1, null).rounds().get(0);
+            Expect.equal(writers.get(), 2, "the HTTP/1 tabs kept last-byte sync");
+            Expect.equal(gates.get(), 1, "the HTTP/2 tab started together");
+            Expect.isTrue(r.outcomes().get(2).result().note.contains("not a single packet")
+                    && r.outcomes().get(2).result().note.contains("not every tab"), "the HTTP/2 tab says why: "
+                    + r.outcomes().get(2).result().note);
+            Expect.isTrue(r.outcomes().get(0).result().note.isEmpty(), "the HTTP/1 tab makes no such claim");
+        });
+
+        Harness.test("cancel reaches a batch sender", () -> {
+            AtomicInteger cancelled = new AtomicInteger();
+            BatchSender b = new BatchSender() {
+                @Override public Round send(int number, List<RaceRequest> rs, long answerMillis) { return null; }
+                @Override public void cancel() { cancelled.incrementAndGet(); }
+            };
+            RaceRunner runner = new RaceRunner((a, c, d) -> answer(""), b, new StartTogether(), 100, 100);
+            runner.cancel();
+            Expect.equal(cancelled.get(), 1, "told once");
+        });
+
         Harness.test("too many requests or rounds are refused before anything is sent", () -> {
             AtomicInteger calls = new AtomicInteger();
             RaceRunner runner = new RaceRunner((a, b, c) -> { calls.incrementAndGet(); return answer(""); }, new StartTogether(), 100, 100);
