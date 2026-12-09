@@ -54,7 +54,10 @@ public final class LinkFinder {
     /** Resolve one attribute value, or null when it is not a web link. */
     static String resolve(URI base, String value) {
         if (value == null) return null;
-        String v = value.trim().replace("&amp;", "&");
+        // HTML lets a value be broken over several lines, and a browser removes
+        // the tab and newline before reading the URL; otherwise the link is
+        // lost, since a URI may not hold them.
+        String v = value.replace("\t", "").replace("\r", "").replace("\n", "").trim().replace("&amp;", "&");
         if (v.isEmpty() || v.startsWith("#")) return null;
         String lower = v.toLowerCase(Locale.ROOT);
         if (lower.startsWith("javascript:") || lower.startsWith("mailto:") || lower.startsWith("data:")
