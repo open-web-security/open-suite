@@ -66,6 +66,15 @@ public final class Unbuilt {
     public static final Unbuilt ANDROID_FRIDA = of("OT-ANDROID-FRIDA", ANDROID + "Frida on the device, with a script that skips emulator and root checks");
     public static final Unbuilt ANDROID_SHELL = of("OT-ANDROID-SHELL", ANDROID + "A root shell on the device in a tab, and installing an APK by dropping it");
 
+    // Settings pages that lay out a control nothing reads: the value saves and
+    // restores, but no code consults it. Each control is disabled on its page by
+    // SettingsPage.notYet, with its reference as the tooltip.
+    private static final String SETTINGS = "Settings > ";
+    public static final Unbuilt SETTINGS_CHARSET = of("OT-SETTINGS-CHARSET", SETTINGS + "Interface > Character sets");
+    public static final Unbuilt SETTINGS_HIDE_HEADERS = of("OT-SETTINGS-HIDE-HEADERS", SETTINGS + "Interface > Hide request headers, and Hide response headers");
+    public static final Unbuilt SETTINGS_EDITOR_FONT = of("OT-SETTINGS-EDITOR-FONT", SETTINGS + "Interface > Message editor font");
+    public static final Unbuilt SETTINGS_AUTOSTART = of("OT-SETTINGS-AUTOSTART", SETTINGS + "Project > New task auto-start");
+
     // The custom scan configuration: every entry is a greyed control on that one page. Each names
     // the page in the list on its left, then the section or the control.
     private static final String SCAN = "Scan configuration > ";
@@ -99,6 +108,10 @@ public final class Unbuilt {
                 ? "The listener speaks HTTP/1.1 to the browser: it never offers h2 in the TLS handshake "
                   + "(`src/opensuite/proxy/ProxyServer.java`, the CONNECT path and `applyProtocols`). "
                   + "Intercepting h2 needs a server-side h2 stack and a frame relay there."
+                : "Settings".equals(group)
+                ? "These save their value and nothing reads it, so the control is disabled on its page by "
+                  + "`SettingsPage.notYet` with this reference as its tooltip. The pages are "
+                  + "`src/opensuite/ui/settings/InterfacePages.java` and `ProjectPages.java`."
                 : null;
     }
 

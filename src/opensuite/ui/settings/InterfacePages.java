@@ -143,6 +143,7 @@ public final class InterfacePages {
         JLabel fontLabel = opensuite.ui.Sections.caption("Font:");
         for (Component c : new Component[] { fontLabel, Box.createHorizontalStrut(5), font, Box.createHorizontalStrut(5), change }) fontRow.add(c);
         fontRow.setPreferredSize(new Dimension(fontLabel.getPreferredSize().width + 10 + 314 + change.getPreferredSize().width, Ui.tall(22)));
+        SettingsPage.notYet(fontRow, opensuite.ui.Unbuilt.SETTINGS_EDITOR_FONT);
         p.block("HTTP message display", SettingsPage.Kind.USER,
                 "How HTTP messages are shown in the message editor.",
                 () -> SettingsPage.clearPrefix(s, "editor.display."),
@@ -154,6 +155,8 @@ public final class InterfacePages {
         JRadioButton[] cs = SettingsPage.radios(s, "editor.charset", "auto", new String[]{"auto", "platform", "raw", "specific"},
                 "Recognize automatically based on message headers", "Use the platform default (UTF-8)", "Display as raw bytes", "Use a specific character set:");
         JComboBox<String> charset = SettingsPage.combo(s, "editor.charset.name", java.nio.charset.Charset.availableCharsets().keySet().toArray(new String[0]), "UTF-8");
+        for (JRadioButton b : cs) SettingsPage.notYet(b, opensuite.ui.Unbuilt.SETTINGS_CHARSET);
+        SettingsPage.notYet(charset, opensuite.ui.Unbuilt.SETTINGS_CHARSET);
         p.block("Character sets", SettingsPage.Kind.USER,
                 "The character set used to display message bodies.",
                 () -> { s.set("editor.charset", "auto"); s.set("editor.charset.name", "UTF-8"); },
@@ -168,19 +171,29 @@ public final class InterfacePages {
                 Ui.row(SettingsPage.check(s, "editor.search.caseSensitive", false, "Case sensitive"),
                        SettingsPage.check(s, "editor.search.regex", false, "Regex"),
                        SettingsPage.check(s, "editor.search.autoScroll", false, "Auto-scroll to match when text changes")));
+        JCheckBox hideRequest = SettingsPage.notYet(
+                SettingsPage.check(s, "editor.hideRequestHeaders", false, "Hide the following headers by default:"),
+                opensuite.ui.Unbuilt.SETTINGS_HIDE_HEADERS);
+        ListBox hideRequestList = SettingsPage.notYet(new ListBox(s, "editor.hideRequestHeaders.list",
+                List.of("accept", "accept-encoding", "accept-language", "if-modified-since", "if-none-match",
+                        "priority", "sec-ch-ua", "sec-ch-ua-mobile", "sec-ch-ua-platform", "sec-fetch-dest", "sec-fetch-mode", "sec-fetch-site", "sec-fetch-user", "upgrade-insecure-requests"), "Enter a new header"),
+                opensuite.ui.Unbuilt.SETTINGS_HIDE_HEADERS);
         p.block("Hide request headers", SettingsPage.Kind.USER,
                 "Headers that the Pretty view collapses by default, so that the relevant part of a request is immediately visible.",
                 () -> { s.setBool("editor.hideRequestHeaders", false); s.set("editor.hideRequestHeaders.list", ""); },
-                SettingsPage.check(s, "editor.hideRequestHeaders", false, "Hide the following headers by default:"),
-                new ListBox(s, "editor.hideRequestHeaders.list", List.of("accept", "accept-encoding", "accept-language", "if-modified-since", "if-none-match",
-                        "priority", "sec-ch-ua", "sec-ch-ua-mobile", "sec-ch-ua-platform", "sec-fetch-dest", "sec-fetch-mode", "sec-fetch-site", "sec-fetch-user", "upgrade-insecure-requests"), "Enter a new header"));
+                hideRequest, hideRequestList);
+        JCheckBox hideResponse = SettingsPage.notYet(
+                SettingsPage.check(s, "editor.hideResponseHeaders", false, "Hide the following headers by default:"),
+                opensuite.ui.Unbuilt.SETTINGS_HIDE_HEADERS);
+        ListBox hideResponseList = SettingsPage.notYet(new ListBox(s, "editor.hideResponseHeaders.list",
+                List.of("accept-ranges", "alt-svc", "cache-control", "cf-ray", "connection", "content-security-policy",
+                        "cross-origin-embedder-policy", "cross-origin-opener-policy", "cross-origin-resource-policy", "date", "etag", "expires", "last-modified", "nel",
+                        "report-to", "server", "strict-transport-security", "vary", "via", "x-content-type-options", "x-frame-options", "x-xss-protection"), "Enter a new header"),
+                opensuite.ui.Unbuilt.SETTINGS_HIDE_HEADERS);
         p.block("Hide response headers", SettingsPage.Kind.USER,
                 "Headers that the Pretty view collapses by default in responses.",
                 () -> { s.setBool("editor.hideResponseHeaders", false); s.set("editor.hideResponseHeaders.list", ""); },
-                SettingsPage.check(s, "editor.hideResponseHeaders", false, "Hide the following headers by default:"),
-                new ListBox(s, "editor.hideResponseHeaders.list", List.of("accept-ranges", "alt-svc", "cache-control", "cf-ray", "connection", "content-security-policy",
-                        "cross-origin-embedder-policy", "cross-origin-opener-policy", "cross-origin-resource-policy", "date", "etag", "expires", "last-modified", "nel",
-                        "report-to", "server", "strict-transport-security", "vary", "via", "x-content-type-options", "x-frame-options", "x-xss-protection"), "Enter a new header"));
+                hideResponse, hideResponseList);
         return p;
     }
 

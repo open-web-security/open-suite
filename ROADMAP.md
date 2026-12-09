@@ -33,6 +33,17 @@ Planned, and not in the interface yet: an Android device inside Open Suite, for 
 | Frida on the device, with a script that skips emulator and root checks | `OT-ANDROID-FRIDA` |
 | A root shell on the device in a tab, and installing an APK by dropping it | `OT-ANDROID-SHELL` |
 
+## Settings
+
+These save their value and nothing reads it, so the control is disabled on its page by `SettingsPage.notYet` with this reference as its tooltip. The pages are `src/opensuite/ui/settings/InterfacePages.java` and `ProjectPages.java`.
+
+| Feature | Reference |
+|---|---|
+| Interface > Character sets | `OT-SETTINGS-CHARSET` |
+| Interface > Hide request headers, and Hide response headers | `OT-SETTINGS-HIDE-HEADERS` |
+| Interface > Message editor font | `OT-SETTINGS-EDITOR-FONT` |
+| Project > New task auto-start | `OT-SETTINGS-AUTOSTART` |
+
 ## Scan configuration
 
 All of these are on one page: Dashboard > New scan > Scan configuration, with Custom chosen in the list. Each entry names the page in the list on the left, then the section. The controls are there but greyed out. In the code the page is `src/opensuite/dashboard/ScanConfigPanel.java`, and its `notYet(...)` call lists the greyed controls.
@@ -56,4 +67,4 @@ All of these are on one page: Dashboard > New scan > Scan configuration, with Cu
 | Discovery logic > Click all pointer clickable elements, and Application uses fragments for routing | `OT-SCAN-CLICKS` |
 | JavaScript analysis > Static analysis, missing site resources and the two time limits | `OT-SCAN-JAVASCRIPT` |
 
-24 open items.
+28 open items.

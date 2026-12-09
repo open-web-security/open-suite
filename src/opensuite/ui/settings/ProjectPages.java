@@ -116,6 +116,7 @@ public final class ProjectPages {
                 "A resource pool is a set of tasks that share one allowance of network use. Each pool has its own limits: how many requests run at once, how fast they are sent, or both.",
                 null, new PoolsTable());
         JRadioButton[] r = SettingsPage.radios(s, "tasks.autostart", "start", new String[]{"start", "pause"}, "Start tasks", "Pause tasks");
+        for (JRadioButton b : r) SettingsPage.notYet(b, opensuite.ui.Unbuilt.SETTINGS_AUTOSTART);
         JPanel pause = OptionsPage.indent(r[1], 0);
         pause.setBorder(Ui.pad(4, 2, 0, 0));
         pause.setPreferredSize(new Dimension(r[1].getPreferredSize().width + 2, r[1].getPreferredSize().height + 4));   // room for the inset, or the label is cut

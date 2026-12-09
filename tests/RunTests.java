@@ -106,6 +106,7 @@ public final class RunTests {
         new opensuite.ui.ThemePaletteTest().run();
         new opensuite.ui.AccentColourTest().run();
         new opensuite.ui.settings.AccentPickerTest().run();
+        new opensuite.ui.settings.UnbuiltSettingsTest().run();
         new opensuite.ui.RestartOptionsTest().run();
         new opensuite.ui.RestartTest().run();
         new opensuite.ui.EditorKeysTest().run();
