@@ -53,8 +53,13 @@ class NumbersGenerator extends AbstractGenerator {
     @Override public int count() {
         double f = d(from, 0), t = d(to, 0), s = d(step, 1);
         if (s == 0) return 0;
-        int n = (int) Math.floor(Math.abs(t - f) / Math.abs(s)) + 1;
-        return Math.min(Math.max(n, 0), CAP);
+        // Kept as a double until it is capped: a wide from/to, or a small step,
+        // runs past Integer.MAX_VALUE, and casting that to an int before adding
+        // one wrapped round to a negative count. The tab then showed no payloads
+        // and the attack stopped at "The payload list is empty."
+        double n = Math.floor(Math.abs(t - f) / Math.abs(s)) + 1;
+        if (!(n > 0)) return 0;
+        return (int) Math.min(n, CAP);
     }
 
     @Override public List<String> generate() {

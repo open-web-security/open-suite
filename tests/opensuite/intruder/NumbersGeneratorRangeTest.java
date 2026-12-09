@@ -1,0 +1,66 @@
+package opensuite.intruder;
+
+import opensuite.testkit.Expect;
+import opensuite.testkit.Harness;
+
+/**
+ * Tests the numbers payload generator's count for a range wider than an int can
+ * hold. The count is what the payloads tab shows and what the generator makes
+ * its payloads from, so a count that wraps short leaves the attack with nothing
+ * to send.
+ */
+public final class NumbersGeneratorRangeTest {
+
+    public void run() {
+        Harness.suite("intruder numbers payload range");
+
+        Harness.test("a range wider than an int is capped, not reported as empty", () -> {
+            // 0 to 4294967295 is 4,294,967,296 payloads: the count is past
+            // Integer.MAX_VALUE, and counting it in an int wrapped to a negative
+            // and then to zero. The attack then refused to start with
+            // "Payload position 1: The payload list is empty."
+            NumbersGenerator g = numbers("0", "4294967295", "1");
+            Expect.equal(g.count(), PayloadGenerator.CAP, "payload count is the generator's limit");
+            // Materialised once: the suite has timing-sensitive cases, and three
+            // 100,000-string lists here made them flaky on a slow runner.
+            java.util.List<String> all = g.generate();
+            Expect.equal(all.size(), PayloadGenerator.CAP, "the payloads are materialised");
+            Expect.equal(all.get(0), "0", "the first payload");
+            Expect.equal(all.get(PayloadGenerator.CAP - 1), "99999", "the last one kept");
+        });
+
+        Harness.test("a fractional step giving more than an int of payloads is capped", () -> {
+            // 1,000,000 / 0.0000001 is 10,000,000,000,000 payloads.
+            NumbersGenerator g = numbers("0", "1000000", "0.0000001");
+            Expect.equal(g.count(), PayloadGenerator.CAP, "payload count is the generator's limit");
+        });
+
+        Harness.test("ordinary ranges count as they did", () -> {
+            Expect.equal(numbers("1", "100", "1").count(), 100, "1 to 100");
+            Expect.equal(numbers("0", "10", "3").count(), 4, "0, 3, 6, 9");
+            Expect.equal(numbers("5", "5", "1").count(), 1, "one number");
+            Expect.equal(numbers("10", "1", "1").generate().get(0), "10", "descending from the first");
+            Expect.equal(numbers("1", "100", "0").count(), 0, "a step of zero has no payloads");
+            Expect.equal(numbers("1", "100", "0").generate().size(), 0, "a step of zero makes none");
+            Expect.equal(numbers("1", "100", "-1").count(), 100, "a negative step counts as its size");
+        });
+    }
+
+    private static NumbersGenerator numbers(String from, String to, String step) {
+        NumbersGenerator g = new NumbersGenerator();
+        field(g, "from").setText(from);
+        field(g, "to").setText(to);
+        field(g, "step").setText(step);
+        return g;
+    }
+
+    private static javax.swing.JTextField field(Object owner, String name) {
+        try {
+            java.lang.reflect.Field f = owner.getClass().getDeclaredField(name);
+            f.setAccessible(true);
+            return (javax.swing.JTextField) f.get(owner);
+        } catch (ReflectiveOperationException e) {
+            throw new AssertionError(e);
+        }
+    }
+}
