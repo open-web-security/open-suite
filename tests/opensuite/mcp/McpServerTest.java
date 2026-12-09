@@ -76,8 +76,15 @@ public final class McpServerTest {
                     .get("structuredContent").get("payload").get("text").asString()), "untruncated WebSocket text");
             check("a+b".equals(call(client, server, "url_encode", "{\"text\":\"a b\"}")
                     .get("structuredContent").get("text").asString()), "URL encoding");
+            check("a+b".equals(call(client, server, "url_encode", "{\"content\":\"a b\"}")
+                    .get("structuredContent").get("text").asString()), "content argument accepted as well as text");
             check("abc".equals(call(client, server, "base64_decode", "{\"text\":\"YWJj\"}")
                     .get("structuredContent").get("text").asString()), "Base64 decoding");
+            check("YWJj".equals(call(client, server, "base64_encode", "{\"content\":\"abc\"}")
+                    .get("structuredContent").get("text").asString()), "content argument accepted for Base64");
+            var random = call(client, server, "generate_random_string",
+                    "{\"length\":128,\"characterSet\":\"ab\"}").get("structuredContent").get("text").asString();
+            check(random.length() == 128 && random.matches("[ab]{128}"), "random string takes length and characterSet");
             check(call(client, server, "get_organizer_items", "{}").get("structuredContent")
                     .get("items").at(0).get("index").asInt() == 0, "Organizer list index");
             var filtered = call(client, server, "get_websocket_traffics", "{\"search\":\"text\",\"limit\":1}")

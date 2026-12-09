@@ -64,12 +64,13 @@ public final class McpServer implements AutoCloseable {
              "required":["index"],"additionalProperties":false}
             """;
     private static final String TEXT_SCHEMA = """
-            {"type":"object","properties":{"text":{"type":"string"}},
-             "required":["text"],"additionalProperties":false}
+            {"type":"object","properties":{"text":{"type":"string"},"content":{"type":"string"}},
+             "additionalProperties":false}
             """;
     private static final String RANDOM_SCHEMA = """
-            {"type":"object","properties":{"length":{"type":"integer","minimum":1},"characters":{"type":"string","minLength":1}},
-             "required":["length","characters"],"additionalProperties":false}
+            {"type":"object","properties":{"length":{"type":"integer","minimum":1},
+             "characters":{"type":"string","minLength":1},"characterSet":{"type":"string","minLength":1}},
+             "required":["length"],"additionalProperties":false}
             """;
 
     private record Tool(String name, String description, String schema, boolean readOnly) {
@@ -540,16 +541,26 @@ public final class McpServer implements AutoCloseable {
     }
 
     private static String textArgument(JsonValue arguments) {
-        String text = arguments == null ? null : string(arguments.get("text"));
-        if (text == null || !arguments.keys().equals(Set.of("text"))) throw new IllegalArgumentException();
+        if (arguments == null) throw new IllegalArgumentException();
+        String text = string(arguments.get("text"));
+        String content = string(arguments.get("content"));
+        if ((text == null) == (content == null)
+                || !(arguments.keys().equals(Set.of("text")) || arguments.keys().equals(Set.of("content")))) {
+            throw new IllegalArgumentException();
+        }
+        text = text != null ? text : content;
         return text;
     }
 
     private static String randomString(JsonValue arguments) {
         int length = integer(arguments, "length", 0);
         String characters = arguments == null ? null : string(arguments.get("characters"));
-        if (length < 1 || length > 65_536 || characters == null || characters.isEmpty()
-                || !arguments.keys().equals(Set.of("length", "characters"))) throw new IllegalArgumentException();
+        String characterSet = arguments == null ? null : string(arguments.get("characterSet"));
+        if (length < 1 || length > 65_536 || ((characters == null) == (characterSet == null))
+                || (characters != null && characters.isEmpty()) || (characterSet != null && characterSet.isEmpty())
+                || !(arguments.keys().equals(Set.of("length", "characters"))
+                || arguments.keys().equals(Set.of("length", "characterSet")))) throw new IllegalArgumentException();
+        characters = characters != null ? characters : characterSet;
         int[] alphabet = characters.codePoints().toArray();
         var random = new SecureRandom();
         var text = new StringBuilder(length);
