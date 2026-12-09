@@ -22,7 +22,8 @@ public final class McpServer implements AutoCloseable {
     private static final String PAGE_SCHEMA = """
             {"type":"object","properties":{
               "offset":{"type":"integer","minimum":0,"default":0},
-              "limit":{"type":"integer","minimum":1,"maximum":200,"default":50}},
+              "limit":{"type":"integer","minimum":1,"maximum":200,"default":50},
+              "search":{"type":"string","description":"Case-insensitive substring in the listed metadata."}},
              "additionalProperties":false}
             """;
     private static final String ID_SCHEMA = """
@@ -58,6 +59,7 @@ public final class McpServer implements AutoCloseable {
             new Tool("get_websocket_traffic", "Read one captured WebSocket frame by its current history index.", FRAME_SCHEMA, true),
             new Tool("get_organizer_items", "List saved Organizer items. Use nextOffset to continue.", PAGE_SCHEMA, true),
             new Tool("get_organizer_item", "Read a saved Organizer item by its current list index.", FRAME_SCHEMA, true),
+            new Tool("get_scanner_issues", "List recorded scanner findings. Use nextOffset to continue.", PAGE_SCHEMA, true),
             new Tool("url_encode", "Form-URL encode UTF-8 text.", TEXT_SCHEMA, true),
             new Tool("url_decode", "Decode form-URL encoded UTF-8 text.", TEXT_SCHEMA, true),
             new Tool("base64_encode", "Base64 encode UTF-8 text.", TEXT_SCHEMA, true),
@@ -179,6 +181,7 @@ public final class McpServer implements AutoCloseable {
                 case "get_websocket_traffic" -> webSocketDetails(arguments);
                 case "get_organizer_items" -> page(arguments, context.organizer().all(), McpServer::organizerRow);
                 case "get_organizer_item" -> organizerDetails(arguments);
+                case "get_scanner_issues" -> page(arguments, context.issues(), McpServer::issueRow);
                 case "url_encode" -> textResult(java.net.URLEncoder.encode(textArgument(arguments), StandardCharsets.UTF_8));
                 case "url_decode" -> textResult(java.net.URLDecoder.decode(textArgument(arguments), StandardCharsets.UTF_8));
                 case "base64_encode" -> textResult(Base64.getEncoder().encodeToString(textArgument(arguments).getBytes(StandardCharsets.UTF_8)));
@@ -197,20 +200,32 @@ public final class McpServer implements AutoCloseable {
     }
 
     private static <T> String page(JsonValue arguments, List<T> entries, java.util.function.Function<T, String> row) {
-        if (arguments != null && !Set.of("offset", "limit").containsAll(arguments.keys())) {
+        if (arguments != null && !Set.of("offset", "limit", "search").containsAll(arguments.keys())) {
             throw new IllegalArgumentException();
         }
         int offset = integer(arguments, "offset", 0);
         int limit = integer(arguments, "limit", 50);
         if (offset < 0 || limit < 1 || limit > 200) throw new IllegalArgumentException();
-        int start = Math.min(entries.size(), offset);
-        int end = start + Math.min(limit, entries.size() - start);
+        JsonValue searchValue = arguments == null ? null : arguments.get("search");
+        if (searchValue != null && !searchValue.isString()) throw new IllegalArgumentException();
+        String search = searchValue == null ? "" : searchValue.asString().strip().toLowerCase(java.util.Locale.ROOT);
         var items = new java.util.StringJoiner(",");
-        for (int index = start; index < end; index++) {
-            items.add("{\"index\":" + index + "," + row.apply(entries.get(index)).substring(1));
+        int total = search.isEmpty() ? entries.size() : 0;
+        int first = search.isEmpty() ? Math.min(offset, entries.size()) : 0;
+        int end = search.isEmpty() ? first + Math.min(limit, entries.size() - first) : entries.size();
+        int returned = 0;
+        for (int index = first; index < end; index++) {
+            String metadata = row.apply(entries.get(index));
+            if (!search.isEmpty()) {
+                if (!metadata.toLowerCase(java.util.Locale.ROOT).contains(search)) continue;
+                if (total++ < offset || returned == limit) continue;
+            }
+            items.add("{\"index\":" + index + "," + metadata.substring(1));
+            returned++;
         }
-        String next = end < entries.size() ? Integer.toString(end) : "null";
-        return toolResult("{\"items\":[" + items + "],\"total\":" + entries.size() + ",\"nextOffset\":" + next + "}");
+        long nextOffset = (long) offset + returned;
+        String next = nextOffset < total ? Long.toString(nextOffset) : "null";
+        return toolResult("{\"items\":[" + items + "],\"total\":" + total + ",\"nextOffset\":" + next + "}");
     }
 
     private String httpDetails(JsonValue arguments) {
@@ -240,6 +255,14 @@ public final class McpServer implements AutoCloseable {
                 {"caption":%s,"collection":%s,"status":%s,"host":%s,"path":%s,"time":%d}
                 """.formatted(quote(item.caption), quote(item.collection()), quote(item.statusLabel()),
                 quote(item.host()), quote(item.path()), item.time).strip();
+    }
+
+    private static String issueRow(opensuite.core.Issue issue) {
+        var service = issue.service();
+        return """
+                {"title":%s,"severity":%s,"confidence":%s,"origin":%s,"path":%s,"time":%d}
+                """.formatted(quote(issue.title()), quote(issue.severityLabel()), quote(issue.confidence().label()),
+                quote(service == null ? "" : service.url()), quote(issue.path()), issue.time()).strip();
     }
 
     private String organizerDetails(JsonValue arguments) {

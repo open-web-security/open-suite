@@ -48,7 +48,7 @@ public final class McpServerTest {
                     "{\"jsonrpc\":\"2.0\",\"method\":\"notifications/initialized\"}"))).statusCode() == 202,
                     "initialization notification");
             check(post(client, server, "{\"jsonrpc\":\"2.0\",\"id\":2,\"method\":\"tools/list\"}")
-                    .get("result").get("tools").asArray().size() == 12, "tool discovery");
+                    .get("result").get("tools").asArray().size() == 13, "tool discovery");
             JsonValue page = call(client, server, "get_http_traffics", "{\"limit\":1}").get("structuredContent");
             check(page.get("total").asInt() == 2 && page.get("nextOffset").asInt() == 1, "HTTP pagination");
             JsonValue row = page.get("items").at(0);
@@ -75,6 +75,12 @@ public final class McpServerTest {
                     .get("structuredContent").get("text").asString()), "Base64 decoding");
             check(call(client, server, "get_organizer_items", "{}").get("structuredContent")
                     .get("items").at(0).get("index").asInt() == 0, "Organizer list index");
+            var filtered = call(client, server, "get_websocket_traffics", "{\"search\":\"text\",\"limit\":1}")
+                    .get("structuredContent");
+            check(filtered.get("total").asInt() == 1 && filtered.get("items").at(0).get("index").asInt() == 1,
+                    "search preserves the original history index");
+            check(call(client, server, "get_scanner_issues", "{}").get("structuredContent")
+                    .get("total").asInt() == 0, "empty scanner findings");
             check(longText.equals(call(client, server, "get_organizer_item", "{\"index\":0}")
                     .get("structuredContent").get("response").get("body").get("text").asString()), "Organizer text");
             check(call(client, server, "create_repeater", "{\"id\":0}").get("isError").asBoolean()

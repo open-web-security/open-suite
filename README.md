@@ -99,12 +99,14 @@ Copy the access token from the tab.
 - `get_websocket_traffic` reads one captured frame by its current list index.
 - `get_organizer_items` lists saved Organizer items. `get_organizer_item`
   reads the request, response and notes by the current list index.
+- `get_scanner_issues` lists findings already recorded in the project.
 - `create_repeater` takes an HTTP history ID and opens an unsent draft in
   Repeater.
 - `url_encode`, `url_decode`, `base64_encode`, `base64_decode` and
   `generate_random_string` provide local text utilities.
 
-Listing tools accept an optional `offset` and `limit`. Use the returned
+Listing tools accept optional `offset`, `limit`, and a case-insensitive
+literal `search` over the returned metadata. Use the returned
 `nextOffset` until it is null. The lists omit query strings, headers and payloads.
 The detail tools return the recorded headers and payloads with their stored
 length. Text is returned directly and binary or compressed bytes use Base64.
