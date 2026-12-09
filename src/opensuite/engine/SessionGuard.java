@@ -54,6 +54,7 @@ public final class SessionGuard {
     private long lostAt;
     private boolean saidUnknown;
     private String loginUrl;
+    private TokenSession tokens;
 
     public SessionGuard(SuiteContext ctx, ZapApi api, ScanAuth auth, List<ZapScanner.Seed> seeds, ScanTask task) {
         this.ctx = ctx;
@@ -302,6 +303,12 @@ public final class SessionGuard {
             if (!r.ok()) throw new Exception("could not log in: " + r.detail());
             live = new ArrayList<>(r.headers());
             task.log("Login completed as " + auth.username + ": a session was received");
+        } else if (auth.mode == ScanAuth.Mode.TOKEN) {
+            task.log("Fetching a token for " + auth.tokenSource.describe());
+            tokens = new TokenSession(auth.tokenSource);
+            try { tokens.start(); } catch (Exception e) { throw new Exception("could not get a token: " + e.getMessage()); }
+            live = new ArrayList<>(List.of(tokens.header()));
+            task.log("Token received for " + auth.tokenSource.describe() + "; it is renewed before it ends");
         } else if (auth.mode == ScanAuth.Mode.BROWSER) {
             live = new ArrayList<>(auth.headers);
             if (live.isEmpty()) throw new Exception("the browser's session was chosen but no session header is selected");
@@ -311,7 +318,9 @@ public final class SessionGuard {
         apply();
         task.log("Scanning with " + auth.describe() + "; applied to scanner requests only");
         task.setSession("Logged in at scan start");
-        if (auth.mode != ScanAuth.Mode.NONE) {
+        if (auth.mode == ScanAuth.Mode.TOKEN) {
+            task.setSession("Token received at " + clock());
+        } else if (auth.mode != ScanAuth.Mode.NONE) {
             if (!auth.monitor) {
                 task.log("Session monitoring is disabled, as configured: the scan will not detect a session loss");
                 task.setSession("Not monitored, as configured");
@@ -543,6 +552,7 @@ public final class SessionGuard {
                 }
             }
         }
+        if (tokens != null && tokens.due()) renewToken();
         if (checks.isEmpty()) return;
         // Resumed by hand while waiting: the user has taken over, so start counting afresh.
         if (pausedHere && task.state() == ScanTask.State.RUNNING) { pausedHere = false; failures = 0; task.setNote(""); }
@@ -617,6 +627,29 @@ public final class SessionGuard {
         lost("The session has ended (the check " + failed + v.detail() + ")");
     }
 
+    /** Get a new bearer token and give it to the engine; after three failures in a row, pause until one can be had. */
+    private void renewToken() throws Exception {
+        if (tokens.refresh()) {
+            live = new ArrayList<>(List.of(tokens.header()));
+            apply();
+            task.setSession("Token renewed at " + clock());
+            if (pausedHere) {
+                pausedHere = false;
+                task.setNote("");
+                task.setState(ScanTask.State.RUNNING);
+                task.log("Token renewed: scan resumed");
+                ctx.alert("scanner", "Scan " + task.number + " has a valid token again and has resumed");
+            } else {
+                task.log("Token renewed");
+            }
+            ctx.taskChanged(task);
+        } else if (tokens.exhausted()) {
+            if (!pausedHere && lostAt == 0) lost("The token could not be renewed (" + tokens.error() + ")");
+        } else {
+            task.log("Token renewal failed, " + tokens.failures() + " of " + TokenSession.MOST_FAILURES + ": " + tokens.error());
+        }
+    }
+
     /**
      * Stop the scanner sending while the session is in doubt, so that what
      * would go out logged out is not sent at all. Not done for a scan that
@@ -662,7 +695,9 @@ public final class SessionGuard {
         pausedHere = true;
         task.setNote("Waiting for login");
         task.setState(ScanTask.State.PAUSED);
-        String what = auth.mode == ScanAuth.Mode.CREDENTIALS
+        String what = auth.mode == ScanAuth.Mode.TOKEN
+                ? why + ". Paused: the scan resumes by itself once a token can be had."
+                : auth.mode == ScanAuth.Mode.CREDENTIALS
                 ? why + (auth.relogin ? " and the repeated login was unsuccessful" : "") + ". Paused: resume the scan once the login works."
                 : why + ". Paused: log in again in the browser and the scan resumes automatically.";
         task.log(what);
