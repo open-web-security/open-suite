@@ -3,15 +3,12 @@ package opensuite.engine;
 import opensuite.testkit.Expect;
 import opensuite.testkit.Harness;
 
-import java.util.ArrayList;
-import java.util.List;
 
 /** Tests the life of a scan's bearer token: fetched, used, refreshed near its end, given up on after three failures. */
 public final class TokenSessionTest {
 
     /** A source that hands out numbered tokens, or fails on demand. */
     private static final class Fake implements TokenSource {
-        final List<Long> lifetimesMs = new ArrayList<>();
         int calls;
         boolean fail;
         long lifetimeMs = 100_000;
@@ -70,16 +67,30 @@ public final class TokenSessionTest {
             Expect.isFalse(s.exhausted(), "failures cleared");
         });
 
-        Harness.test("three failed refreshes in a row give up, and the old token is kept", () -> {
+        Harness.test("a failed renewal is not tried again for 5 s", () -> {
             Fake f = new Fake();
             TokenSession s = session(f);
             try { s.start(); } catch (Exception e) { throw new RuntimeException(e); }
+            now[0] += 80_000;
             f.fail = true;
-            s.refresh(); s.refresh();
-            Expect.isFalse(s.exhausted(), "two is not yet");
+            Expect.isTrue(s.due(), "due");
             s.refresh();
-            Expect.isTrue(s.exhausted(), "three is");
+            Expect.isFalse(s.due(), "just failed");
+            now[0] += 5_000;
+            Expect.isTrue(s.due(), "5 s later");
+        });
+
+        Harness.test("three failed renewals do not give up while the old token still works", () -> {
+            Fake f = new Fake();
+            TokenSession s = session(f);
+            try { s.start(); } catch (Exception e) { throw new RuntimeException(e); }
+            now[0] += 80_000;                       // 20 s left
+            f.fail = true;
+            s.refresh(); s.refresh(); s.refresh();
+            Expect.isFalse(s.exhausted(), "20 s of token left");
             Expect.equal(s.header().value(), "Bearer t1", "old token kept");
+            now[0] += 21_000;
+            Expect.isTrue(s.exhausted(), "three failures and the token has run out");
             Expect.isTrue(s.error().contains("HTTP 500"), "says why");
         });
     }

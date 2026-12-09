@@ -109,6 +109,31 @@ public final class ClientCredentialsSourceTest {
             } finally { e.stop(); }
         });
 
+        Harness.test("the id and secret are form-encoded before the Basic header", () -> {
+            Endpoint e = new Endpoint(200, "{\"access_token\":\"abc\",\"expires_in\":120}");
+            try {
+                get(new ClientCredentialsSource(e.url(), "my id", "p+w&d", List.of()));
+                Expect.equal(e.auth.get(), "Basic " + java.util.Base64.getEncoder().encodeToString("my+id:p%2Bw%26d".getBytes()), "encoded");
+            } finally { e.stop(); }
+        });
+
+        Harness.test("a token URL that is not http or https is refused, with no secret in the message", () -> {
+            for (String bad : new String[] {"file:///etc/passwd", "/token", "http://user:s3cr3t@ba d/", "ftp://x/t"}) {
+                String msg = failure(new ClientCredentialsSource(bad, "id", "s3cr3t", List.of()));
+                Expect.notNull(msg, "refused: " + bad);
+                Expect.isFalse(msg.contains("s3cr3t"), "secret not shown for " + bad);
+            }
+        });
+
+        Harness.test("an answer that is not JSON or a 3xx fails with a plain message", () -> {
+            Endpoint e = new Endpoint(200, "<html>nope</html>");
+            try { Expect.isTrue(failure(new ClientCredentialsSource(e.url(), "id", "s", List.of())).contains("not JSON"), "not JSON"); }
+            finally { e.stop(); }
+            Endpoint r = new Endpoint(301, "");
+            try { Expect.isTrue(failure(new ClientCredentialsSource(r.url(), "id", "s", List.of())).contains("301"), "redirect named"); }
+            finally { r.stop(); }
+        });
+
         Harness.test("describe names the client and not the secret", () -> {
             String d = new ClientCredentialsSource("http://x/token", "id", "s3cr3t", List.of()).describe();
             Expect.isTrue(d.contains("id"), "client named");

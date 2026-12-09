@@ -17,7 +17,7 @@ import java.util.List;
  */
 final class OAuth2Dialog {
 
-    /** What the user entered. The secret lives here only until the scan starts. */
+    /** What the user entered. The secret is held for the scan's life, since a scan started again needs it; it is never printed. */
     record Entry(String tokenUrl, String clientId, String secret, String scopes) {
         List<String> scopeList() { return Arrays.stream(scopes.trim().split("[\\s,]+")).filter(s -> !s.isEmpty()).toList(); }
         TokenSource source() { return new ClientCredentialsSource(tokenUrl, clientId, secret, scopeList()); }

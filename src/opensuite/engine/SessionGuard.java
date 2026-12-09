@@ -55,6 +55,8 @@ public final class SessionGuard {
     private boolean saidUnknown;
     private String loginUrl;
     private TokenSession tokens;
+    /** A renewed token the engine has not been given yet, because handing it over failed. */
+    private boolean tokenUnapplied;
 
     public SessionGuard(SuiteContext ctx, ZapApi api, ScanAuth auth, List<ZapScanner.Seed> seeds, ScanTask task) {
         this.ctx = ctx;
@@ -552,7 +554,7 @@ public final class SessionGuard {
                 }
             }
         }
-        if (tokens != null && tokens.due()) renewToken();
+        if (tokens != null && (tokenUnapplied || tokens.due())) renewToken();
         if (checks.isEmpty()) return;
         // Resumed by hand while waiting: the user has taken over, so start counting afresh.
         if (pausedHere && task.state() == ScanTask.State.RUNNING) { pausedHere = false; failures = 0; task.setNote(""); }
@@ -629,10 +631,15 @@ public final class SessionGuard {
 
     /** Get a new bearer token and give it to the engine; after three failures in a row, pause until one can be had. */
     private void renewToken() throws Exception {
-        if (tokens.refresh()) {
+        // Resumed by hand while waiting: the user has taken over, so a renewal that keeps failing pauses the scan again.
+        if (pausedHere && task.state() == ScanTask.State.RUNNING) pausedHere = false;
+        if (tokenUnapplied || tokens.refresh()) {
+            tokenUnapplied = true;
             live = new ArrayList<>(List.of(tokens.header()));
-            apply();
+            apply();                       // when this throws the token is tried again on the next look
+            tokenUnapplied = false;
             task.setSession("Token renewed at " + clock());
+            lostAt = 0;
             if (pausedHere) {
                 pausedHere = false;
                 task.setNote("");
@@ -644,9 +651,9 @@ public final class SessionGuard {
             }
             ctx.taskChanged(task);
         } else if (tokens.exhausted()) {
-            if (!pausedHere && lostAt == 0) lost("The token could not be renewed (" + tokens.error() + ")");
+            if (!pausedHere && lostAt == 0) lost("The token could not be renewed and has run out (" + tokens.error() + ")");
         } else {
-            task.log("Token renewal failed, " + tokens.failures() + " of " + TokenSession.MOST_FAILURES + ": " + tokens.error());
+            task.log("Token renewal failed, " + tokens.failures() + " time(s) so far: " + tokens.error());
         }
     }
 

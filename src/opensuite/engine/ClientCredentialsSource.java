@@ -33,8 +33,12 @@ public final class ClientCredentialsSource implements TokenSource {
     @Override public Token fetch() throws Exception {
         StringBuilder form = new StringBuilder("grant_type=client_credentials");
         if (!scopes.isEmpty()) form.append("&scope=").append(URLEncoder.encode(String.join(" ", scopes), StandardCharsets.UTF_8));
-        String basic = Base64.getEncoder().encodeToString((clientId + ":" + clientSecret).getBytes(StandardCharsets.UTF_8));
-        HttpRequest request = HttpRequest.newBuilder(URI.create(tokenUrl))
+        String basic = Base64.getEncoder().encodeToString((form(clientId) + ":" + form(clientSecret)).getBytes(StandardCharsets.UTF_8));
+        URI uri;
+        try { uri = URI.create(tokenUrl); } catch (IllegalArgumentException e) { throw new Exception("the token URL is not a valid address"); }
+        if (uri.getScheme() == null || !uri.getScheme().matches("(?i)https?") || uri.getHost() == null)
+            throw new Exception("the token URL must be a full http:// or https:// address");
+        HttpRequest request = HttpRequest.newBuilder(uri)
                 .timeout(Duration.ofSeconds(15))
                 .header("Content-Type", "application/x-www-form-urlencoded")
                 .header("Accept", "application/json")
@@ -52,6 +56,9 @@ public final class ClientCredentialsSource implements TokenSource {
         long seconds = expires != null && expires.isNumber() ? expires.asInt() : DEFAULT_SECONDS;
         return new Token(token.asString(), System.currentTimeMillis() + Math.max(seconds, LEAST_SECONDS) * 1000);
     }
+
+    /** RFC 6749, 2.3.1: the id and secret are form-encoded before they are put in the Basic header. */
+    private static String form(String v) { return URLEncoder.encode(v, StandardCharsets.UTF_8); }
 
     @Override public String describe() { return "OAuth2 client " + clientId; }
 }
