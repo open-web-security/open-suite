@@ -265,7 +265,9 @@ public class Scope implements Serializable {
                 boolean tail = f.endsWith("$") && !f.endsWith("\\$");
                 if (head) f = f.substring(1);
                 if (tail) f = f.substring(0, f.length() - 1);
-                pathPart = "(?=/)" + (head ? "" : ".*") + "(?:" + f + ")" + (tail ? "" : ".*");
+                // The pattern is matched against the path, so a trailing $
+                // ends the path; the engine's URL may still carry a query.
+                pathPart = "(?=/)" + (head ? "" : ".*") + "(?:" + f + ")" + (tail ? "(?:\\?.*)?" : ".*");
             }
             return "(?i)^" + scheme + "://" + hostPart + portPart + pathPart + "$";
         }
