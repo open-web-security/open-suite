@@ -23,7 +23,8 @@ public final class McpServer implements AutoCloseable {
             {"type":"object","properties":{
               "offset":{"type":"integer","minimum":0,"default":0},
               "limit":{"type":"integer","minimum":1,"maximum":200,"default":50},
-              "search":{"type":"string","description":"Case-insensitive substring in the listed metadata."}},
+              "search":{"type":"string","description":"Case-insensitive search in the listed metadata."},
+              "regex":{"type":"boolean","default":false,"description":"Interpret search as a regular expression."}},
              "additionalProperties":false}
             """;
     private static final String ID_SCHEMA = """
@@ -200,7 +201,7 @@ public final class McpServer implements AutoCloseable {
     }
 
     private static <T> String page(JsonValue arguments, List<T> entries, java.util.function.Function<T, String> row) {
-        if (arguments != null && !Set.of("offset", "limit", "search").containsAll(arguments.keys())) {
+        if (arguments != null && !Set.of("offset", "limit", "search", "regex").containsAll(arguments.keys())) {
             throw new IllegalArgumentException();
         }
         int offset = integer(arguments, "offset", 0);
@@ -208,7 +209,10 @@ public final class McpServer implements AutoCloseable {
         if (offset < 0 || limit < 1 || limit > 200) throw new IllegalArgumentException();
         JsonValue searchValue = arguments == null ? null : arguments.get("search");
         if (searchValue != null && !searchValue.isString()) throw new IllegalArgumentException();
-        String search = searchValue == null ? "" : searchValue.asString().strip().toLowerCase(java.util.Locale.ROOT);
+        String search = searchValue == null ? "" : searchValue.asString();
+        JsonValue regex = arguments == null ? null : arguments.get("regex");
+        if (regex != null && !regex.isBoolean()) throw new IllegalArgumentException();
+        var filter = McpSearch.filter(search, regex != null && regex.asBoolean());
         var items = new java.util.StringJoiner(",");
         int total = search.isEmpty() ? entries.size() : 0;
         int first = search.isEmpty() ? Math.min(offset, entries.size()) : 0;
@@ -217,7 +221,7 @@ public final class McpServer implements AutoCloseable {
         for (int index = first; index < end; index++) {
             String metadata = row.apply(entries.get(index));
             if (!search.isEmpty()) {
-                if (!metadata.toLowerCase(java.util.Locale.ROOT).contains(search)) continue;
+                if (!filter.test(metadata)) continue;
                 if (total++ < offset || returned == limit) continue;
             }
             items.add("{\"index\":" + index + "," + metadata.substring(1));

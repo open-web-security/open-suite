@@ -79,6 +79,10 @@ public final class McpServerTest {
                     .get("structuredContent");
             check(filtered.get("total").asInt() == 1 && filtered.get("items").at(0).get("index").asInt() == 1,
                     "search preserves the original history index");
+            check(call(client, server, "get_websocket_traffics", "{\"search\":\"b.nary\",\"regex\":true}")
+                    .get("structuredContent").get("total").asInt() == 1, "regex on listed metadata");
+            check(call(client, server, "get_organizer_items", "{\"search\":\"[\",\"regex\":true}")
+                    .get("isError").asBoolean(), "invalid regex produces a tool error");
             check(call(client, server, "get_scanner_issues", "{}").get("structuredContent")
                     .get("total").asInt() == 0, "empty scanner findings");
             check(longText.equals(call(client, server, "get_organizer_item", "{\"index\":0}")

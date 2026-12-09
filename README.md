@@ -106,7 +106,7 @@ Copy the access token from the tab.
   `generate_random_string` provide local text utilities.
 
 Listing tools accept optional `offset`, `limit`, and a case-insensitive
-literal `search` over the returned metadata. Use the returned
+`search` over the returned metadata. Set `regex: true` for a regular expression. Use the returned
 `nextOffset` until it is null. The lists omit query strings, headers and payloads.
 The detail tools return the recorded headers and payloads with their stored
 length. Text is returned directly and binary or compressed bytes use Base64.
