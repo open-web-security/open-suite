@@ -1,5 +1,6 @@
 package opensuite.race.h2;
 
+import opensuite.core.HttpClient;
 import opensuite.core.HttpMessage;
 import opensuite.core.HttpService;
 import opensuite.testkit.Expect;
@@ -84,6 +85,15 @@ public final class H2RaceTest {
         ByteArrayOutputStream out = new ByteArrayOutputStream();
         for (byte[] p : parts) out.write(p, 0, p.length);
         return out.toByteArray();
+    }
+
+    private static byte[] statusBlock() {
+        try {
+            Hpack.Encoder enc = new Hpack.Encoder(4096);
+            return enc.encode(java.util.Collections.singletonList(new String[]{":status", "200"}));
+        } catch (Hpack.HpackException e) {
+            throw new RuntimeException(e);
+        }
     }
 
     private static byte[] answer(int stream, String body) {
@@ -295,6 +305,30 @@ public final class H2RaceTest {
             int last = -1;
             for (F f : frames(release(wire))) if (f.type == 0 && f.stream == 1) last = f.payload.length;
             Expect.equal(last, 1, "the withheld byte");
+        });
+
+        Harness.test("a header block over the cap is stopped and the stream is reset", () -> {
+            byte[] big = new byte[(1 << 20) + 1];
+            FakeWire wire = new FakeWire(cat(frame(4, 0, 0, new byte[0]), frame(1, 4, 1, big)));
+            H2Race.Batch batch = send(wire, requests(1, ""), 0, 200);
+            Expect.isNull(batch.sent[0].result, "no response");
+            Expect.isTrue(batch.sent[0].error.contains("larger"), "the error: " + batch.sent[0].error);
+        });
+
+        Harness.test("a response body over the cap is cut with the usual note", () -> {
+            long old = HttpClient.bodyLimitBytes;
+            HttpClient.bodyLimitBytes = 1024;
+            try {
+                byte[] input = cat(frame(4, 0, 0, new byte[0]), frame(1, 4, 1, statusBlock()),
+                        frame(0, 1, 1, new byte[2048]));
+                FakeWire wire = new FakeWire(input);
+                H2Race.Batch batch = send(wire, requests(1, ""), 0, 200);
+                Expect.isTrue(batch.sent[0].result != null && batch.sent[0].result.ok(), "a response");
+                Expect.isTrue(batch.sent[0].result.note.contains("larger"), "the note: " + batch.sent[0].result.note);
+                Expect.equal(batch.sent[0].result.response.body().length, 1024, "cut at the cap");
+            } finally {
+                HttpClient.bodyLimitBytes = old;
+            }
         });
 
         Harness.test("a connection that ends after SETTINGS gives every request an error, not a hang", () -> {
