@@ -114,8 +114,9 @@ initialization handshake can continue to connect.
 - `output_project_options` and `output_user_options` read selected storage,
   scope rules, editor and release-channel settings. Project scope output
   includes enabled state, include/exclude rules, URL prefixes, and regex fields.
-- `set_project_options` saves the scope editor display mode for the next
-  opening. `set_user_options` saves an installed message editor font family
+- `set_project_options` saves allowlisted body-retention, storage and memory
+  caps, out-of-scope logging, or the scope editor display mode. `set_user_options`
+  saves an installed message editor font family
   and size, or selects the Stable/Early Adopter release channel.
 - `get_active_editor_contents` reads the most recently focused HTTP message
   editor in the main window. Focus the editor before calling the tool.

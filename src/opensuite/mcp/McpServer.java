@@ -27,8 +27,12 @@ public final class McpServer implements AutoCloseable {
             {"type":"object","properties":{},"additionalProperties":false}
             """;
     private static final String PROJECT_OPTIONS_SCHEMA = """
-            {"type":"object","properties":{"advancedScopeEditor":{"type":"boolean"}},
-             "required":["advancedScopeEditor"],"additionalProperties":false}
+            {"type":"object","properties":{
+              "advancedScopeEditor":{"type":"boolean"},"keepAuditBodies":{"type":"boolean"},
+              "bodyCapBytes":{"type":"integer","minimum":0,"maximum":1073741824,"multipleOf":1024},
+              "auditMemoryBytes":{"type":"integer","minimum":1048576,"maximum":1073741824,"multipleOf":1048576},
+              "webSocketMemoryBytes":{"type":"integer","minimum":1048576,"maximum":1073741824,"multipleOf":1048576},
+              "logOutOfScope":{"type":"boolean"}},"minProperties":1,"additionalProperties":false}
             """;
     private static final String USER_OPTIONS_SCHEMA = """
             {"type":"object","properties":{
@@ -104,7 +108,7 @@ public final class McpServer implements AutoCloseable {
             new Tool("get_collaborator_interactions", "List metadata for Collaborator callbacks already recorded in this session.", PAGE_SCHEMA, true),
             new Tool("output_project_options", "Read project storage and scope options.", EMPTY_SCHEMA, true),
             new Tool("output_user_options", "Read editor font and release channel preferences.", EMPTY_SCHEMA, true),
-            new Tool("set_project_options", "Save the scope editor display mode for the project.", PROJECT_OPTIONS_SCHEMA, false),
+            new Tool("set_project_options", "Save allowlisted project storage, logging, and scope-editor options.", PROJECT_OPTIONS_SCHEMA, false),
             new Tool("set_user_options", "Save the message editor font or release channel preference.", USER_OPTIONS_SCHEMA, false),
             new Tool("get_active_editor_contents", "Read the most recently focused HTTP message editor in the main window.", EMPTY_SCHEMA, true),
             new Tool("url_encode", "Form-URL encode UTF-8 text.", TEXT_SCHEMA, true),
@@ -386,12 +390,44 @@ public final class McpServer implements AutoCloseable {
     }
 
     private String setProjectOptions(JsonValue arguments) {
-        JsonValue advanced = arguments == null ? null : arguments.get("advancedScopeEditor");
-        if (advanced == null || !advanced.isBoolean() || !arguments.keys().equals(Set.of("advancedScopeEditor"))) {
-            throw new IllegalArgumentException();
-        }
-        context.settings().setBool(opensuite.core.ProjectOptions.SCOPE_ADVANCED, advanced.asBoolean());
+        if (arguments == null || arguments.keys().isEmpty()) throw new IllegalArgumentException();
+        Set<String> keys = arguments.keys();
+        Set<String> allowed = Set.of("advancedScopeEditor", "keepAuditBodies", "bodyCapBytes",
+                "auditMemoryBytes", "webSocketMemoryBytes", "logOutOfScope");
+        if (!allowed.containsAll(keys)) throw new IllegalArgumentException();
+        var settings = context.settings();
+        Boolean advanced = optionalBoolean(arguments, "advancedScopeEditor");
+        Boolean keepAudit = optionalBoolean(arguments, "keepAuditBodies");
+        Boolean logOutOfScope = optionalBoolean(arguments, "logOutOfScope");
+        Integer bodyCapKb = optionalBytesInUnits(arguments, "bodyCapBytes", 0, 1_073_741_824, 1024, 1024);
+        Integer auditMemoryMb = optionalBytesInUnits(arguments, "auditMemoryBytes", 1_048_576, 1_073_741_824,
+                1_048_576, 1_048_576);
+        Integer websocketMemoryMb = optionalBytesInUnits(arguments, "webSocketMemoryBytes", 1_048_576, 1_073_741_824,
+                1_048_576, 1_048_576);
+        if (advanced != null) settings.setBool(opensuite.core.ProjectOptions.SCOPE_ADVANCED, advanced);
+        if (keepAudit != null) settings.setBool(opensuite.core.ProjectOptions.KEEP_AUDIT_BODIES, keepAudit);
+        if (bodyCapKb != null) settings.setInt(opensuite.core.ProjectOptions.BODY_CAP_KB, bodyCapKb);
+        if (auditMemoryMb != null) settings.setInt(opensuite.core.ProjectOptions.AUDIT_MEMORY_MB, auditMemoryMb);
+        if (websocketMemoryMb != null) settings.setInt(opensuite.core.ProjectOptions.WS_MEMORY_MB, websocketMemoryMb);
+        if (logOutOfScope != null) settings.setBool(opensuite.core.ProjectOptions.LOG_OUT_OF_SCOPE, logOutOfScope);
         return projectOptions(null);
+    }
+
+    private static Boolean optionalBoolean(JsonValue arguments, String field) {
+        JsonValue value = arguments.get(field);
+        if (value == null) return null;
+        if (!value.isBoolean()) throw new IllegalArgumentException();
+        return value.asBoolean();
+    }
+
+    private static Integer optionalBytesInUnits(JsonValue arguments, String field, int minimum, int maximum,
+                                                 int multiple, int unit) {
+        JsonValue value = arguments.get(field);
+        if (value == null) return null;
+        if (!value.isNumber()) throw new IllegalArgumentException();
+        int bytes = Integer.parseInt(value.raw());
+        if (bytes < minimum || bytes > maximum || bytes % multiple != 0) throw new IllegalArgumentException();
+        return bytes / unit;
     }
 
     private String setUserOptions(JsonValue arguments) {

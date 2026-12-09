@@ -245,6 +245,21 @@ public final class McpServerTest {
                         .get("structuredContent").get("project_options").get("advancedScopeEditor").asBoolean()
                         && context.scope().include().size() == 1 && context.scope().exclude().size() == 1,
                         "project display mode preserves scope rules");
+                var savedProjectOptions = call(client, server, "set_project_options",
+                        "{\"keepAuditBodies\":true,\"bodyCapBytes\":16384,\"auditMemoryBytes\":2097152,"
+                                + "\"webSocketMemoryBytes\":3145728,\"logOutOfScope\":false}")
+                        .get("structuredContent").get("project_options");
+                check(savedProjectOptions.get("keepAuditBodies").asBoolean()
+                        && savedProjectOptions.get("bodyCapBytes").asInt() == 16384
+                        && savedProjectOptions.get("auditMemoryBytes").asLong() == 2097152L
+                        && savedProjectOptions.get("webSocketMemoryBytes").asLong() == 3145728L
+                        && !savedProjectOptions.get("logOutOfScope").asBoolean(),
+                        "save allowlisted project storage and logging options");
+                check(call(client, server, "set_project_options",
+                        "{\"logOutOfScope\":true,\"bodyCapBytes\":1001}").get("isError").asBoolean()
+                        && !context.settings().getBool(opensuite.core.ProjectOptions.LOG_OUT_OF_SCOPE, true)
+                        && opensuite.core.ProjectOptions.bodyCapBytes(context.settings()) == 16384,
+                        "invalid project option is rejected without partial changes");
                 check("Monospaced 16pt".equals(call(client, server, "set_user_options",
                         "{\"editorFontFamily\":\"Monospaced\",\"editorFontSize\":16}")
                         .get("structuredContent").get("user_options").get("editorFont").asString()), "set editor font");
@@ -261,9 +276,13 @@ public final class McpServerTest {
                         && "fixture-secret".equals(context.settings().get("rest.key", "")), "other settings are rejected");
             } finally {
                 context.settings().remove(opensuite.core.ProjectOptions.SCOPE_ADVANCED);
+                context.settings().remove(opensuite.core.ProjectOptions.KEEP_AUDIT_BODIES);
                 context.settings().remove("editor.font");
                 context.settings().remove("updates.channel");
                 context.settings().remove(opensuite.core.ProjectOptions.BODY_CAP_KB);
+                context.settings().remove(opensuite.core.ProjectOptions.AUDIT_MEMORY_MB);
+                context.settings().remove(opensuite.core.ProjectOptions.WS_MEMORY_MB);
+                context.settings().remove(opensuite.core.ProjectOptions.LOG_OUT_OF_SCOPE);
                 context.settings().remove("rest.key");
             }
             check(call(client, server, "get_active_editor_contents", "{}").get("isError").asBoolean(),
