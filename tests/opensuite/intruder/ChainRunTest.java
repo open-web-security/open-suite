@@ -1,0 +1,67 @@
+package opensuite.intruder;
+
+import opensuite.core.Bytes;
+import opensuite.core.HttpMessage;
+import opensuite.testkit.Expect;
+import opensuite.testkit.Harness;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.atomic.AtomicBoolean;
+
+/** Tests the loop that sends a chain of payloads, each taken from the answer to the one before. */
+public final class ChainRunTest {
+
+    private static HttpMessage answer(String body) {
+        return new HttpMessage(Bytes.bytes("HTTP/1.1 200 OK\r\nContent-Length: " + body.length() + "\r\n\r\n" + body));
+    }
+
+    /** A chain over a fixed list of payloads: the next one is the next in the list, whatever the answer says. */
+    private static PayloadChain over(int limit, String... payloads) {
+        int[] at = {0};
+        return new PayloadChain() {
+            @Override public String first() { return payloads.length == 0 ? null : payloads[at[0]]; }
+            @Override public String next(HttpMessage a) { return ++at[0] < payloads.length ? payloads[at[0]] : null; }
+            @Override public int limit() { return limit; }
+        };
+    }
+
+    public void run() {
+        Harness.suite("payload chain run");
+
+        Harness.test("the chain ends when no next payload is found, having sent each one", () -> {
+            List<String> sent = new ArrayList<>();
+            ChainRun.Ran r = ChainRun.run(over(10, "a", "b", "c"), p -> { sent.add(p); return answer("x"); }, () -> false);
+            Expect.equal(sent, List.of("a", "b", "c"), "sent in order");
+            Expect.equal(r.end(), ChainRun.End.NOTHING_FOUND, "end");
+            Expect.equal(r.sent(), 3, "count");
+        });
+
+        Harness.test("the chain ends at the limit", () -> {
+            List<String> sent = new ArrayList<>();
+            ChainRun.Ran r = ChainRun.run(over(2, "a", "b", "c"), p -> { sent.add(p); return answer("x"); }, () -> false);
+            Expect.equal(sent, List.of("a", "b"), "two sent");
+            Expect.equal(r.end(), ChainRun.End.LIMIT, "end");
+        });
+
+        Harness.test("a stop is honoured before the next request", () -> {
+            AtomicBoolean stop = new AtomicBoolean();
+            List<String> sent = new ArrayList<>();
+            ChainRun.Ran r = ChainRun.run(over(10, "a", "b", "c"), p -> { sent.add(p); stop.set(true); return answer("x"); }, stop::get);
+            Expect.equal(sent, List.of("a"), "no request after the stop");
+            Expect.equal(r.end(), ChainRun.End.STOPPED, "end");
+        });
+
+        Harness.test("a request that brings no answer ends the chain as failed", () -> {
+            ChainRun.Ran r = ChainRun.run(over(10, "a", "b"), p -> null, () -> false);
+            Expect.equal(r.end(), ChainRun.End.FAILED, "end");
+            Expect.equal(r.sent(), 1, "one tried");
+        });
+
+        Harness.test("a chain with no first payload sends nothing", () -> {
+            ChainRun.Ran r = ChainRun.run(over(10), p -> { throw new AssertionError("sent"); }, () -> false);
+            Expect.equal(r.end(), ChainRun.End.NOTHING_FOUND, "end");
+            Expect.equal(r.sent(), 0, "none sent");
+        });
+    }
+}
