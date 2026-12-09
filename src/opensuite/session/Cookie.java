@@ -11,7 +11,8 @@ public final class Cookie implements Serializable {
 
     public String name = "";
     public String value = "";
-    public String domain = "";   // empty = host-only (matches any host)
+    public String domain = "";   // empty = matches any host
+    public boolean hostOnly;     // no Domain attribute: the host that set it alone, not its subdomains
     public String path = "/";
     public boolean secure;
     public long expires;         // epoch ms; 0 = session cookie (never expires in-memory)
@@ -38,6 +39,7 @@ public final class Cookie implements Serializable {
         String d = domain.startsWith(".") ? domain.substring(1) : domain;
         d = d.toLowerCase(Locale.ROOT);
         host = host == null ? "" : host.toLowerCase(Locale.ROOT);
+        if (hostOnly) return host.equals(d);
         return host.equals(d) || host.endsWith("." + d);
     }
 

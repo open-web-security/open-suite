@@ -573,6 +573,7 @@ public class SessionPanel extends SettingsPage {
         c.name = name.getText().trim();
         c.value = value.getText();
         c.domain = domain.getText().trim();
+        c.hostOnly = false;   // a domain entered by hand covers its subdomains, as it always has
         c.path = path.getText().trim().isEmpty() ? "/" : path.getText().trim();
         c.secure = secure.isSelected();
         return true;
