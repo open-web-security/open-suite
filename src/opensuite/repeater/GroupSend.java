@@ -43,6 +43,7 @@ final class GroupSend {
         List<RepeaterTool.RepeaterTab> tabs = new ArrayList<>();
         List<RepeaterTool.RepeaterTab.Prepared> prepared = new ArrayList<>();
         for (RepeaterTool.RepeaterTab t : candidates) {
+            if (t.sending()) continue;   // a tab already out is not sent a second time beside itself
             RepeaterTool.RepeaterTab.Prepared p = t.prepare(false);
             if (p == null) continue;
             tabs.add(t);
