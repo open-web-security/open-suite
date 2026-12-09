@@ -124,8 +124,13 @@ public final class SinglePacketH2 implements BatchSender {
             HttpClient.Options opt = requests.get(i).options();
             sent.result.response = HttpClient.handledResponse(opt.sessionTool, service, starts[i], sent.result.response);
             if (opt.session != null) {
-                try { opt.session.afterResponse(opt.sessionTool, service, starts[i], sent.result.response); }
-                catch (Exception | StackOverflowError e) {
+                try {
+                    boolean again = opt.session.afterResponse(opt.sessionTool, service, starts[i], sent.result.response);
+                    if (again) {
+                        String note = "A session rule asked to resend; a parallel send does not retry.";
+                        sent.result.note = sent.result.note.isEmpty() ? note : sent.result.note + " " + note;
+                    }
+                } catch (Exception | StackOverflowError e) {
                     Debug.error("session rule " + opt.sessionTool + " afterResponse failed; not retrying", e);
                 }
             }
