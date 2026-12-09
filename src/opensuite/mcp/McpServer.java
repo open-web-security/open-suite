@@ -325,11 +325,26 @@ public final class McpServer implements AutoCloseable {
         var settings = context.settings();
         return toolResult("""
                 {"project_options":{"keepAuditBodies":%s,"bodyCapBytes":%d,"auditMemoryBytes":%d,
-                "webSocketMemoryBytes":%d,"logOutOfScope":%s,"advancedScopeEditor":%s}}
+                "webSocketMemoryBytes":%d,"logOutOfScope":%s,"advancedScopeEditor":%s,
+                "targetScope":{"include":[%s],"exclude":[%s]}}}
                 """.formatted(opensuite.core.ProjectOptions.keepAuditBodies(settings),
                 opensuite.core.ProjectOptions.bodyCapBytes(settings), opensuite.core.ProjectOptions.auditMemoryBytes(settings),
                 opensuite.core.ProjectOptions.wsMemoryBytes(settings), opensuite.core.ProjectOptions.logOutOfScope(settings),
-                settings.getBool(opensuite.core.ProjectOptions.SCOPE_ADVANCED, false)).strip());
+                settings.getBool(opensuite.core.ProjectOptions.SCOPE_ADVANCED, false),
+                scopeRules(context.scope().include()), scopeRules(context.scope().exclude())).strip());
+    }
+
+    private static String scopeRules(java.util.List<opensuite.core.Scope.Rule> rules) {
+        var result = new java.util.StringJoiner(",");
+        for (var rule : rules) {
+            result.add("{\"enabled\":" + rule.enabled + ",\"protocol\":" + quote(rule.protocol == null ? "" : rule.protocol)
+                    + ",\"host\":" + quote(rule.host == null ? "" : rule.host)
+                    + ",\"port\":" + quote(rule.port == null ? "" : rule.port)
+                    + ",\"file\":" + quote(rule.file == null ? "" : rule.file)
+                    + ",\"prefix\":" + (rule.prefix == null ? "null" : quote(rule.prefix))
+                    + ",\"subdomains\":" + rule.subdomains + "}");
+        }
+        return result.toString();
     }
 
     private String userOptions(JsonValue arguments) {

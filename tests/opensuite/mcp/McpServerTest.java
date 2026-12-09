@@ -29,6 +29,8 @@ public final class McpServerTest {
         context.store().add(entry);
         context.organizer().add(new opensuite.organizer.OrganizerItem(
                 entry.service(), request, entry.response(), "Example", "proxy"));
+        context.scope().include().add(opensuite.core.Scope.Rule.prefix("https://scope.fixture.test/app", true));
+        context.scope().exclude().add(new opensuite.core.Scope.Rule("https", "private\\.fixture\\.test", "443", ".*"));
         context.store().add(new LogEntry("proxy", entry.service(), request));
         context.wsStore().add(new WebSocketMessage(7, "example.test", WebSocketMessage.Direction.S2C,
                 WebSocketMessage.Op.BINARY, new byte[]{1, 2}, false));
@@ -141,13 +143,18 @@ public final class McpServerTest {
             var project = call(client, server, "output_project_options", "{}").get("structuredContent");
             check(project.get("project_options").get("bodyCapBytes").asInt() == 8192
                     && !project.raw().contains("fixture-secret"), "allowlisted project options");
+            var targetScope = project.get("project_options").get("targetScope");
+            check("https://scope.fixture.test/app".equals(targetScope.get("include").at(0).get("prefix").asString())
+                    && "private\\.fixture\\.test".equals(targetScope.get("exclude").at(0).get("host").asString()),
+                    "project options include target scope rules");
             var user = call(client, server, "output_user_options", "{}").get("structuredContent");
             check("Monospaced 15pt".equals(user.get("user_options").get("editorFont").asString())
                     && !user.raw().contains("fixture-secret"), "allowlisted user options");
             try {
                 check(call(client, server, "set_project_options", "{\"advancedScopeEditor\":true}")
                         .get("structuredContent").get("project_options").get("advancedScopeEditor").asBoolean()
-                        && context.scope().isEmpty(), "project display mode preserves scope rules");
+                        && context.scope().include().size() == 1 && context.scope().exclude().size() == 1,
+                        "project display mode preserves scope rules");
                 check("Monospaced 16pt".equals(call(client, server, "set_user_options",
                         "{\"editorFontFamily\":\"Monospaced\",\"editorFontSize\":16}")
                         .get("structuredContent").get("user_options").get("editorFont").asString()), "set editor font");

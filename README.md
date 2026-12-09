@@ -108,7 +108,8 @@ initialization handshake can continue to connect.
 - `get_collaborator_interactions` lists metadata for callbacks already
   collected in the local Collaborator session.
 - `output_project_options` and `output_user_options` read selected storage,
-  scope, editor and release-channel settings.
+  scope rules, editor and release-channel settings. Project scope output
+  includes enabled state, include/exclude rules, URL prefixes, and regex fields.
 - `set_project_options` saves the scope editor display mode for the next
   opening. `set_user_options` saves an installed message editor font family
   and size.
