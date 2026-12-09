@@ -18,6 +18,9 @@ public final class McpServerTest {
 
     public static void run() {
         SuiteContext context = new SuiteContext();
+        context.settings().setInt(opensuite.core.ProjectOptions.BODY_CAP_KB, 8);
+        context.settings().set("editor.font", "Monospaced 15pt");
+        context.settings().set("rest.key", "fixture-secret");
         var request = new HttpMessage("GET /demo?secret=value HTTP/1.1\r\nHost: example.test\r\n\r\n".getBytes());
         var entry = new LogEntry("proxy", new HttpService("example.test", 443, true), request);
         String longText = "abcdefghij".repeat(700);
@@ -48,7 +51,7 @@ public final class McpServerTest {
                     "{\"jsonrpc\":\"2.0\",\"method\":\"notifications/initialized\"}"))).statusCode() == 202,
                     "initialization notification");
             check(post(client, server, "{\"jsonrpc\":\"2.0\",\"id\":2,\"method\":\"tools/list\"}")
-                    .get("result").get("tools").asArray().size() == 13, "tool discovery");
+                    .get("result").get("tools").asArray().size() == 15, "tool discovery");
             JsonValue page = call(client, server, "get_http_traffics", "{\"limit\":1}").get("structuredContent");
             check(page.get("total").asInt() == 2 && page.get("nextOffset").asInt() == 1, "HTTP pagination");
             JsonValue row = page.get("items").at(0);
@@ -85,6 +88,12 @@ public final class McpServerTest {
                     .get("isError").asBoolean(), "invalid regex produces a tool error");
             check(call(client, server, "get_scanner_issues", "{}").get("structuredContent")
                     .get("total").asInt() == 0, "empty scanner findings");
+            var project = call(client, server, "output_project_options", "{}").get("structuredContent");
+            check(project.get("project_options").get("bodyCapBytes").asInt() == 8192
+                    && !project.raw().contains("fixture-secret"), "allowlisted project options");
+            var user = call(client, server, "output_user_options", "{}").get("structuredContent");
+            check("Monospaced 15pt".equals(user.get("user_options").get("editorFont").asString())
+                    && !user.raw().contains("fixture-secret"), "allowlisted user options");
             check(longText.equals(call(client, server, "get_organizer_item", "{\"index\":0}")
                     .get("structuredContent").get("response").get("body").get("text").asString()), "Organizer text");
             check(call(client, server, "create_repeater", "{\"id\":0}").get("isError").asBoolean()

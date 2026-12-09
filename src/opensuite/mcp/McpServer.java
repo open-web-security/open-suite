@@ -19,6 +19,9 @@ public final class McpServer implements AutoCloseable {
     private static final String VERSION = "2025-11-25";
     private static final Set<String> VERSIONS = Set.of(VERSION, "2025-06-18", "2025-03-26");
     private static final int REQUEST_LIMIT = 16 * 1024;
+    private static final String EMPTY_SCHEMA = """
+            {"type":"object","properties":{},"additionalProperties":false}
+            """;
     private static final String PAGE_SCHEMA = """
             {"type":"object","properties":{
               "offset":{"type":"integer","minimum":0,"default":0},
@@ -61,6 +64,8 @@ public final class McpServer implements AutoCloseable {
             new Tool("get_organizer_items", "List saved Organizer items. Use nextOffset to continue.", PAGE_SCHEMA, true),
             new Tool("get_organizer_item", "Read a saved Organizer item by its current list index.", FRAME_SCHEMA, true),
             new Tool("get_scanner_issues", "List recorded scanner findings. Use nextOffset to continue.", PAGE_SCHEMA, true),
+            new Tool("output_project_options", "Read project storage and scope options.", EMPTY_SCHEMA, true),
+            new Tool("output_user_options", "Read editor font and release channel preferences.", EMPTY_SCHEMA, true),
             new Tool("url_encode", "Form-URL encode UTF-8 text.", TEXT_SCHEMA, true),
             new Tool("url_decode", "Decode form-URL encoded UTF-8 text.", TEXT_SCHEMA, true),
             new Tool("base64_encode", "Base64 encode UTF-8 text.", TEXT_SCHEMA, true),
@@ -183,6 +188,8 @@ public final class McpServer implements AutoCloseable {
                 case "get_organizer_items" -> page(arguments, context.organizer().all(), McpServer::organizerRow);
                 case "get_organizer_item" -> organizerDetails(arguments);
                 case "get_scanner_issues" -> page(arguments, context.issues(), McpServer::issueRow);
+                case "output_project_options" -> projectOptions(arguments);
+                case "output_user_options" -> userOptions(arguments);
                 case "url_encode" -> textResult(java.net.URLEncoder.encode(textArgument(arguments), StandardCharsets.UTF_8));
                 case "url_decode" -> textResult(java.net.URLDecoder.decode(textArgument(arguments), StandardCharsets.UTF_8));
                 case "base64_encode" -> textResult(Base64.getEncoder().encodeToString(textArgument(arguments).getBytes(StandardCharsets.UTF_8)));
@@ -198,6 +205,31 @@ public final class McpServer implements AutoCloseable {
 
     private static String string(JsonValue value) {
         return value != null && value.isString() ? value.asString() : null;
+    }
+
+    private String projectOptions(JsonValue arguments) {
+        requireEmpty(arguments);
+        var settings = context.settings();
+        return toolResult("""
+                {"project_options":{"keepAuditBodies":%s,"bodyCapBytes":%d,"auditMemoryBytes":%d,
+                "webSocketMemoryBytes":%d,"logOutOfScope":%s,"advancedScopeEditor":%s}}
+                """.formatted(opensuite.core.ProjectOptions.keepAuditBodies(settings),
+                opensuite.core.ProjectOptions.bodyCapBytes(settings), opensuite.core.ProjectOptions.auditMemoryBytes(settings),
+                opensuite.core.ProjectOptions.wsMemoryBytes(settings), opensuite.core.ProjectOptions.logOutOfScope(settings),
+                settings.getBool(opensuite.core.ProjectOptions.SCOPE_ADVANCED, false)).strip());
+    }
+
+    private String userOptions(JsonValue arguments) {
+        requireEmpty(arguments);
+        var settings = context.settings();
+        return toolResult("""
+                {"user_options":{"editorFont":%s,"releaseChannel":%s}}
+                """.formatted(quote(settings.get("editor.font", "Monospaced " + opensuite.ui.Theme.FONT_SIZE + "pt")),
+                quote(settings.get("updates.channel", "Stable"))).strip());
+    }
+
+    private static void requireEmpty(JsonValue arguments) {
+        if (arguments != null && !arguments.keys().isEmpty()) throw new IllegalArgumentException();
     }
 
     private static <T> String page(JsonValue arguments, List<T> entries, java.util.function.Function<T, String> row) {
