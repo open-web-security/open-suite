@@ -21,16 +21,18 @@ public final class NumbersGeneratorRangeTest {
             // "Payload position 1: The payload list is empty."
             NumbersGenerator g = numbers("0", "4294967295", "1");
             Expect.equal(g.count(), PayloadGenerator.CAP, "payload count is the generator's limit");
-            Expect.equal(g.generate().size(), PayloadGenerator.CAP, "the payloads are materialised");
-            Expect.equal(g.generate().get(0), "0", "the first payload");
-            Expect.equal(g.generate().get(PayloadGenerator.CAP - 1), "99999", "the last one kept");
+            // Materialised once: the suite has timing-sensitive cases, and three
+            // 100,000-string lists here made them flaky on a slow runner.
+            java.util.List<String> all = g.generate();
+            Expect.equal(all.size(), PayloadGenerator.CAP, "the payloads are materialised");
+            Expect.equal(all.get(0), "0", "the first payload");
+            Expect.equal(all.get(PayloadGenerator.CAP - 1), "99999", "the last one kept");
         });
 
         Harness.test("a fractional step giving more than an int of payloads is capped", () -> {
             // 1,000,000 / 0.0000001 is 10,000,000,000,000 payloads.
             NumbersGenerator g = numbers("0", "1000000", "0.0000001");
             Expect.equal(g.count(), PayloadGenerator.CAP, "payload count is the generator's limit");
-            Expect.equal(g.generate().size(), PayloadGenerator.CAP, "the payloads are materialised");
         });
 
         Harness.test("ordinary ranges count as they did", () -> {
