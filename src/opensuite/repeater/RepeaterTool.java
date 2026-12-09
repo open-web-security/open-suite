@@ -927,7 +927,13 @@ public class RepeaterTool implements ToolModule {
 
     /** The parallel label names how the requests are held, which depends on the protocol of the tab. */
     static String parallelTitle(HttpMode mode) {
-        return SendMode.PARALLEL.title + (mode == HttpMode.HTTP_1 ? " (last-byte sync)" : " (single-packet attack)");
+        String how = switch (mode) {
+            case HTTP_1 -> "last-byte sync";
+            case HTTP_2, HTTP_2_IGNORE_ALPN -> "single-packet attack";
+            // Auto may negotiate either protocol, so it cannot promise one packet before the connection is made.
+            case AUTO -> "start together";
+        };
+        return SendMode.PARALLEL.title + " (" + how + ")";
     }
 
     /** After a tab joins or leaves a group: show or hide each tab's Send arrow. */
@@ -1961,7 +1967,7 @@ public class RepeaterTool implements ToolModule {
                     + "<b>In sequence (single connection)</b>: one request after another over one connection.<br>"
                     + "<b>In sequence (separate connections)</b>: one after another, each on a new connection.<br>"
                     + "<b>In parallel</b>: every request arrives at the same moment, to test race conditions. "
-                    + "Over HTTP/1 the last byte of each is held back and all are released together.</body></html>",
+                    + "Over HTTP/1 the last byte of each is held back; over HTTP/2 all final frames are released in one write.</body></html>",
                     "Group send options", JOptionPane.INFORMATION_MESSAGE));
             m.add(options);
             m.addSeparator();

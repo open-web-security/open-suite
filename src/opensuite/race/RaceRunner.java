@@ -142,7 +142,8 @@ public final class RaceRunner {
         for (int i : byEnd) if (ended[i] != 0 && results[i] != null && results[i].ok()) order[i] = ++rank;
         List<Outcome> outcomes = new ArrayList<>();
         for (int i = 0; i < n; i++) {
-            if (fellBack[i] && results[i] != null && !results[i].note.startsWith("Sent with start-together")) {
+            if (fellBack[i] && results[i] != null && results[i].ok()
+                    && !results[i].note.startsWith("Sent with start-together")) {
                 String why = declined.isEmpty() ? "" : ": " + declined;
                 String note = "Sent with start-together, not a single packet" + why + ".";
                 results[i].note = results[i].note.isEmpty() ? note : results[i].note + " " + note;

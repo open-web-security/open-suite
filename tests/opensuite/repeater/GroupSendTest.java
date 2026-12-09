@@ -172,6 +172,8 @@ public final class GroupSendTest {
             Expect.equal(g.mode, RepeaterTool.SendMode.PARALLEL, "choosing a row sets the group's send");
             Expect.isTrue(ticked[1], "and that row is ticked next time");
             Expect.equal(RepeaterTool.parallelTitle(opensuite.core.HttpMode.HTTP_2), "Send group in parallel (single-packet attack)", "named for HTTP/2 as a single-packet attack");
+            Expect.equal(RepeaterTool.parallelTitle(opensuite.core.HttpMode.HTTP_2_IGNORE_ALPN), "Send group in parallel (single-packet attack)", "the ALPN override still speaks HTTP/2");
+            Expect.equal(RepeaterTool.parallelTitle(opensuite.core.HttpMode.AUTO), "Send group in parallel (start together)", "auto cannot promise one packet before it knows the protocol");
         });
 
         Harness.test("a parallel send puts each answer in its own tab", () -> {
