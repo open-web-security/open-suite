@@ -179,9 +179,9 @@ public final class TableLayoutMenu {
             if (String.valueOf(cm.getColumn(i).getIdentifier()).startsWith("custom:"))
                 cm.removeColumn(cm.getColumn(i));
         }
-        hidden(t).clear();
+        // The table's own columns stay as they are: shown, hidden, ordered and sized.
+        hidden(t).removeIf(col -> String.valueOf(col.getIdentifier()).startsWith("custom:"));
         t.setModel(c.base());
-        t.setAutoCreateColumnsFromModel(true);
     }
 
     private static CustomColumnModel wrap(JTable t, ColumnRows rows) {

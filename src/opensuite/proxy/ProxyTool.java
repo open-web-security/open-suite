@@ -119,21 +119,13 @@ public class ProxyTool implements ToolModule {
         // from someone else's project stays in the file but cannot gain the
         // right to run just because this project was saved again.
         new CustomColumnState(TableLayoutMenu.runnableDefinitions(historyPanel.table)).pin(ctx.settings());
-        // Keep the old shape for a project with no custom columns, so older
-        // versions of the suite can still open it.
-        return state.isEmpty() ? historyPanel.filter.copy() : new ProxyState(historyPanel.filter.copy(), state);
+        return new ProxyState(historyPanel.filter.copy(), state);
     }
 
     @Override public void restoreState(java.io.Serializable state) {
-        if (historyPanel == null) return;
-        HistoryFilter f;
-        CustomColumnState columns = null;
-        if (state instanceof ProxyState ps) {
-            f = ps.filter;
-            columns = ps.columns;
-        } else if (state instanceof HistoryFilter old) {
-            f = old;   // a project saved before custom columns existed
-        } else return;
+        if (historyPanel == null || !(state instanceof ProxyState ps)) return;
+        HistoryFilter f = ps.filter;
+        CustomColumnState columns = ps.columns;
         f.scope = ctx.scope();
         if (!historyPanel.filter.copyFromProject(f, ctx.settings()))
             ctx.alert("proxy", "This project's history filter is a script, which was not run because the project was not saved here. To run it, open the filter settings and click Apply.");
@@ -146,8 +138,9 @@ public class ProxyTool implements ToolModule {
 
     /** Put the saved columns back, running only scripts this installation pinned. */
     private void restoreColumns(CustomColumnState saved) {
-        if (saved == null || saved.isEmpty()) return;
+        // The columns of the project that was open before do not carry over.
         TableLayoutMenu.clear(historyPanel.table);
+        if (saved == null || saved.isEmpty()) return;
         ColumnRows rows = historyPanel.rows();
         ScriptCompiler compiler = ScriptCompiler.shared();
         int held = 0;
@@ -163,7 +156,7 @@ public class ProxyTool implements ToolModule {
     }
 
     /** The saved filter and custom columns, as one state object. */
-    private static final class ProxyState implements java.io.Serializable {
+    static final class ProxyState implements java.io.Serializable {
         private static final long serialVersionUID = 1L;
         final HistoryFilter filter;
         final CustomColumnState columns;

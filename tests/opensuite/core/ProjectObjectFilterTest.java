@@ -92,7 +92,10 @@ public final class ProjectObjectFilterTest {
             Class<?> repeaterTab;
             try { repeaterTab = Class.forName("opensuite.repeater.RepeaterTool$TabState"); }
             catch (ClassNotFoundException e) { throw new RuntimeException(e); }
-            Set<Class<?>> all = reachable(Scope.class, opensuite.session.SessionManager.State.class,
+            Class<?> proxyState;
+            try { proxyState = Class.forName("opensuite.proxy.ProxyTool$ProxyState"); }
+            catch (ClassNotFoundException e) { throw new RuntimeException(e); }
+            Set<Class<?>> all = reachable(proxyState, Scope.class, opensuite.session.SessionManager.State.class,
                     opensuite.organizer.OrganizerItem.class, Issue.class, ScanTask.Snapshot.class,
                     opensuite.proxy.HistoryFilter.class, repeaterTab);
             List<String> missing = new ArrayList<>();
