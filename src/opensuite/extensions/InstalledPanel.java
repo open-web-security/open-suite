@@ -125,7 +125,7 @@ public final class InstalledPanel extends JPanel {
 
         // The heading with the help mark at the far right, then the one-line
         // description with the search box at its right.
-        JLabel blurb = Ui.label("Extensions let you customise Open Suite's behaviour using your own or third-party code.");
+        JLabel blurb = Ui.label("Extensions change how Open Suite behaves, with code of your own or from others.");
         blurb.setForeground(Theme.TEXT);
         JTextField find = Ui.searchField(18);
         javax.swing.table.TableRowSorter<DefaultTableModel> sorter = new opensuite.ui.NumberSorter<>(model);
@@ -194,7 +194,7 @@ public final class InstalledPanel extends JPanel {
             if (x != null) loader.setLoaded(x, loadedBox.isSelected());
         });
         JButton loadedHelp = Ui.helpButton("Extension loaded",
-                "Clear the checkbox to disable the extension without removing it from the list; select it to load the extension again.");
+                "Untick the box to switch the extension off while keeping it in the list; tick it to load the extension again.");
         loadedHelp.setIcon(Glyphs.help(Ui.fontGrowth() > 0 ? 22 : 21, Theme.TEXT));
         loadedHelp.setBorder(Ui.fontGrowth() > 0 ? Ui.pad(0, 0, 0, 1) : null);
         resume.setEnabled(false);

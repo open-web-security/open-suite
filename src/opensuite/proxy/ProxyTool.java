@@ -88,9 +88,7 @@ public class ProxyTool implements ToolModule {
     private void askOutOfScope() {
         if (!server.logOutOfScope) return;
         JTextArea text = Ui.note(
-                "You have added an item to the target scope. Do you want the Proxy to stop sending "
-                + "out-of-scope items to the history and the other tools?\n\n"
-                + "Answering \"yes\" avoids accumulating project data for out-of-scope items.");
+                "You have added an item to the target scope. Should the Proxy stop sending out-of-scope items to the history and the other tools?\n\nChoosing \"yes\" keeps out-of-scope items from building up in the project.");
         Ui.sizeNote(text, 440);
         JCheckBox always = Ui.check("Always take the same action in future", false);
         JPanel body = new JPanel(new BorderLayout(0, 10));
@@ -501,10 +499,8 @@ public class ProxyTool implements ToolModule {
                         "Launch a browser routed through the proxy, with the CA already trusted");
                 idleBrowser.addActionListener(ev -> launchBrowser.run());
                 body.add(opensuite.ui.EmptyState.of(trafficLights(), 34, on ? "Intercept is on" : "Intercept is off",
-                        on ? "Waiting for a message. Requests and responses passing through the proxy "
-                             + "are held here for you to review, edit, forward or drop."
-                           : "If you turn Intercept on, messages between Open Suite's browser and your target servers are held "
-                             + "here. This enables you to analyze and modify these messages, before you forward them.",
+                        on ? "Waiting for a message. Requests and responses going through the proxy stop here for you to read, edit, forward or drop."
+                           : "With Intercept on, messages passing between Open Suite's browser and your target servers stop here, where you can study and change them before forwarding them.",
                         520, Theme.BG, opensuite.ui.EmptyState.learnMore(), idleBrowser), on ? "idleOn" : "idleOff");
             }
 
@@ -858,15 +854,14 @@ public class ProxyTool implements ToolModule {
             page.setMinWidth(969);
 
             page.block("Proxy listeners", SettingsPage.Kind.PROJECT,
-                    "Open Suite uses listeners to receive incoming HTTP requests from your browser. You will need to configure your browser "
-                  + "to use one of the listeners as its proxy server.",
+                    "A listener is an address and port where the Proxy accepts requests from your browser. Set your browser to use one of them as its proxy server.",
                     null, new ListenersPanel(ctx, server));
 
             // The two chains, each with its own switch, as the tab
             // separates them. The chain itself is evaluated by ProxyRule.
             JCheckBox interceptReq = option(s, "interceptRequests", true, "Intercept requests based on the following rules:", v -> server.interceptRequests = v);
             page.block("Request interception rules", SettingsPage.Kind.PROJECT,
-                    "Use these settings to control which requests are stalled for viewing and editing in the Intercept tab.",
+                    "Which requests are held in the Intercept tab, so that you can read and edit them before they are sent on.",
                     null,
                     new InterceptRulesPanel(server, false, interceptReq),
                     Sections.gap(5),
@@ -876,7 +871,7 @@ public class ProxyTool implements ToolModule {
 
             JCheckBox interceptResp = option(s, "interceptResponses", false, "Intercept responses based on the following rules:", v -> server.interceptResponses = v);
             page.block("Response interception rules", SettingsPage.Kind.PROJECT,
-                    "Use these settings to control which responses are stalled for viewing and editing in the Intercept tab.",
+                    "Which responses are held in the Intercept tab, so that you can read and edit them before they reach the browser.",
                     null,
                     new InterceptRulesPanel(server, true, interceptResp),
                     Sections.gap(5),
@@ -889,7 +884,7 @@ public class ProxyTool implements ToolModule {
                 return false;
             };
             page.block("WebSocket interception rules", SettingsPage.Kind.PROJECT,
-                    "Use these settings to control which WebSocket messages are stalled for viewing and editing in the Intercept tab.",
+                    "Which WebSocket messages are held in the Intercept tab, so that you can read and edit them before they are passed on.",
                     null,
                     option(s, "wsClientToServer", true, "Intercept client-to-server messages", v -> WebSocketConnection.interceptClientToServer = v),
                     option(s, "wsServerToClient", true, "Intercept server-to-client messages", v -> WebSocketConnection.interceptServerToClient = v),
@@ -904,7 +899,7 @@ public class ProxyTool implements ToolModule {
                     ? "stripping response security headers for the browser; the scanner still audits the server's original response"
                     : "no longer stripping response security headers"));
             page.block("Response modification rules", SettingsPage.Kind.PROJECT,
-                    "Use these settings to control how Open Suite automatically modifies responses.",
+                    "Changes the Proxy makes to responses by itself, before they reach the browser.",
                     null,
                     unhide,
                     OptionsPage.indent(highlight, 19),
@@ -920,31 +915,29 @@ public class ProxyTool implements ToolModule {
                             + "proof of concept. Only the response delivered to the browser is affected; the scanner always audits the server's original response."));
 
             page.block("HTTP match and replace rules", SettingsPage.Kind.PROJECT,
-                    "Use these settings to automatically replace parts of HTTP requests and responses passing through the Proxy.",
+                    "Rules that find parts of the requests and responses going through the Proxy and replace them.",
                     null, MatchReplacePanel.block(server, false));
 
             page.block("WebSocket match and replace rules", SettingsPage.Kind.PROJECT,
-                    "Use these settings to automatically replace parts of WebSocket messages passing through the Proxy.",
+                    "Rules that find parts of the WebSocket messages going through the Proxy and replace them.",
                     null, MatchReplacePanel.block(server, true));
 
             page.block("TLS pass through", SettingsPage.Kind.PROJECT,
-                    "Use these settings to specify destination web servers for which Open Suite will directly pass through TLS connections. No details "
-                  + "about requests or responses made via these connections will be available in the Proxy intercept view or history.",
+                    "For the web servers listed here, the Proxy hands the TLS connection on untouched. It cannot read that traffic, so none of it appears in the Intercept tab or the history.",
                     null, new TlsPassThroughPanel(ctx));
 
             // What happens to out-of-scope history when something is added to the target scope.
             JRadioButton[] onScope = SettingsPage.radios(s, ProjectOptions.OUT_OF_SCOPE_CHOICE, "ask", new String[]{ "stop", "ask", "keep" },
                     "Stop logging out-of-scope items", "Ask the user what to do", "Do nothing");
             page.block("Proxy history logging", SettingsPage.Kind.PROJECT,
-                    "Use this setting to choose whether Open Suite automatically stops sending out-of-scope items to the history and other tools "
-                  + "when you add a target to the scope.",
+                    "When you add a target to the scope, Open Suite can stop sending out-of-scope items to the history and the other tools from then on. Choose whether it does.",
                     () -> { s.set(ProjectOptions.OUT_OF_SCOPE_CHOICE, "ask"); onScope[1].setSelected(true); },
                     onScope[0], onScope[1], onScope[2]);
 
             JRadioButton[] startup = SettingsPage.radios(s, INTERCEPT_STARTUP, "never", new String[]{ "always", "never", "restore" },
                     "Always enable", "Always disable", "Restore setting from when Open Suite was last closed");
             page.block("Default Proxy interception state", SettingsPage.Kind.USER,
-                    "Use this setting to choose whether interception is enabled by default when you start Open Suite.",
+                    "Whether interception is on when Open Suite starts.",
                     () -> { s.set(INTERCEPT_STARTUP, "never"); startup[1].setSelected(true); },
                     Sections.caption("Enable interception at startup:"),
                     startup[0], startup[1], startup[2]);
@@ -958,7 +951,7 @@ public class ProxyTool implements ToolModule {
             });
             JCheckBox unpack = SettingsPage.check(s, "http.unpackGzip", true, "Unpack gzip / deflate in responses");
             page.block("Miscellaneous", SettingsPage.Kind.PROJECT,
-                    "Use these settings to change details of how Open Suite Proxy behaves.",
+                    "Further details of how the Proxy behaves.",
                     null,
                     option(s, "http10", false, "Use HTTP/1.0 in requests to server", v -> server.http10 = v),
                     option(s, "http10Responses", false, "Use HTTP/1.0 in responses to client", v -> server.http10Responses = v),

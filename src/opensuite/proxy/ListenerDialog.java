@@ -34,7 +34,7 @@ final class ListenerDialog {
             r.addActionListener(e -> address.setEnabled(specific.isSelected()));
         }
 
-        JPanel binding = tab("These settings control how Open Suite binds the proxy listener.",
+        JPanel binding = tab("The address and port this proxy listener binds to.",
                 Ui.form("Bind to port:", Ui.natural(port),
                         "Bind to address:", Ui.natural(loopback),
                         "", Ui.natural(all),
@@ -53,13 +53,11 @@ final class ListenerDialog {
         addLeft(handlingBody, Box.createVerticalStrut(8));
         addLeft(handlingBody, forceTls);
         addLeft(handlingBody, Box.createVerticalStrut(14));
-        JTextArea note = Ui.note("Invisible proxy support allows non-proxy-aware clients to connect "
-                + "directly to the listener.");
+        JTextArea note = Ui.note("Invisible proxying lets a client that knows nothing of proxies connect straight to the listener.");
         addLeft(handlingBody, note);
         addLeft(handlingBody, Box.createVerticalStrut(6));
         addLeft(handlingBody, invisible);
-        JPanel handling = tab("These settings control whether Open Suite redirects requests received "
-                + "by this listener.", handlingBody);
+        JPanel handling = tab("Whether requests received by this listener are redirected elsewhere.", handlingBody);
 
         // ---- Certificate ---------------------------------------------------
         JRadioButton selfSigned = Ui.radio("Use a self-signed certificate", l.cert == ProxyListener.Cert.SELF_SIGNED);
@@ -101,8 +99,7 @@ final class ListenerDialog {
                 custom, null,
                 "File:", Ui.fieldWith(certFile, pick),
                 "Password:", certPass);
-        JPanel certificate = tab("These settings control the server TLS certificate that is "
-                + "presented to TLS clients.", certBody);
+        JPanel certificate = tab("The server TLS certificate shown to TLS clients.", certBody);
 
         // ---- TLS Protocols -------------------------------------------------
         boolean customProtocols = l.tlsProtocols != null && !l.tlsProtocols.isBlank();
@@ -121,10 +118,7 @@ final class ListenerDialog {
         addLeft(tlsBody, defaultProtocols);
         addLeft(tlsBody, pickProtocols);
         addLeft(tlsBody, indent(Ui.form("Protocols:", protocols)));
-        JPanel tlsTab = tab("These settings control the TLS protocols that this proxy listener will "
-                + "use when performing TLS negotiation with the browser. If you are experiencing "
-                + "problems with TLS negotiation, you can use these settings to request use of "
-                + "specific protocols.", tlsBody);
+        JPanel tlsTab = tab("The TLS protocols this listener offers when it negotiates TLS with the browser. If TLS negotiation is failing, ask for particular protocols here.", tlsBody);
 
         // ---- HTTP ----------------------------------------------------------
         JCheckBox http2 = Ui.check("Support HTTP/2", l.http2);
@@ -132,7 +126,7 @@ final class ListenerDialog {
         httpBody.setLayout(new BoxLayout(httpBody, BoxLayout.Y_AXIS));
         httpBody.setOpaque(false);
         addLeft(httpBody, http2);
-        JPanel httpTab = tab("This setting enables use of the HTTP/2 protocol by the listener.", httpBody);
+        JPanel httpTab = tab("Lets this listener speak HTTP/2.", httpBody);
 
         JTabbedPane tabs = new JTabbedPane();
         tabs.setFont(Ui.PLAIN);

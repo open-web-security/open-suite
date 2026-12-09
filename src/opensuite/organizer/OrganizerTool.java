@@ -407,7 +407,7 @@ public class OrganizerTool implements ToolModule {
             }
         };
         JPanel hint = opensuite.ui.EmptyState.of(boxed, ART_GAP, "Organizer inbox is empty",
-                "To get started, send a message to Organizer from anywhere in Open Suite.", 280, Theme.CONTENT,
+                "To begin, send a message to Organizer from anywhere in Open Suite.", 280, Theme.CONTENT,
                 opensuite.ui.EmptyState.learnMore());
         hint.setBorder(Ui.pad(HINT_DROP, Ui.fontGrowth() > 0 ? 13 : 15, HINT_LIFT, 0));
         return hint;

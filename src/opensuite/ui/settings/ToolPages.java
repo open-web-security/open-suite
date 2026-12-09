@@ -18,7 +18,7 @@ public final class ToolPages {
         Settings s = ctx.settings();
         SettingsPage p = new SettingsPage();
         p.block("Sync Comparer results view", SettingsPage.Kind.USER,
-                "Use this setting to control whether the two panes of a new Comparer results window scroll together.",
+                "Whether the two panes of a new Comparer results window scroll together.",
                 () -> s.setBool(COMPARER_SYNC, false),
                 SettingsPage.check(s, COMPARER_SYNC, false, "Sync views in new Comparer results windows"));
         return p;
@@ -34,28 +34,26 @@ public final class ToolPages {
         JButton clear = clearButton(s);
         Ui.sized(clear, 87);
         p.block("Browser data", SettingsPage.Kind.USER,
-                "Use this setting to control the storage of settings and history for Open Suite's browser. If you deselect this setting, you stop "
-              + "storing browser data, but any past data is retained.",
+                "Whether the settings and history of Open Suite's browser are stored. With this off nothing new is stored, but what was stored before is kept.",
                 () -> { s.setBool("browser.storeData", true); s.set("browser.dataFolder", def); ((JTextField) data[0]).setText(def); },
                 SettingsPage.check(s, "browser.storeData", true, "Store browser data"),
                 opensuite.ui.Sections.gap(5),
                 opensuite.ui.Sections.caption("Browser data folder (we recommend using a dedicated folder)"),
                 SettingsPage.line(22, data[0], 5, data[1]),
                 opensuite.ui.Sections.gap(15),
-                opensuite.ui.Sections.text("Remove all files from the specified folder, including files that weren't created by Open Suite."),
+                opensuite.ui.Sections.text("Delete every file in the folder given, including files Open Suite did not create."),
                 opensuite.ui.Sections.gap(5),
                 clear);
-        JLabel note = opensuite.ui.Sections.caption("Note: Scanning hostile websites without the sandbox increases the risk of your local system being compromised");
+        JLabel note = opensuite.ui.Sections.caption("Note: Without the sandbox, scanning a hostile website puts your local system at greater risk of compromise");
         p.block("Browser running", SettingsPage.Kind.PROJECT,
-                "Use these settings to control whether Open Suite's browser can run without a sandbox or attempt to use the GPU.",
+                "Whether Open Suite's browser may run without a sandbox, and whether it may use the GPU.",
                 () -> { s.setBool("browser.noSandbox", false); s.setBool("browser.gpu", true); },
                 SettingsPage.check(s, "browser.noSandbox", false, "Allow Open Suite's browser to run without a sandbox"),
                 OptionsPage.indent(note, 17),
                 opensuite.ui.Sections.gap(5),
                 SettingsPage.check(s, "browser.gpu", true, "Use the GPU"));
         p.block("Browser logging", SettingsPage.Kind.PROJECT,
-                "If this setting is selected then communication with Open Suite's browser is logged to the specified folder. A new pair of log "
-              + "files is started each time the browser is launched.",
+                "With this on, the exchanges between Open Suite and its browser are written to log files in the folder given. Each launch of the browser starts a new pair of files.",
                 () -> { s.setBool("browser.log", false); s.set("browser.logFolder", logDef); ((JTextField) log[0]).setText(logDef); },
                 SettingsPage.check(s, "browser.log", false, "Log browser communication"),
                 opensuite.ui.Sections.gap(5),

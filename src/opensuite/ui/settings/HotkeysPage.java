@@ -70,15 +70,14 @@ public final class HotkeysPage extends SettingsPage {
         // The table spans the page: 815 by 475 at the smallest font, 993 by 529 at the usual 13px.
         sp.setPreferredSize(new Dimension(815 + 89 * Ui.fontGrowth(), 475 + 27 * Ui.fontGrowth()));
 
-        JTextArea note = Sections.text("Select an action and double-click it to change its hotkey. All hotkeys must use the Control key "
-                + "(or the Command key on a Mac), and may also use modifiers such as Shift.");
+        JTextArea note = Sections.text("Double-click an action to give it a different hotkey. Every hotkey must include the Control key (the Command key on a Mac) and may add modifiers such as Shift.");
         note.setBorder(Ui.pad(1, 0, 0, 0));
         JPanel searchBox = new JPanel(new BorderLayout());
         searchBox.setOpaque(false);
         searchBox.add(search, BorderLayout.CENTER);
         Ui.sized(searchBox, 233);
         block("Hotkeys", Kind.USER,
-                "Use these settings to configure hotkeys for common actions.",
+                "Keyboard shortcuts for common actions.",
                 () -> { clearPrefix(s, "hotkey."); model.fireTableDataChanged(); },
                 note, Sections.gap(6), searchBox, Sections.gap(10), sp);
     }

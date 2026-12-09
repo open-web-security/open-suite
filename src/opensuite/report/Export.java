@@ -335,10 +335,9 @@ public final class Export {
         SimpleDateFormat fmt = new SimpleDateFormat("EEE MMM dd HH:mm:ss zzz yyyy", Locale.US);
         fmt.setTimeZone(TimeZone.getTimeZone("UTC"));
         out.append("<?xml version=\"1.1\"?>\n");
-        out.append("<!-- NOTE: Any NULL bytes in requests and responses are preserved within this output, even "
-                + "though this strictly breaks the XML syntax. If your XML parser rejects the NULL bytes then you "
-                + "will need to remove or replace these bytes before parsing. Alternatively, you can use the option "
-                + "to base64-encode requests and responses. -->\n");
+        out.append("<!-- NOTE: NULL bytes in requests and responses are written out as they are, although XML does not strictly allow them. "
+                + "A parser that refuses them needs the bytes removed or replaced first; the option to base64-encode "
+                + "requests and responses avoids the problem. -->\n");
         out.append(ITEMS_DOCTYPE);
         out.append("<items exportTool=\"Open Suite\" exportVersion=\"" + Advisory.esc(opensuite.ui.Main.VERSION)
                 + "\" exportTime=\"" + fmt.format(new Date()) + "\">\n");

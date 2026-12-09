@@ -88,7 +88,7 @@ public class OptionsPanel extends OptionsPage {
         // back as a new attack has it.
         restore = () -> saveToProject.setSelected(false);
         JPanel save = section("Save attack",
-                Ui.note("Use this setting to save the attack with the project when it finishes. A saved attack is stored in a folder "
+                Ui.note("Keep this attack with the project once it finishes. A saved attack is stored in a folder "
                         + "alongside the project file and can be reopened from Intruder > Open saved attack."),
                 saveToProject);
         // The first heading shares its line with a button and so
@@ -97,17 +97,17 @@ public class OptionsPanel extends OptionsPage {
         save.setBorder(Ui.pad(11, opensuite.ui.Sections.MARGIN, 20, opensuite.ui.Sections.MARGIN));
         restore = () -> { updateContentLength.setSelected(true); setConnectionHeader.setSelected(true); };
         section("Request headers",
-                Ui.note("These settings control whether Intruder updates the configured request headers during attacks."),
+                Ui.note("Which request headers Intruder keeps up to date itself during an attack."),
                 updateContentLength, setConnectionHeader);
         restore = () -> { retries.setText("3"); retryPause.setText("2000"); };
         section("Error handling",
-                Ui.note("These settings control how Intruder handles network errors during the attack."),
+                Ui.note("What Intruder does when a network error occurs during the attack."),
                 OptionsPage.fieldRow("Number of retries on network failure:", retries, ""),
                 OptionsPage.fieldRow("Pause before retry (milliseconds):", retryPause, ""));
         restore = () -> { storeRequests.setSelected(true); storeResponses.setSelected(true); storeFullPayloads.setSelected(false);
                           baselineRequest.setSelected(true); dosMode.setSelected(false); };
         section("Attack results",
-                Ui.note("These settings control what information is captured in attack results."),
+                Ui.note("What is recorded in the attack results."),
                 storeRequests, storeResponses, baselineRequest, dosMode, storeFullPayloads);
 
         group(pauseAppears, pauseMissing);
@@ -126,8 +126,8 @@ public class OptionsPanel extends OptionsPage {
         pauseOptions.add(optionsLabel, BorderLayout.WEST);
         pauseOptions.add(stack(pauseAppears, pauseMissing), BorderLayout.CENTER);
         section("Auto-pause attack",
-                Ui.note("Use this setting to automatically pause the attack when a specified expression "
-                        + "appears or is missing in a response."),
+                Ui.note("Pause the attack by itself when an expression you give "
+                        + "is found in a response, or is absent from one."),
                 autoPause, opensuite.ui.Sections.gap(5), pauseOptions,
                 opensuite.ui.Sections.gap(5), opensuite.ui.Sections.fill(pauseList.panel()),
                 opensuite.ui.Sections.gap(10), beside("Match type:", stack(pauseSimple, pauseRegex)),
@@ -136,7 +136,7 @@ public class OptionsPanel extends OptionsPage {
         restore = () -> { flagMatches.setSelected(false); grepList.set(DEFAULT_GREP);
                           matchSimple.setSelected(true); matchCase.setSelected(false); matchNoHeaders.setSelected(true); };
         section("Grep - Match",
-                Ui.note("These settings can be used to flag result items containing specified expressions."),
+                Ui.note("Flag the results whose responses contain the expressions listed here."),
                 flagMatches, opensuite.ui.Sections.gap(5), opensuite.ui.Sections.fill(grepList.panel()),
                 opensuite.ui.Sections.gap(10), beside("Match type:", stack(matchSimple, matchRegex)),
                 opensuite.ui.Sections.gap(5), matchCase, matchNoHeaders);
@@ -177,7 +177,7 @@ public class OptionsPanel extends OptionsPage {
         extractPanel.add(xsp, BorderLayout.CENTER);
         restore = () -> { extractOn.setSelected(false); extracts.clear(); refreshExtracts(); extractMax.setText("100"); };
         section("Grep - Extract",
-                Ui.note("These settings can be used to extract useful information from responses into the attack results table."),
+                Ui.note("Pull useful values out of the responses into the attack results table."),
                 extractOn, opensuite.ui.Sections.gap(5), opensuite.ui.Sections.fill(extractPanel),
                 opensuite.ui.Sections.gap(5), OptionsPage.fieldRow("Maximum capture length:", extractMax, ""));
 
@@ -191,7 +191,7 @@ public class OptionsPanel extends OptionsPage {
             c.setPreferredSize(new Dimension(c.getPreferredSize().width, Ui.tall(20)));
         }
         section("Grep - Payloads",
-                Ui.note("These settings can be used to flag result items containing reflections of the submitted payload."),
+                Ui.note("Flag the results whose responses reflect the payload that was sent."),
                 payloadGrep,
                 OptionsPage.indent(payloadCase, 17),
                 OptionsPage.indent(payloadNoHeaders, 17),
@@ -199,7 +199,7 @@ public class OptionsPanel extends OptionsPage {
 
         restore = () -> { follow[0].setSelected(true); redirectCookies.setSelected(false); };
         section("Redirections",
-                Ui.note("These settings control how Intruder handles redirections when performing attacks."),
+                Ui.note("What Intruder does with redirections during an attack."),
                 beside("Follow redirections:", stack(follow)),
                 redirectCookies);
 
@@ -208,14 +208,14 @@ public class OptionsPanel extends OptionsPage {
         syncOverrides();
         restore = () -> { h1Override.setOn(true); h1Reuse.setSelected(true); syncOverrides(); };
         section("HTTP/1 connection reuse",
-                Ui.note("Use this setting to control whether Intruder reuses the same connection for multiple HTTP/1 "
-                        + "requests during this attack. This can increase the speed of the attack."),
+                Ui.note("Whether Intruder sends several HTTP/1 requests over one connection "
+                        + "in this attack. Reusing connections can make the attack faster."),
                 opensuite.ui.Sections.fill(overrideRow(h1Override, "Override the project-level HTTP/1 setting")),
                 opensuite.ui.Sections.gap(10), OptionsPage.indent(h1Reuse, 16));
         restore = () -> { h2Override.setOn(false); h2Default.setSelected(true); syncOverrides(); };
         section("HTTP version",
-                Ui.note("Use this setting to control whether Intruder defaults to HTTP/1 or HTTP/2 for outbound "
-                        + "connections over TLS during this attack."),
+                Ui.note("Whether Intruder starts with HTTP/1 or HTTP/2 on TLS "
+                        + "connections in this attack."),
                 opensuite.ui.Sections.fill(overrideRow(h2Override, "Override the project-level HTTP/2 setting")),
                 opensuite.ui.Sections.gap(10), OptionsPage.indent(h2Default, 16));
         restore = null;

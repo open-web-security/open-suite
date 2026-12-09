@@ -61,16 +61,15 @@ public final class SuitePages {
             return new String[] { "true", name.strip(), new java.text.SimpleDateFormat("yyyy-MM-dd HH:mm").format(new java.util.Date()), opensuite.core.RestApi.hash(key) };
         });
         JLabel heading = Ui.heading("API Keys");
-        JComponent configure = (JComponent) opensuite.ui.Sections.text("Use these settings to configure the REST API.");
+        JComponent configure = (JComponent) opensuite.ui.Sections.text("The keys that clients of the REST API sign in with.");
         configure.setBorder(Ui.pad(1, 0, 0, 0));
         // The heading row is 4px taller here, leaving room for a button.
         JPanel block = p.block("REST API", SettingsPage.Kind.USER,
-                "The REST API can be used by other tools to integrate with Open Suite. The REST API exposes sensitive functionality and data, so "
-              + "keep it on the loopback address and require an API key unless you have a reason not to.",
+                "Other tools can work with Open Suite through its REST API. The API gives access to sensitive functions and data, so keep it on the loopback address and require an API key unless you have a reason not to.",
                 () -> { SettingsPage.clearPrefix(s, "rest."); running.setSelected(false); },
                 configure,
                 opensuite.ui.Sections.gap(6),
-                opensuite.ui.Sections.text("Once configured, the list of endpoints is at: [Service URL]/[API key]/v0.1/"),
+                opensuite.ui.Sections.text("When this is set up, the endpoints are listed at: [Service URL]/[API key]/v0.1/"),
                 opensuite.ui.Sections.gap(5),
                 SettingsPage.line(22, url, 20, change, 10, state),
                 running,
@@ -97,7 +96,7 @@ public final class SuitePages {
         JCheckBox auto = Ui.check("Enable auto-updates (requires restart)", false);
         auto.setEnabled(false);
         p.block("Updates [installer version only]", SettingsPage.Kind.USER,
-                "Use this setting to select the update channel that Open Suite should use.",
+                "The update channel Open Suite takes its updates from.",
                 () -> SettingsPage.clearPrefix(s, "updates."),
                 auto,
                 opensuite.ui.Sections.gap(6), OptionsPage.indent(SettingsPage.line(22, channelLabel, channel), 10), opensuite.ui.Sections.gap(11),
@@ -124,16 +123,15 @@ public final class SuitePages {
         submit.setEnabled(false);
         submit.setToolTipText("Open Suite has no feedback service and sends no data. Use the local log below instead.");
         p.block("Performance feedback", SettingsPage.Kind.USER,
-                "You can help improve Open Suite by submitting feedback about its performance. Your feedback contains technical information about Open Suite's internal functioning.",
+                "Feedback about performance helps to improve Open Suite. It contains technical information about how Open Suite is working internally.",
                 () -> s.setBool("perf.logLocal", false),
                 OptionsPage.indent(submit, 15),
                 opensuite.ui.Sections.gap(8),
-                opensuite.ui.Sections.text("You can also report a performance problem on the project's issue tracker. To help diagnose a problem specific to your "
-                        + "instance, please include your debug ID. This identifies the session in which the problem occurred."),
+                opensuite.ui.Sections.text("Performance problems can also be reported on the project's issue tracker. Include your debug ID with a problem particular to your installation: it identifies the session where the problem happened."),
                 opensuite.ui.Sections.gap(5),
                 SettingsPage.line(22, opensuite.ui.Sections.caption("Debug ID:"), 5, debugId, 5, copy),
                 opensuite.ui.Sections.gap(14), email, opensuite.ui.Sections.gap(15),
-                opensuite.ui.Sections.text("You can log performance data to a local directory. Attach the resultant file to your report to help diagnose the problem."),
+                opensuite.ui.Sections.text("Performance data can be logged to a local directory. Attach the file it produces to your report to help find the cause."),
                 opensuite.ui.Sections.gap(5),
                 OptionsPage.indent(SettingsPage.line(22, SettingsPage.check(s, "perf.logLocal", false, "Log performance data to a local directory:"), 5, logDir[0], 5, logDir[1]), 17), opensuite.ui.Sections.gap(0));
         long maxMb = Runtime.getRuntime().maxMemory() / (1024 * 1024);
@@ -145,13 +143,13 @@ public final class SuitePages {
         for (JRadioButton b : r) b.addItemListener(e -> show.run());
         show.run();
         p.restoreMark().block("Maximum memory usage", SettingsPage.Kind.USER,
-                "Set the maximum system memory available to Open Suite. Changes apply at the next start. The limit for this session is " + maxMb + " MB.",
+                "The most system memory Open Suite may use. A change applies at the next start. The limit for this session is " + maxMb + " MB.",
                 () -> { r[0].setSelected(true); s.set("perf.memory.mode", "half"); custom.setText(String.valueOf(half)); },
                 opensuite.ui.Sections.text("A higher limit improves performance for large projects and long audits, at the expense of other processes on the system.", 1 + Ui.fontGrowth()),
                 opensuite.ui.Sections.gap(6 + Ui.fontGrowth()),
-                opensuite.ui.Sections.text("Adjust this limit to balance performance with your system's needs:\n"
-                        + "    \u2022  Decrease it if Open Suite's memory use is impacting your system performance.\n"
-                        + "    \u2022  Increase it to speed up Open Suite when working on large projects or if you have spare RAM."),
+                opensuite.ui.Sections.text("Set this limit to suit your system:\n"
+                        + "    \u2022  Lower it if Open Suite's memory use is slowing your system down.\n"
+                        + "    \u2022  Raise it to make Open Suite faster on large projects, or if you have RAM to spare."),
                 opensuite.ui.Sections.gap(21 + Ui.fontGrowth()),
                 r[0], SettingsPage.line(22, r[1], 9, custom, 5, opensuite.ui.Sections.caption("MB")));
         ProjectExtras.memory(p, ctx);
@@ -164,7 +162,7 @@ public final class SuitePages {
         JRadioButton[] r = SettingsPage.radios(s, "temp.mode", "default", new String[]{"default", "custom"}, "Use default system temp directory", "Use custom location:");
         JComponent[] dir = SettingsPage.path(s, "temp.dir", "", true, "Choose folder ...", 214);
         p.block("Temporary files location", SettingsPage.Kind.USER,
-                "Use this setting to configure where Open Suite should store temporary files. Changes will take effect when you restart Open Suite.",
+                "The folder where Open Suite keeps its temporary files. A change takes effect at the next start.",
                 () -> { s.set("temp.mode", "default"); s.set("temp.dir", ""); },
                 r[0], SettingsPage.line(22, r[1], 7, dir[0], 5, dir[1]));
         return p;
@@ -175,12 +173,11 @@ public final class SuitePages {
         SettingsPage p = new SettingsPage();
         JCheckBox pause = SettingsPage.check(s, "startup.pauseTasks", true, "<html>Select <b>Pause automated tasks</b> by default</html>");
         p.block("Automated tasks on startup", SettingsPage.Kind.USER,
-                "Use this setting to control whether the \"Pause automated tasks\" checkbox is selected by default when you open a project at startup.",
+                "Whether the \"Pause automated tasks\" box is already ticked when you open a project at startup.",
                 () -> s.setBool("startup.pauseTasks", true),
                 pause);
         p.restoreMark().block("Unrecognized project files", SettingsPage.Kind.USER,
-                "Use this setting to configure whether a project file from a different installation of Open Suite should be automatically trusted or not.\n"
-              + "By opting not to trust these project files, we will open the project with any potentially harmful settings removed.",
+                "Whether a project file from another installation of Open Suite is trusted automatically.\nA project that is not trusted is opened with any settings that could do harm removed.",
                 () -> s.setBool(opensuite.ui.StateIO.ALWAYS_TRUST, true),
                 SettingsPage.check(s, opensuite.ui.StateIO.ALWAYS_TRUST, true, "Always trust project files"));
         return p;
@@ -190,7 +187,7 @@ public final class SuitePages {
         Settings s = ctx.settings();
         SettingsPage p = new SettingsPage();
         p.block("Open Suite's closing behavior", SettingsPage.Kind.USER,
-                "Use this setting to control whether a confirmation alert appears when you close Open Suite.",
+                "Whether Open Suite asks you to confirm before it closes.",
                 () -> s.setBool("suite.noConfirmClose", false),
                 SettingsPage.check(s, "suite.noConfirmClose", false, "Don't confirm before closing Open Suite"));
         return p;

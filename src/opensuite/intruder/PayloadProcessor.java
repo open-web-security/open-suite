@@ -148,11 +148,9 @@ public class PayloadProcessor extends JPanel {
 
         add(opensuite.ui.Sections.column(0,
                 opensuite.ui.Sections.fill(Ui.section("Payload processing",
-                        "You can define rules to perform various processing tasks on each payload "
-                      + "before it is used.", rulesRow)),
+                        "Rules that process each payload in turn before it is used.", rulesRow)),
                 opensuite.ui.Sections.fill(Ui.section("Payload encoding",
-                        "This setting can be used to URL-encode selected characters within the final "
-                      + "payload, for safe transmission within HTTP requests.", encoding))), BorderLayout.CENTER);
+                        "URL-encode the characters given here in the finished payload, so that it travels safely in an HTTP request.", encoding))), BorderLayout.CENTER);
     }
 
     private boolean allEnabled() {

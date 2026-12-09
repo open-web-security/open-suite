@@ -1560,7 +1560,7 @@ public class DashboardTool implements ToolModule {
         bar.add(right, BorderLayout.EAST);
 
         JPanel empty = opensuite.ui.EmptyState.of("No event log items to show",
-                "The event log shows key task events, such as start times, alerts, and progress updates.", null);
+                "The event log records the main events of a task: when it started, its alerts, and how far it has got.", null);
         eventArea.setOpaque(false);
         eventArea.add(empty, "empty");
         JScrollPane sp = new JScrollPane(eventTable);

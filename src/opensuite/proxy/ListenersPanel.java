@@ -61,8 +61,7 @@ public class ListenersPanel extends JPanel {
         add(opensuite.ui.Sections.column(0,
                 opensuite.ui.Sections.besideTable(Ui.buttonColumn(add, edit, remove), opensuite.ui.Sections.withArrow(Ui.scroll(table), 720, 150)),
                 opensuite.ui.Sections.gap(15),
-                opensuite.ui.Sections.text("Each installation of Open Suite generates its own CA certificate that Proxy listeners can use when negotiating TLS "
-                        + "connections. You can import or export this certificate for use in other tools or another installation of Open Suite."),
+                opensuite.ui.Sections.text("Every installation of Open Suite creates a CA certificate of its own, which Proxy listeners use to set up TLS connections. Export it for use in another tool or installation, or import one to use in its place."),
                 opensuite.ui.Sections.gap(15),
                 caRow), BorderLayout.CENTER);
 

@@ -55,9 +55,7 @@ public class ComparerTool implements ToolModule {
         cards(secondCards, secondList);
 
         // Heading and a one-line description.
-        JTextArea intro = opensuite.ui.Sections.text("This function lets you do a word- or byte-level comparison "
-                + "between different data. You can load, paste, or send data here from other "
-                + "tools and then select the comparison you want to perform.");
+        JTextArea intro = opensuite.ui.Sections.text("Compare two pieces of data word by word or byte by byte. Load or paste data here, or send it from another tool, then pick the comparison to run.");
         JPanel headRow = new JPanel(new BorderLayout());
         headRow.setOpaque(false);
         JLabel title = Ui.heading("Comparer");

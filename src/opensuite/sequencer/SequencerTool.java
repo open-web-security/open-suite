@@ -191,18 +191,18 @@ public class SequencerTool implements ToolModule {
 
         opensuite.ui.OptionsPage page = new opensuite.ui.OptionsPage();
         page.section("Live capture",
-                Ui.note("Use these settings to control the engine used for making HTTP requests and harvesting tokens when performing the live capture."),
+                Ui.note("How the live capture sends its requests and collects tokens."),
                 line(22, threadsLabel, 5, threadsField),
                 line(22, throttleLabel, 5, throttleField),
                 ignore);
         page.section("Token handling",
-                Ui.note("Use these settings to control how tokens are handled during analysis."),
+                Ui.note("How tokens are prepared before they are analysed."),
                 padRow, padWith, optBase64);
         page.section("Token analysis",
-                Ui.note("Use these settings to control the types of analysis performed by Sequencer."),
+                Ui.note("Which kinds of analysis Sequencer carries out."),
                 optCount, optTransitions,
                 opensuite.ui.Sections.gap(5),
-                opensuite.ui.Sections.text("The options below control the types of analysis that are performed at the bit level."),
+                opensuite.ui.Sections.text("The options below choose the analyses carried out at the bit level."),
                 opensuite.ui.Sections.gap(5),
                 bitTests);
         return page;
@@ -368,8 +368,7 @@ public class SequencerTool implements ToolModule {
         list.setPreferredSize(new Dimension(240, 100));
 
         JPanel head = opensuite.ui.Sections.section("Manual load",
-                "This function allows you to load Sequencer with a sample of tokens that you have already obtained, "
-                + "and then perform the statistical analysis on the sample.",
+                "Load a sample of tokens you already have, and run the statistical analysis on it.",
                 analyse, opensuite.ui.Sections.gap(10), counters);
         head.setBorder(Ui.pad(8, opensuite.ui.Sections.MARGIN, 15, opensuite.ui.Sections.MARGIN));
 
@@ -476,8 +475,7 @@ public class SequencerTool implements ToolModule {
         requestTable.getSelectionModel().addListSelectionListener(e -> {
             if (!e.getValueIsAdjusting()) selectReceived(requestTable.getSelectedRow());
         });
-        requestTable.setToolTipText("Find a request within the application which returns a token "
-            + "whose randomness you want to analyse, and send it here");
+        requestTable.setToolTipText("Find a request in the application that returns the token whose randomness you want to test, and send it here");
         JScrollPane reqScroll = Ui.scroll(requestTable);
         // This list is held to a fixed, narrow width with the start
         // arrow beside it, rather than stretching it across the whole tab.
@@ -505,11 +503,10 @@ public class SequencerTool implements ToolModule {
         panel.setBorder(null);
         panel.add(opensuite.ui.Sections.page(
             opensuite.ui.Sections.section("Select live capture request",
-                "Send requests here from other tools to configure a live capture. Select the request to use, "
-                + "configure the other options below, then click \"Start live capture\".",
+                "Requests sent here from other tools can be used for a live capture. Pick the request, set the options below, then click \"Start live capture\".",
                 reqRow, opensuite.ui.Sections.gap(20), startRow),
             opensuite.ui.Sections.section("Token location within response",
-                "Select the location in the response where the token appears.",
+                "Mark where in the response the token appears.",
                 buildTokenLocation())), BorderLayout.CENTER);
         return panel;
     }

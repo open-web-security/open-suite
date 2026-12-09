@@ -45,7 +45,7 @@ public final class InterfacePages {
         layout.add(SettingsPage.groupRule());
         layout.add(SettingsPage.radioGroup("Display mode", 12, mode));
         p.block("Default side panel layout", SettingsPage.Kind.USER,
-                "Use these settings to choose the default layout for side panels in all tools except Intruder.",
+                "The layout side panels start with, in every tool except Intruder.",
                 () -> { s.remove("sidepanel.position"); s.remove("sidepanel.mode"); pos[1].setSelected(true); mode[0].setSelected(true); },
                 layout);
 
@@ -64,7 +64,7 @@ public final class InterfacePages {
             }
         }, "Widget", new String[] { "Show", "Open by default", "Wrap text" }, 83, 205, 120, 179, 150);
         p.block("Inspector widgets", SettingsPage.Kind.USER,
-                "Use these settings to adjust how widgets are displayed in the inspector.",
+                "How the widgets in the Inspector are shown.",
                 () -> { SettingsPage.clearPrefix(s, "inspector."); names.clear(); names.addAll(List.of(INSPECTOR_WIDGETS)); table.repaint(); },
                 table);
         return p;
@@ -114,10 +114,10 @@ public final class InterfacePages {
         CheckTable requestViews = viewsTable(s, "editor.request.", REQUEST_VIEWS, resetRequest);
         CheckTable responseViews = viewsTable(s, "editor.response.", RESPONSE_VIEWS, resetResponse);
         p.block("Message editor request views", SettingsPage.Kind.USER,
-                "Use these settings to adjust which views are available from the toolbar above each request and in which order they appear.",
+                "The views offered in the toolbar above each request, and their order.",
                 () -> resetRequest[0].run(), requestViews);
         p.block("Message editor response views", SettingsPage.Kind.USER,
-                "Use these settings to adjust which views are available from the toolbar above each response and in which order they appear.",
+                "The views offered in the toolbar above each response, and their order.",
                 () -> resetResponse[0].run(), responseViews);
         JTextField font = Ui.field(s.get("editor.font", "Monospaced " + Theme.FONT_SIZE + "pt"));
         font.setEditable(false);
@@ -144,7 +144,7 @@ public final class InterfacePages {
         for (Component c : new Component[] { fontLabel, Box.createHorizontalStrut(5), font, Box.createHorizontalStrut(5), change }) fontRow.add(c);
         fontRow.setPreferredSize(new Dimension(fontLabel.getPreferredSize().width + 10 + 314 + change.getPreferredSize().width, Ui.tall(22)));
         p.block("HTTP message display", SettingsPage.Kind.USER,
-                "Use these settings to control how HTTP messages are displayed.",
+                "How HTTP messages are shown in the message editor.",
                 () -> SettingsPage.clearPrefix(s, "editor.display."),
                 fontRow, opensuite.ui.Sections.gap(10),
                 SettingsPage.check(s, "editor.display.highlightRequest", true, "Highlight request syntax"),
@@ -269,7 +269,7 @@ public final class InterfacePages {
         JPanel accentRow = SettingsPage.line(22, accentLabel, 5, accent, 8, accentDefault);
         accentRow.setBorder(Ui.pad(5, 0, 0, 0));
         p.block("Appearance", SettingsPage.Kind.USER,
-                "Use these settings to control the appearance of the user interface. Changing the theme or the accent colour restarts the application so that it applies to every panel.",
+                "The look of the interface. A change of theme or accent colour restarts the application, so that every panel takes it up.",
                 () -> { s.remove("ui.fontSize"); },   // back to following the desktop
                 SettingsPage.line(22, opensuite.ui.Sections.caption("Font size:"), 5, fontSize), themeRow, accentRow);
         if (existingDisplay != null) p.addSection(existingDisplay);
@@ -315,11 +315,11 @@ public final class InterfacePages {
         dpiRow.setBorder(BorderFactory.createCompoundBorder(Ui.pad(4, 0, 0, 0), dpiRow.getBorder()));
         factorIndented.setBorder(BorderFactory.createCompoundBorder(Ui.pad(4, 0, 0, 0), factorIndented.getBorder()));
         p.restoreMark().block("Scaling", SettingsPage.Kind.USER,
-                "Use these settings to control the appearance on high-resolution displays. Changing the scale factor restarts the application.",
+                "The size of the interface on high-resolution displays. A change of scale restarts the application.",
                 () -> { opensuite.ui.UiScale.clearSaved(); configure.setSelected(false); systemDpi.setSelected(false); enable.run(); },
                 configure, dpiRow, factorIndented);
         p.block("Title bar appearance", SettingsPage.Kind.USER,
-                "Choose whether the top-level menu is merged with your system's title bar. Disable this to use your operating system's window styling. Restart for any changes to take effect.",
+                "The top-level menu can sit in the window's title bar. Turn this off to have your operating system's own title bar. A change takes effect at the next start.",
                 () -> s.setBool("ui.mergeTitleBar", !opensuite.core.Os.MAC),
                 SettingsPage.check(s, "ui.mergeTitleBar", !opensuite.core.Os.MAC, "Merge top-level menu with system title bar"));
         JRadioButton[] zebra = SettingsPage.radios(s, "ui.zebra", "on", new String[]{"on", "off"}, "Zebra stripe", "No zebra stripe");
@@ -344,7 +344,7 @@ public final class InterfacePages {
         zebra[1].setBounds(second, th + 16, 200, Ui.tall(18));
         for (JComponent c : new JComponent[] { striped, plain, zebra[0], zebra[1] }) previews.add(c);
         p.block("Table appearance", SettingsPage.Kind.USER,
-                "Use this setting to control the interface and behaviour of your tables.",
+                "The look of tables throughout Open Suite.",
                 () -> { s.set("ui.zebra", "on"); zebra[0].setSelected(true); },
                 previews);
         JRadioButton[] ev = SettingsPage.radios(s, "ui.issueEvidence", "grouped", new String[]{"grouped", "ungrouped"}, "Grouped evidence", "Ungrouped evidence");

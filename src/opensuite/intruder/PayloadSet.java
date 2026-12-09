@@ -54,7 +54,7 @@ public class PayloadSet extends JPanel {
 
         this.typeRow = summary(Ui.label("0"), Ui.label("0"));
         JPanel config = Ui.section("Payload configuration",
-                "This payload type lets you configure a simple list of strings that are used as payloads.",
+                "A plain list of strings, each used as a payload.",
                 cards);
         setLayout(new BorderLayout());
         body = opensuite.ui.Sections.column(0, opensuite.ui.Sections.fill(typeRow), opensuite.ui.Sections.fill(config),

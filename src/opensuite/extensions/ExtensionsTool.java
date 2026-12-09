@@ -42,12 +42,9 @@ public class ExtensionsTool implements ToolModule {
                         "Startup and load behaviour for extensions, and the Java, Python and Ruby runtimes they use, are configured under Settings > Extensions.");
         ScriptLibraryPanel library = new ScriptLibraryPanel(null,
                 "Script library",
-                "Scripts are small pieces of Java that run from tools across Open Suite to carry out a range of tasks: "
-                      + "filters, custom actions, custom columns and scan checks. Use the library to manage your scripts in one "
-                      + "place, then load them directly in compatible tools when needed.",
+                "A script is a small piece of Java that a tool runs to do a job: a filter, a custom action, a custom column or a scan check. The library keeps your scripts in one place, ready to load into any tool that takes them.",
                 "Customize Open Suite with Java-based scripts",
-                "To get started, create or import a new script. Looking for ideas? Use a built-in template to create "
-                      + "your script or browse the project's GitHub repository for ready-to-use scripts.",
+                "To begin, create a script or import one. For ideas, start from a built-in template or look through the ready-made scripts in the project's GitHub repository.",
                 checker(ctx));
         // "edit script" in a custom actions panel opens the script here.
         if (ctx != null) ctx.scripts().setLibraryOpener(script -> {

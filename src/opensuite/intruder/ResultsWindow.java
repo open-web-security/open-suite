@@ -742,8 +742,7 @@ public class ResultsWindow extends JFrame {
         String how = s == null ? "ask" : s.get(IntruderSettingsPanel.CLOSE_FINISHED, "ask");
         if ("ask".equals(how)) {
             opensuite.ui.NoticeDialog.Answer a = opensuite.ui.NoticeDialog.ask(this, opensuite.ui.NoticeDialog.Kind.INFO,
-                    "Save attack?", "If you keep the attack in memory, you can open it again from Intruder > Attack results "
-                            + "until you close Open Suite.", null, null, "Remember my choice", 2,
+                    "Save attack?", "An attack kept in memory can be opened again from Intruder > Attack results until Open Suite is closed.", null, null, "Remember my choice", 2,
                     "Save to project file", "Keep in memory", "Discard");
             how = a.button() == 0 ? "save" : a.button() == 1 ? "memory" : a.button() == 2 ? "delete" : "cancel";
             if (a.ticked() && !a.dismissed() && s != null) s.set(IntruderSettingsPanel.CLOSE_FINISHED, how);

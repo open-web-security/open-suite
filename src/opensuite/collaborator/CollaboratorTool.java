@@ -111,7 +111,7 @@ public class CollaboratorTool implements ToolModule {
         JLabel emptyIcon = new JLabel(opensuite.ui.Glyphs.search(64, opensuite.ui.Theme.BORDER));
         JLabel emptyTitle = new JLabel("Your interactions will appear here");
         emptyTitle.setFont(new Font("Dialog", Font.BOLD, 18));
-        JTextArea emptyText = Ui.note("Click \"Copy to clipboard\" to generate Collaborator payloads that you can use when testing");
+        JTextArea emptyText = Ui.note("\"Copy to clipboard\" makes Collaborator payloads for you to use in your testing");
         Ui.sizeNote(emptyText, 420);
         JButton learn = Ui.button("Learn more");
         learn.addActionListener(e -> opensuite.ui.Unbuilt.openProject(table));

@@ -41,12 +41,12 @@ public class MatchReplacePanel extends JPanel {
 
         add(Sections.page(
                 Sections.section("HTTP match and replace rules",
-                        "Use these settings to automatically replace parts of HTTP requests and responses passing through the Proxy.",
+                        "Rules that find parts of the requests and responses going through the Proxy and replace them.",
                         options(() -> { server.matchReplace.clear(); server.matchReplace.addAll(MatchReplaceRule.defaults());
                                         http.fireTableDataChanged(); }), null,
                         httpScope, Sections.gap(12), httpRules),
                 Sections.section("WebSocket match and replace rules",
-                        "Use these settings to automatically replace parts of WebSocket messages passing through the Proxy.",
+                        "Rules that find parts of the WebSocket messages going through the Proxy and replace them.",
                         options(() -> { server.wsMatchReplace.clear(); ws.fireTableDataChanged(); }), null,
                         wsScope, Sections.gap(12), wsRules)), BorderLayout.CENTER);
     }

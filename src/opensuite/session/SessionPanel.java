@@ -43,13 +43,13 @@ public class SessionPanel extends SettingsPage {
         JButton openTracer = Ui.button("Open sessions tracer");
         openTracer.addActionListener(e -> openTracer());
         block("Session handling rules", Kind.PROJECT,
-                "You can define session handling rules to make Open Suite perform specific actions when making HTTP requests. "
-              + "Each rule has a defined scope (for particular tools, URLs or parameters), and can perform actions such as adding session cookies, "
-              + "logging in to the application, or checking session validity. Before each request is issued, the rules that are in scope for it "
-              + "are applied in sequence. Use these settings to manage your active session handling rules.",
+                "A session handling rule makes Open Suite do something each time it sends a request. "
+              + "A rule has a scope (certain tools, URLs or parameters) and one or more actions, for example adding session cookies, "
+              + "logging in to the application or checking that the session is still valid. Before a request goes out, every rule whose scope covers it "
+              + "is applied, in the order listed.",
                 () -> { sm.rules().clear(); sm.rules().add(SessionManager.defaultRule()); ruleModel.fireTableDataChanged(); },
                 underDescription(), buildRules(), Sections.gap(15),
-                Sections.text("Use the sessions tracer to monitor or troubleshoot the behavior of your session handling rules."),
+                Sections.text("The sessions tracer shows what your session handling rules are doing, for checking or fault-finding."),
                 Sections.gap(5), openTracer);
 
         JCheckBox[] feeds = new JCheckBox[SessionManager.JAR_TOOLS.length];
@@ -68,19 +68,17 @@ public class SessionPanel extends SettingsPage {
         JButton openJar = Ui.button("Open cookie jar");
         openJar.addActionListener(e -> openCookieJar());
         block("Cookie jar", Kind.PROJECT,
-                "Open Suite maintains a cookie jar that stores all of the cookies issued by visited web sites. Session handling rules can use and "
-              + "update these cookies to maintain valid sessions with applications that are being tested. You can use the settings below to "
-              + "control how the cookie jar is updated automatically, based on traffic from particular tools.",
+                "Open Suite keeps a cookie jar holding every cookie that visited web sites have issued. Session handling rules read and update these cookies to keep sessions with the tested applications valid. The settings below decide which tools' traffic updates the cookie jar automatically.",
                 () -> { for (int n = 0; n < feeds.length; n++) {
                             s.remove(SessionManager.jarKey(SessionManager.JAR_TOOLS[order[n]]));
                             feeds[n].setSelected(order[n] == 0);
                         } },
-                Sections.text("Use these settings to control which tools can update the cookie jar."),
+                Sections.text("The tools whose traffic may update the cookie jar."),
                 Sections.gap(4), grid, Sections.gap(4), openJar);
 
         block("Macros", Kind.PROJECT,
-                "A macro is a sequence of one or more requests. You can use macros within session handling rules to perform tasks such as "
-              + "logging in to the application, obtaining anti-CSRF tokens, etc. Use these settings to manage your macros.",
+                "A macro is one request or several, sent in order. Session handling rules run macros for jobs such as "
+              + "logging in to the application or fetching an anti-CSRF token.",
                 () -> { sm.macros().clear(); macroModel.fireTableDataChanged(); },
                 underDescription(), buildMacros());
 

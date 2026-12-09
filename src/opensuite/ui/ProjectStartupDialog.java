@@ -175,7 +175,7 @@ public final class ProjectStartupDialog extends JDialog {
         JPanel leftSide = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
         leftSide.setOpaque(false);
         leftSide.add(helpGlyph());
-        JLabel welcome = new JLabel("Welcome to Open Suite. Use the options below to create or open a project.");
+        JLabel welcome = new JLabel("Welcome to Open Suite. Create a project or open one with the options below.");
         welcome.setFont(Ui.PLAIN);
         leftSide.add(welcome);
         p.add(leftSide, BorderLayout.WEST);

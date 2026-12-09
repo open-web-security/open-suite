@@ -98,8 +98,7 @@ public class WebSocketsPanel extends JPanel {
         CardLayout cards = new CardLayout();
         JPanel body = new JPanel(cards);
         body.add(EmptyState.of(EmptyState.art(0.77), 33, "WebSockets history is empty",
-                "This displays the history of all WebSocket traffic sent between Open Suite's browser and your target "
-                + "applications. WebSockets provide long-lived connections for streaming data and other asynchronous traffic.",
+                "The history of all WebSocket traffic between Open Suite's browser and your target applications. A WebSocket is a long-lived connection used for streaming data and other asynchronous traffic.",
                 325, Theme.BG, EmptyState.learnMore(), open), "empty");
         body.add(content, "content");
         Runnable sync = () -> cards.show(body, model.all.isEmpty() ? "empty" : "content");

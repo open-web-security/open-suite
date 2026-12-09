@@ -1062,7 +1062,7 @@ public class RepeaterTool implements ToolModule {
         pages.setOpaque(false);
         pages.add(opensuite.ui.TabStrip.wrap(tabs, () -> newBlankTab(), this::plusMenu), "tabs");
         pages.add(new opensuite.ui.ToolIntro("Repeater",
-                "Modify and resend individual requests to test how the server's response changes based on your input.",
+                "Change single requests and send them again, to see how your input alters the server's response.",
                 opensuite.ui.ToolIntro.arrows(), 51, 268, this::closeIntro, () -> {
             ctx.settings().setBool(INTRO_HIDDEN, true);
             closeIntro();
@@ -1591,7 +1591,7 @@ public class RepeaterTool implements ToolModule {
             // Laid out to a fixed measure: the note on two lines, a gap, the
             // two inputs at one width with their tick boxes set in under them, and
             // room above the buttons.
-            JTextArea about = Ui.note("Specify the details of the server to which the request will be sent.");
+            JTextArea about = Ui.note("The server this request is sent to.");
             Ui.sizeNote(about, 290);
             for (JCheckBox box : new JCheckBox[]{ sni, https }) {
                 box.setBorder(BorderFactory.createCompoundBorder(Ui.pad(0, 8, 0, 0), box.getBorder()));

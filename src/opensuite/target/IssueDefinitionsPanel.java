@@ -42,7 +42,7 @@ public class IssueDefinitionsPanel extends JPanel {
         setBackground(Theme.BG);
 
         JLabel title = Ui.heading("Issue definitions");
-        JLabel note = Ui.label("This listing contains the definitions of all issues that can be detected by the scan engine.");
+        JLabel note = Ui.label("The definitions of every issue the scan engine can detect.");
         note.setForeground(Theme.TEXT);
         open.setIcon(globe());
         open.setIconTextGap(8);

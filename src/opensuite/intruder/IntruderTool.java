@@ -70,7 +70,7 @@ public class IntruderTool implements ToolModule {
                 }
             });
             JPanel p = opensuite.ui.EmptyState.of(opensuite.ui.EmptyState.art(0.85), 33, "Payloads",
-                    "To get started, highlight the part of the request or target you want to replace, then click \u0001Add \u00a7\u0002 to set a payload position.",
+                    "To begin, highlight the part of the request or target that payloads should replace, then click \u0001Add \u00a7\u0002 to set a payload position.",
                     239, opensuite.ui.Theme.BG, close, more);
             return opensuite.ui.EmptyState.withFooter(p, never, 30);
         }
@@ -272,8 +272,7 @@ public class IntruderTool implements ToolModule {
         pages.setOpaque(false);
         pages.add(opensuite.ui.TabStrip.wrap(tabs, () -> newTab(null)), "tabs");
         pages.add(new opensuite.ui.ToolIntro("Intruder",
-                "Configure automated attacks that send the same request many times, substituting specific values with "
-                        + "predetermined payloads each time.",
+                "Set up automated attacks that send one request over and over, each time with chosen values swapped for payloads from your lists.",
                 opensuite.ui.ToolIntro.volley(), 48, 306, this::closeIntro, () -> {
                     ctx.settings().setBool(INTRO_HIDDEN, true);
                     closeIntro();

@@ -2154,16 +2154,14 @@ public class MessageEditor extends JPanel {
             holder.setOpaque(false);
             holder.add(sp, "stack");
             JPanel none = EmptyState.of(boxed(EmptyState.art(0.7), 97, 100), 32, "Inspector",
-                    "The Inspector lists the components of the current message, such as parameters, cookies and "
-                  + "headers, and lets you view and edit them without modifying the raw text.",
+                    "The Inspector breaks the current message into its parts, such as parameters, cookies and headers, which can be read and edited there without touching the raw text.",
                     250, Theme.BG, EmptyState.learnMore());
             // Centred a little above the middle of the pane.
             none.setBorder(Ui.pad(0, 0, 12, 0));
             holder.add(none, "empty");
             // A WebSocket message has no parameters, cookies or headers: the card says what is left to do.
             JPanel noneWs = EmptyState.of(boxed(EmptyState.art(0.7), 97, 100), 32, "Inspector",
-                    "The message inspector allows you to quickly decode data in WebSocket messages. "
-                  + "Select one or more characters that you want to decode.",
+                    "The message inspector decodes data in WebSocket messages on the spot. Select the characters to decode.",
                     250, Theme.BG, EmptyState.learnMore());
             noneWs.setBorder(Ui.pad(0, 0, 12, 0));
             holder.add(noneWs, "emptyWebSocket");

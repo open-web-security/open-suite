@@ -44,7 +44,7 @@ public class RepeaterSettingsPanel extends SettingsPage {
         JCheckBox h2 = check(s, H2_REUSE, true, "HTTP/2 connection reuse");
         JCheckBox alpn = check(s, ALPN_OVERRIDE, false, "Allow HTTP/2 ALPN override");
         block("Connections", Kind.PROJECT,
-                "Use these settings to control how Repeater handles connection reuse, and whether it can send HTTP/2 requests even when the server doesn't advertise HTTP/2 support via ALPN.",
+                "Whether Repeater keeps a connection open for further requests, and whether it may send HTTP/2 to a server that has not offered HTTP/2 through ALPN.",
                 () -> { s.remove(H1_REUSE); s.remove(H2_REUSE); s.remove(ALPN_OVERRIDE);
                         h1.setSelected(false); h2.setSelected(true); alpn.setSelected(false); },
                 h1, h2, alpn);
@@ -54,7 +54,7 @@ public class RepeaterSettingsPanel extends SettingsPage {
         JCheckBox normalise = check(s, NORMALISE, true, "Normalize HTTP/1 line endings");
         JCheckBox strip = check(s, STRIP_CONNECTION, true, "Strip Connection header over HTTP/2");
         block("Message modification", Kind.PROJECT,
-                "Use these settings to tweak aspects of Repeater's behavior when sending or receiving messages.",
+                "Details of how Repeater sends requests and handles the responses.",
                 () -> { for (String k : new String[] { UPDATE_LENGTH, UNPACK, NORMALISE, STRIP_CONNECTION }) s.remove(k);
                         for (JCheckBox b : new JCheckBox[] { length, unpack, normalise, strip }) b.setSelected(true); },
                 length, unpack, normalise, strip);
@@ -67,7 +67,7 @@ public class RepeaterSettingsPanel extends SettingsPage {
         heading.setBorder(opensuite.ui.Ui.pad(2, 0, g > 0 ? 1 : 0, 0));
         heading.setPreferredSize(new java.awt.Dimension(heading.getPreferredSize().width, 15 + g));
         block("Redirects", Kind.PROJECT,
-                "Use these settings to control how Repeater should handle redirection responses.",
+                "What Repeater does when a response is a redirection.",
                 () -> { s.remove(FOLLOW); s.remove(REDIRECT_COOKIES); s.remove(REDIRECT_PROTOCOL);
                         follow[0].setSelected(true); cookies.setSelected(false); protocol.setSelected(false); },
                 heading, Sections.gap(6),
@@ -80,7 +80,7 @@ public class RepeaterSettingsPanel extends SettingsPage {
             timeout.setPreferredSize(new java.awt.Dimension(80, timeout.getPreferredSize().height));
         }
         block("Streaming responses", Kind.PROJECT,
-                "Use this setting to control how long Repeater keeps a streaming connection open. To turn off the timeout, set it to 0.",
+                "How long Repeater keeps a streaming connection open. A value of 0 means it is never timed out.",
                 () -> { s.remove(STREAM_TIMEOUT); timeout.setText("600"); },
                 labelled("Streaming response timeout (seconds):", timeout));
     }

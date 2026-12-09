@@ -37,8 +37,7 @@ public final class AddScopeUrlDialog {
         JPanel lead = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 0));
         lead.setOpaque(false);
         lead.add(new JLabel(Glyphs.help(16, Theme.MUTED)));
-        JTextArea note = Ui.note("Specify a regular expression to match each URL component, or leave blank to match any item. "
-                + "An IP range can be specified instead of a hostname.");
+        JTextArea note = Ui.note("Give a regular expression for each part of the URL, or leave a box empty to match anything. In place of a hostname you may give an IP range.");
         Ui.sizeNote(note, 480);
         lead.add(note);
         lead.setAlignmentX(Component.LEFT_ALIGNMENT);

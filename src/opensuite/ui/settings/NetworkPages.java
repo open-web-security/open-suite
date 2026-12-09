@@ -17,7 +17,7 @@ public final class NetworkPages {
         Settings s = ctx.settings();
         SettingsPage p = new SettingsPage();
         p.block("Platform authentication", SettingsPage.Kind.BOTH,
-                "You can configure Open Suite to carry out platform authentication to destination web servers automatically (Basic, NTLM, Digest). Use these settings to manage your platform authentication credentials, per destination host.",
+                "Credentials for web servers that ask for platform authentication (Basic, NTLM or Digest). Add an entry for each destination host and Open Suite signs in to that host by itself.",
                 () -> { s.setBool("auth.platform", true); s.set("auth.platform.rows", ""); s.setBool("auth.prompt", false); },
                 SettingsPage.overrideRow(s, "auth.overrideProject"),
                 SettingsPage.check(s, "auth.platform", true, "Do platform authentication"),
@@ -27,7 +27,7 @@ public final class NetworkPages {
                 opensuite.ui.Sections.gap(5),
                 SettingsPage.check(s, "auth.prompt", false, "Prompt for credentials on platform authentication failure"));
         p.block("Timeouts", SettingsPage.Kind.PROJECT,
-                "Use these settings to specify the timeouts to be used for various network tasks. Values are in seconds. If an option is set to zero or left blank, then that function will never time out.",
+                "How long Open Suite waits during each kind of network task, in seconds. Zero, or an empty box, means that task has no time limit.",
                 () -> { s.setInt("timeout.connect", 120); s.setInt("timeout.read", 120); s.setInt("timeout.openEnded", 10); s.setInt("timeout.dns", 300); s.setInt("timeout.dnsFailed", 60); },
                 OptionsPage.fieldRow("Connect:", SettingsPage.number(s, "timeout.connect", 120, 6), ""),
                 OptionsPage.fieldRow("Normal:", SettingsPage.number(s, "timeout.read", 120, 6), ""),
@@ -35,8 +35,8 @@ public final class NetworkPages {
                 OptionsPage.fieldRow("Domain name resolution:", SettingsPage.number(s, "timeout.dns", 300, 6), ""),
                 OptionsPage.fieldRow("Failed domain name resolution:", SettingsPage.number(s, "timeout.dnsFailed", 60, 6), ""));
         p.block("Upstream proxy servers", SettingsPage.Kind.BOTH,
-                "Use these settings to control whether Open Suite sends outgoing requests to an upstream proxy server, or directly to the destination web server. "
-              + "The first rule that matches each destination host is used. To send all traffic to a single proxy server, create a rule with * as the destination host.",
+                "Rules that decide whether a request goes straight to its web server or through another proxy first. "
+              + "For each destination host the first matching rule applies. A rule with * as its destination host sends everything through one proxy.",
                 null,
                 SettingsPage.overrideRow(s, "upstream.overrideProject"),
                 new opensuite.proxy.UpstreamProxyPanel(ctx));
@@ -66,15 +66,13 @@ public final class NetworkPages {
         Ui.sized(configure, 98);
         int in = 22 + 3 * Ui.fontGrowth();   // what belongs to the switch stands in from it
         p.block("SOCKS proxy", SettingsPage.Kind.BOTH,
-                "Use these settings to configure Open Suite to use a SOCKS proxy for all outgoing communications. This setting is applied at the TCP level, "
-              + "and all outbound requests will be sent via this proxy. If you have configured rules for upstream HTTP proxy servers, then requests to "
-              + "upstream proxies will be sent via the SOCKS proxy configured here.",
+                "Send every outgoing connection through a SOCKS proxy. It works at the TCP level, so the requests of every tool go through it.",
                 () -> SettingsPage.clearPrefix(s, "socks."),
                 SettingsPage.overrideRow(s, "socks.overrideProject"),
                 useSocks, opensuite.ui.Sections.gap(0),
                 OptionsPage.indent(socksStatus, in), opensuite.ui.Sections.gap(2),
                 OptionsPage.indent(configure, in), opensuite.ui.Sections.gap(3),
-                OptionsPage.indent(opensuite.ui.Sections.caption("If you want certain hosts to bypass the SOCKS proxy, specify them here."), in),
+                OptionsPage.indent(opensuite.ui.Sections.caption("Hosts listed here are reached directly, without the SOCKS proxy."), in),
                 opensuite.ui.Sections.fill(hostList(s, "socks.bypass", in)));
         return p;
     }
@@ -153,10 +151,10 @@ public final class NetworkPages {
         JRadioButton[] r = SettingsPage.radios(s, "dns.mode", "system", new String[]{"system", "ipv4", "ipv6"},
                 "Use system's default behavior", "Prefer IPv4", "Prefer IPv6");
         p.block("Preferred IP version for DNS resolution", SettingsPage.Kind.PROJECT,
-                "Use this setting to choose how Open Suite prioritizes IP addresses during DNS lookups.",
+                "Which kind of IP address Open Suite tries first when a hostname has both IPv4 and IPv6 addresses.",
                 () -> { s.set("dns.mode", "system"); r[0].setSelected(true); }, r[0], r[1], r[2]);
         p.block("Hostname resolution overrides", SettingsPage.Kind.PROJECT,
-                "Use these settings to specify mappings of hostnames to IP addresses.",
+                "IP addresses to use for the hostnames listed here, in place of a DNS lookup.",
                 null, new KeyedTable(s, "dns.overrides", new String[]{"Enabled", "Hostname", "IP address"}, 150)
                         .size(360, 150).widths(60, 149, 150));
         return p;
@@ -183,8 +181,7 @@ public final class NetworkPages {
         for (JRadioButton b : r) b.addItemListener(e -> showCustom.run());
         showCustom.run();
         p.block("TLS negotiation", SettingsPage.Kind.PROJECT,
-                "Use these settings to control the TLS protocols and ciphers that Open Suite uses when performing TLS negotiation with upstream "
-              + "servers. Use these settings with caution, as misconfiguration may break your outgoing TLS connections.",
+                "The TLS protocols and ciphers Open Suite offers when it connects to a server. Change them with care: a wrong choice can stop outgoing TLS connections from working.",
                 () -> { SettingsPage.clearPrefix(s, "tls."); r[0].setSelected(true); },
                 opensuite.ui.Sections.caption("TLS trust"),
                 SettingsPage.check(s, "tls.verifyUpstream", false, "Verify upstream TLS"),
@@ -200,9 +197,7 @@ public final class NetworkPages {
                 .hide("File").hide("Password").size(672, 150).widths(48, 96, 36, 72, 119, 120, 119, 61);
         clientCerts.adder(() -> addClientCertificate(clientCerts));
         p.block("Client TLS certificates", SettingsPage.Kind.BOTH,
-                "Use these settings to configure the client TLS certificates that Open Suite will use when a destination host requests one. You can "
-              + "configure multiple certificates, and specify the hosts for which each certificate should be used. When a host requests a client "
-              + "TLS certificate, Open Suite uses the first certificate in the list whose host configuration matches the name of the host being contacted.",
+                "Certificates Open Suite presents when a server asks for a client certificate. Each is tied to the hosts it is meant for. When a server asks, the first certificate in the list whose hosts match that server's name is used.",
                 null,
                 SettingsPage.overrideRow(s, "tls.client.overrideProject"),
                 clientCerts);
@@ -210,7 +205,7 @@ public final class NetworkPages {
                 .hide("Certificate").size(540, 150).widths(150, 190, 198);
         serverCerts.onOpen(row -> showCertificate(serverCerts, row.length > 3 ? row[3] : ""));
         p.restoreMark().block("Server TLS certificates", SettingsPage.Kind.PROJECT,
-                "This panel shows a list of the unique TLS certificates received from web servers. Double-click an item to show the full details of the certificate.",
+                "Each distinct TLS certificate that a web server has presented. Double-click one to see it in full.",
                 () -> { s.remove("tls.server.rows"); serverCerts.reload(); },
                 serverCerts);
         KeyedTable caCerts = new KeyedTable(s, "tls.ca.rows", new String[]{"Name", "File"}, 150, "Add", "Remove").hide("File").size(360, 150);
@@ -346,7 +341,7 @@ public final class NetworkPages {
         Settings s = ctx.settings();
         SettingsPage p = new SettingsPage();
         p.block("Allowed redirect types", SettingsPage.Kind.PROJECT,
-                "Use these settings to control the redirection types that Open Suite uses in situations where it is configured to follow redirections.",
+                "The kinds of redirection Open Suite follows, wherever it is set to follow redirections.",
                 () -> SettingsPage.clearPrefix(s, "http.redirect."),
                 opensuite.ui.Sections.text("When following redirections, understand the following types:"),
                 opensuite.ui.Sections.gap(5),
@@ -359,12 +354,12 @@ public final class NetworkPages {
         opensuite.ui.ScopeEditor streaming = new opensuite.ui.ScopeEditor(ctx, ctx.streamingScope(), "http.streaming.advanced", true);
         ctx.addScopeListener(ctx::saveDropScope);
         p.block("Streaming responses", SettingsPage.Kind.PROJECT,
-                "Use these settings to specify which URLs return \"streaming\" responses, which do not terminate.",
+                "URLs whose responses are \"streaming\": they keep arriving and never end.",
                 () -> { SettingsPage.clearPrefix(s, "http.streaming."); streaming.refresh(); },
-                opensuite.ui.Sections.text("Open Suite handles streaming responses differently depending on the tool:\n"
-                        + "\u2022 Proxy passes these responses straight through to the client as data is received.\n"
-                        + "\u2022 Repeater updates the response panel in real time as data is received. You can set a timeout under Tools > Repeater > Streaming responses timeout.\n"
-                        + "\u2022 Other tools ignore streaming responses and close the connection.", 1),
+                opensuite.ui.Sections.text("How a streaming response is treated depends on the tool:\n"
+                        + "\u2022 Proxy hands the data on to the client as it arrives.\n"
+                        + "\u2022 Repeater shows the response growing as the data arrives. Its time limit is under Tools > Repeater > Streaming responses timeout.\n"
+                        + "\u2022 The other tools do not read streaming responses and close the connection.", 1),
                 opensuite.ui.Sections.gap(5),
                 streaming,
                 opensuite.ui.Sections.gap(10),

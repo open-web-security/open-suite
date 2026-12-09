@@ -35,10 +35,7 @@ final class CertificateActions {
         ButtonGroup group = new ButtonGroup();
         JPanel page = new JPanel();
         page.setLayout(new BoxLayout(page, BoxLayout.Y_AXIS));
-        JLabel intro = new JLabel("<html><body style='width:420px'>You can export your certificate and key for use in other"
-                + " tools, or in another installation of Open Suite. You can import a certificate and key to use in this"
-                + " installation. You can also export the current certificate by visiting http://opensuite/cert in your"
-                + " browser.</body></html>");
+        JLabel intro = new JLabel("<html><body style='width:420px'>Export the certificate and key to use them in another tool or another installation of Open Suite, or import a certificate and key for this installation to use. The current certificate can also be downloaded by opening http://opensuite/cert in your browser.</body></html>");
         intro.setAlignmentX(Component.LEFT_ALIGNMENT);
         page.add(intro);
         for (int i = 0; i < labels.length; i++) {
@@ -155,7 +152,7 @@ final class CertificateActions {
         JPasswordField password = new JPasswordField(24);
         JPanel page = new JPanel();
         page.setLayout(new BoxLayout(page, BoxLayout.Y_AXIS));
-        JLabel l = new JLabel("Select the file containing the keystore to import, and the password for the keystore.");
+        JLabel l = new JLabel("Pick the keystore file to import and give its password.");
         l.setAlignmentX(Component.LEFT_ALIGNMENT);
         JPanel r = fileRow(parent, file);
         r.setAlignmentX(Component.LEFT_ALIGNMENT);

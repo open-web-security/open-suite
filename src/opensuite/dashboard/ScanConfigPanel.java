@@ -35,10 +35,10 @@ public final class ScanConfigPanel extends JPanel {
 
     public record Preset(String name, String description) {}
     public static final List<Preset> PRESETS = List.of(
-            new Preset("Lightweight", "Gain fast feedback on a site's security. Will complete within 15 minutes."),
-            new Preset("Fast", "Greater coverage while keeping scan times low. Generally completes within one hour."),
-            new Preset("Balanced", "Provides a balance between coverage and speed. Generally completes within a few hours."),
-            new Preset("Deep", "Achieve comprehensive coverage. Scanning time depends on the target site's size and complexity."),
+            new Preset("Lightweight", "Quick feedback on a site's security. Finishes within 15 minutes."),
+            new Preset("Fast", "More coverage with scan times still short. Usually finishes within an hour."),
+            new Preset("Balanced", "A middle course between coverage and speed. Usually finishes within a few hours."),
+            new Preset("Deep", "The fullest coverage. How long it takes depends on the size and complexity of the site."),
             new Preset("Custom", "Configure the default scan settings to meet your needs."));
 
     private final Mode mode;
@@ -188,7 +188,7 @@ public final class ScanConfigPanel extends JPanel {
         head.setOpaque(false);
         head.add(Ui.note(mode == Mode.PASSIVE_CRAWL
                 ? "Select how the live passive crawl adds items to the site map."
-                : "Select the type of scan configuration you want to run, or load an existing configuration. You can adjust the configuration as needed."), BorderLayout.CENTER);
+                : "Pick the kind of scan configuration to run, or load a saved one. Either can be adjusted afterwards."), BorderLayout.CENTER);
         head.add(actions, BorderLayout.EAST);
         top.add(head, BorderLayout.NORTH);
         JPanel presetRow = new JPanel(new BorderLayout());
@@ -335,9 +335,9 @@ public final class ScanConfigPanel extends JPanel {
 
     private static final Map<String, String> STRATEGY_NOTES = Map.of(
             "Fastest", "This strategy is the quickest. It suits applications whose pages are reached by plain links and hold no state.",
-            "Faster", "This strategy favours speed over coverage, and suits simple applications.",
-            "Normal", "This strategy represents a trade-off between coverage and speed that is appropriate for typical applications.",
-            "More complete", "This strategy favours coverage over speed, and suits applications with more state or more complex navigation.",
+            "Faster", "This strategy puts speed before coverage. It suits simple applications.",
+            "Normal", "This strategy is a middle course between coverage and speed, right for most applications.",
+            "More complete", "This strategy puts coverage before speed. It suits applications with more state or more involved navigation.",
             "Most complete", "This strategy gives the fullest coverage and takes the longest. It suits applications where the same address can show different content.");
 
     private JComponent crawlBehaviourPage() {
@@ -355,29 +355,29 @@ public final class ScanConfigPanel extends JPanel {
         JLabel depthLabel = Ui.label("Maximum crawl depth:"), strategyLabel = Ui.label("Crawl strategy:");
         strategyLabel.setPreferredSize(depthLabel.getPreferredSize());
         p.section("Crawl strategy",
-                Ui.note("Choose a strategy and crawl depth to balance crawl coverage and speed based on your application's structure."),
+                Ui.note("Pick a strategy and a crawl depth that suit how your application is built, weighing coverage against speed."),
                 row(depthLabel, maxDepth, plain("steps from start URL")),
                 row(strategyLabel, crawlStrategy),
                 strategyNote,
                 Box.createVerticalStrut(4),
                 row(advanced),
-                para("We recommend that you only change the advanced settings when an application needs it."));
+                para("Change the advanced settings only when an application calls for it."));
         p.section("Crawl limits",
-                Ui.note("Control how long Open Suite crawls your site and how much content it explores. Unique content is found early, so limits help reduce scan time and overhead."),
+                Ui.note("How long the crawl runs and how much content it visits. Most distinct content turns up early, so a limit saves time at little cost."),
                 para("To disable a limit, leave it blank."),
                 Box.createVerticalStrut(3),
                 OptionsPage.fieldRow("Maximum crawl time:", maxCrawlMin, "minutes"),
                 OptionsPage.fieldRow("Maximum unique locations discovered:", maxLocations, ""),
                 OptionsPage.fieldRow("Maximum request count:", maxRequests, ""),
-                para("These settings only impact the crawl phase. For crawl and audit scans, you can also set an overall scan time. The scan stops when this limit is reached, even if crawling or auditing is in progress. Configure this under Audit behaviour > Total scan time."));
+                para("These limits apply to the crawl only. A crawl and audit scan can also have a limit on its whole run, under Audit behaviour > Total scan time; when that is reached the scan stops, whatever it is doing."));
         p.section("Crawl network timeouts",
-                Ui.note("Set time limits for network tasks during the crawl. These override your global timeouts under Settings > Network > Connections > Timeouts."),
-                para("To turn off a timeout, set it to 0. To use your global settings, leave blank."),
+                Ui.note("Time limits for network tasks during the crawl. They take the place of the general ones under Settings > Network > Connections > Timeouts."),
+                para("A value of 0 turns a timeout off. An empty box takes your general setting."),
                 Box.createVerticalStrut(3),
                 OptionsPage.fieldRow("Maximum wait to establish a connection:", crawlConnectSecs, "seconds"),
                 OptionsPage.fieldRow("Maximum wait to complete the request after connecting:", crawlRequestSecs, "seconds"));
         p.section("Handling repeated timeouts during crawl",
-                Ui.note("Control how Open Suite responds to repeated request timeouts during the crawl."),
+                Ui.note("What Open Suite does when requests keep timing out during the crawl."),
                 para("Pause the crawl if:"),
                 Box.createVerticalStrut(3),
                 OptionsPage.indent(row(crawlTimeouts, plain("consecutive requests time out")), 5),
@@ -391,13 +391,13 @@ public final class ScanConfigPanel extends JPanel {
     private JComponent loginBehaviourPage() {
         OptionsPage p = new OptionsPage();
         p.section("Authenticated crawl only",
-                Ui.note("Choose whether Open Suite only runs an authenticated crawl, using credentials that you set in the Application login tab. If no credentials are set, Open Suite runs an unauthenticated crawl instead."),
-                para("If you set credentials but don't enable this setting, Open Suite crawls the site both logged out and logged in. In some cases, this means the authenticated crawl may not find much extra content."),
+                Ui.note("Whether to crawl only while signed in, with the credentials from the Application login tab. With no credentials set, the crawl runs signed out."),
+                para("With credentials set and this setting off, the site is crawled both signed out and signed in. Sometimes the signed-in crawl then finds little more."),
                 Box.createVerticalStrut(3),
                 authenticatedOnly);
         p.section("Testing login functions",
-                Ui.note("Choose how Open Suite tests login functionality during the unauthenticated crawl phase."),
-                para("These settings are ignored if you use a recorded login sequence or enable Authenticated crawl only."),
+                Ui.note("How login functions are tested in the part of the crawl that runs signed out."),
+                para("These settings have no effect with a recorded login sequence, or with Authenticated crawl only turned on."),
                 Box.createVerticalStrut(3),
                 selfRegister, triggerFailures);
         return p;
@@ -416,7 +416,7 @@ public final class ScanConfigPanel extends JPanel {
         apiDefinitions.addActionListener(e -> onApiDefinitions());
         apiGraphql.addActionListener(e -> onApiDefinitions());
         p.section("API crawling",
-                Ui.note("Configure how Open Suite detects and explores APIs when crawling your site."),
+                Ui.note("How APIs are found and explored during the crawl."),
                 apiDefinitions, apiWsdl, apiGraphql, OptionsPage.indent(apiGraphqlCommon, 21));
         return p;
     }
@@ -431,7 +431,7 @@ public final class ScanConfigPanel extends JPanel {
         agentLabel.setEnabled(false);
         customAgent.addItemListener(e -> { userAgent.setEnabled(customAgent.isSelected()); agentLabel.setEnabled(customAgent.isSelected()); });
         p.section("Browser behaviour",
-                Ui.note("Configure how Open Suite loads and interacts with websites when crawling your site."),
+                Ui.note("How pages are loaded and operated during the crawl."),
                 row(Ui.label("Use the browser for Crawl and Audit"), browserUse),
                 Box.createVerticalStrut(4),
                 customAgent,
@@ -450,7 +450,7 @@ public final class ScanConfigPanel extends JPanel {
         c.setPreferredSize(new Dimension(a.getPreferredSize().width + 21, c.getPreferredSize().height));
         requestSitemap.addItemListener(e -> sitemapItems.setEnabled(requestSitemap.isSelected()));
         p.section("Discovery logic",
-                Ui.note("Configure how Open Suite discovers and interacts with different types of content when crawling your site."),
+                Ui.note("How each kind of content is found and handled during the crawl."),
                 submitForms, requestRobots, requestSitemap,
                 OptionsPage.indent(row(a, sitemapItems), 21),
                 hiddenLinks,
@@ -468,17 +468,17 @@ public final class ScanConfigPanel extends JPanel {
         JLabel speed = Ui.label("Audit speed:"), accuracy = Ui.label("Audit accuracy:");
         speed.setPreferredSize(accuracy.getPreferredSize());
         p.section("Audit strategy",
-                Ui.note("These settings enable you to control audit coverage and speed based on your application's structure."),
-                para("Control how many requests Open Suite sends and how deeply it checks for vulnerabilities."),
+                Ui.note("Weigh how much the audit covers against how long it takes, to suit how your application is built."),
+                para("How many requests are sent and how thoroughly vulnerabilities are looked for."),
                 Box.createVerticalStrut(3),
                 row(speed, auditSpeed),
-                para("Control how many times Open Suite retries tests to confirm issues. Minimizing false negatives means fewer retries; minimizing false positives means more retries."),
+                para("How often a test is repeated to confirm an issue. Aiming to miss nothing means fewer repeats; aiming to report nothing false means more."),
                 Box.createVerticalStrut(3),
                 row(accuracy, auditAccuracy),
                 Box.createVerticalStrut(4),
                 skipIneffective, maintainSession, followRedirects, parallelPhases);
         p.section("Total scan time",
-                Ui.note("Limit the total run time for a scan. When the time limit is reached, the scan stops immediately, even if the crawl or audit isn't finished."),
+                Ui.note("The longest a scan may run in total. At the limit the scan stops at once, even with the crawl or the audit unfinished."),
                 para("This doesn't apply to audit-only scans."),
                 Box.createVerticalStrut(3),
                 OptionsPage.fieldRow("Maximum scan time:", maxScanMin, "minutes"));
@@ -486,13 +486,13 @@ public final class ScanConfigPanel extends JPanel {
                 Ui.note("Reduce noise by grouping repeated passive issues in the scan results."),
                 consolidatePassive);
         p.section("Audit network timeouts",
-                Ui.note("Set time limits for network tasks during the audit. These override your global timeout settings under Settings > Network > Connections > Timeouts."),
-                para("To turn off a timeout, set it to 0. To use your global settings, leave blank."),
+                Ui.note("Time limits for network tasks during the audit. They take the place of the general ones under Settings > Network > Connections > Timeouts."),
+                para("A value of 0 turns a timeout off. An empty box takes your general setting."),
                 Box.createVerticalStrut(3),
                 OptionsPage.fieldRow("Maximum time to establish a connection:", connectTimeout, "seconds"),
                 OptionsPage.fieldRow("Maximum time to complete the request after connecting:", requestTimeout, "seconds"));
         p.section("Handling repeated timeouts during audit",
-                Ui.note("Control how Open Suite responds to repeated timeouts during the audit."),
+                Ui.note("What Open Suite does when requests keep timing out during the audit."),
                 row(Ui.label("If"), failChecks, plain("consecutive audit checks fail, skip remaining checks in the current insertion point")),
                 row(Ui.label("If"), failPoints, plain("consecutive insertion points fail, skip remaining insertion points, and flag audit item as failed")),
                 para("Pause the audit if:"),
@@ -509,7 +509,7 @@ public final class ScanConfigPanel extends JPanel {
         JLabel a = Ui.label("Maximum dynamic analysis time per item:"), b = Ui.label("Maximum static analysis time per item:");
         b.setPreferredSize(a.getPreferredSize());
         p.section("JavaScript analysis",
-                Ui.note("Configure how Open Suite detects DOM-based vulnerabilities in JavaScript."),
+                Ui.note("How DOM-based vulnerabilities in JavaScript are looked for."),
                 jsDynamic, jsStatic, jsMissing, OptionsPage.indent(jsOutOfScope, 21),
                 Box.createVerticalStrut(4),
                 row(a, jsDynamicSecs, plain("seconds")),
@@ -521,7 +521,7 @@ public final class ScanConfigPanel extends JPanel {
         OptionsPage p = new OptionsPage();
         for (int i = 0; i < frequent.length; i++) frequent[i] = Ui.check(POINT_TYPES[i], true);
         p.section("Set insertion point types",
-                Ui.note("Select which parts of the request Open Suite inserts payloads into:"),
+                Ui.note("The parts of a request that payloads are placed in:"),
                 ipQuery, ipBody, ipCookie, ipName, ipHeaders, ipEntireBody, ipFilename, ipFolders);
         p.section("Ignore specific insertion points",
                 Ui.note("Skip server-side injection tests for these parameters:"),
@@ -531,25 +531,25 @@ public final class ScanConfigPanel extends JPanel {
                 Box.createVerticalStrut(3),
                 opensuite.ui.Sections.fill(skipAll));
         List<Component> often = new ArrayList<>();
-        often.add(Ui.note("If the same insertion point appears often with no change in results, Open Suite runs a lighter audit to speed up scanning."));
+        often.add(Ui.note("When an insertion point keeps recurring and its results do not change, Open Suite audits it more lightly to save time."));
         often.add(para("Select the insertion point types this applies to:"));
         often.addAll(List.of(frequent));
         p.section("Handling frequent insertion points", often.toArray(new Component[0]));
         p.section("Nested insertion points",
-                Ui.note("Choose whether Open Suite places payloads into insertion points within nested data structures, such as JSON within URL parameters."),
+                Ui.note("Whether payloads are also placed inside data nested within a value, such as JSON carried in a URL parameter."),
                 nested);
         p.section("Array insertion points",
-                Ui.note("Choose whether Open Suite places payloads into every element of an array, or just a single value. Includes JSON arrays, and repeated or array-notation URL, body, and multipart parameters."),
+                Ui.note("Whether payloads go into every element of an array or into one value only. This covers JSON arrays and repeated or array-style URL, body and multipart parameters."),
                 arrayPoints);
         p.section("Insertion point limits",
-                Ui.note("Limit how many insertion points are used in each base request. This helps speed up auditing when scanning requests with many parameters."),
+                Ui.note("The most insertion points used in one base request. A limit shortens the audit of requests with many parameters."),
                 OptionsPage.fieldRow("Maximum insertion points per base request:", maxPoints, ""));
         // Two columns: where a payload starts, then each place it can be moved to.
         JPanel grid = new JPanel(new GridLayout(3, 2, 12, opensuite.ui.Sections.ROW_GAP));
         grid.setOpaque(false);
         for (JCheckBox b : relocate) grid.add(b);
         p.section("Payload relocation rules",
-                Ui.note("Insert payloads for one insertion point type into other insertion point types. This may help evade some filters, but creates many more requests."),
+                Ui.note("Also place the payloads meant for one type of insertion point into the other types. This can get past some filters, at the cost of many more requests."),
                 para("Select new payload destinations:"),
                 Box.createVerticalStrut(3),
                 row(grid));

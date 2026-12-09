@@ -206,7 +206,7 @@ public class NewScanWizard extends JDialog {
         JPanel cardsRow = new JPanel(new GridLayout(1, 3, 10, 0));
         cardsRow.setOpaque(false);
         cardsRow.add(typeCard(typeCrawlAudit, "Crawl and audit",
-                "Maps the attack surface and identifies vulnerabilities. Scans the web application and any detected APIs"));
+                "Maps the attack surface and looks for vulnerabilities, in the web application and in any APIs it finds"));
         cardsRow.add(typeCard(typeCrawl, "Crawl",
                 "Maps the attack surface of the web application and any detected APIs"));
         cardsRow.add(typeCard(typeApiOnly, "API-only scan",
@@ -372,8 +372,7 @@ public class NewScanWizard extends JDialog {
 
         JScrollPane sp = Ui.scroll(urls);
         sp.setPreferredSize(new Dimension(500, 160));
-        JTextArea urlsNote = Ui.note("Open Suite will begin crawling from these URLs, and by default includes everything "
-                + "beneath the specified URLs' folders. One URL per line.");
+        JTextArea urlsNote = Ui.note("The crawl starts from these URLs. Unless you set it otherwise, it covers everything under each URL's folder. One URL per line.");
 
         ButtonGroup pg = new ButtonGroup();
         pg.add(pHttpHttps); pg.add(pSpecified);
@@ -414,14 +413,14 @@ public class NewScanWizard extends JDialog {
         c.gridy = row++; c.insets = new Insets(0, 0, 14, 0); body.add(scopePanel, c);
         c.gridy = row++; c.insets = new Insets(0, 0, 6, 0); body.add(sectionLabel("Advanced scan parameters"), c);
         c.gridy = row++; c.insets = new Insets(0, 0, 4, 0);
-        body.add(Ui.note("Results from isolated scans do not appear in the Target site map or Issue activity log."), c);
+        body.add(Ui.note("An isolated scan keeps its results to itself: they are not added to the Target site map or the Issue activity log."), c);
         c.gridy = row++; c.insets = new Insets(0, 0, 0, 0); body.add(isolated, c);
         perSite.setToolTipText("With several URLs listed, each gets its own tasks on the dashboard, to pause, stop or report on by itself");
         perSite.setOpaque(false);
         c.gridy = row++; c.insets = new Insets(6, 0, 0, 0); body.add(perSite, c);
         c.gridy = row; c.weighty = 1; c.fill = GridBagConstraints.BOTH; body.add(Box.createGlue(), c);
 
-        return stepPanel("URLs to scan", "Define the URLs to scan. Open Suite will begin crawling from these URLs.", clear(Ui.scrollPlain(body)));
+        return stepPanel("URLs to scan", "The URLs to scan. The crawl starts from them.", clear(Ui.scrollPlain(body)));
     }
 
     /** A grid that takes the width of the scroll pane it sits in and scrolls only downwards. */

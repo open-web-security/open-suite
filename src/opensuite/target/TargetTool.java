@@ -713,8 +713,7 @@ public class TargetTool implements ToolModule {
         opensuite.ui.IssueMenu.markEvidence(i, issueReq, issueResp);
         if (pathToIssue != null) {
             pathToIssue.setText(i.request() == null
-                    ? "No path available\n\nThis is a passively detected issue. No modified requests were "
-                      + "sent to detect it, so there is no request chain to display."
+                    ? "No path available\n\nThis issue was detected passively. No altered requests were sent to find it, so there is no chain of requests to show."
                     : "The issue was detected in this request:\n\n" + i.request().startLine()
                       + "\n\nHost: " + (i.service() == null ? i.host() : i.service().url())
                       + (i.param() == null ? "" : "\nParameter: " + i.param()));
@@ -740,8 +739,8 @@ public class TargetTool implements ToolModule {
             m.show(gear, 0, gear.getHeight());
         });
         JPanel section = opensuite.ui.Sections.section("Target scope",
-                "Use these settings to define exactly what hosts and URLs constitute the target for your current "
-              + "work. This configuration affects the behaviour of tools throughout the suite.",
+                "The hosts and URLs that make up the target of your present work. "
+              + "Tools throughout the suite act on what is set here.",
                 gear, null, new ScopeEditor(ctx, ctx.scope()));
         section.setBorder(Ui.pad(28, 20, 20, 20));
         return opensuite.ui.Sections.page(section);

@@ -21,8 +21,7 @@ public final class ProjectPages {
         Settings s = ctx.settings();
         SettingsPage p = new SettingsPage();
         p.block("Target scope", SettingsPage.Kind.PROJECT,
-                "Target scope is a key configuration setting. It controls which hosts and URLs the tools treat as in scope: "
-              + "the site map, the proxy history and the scanner can all be limited to it.",
+                "The scope says which hosts and URLs your work covers. The site map, the proxy history and the scanner can each be limited to it.",
                 null, new ScopeEditor(ctx, ctx.scope()));
         JRadioButton[] r = SettingsPage.radios(s, "scope.outOfScope.mode", "suite", new String[]{"suite", "custom"},
                 "Use suite scope [defined above]", "Use custom scope");
@@ -43,7 +42,7 @@ public final class ProjectPages {
         for (JRadioButton b : r) b.addItemListener(e -> show.run());
         show.run();
         p.block("Out-of-scope request handling", SettingsPage.Kind.PROJECT,
-                "Use these settings to prevent the tools from sending any requests to out-of-scope hosts, by dropping them at the proxy.",
+                "Stop the tools from contacting hosts outside the scope. Such requests are dropped at the proxy.",
                 () -> { s.setBool("scope.dropOutOfScope", false); s.set("scope.outOfScope.mode", "suite"); r[0].setSelected(true); },
                 drop, opensuite.ui.Sections.gap(4),
                 OptionsPage.indent(Ui.vbox(r[0], Box.createVerticalStrut(3), r[1]), 12),
@@ -96,9 +95,7 @@ public final class ProjectPages {
         int labelColumn = Ui.column(142, Ui.PLAIN, "Polling location (optional):");
         for (JLabel l : labels) l.setPreferredSize(new Dimension(labelColumn, Ui.tall(18)));
         JPanel block = p.block("Collaborator server", SettingsPage.Kind.BOTH,
-                "The Collaborator server is an external service that Open Suite can use to help discover many kinds of vulnerabilities, by capturing "
-              + "the out-of-band interactions (DNS, HTTP, SMTP) that a target makes with hostnames injected by the scanner. You can use the default "
-              + "public server, or deploy your own instance and use that.",
+                "The Collaborator server is an outside service that records the DNS, HTTP and SMTP contacts a target makes with hostnames the scanner plants in its requests. These out-of-band contacts reveal many kinds of vulnerability. Use the default public server, or run a server of your own.",
                 () -> { useDefault.setSelected(true); server.setText(""); polling.setText(""); token.setText(""); s.setBool("oast.pollHttp", false); },
                 SettingsPage.overrideRow(s, "oast.overrideProject"),
                 useDefault, none, priv,
@@ -116,18 +113,17 @@ public final class ProjectPages {
         Settings s = ctx.settings();
         SettingsPage p = new SettingsPage();
         p.block("Resource pools", SettingsPage.Kind.PROJECT,
-                "A resource pool is a grouping of tasks that share a quota of network resources. Each resource pool can have its own throttling "
-              + "settings, controlling the number of concurrent requests that can be made, the rate at which those requests can be made, or both.",
+                "A resource pool is a set of tasks that share one allowance of network use. Each pool has its own limits: how many requests run at once, how fast they are sent, or both.",
                 null, new PoolsTable());
         JRadioButton[] r = SettingsPage.radios(s, "tasks.autostart", "start", new String[]{"start", "pause"}, "Start tasks", "Pause tasks");
         JPanel pause = OptionsPage.indent(r[1], 0);
         pause.setBorder(Ui.pad(4, 2, 0, 0));
         pause.setPreferredSize(new Dimension(r[1].getPreferredSize().width + 2, r[1].getPreferredSize().height + 4));   // room for the inset, or the label is cut
         p.block("New task auto-start", SettingsPage.Kind.PROJECT,
-                "Use this setting to control whether tasks automatically start when they are created.",
+                "Whether a task starts as soon as it is created.",
                 () -> { s.set("tasks.autostart", "start"); r[0].setSelected(true); }, r[0], pause);
         p.block("Schedule tasks", SettingsPage.Kind.PROJECT,
-                "Use these settings to specify defined times at which tasks are performed. Specify a time as HH:mm, or yyyy-MM-dd HH:mm for a single date. Specify a task as Pause tasks, Resume tasks, or a URL to scan.",
+                "Times at which tasks are carried out. Give a time as HH:mm, or as yyyy-MM-dd HH:mm for one date only. The task is Pause tasks, Resume tasks, or a URL to scan.",
                 null, new KeyedTable(s, "tasks.schedule", new String[]{"Time", "Repeat", "Task"}, 150, "Add", "Edit", "Remove")
                         .size(450, 150).widths(Ui.unwide(75), Ui.unwide(75), 450 - 2 * Ui.unwide(75) - 2)   /* Time and Repeat stay 75 wide */.choices("Repeat", opensuite.core.TaskSchedule.ONCE, opensuite.core.TaskSchedule.DAILY));
         return p;
@@ -213,8 +209,7 @@ public final class ProjectPages {
         }
         // The copy goes beside the project file, with .bak added to its name.
         JPanel block = p.block("Automatic backup [disk projects only]", SettingsPage.Kind.USER,
-                "Automatic project backup saves a copy of the Open Suite project file periodically in the background. Use these settings to "
-              + "configure automatic project backups in Open Suite.",
+                "Open Suite can save a backup copy of the project file at regular intervals, in the background. These settings say how often and what is kept.",
                 () -> SettingsPage.clearPrefix(s, "backup."),
                 Ui.vbox(SettingsPage.line(22, auto, 7, mins, 5, opensuite.ui.Sections.caption("minutes")), Box.createVerticalStrut(5 + Ui.fontGrowth()),
                         OptionsPage.indent(inScope, 19), Box.createVerticalStrut(5 + Ui.fontGrowth()), OptionsPage.indent(progress, 19),
@@ -248,7 +243,7 @@ public final class ProjectPages {
             if (i == 0) rows.add(opensuite.ui.Sections.gap(0));   // "All tools" stands apart from the tools themselves
         }
         p.block("Logging", SettingsPage.Kind.PROJECT,
-                "Use these settings to control logging of HTTP requests and responses to log files.",
+                "Write the HTTP requests and responses of each tool to log files.",
                 () -> { SettingsPage.clearPrefix(s, "logging."); for (JCheckBox b : boxes) b.setSelected(false); },
                 rows.toArray(new Component[0]));
         ProjectExtras.file(p, ctx);

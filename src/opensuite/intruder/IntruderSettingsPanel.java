@@ -46,21 +46,21 @@ public class IntruderSettingsPanel extends SettingsPage {
         layout.add(groupRule());
         layout.add(radioGroup("Display mode", 12, mode));
         block("Default Intruder side panel layout", Kind.USER,
-                "Use these settings to choose the default layout of the Intruder side panel.",
+                "The layout the Intruder side panel starts with.",
                 () -> { s.remove(SIDE_POSITION); s.remove(SIDE_MODE); reselect(position, 1); reselect(mode, 0); },
                 layout);
 
         JRadioButton[] place = radios(s, AUTO_PLACE, "replace", new String[] { "replace", "append" },
                 "Replace base parameter value", "Append to base parameter value");
         restoreMark().block("Automatic payload placement", Kind.USER,
-                "Use these settings to control whether any automatically-placed payload positions will replace or append to the existing parameter values.",
+                "When Intruder places payload positions for you, each one either takes the place of the parameter's value or is added to the end of it.",
                 () -> { s.remove(AUTO_PLACE); reselect(place, 0); },
                 place[0], place[1]);
 
         JRadioButton[] tab = radios(s, NEW_TAB, "default", new String[] { "default", "first", "last" },
                 "Use default attack configuration", "Copy configuration from first tab", "Copy configuration from last tab");
         restoreMark().block("New tab configuration", Kind.USER,
-                "Use these settings to control which tab configuration Intruder uses when new tabs are opened.",
+                "The configuration a new Intruder tab starts with.",
                 () -> { s.remove(NEW_TAB); reselect(tab, 0); },
                 tab[0], tab[1], tab[2]);
 
@@ -69,7 +69,7 @@ public class IntruderSettingsPanel extends SettingsPage {
         JRadioButton[] finished = radios(s, CLOSE_FINISHED, "ask", new String[] { "save", "memory", "delete", "ask" },
                 "Save my attack to the project file", "Keep in memory", "Delete my attack", "Ask me what to do each time");
         restoreMark().block("Behavior when closing result windows", Kind.USER,
-                "Use these settings to control Intruder's behavior when closing result windows.",
+                "What Intruder does with an attack when you close its results window.",
                 () -> { s.remove(CLOSE_RUNNING); s.remove(CLOSE_FINISHED); reselect(running, 2); reselect(finished, 3); },
                 Sections.gap(5), Sections.caption("When closing attacks that are in progress:"), Sections.gap(5),
                 wide(running[0]), wide(running[1]), wide(running[2]),
@@ -80,7 +80,7 @@ public class IntruderSettingsPanel extends SettingsPage {
                 "Use the built-in payload lists", "Load payload lists from a custom directory");
         JPanel dir = pathRow(s, LISTS_DIR, "", true, "Select directory ...");
         block("Predefined payload lists", Kind.USER,
-                "Use these settings to select the source of Intruder's predefined payload lists. Each text file in a custom directory is offered as a list, one payload per line.",
+                "Where Intruder's ready-made payload lists come from. Each text file in a custom directory is offered as a list, one payload per line.",
                 () -> { s.remove(LISTS); s.remove(LISTS_DIR); reselect(lists, 0); },
                 lists[0], lists[1], OptionsPage.indent(dir, 22));
     }
