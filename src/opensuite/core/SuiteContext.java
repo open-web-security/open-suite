@@ -417,7 +417,14 @@ public class SuiteContext {
     // history starts one through here without those tools depending on each other.
 
     /** Starts a crawl (and, when {@code audit}, an audit) of a URL. */
-    public interface ScanLauncher { void launch(String url, boolean audit); }
+    public interface ScanLauncher {
+        void launch(String url, boolean audit);
+        /**
+         * The same with a named scan configuration and a username and password to log in with; either may be
+         * null or empty. A launcher that knows neither starts the plain scan.
+         */
+        default void launch(String url, boolean audit, String configuration, String username, String password) { launch(url, audit); }
+    }
 
     private volatile ScanLauncher scanLauncher;
 
@@ -464,6 +471,12 @@ public class SuiteContext {
     public void launchScan(String url, boolean audit) {
         ScanLauncher l = scanLauncher;
         if (l != null && url != null && !url.isBlank()) l.launch(url, audit);
+    }
+
+    /** Start a scan of {@code url} with a named configuration and a login; either may be null or empty. */
+    public void launchScan(String url, boolean audit, String configuration, String username, String password) {
+        ScanLauncher l = scanLauncher;
+        if (l != null && url != null && !url.isBlank()) l.launch(url, audit, configuration, username, password);
     }
 
     // ---- history ----

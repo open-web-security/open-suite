@@ -32,7 +32,9 @@ import java.util.regex.Pattern;
  * <pre>
  * GET  /v0.1/                                   this list of endpoints
  * GET  /v0.1/knowledge_base/issue_definitions   every kind of issue reported so far
- * POST /v0.1/scan                               {"urls": ["http://..."], "audit": true}; 201 with the task id in Location
+ * POST /v0.1/scan                               {"urls": ["http://..."], "audit": true}; 201 with the task id in Location.
+ *                                               Optional: "scan_configurations": [{"name": "Deep", "type": "NamedConfiguration"}]
+ *                                               and "application_logins": [{"username": "...", "password": "..."}]
  * GET  /v0.1/scan/{task id}                     the scan's status, counts and the issues found on its hosts
  * GET  /v0.1/issues                             every issue in the project
  * GET  /v0.1/history?limit=N                    the newest N requests of the history (100 unless given)
@@ -222,7 +224,11 @@ public final class RestApi {
             for (ScanTask t : ctx.tasks()) after = Math.max(after, t.number);
             int id = nextScan.getAndIncrement();
             scans.put(id, new Started(urls, after, System.currentTimeMillis()));
-            for (String u : urls) ctx.launchScan(u, audit);
+            String configuration = field(section(body, "scan_configurations"), "name");
+            String logins = section(body, "application_logins");
+            String username = field(logins, "username"), password = field(logins, "password");
+            if (configuration.isEmpty() && username.isEmpty()) for (String u : urls) ctx.launchScan(u, audit);
+            else for (String u : urls) ctx.launchScan(u, audit, configuration, username, password);
             return new String[] { "201 Created", "{\"task_id\":" + id + "}", String.valueOf(id) };
         }
         if (parts.size() == 2 && parts.get(0).equals("scan")) {
@@ -254,6 +260,70 @@ public final class RestApi {
                     + ",\"issue_events\":" + issues(found) + "}");
         }
         return error("404 Not Found", "Unknown path. GET /v0.1/ lists the endpoints.");
+    }
+
+    /**
+     * Where the value of the key called {@code name} starts in {@code json}
+     * when that value opens with {@code open}, looking from {@code from}; or
+     * -1. The text is walked a character at a time and never handed to a
+     * pattern: a request body is a client's to write and may be a megabyte.
+     */
+    private static int valueAfter(String json, String name, char open, int from) {
+        String key = "\"" + name + "\"";
+        for (int at = json.indexOf(key, from); at >= 0; at = json.indexOf(key, at + 1)) {
+            int i = at + key.length();
+            while (i < json.length() && Character.isWhitespace(json.charAt(i))) i++;
+            if (i >= json.length() || json.charAt(i) != ':') continue;
+            i++;
+            while (i < json.length() && Character.isWhitespace(json.charAt(i))) i++;
+            if (i < json.length() && json.charAt(i) == open) return i + 1;
+        }
+        return -1;
+    }
+
+    /** The text of the array called {@code name} in a request body, or empty: enough for the flat objects a scan request holds. */
+    static String section(String body, String name) {
+        if (body == null) return "";
+        for (int from = 0; ; ) {
+            int start = valueAfter(body, name, '[', from);
+            if (start < 0) return "";
+            int end = body.indexOf(']', start);
+            if (end >= 0) return body.substring(start, end);
+            from = start;
+        }
+    }
+
+    /** The first string value called {@code name} in {@code json}, unescaped, or empty. */
+    static String field(String json, String name) {
+        if (json == null) return "";
+        String v = null;
+        for (int from = 0; v == null; ) {
+            int start = valueAfter(json, name, '"', from);
+            if (start < 0) return "";
+            int end = start;
+            while (end < json.length() && json.charAt(end) != '"') end += json.charAt(end) == '\\' ? 2 : 1;
+            if (end < json.length()) v = json.substring(start, end);
+            else from = start;
+        }
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < v.length(); i++) {
+            char c = v.charAt(i);
+            if (c != '\\' || i + 1 >= v.length()) { sb.append(c); continue; }
+            char n = v.charAt(++i);
+            switch (n) {
+                case 'n' -> sb.append('\n');
+                case 't' -> sb.append('\t');
+                case 'r' -> sb.append('\r');
+                case 'u' -> {
+                    if (i + 4 < v.length()) {
+                        try { sb.append((char) Integer.parseInt(v.substring(i + 1, i + 5), 16)); i += 4; }
+                        catch (NumberFormatException e) { sb.append('u'); }
+                    } else sb.append('u');
+                }
+                default -> sb.append(n);
+            }
+        }
+        return sb.toString();
     }
 
     private static String issues(List<Issue> list) {

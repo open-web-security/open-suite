@@ -51,6 +51,47 @@ public final class RestApiTest {
             } finally { s.remove(RestApi.NO_KEY); }
         });
 
+        Harness.test("a scan request may name a configuration and give a login", () -> {
+            SuiteContext ctx = new SuiteContext();
+            Settings s = ctx.settings();
+            try {
+                s.set(RestApi.NO_KEY, "true");
+                RestApi api = ctx.restApi();
+                List<String> launched = new ArrayList<>();
+                ctx.setScanLauncher(new SuiteContext.ScanLauncher() {
+                    @Override public void launch(String url, boolean audit) { launched.add(url + " " + audit); }
+                    @Override public void launch(String url, boolean audit, String configuration, String username, String password) {
+                        launched.add(url + " " + audit + " [" + configuration + "] [" + username + "] [" + password + "]");
+                    }
+                });
+                String[] made = api.handle("POST", "/v0.1/scan", "{\"urls\": [\"http://a.test/\"],"
+                        + " \"scan_configurations\": [{\"name\": \"Deep\", \"type\": \"NamedConfiguration\"}],"
+                        + " \"application_logins\": [{\"type\": \"UsernameAndPasswordLogin\", \"username\": \"alice\", \"password\": \"a\\\"b\\\\c\"}]}");
+                Expect.isTrue(made[0].startsWith("201"), made[0]);
+                Expect.isTrue(launched.equals(List.of("http://a.test/ true [Deep] [alice] [a\"b\\c]")), "launched " + launched);
+                launched.clear();
+                api.handle("POST", "/v0.1/scan", "{\"urls\": [\"http://a.test/\"], \"application_logins\": [{\"username\": \"u\", \"password\": \"p\"}]}");
+                Expect.isTrue(launched.equals(List.of("http://a.test/ true [] [u] [p]")), "a login alone: " + launched);
+                launched.clear();
+                api.handle("POST", "/v0.1/scan", "{\"urls\": [\"http://a.test/\"]}");
+                Expect.isTrue(launched.equals(List.of("http://a.test/ true")), "neither: the plain scan, " + launched);
+            } finally { s.remove(RestApi.NO_KEY); }
+        });
+
+        Harness.test("a scan request with very long values is read, not choked on", () -> {
+            // A client writes the body and may send a megabyte of it: reading it must not depend on its length.
+            String longName = "u".repeat(900_000), quotes = "\\\"".repeat(100_000);
+            Expect.isTrue(longName.equals(RestApi.field("{\"username\": \"" + longName + "\"}", "username")), "a long value comes back whole");
+            Expect.isTrue("\"".repeat(100_000).equals(RestApi.field("{\"password\": \"" + quotes + "\"}", "password")), "escaped quotes by the thousand");
+            Expect.isTrue("".equals(RestApi.field("{\"username\": \"" + longName, "username")), "a value that never closes is no value");
+            Expect.isTrue("".equals(RestApi.field("{\"username\": 5, \"other\": \"x\"}", "username")), "a value that is not a string is no value");
+            Expect.isTrue("b".equals(RestApi.field("{\"name\": 1, \"name\" : \"b\"}", "name")), "the first that is a string");
+            String inner = "{\"name\": \"" + longName + "\"}";
+            Expect.isTrue(inner.equals(RestApi.section("{\"scan_configurations\": [" + inner + "], \"x\": []}", "scan_configurations")), "a long array comes back whole");
+            Expect.isTrue("".equals(RestApi.section("{\"scan_configurations\": [" + inner, "scan_configurations")), "an array that never closes is none");
+            Expect.isTrue("".equals(RestApi.section(null, "a")) && "".equals(RestApi.field(null, "a")), "nothing in, nothing out");
+        });
+
         Harness.test("text is escaped in the JSON it answers with", () -> {
             Expect.isTrue("\"a\\\"b\\\\c\\nd\\u0001\"".equals(RestApi.str("a\"b\\c\nd\u0001")), RestApi.str("a\"b\\c\nd\u0001"));
         });

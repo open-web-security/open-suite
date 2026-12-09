@@ -186,8 +186,24 @@ public class DashboardTool implements ToolModule {
         // audit-item, scan or logger request reads the same as any other.
         for (MessageEditor m : editors) m.setContext(ctx);
         // Let a right-click in the site map or history start a scan through us.
-        ctx.setScanLauncher((url, audit) ->
-                startSpiderFor(url, audit, opensuite.engine.ScanConfig.preset("Balanced"), 10));
+        ctx.setScanLauncher(new SuiteContext.ScanLauncher() {
+            @Override public void launch(String url, boolean audit) {
+                startSpiderFor(url, audit, opensuite.engine.ScanConfig.preset("Balanced"), 10);
+            }
+            // The REST API's scan request may name a configuration and give a login.
+            @Override public void launch(String url, boolean audit, String configuration, String username, String password) {
+                opensuite.engine.ScanConfig cfg = opensuite.engine.ScanConfig.preset(
+                        configuration == null || configuration.isBlank() ? "Balanced" : configuration.strip());
+                opensuite.engine.ScanAuth auth = null;
+                if (username != null && !username.isEmpty()) {
+                    auth = new opensuite.engine.ScanAuth();
+                    auth.mode = opensuite.engine.ScanAuth.Mode.CREDENTIALS;
+                    auth.username = username;
+                    auth.password = password == null ? "" : password;
+                }
+                startSpiderFor(java.util.List.of(url), audit, cfg, 10, false, null, auth, null);
+            }
+        });
         ctx.setScanWindow(url -> SwingUtilities.invokeLater(() -> newScan(url)));
         // "Scan" on chosen requests: every item sent in one go becomes one audit task.
         ctx.registerSink("scanner", (svc, req, resp, cap) -> SwingUtilities.invokeLater(() -> {
