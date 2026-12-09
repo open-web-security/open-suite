@@ -12,7 +12,6 @@ import java.util.Arrays;
 import java.util.Base64;
 import java.util.HashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.regex.Pattern;
 import java.util.zip.Deflater;
@@ -68,6 +67,15 @@ final class Transforms {
         NAMED_ENTITIES.put("aacute", 225); NAMED_ENTITIES.put("eacute", 233); NAMED_ENTITIES.put("egrave", 232);
         NAMED_ENTITIES.put("ccedil", 231); NAMED_ENTITIES.put("ntilde", 241); NAMED_ENTITIES.put("uuml", 252);
         NAMED_ENTITIES.put("ouml", 246);  NAMED_ENTITIES.put("auml", 228);  NAMED_ENTITIES.put("euml", 235);
+        // Names are case-sensitive (&Eacute; is not &eacute;); these are the other
+        // spellings HTML defines for the names above.
+        NAMED_ENTITIES.put("AMP", 38);    NAMED_ENTITIES.put("LT", 60);     NAMED_ENTITIES.put("GT", 62);
+        NAMED_ENTITIES.put("QUOT", 34);   NAMED_ENTITIES.put("COPY", 169);  NAMED_ENTITIES.put("REG", 174);
+        NAMED_ENTITIES.put("TRADE", 8482); NAMED_ENTITIES.put("Dagger", 8225);
+        NAMED_ENTITIES.put("Agrave", 192); NAMED_ENTITIES.put("Aacute", 193); NAMED_ENTITIES.put("Eacute", 201);
+        NAMED_ENTITIES.put("Egrave", 200); NAMED_ENTITIES.put("Ccedil", 199); NAMED_ENTITIES.put("Ntilde", 209);
+        NAMED_ENTITIES.put("Uuml", 220);  NAMED_ENTITIES.put("Ouml", 214);  NAMED_ENTITIES.put("Auml", 196);
+        NAMED_ENTITIES.put("Euml", 203);
     }
 
     static String[] decodeItems() { return items("Decode as ..."); }
@@ -320,7 +328,7 @@ final class Transforms {
         } catch (NumberFormatException e) {
             return -1;
         }
-        Integer named = NAMED_ENTITIES.get(body.toLowerCase(Locale.ROOT));
+        Integer named = NAMED_ENTITIES.get(body);
         return named == null ? -1 : named;
     }
 
