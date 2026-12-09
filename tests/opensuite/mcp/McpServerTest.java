@@ -144,9 +144,21 @@ public final class McpServerTest {
                     .get("structuredContent").get("text").asString()), "Base64 decoding");
             check("YWJj".equals(call(client, server, "base64_encode", "{\"content\":\"abc\"}")
                     .get("structuredContent").get("text").asString()), "content argument accepted for Base64");
+            String largeUtilityInput = "utility-".repeat(900);
+            check(largeUtilityInput.equals(call(client, server, "url_encode",
+                    "{\"content\":" + McpServer.quote(largeUtilityInput) + "}")
+                    .get("structuredContent").get("text").asString()), "URL utility has no 5000-character cap");
+            String largeBase64 = call(client, server, "base64_encode",
+                    "{\"content\":" + McpServer.quote(largeUtilityInput) + "}")
+                    .get("structuredContent").get("text").asString();
+            check(java.util.Base64.getEncoder().encodeToString(largeUtilityInput.getBytes(java.nio.charset.StandardCharsets.UTF_8))
+                    .equals(largeBase64), "Base64 encode has no 5000-character cap");
+            check(largeUtilityInput.equals(call(client, server, "base64_decode",
+                    "{\"content\":" + McpServer.quote(largeBase64) + "}")
+                    .get("structuredContent").get("text").asString()), "Base64 decode has no 5000-character cap");
             var random = call(client, server, "generate_random_string",
-                    "{\"length\":128,\"characterSet\":\"ab\"}").get("structuredContent").get("text").asString();
-            check(random.length() == 128 && random.matches("[ab]{128}"), "random string takes length and characterSet");
+                    "{\"length\":7000,\"characterSet\":\"ab\"}").get("structuredContent").get("text").asString();
+            check(random.length() == 7000 && random.matches("[ab]{7000}"), "random string exceeds 5000 characters");
             check(call(client, server, "get_organizer_items", "{}").get("structuredContent")
                     .get("items").at(0).get("index").asInt() == 0, "Organizer list index");
             var filtered = call(client, server, "get_websocket_traffics", "{\"search\":\"text\",\"limit\":1}")
