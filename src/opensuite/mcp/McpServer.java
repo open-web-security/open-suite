@@ -40,6 +40,7 @@ public final class McpServer implements AutoCloseable {
             {"type":"object","properties":{
               "offset":{"type":"integer","minimum":0,"default":0},
               "limit":{"type":"integer","minimum":1,"maximum":200,"default":50},
+              "count":{"type":"integer","minimum":1,"maximum":200,"description":"Alternative to limit."},
               "search":{"type":"string","description":"Case-insensitive search in the listed metadata."},
               "regex":{"type":"boolean","default":false,"description":"Interpret search as a regular expression."},
               "searchContent":{"type":"boolean","default":false,"description":"Also search recorded text when available."}},
@@ -275,7 +276,8 @@ public final class McpServer implements AutoCloseable {
                 case "get_http_traffic" -> httpDetails(arguments);
                 case "get_websocket_traffic" -> webSocketDetails(arguments);
                 case "get_organizer_items" -> page(arguments, context.organizer().all(), McpServer::organizerRow,
-                        (item, filter) -> McpContent.matches(filter, item.request) || McpContent.matches(filter, item.response));
+                        (item, filter) -> McpContent.matches(filter, item.request) || McpContent.matches(filter, item.response),
+                        usesCount(arguments) ? McpServer::organizerFields : null);
                 case "get_organizer_item" -> organizerDetails(arguments);
                 case "get_proxy_http_history", "get_proxy_http_history_regex" ->
                         page(compatPage(arguments, name.endsWith("_regex")), context.store().all(), McpServer::httpRow,
@@ -288,8 +290,9 @@ public final class McpServer implements AutoCloseable {
                 case "get_organizer_items_regex" ->
                         page(compatPage(arguments, true), context.organizer().all(), McpServer::organizerRow,
                                 (item, filter) -> McpContent.matches(filter, item.request) || McpContent.matches(filter, item.response),
-                                item -> exchangeFields(item.request, item.response) + ",\"notes\":" + quote(item.notes));
-                case "get_scanner_issues" -> page(arguments, context.issues(), McpServer::issueRow);
+                                McpServer::organizerFields);
+                case "get_scanner_issues" -> page(arguments, context.issues(), McpServer::issueRow,
+                        (issue, filter) -> false, usesCount(arguments) ? McpServer::issueFields : null);
                 case "get_scanner_issue" -> issueDetails(arguments);
                 case "get_collaborator_interactions" -> page(arguments, context.collaborator().interactions(), McpServer::interactionRow);
                 case "output_project_options" -> projectOptions(arguments);
@@ -401,11 +404,12 @@ public final class McpServer implements AutoCloseable {
     private static <T> String page(JsonValue arguments, List<T> entries, java.util.function.Function<T, String> row,
                                    java.util.function.BiPredicate<T, java.util.function.Predicate<String>> contentFilter,
                                    java.util.function.Function<T, String> details) {
-        if (arguments != null && !Set.of("offset", "limit", "search", "regex", "searchContent").containsAll(arguments.keys())) {
+        if (arguments != null && (!Set.of("offset", "limit", "count", "search", "regex", "searchContent").containsAll(arguments.keys())
+                || (usesCount(arguments) && arguments.keys().contains("limit")))) {
             throw new IllegalArgumentException();
         }
         int offset = integer(arguments, "offset", 0);
-        int limit = integer(arguments, "limit", 50);
+        int limit = integer(arguments, usesCount(arguments) ? "count" : "limit", 50);
         if (offset < 0 || limit < 1 || limit > 200) throw new IllegalArgumentException();
         JsonValue searchValue = arguments == null ? null : arguments.get("search");
         if (searchValue != null && !searchValue.isString()) throw new IllegalArgumentException();
@@ -438,6 +442,10 @@ public final class McpServer implements AutoCloseable {
         return toolResult("{\"items\":[" + items + "],\"total\":" + total + ",\"nextOffset\":" + next + "}");
     }
 
+    private static boolean usesCount(JsonValue arguments) {
+        return arguments != null && arguments.keys().contains("count");
+    }
+
     private static JsonValue compatPage(JsonValue arguments, boolean regex) {
         int count = integer(arguments, "count", 0);
         int offset = integer(arguments, "offset", -1);
@@ -451,6 +459,10 @@ public final class McpServer implements AutoCloseable {
 
     private static String exchangeFields(opensuite.core.HttpMessage request, opensuite.core.HttpMessage response) {
         return "\"request\":" + McpContent.message(request) + ",\"response\":" + McpContent.message(response);
+    }
+
+    private static String organizerFields(opensuite.organizer.OrganizerItem item) {
+        return exchangeFields(item.request, item.response) + ",\"notes\":" + quote(item.notes);
     }
 
     private static String framePayload(opensuite.core.WebSocketMessage frame) {
@@ -499,13 +511,17 @@ public final class McpServer implements AutoCloseable {
         var issues = context.issues();
         if (index >= issues.size()) return toolError("No scanner finding found for this index.");
         var issue = issues.get(index);
+        return toolResult("{\"index\":" + index + ",\"issue\":" + issueRow(issue) + "," + issueFields(issue) + "}");
+    }
+
+    private static String issueFields(opensuite.core.Issue issue) {
         String tags = String.join(",", issue.tags().stream().map(McpServer::quote).toList());
-        return toolResult("""
-                {"index":%d,"issue":%s,"detail":%s,"background":%s,"remediation":%s,
-                "references":%s,"cwe":%d,"wasc":%d,"tags":[%s],"falsePositive":%s}
-                """.formatted(index, issueRow(issue), quote(issue.detail()), quote(issue.background()),
+        return """
+                "detail":%s,"background":%s,"remediation":%s,
+                "references":%s,"cwe":%d,"wasc":%d,"tags":[%s],"falsePositive":%s
+                """.formatted(quote(issue.detail()), quote(issue.background()),
                 quote(issue.remediation()), quote(issue.references()), issue.cwe(), issue.wasc(), tags,
-                issue.falsePositive()).strip());
+                issue.falsePositive()).strip();
     }
 
     static String interactionRow(opensuite.oast.Interaction interaction) {
@@ -520,9 +536,7 @@ public final class McpServer implements AutoCloseable {
         var items = context.organizer().all();
         if (index >= items.size()) return toolError("No Organizer item found for this index.");
         var item = items.get(index);
-        return toolResult("{\"index\":" + index + ",\"item\":" + organizerRow(item)
-                + ",\"notes\":" + quote(item.notes) + ",\"request\":" + McpContent.message(item.request)
-                + ",\"response\":" + McpContent.message(item.response) + "}");
+        return toolResult("{\"index\":" + index + ",\"item\":" + organizerRow(item) + "," + organizerFields(item) + "}");
     }
 
     private static String textArgument(JsonValue arguments) {

@@ -107,6 +107,10 @@ public final class McpServerTest {
                     .get("structuredContent").get("items").at(0);
             check(longText.equals(compatibleOrganizer.get("response").get("body").get("text").asString()),
                     "compatible Organizer regex returns complete matched message");
+            String compatiblePage = "{\"count\":1,\"offset\":0}";
+            check(longText.equals(call(client, server, "get_organizer_items", compatiblePage)
+                    .get("structuredContent").get("items").at(0).get("response").get("body").get("text").asString()),
+                    "count pagination returns saved Organizer messages");
             check(call(client, server, "get_scanner_issues", "{}").get("structuredContent")
                     .get("total").asInt() == 0, "empty scanner findings");
             context.addIssue(opensuite.core.Issue.builder("Missing cache policy").service(entry.service())
@@ -118,6 +122,9 @@ public final class McpServerTest {
             check(longText.equals(finding.get("detail").asString())
                     && "Set an explicit cache policy.".equals(finding.get("remediation").asString()),
                     "complete scanner finding and remediation");
+            check(longText.equals(call(client, server, "get_scanner_issues", compatiblePage)
+                    .get("structuredContent").get("items").at(0).get("detail").asString()),
+                    "count pagination returns complete finding descriptions");
             check(call(client, server, "get_collaborator_interactions", "{}").get("structuredContent")
                     .get("total").asInt() == 0 && !context.collaborator().isRunning(), "reads the local callback cache");
             var callback = JsonValue.parse(McpServer.interactionRow(new opensuite.oast.Interaction(

@@ -132,6 +132,8 @@ Clients that expect other tool names can call `get_proxy_http_history`,
 `offset`. Regex variants and `get_organizer_items_regex` also accept a
 `regex` string. These tools include the stored messages in each returned row
 using the Open Suite structured response format.
+`get_organizer_items` and `get_scanner_issues` include details in each row
+when called with `count` instead of `limit`.
 
 In a terminal with the copied token in the `OPENSUITE_MCP_TOKEN` environment
 variable, register the server with Codex using the URL shown in the tab:
