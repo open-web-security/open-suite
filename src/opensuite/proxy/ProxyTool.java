@@ -1,6 +1,9 @@
 package opensuite.proxy;
 
 import opensuite.core.*;
+import opensuite.script.Compiled;
+import opensuite.script.ScriptCompiler;
+import opensuite.script.TableColumnFn;
 import opensuite.ui.*;
 import opensuite.ui.settings.SettingsPage;
 
@@ -106,19 +109,67 @@ public class ProxyTool implements ToolModule {
         }
     }
 
-    /** The history filter travels with the project. */
+    /** The history filter and its custom columns travel with the project. */
     @Override public java.io.Serializable saveState() {
         if (historyPanel == null) return null;
         historyPanel.filter.pinScript(ctx.settings());
-        return historyPanel.filter.copy();
+        List<CustomColumnState.Def> columns = TableLayoutMenu.definitions(historyPanel.table);
+        CustomColumnState state = new CustomColumnState(columns);
+        // Only a script that actually ran here may be pinned. A column kept
+        // from someone else's project stays in the file but cannot gain the
+        // right to run just because this project was saved again.
+        new CustomColumnState(TableLayoutMenu.runnableDefinitions(historyPanel.table)).pin(ctx.settings());
+        // Keep the old shape for a project with no custom columns, so older
+        // versions of the suite can still open it.
+        return state.isEmpty() ? historyPanel.filter.copy() : new ProxyState(historyPanel.filter.copy(), state);
     }
 
     @Override public void restoreState(java.io.Serializable state) {
-        if (historyPanel == null || !(state instanceof HistoryFilter f)) return;
+        if (historyPanel == null) return;
+        HistoryFilter f;
+        CustomColumnState columns = null;
+        if (state instanceof ProxyState ps) {
+            f = ps.filter;
+            columns = ps.columns;
+        } else if (state instanceof HistoryFilter old) {
+            f = old;   // a project saved before custom columns existed
+        } else return;
         f.scope = ctx.scope();
         if (!historyPanel.filter.copyFromProject(f, ctx.settings()))
             ctx.alert("proxy", "This project's history filter is a script, which was not run because the project was not saved here. To run it, open the filter settings and click Apply.");
-        SwingUtilities.invokeLater(historyPanel::applyFilter);
+        CustomColumnState saved = columns;
+        SwingUtilities.invokeLater(() -> {
+            historyPanel.applyFilter();
+            restoreColumns(saved);
+        });
+    }
+
+    /** Put the saved columns back, running only scripts this installation pinned. */
+    private void restoreColumns(CustomColumnState saved) {
+        if (saved == null || saved.isEmpty()) return;
+        TableLayoutMenu.clear(historyPanel.table);
+        ColumnRows rows = historyPanel.rows();
+        ScriptCompiler compiler = ScriptCompiler.shared();
+        int held = 0;
+        for (CustomColumnState.Def d : saved.columns()) {
+            boolean allowed = saved.mayRun(d.source(), ctx.settings());
+            Compiled<TableColumnFn> made = allowed && compiler.available()
+                    ? compiler.compileColumn(d.source()) : null;
+            if (made != null && made.ok()) TableLayoutMenu.add(historyPanel.table, rows, d.name(), d.source(), made.fn());
+            else { TableLayoutMenu.addInactive(historyPanel.table, rows, d.name(), d.source()); held++; }
+        }
+        if (held > 0) ctx.alert("proxy", held + " custom column"
+                + (held == 1 ? " was" : "s were") + " kept but not run: the project was saved on another installation. Open each column's script and re-add it here to run it.");
+    }
+
+    /** The saved filter and custom columns, as one state object. */
+    private static final class ProxyState implements java.io.Serializable {
+        private static final long serialVersionUID = 1L;
+        final HistoryFilter filter;
+        final CustomColumnState columns;
+        ProxyState(HistoryFilter filter, CustomColumnState columns) {
+            this.filter = filter; this.columns = columns;
+        }
     }
 
     @Override public Tab[] tabs() {
@@ -699,6 +750,20 @@ public class ProxyTool implements ToolModule {
         final HistoryFilter filter = HistoryFilter.proxyDefaults();
         private final JButton filterButton = Ui.filterButton();
 
+        /** How a custom column gets the message behind one history row. */
+        ColumnRows rows() {
+            return new ColumnRows() {
+                @Override public Object key(int row) { return model.at(row); }
+                @Override public opensuite.script.api.HttpRequestResponse message(int row) {
+                    LogEntry e = model.at(row);
+                    if (e == null || e.request() == null) return null;
+                    return new opensuite.script.api.HttpRequestResponse(
+                            opensuite.script.api.HttpRequest.of(e.service(), e.request()),
+                            e.response() == null ? null : opensuite.script.api.HttpResponse.of(e.response()));
+                }
+            };
+        }
+
         HistoryPanel(SuiteContext ctx, ProxyServer server) {
             super(new BorderLayout());
             this.ctx = ctx;
@@ -791,16 +856,7 @@ public class ProxyTool implements ToolModule {
                     "All requests that have passed through the proxy, newest first.\nClick the filter bar to configure which items are shown.",
                     "HTTP history", JOptionPane.INFORMATION_MESSAGE));
             JButton kebab = opensuite.ui.Glyphs.menuButton("Table layout and custom columns",
-                    () -> opensuite.ui.TableLayoutMenu.build(table, new opensuite.ui.ColumnRows() {
-                        @Override public Object key(int row) { return model.at(row); }
-                        @Override public opensuite.script.api.HttpRequestResponse message(int row) {
-                            opensuite.core.LogEntry e = model.at(row);
-                            if (e == null || e.request() == null) return null;
-                            return new opensuite.script.api.HttpRequestResponse(
-                                    opensuite.script.api.HttpRequest.of(e.service(), e.request()),
-                                    e.response() == null ? null : opensuite.script.api.HttpResponse.of(e.response()));
-                        }
-                    }));
+                    () -> opensuite.ui.TableLayoutMenu.build(table, rows()));
             if (Ui.fontGrowth() > 0) {
                 // At the usual 13px the bar is as tall as its search field and no taller.
                 int h = urlSearch.getPreferredSize().height;

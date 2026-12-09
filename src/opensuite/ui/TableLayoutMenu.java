@@ -135,14 +135,66 @@ public final class TableLayoutMenu {
             return;
         }
 
-        TableModel base = t.getModel();
-        CustomColumnModel model = base instanceof CustomColumnModel c ? c : new CustomColumnModel(base, rows);
-        if (model != base) {
-            // The existing columns keep their model indices and widths when the model is wrapped.
-            t.setAutoCreateColumnsFromModel(false);
-            t.setModel(model);
+        add(t, rows, title, source, made.fn());
+    }
+
+    /**
+     * Add a compiled custom column to a table. Shared by the dialog and by
+     * project restore, so both go through exactly one path for wrapping the
+     * model and adding the view column.
+     */
+    public static void add(JTable t, ColumnRows rows, String title, String source, TableColumnFn fn) {
+        CustomColumnModel model = wrap(t, rows);
+        int index = model.add(title, source, fn);
+        showColumn(t, title, index);
+    }
+
+    /** Add a column whose script is kept but was not allowed to run (e.g. from another project). */
+    public static void addInactive(JTable t, ColumnRows rows, String title, String source) {
+        CustomColumnModel model = wrap(t, rows);
+        int index = model.addInactive(title, source);
+        showColumn(t, title, index);
+    }
+
+    /** The script-backed columns already on this table, for saving with the project. */
+    public static List<CustomColumnState.Def> definitions(JTable t) {
+        return t.getModel() instanceof CustomColumnModel c ? c.definitions() : List.of();
+    }
+
+    /** Only the columns whose scripts ran here: these are the ones save may pin. */
+    public static List<CustomColumnState.Def> runnableDefinitions(JTable t) {
+        return t.getModel() instanceof CustomColumnModel c ? c.runnableDefinitions() : List.of();
+    }
+
+    /** Whether this table has custom columns (and so a model worth saving). */
+    public static boolean hasCustomColumns(JTable t) {
+        return t.getModel() instanceof CustomColumnModel;
+    }
+
+    /** Remove all custom columns and unwrap back to the ordinary model. */
+    public static void clear(JTable t) {
+        if (!(t.getModel() instanceof CustomColumnModel c)) return;
+        TableColumnModel cm = t.getColumnModel();
+        for (int i = cm.getColumnCount() - 1; i >= 0; i--) {
+            if (String.valueOf(cm.getColumn(i).getIdentifier()).startsWith("custom:"))
+                cm.removeColumn(cm.getColumn(i));
         }
-        int index = model.add(title, made.fn());
+        hidden(t).clear();
+        t.setModel(c.base());
+        t.setAutoCreateColumnsFromModel(true);
+    }
+
+    private static CustomColumnModel wrap(JTable t, ColumnRows rows) {
+        TableModel base = t.getModel();
+        if (base instanceof CustomColumnModel c) return c;
+        CustomColumnModel model = new CustomColumnModel(base, rows);
+        // The existing columns keep their model indices and widths when the model is wrapped.
+        t.setAutoCreateColumnsFromModel(false);
+        t.setModel(model);
+        return model;
+    }
+
+    private static void showColumn(JTable t, String title, int index) {
         TableColumn col = new TableColumn(index);
         col.setHeaderValue(title);
         col.setIdentifier("custom:" + title);

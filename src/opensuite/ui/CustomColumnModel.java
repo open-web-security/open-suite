@@ -30,9 +30,12 @@ final class CustomColumnModel extends AbstractTableModel {
 
     private static final class Extra {
         final String name;
-        final TableColumnFn fn;
+        final String source;
+        final TableColumnFn fn;   // null when the script is kept but not allowed to run
         final Map<Object, Object> cache = new IdentityHashMap<>();
-        Extra(String name, TableColumnFn fn) { this.name = name; this.fn = fn; }
+        Extra(String name, String source, TableColumnFn fn) {
+            this.name = name; this.source = source; this.fn = fn;
+        }
     }
 
     CustomColumnModel(TableModel base, ColumnRows rows) {
@@ -51,9 +54,33 @@ final class CustomColumnModel extends AbstractTableModel {
 
     TableModel base() { return base; }
 
+    /** The script-backed columns, in order, for saving with the project. */
+    List<CustomColumnState.Def> definitions() {
+        List<CustomColumnState.Def> out = new ArrayList<>();
+        for (Extra x : extras) out.add(new CustomColumnState.Def(x.name, x.source));
+        return out;
+    }
+
+    /** Only the columns whose scripts actually ran here, for pinning on save. */
+    List<CustomColumnState.Def> runnableDefinitions() {
+        List<CustomColumnState.Def> out = new ArrayList<>();
+        for (Extra x : extras) if (x.fn != null) out.add(new CustomColumnState.Def(x.name, x.source));
+        return out;
+    }
+
     /** Add a column and return its model index. */
-    int add(String name, TableColumnFn fn) {
-        extras.add(new Extra(name, fn));
+    int add(String name, TableColumnFn fn) { return add(name, null, fn); }
+
+    /** Add a column with its source, so it can be saved with the project. */
+    int add(String name, String source, TableColumnFn fn) {
+        extras.add(new Extra(name, source, fn));
+        fireTableStructureChanged();
+        return base.getColumnCount() + extras.size() - 1;
+    }
+
+    /** Add a column whose script could not be run: the source is kept so it is not lost. */
+    int addInactive(String name, String source) {
+        extras.add(new Extra(name, source, null));
         fireTableStructureChanged();
         return base.getColumnCount() + extras.size() - 1;
     }
@@ -83,6 +110,7 @@ final class CustomColumnModel extends AbstractTableModel {
     }
 
     private Object value(Extra x, int row) {
+        if (x.fn == null) return "script not run (project from another installation)";
         Object key = rows.key(row);
         if (key == null) return "";
         if (x.cache.containsKey(key)) return x.cache.get(key);
