@@ -122,11 +122,11 @@ public final class SinglePacketH2 implements BatchSender {
             close(s);
             socket = null;
             return null;
-        } catch (IOException e) {
+        } catch (IOException | RuntimeException e) {
             // The request frames may already be on the wire; sending again would run them twice.
             close(s);
             socket = null;
-            return failed(number, requests, cancelled ? "cancelled" : "the HTTP/2 connection failed: " + shortReason(e));
+            return failed(number, requests, cancelled ? "cancelled" : "the HTTP/2 batch failed: " + shortReason(e));
         } finally {
             socket = null;
         }
