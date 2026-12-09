@@ -422,7 +422,17 @@ public class ProxyServer {
                     handleConnect(first, in, out);
                     return;
                 }
-                handlePlain(first, in, out, false, null);
+                // A plain connection carries one exchange after another while the
+                // response's end is framed, as the tunnel's loop does. Closing after
+                // the first one made every non-TLS page pay a new connection.
+                boolean keep = handlePlain(first, in, out, false, null);
+                while (keep) {
+                    byte[] next;
+                    try { next = readHead(in); }
+                    catch (HeadTooLarge tooLong) { refuseHead(out); return; }
+                    if (next.length == 0) return;
+                    keep = handlePlain(new HttpMessage(next), in, out, false, null);
+                }
             } catch (Exception e) {
                 // A protocol-level failure ends this exchange; the client sees a
                 // dropped connection. Routine client-side garbage (truncated
