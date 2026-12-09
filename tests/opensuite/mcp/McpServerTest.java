@@ -52,7 +52,7 @@ public final class McpServerTest {
                     "{\"jsonrpc\":\"2.0\",\"method\":\"notifications/initialized\"}"))).statusCode() == 202,
                     "initialization notification");
             check(post(client, server, "{\"jsonrpc\":\"2.0\",\"id\":2,\"method\":\"tools/list\"}")
-                    .get("result").get("tools").asArray().size() == 18, "tool discovery");
+                    .get("result").get("tools").asArray().size() == 19, "tool discovery");
             JsonValue page = call(client, server, "get_http_traffics", "{\"limit\":1}").get("structuredContent");
             check(page.get("total").asInt() == 2 && page.get("nextOffset").asInt() == 1, "HTTP pagination");
             JsonValue row = page.get("items").at(0);
@@ -89,6 +89,15 @@ public final class McpServerTest {
                     .get("isError").asBoolean(), "invalid regex produces a tool error");
             check(call(client, server, "get_scanner_issues", "{}").get("structuredContent")
                     .get("total").asInt() == 0, "empty scanner findings");
+            context.addIssue(opensuite.core.Issue.builder("Missing cache policy").service(entry.service())
+                    .path("/demo").detail(longText).remediation("Set an explicit cache policy.")
+                    .tags("cache").build());
+            check(call(client, server, "get_scanner_issues", "{\"search\":\"cache\"}").get("structuredContent")
+                    .get("items").at(0).get("index").asInt() == 0, "scanner finding list index");
+            var finding = call(client, server, "get_scanner_issue", "{\"index\":0}").get("structuredContent");
+            check(longText.equals(finding.get("detail").asString())
+                    && "Set an explicit cache policy.".equals(finding.get("remediation").asString()),
+                    "complete scanner finding and remediation");
             var project = call(client, server, "output_project_options", "{}").get("structuredContent");
             check(project.get("project_options").get("bodyCapBytes").asInt() == 8192
                     && !project.raw().contains("fixture-secret"), "allowlisted project options");

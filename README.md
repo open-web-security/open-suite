@@ -100,6 +100,7 @@ Copy the access token from the tab.
 - `get_organizer_items` lists saved Organizer items. `get_organizer_item`
   reads the request, response and notes by the current list index.
 - `get_scanner_issues` lists findings already recorded in the project.
+  `get_scanner_issue` reads the description and remediation by list index.
 - `output_project_options` and `output_user_options` read selected storage,
   scope, editor and release-channel settings.
 - `set_project_options` saves the scope editor display mode for the next

@@ -74,6 +74,7 @@ public final class McpServer implements AutoCloseable {
             new Tool("get_organizer_items", "List saved Organizer items. Use nextOffset to continue.", PAGE_SCHEMA, true),
             new Tool("get_organizer_item", "Read a saved Organizer item by its current list index.", FRAME_SCHEMA, true),
             new Tool("get_scanner_issues", "List recorded scanner findings. Use nextOffset to continue.", PAGE_SCHEMA, true),
+            new Tool("get_scanner_issue", "Read the description and remediation of a recorded finding by list index.", FRAME_SCHEMA, true),
             new Tool("output_project_options", "Read project storage and scope options.", EMPTY_SCHEMA, true),
             new Tool("output_user_options", "Read editor font and release channel preferences.", EMPTY_SCHEMA, true),
             new Tool("set_project_options", "Save the scope editor display mode for the project.", PROJECT_OPTIONS_SCHEMA, false),
@@ -201,6 +202,7 @@ public final class McpServer implements AutoCloseable {
                 case "get_organizer_items" -> page(arguments, context.organizer().all(), McpServer::organizerRow);
                 case "get_organizer_item" -> organizerDetails(arguments);
                 case "get_scanner_issues" -> page(arguments, context.issues(), McpServer::issueRow);
+                case "get_scanner_issue" -> issueDetails(arguments);
                 case "output_project_options" -> projectOptions(arguments);
                 case "output_user_options" -> userOptions(arguments);
                 case "set_project_options" -> setProjectOptions(arguments);
@@ -365,6 +367,20 @@ public final class McpServer implements AutoCloseable {
                 {"title":%s,"severity":%s,"confidence":%s,"origin":%s,"path":%s,"time":%d}
                 """.formatted(quote(issue.title()), quote(issue.severityLabel()), quote(issue.confidence().label()),
                 quote(service == null ? "" : service.url()), quote(issue.path()), issue.time()).strip();
+    }
+
+    private String issueDetails(JsonValue arguments) {
+        int index = requiredInteger(arguments, "index", 0);
+        var issues = context.issues();
+        if (index >= issues.size()) return toolError("No scanner finding found for this index.");
+        var issue = issues.get(index);
+        String tags = String.join(",", issue.tags().stream().map(McpServer::quote).toList());
+        return toolResult("""
+                {"index":%d,"issue":%s,"detail":%s,"background":%s,"remediation":%s,
+                "references":%s,"cwe":%d,"wasc":%d,"tags":[%s],"falsePositive":%s}
+                """.formatted(index, issueRow(issue), quote(issue.detail()), quote(issue.background()),
+                quote(issue.remediation()), quote(issue.references()), issue.cwe(), issue.wasc(), tags,
+                issue.falsePositive()).strip());
     }
 
     private String organizerDetails(JsonValue arguments) {
