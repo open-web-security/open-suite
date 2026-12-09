@@ -377,7 +377,7 @@ public class HttpClient {
 
             try {
                 URI base = URI.create(cur.url() + req.path());
-                URI next = base.resolve(loc.trim());
+                URI next = Urls.resolve(base, URI.create(loc.trim()));
                 boolean sec = "https".equalsIgnoreCase(next.getScheme());
                 int port = next.getPort() == -1 ? (sec ? 443 : 80) : next.getPort();
                 if (next.getHost() == null) break;

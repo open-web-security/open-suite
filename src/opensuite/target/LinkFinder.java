@@ -1,5 +1,7 @@
 package opensuite.target;
 
+import opensuite.core.Urls;
+
 import java.net.URI;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
@@ -65,7 +67,7 @@ public final class LinkFinder {
         int hash = v.indexOf('#');
         if (hash >= 0) v = v.substring(0, hash);
         try {
-            URI u = base.resolve(new URI(v.replace(" ", "%20")));
+            URI u = Urls.resolve(base, new URI(v.replace(" ", "%20")));
             String scheme = u.getScheme();
             if (scheme == null || u.getHost() == null) return null;
             scheme = scheme.toLowerCase(Locale.ROOT);
