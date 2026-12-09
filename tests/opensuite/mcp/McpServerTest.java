@@ -45,9 +45,15 @@ public final class McpServerTest {
         context.wsStore().add(new WebSocketMessage(7, "example.test", WebSocketMessage.Direction.S2C,
                 WebSocketMessage.Op.TEXT, longText.getBytes(java.nio.charset.StandardCharsets.UTF_8), false));
         var draft = new java.util.concurrent.atomic.AtomicReference<HttpMessage>();
+        var draftService = new java.util.concurrent.atomic.AtomicReference<HttpService>();
+        var draftCaption = new java.util.concurrent.atomic.AtomicReference<String>();
         var lastToolCall = new java.util.concurrent.atomic.AtomicReference<String>();
         var lastToolAllowed = new java.util.concurrent.atomic.AtomicReference<Boolean>();
-        context.registerSink("repeater", (service, message, response, caption) -> draft.set(message));
+        context.registerSink("repeater", (service, message, response, caption) -> {
+            draftService.set(service);
+            draftCaption.set(caption);
+            draft.set(message);
+        });
         try (var server = new McpServer(context, 0); var client = HttpClient.newHttpClient()) {
             server.setToolCallListener((name, allowed) -> {
                 lastToolCall.set(name);
@@ -69,9 +75,10 @@ public final class McpServerTest {
                     "{\"jsonrpc\":\"2.0\",\"method\":\"notifications/initialized\"}"))).statusCode() == 202,
                     "initialization notification");
             check(post(client, server, "{\"jsonrpc\":\"2.0\",\"id\":2,\"method\":\"tools/list\"}")
-                    .get("result").get("tools").asArray().size() == 25, "tool discovery");
-            check(McpServer.toolSummaries().size() == 25
-                    && McpServer.toolSummaries().stream().anyMatch(s -> s.equals("create_repeater — changes local state")),
+                    .get("result").get("tools").asArray().size() == 26, "tool discovery");
+            check(McpServer.toolSummaries().size() == 26
+                    && McpServer.toolSummaries().stream().anyMatch(s -> s.equals("create_repeater — changes local state"))
+                    && McpServer.toolSummaries().stream().anyMatch(s -> s.equals("create_repeater_tab — changes local state")),
                     "UI tool inventory labels local changes");
             JsonValue page = call(client, server, "get_http_traffics", "{\"limit\":1}").get("structuredContent");
             check("get_http_traffics".equals(lastToolCall.get()) && Boolean.TRUE.equals(lastToolAllowed.get()),
@@ -312,6 +319,20 @@ public final class McpServerTest {
             check("queued".equals(call(client, server, "create_repeater", "{\"id\":" + entry.number() + "}")
                     .get("structuredContent").get("status").asString()) && draft.get() == request,
                     "existing history request sent to Repeater draft sink");
+            String customRequest = "POST /draft HTTP/1.1\r\nHost: draft.fixture.test\r\nContent-Length: 6000\r\n\r\n" + "x".repeat(6000);
+            String customArgs = "{\"content\":" + quoteJson(customRequest)
+                    + ",\"targetHostname\":\"draft.fixture.test\",\"targetPort\":8443,\"usesHttps\":true,\"tabName\":\"MCP draft\"}";
+            var customDraftResult = call(client, server, "create_repeater_tab", customArgs);
+            check("queued".equals(customDraftResult.get("structuredContent").get("status").asString())
+                    && customDraftResult.get("structuredContent").get("target").asString().equals("https://draft.fixture.test:8443")
+                    && java.util.Arrays.equals(customRequest.getBytes(java.nio.charset.StandardCharsets.UTF_8), draft.get().raw())
+                    && draftService.get().equals(new HttpService("draft.fixture.test", 8443, true))
+                    && "MCP draft".equals(draftCaption.get()),
+                    "custom HTTP request opens as an exact unsent Repeater draft beyond 5000 characters");
+            var lastDraft = draft.get();
+            check(call(client, server, "create_repeater_tab", "{\"content\":\"GET / HTTP/1.1\",\"targetHostname\":\"bad/host\",\"targetPort\":80,\"usesHttps\":false}")
+                    .get("isError").asBoolean() && draft.get() == lastDraft,
+                    "invalid custom Repeater target is rejected without opening a draft");
             var invalid = send(client, authenticated(server).POST(HttpRequest.BodyPublishers.ofString("{\"method\":\"ping\"}")));
             check(invalid.statusCode() == 400 && JsonValue.parse(invalid.body()).get("error").get("code").asInt() == -32600,
                     "malformed request");
@@ -404,6 +425,11 @@ public final class McpServerTest {
 
     private static void check(boolean condition, String step) {
         if (!condition) throw new AssertionError("MCP HTTP integration: " + step);
+    }
+
+    private static String quoteJson(String value) {
+        return "\"" + value.replace("\\", "\\\\").replace("\"", "\\\"")
+                .replace("\r", "\\r").replace("\n", "\\n") + "\"";
     }
 
     private static byte[] gzip(String text) {

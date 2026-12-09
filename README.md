@@ -122,6 +122,8 @@ initialization handshake can continue to connect.
   editor in the main window. Focus the editor before calling the tool.
 - `create_repeater` takes an HTTP history ID and opens an unsent draft in
   Repeater.
+- `create_repeater_tab` opens a supplied HTTP/1.1 request as an unsent Repeater
+  draft for the provided host, port, and TLS setting. It does not send it.
 - `url_encode`, `url_decode`, `base64_encode`, `base64_decode` and
   `generate_random_string` provide local text utilities.
 

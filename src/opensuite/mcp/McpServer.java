@@ -70,6 +70,13 @@ public final class McpServer implements AutoCloseable {
             {"type":"object","properties":{"index":{"type":"integer","minimum":0}},
              "required":["index"],"additionalProperties":false}
             """;
+    private static final String REPEATER_TAB_SCHEMA = """
+            {"type":"object","properties":{
+              "content":{"type":"string"},"targetHostname":{"type":"string","minLength":1},
+              "targetPort":{"type":"integer","minimum":1,"maximum":65535},"usesHttps":{"type":"boolean"},
+              "tabName":{"type":"string"}},
+             "required":["content","targetHostname","targetPort","usesHttps"],"additionalProperties":false}
+            """;
     private static final String TEXT_SCHEMA = """
             {"type":"object","properties":{"text":{"type":"string"},"content":{"type":"string"}},
              "oneOf":[{"required":["text"]},{"required":["content"]}],
@@ -116,7 +123,8 @@ public final class McpServer implements AutoCloseable {
             new Tool("base64_encode", "Base64 encode UTF-8 text.", TEXT_SCHEMA, true),
             new Tool("base64_decode", "Decode Base64 as UTF-8 text, preserving binary as Base64.", TEXT_SCHEMA, true),
             new Tool("generate_random_string", "Generate random text from the supplied characters.", RANDOM_SCHEMA, true),
-            new Tool("create_repeater", "Open an existing HTTP history entry as an unsent Repeater draft.", ID_SCHEMA, false));
+            new Tool("create_repeater", "Open an existing HTTP history entry as an unsent Repeater draft.", ID_SCHEMA, false),
+            new Tool("create_repeater_tab", "Open the supplied HTTP/1.1 request as an unsent Repeater draft.", REPEATER_TAB_SCHEMA, false));
     private static final String TOOL_LIST = String.join(",", TOOLS.stream().map(Tool::definition).toList());
 
     private final HttpServer server;
@@ -338,6 +346,7 @@ public final class McpServer implements AutoCloseable {
                 case "base64_decode" -> toolResult(McpContent.payload(Base64.getDecoder().decode(textArgument(arguments)), StandardCharsets.UTF_8));
                 case "generate_random_string" -> randomString(arguments);
                 case "create_repeater" -> createRepeater(arguments);
+                case "create_repeater_tab" -> createRepeaterTab(arguments);
                 default -> toolError("Unknown tool.");
             };
         } catch (IllegalArgumentException e) {
@@ -702,6 +711,31 @@ public final class McpServer implements AutoCloseable {
             return toolResult("{\"historyId\":" + id + ",\"status\":\"queued\"}");
         }
         return toolError("No HTTP request found for this history ID.");
+    }
+
+    private String createRepeaterTab(JsonValue arguments) {
+        if (arguments == null || !arguments.keys().containsAll(Set.of("content", "targetHostname", "targetPort", "usesHttps"))
+                || arguments.keys().stream().anyMatch(key -> !Set.of("content", "targetHostname", "targetPort", "usesHttps", "tabName").contains(key))) {
+            throw new IllegalArgumentException();
+        }
+        String host = string(arguments.get("targetHostname"));
+        String content = string(arguments.get("content"));
+        JsonValue portValue = arguments.get("targetPort");
+        JsonValue secureValue = arguments.get("usesHttps");
+        JsonValue nameValue = arguments.get("tabName");
+        if (host == null || content == null || !portValue.isNumber() || !secureValue.isBoolean()
+                || (nameValue != null && !nameValue.isString())) throw new IllegalArgumentException();
+        int port = Integer.parseInt(portValue.raw());
+        boolean secure = secureValue.asBoolean();
+        String caption = nameValue == null ? null : nameValue.asString();
+        if (host.isBlank() || port > 65535 || host.contains("/") || host.contains("\\")
+                || host.contains(" ") || host.contains("\r") || host.contains("\n")) {
+            throw new IllegalArgumentException("Invalid Repeater target.");
+        }
+        var service = new opensuite.core.HttpService(host, port, secure);
+        var request = new opensuite.core.HttpMessage(content.getBytes(StandardCharsets.UTF_8));
+        context.sendTo("repeater", service, request, null, caption);
+        return toolResult("{\"status\":\"queued\",\"target\":" + quote(service.url()) + "}");
     }
 
     static String quote(String value) {
