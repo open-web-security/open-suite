@@ -234,23 +234,48 @@ public final class StateIO {
     public static void bindNew(SuiteContext ctx, File file, SaveOptions options) throws IOException {
         final SaveOptions o = options == null ? SaveOptions.fromSettings(ctx) : options;
         synchronized (SAVE_LOCK) {
-            file.delete();   // a new project starts empty even if the name was reused
-            ProjectStore store = new ProjectStore(file.toPath(), 32L * 1024 * 1024);
+            // The project the name already holds, if any, is put aside until the new
+            // one is whole. A new project starts empty even if the name was reused,
+            // but a write that fails part way (a full disk, a tool's state that will
+            // not be written) must leave the project that was there in its place,
+            // not an empty or half-written file.
+            File previous = new File(file.getParentFile(), file.getName() + ".saving");
+            if (file.exists()) {
+                java.nio.file.Files.move(file.toPath(), previous.toPath(),
+                        java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+            }
+            ProjectStore store = null;
             List<LogEntry> migrated = new ArrayList<>();
-            for (LogEntry e : ctx.store().all()) {
-                boolean drop = !o.keepAuditBodies && opensuite.core.ProjectOptions.AUDIT_TOOL.equals(e.tool());
-                LogEntry rec = e.writtenTo(store, drop, o.bodyCapBytes);
-                store.append(ProjectStore.ENTRY, rec.indexBytes());
-                migrated.add(rec);
-            }
             List<WebSocketMessage> frames = new ArrayList<>();
-            for (WebSocketMessage m : ctx.wsStore().all()) {
-                WebSocketMessage rec = m.writtenTo(store);
-                store.append(ProjectStore.WS, rec.indexBytes());
-                frames.add(rec);
+            boolean written = false;
+            try {
+                store = new ProjectStore(file.toPath(), 32L * 1024 * 1024);
+                for (LogEntry e : ctx.store().all()) {
+                    boolean drop = !o.keepAuditBodies && opensuite.core.ProjectOptions.AUDIT_TOOL.equals(e.tool());
+                    LogEntry rec = e.writtenTo(store, drop, o.bodyCapBytes);
+                    store.append(ProjectStore.ENTRY, rec.indexBytes());
+                    migrated.add(rec);
+                }
+                for (WebSocketMessage m : ctx.wsStore().all()) {
+                    WebSocketMessage rec = m.writtenTo(store);
+                    store.append(ProjectStore.WS, rec.indexBytes());
+                    frames.add(rec);
+                }
+                store.append(ProjectStore.SNAPSHOT, sessionStateBytes(ctx, o));
+                store.sync();
+                written = true;
+            } finally {
+                if (!written) {
+                    // Take the half-written file away and put the last project back.
+                    if (store != null) try { store.close(); } catch (IOException ignore) {}
+                    file.delete();
+                    try {
+                        java.nio.file.Files.move(previous.toPath(), file.toPath(),
+                                java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+                    } catch (IOException ignored) { /* nothing was there to put back */ }
+                }
             }
-            store.append(ProjectStore.SNAPSHOT, sessionStateBytes(ctx, o));
-            store.sync();
+            previous.delete();
             ctx.wsStore().useStore(store);
             ctx.wsStore().replaceAll(frames);
             ctx.store().useStore(store);
