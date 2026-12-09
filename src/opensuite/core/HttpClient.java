@@ -737,7 +737,23 @@ public class HttpClient {
                     int n;
                     try { n = Integer.parseInt(sz.trim(), 16); } catch (Exception e) { break; }
                     if (n < 0) break;
-                    if (n == 0) { readLine(in); if (keepFraming) body.write(Bytes.bytes("\r\n")); break; }
+                    if (n == 0) {
+                        // The last chunk is followed by a trailer section, zero or
+                        // more field lines and then a blank line. Read all of it:
+                        // one line is only the whole section when there are no
+                        // trailers, and any line left behind is read as the next
+                        // message on a kept connection.
+                        String trailer;
+                        while ((trailer = readLine(in)) != null && !trailer.trim().isEmpty()) {
+                            if (keepFraming) {
+                                String field = trailer.endsWith("\r")
+                                        ? trailer.substring(0, trailer.length() - 1) : trailer;
+                                body.write(Bytes.bytes(field + "\r\n"));
+                            }
+                        }
+                        if (keepFraming) body.write(Bytes.bytes("\r\n"));
+                        break;
+                    }
                     // Never allocate from the server's chunk-size claim; stream the
                     // bytes that actually arrive through a small buffer.
                     int remaining = n;

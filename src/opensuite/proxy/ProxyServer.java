@@ -1048,7 +1048,19 @@ public class ProxyServer {
                 try { n = Integer.parseInt(sz.trim(), 16); } catch (Exception e) { break; }
                 if (n < 0) break;
                 out.write(Bytes.bytes(Integer.toHexString(n) + "\r\n"));
-                if (n == 0) { out.write(Bytes.bytes("\r\n")); break; }
+                if (n == 0) {
+                    // Read the whole trailer section: any field line after the
+                    // last chunk and the blank line that ends it. Leaving them
+                    // on the connection made the next request start in the
+                    // middle of this one, and it was answered 502.
+                    String trailer;
+                    while ((trailer = HttpClient.readChunkLine(in)) != null && !trailer.trim().isEmpty()) {
+                        out.write(Bytes.bytes((trailer.endsWith("\r")
+                                ? trailer.substring(0, trailer.length() - 1) : trailer) + "\r\n"));
+                    }
+                    out.write(Bytes.bytes("\r\n"));
+                    break;
+                }
                 int remaining = n;
                 while (remaining > 0) {
                     int k = in.read(buf, 0, Math.min(buf.length, remaining));
