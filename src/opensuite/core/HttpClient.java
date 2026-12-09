@@ -127,6 +127,12 @@ public class HttpClient {
     private static volatile Gate gate;
     public static void setGate(Gate g) { gate = g; }
 
+    /** The reason the installed gate refuses this request, or null when it may go. */
+    public static String refusedReason(HttpService svc, HttpMessage request) {
+        Gate g = gate;
+        return g == null ? null : g.refuse(svc, request);
+    }
+
     /**
      * Send, following redirects per the options, and additionally consult the
      * session hook: cookies are applied before the send and learned from the
@@ -138,7 +144,16 @@ public class HttpClient {
      * socket rather than the request/response send cycle.
      */
     public static Socket openSocket(HttpService svc, int connectTimeoutMs, int readTimeoutMs) throws Exception {
-        return connect(svc, connectTimeoutMs, readTimeoutMs);
+        return connect(svc, connectTimeoutMs, readTimeoutMs, null, null);
+    }
+
+    /**
+     * The same, offering ALPN protocols during the TLS handshake (for example {@code h2}). The
+     * negotiated one is read back from the socket's {@code getApplicationProtocol()}. A null or
+     * empty list offers none, which is what "HTTP/2 without ALPN" asks for.
+     */
+    public static Socket openSocket(HttpService svc, int connectTimeoutMs, int readTimeoutMs, String[] alpn) throws Exception {
+        return connect(svc, connectTimeoutMs, readTimeoutMs, null, alpn);
     }
 
     /**
@@ -146,8 +161,20 @@ public class HttpClient {
      * proxy when one is configured for the destination, and layering TLS (with
      * SNI) on top when the service is secure.
      */
-    private static Socket connect(HttpService svc, int connectTimeoutMs, int readTimeoutMs) throws Exception {
-        return connect(svc, connectTimeoutMs, readTimeoutMs, null);
+    private static Socket connect(HttpService svc, int connectTimeoutMs, int readTimeoutMs, UpstreamProxy override, String[] alpn) throws Exception {
+        // An upstream proxy the user set for this host comes first: sent on by the engine, the
+        // request would leave from there and never pass through it.
+        if (override != null && proxyProvider != null && proxyProvider.proxyFor(svc) != null) override = null;
+        if (override != null) {
+            try { return connectVia(svc, connectTimeoutMs, readTimeoutMs, override, alpn); }
+            catch (Exception e) {
+                Debug.log("upstream proxy " + override.host + ":" + override.port
+                        + " failed (" + e + "); falling back to a direct connection");
+                return connectVia(svc, connectTimeoutMs, readTimeoutMs, null, alpn); // fail-safe: go direct
+            }
+        }
+        return connectVia(svc, connectTimeoutMs, readTimeoutMs,
+                proxyProvider == null ? null : proxyProvider.proxyFor(svc), alpn);
     }
 
     /**
@@ -157,21 +184,10 @@ public class HttpClient {
      * the user's traffic.
      */
     private static Socket connect(HttpService svc, int ct, int rt, UpstreamProxy override) throws Exception {
-        // An upstream proxy the user set for this host comes first: sent on by the engine, the
-        // request would leave from there and never pass through it.
-        if (override != null && proxyProvider != null && proxyProvider.proxyFor(svc) != null) override = null;
-        if (override != null) {
-            try { return connectVia(svc, ct, rt, override); }
-            catch (Exception e) {
-                Debug.log("upstream proxy " + override.host + ":" + override.port
-                        + " failed (" + e + "); falling back to a direct connection");
-                return connectVia(svc, ct, rt, null); // fail-safe: go direct
-            }
-        }
-        return connectVia(svc, ct, rt, proxyProvider == null ? null : proxyProvider.proxyFor(svc));
+        return connect(svc, ct, rt, override, null);
     }
 
-    private static Socket connectVia(HttpService svc, int connectTimeoutMs, int readTimeoutMs, UpstreamProxy up) throws Exception {
+    private static Socket connectVia(HttpService svc, int connectTimeoutMs, int readTimeoutMs, UpstreamProxy up, String[] alpn) throws Exception {
         // Settings > Network > Connections: with no upstream proxy for the host, the SOCKS proxy if one is on.
         boolean viaSettings = false;
         if (up == null) {
@@ -200,6 +216,7 @@ public class HttpClient {
         try {
             SSLParameters p = s.getSSLParameters();
             p.setServerNames(java.util.List.of(new SNIHostName(svc.host())));
+            if (alpn != null && alpn.length > 0) p.setApplicationProtocols(alpn);
             s.setSSLParameters(p);
         } catch (Exception ignored) {}
         NetworkConfig.prepare(s);
@@ -252,7 +269,7 @@ public class HttpClient {
     static void removeTrafficHandler(ExtensionHooks.TrafficHandler h) { TRAFFIC.remove(h); }
 
     /** The request after every handler has had it; each is given a copy, and null from one keeps what it was given. */
-    static HttpMessage handledRequest(String tool, HttpService svc, HttpMessage request) {
+    public static HttpMessage handledRequest(String tool, HttpService svc, HttpMessage request) {
         for (ExtensionHooks.TrafficHandler h : TRAFFIC) {
             try {
                 HttpMessage m = h.request(tool, svc, request.copy());
@@ -263,7 +280,7 @@ public class HttpClient {
     }
 
     /** The response after every handler has had it, as {@link #handledRequest}. */
-    static HttpMessage handledResponse(String tool, HttpService svc, HttpMessage request, HttpMessage response) {
+    public static HttpMessage handledResponse(String tool, HttpService svc, HttpMessage request, HttpMessage response) {
         for (ExtensionHooks.TrafficHandler h : TRAFFIC) {
             try {
                 HttpMessage m = h.response(tool, svc, request == null ? null : request.copy(), response.copy());
@@ -274,8 +291,7 @@ public class HttpClient {
     }
 
     public Result send(HttpService svc, HttpMessage request, Options opt) {
-        Gate g = gate;
-        String refused = g == null ? null : g.refuse(svc, request);
+        String refused = refusedReason(svc, request);
         if (refused != null) {
             Result dropped = new Result();
             dropped.error = refused;
@@ -431,7 +447,7 @@ public class HttpClient {
      * its own address: an upstream proxy, the SOCKS proxy, or a DNS override. Only the HTTP/1 path
      * applies those, so such a host is not spoken to over HTTP/2.
      */
-    static boolean rerouted(HttpService svc) {
+    public static boolean rerouted(HttpService svc) {
         ProxyProvider p = proxyProvider;
         if (p != null && p.proxyFor(svc) != null) return true;
         return NetworkConfig.socksFor(svc.host()) != null || NetworkConfig.overridden(svc.host());
