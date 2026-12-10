@@ -258,14 +258,11 @@ public class HistoryContextMenu {
         f.setVisible(true);
     }
 
-    private static String curl(LogEntry e) {
+    /** The same command as the message editors' Copy as curl, so one escaping covers every menu. */
+    static String curl(LogEntry e) {
         HttpMessage r = e.request();
         if (r == null) return "";
-        StringBuilder sb = new StringBuilder("curl -i -s -k -X $'").append(r.method()).append("' ");
-        for (String h : r.headerLines()) sb.append("-H $'").append(h.replace("'", "\\'")).append("' ");
-        if (r.body().length > 0) sb.append("--data-binary $'").append(new String(r.body(), java.nio.charset.StandardCharsets.ISO_8859_1).replace("'", "\\'")).append("' ");
-        sb.append("$'").append(e.url()).append("'");
-        return sb.toString();
+        return opensuite.ui.MessageActions.curl(e.service(), r);
     }
 
     private static String links(LogEntry e) {

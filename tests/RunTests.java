@@ -92,6 +92,7 @@ public final class RunTests {
         new opensuite.proxy.ProxyDeadlineTest().run();
         new opensuite.proxy.WebSocketIdleBrowserTest().run();
         new opensuite.proxy.HistoryFilterTest().run();
+        new opensuite.proxy.HistoryCurlTest().run();
         new opensuite.proxy.HistorySaveTest().run();
         new opensuite.proxy.HistoryScopeThreadTest().run();
         new opensuite.engine.ScanConfigStoreTest().run();
