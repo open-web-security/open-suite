@@ -13,13 +13,13 @@ import java.util.Map;
  * words or bytes; past the cap the tokens become lines, and past that a
  * prefix/suffix split, so two large responses can never hang the window.
  */
-final class Diff {
+public final class Diff {
     private Diff() {}
 
-    enum Kind { SAME, DELETED, ADDED, MODIFIED }
+    public enum Kind { SAME, DELETED, ADDED, MODIFIED }
 
     /** One aligned span. An empty side means that pane shows nothing here. */
-    record Block(Kind kind, String left, String right) {}
+    public record Block(Kind kind, String left, String right) {}
 
     /** Tokens per side above which words and bytes give way to lines. */
     private static final int MAX_TOKENS = 20_000;
@@ -35,7 +35,7 @@ final class Diff {
     private static final byte UP = 1;
     private static final byte LEFT = 2;
 
-    static List<Block> compare(byte[] a, byte[] b, boolean words) {
+    public static List<Block> compare(byte[] a, byte[] b, boolean words) {
         String left = Bytes.str(a);
         String right = Bytes.str(b);
 
@@ -57,7 +57,7 @@ final class Diff {
         return blocks;
     }
 
-    static int differences(List<Block> blocks) {
+    public static int differences(List<Block> blocks) {
         int n = 0;
         for (Block b : blocks) if (b.kind() != Kind.SAME) n++;
         return n;
