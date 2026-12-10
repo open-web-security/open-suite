@@ -38,6 +38,16 @@ public class MessageStore {
     private long auditCapBytes = ProjectOptions.DEFAULT_AUDIT_MEMORY_MB * 1024L * 1024L;
     private long auditBytes;
 
+    /**
+     * What one audit entry's object and index entry are charged against
+     * the cap, on top of its bytes. Without it, probes whose bodies were
+     * dropped (the usual audit shape) change the total by a header's
+     * worth at most, and the cap stops bounding the entry count.
+     */
+    private static final long ENTRY_OVERHEAD_BYTES = 64;
+
+    private static long auditCharge(LogEntry e) { return e.bytes() + ENTRY_OVERHEAD_BYTES; }
+
     // Issue #37: when set, each added entry's request and response bytes are
     // written to disk and dropped from the heap, so a long session holds an
     // index rather than every body. Off by default, so a plain store (and every
@@ -91,7 +101,7 @@ public class MessageStore {
         synchronized (this) {
             entries.add(e);
             if (audit) {
-                auditBytes += e.bytes();
+                auditBytes += auditCharge(e);
                 evicted = evictAudit();
             }
             // Notify under the lock so listeners see entries in list order. The
@@ -117,7 +127,7 @@ public class MessageStore {
             LogEntry x = it.next();
             if (!ProjectOptions.AUDIT_TOOL.equals(x.tool())) continue;
             it.remove();
-            auditBytes -= x.bytes();
+            auditBytes -= auditCharge(x);
             out.add(x);
         }
         return out.isEmpty() ? null : out;
@@ -132,7 +142,7 @@ public class MessageStore {
 
     public synchronized long auditCapBytes() { return auditCapBytes; }
 
-    /** Bytes of audit traffic currently held. */
+    /** What the audit traffic currently held counts against the cap: its bytes plus a small per-entry overhead. */
     public synchronized long auditBytes() { return auditBytes; }
 
     public void updated(LogEntry e) {
@@ -155,7 +165,7 @@ public class MessageStore {
         boolean removed;
         synchronized (this) {
             removed = entries.remove(e);
-            if (removed && ProjectOptions.AUDIT_TOOL.equals(e.tool())) auditBytes -= e.bytes();
+            if (removed && ProjectOptions.AUDIT_TOOL.equals(e.tool())) auditBytes -= auditCharge(e);
         }
         Offloader o = offloader;
         if (removed && o != null && !ProjectOptions.AUDIT_TOOL.equals(e.tool())) o.submit(Offloader.REMOVE, e);
@@ -167,7 +177,7 @@ public class MessageStore {
             entries.clear();
             entries.addAll(list);
             auditBytes = 0;
-            for (LogEntry e : entries) if (ProjectOptions.AUDIT_TOOL.equals(e.tool())) auditBytes += e.bytes();
+            for (LogEntry e : entries) if (ProjectOptions.AUDIT_TOOL.equals(e.tool())) auditBytes += auditCharge(e);
             copy = new ArrayList<>(entries);
         }
         for (Listener l : listeners) l.reloaded(copy);

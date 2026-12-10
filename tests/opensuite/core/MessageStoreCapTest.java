@@ -56,6 +56,15 @@ public final class MessageStoreCapTest {
             Expect.equal(store.size(), 2, "trimmed to fit");
         });
 
+        Harness.test("audit probes with almost no body still count against the cap", () -> {
+            MessageStore store = new MessageStore();
+            store.setAuditCapBytes(640);
+            for (int i = 0; i < 10; i++) store.add(entry("audit", 0));
+            Expect.isTrue(store.size() < 10,
+                    "ten near-empty probes do not all fit a 640-byte cap by payload alone, size=" + store.size());
+            Expect.isTrue(store.size() > 0, "some probes fit");
+        });
+
         Harness.test("a restored history counts its audit bytes", () -> {
             MessageStore store = new MessageStore();
             List<LogEntry> list = new ArrayList<>();

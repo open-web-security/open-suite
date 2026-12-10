@@ -103,6 +103,7 @@ public final class RunTests {
         new opensuite.core.FreezeWatchTest().run();
         new opensuite.oast.CollaboratorServersTest().run();
         new opensuite.oast.CollaboratorRestartTest().run();
+        new opensuite.spider.CdpMessageCapTest().run();
         new opensuite.oast.InteractshPollTest().run();
         new opensuite.dashboard.PageImageTest().run();
         new opensuite.engine.ScanAuthTest().run();
