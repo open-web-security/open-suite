@@ -91,110 +91,24 @@ public final class RenderBrowserTest {
             Expect.isFalse(RenderBrowser.shows(null), "nothing at all");
             Expect.isFalse(RenderBrowser.shows(new HttpMessage("GET / HTTP/1.1\r\nHost: a\r\n\r\nx".getBytes(StandardCharsets.ISO_8859_1))), "a request");
         });
-        Harness.test("what was fetched for a page is kept by its address, up to a limit", () -> {
-            RenderBrowser.forget();
-            HttpMessage css = new HttpMessage("HTTP/1.1 200 OK\r\nContent-Type: text/css\r\nCache-Control: no-store\r\n\r\na{}".getBytes(StandardCharsets.ISO_8859_1));
-            Expect.isNull(RenderBrowser.kept("http://app.example/s.css"), "nothing to begin with");
-            RenderBrowser.keep("http://app.example/s.css", css);
-            Expect.isTrue(RenderBrowser.kept("http://app.example/s.css") == css, "kept, whatever it says of caching");
-            Expect.isNull(RenderBrowser.kept("http://app.example/s.css?v=2"), "another address is another thing");
-            RenderBrowser.keep("http://app.example/big", new HttpMessage(new byte[(int) RenderBrowser.KEEP_BYTES]));
-            Expect.isNull(RenderBrowser.kept("http://app.example/big"), "a response that is more than may be kept in all is not kept");
-            Expect.notNull(RenderBrowser.kept("http://app.example/s.css"), "and puts nothing else out");
-            HttpMessage chunk = new HttpMessage(new byte[8 << 20]);
-            for (int i = 0; i < 8; i++) RenderBrowser.keep("http://app.example/chunk" + i, chunk);
-            Expect.isNull(RenderBrowser.kept("http://app.example/s.css"), "the least lately used goes when there is too much");
-            Expect.notNull(RenderBrowser.kept("http://app.example/chunk7"), "the latest stays");
-            RenderBrowser.forget();
-            Expect.isNull(RenderBrowser.kept("http://app.example/chunk7"), "and all of it can be forgotten");
-        });
-        Harness.test("an address counts towards what is kept, and a long one is known by its digest", () -> {
-            RenderBrowser.forget();
-            HttpMessage css = new HttpMessage("HTTP/1.1 200 OK\r\n\r\na{}".getBytes(StandardCharsets.ISO_8859_1));
-            String long1 = "http://app.example/?" + "a".repeat(1 << 20), long2 = long1.substring(0, long1.length() - 1) + "b";
-            RenderBrowser.keep(long1, css);
-            Expect.isTrue(RenderBrowser.kept(long1) == css, "an address of a megabyte is found again");
-            Expect.isNull(RenderBrowser.kept(long2), "and one that differs in its last letter is not");
-            // A megabyte of address each: listed whole they would be far more than may be kept.
-            for (int i = 0; i < 300; i++) RenderBrowser.keep(long1 + i, css);
-            Expect.notNull(RenderBrowser.kept(long1), "three hundred such addresses are all kept");
-            // Short responses at addresses as long as are listed whole: the addresses are what fills it.
-            String stem = "http://app.example/" + "p".repeat(RenderBrowser.KEEP_ADDRESS - 40) + "/";
-            int fit = (int) (RenderBrowser.KEEP_BYTES / (2L * RenderBrowser.KEEP_ADDRESS));
-            for (int i = 0; i < fit + 1000; i++) RenderBrowser.keep(stem + i, css);
-            Expect.isNull(RenderBrowser.kept(long1), "addresses alone come to the limit");
-            Expect.isNull(RenderBrowser.kept(stem + 0), "the first of them went");
-            Expect.notNull(RenderBrowser.kept(stem + (fit + 999)), "the last is there");
-            RenderBrowser.forget();
-        });
-        Harness.test("what was being fetched when everything was forgotten is not kept after it", () -> {
-            RenderBrowser.forget();
-            HttpMessage css = new HttpMessage("HTTP/1.1 200 OK\r\n\r\na{}".getBytes(StandardCharsets.ISO_8859_1));
-            int began = RenderBrowser.era();
-            RenderBrowser.keep("http://app.example/before", css, began);
-            Expect.notNull(RenderBrowser.kept("http://app.example/before"), "kept while nothing was forgotten");
-            RenderBrowser.forget();
-            RenderBrowser.keep("http://app.example/late", css, began);
-            Expect.isNull(RenderBrowser.kept("http://app.example/late"), "a fetch that began before is not kept");
-            RenderBrowser.keep("http://app.example/after", css, RenderBrowser.era());
-            Expect.notNull(RenderBrowser.kept("http://app.example/after"), "one that began after is");
-            RenderBrowser.forget();
-        });
-        Harness.test("a thread that was told to stop does not close the file of kept responses", () -> {
-            java.nio.file.Path dir;
-            try { dir = java.nio.file.Files.createTempDirectory("opensuite-render-kept"); }
-            catch (java.io.IOException e) { throw new AssertionError(e); }
-            RenderBrowser.keepOnDisk(dir);
-            try {
-                HttpMessage css = new HttpMessage("HTTP/1.1 200 OK\r\nContent-Type: text/css\r\n\r\nbody{}".getBytes(StandardCharsets.ISO_8859_1));
-                RenderBrowser.keep("http://app.example/before.css", css);
-                Thread.currentThread().interrupt();
-                RenderBrowser.keep("http://app.example/stopped.css", css);
-                Expect.isTrue(Thread.interrupted(), "the thread is still told to stop afterwards");
-                RenderBrowser.keep("http://app.example/after.css", css);
-                for (String name : new String[] { "before", "stopped", "after" })
-                    Expect.isTrue(RenderBrowser.kept("http://app.example/" + name + ".css") != null, "kept and read back: " + name);
+        Harness.test("a host a page names is never sent the user's platform credentials", () -> {
+            opensuite.core.SuiteContext ctx = new opensuite.core.SuiteContext();
+            Settings st = ctx.settings();
+            try (Recorder server = new Recorder()) {
+                server.whole.put("/private", ("HTTP/1.1 401 Unauthorized\r\nWWW-Authenticate: Basic realm=\"x\"\r\n"
+                        + "Content-Length: 6\r\nConnection: close\r\n\r\ndenied").getBytes(StandardCharsets.ISO_8859_1));
+                st.set(opensuite.core.PlatformAuth.ROWS, "true\t127.0.0.1\tBasic\tbob\ts3cret\t\t\n");
+                HttpMessage got = RenderBrowser.fetched(server.at("/private"), null, null, 0);
+                Expect.isTrue(got != null && got.statusCode() == 401, "the page is given the 401 itself");
+                Expect.equal(server.seen.toString(), "[/private]", "asked once");
+                Expect.isFalse(server.heads.get("/private").contains("Authorization:"), "with no credentials");
+            } catch (IOException e) {
+                throw new java.io.UncheckedIOException(e);
             } finally {
-                Thread.interrupted();
-                RenderBrowser.keepOnDisk(null);
+                st.remove(opensuite.core.PlatformAuth.ROWS);
+                opensuite.core.PlatformAuth.bind(null);
+                opensuite.core.NetworkConfig.bind(null);
             }
-        });
-        Harness.test("with a file to keep them in, responses are kept there and not in memory", () -> {
-            java.nio.file.Path dir;
-            try { dir = java.nio.file.Files.createTempDirectory("opensuite-render-kept"); }
-            catch (java.io.IOException e) { throw new RuntimeException(e); }
-            try {
-                RenderBrowser.keepOnDisk(dir);
-                HttpMessage css = new HttpMessage("HTTP/1.1 200 OK\r\nContent-Type: text/css\r\n\r\na{}".getBytes(StandardCharsets.ISO_8859_1));
-                RenderBrowser.keep("http://app.example/s.css", css);
-                HttpMessage back = RenderBrowser.kept("http://app.example/s.css");
-                Expect.isTrue(back != css && java.util.Arrays.equals(back.raw(), css.raw()), "read back from the file, the same");
-                java.io.File[] files = dir.toFile().listFiles();
-                Expect.isTrue(files != null && files.length == 1, "one file");
-                // More than is ever kept in memory, and each more than was once kept of one response.
-                byte[] large = new byte[20 << 20];
-                for (int i = 0; i < large.length; i += 4096) large[i] = (byte) (i >> 12);
-                for (int i = 0; i < 5; i++) { large[0] = (byte) i; RenderBrowser.keep("http://app.example/large" + i, new HttpMessage(large)); }
-                for (int i = 0; i < 5; i++) {
-                    HttpMessage got = RenderBrowser.kept("http://app.example/large" + i);
-                    Expect.isTrue(got != null && got.length() == large.length && got.raw()[0] == (byte) i && got.raw()[8192] == 2, "all of large" + i + " is there");
-                }
-                Expect.notNull(RenderBrowser.kept("http://app.example/s.css"), "and nothing went to make room");
-                RenderBrowser.Kept listed = RenderBrowser.listed("http://app.example/large0");
-                RenderBrowser.forget();
-                Expect.isNull(RenderBrowser.kept("http://app.example/large0"), "forgotten");
-                Expect.isNull(listed.response(), "what a request was about to be answered with is gone with the file");
-                files = dir.toFile().listFiles();
-                Expect.isTrue(files != null && files.length == 0, "and the file with it");
-                RenderBrowser.keep("http://app.example/s.css", css);
-                Expect.notNull(RenderBrowser.kept("http://app.example/s.css"), "what is fetched next goes to a new one");
-            } finally {
-                RenderBrowser.keepOnDisk(null);
-                java.io.File[] files = dir.toFile().listFiles();
-                if (files != null) for (java.io.File f : files) f.delete();
-                dir.toFile().delete();
-            }
-            Expect.isNull(RenderBrowser.kept("http://app.example/s.css"), "and nothing is carried over when the file is given up");
         });
         Harness.test("the page's icon and a service worker's script are not fetched; a worker's script is", () -> {
             String icon = "image/avif,image/webp,image/apng,image/svg+xml,image/*,*/*;q=0.8";
@@ -562,7 +476,6 @@ public final class RenderBrowserTest {
             server.page("/prefetched", "text/html", "<p>ahead");
 
             Harness.test("with additional requests off, a page is drawn and nothing is sent anywhere", () -> {
-                RenderBrowser.forget();
                 server.seen.clear();
                 RenderBrowser.Shot shot = render(new RenderBrowser.Page(url, response, 800, 1, false), settings);
                 Expect.equal(at(shot, "inline"), BLUE, "the page's own markup and inline style are drawn");
@@ -575,7 +488,6 @@ public final class RenderBrowserTest {
             });
 
             Harness.test("with additional requests on, what the page names is fetched by the suite, over http only", () -> {
-                RenderBrowser.forget();
                 server.seen.clear();
                 RenderBrowser.Shot shot = render(new RenderBrowser.Page(url, response, 800, 1, true), settings);
                 Expect.equal(at(shot, "inline"), BLUE, "the page's own markup");
@@ -600,7 +512,6 @@ public final class RenderBrowserTest {
             });
 
             Harness.test("what the suite fetches for a page carries no cookie, and does not say where the page was seen", () -> {
-                RenderBrowser.forget();
                 server.seen.clear();
                 server.heads.clear();
                 HttpMessage sets = new HttpMessage(("HTTP/1.1 200 OK\r\nContent-Type: text/html\r\nSet-Cookie: fromheader=1; Path=/\r\n\r\n"
@@ -622,7 +533,6 @@ public final class RenderBrowserTest {
             });
 
             Harness.test("only a GET of the suite's own making is sent for a page, and the suite follows where it leads", () -> {
-                RenderBrowser.forget();
                 server.seen.clear();
                 server.heads.clear();
                 server.page("/told.txt", "text/plain", "told");
@@ -663,28 +573,21 @@ public final class RenderBrowserTest {
                 Expect.isTrue(server.seen.contains("/moved") && server.seen.contains("/arrived.txt"), "every step of it: " + server.seen);
             });
 
-            Harness.test("what was fetched for a page before is not fetched again, and is all a page gets with requests off", () -> {
-                RenderBrowser.forget();
+            Harness.test("nothing a page fetched is kept: the next page has it fetched again, or not at all with requests off", () -> {
                 String styled = "<!doctype html><html><head><link rel=stylesheet href='/s.css'></head><body style='margin:0;background:#fff'>" + box("css")
                         + "<img src='/i.svg' style='position:absolute;left:0;top:100px'></body></html>";
                 server.seen.clear();
-                RenderBrowser.Shot off = render(new RenderBrowser.Page(url, html(styled), 400, 1, false), settings);
-                Expect.equal(at(off, "css"), WHITE, "nothing is kept to begin with, so with requests off the page is bare");
                 RenderBrowser.Shot on = render(new RenderBrowser.Page(url, html(styled), 400, 1, true), settings);
                 Expect.equal(at(on, "css"), GREEN, "with requests on its stylesheet is fetched");
                 Expect.isTrue(server.seen.contains("/s.css") && server.seen.contains("/i.svg"), "from the server: " + server.seen);
                 server.seen.clear();
                 RenderBrowser.Shot again = render(new RenderBrowser.Page(server.at("/another/page"), html(styled), 400, 1, true), settings);
                 Expect.equal(at(again, "css"), GREEN, "another page that names it has it");
-                Expect.equal(at(again, "img"), GREEN, "and the image");
-                Expect.equal(server.seen.toString(), "[]", "without the server being asked a second time");
-                RenderBrowser.Shot kept = render(new RenderBrowser.Page(url, html(styled), 400, 1, false), settings);
-                Expect.equal(at(kept, "css"), GREEN, "with requests off, what was fetched before is still used");
+                Expect.isTrue(server.seen.contains("/s.css") && server.seen.contains("/i.svg"), "asked for again: " + server.seen);
+                server.seen.clear();
+                RenderBrowser.Shot off = render(new RenderBrowser.Page(url, html(styled), 400, 1, false), settings);
+                Expect.equal(at(off, "css"), WHITE, "with requests off the page is bare, though it was fetched before");
                 Expect.equal(server.seen.toString(), "[]", "and nothing is sent");
-                RenderBrowser.forget();
-                RenderBrowser.Shot bare = render(new RenderBrowser.Page(url, html(styled), 400, 1, false), settings);
-                Expect.equal(at(bare, "css"), WHITE, "once it is forgotten the page is bare again");
-                Expect.equal(server.seen.toString(), "[]", "and still nothing is sent");
             });
 
             Harness.test("an https page is drawn from the stored response without a connection", () -> {
@@ -730,7 +633,6 @@ public final class RenderBrowserTest {
                 server.page("/from-worker", "text/plain", "rgb(0,128,0)");
                 String works = "<body style='margin:0;background:#fff'><div id=w style='position:absolute;left:0;top:0;width:100px;height:40px'></div><script>"
                         + "new Worker('/w.js').onmessage=function(m){document.getElementById('w').style.background=m.data};</script>";
-                RenderBrowser.forget();
                 server.seen.clear();
                 RenderBrowser.Shot off = render(new RenderBrowser.Page(url, html(works), 400, 1, false), settings);
                 Expect.equal(colour(off, 20, 20), WHITE, "with requests off there is no worker to run");
@@ -749,7 +651,6 @@ public final class RenderBrowserTest {
                         + "try{navigator.serviceWorker.register('/sw.js').catch(function(){})}catch(e){}"
                         + "document.getElementById('done').style.background='rgb(0,128,0)';</script>";
                 for (boolean fetch : new boolean[] { false, true }) {
-                    RenderBrowser.forget();
                     server.seen.clear();
                     long began = System.currentTimeMillis();
                     RenderBrowser.Shot shot = render(new RenderBrowser.Page(url, html(sockets), 400, 1, fetch), settings);
@@ -762,7 +663,6 @@ public final class RenderBrowserTest {
             });
 
             Harness.test("a page that is watched is drawn again as it changes, until it is let go", () -> {
-                RenderBrowser.forget();
                 server.seen.clear();
                 String changing = "<body style='margin:0;background:#fff'><script>"
                         + "document.addEventListener('visibilitychange',function(){fetch('/became-'+document.visibilityState).catch(function(){})});"
@@ -833,8 +733,7 @@ public final class RenderBrowserTest {
                 Expect.equal(colour(shot, 10, 10), GREEN, "and started again when next needed");
             });
 
-            Harness.test("one request of a page becomes ten at most, and one too large is not asked for twice", () -> {
-                RenderBrowser.forget();
+            Harness.test("one request of a page becomes ten at most, and one too large comes to nothing", () -> {
                 server.seen.clear();
                 for (int i = 0; i < 14; i++) server.page("/hop" + i, "302", "/hop" + (i + 1));
                 Expect.isNull(RenderBrowser.fetched(server.at("/hop0"), null, null, 0), "an address that only ever sends on comes to nothing");
@@ -863,12 +762,11 @@ public final class RenderBrowserTest {
                 } finally {
                     opensuite.core.HttpClient.bodyLimitBytes = 0;
                 }
-                Expect.isTrue(RenderBrowser.tooLarge(RenderBrowser.kept(server.at("/large"))), "and that is what is kept of it");
                 String asks = "<body style='margin:0;background:rgb(0,0,255)'><script>fetch('/large').then(function(){document.body.style.background='rgb(0,128,0)'},"
                         + "function(){document.body.style.background='rgb(255,0,0)'})</script>";
                 RenderBrowser.Shot shot = render(new RenderBrowser.Page(url, html(asks), 400, 1, true), settings);
                 Expect.equal(colour(shot, 20, 20), RED, "a page that names it is told it failed");
-                Expect.equal(server.seen.toString(), "[/large]", "and it is not asked for again");
+                Expect.equal(server.seen.toString(), "[/large, /large]", "asked for again, as nothing is kept");
                 // Small as it arrives, and more than a page is handed once unpacked.
                 server.whole.put("/packed", Bytes.concat(("HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Encoding: gzip\r\nAccess-Control-Allow-Origin: *\r\nConnection: close\r\n\r\n")
                         .getBytes(StandardCharsets.ISO_8859_1), gzip(new byte[1 << 20], (RenderBrowser.maxFetched() >> 20) + 1)));
@@ -877,12 +775,10 @@ public final class RenderBrowserTest {
                     RenderBrowser.Shot packed = render(new RenderBrowser.Page(url, html(asks.replace("/large", "/packed")), 400, 1, true), settings);
                     Expect.equal(colour(packed, 20, 20), RED, "one that unpacks to too much fails the same way");
                 }
-                Expect.equal(server.seen.toString(), "[/packed]", "and is asked for once");
-                RenderBrowser.forget();
+                Expect.equal(server.seen.toString(), "[/packed, /packed]", "asked for by each page");
             });
 
             Harness.test("a page that is let go takes its requests with it, and the next page does not wait behind them", () -> {
-                RenderBrowser.forget();
                 server.seen.clear();
                 server.letGo.set(0);
                 StringBuilder slow = new StringBuilder("<body style='margin:0;background:rgb(0,128,0)'>");
@@ -911,7 +807,6 @@ public final class RenderBrowserTest {
             });
 
             Harness.test("what one page is waiting for does not keep another page's from being fetched", () -> {
-                RenderBrowser.forget();
                 server.seen.clear();
                 server.letGo.set(0);
                 server.page("/quick.css", "text/css", "body{background:rgb(0,128,0)}");
@@ -1069,7 +964,6 @@ public final class RenderBrowserTest {
 
             Harness.test("over the browser's socket, as on Windows, a page cannot reach the socket", () -> {
                 RenderBrowser.shutdown();
-                RenderBrowser.forget();
                 RenderBrowser.viaSocket = true;
                 server.seen.clear();
                 RenderBrowser.Shot first = render(new RenderBrowser.Page(url, response, 800, 1, false), settings);

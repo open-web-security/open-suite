@@ -100,5 +100,40 @@ public final class PlatformAuthTest {
                 throw new IllegalStateException(e);
             } finally { s.remove(PlatformAuth.ROWS); HttpClient.setGate(null); PlatformAuth.bind(null); NetworkConfig.bind(null); }
         });
+
+        Harness.test("a send that asks for no platform authentication gets the 401 and sends no credentials", () -> {
+            SuiteContext ctx = new SuiteContext();
+            Settings s = ctx.settings();
+            int[] hits = new int[1];
+            boolean[] credentials = new boolean[1];
+            try (java.net.ServerSocket server = new java.net.ServerSocket(0, 5, java.net.InetAddress.getLoopbackAddress())) {
+                Thread t = new Thread(() -> {
+                    for (int i = 0; i < 2; i++) {
+                        try (java.net.Socket c = server.accept()) {
+                            byte[] buf = new byte[4096];
+                            int n = c.getInputStream().read(buf);
+                            String req = new String(buf, 0, Math.max(0, n), StandardCharsets.ISO_8859_1);
+                            hits[0]++;
+                            if (req.contains("Authorization:")) credentials[0] = true;
+                            c.getOutputStream().write(("HTTP/1.1 401 Unauthorized\r\nWWW-Authenticate: Basic realm=\"x\"\r\n"
+                                    + "Connection: close\r\nContent-Length: 6\r\n\r\ndenied").getBytes());
+                            c.getOutputStream().flush();
+                        } catch (Exception ignored) { }
+                    }
+                });
+                t.setDaemon(true);
+                t.start();
+                s.set(PlatformAuth.ROWS, "true\t127.0.0.1\tBasic\tbob\ts3cret\t\t\n");
+                HttpMessage req = new HttpMessage("GET /private HTTP/1.1\r\nHost: x\r\n\r\n".getBytes());
+                HttpClient.Options opt = new HttpClient.Options();
+                opt.platformAuth = false;
+                HttpClient.Result r = new HttpClient().send(new HttpService("127.0.0.1", server.getLocalPort(), false), req, opt);
+                Expect.isTrue(r.ok() && r.response.statusCode() == 401, "the 401 comes back: " + (r.ok() ? r.response.statusCode() : r.error));
+                Expect.isTrue(hits[0] == 1, "one send only: " + hits[0]);
+                Expect.isFalse(credentials[0], "no credentials were sent");
+            } catch (java.io.IOException e) {
+                throw new IllegalStateException(e);
+            } finally { s.remove(PlatformAuth.ROWS); HttpClient.setGate(null); PlatformAuth.bind(null); NetworkConfig.bind(null); }
+        });
     }
 }

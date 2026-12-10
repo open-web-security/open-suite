@@ -45,6 +45,8 @@ public class HttpClient {
         public java.util.function.BiPredicate<HttpService, HttpService> redirectFilter;
         /** Carry cookies a redirect sets into the request that follows it. */
         public boolean cookiesInRedirects = false;
+        /** Answer a 401 with the host's credentials from Settings > Network > Connections > Platform authentication. */
+        public boolean platformAuth = true;
         /** Keep the chosen protocol when a redirect leads to another host; otherwise HTTP/1 is used there. */
         public boolean modeAcrossHosts = true;
         /** One HTTP/2 client shared between sends, so its connections are reused. */
@@ -359,7 +361,7 @@ public class HttpClient {
             }
             Result one = sendOnce(cur, req, opt, mode);
             // Settings > Network > Connections > Platform authentication: a 401 is answered with the host's credentials.
-            if (one.ok() && one.response.statusCode() == 401) {
+            if (opt.platformAuth && one.ok() && one.response.statusCode() == 401) {
                 final HttpService to = cur;
                 Options kept = new Options();
                 copy(opt, kept);
@@ -575,6 +577,7 @@ public class HttpClient {
         to.modeAcrossHosts = from.modeAcrossHosts; to.h2Reuse = from.h2Reuse;
         to.h2StripConnection = from.h2StripConnection; to.streamTimeoutMs = from.streamTimeoutMs;
         to.writer = from.writer; to.gate = from.gate; to.cancel = from.cancel;
+        to.platformAuth = from.platformAuth;
     }
 
     /** One request and its response on {@code kept} (an idle connection) or, when null, a new connection. */

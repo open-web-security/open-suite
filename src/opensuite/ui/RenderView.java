@@ -17,7 +17,6 @@ import javax.swing.SwingUtilities;
 import javax.swing.Timer;
 import java.awt.BorderLayout;
 import java.awt.CardLayout;
-import java.awt.Color;
 import java.awt.Dimension;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
@@ -79,7 +78,7 @@ final class RenderView extends JPanel {
         wait.setBackground(Theme.CONTENT);
         wait.add(waiting, BorderLayout.CENTER);
         pictureScroll.setBorder(null);
-        pictureScroll.getViewport().setBackground(Color.WHITE);
+        pictureScroll.getViewport().setBackground(Theme.CONTENT);
         body.add(wait, WAIT);
         body.add(pictureScroll, PICTURE);
         add(body, BorderLayout.CENTER);
@@ -162,7 +161,7 @@ final class RenderView extends JPanel {
             SwingUtilities.invokeLater(() -> { if (shown == null && room()) refresh(); });
             return;
         }
-        boolean fetch = settings != null && settings.getBool("render.allowHttp", true);
+        boolean fetch = settings != null && settings.getBool("render.allowHttp", false);
         boolean noSandbox = settings != null && settings.getBool(BrowserFlags.NO_SANDBOX, false);
         double scale = scale();
         // By what the response says, not which one it is: the editor changes a message in place.

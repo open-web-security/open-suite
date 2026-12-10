@@ -58,8 +58,6 @@ import java.util.function.Consumer;
  *
  * <ul>
  *   <li>the page itself is answered with the stored response;
- *   <li>an {@code http} or {@code https} address that was fetched for a page
- *       before is answered with what was fetched then;
  *   <li>anything else is refused, unless Settings > User interface > Message
  *       editor > HTML rendering allows additional requests. Then an
  *       {@code http} or {@code https} address is fetched with the suite's own
@@ -206,186 +204,6 @@ public final class RenderBrowser {
     /** Thrown for a response that is larger than a page is handed. */
     static final class TooLarge extends RuntimeException {
         TooLarge() { super("the response is larger than a page is handed", null, false, false); }
-    }
-
-    // ---- what has been fetched before ----
-
-    /**
-     * What may be held in memory of what pages had fetched. With a store on disk that is the list of
-     * addresses alone and the responses are in the file, as many as were fetched; without one the
-     * responses count too, and the least lately used go.
-     */
-    static final long KEEP_LISTED = 16L << 20;
-    static final long KEEP_BYTES = 64L << 20;
-    /** An address longer than this is known by its digest. */
-    static final int KEEP_ADDRESS = 2048;
-    /** What one address costs to list, besides its own length. */
-    private static final int LISTING = 160;
-    /** Nothing more is written to the disk when less than this would be left free on it. */
-    private static final long DISK_SPARE = 1L << 30;
-
-    /** What is kept for one address: the response itself, or where it is in the file. */
-    static final class Kept {
-        private final HttpMessage held;
-        private final opensuite.core.ProjectStore in;
-        private final long at;
-        private final int length;
-        private final long cost;
-
-        private Kept(String key, HttpMessage held, opensuite.core.ProjectStore in, long at, int length) {
-            this.held = held;
-            this.in = in;
-            this.at = at;
-            this.length = length;
-            this.cost = LISTING + 2L * key.length() + (held == null || held == TOO_LARGE ? 0 : held.length());
-        }
-
-        /** Whether all that is kept is that the response was too large to hand to a page. */
-        boolean tooLarge() { return held == TOO_LARGE; }
-
-        /** The response, read back if it is in the file; null if it can no longer be read. */
-        HttpMessage response() {
-            if (held != null) return held;
-            try { return new HttpMessage(in.readBody(at, length)); }
-            catch (IOException | RuntimeException e) { return null; }
-        }
-    }
-
-    /** What was fetched for a page, by address, least lately used first. */
-    private static final java.util.LinkedHashMap<String, Kept> KEPT = new java.util.LinkedHashMap<>(64, 0.75f, true);
-    private static long keptCost;
-    /** Raised each time everything is forgotten: what was being fetched before that is not kept after it. */
-    private static int era;
-    private static java.nio.file.Path keepIn;
-    private static opensuite.core.ProjectStore disk;
-    /** Kept in place of a response that was too large, so that it is not asked for again. */
-    private static final HttpMessage TOO_LARGE = new HttpMessage("HTTP/1.1 502 Too Large\r\n\r\n".getBytes(StandardCharsets.ISO_8859_1));
-
-    /** Whether what is kept for an address is only that its response was too large to hand to a page. */
-    static boolean tooLarge(HttpMessage kept) { return kept == TOO_LARGE; }
-
-    /**
-     * Keep what pages fetch in a file of its own under {@code dir}, as recorded traffic is kept,
-     * rather than in memory. The file is new each time everything is forgotten and gone on exit.
-     */
-    public static void keepOnDisk(java.nio.file.Path dir) {
-        synchronized (KEPT) { keepIn = dir; }
-        forget();
-    }
-
-    /** The file what is fetched goes to, opened when first written to; null when there is none to be had. */
-    private static opensuite.core.ProjectStore disk() {
-        if (disk != null || keepIn == null) return disk;
-        try {
-            java.nio.file.Files.createDirectories(keepIn);
-            java.nio.file.Path f = java.nio.file.Files.createTempFile(keepIn, "render-", ".store");
-            f.toFile().deleteOnExit();
-            disk = new opensuite.core.ProjectStore(f, 1);
-        } catch (IOException | RuntimeException e) {
-            Debug.log("render: no file to keep what pages fetch in, so it is kept in memory: " + e);
-            keepIn = null;
-        }
-        return disk;
-    }
-
-    /** Closing writes the file out first, which takes as long as the file is large: not done while the list is held. */
-    private static void closed(opensuite.core.ProjectStore was) {
-        if (was == null) return;
-        try { was.close(); } catch (IOException ignored) { }
-        try { java.nio.file.Files.deleteIfExists(was.path()); } catch (IOException ignored) { }
-    }
-
-    private static String listedAs(String url) {
-        if (url.length() <= KEEP_ADDRESS) return url;
-        try {
-            byte[] d = java.security.MessageDigest.getInstance("SHA-256").digest(url.getBytes(StandardCharsets.UTF_8));
-            return "#" + url.length() + ":" + java.util.HexFormat.of().formatHex(d);
-        } catch (java.security.NoSuchAlgorithmException e) {
-            return null;
-        }
-    }
-
-    /** The count that says which forgetting a fetch began after. */
-    static int era() {
-        synchronized (KEPT) { return era; }
-    }
-
-    /** Keep what an address answered, for the next page that names it. */
-    static void keep(String url, HttpMessage response) {
-        keep(url, response, era());
-    }
-
-    /** As {@link #keep(String, HttpMessage)}, unless everything was forgotten since {@code began}. */
-    static void keep(String url, HttpMessage response, int began) {
-        if (url == null || response == null) return;
-        String key = listedAs(url);
-        if (key == null) return;
-        opensuite.core.ProjectStore to;
-        synchronized (KEPT) {
-            if (began != era) return;
-            to = response == TOO_LARGE ? null : disk();
-        }
-        Kept k;
-        if (to != null) {
-            // Written outside the lock: the browser's reader asks what is listed, and is not to wait on the disk.
-            // A thread that has been told to stop would close the file under everyone by writing to it.
-            boolean stopped = Thread.interrupted();
-            try {
-                if (to.path().toFile().getUsableSpace() - response.length() < DISK_SPARE) return;
-                k = new Kept(key, null, to, to.append(opensuite.core.ProjectStore.BODY, response.raw()), response.length());
-            } catch (IOException | RuntimeException e) {
-                Debug.log("render: could not write what a page fetched: " + e);
-                // The file was closed under the write and nothing in it can be read back: all of it is let go,
-                // and the next response is kept in a new one.
-                if (e instanceof java.nio.channels.ClosedChannelException) forget(to);
-                return;
-            } finally {
-                if (stopped) Thread.currentThread().interrupt();
-            }
-        } else {
-            k = new Kept(key, response, null, 0, response.length());
-            if (k.cost > KEEP_BYTES) return;
-        }
-        synchronized (KEPT) {
-            // Forgotten while it was being written: the file it went to is gone with the rest.
-            if (began != era) return;
-            Kept was = KEPT.put(key, k);
-            keptCost += k.cost - (was == null ? 0 : was.cost);
-            long most = keepIn != null ? KEEP_LISTED : KEEP_BYTES;
-            for (java.util.Iterator<Kept> it = KEPT.values().iterator(); keptCost > most && it.hasNext(); ) {
-                keptCost -= it.next().cost;
-                it.remove();
-            }
-        }
-    }
-
-    /** What is kept for an address, without reading it back; null if nothing is. */
-    static Kept listed(String url) {
-        String key = url == null ? null : listedAs(url);
-        synchronized (KEPT) { return key == null ? null : KEPT.get(key); }
-    }
-
-    /** What an address answered when it was last fetched for a page, or null. */
-    static HttpMessage kept(String url) {
-        Kept k = listed(url);
-        return k == null ? null : k.response();
-    }
-
-    /** Forget everything that was fetched for pages. */
-    public static void forget() { forget(null); }
-
-    /** The same, and when a file is given only while it is still the one being written. */
-    private static void forget(opensuite.core.ProjectStore only) {
-        opensuite.core.ProjectStore was;
-        synchronized (KEPT) {
-            if (only != null && disk != only) return;
-            era++;
-            KEPT.clear();
-            keptCost = 0;
-            was = disk;
-            disk = null;
-        }
-        closed(was);
     }
 
     // ---- what a request of the page's is answered with ----
@@ -738,8 +556,8 @@ public final class RenderBrowser {
      * Fetch an address for a page, following where it is sent on. The suite
      * follows, not the browser, so the page gets the last response at the
      * address it asked for. Each address on the way is asked about as the
-     * first was, and only the last response is kept, at its own address.
-     * Null when nothing came of it.
+     * first was. Nothing fetched is kept: the next page that names the same
+     * address has it fetched again. Null when nothing came of it.
      */
     static HttpMessage fetched(String url, String userAgent, Map<String, String> hints, int ownPort) {
         return fetched(url, userAgent, hints, ownPort, null);
@@ -748,7 +566,6 @@ public final class RenderBrowser {
     /** @param cancel  ends the request, on whichever connection it is out on or opening, when the page is let go; may be null */
     static HttpMessage fetched(String url, String userAgent, Map<String, String> hints, int ownPort, HttpClient.Cancel cancel) {
         String at = url;
-        int began = era();
         for (int hop = 0; hop < MAX_HOPS; hop++) {
             if (hop > 0 && verdict(at, "Other", false, true, ownPort) != Verdict.FETCH) return null;
             Address a = Address.parse(at);
@@ -758,14 +575,14 @@ public final class RenderBrowser {
             opt.followRedirects = false;   // followed here, so that each address is asked about
             opt.unpackGzip = false;        // unpacked as it is handed over, to no more than a page is given
             opt.cancel = cancel;
+            // A page names the hosts it likes: none of them is sent the user's credentials for a host.
+            opt.platformAuth = false;
             HttpClient.Result got = new HttpClient().send(a.service(), request(a, userAgent, hints), opt);
             if (!got.ok()) return null;
             String next = moved(at, got.response);
             if (next == null) {
                 // Cut short by the suite's own limit for a body, or past what a page is handed.
                 boolean large = got.response.body().length > maxFetched() || (got.note != null && !got.note.isEmpty());
-                // What an address answered first is what it is kept as.
-                if (hop == 0 || listed(at) == null) keep(at, large ? TOO_LARGE : got.response, began);
                 return large ? null : got.response;
             }
             at = next;
@@ -851,7 +668,7 @@ public final class RenderBrowser {
     private static volatile Running running;
     private static volatile long lastUsed;
     private static final Object LOCK = new Object();
-    /** Hands a page its own response and what was kept, so that neither waits behind something being fetched. */
+    /** Hands a page its own response, so that it does not wait behind something being fetched. */
     private static final ExecutorService ANSWERS = Executors.newFixedThreadPool(2, r -> {
         Thread t = new Thread(r, "opensuite-render-answer");
         t.setDaemon(true);
@@ -895,7 +712,6 @@ public final class RenderBrowser {
             shutdown();
             // A browser that was still coming up is cleared away by the thread that started it: waited for, briefly.
             for (int i = 0; i < 60 && !STARTED.isEmpty(); i++) try { Thread.sleep(50); } catch (InterruptedException e) { break; }
-            forget();
         }, "opensuite-render-exit"));
     }
 
@@ -1453,8 +1269,7 @@ public final class RenderBrowser {
 
     /**
      * No more of a page's requests are sent. Those waiting their turn are dropped; those that are out end when their
-     * connections are closed. Their threads are not interrupted: one that was writing what it fetched to the file of
-     * kept responses would close that file for every page.
+     * connections are closed.
      */
     private static void stop(java.util.concurrent.ThreadPoolExecutor fetchers) {
         fetchers.shutdown();
@@ -1687,26 +1502,6 @@ public final class RenderBrowser {
         }
         // Only a GET is ever made for a page, and it is the suite's own: a request of another kind is not sent.
         if (v == Verdict.FETCH && method != null && !method.equals("GET")) v = Verdict.REFUSE;
-        // What was fetched for a page before is not fetched again, and is all there is with additional requests off.
-        Kept had = v == Verdict.FETCH ? listed(url) : null;
-        if (had != null && had.tooLarge()) {
-            tell(r, session, "Fetch.failRequest", "{\"requestId\":\"" + Cdp.jsonEscape(id) + "\",\"errorReason\":\"Failed\"}");
-            return;
-        }
-        if (had != null) {
-            j.inFlight.incrementAndGet();
-            // Read back from the file, if that is where it is, away from the thread that hears the browser.
-            ANSWERS.execute(() -> {
-                try {
-                    HttpMessage response = j.done || r.closed ? null : had.response();
-                    if (response != null) fulfil(r, session, id, response, false);
-                    else tell(r, session, "Fetch.failRequest", "{\"requestId\":\"" + Cdp.jsonEscape(id) + "\",\"errorReason\":\"Failed\"}");
-                } catch (Throwable e) {
-                    tell(r, session, "Fetch.failRequest", "{\"requestId\":\"" + Cdp.jsonEscape(id) + "\",\"errorReason\":\"Failed\"}");
-                } finally { settled(j); }
-            });
-            return;
-        }
         if (v == Verdict.REFUSE || !j.page.fetch) {
             tell(r, session, "Fetch.failRequest", "{\"requestId\":\"" + Cdp.jsonEscape(id) + "\",\"errorReason\":\"BlockedByClient\"}");
             return;
