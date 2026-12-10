@@ -543,14 +543,28 @@ public final class ExtensionLoader {
      * entry point; of several, {@code META-INF/services/opensuite.core.ToolModule}
      * must name one. No name when there is none or the jar does not say which.
      */
+    /** The most of one class file the entry-point scan will read. */
+    static final int MAX_CLASS_BYTES = 16 << 20;
+
     static Entry findEntryPoint(JarFile jar) throws IOException {
         final String contract = ToolModule.class.getName().replace('.', '/');
         Map<String, ClassModel> classes = new LinkedHashMap<>();
         for (JarEntry entry : Collections.list(jar.entries())) {
             String n = entry.getName();
             if (!n.endsWith(".class") || n.startsWith("META-INF/") || n.endsWith("module-info.class")) continue;
+            // Read with a bound, and say so past it: this scan runs before
+            // any extension code, on a jar that may merely have been
+            // downloaded, and a small deflated entry can expand to
+            // hundreds of megabytes. Reading it whole to parse it would
+            // spend that memory in the supposedly inert inspection.
+            byte[] bytes;
+            try (InputStream in = jar.getInputStream(entry)) { bytes = in.readNBytes(MAX_CLASS_BYTES + 1); }
+            if (bytes.length > MAX_CLASS_BYTES) {
+                return Entry.none("The class file " + n + " is too large to be read as a class file (over "
+                        + (MAX_CLASS_BYTES >> 20) + " MB); it was not read.");
+            }
             ClassModel model;
-            try (InputStream in = jar.getInputStream(entry)) { model = ClassFile.of().parse(in.readAllBytes()); }
+            try { model = ClassFile.of().parse(bytes); }
             catch (RuntimeException notReadable) { continue; }
             classes.put(model.thisClass().asInternalName(), model);
         }
