@@ -928,15 +928,12 @@ public class ProxyServer {
         String enc = request.header("Content-Encoding");
         if (enc == null || request.body().length == 0) return;
         String e = enc.trim().toLowerCase(java.util.Locale.ROOT);
+        if (!(e.equals("gzip") || e.equals("x-gzip") || e.equals("deflate"))) return;
         try {
-            java.io.InputStream in;
-            if (e.equals("gzip") || e.equals("x-gzip")) in = new java.util.zip.GZIPInputStream(new java.io.ByteArrayInputStream(request.body()));
-            else if (e.equals("deflate")) in = new java.util.zip.InflaterInputStream(new java.io.ByteArrayInputStream(request.body()));
-            else return;
-            // Bounded, so a small packed body cannot be made to fill the memory. One past the
-            // limit means it does not fit: it goes on packed, not cut short with a shorter length.
-            byte[] plain = in.readNBytes(max + 1);
-            if (plain.length > max) return;
+            // Bounded, for each body and for all being unpacked at once, so small packed bodies cannot
+            // be made to fill the memory. One that does not fit goes on packed, not cut short.
+            byte[] plain = opensuite.core.HttpClient.decodeBody(e, request.body(), max);
+            if (plain == null) return;
             request.setBody(plain);
             request.removeHeader("Content-Encoding");
             request.setHeader("Content-Length", String.valueOf(plain.length));

@@ -996,17 +996,36 @@ public class HttpClient {
         return now;
     }
 
-    /** All of a stream, or a BodyTooLarge when it holds more than {@code max} bytes. */
-    private static byte[] readAll(InputStream in, int max) throws IOException {
+    /**
+     * Decoded bytes held by every unpacking under way, together. One body may unpack to the limit,
+     * but many at once could each do so: a hostile site can send a page full of small bodies that each
+     * unpack to the limit, and the memory is gone. So they share one limit's worth between them.
+     */
+    private static final java.util.concurrent.atomic.AtomicLong UNPACKING = new java.util.concurrent.atomic.AtomicLong();
+
+    /** Decoded bytes held by unpackings under way now. */
+    static long unpackingNow() { return UNPACKING.get(); }
+
+    /**
+     * All of a stream, or a BodyTooLarge when it holds more than {@code max} bytes, or when it would take
+     * the bodies being unpacked at the same moment past the shared limit. Either way the caller keeps the
+     * body as it was received.
+     */
+    static byte[] readAll(InputStream in, int max) throws IOException {
+        long held = 0;
         try (in) {
             ByteArrayOutputStream out = new ByteArrayOutputStream();
             byte[] buf = new byte[8192];
             int k;
             while ((k = in.read(buf)) > 0) {
                 if ((long) out.size() + k > max) throw new BodyTooLarge();
+                held += k;
+                if (UNPACKING.addAndGet(k) > unpackLimit()) throw new BodyTooLarge();
                 out.write(buf, 0, k);
             }
             return out.toByteArray();
+        } finally {
+            UNPACKING.addAndGet(-held);
         }
     }
 
