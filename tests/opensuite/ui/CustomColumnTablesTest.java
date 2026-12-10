@@ -54,6 +54,11 @@ public final class CustomColumnTablesTest {
 
     private static void run(Runnable r) {
         try { SwingUtilities.invokeAndWait(r); }
+        catch (java.lang.reflect.InvocationTargetException e) {
+            // The failure itself, not the wrapper, so its message reaches the report.
+            if (e.getCause() instanceof Error err) throw err;
+            throw new AssertionError(e.getCause());
+        }
         catch (Exception e) { throw new AssertionError(e); }
     }
 
@@ -175,7 +180,7 @@ public final class CustomColumnTablesTest {
         Harness.test("the Add custom column form builds and paints, with its library links", () -> run(() -> {
             JTable t = new JTable(new DefaultTableModel(new Object[] {"A"}, 0));
             JTextField name = new JTextField();
-            JTextArea script = new JTextArea(TableLayoutMenu.firstScript(ScriptKind.WS_COLUMN));
+            JTextArea script = new JTextArea(TableLayoutMenu.firstScript(ScriptKind.WS_COLUMN), 6, 48);
             JPanel form = TableLayoutMenu.dialogForm(t, ScriptKind.WS_COLUMN, name, script);
             JFrame f = new JFrame();
             f.add(form);
