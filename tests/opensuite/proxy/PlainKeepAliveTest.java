@@ -32,6 +32,63 @@ public final class PlainKeepAliveTest {
             try { twoOnOne(); }
             catch (Exception e) { throw new RuntimeException(e); }
         });
+
+        Harness.test("a response with no framing tells the browser and ends the connection with it", () -> {
+            try { unframed(); }
+            catch (Exception e) { throw new RuntimeException(e); }
+        });
+    }
+
+    /**
+     * A server answers with neither Content-Length nor chunked encoding, and
+     * closes to end the body. The browser can only know where that body ends if
+     * the proxy either frames it or ends the connection after it, and says so.
+     */
+    private static void unframed() throws Exception {
+        Path caDir = Files.createTempDirectory("opensuite-unframed-ca");
+        caDir.toFile().deleteOnExit();
+        caDir.resolve("ca.p12").toFile().deleteOnExit();
+        try (ServerSocket origin = new ServerSocket(0, 5, InetAddress.getLoopbackAddress())) {
+            Thread t = new Thread(() -> {
+                try {
+                    while (true) {
+                        try (Socket c = origin.accept()) {
+                            readHead(c.getInputStream());
+                            OutputStream out = c.getOutputStream();
+                            out.write("HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\n\r\nthe whole body".getBytes(StandardCharsets.ISO_8859_1));
+                            out.flush();
+                        } catch (Exception ignored) { }
+                    }
+                } catch (Exception ignored) { /* the test is over */ }
+            });
+            t.setDaemon(true);
+            t.start();
+
+            int port;
+            try (ServerSocket probe = new ServerSocket(0, 1, InetAddress.getLoopbackAddress())) {
+                port = probe.getLocalPort();
+            }
+            SuiteContext ctx = new SuiteContext();
+            ProxyServer server = new ProxyServer(ctx, caDir);
+            server.listeners().get(0).port = port;
+            server.startAll();
+            try (Socket c = new Socket()) {
+                c.connect(new java.net.InetSocketAddress(InetAddress.getLoopbackAddress(), port), 5000);
+                c.setSoTimeout(5000);
+                OutputStream out = c.getOutputStream();
+                out.write(("GET http://127.0.0.1:" + origin.getLocalPort() + "/ HTTP/1.1\r\nHost: 127.0.0.1:"
+                        + origin.getLocalPort() + "\r\n\r\n").getBytes(StandardCharsets.ISO_8859_1));
+                out.flush();
+                String all = new String(c.getInputStream().readAllBytes(), StandardCharsets.ISO_8859_1);
+                String head = all.substring(0, Math.max(0, all.indexOf("\r\n\r\n"))).toLowerCase();
+                Expect.isTrue(all.endsWith("the whole body"), "the body arrives whole and the connection then ends: " + all);
+                boolean framed = head.contains("content-length:") || head.contains("transfer-encoding:");
+                Expect.isTrue(framed || head.contains("connection: close"),
+                        "an unframed response says the connection closes with it: " + head);
+            } finally {
+                server.stopAll();
+            }
+        }
     }
 
     private static void twoOnOne() throws Exception {
