@@ -119,6 +119,33 @@ public final class ProjectSlimTest {
             } catch (Exception e) { throw new RuntimeException(e); }
         });
 
+        Harness.test("a body cap in KB too large for int arithmetic does not wrap to a tiny cap", () -> {
+            try {
+                SuiteContext ctx = new SuiteContext();
+                String before = ctx.settings().get("project.bodyCapKb", null);
+                try {
+                    // 4194305 * 1024 wraps to exactly 1024 in int arithmetic: a
+                    // cap meant to hold ~4 GiB would cut every body past 1 KiB.
+                    ctx.settings().set("project.bodyCapKb", "4194305");
+                    Expect.equal(ProjectOptions.bodyCapBytes(ctx.settings()), Integer.MAX_VALUE,
+                            "an over-large cap saturates instead of wrapping");
+                    ctx.store().add(entry("proxy", SVC, "/big", 5000));
+                    StateIO.SaveOptions o = StateIO.SaveOptions.fromSettings(ctx);
+                    File f = tmp();
+                    try {
+                        StateIO.save(ctx, f, o);
+                        SuiteContext back = new SuiteContext();
+                        StateIO.restore(back, f);
+                        Expect.equal(back.store().all().get(0).response().body().length, 5000,
+                                "the 5 KB body is kept whole under the huge cap");
+                    } finally { f.delete(); }
+                } finally {
+                    if (before == null) ctx.settings().remove("project.bodyCapKb");
+                    else ctx.settings().set("project.bodyCapKb", before);
+                }
+            } catch (Exception e) { throw new RuntimeException(e); }
+        });
+
         Harness.test("a saved copy can keep in-scope items only, some tools and no scan cards", () -> {
             try {
                 SuiteContext ctx = new SuiteContext();
