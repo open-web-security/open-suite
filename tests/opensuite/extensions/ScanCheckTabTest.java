@@ -193,12 +193,16 @@ public final class ScanCheckTabTest {
                 try { Thread.sleep(30); } catch (InterruptedException e) { Thread.currentThread().interrupt(); }
             }
             Expect.isTrue(worst < 300, "the window waited at most " + worst + " ms");
+            // On a slow machine the check is still being compiled by now: stop only once it has checked a message.
+            Expect.isTrue(await(() -> ctx.scanChecks().findingCount("slow") > 0, 10_000), "the run got going");
             long stopped = System.nanoTime();
             onEdt(t.controls()::runOrStop);
             Expect.isTrue(await(() -> !t.controls().running(), 3000), "stop ended the run");
             Expect.isTrue((System.nanoTime() - stopped) / 1_000_000 < 2500, "well before it would have ended by itself");
             Expect.equal(t.controls().runButton().getText(), "run on history", "the button is back");
-            Expect.isTrue(t.controls().statusText().contains("on history") && t.controls().statusText().contains("checked"), "box: " + t.controls().statusText());
+            // The box is brought up to date a moment after the run ends, not in the same step.
+            Expect.isTrue(await(() -> t.controls().statusText().contains("on history") && t.controls().statusText().contains("checked"), 3000),
+                    "box: " + t.controls().statusText());
             Expect.isTrue(await(() -> t.controls().removeButton().isEnabled(), 2000), "findings can be removed");
         }));
 
