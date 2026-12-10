@@ -15,6 +15,7 @@ public final class RunTests {
         opensuite.ui.Theme.install();
 
         new opensuite.core.ParameterParsingTest().run();
+        new opensuite.core.MessageFramingRegressionTest().run();
         new opensuite.core.SettingsTest().run();
         new opensuite.core.HttpModeTest().run();
         new opensuite.core.Http2RefusedHeaderTest().run();

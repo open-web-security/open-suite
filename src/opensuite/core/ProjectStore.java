@@ -220,6 +220,10 @@ public final class ProjectStore implements Closeable {
         int plen = f.getInt();
         int crc = f.getInt();
         if (plen < 1 || plen > MAX_RECORD) throw new IOException("corrupt record length at " + off);
+        // The claimed length is checked against the file before room is made
+        // for it, as scan() already does: a record near the end of a small
+        // file claiming hundreds of megabytes must not allocate them.
+        if (off + FRAME + plen > ch.size()) throw new IOException("record at " + off + " claims " + plen + " bytes past the end of the file");
         ByteBuffer p = ByteBuffer.allocate(plen);
         readFully(p, off + FRAME);
         byte[] payload = p.array();
