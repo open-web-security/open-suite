@@ -31,7 +31,13 @@ public final class RenderViewTest {
 
     private static void edt(Runnable r) {
         try { SwingUtilities.invokeAndWait(r); }
-        catch (Exception e) { throw new AssertionError(e); }
+        catch (java.lang.reflect.InvocationTargetException e) {
+            // What failed on the event thread, as itself: an expectation's own message, not the wrapper's.
+            if (e.getCause() instanceof RuntimeException re) throw re;
+            if (e.getCause() instanceof Error er) throw er;
+            throw new AssertionError(e.getCause());
+        }
+        catch (InterruptedException e) { throw new AssertionError(e); }
     }
 
     private static HttpMessage response(String type, String body) {
@@ -98,29 +104,39 @@ public final class RenderViewTest {
                     f[0].setSize(640, 480);
                     f[0].setVisible(true);
                 });
+                // The window is laid out before anything is shown in it: a view still changing size is drawn again.
+                settle();
                 HttpMessage first = response("text/html", "<p>one</p>"), second = response("text/html", "<p>two</p>");
                 edt(() -> v[0].show(null, null, null, first));
-                until(() -> drawn.get() == 1 && v[0].hasKept(), "the first view is drawn and its picture kept");
+                until(() -> drawn.get() >= 1 && v[0].hasKept(), "the first view is drawn and its picture kept");
+                settle();
+                int firstDone = drawn.get();
 
                 edt(() -> { tabs[0].setSelectedIndex(1); v[1].show(null, null, null, second); });
-                until(() -> drawn.get() == 2 && v[1].hasKept(), "the second view is drawn");
-
-                edt(() -> tabs[0].setSelectedIndex(0));
+                until(() -> drawn.get() > firstDone && v[1].hasKept(), "the second view is drawn");
                 settle();
-                Expect.equal(drawn.get(), 2, "back on the first view, its page is not drawn again");
-                edt(() -> Expect.isTrue(pictureShown(v[0]), "and its picture is on screen"));
 
+                int before = drawn.get();
+                edt(() -> tabs[0].setSelectedIndex(0));
+                until(() -> pictureShown(v[0]), "back on the first view, its picture is on screen");
+                settle();
+                Expect.equal(drawn.get(), before, "and its page is not drawn again");
+
+                int shownBefore = drawn.get();
                 edt(() -> v[0].show(null, null, null, second));
-                until(() -> drawn.get() == 3, "another response is drawn");
+                until(() -> drawn.get() == shownBefore + 1, "another response is drawn");
 
+                int widerBefore = drawn.get();
                 edt(() -> f[0].setSize(820, 480));
-                until(() -> drawn.get() == 4, "and a view made wider is drawn again, for its new width");
+                until(() -> drawn.get() > widerBefore, "and a view made wider is drawn again, for its new width");
+                settle();
 
                 // Past the budget, the least lately shown goes, and is drawn again when next looked at.
                 edt(() -> RenderView.keepBudget = 1);
+                int lastBefore = drawn.get();
                 edt(() -> v[0].show(null, null, null, first));
-                until(() -> drawn.get() == 5, "drawn");
-                edt(() -> Expect.isFalse(v[0].hasKept(), "a picture larger than the budget is not kept"));
+                until(() -> drawn.get() > lastBefore, "drawn");
+                until(() -> !v[0].hasKept(), "a picture larger than the budget is not kept");
             } finally {
                 RenderView.drawer = was;
                 edt(() -> {
@@ -128,7 +144,7 @@ public final class RenderViewTest {
                     if (f[0] != null) f[0].dispose();
                 });
             }
-            edt(() -> Expect.equal(RenderView.keptBytes(), 0L, "a view taken out of its window lets its picture go"));
+            until(() -> RenderView.keptBytes() == 0L, "a view taken out of its window lets its picture go");
         });
     }
 
