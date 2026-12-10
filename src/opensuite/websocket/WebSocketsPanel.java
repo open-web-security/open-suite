@@ -115,6 +115,23 @@ public class WebSocketsPanel extends JPanel {
         applyFilter();
     }
 
+    /** The history table, for saving and restoring its custom columns. */
+    public JTable table() { return table; }
+
+    /** How a custom column gets the message behind one row: WebSocket column scripts, run on the message. */
+    public opensuite.ui.ColumnRows rows() {
+        return new opensuite.ui.ColumnRows() {
+            @Override public Object key(int row) { return model.at(row); }
+            @Override public opensuite.script.api.HttpRequestResponse message(int row) { return null; }
+            @Override public opensuite.script.ScriptKind kind() { return opensuite.script.ScriptKind.WS_COLUMN; }
+            @Override public opensuite.script.ColumnRun.Result run(Object fn, int row, opensuite.script.api.Utilities u) {
+                WebSocketMessage m = model.at(row);
+                return m == null ? null : opensuite.script.ColumnRun.value((opensuite.script.WsColumnFn) fn,
+                        opensuite.script.api.WebSocketMessage.of(m), u);
+            }
+        };
+    }
+
     /** Only messages a person sends and reads: text and binary. */
     private static boolean shown(WebSocketMessage m) {
         return m.op == WebSocketMessage.Op.TEXT || m.op == WebSocketMessage.Op.BINARY;
@@ -137,7 +154,7 @@ public class WebSocketsPanel extends JPanel {
         JButton help = Glyphs.button(Glyphs.help(), "About the WebSockets history", () -> JOptionPane.showMessageDialog(this,
                 "All WebSocket messages that have passed through the proxy.\nClick the filter bar to choose which messages are shown.",
                 "WebSockets history", JOptionPane.INFORMATION_MESSAGE));
-        JButton kebab = Glyphs.menuButton("Table layout and custom columns", () -> TableLayoutMenu.build(table));
+        JButton kebab = Glyphs.menuButton("Table layout and custom columns", () -> TableLayoutMenu.build(table, rows()));
         if (Ui.fontGrowth() > 0) {
             int h = search.getPreferredSize().height;
             for (JComponent c : new JComponent[]{ filterOn, help, kebab }) {

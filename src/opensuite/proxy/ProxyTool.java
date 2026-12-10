@@ -1,9 +1,6 @@
 package opensuite.proxy;
 
 import opensuite.core.*;
-import opensuite.script.Compiled;
-import opensuite.script.ScriptCompiler;
-import opensuite.script.TableColumnFn;
 import opensuite.ui.*;
 import opensuite.ui.settings.SettingsPage;
 
@@ -21,6 +18,7 @@ public class ProxyTool implements ToolModule {
 
     private InterceptPanel interceptPanel;
     private HistoryPanel historyPanel;
+    private opensuite.websocket.WebSocketsPanel wsPanel;
 
     public ProxyTool() {}
 
@@ -113,13 +111,9 @@ public class ProxyTool implements ToolModule {
     @Override public java.io.Serializable saveState() {
         if (historyPanel == null) return null;
         historyPanel.filter.pinScript(ctx.settings());
-        List<CustomColumnState.Def> columns = TableLayoutMenu.definitions(historyPanel.table);
-        CustomColumnState state = new CustomColumnState(columns);
-        // Only a script that actually ran here may be pinned. A column kept
-        // from someone else's project stays in the file but cannot gain the
-        // right to run just because this project was saved again.
-        new CustomColumnState(TableLayoutMenu.runnableDefinitions(historyPanel.table)).pin(ctx.settings());
-        return new ProxyState(historyPanel.filter.copy(), state);
+        CustomColumnState state = TableLayoutMenu.save(historyPanel.table, ctx.settings());
+        CustomColumnState wsState = wsPanel == null ? null : TableLayoutMenu.save(wsPanel.table(), ctx.settings());
+        return new ProxyState(historyPanel.filter.copy(), state, wsState);
     }
 
     @Override public void restoreState(java.io.Serializable state) {
@@ -129,30 +123,19 @@ public class ProxyTool implements ToolModule {
         f.scope = ctx.scope();
         if (!historyPanel.filter.copyFromProject(f, ctx.settings()))
             ctx.alert("proxy", "This project's history filter is a script, which was not run because the project was not saved here. To run it, open the filter settings and click Apply.");
-        CustomColumnState saved = columns;
+        CustomColumnState saved = columns, wsSaved = ps.wsColumns;
         SwingUtilities.invokeLater(() -> {
             historyPanel.applyFilter();
-            restoreColumns(saved);
+            restoreColumns(saved, wsSaved);
         });
     }
 
-    /** Put the saved columns back, running only scripts this installation pinned. */
-    private void restoreColumns(CustomColumnState saved) {
-        // The columns of the project that was open before do not carry over.
-        TableLayoutMenu.clear(historyPanel.table);
-        if (saved == null || saved.isEmpty()) return;
-        ColumnRows rows = historyPanel.rows();
-        ScriptCompiler compiler = ScriptCompiler.shared();
-        int held = 0;
-        for (CustomColumnState.Def d : saved.columns()) {
-            boolean allowed = saved.mayRun(d.source(), ctx.settings());
-            Compiled<TableColumnFn> made = allowed && compiler.available()
-                    ? compiler.compileColumn(d.source()) : null;
-            if (made != null && made.ok()) TableLayoutMenu.add(historyPanel.table, rows, d.name(), d.source(), made.fn());
-            else { TableLayoutMenu.addInactive(historyPanel.table, rows, d.name(), d.source()); held++; }
-        }
-        if (held > 0) ctx.alert("proxy", held + " custom column"
-                + (held == 1 ? " was" : "s were") + " kept but not run: the project was saved on another installation. Open each column's script and re-add it here to run it.");
+    /** Put the saved columns back, running only scripts this installation pinned. The columns of the project open before do not carry over. */
+    private void restoreColumns(CustomColumnState saved, CustomColumnState wsSaved) {
+        int held = TableLayoutMenu.restore(historyPanel.table, historyPanel.rows(), saved, ctx.settings());
+        if (wsPanel != null) held += TableLayoutMenu.restore(wsPanel.table(), wsPanel.rows(), wsSaved, ctx.settings());
+        String note = TableLayoutMenu.heldNote(held);
+        if (note != null) ctx.alert("proxy", note);
     }
 
     /** The saved filter and custom columns, as one state object. */
@@ -160,8 +143,10 @@ public class ProxyTool implements ToolModule {
         private static final long serialVersionUID = 1L;
         final HistoryFilter filter;
         final CustomColumnState columns;
-        ProxyState(HistoryFilter filter, CustomColumnState columns) {
-            this.filter = filter; this.columns = columns;
+        /** The WebSockets history's custom columns. */
+        final CustomColumnState wsColumns;
+        ProxyState(HistoryFilter filter, CustomColumnState columns, CustomColumnState wsColumns) {
+            this.filter = filter; this.columns = columns; this.wsColumns = wsColumns;
         }
     }
 
@@ -197,7 +182,7 @@ public class ProxyTool implements ToolModule {
         return new Tab[]{
             new Tab("Intercept", interceptPanel),
             new Tab("HTTP history", historyPanel),
-            new Tab("WebSockets history", new opensuite.websocket.WebSocketsPanel(ctx)),
+            new Tab("WebSockets history", wsPanel = new opensuite.websocket.WebSocketsPanel(ctx)),
             new Tab("Match and replace", new MatchReplacePanel(server)),
             new Tab("Proxy settings", SettingsDialog.launcher(ctx, "Proxy", "Proxy settings",
                     "Listeners, interception, response modification and the upstream proxy "

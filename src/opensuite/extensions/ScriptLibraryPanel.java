@@ -401,6 +401,7 @@ public final class ScriptLibraryPanel extends JPanel {
             case CUSTOM_ACTION -> "// act on the message\n";
             case SCAN_CHECK -> "return java.util.List.of();\n";
             case TABLE_COLUMN -> "return requestResponse.response() == null ? \"\" : requestResponse.response().statusCode();\n";
+            case WS_COLUMN -> "return message.payload().length() > 40 ? message.payload().substring(0, 40) : message.payload();\n";
         };
     }
 

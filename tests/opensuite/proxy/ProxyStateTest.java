@@ -24,8 +24,10 @@ public final class ProxyStateTest {
 
         Harness.test("the filter and the custom columns survive a save and an open", () -> {
             String src = "return requestResponse.request().method();";
+            String ws = "return message.direction();";
             ProxyTool.ProxyState state = new ProxyTool.ProxyState(HistoryFilter.proxyDefaults(),
-                    new CustomColumnState(List.of(new CustomColumnState.Def("Method", src))));
+                    new CustomColumnState(List.of(new CustomColumnState.Def("Method", src))),
+                    new CustomColumnState(List.of(new CustomColumnState.Def("Way", ws))));
             Object back;
             try { back = ProjectObjectFilter.copyForSnapshot(state); }
             catch (Exception e) { throw new RuntimeException("the project file refused it: " + e, e); }
@@ -35,11 +37,13 @@ public final class ProxyStateTest {
             Expect.equal(got.columns.columns().size(), 1, "one column");
             Expect.equal(got.columns.columns().get(0).name(), "Method", "its name");
             Expect.equal(got.columns.columns().get(0).source(), src, "its script");
+            Expect.equal(got.wsColumns.columns().size(), 1, "one WebSockets history column");
+            Expect.equal(got.wsColumns.columns().get(0).source(), ws, "the WebSockets column's script");
         });
 
         Harness.test("a state with no custom columns survives too", () -> {
             ProxyTool.ProxyState state = new ProxyTool.ProxyState(HistoryFilter.proxyDefaults(),
-                    new CustomColumnState(List.of()));
+                    new CustomColumnState(List.of()), null);
             Object back;
             try { back = ProjectObjectFilter.copyForSnapshot(state); }
             catch (Exception e) { throw new RuntimeException("the project file refused it: " + e, e); }

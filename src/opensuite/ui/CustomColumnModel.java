@@ -1,8 +1,6 @@
 package opensuite.ui;
 
 import opensuite.script.ColumnRun;
-import opensuite.script.TableColumnFn;
-import opensuite.script.api.HttpRequestResponse;
 import opensuite.script.api.Utilities;
 
 import javax.swing.table.AbstractTableModel;
@@ -31,9 +29,9 @@ final class CustomColumnModel extends AbstractTableModel {
     private static final class Extra {
         final String name;
         final String source;
-        final TableColumnFn fn;   // null when the script is kept but not allowed to run
+        final Object fn;   // the compiled script, of the rows' kind; null when the script is kept but not allowed to run
         final Map<Object, Object> cache = new IdentityHashMap<>();
-        Extra(String name, String source, TableColumnFn fn) {
+        Extra(String name, String source, Object fn) {
             this.name = name; this.source = source; this.fn = fn;
         }
     }
@@ -69,10 +67,10 @@ final class CustomColumnModel extends AbstractTableModel {
     }
 
     /** Add a column and return its model index. */
-    int add(String name, TableColumnFn fn) { return add(name, null, fn); }
+    int add(String name, Object fn) { return add(name, null, fn); }
 
     /** Add a column with its source, so it can be saved with the project. */
-    int add(String name, String source, TableColumnFn fn) {
+    int add(String name, String source, Object fn) {
         extras.add(new Extra(name, source, fn));
         fireTableStructureChanged();
         return base.getColumnCount() + extras.size() - 1;
@@ -114,12 +112,11 @@ final class CustomColumnModel extends AbstractTableModel {
         Object key = rows.key(row);
         if (key == null) return "";
         if (x.cache.containsKey(key)) return x.cache.get(key);
-        HttpRequestResponse rr = rows.message(row);
+        ColumnRun.Result ran = rows.run(x.fn, row, utilities);
         Object out;
-        if (rr == null) {
+        if (ran == null) {
             out = "";
         } else {
-            ColumnRun.Result ran = ColumnRun.value(x.fn, rr, utilities);
             if (ran.outcome() == ColumnRun.Outcome.TIMEOUT) {
                 out = "script timed out (" + ColumnRun.limitSeconds() + " s)";
             } else if (ran.thrown() != null) {

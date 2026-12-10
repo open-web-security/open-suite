@@ -345,7 +345,7 @@ public class OrganizerTool implements ToolModule {
         JButton help = Ui.helpButton("Organizer",
                 "Items sent to the Organizer are stored with the project. Assign each item a status "
                 + "and notes, and move it to a collection.");
-        JButton kebab = Glyphs.menuButton("Table layout and custom columns", () -> TableLayoutMenu.build(table));
+        JButton kebab = Glyphs.menuButton("Table layout", () -> TableLayoutMenu.build(table));
         return Ui.filterBar(filterButton, find, help, kebab);
     }
 

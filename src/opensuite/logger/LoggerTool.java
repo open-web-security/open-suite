@@ -89,7 +89,7 @@ public class LoggerTool implements ToolModule {
         search.setToolTipText("Show only entries containing this text");
         search.getDocument().addDocumentListener(new SimpleDoc(() -> { filter = search.getText(); model.reapply(); }));
         JButton kebab = opensuite.ui.Glyphs.menuButton("More", () -> {
-            JPopupMenu m = opensuite.ui.TableLayoutMenu.build(table);
+            JPopupMenu m = opensuite.ui.TableLayoutMenu.build(table, rows());
             m.addSeparator();
             JMenuItem export = new JMenuItem("Export log");
             export.setFont(Ui.PLAIN);
@@ -156,6 +156,35 @@ public class LoggerTool implements ToolModule {
             || e.tool().toLowerCase().contains(f)
             || (e.request() != null && e.request().method().toLowerCase().contains(f))
             || String.valueOf(e.status()).contains(f);
+    }
+
+    /** How a custom column gets the message behind one row. */
+    private opensuite.ui.ColumnRows rows() {
+        return new opensuite.ui.ColumnRows() {
+            @Override public Object key(int row) { return model.at(row); }
+            @Override public opensuite.script.api.HttpRequestResponse message(int row) {
+                LogEntry e = model.at(row);
+                if (e == null || e.request() == null) return null;
+                return new opensuite.script.api.HttpRequestResponse(
+                        opensuite.script.api.HttpRequest.of(e.service(), e.request()),
+                        e.response() == null ? null : opensuite.script.api.HttpResponse.of(e.response()));
+            }
+        };
+    }
+
+    /** The custom columns travel with the project. */
+    @Override public java.io.Serializable saveState() {
+        return table == null ? null : opensuite.ui.TableLayoutMenu.save(table, ctx.settings());
+    }
+
+    @Override public void restoreState(java.io.Serializable state) {
+        if (table == null) return;
+        opensuite.ui.CustomColumnState saved = state instanceof opensuite.ui.CustomColumnState c ? c : null;
+        SwingUtilities.invokeLater(() -> {
+            String note = opensuite.ui.TableLayoutMenu.heldNote(
+                    opensuite.ui.TableLayoutMenu.restore(table, rows(), saved, ctx.settings()));
+            if (note != null) ctx.alert("logger", note);
+        });
     }
 
     private final class Model extends AbstractTableModel {

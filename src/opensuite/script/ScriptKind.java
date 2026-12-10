@@ -13,7 +13,8 @@ public enum ScriptKind {
     FILTER("Filter", "boolean matches(HttpRequestResponse requestResponse, Utilities utilities)", FilterFn.class, "F"),
     CUSTOM_ACTION("Custom action", "void action(HttpRequestResponse requestResponse, Utilities utilities)", CustomActionFn.class, "S"),
     SCAN_CHECK("Custom scan check", "List<Issue> check(HttpRequestResponse base, Utilities utilities)", CheckFn.class, "K"),
-    TABLE_COLUMN("Custom column", "Object column(HttpRequestResponse requestResponse, Utilities utilities)", TableColumnFn.class, "T");
+    TABLE_COLUMN("Custom column", "Object column(HttpRequestResponse requestResponse, Utilities utilities)", TableColumnFn.class, "T"),
+    WS_COLUMN("WebSocket custom column", "Object column(WebSocketMessage message, Utilities utilities)", WsColumnFn.class, "W");
 
     public final String label, signature;
     /** The interface a script of this kind is compiled to implement. */

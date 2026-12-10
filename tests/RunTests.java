@@ -231,6 +231,7 @@ public final class RunTests {
         new opensuite.script.SamplesTest().run();
         new opensuite.ui.CustomActionRunTest().run();
         new opensuite.ui.CustomColumnTest().run();
+        new opensuite.ui.CustomColumnTablesTest().run();
         new opensuite.ui.CustomColumnStateTest().run();
         new opensuite.proxy.ProxyStateTest().run();
         new opensuite.ui.WindowSnapTest().run();

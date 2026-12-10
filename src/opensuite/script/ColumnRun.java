@@ -25,7 +25,16 @@ public final class ColumnRun {
 
     /** Run the script. One that runs past the limit is TIMEOUT; one that throws reports it in its cell. */
     public static Result value(TableColumnFn fn, HttpRequestResponse rr, Utilities utilities) {
-        ScriptRunner.Result<Object> ran = RUNNER.call(() -> fn.column(rr, utilities), () -> false);
+        return value(() -> fn.column(rr, utilities));
+    }
+
+    /** The same for a WebSockets history column. */
+    public static Result value(WsColumnFn fn, opensuite.script.api.WebSocketMessage m, Utilities utilities) {
+        return value(() -> fn.column(m, utilities));
+    }
+
+    private static Result value(java.util.concurrent.Callable<Object> body) {
+        ScriptRunner.Result<Object> ran = RUNNER.call(body, () -> false);
         if (ran.outcome() != ScriptRunner.Outcome.DONE) return new Result(Outcome.TIMEOUT, null, null);
         return new Result(Outcome.DONE, ran.value(), ran.thrown());
     }
