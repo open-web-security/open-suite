@@ -7,7 +7,7 @@ import opensuite.testkit.Harness;
  * Tests the numbers payload generator's count for a range wider than an int can
  * hold. The count is what the payloads tab shows and what the generator makes
  * its payloads from, so a count that wraps short leaves the attack with nothing
- * to send.
+ * to send. Also that a decimal step lands on the numbers as typed.
  */
 public final class NumbersGeneratorRangeTest {
 
@@ -43,6 +43,22 @@ public final class NumbersGeneratorRangeTest {
             Expect.equal(numbers("1", "100", "0").count(), 0, "a step of zero has no payloads");
             Expect.equal(numbers("1", "100", "0").generate().size(), 0, "a step of zero makes none");
             Expect.equal(numbers("1", "100", "-1").count(), 100, "a negative step counts as its size");
+        });
+
+        Harness.test("a decimal step gives the decimal numbers, the last one included", () -> {
+            // Stepped in doubles, 0.1 * 3 is 0.30000000000000004, and 0.3 / 0.1
+            // is 2.9999999999999996 steps, so 0 to 0.3 lost the 0.3.
+            Expect.equal(numbers("0", "1", "0.1").generate(), java.util.List.of(
+                    "0.0", "0.1", "0.2", "0.3", "0.4", "0.5", "0.6", "0.7", "0.8", "0.9", "1.0"), "0 to 1 by 0.1");
+            Expect.equal(numbers("0", "0.3", "0.1").count(), 4, "0 to 0.3 by 0.1 counts the 0.3");
+            Expect.equal(numbers("0", "0.3", "0.1").generate(), java.util.List.of("0.0", "0.1", "0.2", "0.3"),
+                    "0 to 0.3 by 0.1");
+            Expect.equal(numbers("0.7", "0.1", "0.2").generate(), java.util.List.of("0.7", "0.5", "0.3", "0.1"),
+                    "descending by 0.2");
+            Expect.equal(numbers("0", "0.0003", "0.0001").generate(), java.util.List.of("0.0", "0.0001", "0.0002", "0.0003"),
+                    "small steps are written out, not as 1.0E-4");
+            Expect.equal(numbers("1", "2", "0.5").generate(), java.util.List.of("1.0", "1.5", "2.0"),
+                    "a step a double holds exactly reads as before");
         });
     }
 
