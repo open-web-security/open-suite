@@ -12,6 +12,9 @@ public final class Extraction implements Serializable {
 
     public enum From { COOKIE, REGEX, HEADER }
 
+    /** How long one extraction pattern may take on one response body. */
+    static final long FIND_LIMIT_MS = 1000;
+
     public String name = "";        // the name this value is remembered under
     public From from = From.REGEX;
     public String pattern = "";     // COOKIE: cookie name; HEADER: header name; REGEX: group 1 (or whole match)
@@ -33,7 +36,14 @@ public final class Extraction implements Serializable {
                     return null;
                 case REGEX:
                 default:
-                    Matcher m = Pattern.compile(pattern).matcher(resp.bodyText());
+                    // The pattern may be a user's (or a project file's) and the
+                    // body is the target's: a backtracking pattern gets a
+                    // bounded time on this sending thread, then no value,
+                    // rather than holding the send forever. Scope's matching
+                    // is bounded the same way, at a shorter limit for its
+                    // much smaller strings.
+                    Matcher m = Pattern.compile(pattern).matcher(
+                            opensuite.core.DeadlineText.within(resp.bodyText(), FIND_LIMIT_MS));
                     if (!m.find()) return null;
                     return m.groupCount() >= 1 ? m.group(1) : m.group(0);
             }

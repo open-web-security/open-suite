@@ -301,8 +301,22 @@ public class CertificateAuthority {
             case PER_HOST -> "per-host\u0000" + host;
             case SELF_SIGNED -> "self\u0000" + host;
             case SPECIFIC_HOSTNAME -> "named\u0000" + cfg.certHostname;
-            case CUSTOM -> "custom\u0000" + cfg.certFile;
+            // The password decides what the file opens to, and the file at
+            // the path can be replaced under the listener: both are part of
+            // what will be presented, so both are part of the key.
+            case CUSTOM -> "custom\u0000" + cfg.certFile + "\u0000" + cfg.certPassword + "\u0000" + fileStamp(cfg.certFile);
         };
+    }
+
+    /** Size and last-modified time of {@code path}, or "absent": cheap enough to ask on every handshake, and it is what changed under a cached context. */
+    private static String fileStamp(String path) {
+        if (path == null || path.isBlank()) return "absent";
+        try {
+            java.nio.file.Path p = java.nio.file.Path.of(path);
+            return java.nio.file.Files.size(p) + "@" + java.nio.file.Files.getLastModifiedTime(p).toMillis();
+        } catch (Exception e) {
+            return "absent";
+        }
     }
 
     private SSLContext build(String host, ProxyListener cfg) throws Exception {

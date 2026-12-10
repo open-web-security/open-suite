@@ -68,6 +68,28 @@ public final class CertificateModeTest {
                     "no listener means per-host, as before");
         });
 
+        check("a custom certificate's cache key follows its password and its file", () -> {
+            java.nio.file.Path file = java.nio.file.Files.createTempFile("custom-cert-", ".p12");
+            file.toFile().deleteOnExit();
+            java.nio.file.Files.write(file, new byte[]{1, 2, 3});
+            ProxyListener a = new ProxyListener(8080);
+            a.cert = ProxyListener.Cert.CUSTOM;
+            a.certFile = file.toString();
+            a.certPassword = "one";
+            ProxyListener b = new ProxyListener(8080);
+            b.cert = ProxyListener.Cert.CUSTOM;
+            b.certFile = file.toString();
+            b.certPassword = "two";
+            Expect.isFalse(CertificateAuthority.cacheKey("example.com", a)
+                            .equals(CertificateAuthority.cacheKey("example.com", b)),
+                    "changing the password must not keep serving the old context");
+            String before = CertificateAuthority.cacheKey("example.com", a);
+            java.nio.file.Files.write(file, new byte[]{1, 2, 3, 4, 5});
+            java.nio.file.Files.setLastModifiedTime(file, java.nio.file.attribute.FileTime.fromMillis(1_700_000_000_000L));
+            Expect.isFalse(before.equals(CertificateAuthority.cacheKey("example.com", a)),
+                    "replacing the file at the same path must not keep serving the old context");
+        });
+
         check("a per-host listener presents a certificate the CA signed", () -> withCa(ca -> {
             ProxyListener l = new ProxyListener(8080);
             l.cert = ProxyListener.Cert.PER_HOST;

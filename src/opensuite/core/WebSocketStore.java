@@ -39,6 +39,15 @@ public final class WebSocketStore {
     private long capBytes = ProjectOptions.DEFAULT_WS_MEMORY_MB * 1024L * 1024L;
     private long bytes;   // payload bytes held in the heap
 
+    /**
+     * What one frame's object and index entry are charged against the cap,
+     * on top of its payload. Without it, zero-length frames (pings, empty
+     * texts) change the payload total by nothing and the cap never engages,
+     * however many of them arrive.
+     */
+    private static final long FRAME_OVERHEAD_BYTES = 128;
+    private long accountedBytes;   // payload bytes resident plus the overhead of every resident frame object
+
     // Like MessageStore's body store: when set, each frame's payload is
     // written to disk and dropped from the heap, so a long session holds an
     // index rather than every payload. The write happens on a single
@@ -91,6 +100,7 @@ public final class WebSocketStore {
         synchronized (this) {
             all.add(m);
             bytes += m.length();
+            accountedBytes += m.length() + FRAME_OVERHEAD_BYTES;
             evicted = evict();
             // Notify under the lock so listeners see frames in list order. The
             // frame still carries its payload here; the offload below moves it
@@ -106,22 +116,25 @@ public final class WebSocketStore {
     }
 
     /**
-     * Drop the oldest frames until the heap-resident payload bytes fit the
-     * cap again. Frames already on disk are never dropped: their payloads
+     * Drop the oldest frames until what they account against the cap --
+     * resident payload bytes plus a per-frame overhead, so empty frames
+     * count too -- fits the cap again. Frames already on disk are never
+     * dropped: their payloads
      * have left the heap, so keeping them costs nothing and dropping them
      * would lose them for good. That makes this a no-op whenever a disk store
      * is attached, which is the point: disk-backed frames are bounded by
      * offloading, not by deletion.
      */
     private List<WebSocketMessage> evict() {
-        if (payloadStore != null || capBytes <= 0 || bytes <= capBytes) return null;
+        if (payloadStore != null || capBytes <= 0 || accountedBytes <= capBytes) return null;
         List<WebSocketMessage> out = new ArrayList<>();
         java.util.Iterator<WebSocketMessage> it = all.iterator();
-        while (it.hasNext() && bytes > capBytes) {
+        while (it.hasNext() && accountedBytes > capBytes) {
             WebSocketMessage x = it.next();
             if (x.offloaded()) continue;
             it.remove();
             bytes -= x.length();
+            accountedBytes -= x.length() + FRAME_OVERHEAD_BYTES;
             out.add(x);
         }
         return out.isEmpty() ? null : out;
@@ -141,7 +154,10 @@ public final class WebSocketStore {
 
     /** The offloader reports each payload that has left the heap. */
     private void frameOffloaded(WebSocketMessage m) {
-        synchronized (this) { bytes -= m.length(); }
+        synchronized (this) {
+            bytes -= m.length();
+            accountedBytes -= m.length();   // the frame object stays; only its payload left
+        }
     }
 
     /**
@@ -167,13 +183,16 @@ public final class WebSocketStore {
 
     public synchronized int size() { return all.size(); }
 
-    public synchronized void clear() { all.clear(); bytes = 0; }
+    public synchronized void clear() { all.clear(); bytes = 0; accountedBytes = 0; }
 
     /** Remove one message, as Delete item does, and tell the listeners. */
     public synchronized boolean remove(WebSocketMessage m) {
+        boolean resident = !m.offloaded();
         if (!all.remove(m)) return false;
         bytes -= m.length();
         if (bytes < 0) bytes = 0;
+        accountedBytes -= (resident ? m.length() : 0) + FRAME_OVERHEAD_BYTES;
+        if (accountedBytes < 0) accountedBytes = 0;
         for (Listener l : listeners) l.messageRemoved(m);
         return true;
     }
@@ -188,7 +207,11 @@ public final class WebSocketStore {
             all.clear();
             if (list != null) all.addAll(list);
             bytes = 0;
-            for (WebSocketMessage m : all) if (!m.offloaded()) bytes += m.length();
+            accountedBytes = 0;
+            for (WebSocketMessage m : all) {
+                accountedBytes += FRAME_OVERHEAD_BYTES;
+                if (!m.offloaded()) { bytes += m.length(); accountedBytes += m.length(); }
+            }
             copy = new ArrayList<>(all);
         }
         for (Listener l : listeners) l.reloaded(copy);

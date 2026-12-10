@@ -21,6 +21,14 @@ public final class ContentDiscovery {
         void finished();
     }
 
+    /** The most threads a discovery run will use, however many were asked for. */
+    public static final int MAX_THREADS = 256;
+
+    /** The thread count a run may use: at least one, at most {@link #MAX_THREADS}. */
+    public static int boundedThreads(int threads) {
+        return Math.max(1, Math.min(threads, MAX_THREADS));
+    }
+
     private final SuiteContext ctx;
     private volatile ExecutorService pool;
     private volatile boolean stopped;
@@ -40,7 +48,7 @@ public final class ContentDiscovery {
         int total = paths.size();
         l.progress(0, total);
         ThreadFactory tf = r -> { Thread t = new Thread(r, "discovery"); t.setDaemon(true); return t; };
-        pool = Executors.newFixedThreadPool(Math.max(1, threads), tf);
+        pool = Executors.newFixedThreadPool(boundedThreads(threads), tf);
         AtomicInteger done = new AtomicInteger(0);
         for (String path : paths) {
             pool.submit(() -> {

@@ -36,6 +36,13 @@ public final class DiscoveryTest {
             Expect.isFalse(c.contains("/#comment"), "comment skipped");
         });
 
+        Harness.test("the thread count a run may use is bounded, whatever was typed", () -> {
+            Expect.equal(ContentDiscovery.boundedThreads(10), 10, "an ordinary count stands");
+            Expect.equal(ContentDiscovery.boundedThreads(5000), ContentDiscovery.MAX_THREADS,
+                    "a huge typed count is clamped, not turned into a huge pool");
+            Expect.equal(ContentDiscovery.boundedThreads(0), 1, "zero still gets one thread");
+        });
+
         Harness.test("the hit rule accepts everything except 404 and errors", () -> {
             Expect.isTrue(ContentDiscovery.isHit(200), "200 is a hit");
             Expect.isTrue(ContentDiscovery.isHit(302), "302 is a hit");

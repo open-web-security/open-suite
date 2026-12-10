@@ -136,13 +136,19 @@ public class SearchWindow extends JFrame {
     /**
      * Whether the regex is in the text. java.util.regex recurses once per
      * repetition of a group with alternatives, so a term like (.|\n)* over a
-     * large message overflows the stack. The search runs on the event thread,
-     * so that counts as not found rather than escaping and stopping the search.
+     * large message overflows the stack, and other patterns backtrack for
+     * a very long time on a hostile body. The search runs on the event
+     * thread, so both count as not found rather than escaping, stopping
+     * the search, or freezing the window: the match reads the text
+     * through a deadline-bound sequence.
      */
     static boolean found(Pattern p, String hay) {
-        try { return p.matcher(hay).find(); }
-        catch (StackOverflowError e) { return false; }
+        try { return p.matcher(opensuite.core.DeadlineText.within(hay, FIND_LIMIT_MS)).find(); }
+        catch (StackOverflowError | opensuite.core.DeadlineText.TimeUp e) { return false; }
     }
+
+    /** How long one regex may take on one item's text before it counts as not found. */
+    static final long FIND_LIMIT_MS = 250;
 
     private void showSelected() {
         int i = table.getSelectedRow();

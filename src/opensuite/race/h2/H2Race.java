@@ -160,8 +160,9 @@ public final class H2Race {
             out.write(PREFACE);
             out.write(frame(SETTINGS, 0, 0, settingsPayload()));
             out.flush();
-            wire.setSoTimeout((int) Math.min(Math.max(1000, answerMillis), 10_000));
-            settings = readSettings(in, out);
+            int handshakeMs = (int) Math.min(Math.max(1000, answerMillis), 10_000);
+            wire.setSoTimeout(handshakeMs);
+            settings = readSettings(wire, in, out, handshakeMs);
             out.write(frame(SETTINGS, ACK, 0, EMPTY));
             out.flush();
         } catch (Refused e) {
@@ -332,9 +333,17 @@ public final class H2Race {
         return new byte[]{0, 2, 0, 0, 0, 0};
     }
 
-    private static Settings readSettings(InputStream in, OutputStream out) throws IOException, Refused {
+    private static Settings readSettings(Wire wire, InputStream in, OutputStream out, long timeoutMs) throws IOException, Refused {
         Settings settings = new Settings();
+        // An overall deadline, as readAnswers has: the socket timeout alone
+        // is per read, so a server dripping WINDOW_UPDATE or PING frames,
+        // each just inside it, would hold the handshake open indefinitely
+        // without ever sending its SETTINGS.
+        long deadline = System.nanoTime() + timeoutMs * 1_000_000L;
         while (true) {
+            long remaining = deadline - System.nanoTime();
+            if (remaining <= 0) throw new SocketTimeoutException("timed out waiting for the server's SETTINGS");
+            wire.setSoTimeout((int) Math.max(1, Math.min(Integer.MAX_VALUE, remaining / 1_000_000L)));
             Frame f = readFrame(in);
             if (f == null) throw new EOFException("the server closed the connection before its SETTINGS");
             switch (f.type) {

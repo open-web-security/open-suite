@@ -34,5 +34,26 @@ public final class ExtractionOverflowTest {
             }
             Expect.isNull(v, "no closing quote, so nothing extracted");
         });
+
+        Harness.test("a slow extraction pattern is cut off instead of holding the sender", () -> {
+            HttpMessage resp = new HttpMessage(Bytes.bytes("HTTP/1.1 200 OK\r\n\r\n" + "a".repeat(50_000)));
+            Extraction ex = new Extraction("x", Extraction.From.REGEX, "(.*)*b");
+            boolean[] finished = new boolean[1];
+            Thread t = new Thread(() -> {
+                ex.extract(resp, new CookieJar());
+                finished[0] = true;
+            });
+            t.setDaemon(true);
+            t.start();
+            try { t.join(5000); } catch (InterruptedException e) { throw new RuntimeException(e); }
+            Expect.isTrue(finished[0], "extract finished within 5 s on a backtracking pattern");
+            Expect.isFalse(t.isAlive(), "the extraction thread is not still running the regex");
+        });
+
+        Harness.test("an ordinary extraction still finds its group", () -> {
+            HttpMessage resp = new HttpMessage(Bytes.bytes("HTTP/1.1 200 OK\r\n\r\ntoken=<b>abc123</b>"));
+            Extraction ex = new Extraction("t", Extraction.From.REGEX, "token=<b>([^<]+)</b>");
+            Expect.equal(ex.extract(resp, new CookieJar()), "abc123", "group 1 extracted");
+        });
     }
 }
