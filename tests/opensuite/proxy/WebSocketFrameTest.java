@@ -47,6 +47,35 @@ public final class WebSocketFrameTest {
             Expect.isTrue(Arrays.equals(large, roundTrip(large, false)), "70000-byte unmasked");
         });
 
+        Harness.test("a frame declaring 64 MiB is read in small pieces, not allocated whole up front", () -> {
+            // Header only: fin text frame, 64-bit length declaring 64 MiB, then nothing.
+            byte[] header = new byte[]{(byte) 0x82, 0x7F, 0, 0, 0, 0, 4, 0, 0, 0};
+            int[] biggestRead = new int[1];
+            java.io.InputStream in = new java.io.InputStream() {
+                private int at;
+                @Override public int read() {
+                    return at < header.length ? header[at++] & 0xFF : -1;
+                }
+                @Override public int read(byte[] b, int off, int len) {
+                    biggestRead[0] = Math.max(biggestRead[0], len);
+                    if (at >= header.length) return -1;
+                    int n = Math.min(len, header.length - at);
+                    System.arraycopy(header, at, b, off, n);
+                    at += n;
+                    return n;
+                }
+            };
+            boolean refused = false;
+            try {
+                WebSocketFrame.read(in);
+            } catch (java.io.IOException expected) {
+                refused = true;
+            }
+            Expect.isTrue(refused, "a truncated 64 MiB frame is refused at end of stream");
+            Expect.isTrue(biggestRead[0] > 0 && biggestRead[0] <= 8192,
+                    "payload bytes are requested a piece at a time, largest request was " + biggestRead[0]);
+        });
+
         Harness.test("masking actually obscures the payload on the wire", () -> {
             byte[] p = "secret".getBytes(StandardCharsets.UTF_8);
             byte[] wire = WebSocketFrame.encode(true, 1, p, true);

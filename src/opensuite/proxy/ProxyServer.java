@@ -960,7 +960,12 @@ public class ProxyServer {
                                  java.net.Socket client, java.net.Socket readSide) {
         java.net.Socket up = null;
         try {
-            up = HttpClient.openSocket(svc, 15000, 0); // no read timeout: WebSockets idle between frames
+            // The connect and read timeouts bound the handshake (including a
+            // TLS handshake stalled before it starts): an upstream that accepts
+            // and then says nothing must not hold this thread and its
+            // connection permit forever. The read timeout is lifted below,
+            // once the upgrade completes, because WebSockets idle between frames.
+            up = HttpClient.openSocket(svc, 15000, 15000);
             OutputStream upOut = up.getOutputStream();
             InputStream upIn = new BufferedInputStream(up.getInputStream(), 32768);
             upOut.write(request.raw());
@@ -978,6 +983,7 @@ public class ProxyServer {
             logEntry(entry, svc, request);   // same scope rule as every other exchange
 
             if (resp.statusCode() != 101) return; // server declined the upgrade
+            up.setSoTimeout(0); // upgraded: frames may idle indefinitely in either direction
             readSide.setSoTimeout(0); // a push-only WebSocket can sit silent longer than the idle timeout
             ctx.alert("proxy", "WebSocket connected to " + svc.host());
             WebSocketConnection relay = new WebSocketConnection(ctx, svc, clientOut, upOut,
