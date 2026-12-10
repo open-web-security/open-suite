@@ -409,15 +409,19 @@ public final class StateIO {
                 Debug.error("skipping a corrupt project record at " + offset, ex);
             }
         });
-        // The settings block is all or nothing: if any of it is refused the file is not opened at all.
+        // The settings block is all or nothing: it is decoded in full, with
+        // its casts, before anything live is touched. A block of the wrong
+        // shape (right classes, wrong types, or simply truncated) refuses
+        // the file here, where refusing costs nothing; applied later, after
+        // the store and history were replaced, the same failure would leave
+        // the user's running session holding the bad file's history.
+        SessionState state = null;
         if (snapshot[0] != null) {
             try {
-                ProjectObjectFilter.checkSnapshot(snapshot[0], 7);
-            } catch (InvalidClassException ice) {
+                state = readSessionState(snapshot[0]);
+            } catch (Exception e) {
                 try { store.close(); } catch (IOException ignore) {}
-                throw ice;
-            } catch (Exception other) {
-                // Anything else is dealt with where the block is applied, as before.
+                throw e;
             }
         }
         if (refused[0] > 0) {
@@ -431,7 +435,7 @@ public final class StateIO {
         try {
             ctx.store().replaceAll(entries);
             ctx.wsStore().replaceAll(frames);
-            if (snapshot[0] != null) applySessionState(ctx, snapshot[0]);
+            if (state != null) applySessionState(ctx, state);
             int max = 0;
             for (LogEntry le : entries) max = Math.max(max, le.number());
             LogEntry.setCounter(max);
@@ -660,25 +664,43 @@ public final class StateIO {
         installId(ctx.settings());
     }
 
-    /** Apply a session-state snapshot (everything but the history) to the context. */
+    /** A decoded session-state snapshot (everything but the history). */
+    private record SessionState(Scope scope, java.util.Map<String, String> settings,
+                                opensuite.session.SessionManager.State session,
+                                java.util.List<opensuite.organizer.OrganizerItem> organizer,
+                                java.util.List<opensuite.core.Issue> issues,
+                                java.util.Map<String, java.io.Serializable> toolStates,
+                                java.util.List<opensuite.core.ScanTask.Snapshot> tasks) {}
+
+    /** Decode a session-state snapshot, casts and all, without applying any of it. */
     @SuppressWarnings("unchecked")
-    static void applySessionState(SuiteContext ctx, byte[] block) throws Exception {
-        Scope scope;
-        java.util.Map<String, String> settings;
-        opensuite.session.SessionManager.State session;
-        java.util.List<opensuite.organizer.OrganizerItem> organizer;
-        java.util.List<opensuite.core.Issue> issues;
-        java.util.Map<String, java.io.Serializable> toolStates;
-        java.util.List<opensuite.core.ScanTask.Snapshot> tasks;
+    static SessionState readSessionState(byte[] block) throws Exception {
         try (ObjectInputStream ois = ProjectObjectFilter.forSnapshot(new ByteArrayInputStream(block))) {
-            scope = (Scope) ois.readObject();
-            settings = (java.util.Map<String, String>) ois.readObject();
-            session = (opensuite.session.SessionManager.State) ois.readObject();
-            organizer = (java.util.List<opensuite.organizer.OrganizerItem>) ois.readObject();
-            issues = (java.util.List<opensuite.core.Issue>) ois.readObject();
-            toolStates = (java.util.Map<String, java.io.Serializable>) ois.readObject();
-            tasks = (java.util.List<opensuite.core.ScanTask.Snapshot>) ois.readObject();
+            return new SessionState(
+                    (Scope) ois.readObject(),
+                    (java.util.Map<String, String>) ois.readObject(),
+                    (opensuite.session.SessionManager.State) ois.readObject(),
+                    (java.util.List<opensuite.organizer.OrganizerItem>) ois.readObject(),
+                    (java.util.List<opensuite.core.Issue>) ois.readObject(),
+                    (java.util.Map<String, java.io.Serializable>) ois.readObject(),
+                    (java.util.List<opensuite.core.ScanTask.Snapshot>) ois.readObject());
         }
+    }
+
+    /** Apply a session-state snapshot (everything but the history) to the context. */
+    static void applySessionState(SuiteContext ctx, byte[] block) throws Exception {
+        applySessionState(ctx, readSessionState(block));
+    }
+
+    /** Apply an already decoded snapshot to the context. */
+    static void applySessionState(SuiteContext ctx, SessionState state) {
+        Scope scope = state.scope();
+        java.util.Map<String, String> settings = state.settings();
+        opensuite.session.SessionManager.State session = state.session();
+        java.util.List<opensuite.organizer.OrganizerItem> organizer = state.organizer();
+        java.util.List<opensuite.core.Issue> issues = state.issues();
+        java.util.Map<String, java.io.Serializable> toolStates = state.toolStates();
+        java.util.List<opensuite.core.ScanTask.Snapshot> tasks = state.tasks();
         if (scope != null) {
             ctx.scope().include().clear();
             ctx.scope().include().addAll(scope.include());
