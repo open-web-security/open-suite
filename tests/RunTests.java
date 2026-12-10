@@ -19,6 +19,7 @@ public final class RunTests {
         new opensuite.core.InterimAndTrailerTest().run();
         new opensuite.core.SettingsTest().run();
         new opensuite.core.HttpModeTest().run();
+        new opensuite.core.ClientFramingTest().run();
         new opensuite.core.Http2RefusedHeaderTest().run();
         new opensuite.core.Http2StalledBodyTest().run();
         new opensuite.core.UpstreamProxyTest().run();
@@ -82,6 +83,10 @@ public final class RunTests {
         new opensuite.proxy.ProxyConnectionsTest().run();
         new opensuite.proxy.ProxyOversizeTest().run();
         new opensuite.proxy.ChunkedTrailerTest().run();
+        new opensuite.proxy.ResponseFramingTest().run();
+        new opensuite.proxy.PlainKeepAliveTest().run();
+        new opensuite.proxy.InterceptStaleSnapshotTest().run();
+        new opensuite.proxy.RequestFramingTest().run();
         new opensuite.proxy.InterceptExclusionTest().run();
         new opensuite.proxy.InterceptQueueTest().run();
         new opensuite.proxy.WebSocketFrameTest().run();
@@ -113,6 +118,7 @@ public final class RunTests {
         new opensuite.oast.InteractshPollTest().run();
         new opensuite.oast.CollaboratorCapTest().run();
         new opensuite.dashboard.PageImageTest().run();
+        new opensuite.dashboard.IssuesReportTest().run();
         new opensuite.engine.ScanAuthTest().run();
         new opensuite.engine.EngineLoginTest().run();
         new opensuite.engine.ClientCredentialsSourceTest().run();
@@ -123,6 +129,7 @@ public final class RunTests {
         new opensuite.ui.ThemePaletteTest().run();
         new opensuite.ui.AccentColourTest().run();
         new opensuite.ui.settings.AccentPickerTest().run();
+        new opensuite.ui.settings.UnbuiltSettingsTest().run();
         new opensuite.ui.RestartOptionsTest().run();
         new opensuite.ui.RestartTest().run();
         new opensuite.ui.EditorKeysTest().run();

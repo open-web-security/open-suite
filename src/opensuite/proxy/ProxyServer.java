@@ -422,7 +422,17 @@ public class ProxyServer {
                     handleConnect(first, in, out);
                     return;
                 }
-                handlePlain(first, in, out, false, null);
+                // A plain connection carries one exchange after another while the
+                // response's end is framed, as the tunnel's loop does. Closing after
+                // the first one made every non-TLS page pay a new connection.
+                boolean keep = handlePlain(first, in, out, false, null);
+                while (keep) {
+                    byte[] next;
+                    try { next = readHead(in); }
+                    catch (HeadTooLarge tooLong) { refuseHead(out); return; }
+                    if (next.length == 0) return;
+                    keep = handlePlain(new HttpMessage(next), in, out, false, null);
+                }
             } catch (Exception e) {
                 // A protocol-level failure ends this exchange; the client sees a
                 // dropped connection. Routine client-side garbage (truncated
@@ -541,6 +551,14 @@ public class ProxyServer {
                                     boolean secure, HttpService known) throws Exception {
             byte[] requestBody;
             try { requestBody = readBody(in, headMsg); }
+            catch (BodyFraming undetermined) {
+                // Refused, not forwarded: the bytes after this head cannot be
+                // attributed, so the connection ends with the answer.
+                out.write(Bytes.bytes("HTTP/1.1 400 Bad Request\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"));
+                out.flush();
+                ctx.alert("proxy", "Refused a request whose body length is unclear: " + undetermined.getMessage());
+                return false;
+            }
             catch (HttpClient.CappedBody.Full tooLarge) {
                 // A request body past the limit is refused rather than held in memory.
                 out.write(Bytes.bytes("HTTP/1.1 413 Content Too Large\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"));
@@ -716,11 +734,18 @@ public class ProxyServer {
                             Bytes.slice(rawResponse, eol + 1, rawResponse.length)));
                 }
             }
+            // A response with no Content-Length and no chunked encoding is delimited
+            // by the connection closing. Handing it on over a kept connection leaves
+            // the browser unable to tell where the body ended, and the next response
+            // is read as part of it. So say so, and let the connection close with it.
+            boolean keep = keepConnectionAfter(request, response);
+            if (!keep) {
+                response = response.copy();
+                response.setHeader("Connection", "close");
+            }
             out.write(response.raw());
             out.flush();
-
-            String conn = response.header("Connection");
-            return conn == null || !conn.toLowerCase(Locale.ROOT).contains("close");
+            return keep;
         }
 
         private boolean isLocalRequest(HttpMessage req, HttpService svc) {
@@ -1005,9 +1030,37 @@ public class ProxyServer {
     /** How long one head may take to arrive in all, from its first byte, however steadily it trickles. */
     static volatile long headDeadlineMs = 120_000;
 
+    /**
+     * Whether the browser's connection may carry another exchange after this
+     * response. It may when the response's end is marked by its own bytes and
+     * neither side asked to close.
+     */
+    static boolean keepConnectionAfter(HttpMessage request, HttpMessage response) {
+        String conn = response.header("Connection");
+        boolean serverCloses = conn != null && conn.toLowerCase(Locale.ROOT).contains("close");
+        return hasBodyFraming(request, response) && !serverCloses;
+    }
+
+    /**
+     * Whether the response's end is marked by its own bytes: a Content-Length, a
+     * chunked body, or a status and method that carry no body at all. When it is
+     * not, only the connection closing ends it.
+     */
+    static boolean hasBodyFraming(HttpMessage request, HttpMessage response) {
+        int status = response.statusCode();
+        if ("HEAD".equalsIgnoreCase(request.method())) return true;
+        if (status == 204 || status == 304 || (status >= 100 && status < 200)) return true;
+        return response.header("Content-Length") != null || response.header("Transfer-Encoding") != null;
+    }
+
     /** A head longer than {@link #MAX_HEAD}. */
     static final class HeadTooLarge extends IOException {
         HeadTooLarge() { super("the head is longer than " + MAX_HEAD + " bytes"); }
+    }
+
+    /** A request whose body length cannot be determined, so the connection cannot be trusted after it. */
+    static final class BodyFraming extends IOException {
+        BodyFraming(String why) { super(why); }
     }
 
     /** Refuse a request whose head is too long: say so and let the connection close. */
@@ -1052,9 +1105,30 @@ public class ProxyServer {
      *  body is streamed through a small buffer, so a bogus Content-Length or
      *  chunk header from a client costs nothing beyond the bytes that
      *  actually arrive. */
-    private static byte[] readBody(InputStream in, HttpMessage head) throws IOException {
-        String te = head.header("Transfer-Encoding");
-        if (te != null && te.toLowerCase(Locale.ROOT).contains("chunked")) {
+    static byte[] readBody(InputStream in, HttpMessage head) throws IOException {
+        List<String> te = head.headers("Transfer-Encoding");
+        if (!te.isEmpty()) {
+            // With Transfer-Encoding present the body's length comes from it and
+            // Content-Length is not to be believed: a request carrying both is the
+            // classic request-smuggling pair, and the two ends disagreeing about
+            // where the body ends leaves the next request to be read out of this
+            // one. Chunked is the only framing a request may use; anything else
+            // leaves the length undeterminable, so refuse it and close rather than
+            // hand the rest of the connection over to be parsed as requests.
+            StringBuilder codings = new StringBuilder();
+            for (String v : te) {
+                for (String one : v.split(",")) {
+                    String name = one.trim().toLowerCase(Locale.ROOT);
+                    if (name.isEmpty()) continue;
+                    if (codings.length() > 0) codings.append(',');
+                    codings.append(name);
+                }
+            }
+            String joined = codings.toString();
+            if (!joined.endsWith("chunked")) throw new BodyFraming("Transfer-Encoding without chunked");
+            head.removeHeader("Content-Length");
+        }
+        if (!te.isEmpty()) {
             HttpClient.CappedBody out = new HttpClient.CappedBody(HttpClient.bodyLimit());
             byte[] buf = new byte[8192];
             while (true) {
@@ -1064,8 +1138,12 @@ public class ProxyServer {
                 int semi = sz.indexOf(';');
                 if (semi >= 0) sz = sz.substring(0, semi);
                 int n;
-                try { n = Integer.parseInt(sz.trim(), 16); } catch (Exception e) { break; }
-                if (n < 0) break;
+                // A chunk size that cannot be read leaves the body's end unknown:
+                // stop here rather than let the rest of the connection be parsed
+                // as if it were requests.
+                try { n = Integer.parseInt(sz.trim(), 16); }
+                catch (NumberFormatException notHex) { throw new BodyFraming("a chunk size that is not hexadecimal"); }
+                if (n < 0) throw new BodyFraming("a negative chunk size");
                 out.write(Bytes.bytes(Integer.toHexString(n) + "\r\n"));
                 if (n == 0) {
                     // Read the whole trailer section: any field line after the
@@ -1095,14 +1173,26 @@ public class ProxyServer {
                     remaining -= k;
                 }
                 out.write(Bytes.bytes("\r\n"));
-                in.read(); in.read();
+                // The line break after the chunk's data, read as a line so a bare
+                // LF is consumed whole rather than taking a byte of the next one.
+                if (HttpClient.readChunkLine(in) == null) throw new BodyFraming("a chunk ended early");
             }
             return out.toByteArray();
         }
-        String cl = head.header("Content-Length");
-        if (cl == null) return new byte[0];
-        int n;
-        try { n = Integer.parseInt(cl.trim()); } catch (Exception e) { return new byte[0]; }
+        List<String> cls = head.headers("Content-Length");
+        if (cls.isEmpty()) return new byte[0];
+        // One value only, and a plain non-negative number. A second value that
+        // disagrees, a comma-joined pair, or a number too large for an int leaves
+        // the length uncertain; treating it as no body would leave the bytes on
+        // the connection to be read as the next request.
+        String cl = cls.get(0).trim();
+        for (String other : cls) if (!other.trim().equals(cl)) throw new BodyFraming("two Content-Length values that differ");
+        int n = 0;
+        if (!cl.isEmpty()) {
+            if (!cl.chars().allMatch(Character::isDigit)) throw new BodyFraming("Content-Length is not a number");
+            try { n = Integer.parseInt(cl); }
+            catch (NumberFormatException tooBig) { throw new BodyFraming("Content-Length is too large"); }
+        }
         if (n <= 0) return new byte[0];
         HttpClient.CappedBody out = new HttpClient.CappedBody(HttpClient.bodyLimit());
         byte[] buf = new byte[8192];

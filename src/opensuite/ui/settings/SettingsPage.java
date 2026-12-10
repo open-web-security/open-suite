@@ -94,6 +94,25 @@ public class SettingsPage extends OptionsPage {
         return c;
     }
 
+    /**
+     * Mark a control, and everything inside it, as not yet implemented: disabled,
+     * with the roadmap reference as its tooltip.
+     *
+     * <p>Some pages lay out a setting whose behaviour is not written yet. The value
+     * still saves and restores, but nothing reads it, so leaving the control live
+     * would tell the user a change had taken effect. Disabling it says so.
+     */
+    public static <T extends Component> T notYet(T c, opensuite.ui.Unbuilt feature) {
+        disableAll(c);
+        if (c instanceof JComponent j) j.setToolTipText("not yet implemented (" + feature.code() + ")");
+        return c;
+    }
+
+    private static void disableAll(Component c) {
+        c.setEnabled(false);
+        if (c instanceof Container k) for (Component x : k.getComponents()) disableAll(x);
+    }
+
     public static JTextField text(Settings s, String key, String def, int cols) {
         JTextField f = Ui.field(s.get(key, def), cols);
         f.getDocument().addDocumentListener(new javax.swing.event.DocumentListener() {

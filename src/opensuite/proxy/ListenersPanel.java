@@ -124,14 +124,14 @@ public class ListenersPanel extends JPanel {
 
     private class Model extends AbstractTableModel {
         private final String[] cols = {"Running", "Interface", "Invisible", "Redirect",
-                                       "Certificate", "TLS Protocols", "Support HTTP/2"};
+                                       "Certificate", "TLS Protocols"};
         @Override public int getRowCount() { return server.listeners().size(); }
         @Override public int getColumnCount() { return cols.length; }
         @Override public String getColumnName(int c) { return cols[c]; }
         @Override public Class<?> getColumnClass(int c) {
-            return (c == 0 || c == 2 || c == 6) ? Boolean.class : String.class;
+            return (c == 0 || c == 2) ? Boolean.class : String.class;
         }
-        @Override public boolean isCellEditable(int r, int c) { return c == 0 || c == 6; }
+        @Override public boolean isCellEditable(int r, int c) { return c == 0; }
 
         @Override public Object getValueAt(int r, int c) {
             ProxyListener l = server.listeners().get(r);
@@ -141,8 +141,7 @@ public class ListenersPanel extends JPanel {
                 case 2 -> l.invisible;
                 case 3 -> l.redirectLabel();
                 case 4 -> l.certLabel();
-                case 5 -> l.tlsLabel();
-                default -> l.http2;
+                default -> l.tlsLabel();
             };
         }
 
@@ -150,8 +149,6 @@ public class ListenersPanel extends JPanel {
             ProxyListener l = server.listeners().get(r);
             if (c == 0) {
                 if (Boolean.TRUE.equals(v)) startOrSay(l); else server.stop(l);
-            } else if (c == 6) {
-                l.http2 = Boolean.TRUE.equals(v);
             }
             fireTableRowsUpdated(r, r);
         }

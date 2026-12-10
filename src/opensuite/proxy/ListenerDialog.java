@@ -6,8 +6,8 @@ import javax.swing.*;
 import java.awt.*;
 
 /**
- * Add or edit one proxy listener, over five tabs:
- * Binding, Request handling, Certificate, TLS Protocols and HTTP.
+ * Add or edit one proxy listener, over four tabs:
+ * Binding, Request handling, Certificate and TLS Protocols.
  *
  * <p>Returns the edited configuration, or null when the dialog is cancelled.
  * The listener handed in is never modified; a copy is returned, so a cancel
@@ -120,21 +120,12 @@ final class ListenerDialog {
         addLeft(tlsBody, indent(Ui.form("Protocols:", protocols)));
         JPanel tlsTab = tab("The TLS protocols this listener offers when it negotiates TLS with the browser. If TLS negotiation is failing, ask for particular protocols here.", tlsBody);
 
-        // ---- HTTP ----------------------------------------------------------
-        JCheckBox http2 = Ui.check("Support HTTP/2", l.http2);
-        JPanel httpBody = new JPanel();
-        httpBody.setLayout(new BoxLayout(httpBody, BoxLayout.Y_AXIS));
-        httpBody.setOpaque(false);
-        addLeft(httpBody, http2);
-        JPanel httpTab = tab("Lets this listener speak HTTP/2.", httpBody);
-
         JTabbedPane tabs = new JTabbedPane();
         tabs.setFont(Ui.PLAIN);
         tabs.addTab("Binding", binding);
         tabs.addTab("Request handling", handling);
         tabs.addTab("Certificate", certificate);
         tabs.addTab("TLS Protocols", tlsTab);
-        tabs.addTab("HTTP", httpTab);
         tabs.setPreferredSize(new Dimension(700, 430));
 
         int ok = JOptionPane.showConfirmDialog(parent, tabs, title,
@@ -162,7 +153,6 @@ final class ListenerDialog {
         l.certFile = certFile.getText().trim();
         l.certPassword = new String(certPass.getPassword());
         l.tlsProtocols = pickProtocols.isSelected() ? protocols.getText().trim() : "";
-        l.http2 = http2.isSelected();
         return l;
     }
 

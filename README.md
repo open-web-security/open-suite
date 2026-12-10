@@ -146,8 +146,9 @@ ready to triage or hand straight to a developer. The detection is built on the
 proven ZAP engine, so what Open Suite reports holds up.
 
 Choose how hard a scan digs with a scan configuration: Lightweight, Fast,
-Balanced or Deep. Every tier tests the same ground, so they differ only in how
-far the crawl reaches and how hard the audit probes, never in what gets checked.
+Balanced or Deep. The tiers differ in how far the crawl reaches and how hard the
+audit probes, so a Lightweight scan can miss findings a Deep scan reports; the
+set of checks applied is the same.
 For full control there is a Custom configuration with its own settings screen,
 exposing crawl depth, attack strength, the input points tested and more.
 
@@ -283,6 +284,10 @@ already routed through the proxy and already trusting Open Suite's certificate
 authority, so there is nothing to configure and no certificate to install.
 
 ## Build from source
+
+The build needs Java 25 or newer: the source uses `java.lang.classfile`.
+`./build.sh` prefers the portable JDK in `jdk/` (`./fetch-jdk.sh` puts it there);
+otherwise it uses the `javac` on your `PATH`, which must be 25 or newer.
 
 ```
 ./build.sh      # compile src/ into a lean dev jar (uses an engine already on disk)

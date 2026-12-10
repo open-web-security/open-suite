@@ -307,17 +307,6 @@ public class CollaboratorTool implements ToolModule {
         return Ui.chip(text);
     }
 
-    private static JComponent proseTab(String content) {
-        JTextArea a = new JTextArea(content);
-        a.setEditable(false);
-        a.setFont(Ui.PLAIN);
-        a.setLineWrap(true);
-        a.setWrapStyleWord(true);
-        a.setBorder(Ui.pad(10, 10, 10, 10));
-        a.setCaretPosition(0);
-        return Ui.scroll(a);
-    }
-
     private static JComponent textTab(String content, boolean wrap) {
         JTextArea a = new JTextArea(content);
         a.setEditable(false);
@@ -326,18 +315,6 @@ public class CollaboratorTool implements ToolModule {
         a.setWrapStyleWord(wrap);
         a.setCaretPosition(0);
         return Ui.scroll(a);
-    }
-
-    /** Mint a fresh payload, show it and copy it. Returns false if not running. */
-    private boolean generatePayload() {
-        String host = collab.payloadHost();
-        if (host == null) return false;
-        payloadField.setText(host);
-        payloadField.setCaretPosition(0);
-        Toolkit.getDefaultToolkit().getSystemClipboard()
-                .setContents(new StringSelection(host), null);
-        ctx.alert("collaborator", "generated collaborator payload " + host);
-        return true;
     }
 
     /** Put the number of interactions not yet looked at on the tool's tab, so one that arrives is seen from any tool. */
