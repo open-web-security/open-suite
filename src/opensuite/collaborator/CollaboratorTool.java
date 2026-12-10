@@ -317,6 +317,31 @@ public class CollaboratorTool implements ToolModule {
         return Ui.scroll(a);
     }
 
+    /** The email an SMTP interaction carried, with a button to save it as a .eml file. */
+    private JComponent emailTab(Interaction i) {
+        String mail = i.email();
+        JButton save = Ui.button("Save as .eml...", "Save this email to a file that a mail client opens");
+        save.addActionListener(e -> {
+            JFileChooser fc = new opensuite.ui.FileChooser();
+            fc.setDialogTitle("Save email");
+            fc.setSelectedFile(new java.io.File("collaborator-" + i.fullId().replaceAll("[^A-Za-z0-9._-]", "_") + ".eml"));
+            if (fc.showSaveDialog(save) != JFileChooser.APPROVE_OPTION) return;
+            try {
+                java.nio.file.Files.write(fc.getSelectedFile().toPath(), mail.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            } catch (java.io.IOException ex) {
+                JOptionPane.showMessageDialog(save, "Could not write the file: " + ex.getMessage(), "Save email", JOptionPane.ERROR_MESSAGE);
+            }
+        });
+        JPanel bar = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 4));
+        bar.setOpaque(false);
+        bar.add(save);
+        JPanel p = new JPanel(new BorderLayout());
+        p.setOpaque(false);
+        p.add(bar, BorderLayout.NORTH);
+        p.add(textTab(mail, false), BorderLayout.CENTER);
+        return p;
+    }
+
     /** Put the number of interactions not yet looked at on the tool's tab, so one that arrives is seen from any tool. */
     private void showUnread() {
         if (ctx != null && model != null) ctx.setToolCount(name(), model.unread());
@@ -363,6 +388,7 @@ public class CollaboratorTool implements ToolModule {
             detailTabs.addTab("Interaction", textTab(orNone(i.rawRequest(), "data"), false));
             if (!i.rawResponse().isBlank())
                 detailTabs.addTab("Response", textTab(i.rawResponse(), false));
+            if (i.email() != null) detailTabs.addTab("Email", emailTab(i));
         }
 
         // Keep the same tab selected across rows where it still exists, so a
