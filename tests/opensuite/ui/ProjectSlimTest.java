@@ -119,6 +119,27 @@ public final class ProjectSlimTest {
             } catch (Exception e) { throw new RuntimeException(e); }
         });
 
+        Harness.test("an item deleted from the site map stays deleted after save and reopen", () -> {
+            try {
+                SuiteContext ctx = new SuiteContext();
+                LogEntry gone = entry("proxy", SVC, "/gone", 100);
+                gone.setOffSiteMap(true);
+                LogEntry kept = entry("proxy", SVC, "/kept", 100);
+                ctx.store().add(gone);
+                ctx.store().add(kept);
+                File f = tmp();
+                try {
+                    StateIO.save(ctx, f, StateIO.SaveOptions.fromSettings(ctx));
+                    SuiteContext back = new SuiteContext();
+                    StateIO.restore(back, f);
+                    List<LogEntry> all = back.store().all();
+                    Expect.equal(all.size(), 2, "both entries reopen");
+                    Expect.isTrue(all.get(0).offSiteMap(), "the deleted item is still off the site map");
+                    Expect.isFalse(all.get(1).offSiteMap(), "the other item is untouched");
+                } finally { f.delete(); }
+            } catch (Exception e) { throw new RuntimeException(e); }
+        });
+
         Harness.test("a saved copy can keep in-scope items only, some tools and no scan cards", () -> {
             try {
                 SuiteContext ctx = new SuiteContext();

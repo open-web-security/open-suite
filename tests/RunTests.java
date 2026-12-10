@@ -160,6 +160,8 @@ public final class RunTests {
         new opensuite.proxy.CertificateAuthorityIsolationTest().run();
         new opensuite.ui.ProjectTasksTest().run();
         new opensuite.ui.ProjectSlimTest().run();
+        new opensuite.ui.MessageActionsCurlTest().run();
+        new opensuite.ui.UiTruncateTest().run();
         new opensuite.ui.ProjectFileTest().run();
         new opensuite.ui.ProjectSaveFailureTest().run();
         new opensuite.ui.FormStateTest().run();

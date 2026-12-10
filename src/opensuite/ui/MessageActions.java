@@ -44,7 +44,10 @@ public final class MessageActions {
     /** A bash curl command that reproduces {@code request} to {@code service}. */
     public static String curl(HttpService service, HttpMessage request) {
         StringBuilder b = new StringBuilder("curl -i -s -k ");
-        b.append("-X ").append(request.method()).append(' ');
+        // The method and the URL are quoted through the same escaping as the
+        // headers: the command is pasted into a terminal, and a captured
+        // request line is whoever sent it, not the person pasting.
+        b.append("-X ").append(request.method().replace("'", "'\\''")).append(' ');
         for (String line : request.headerLines()) {
             int c = line.indexOf(':');
             if (c < 0) continue;
@@ -55,7 +58,8 @@ public final class MessageActions {
         if (request.body().length > 0) {
             b.append("--data-raw '").append(request.bodyText().replace("'", "'\\''")).append("' ");
         }
-        b.append('\'').append(service == null ? "" : service.url()).append(request.requestTarget()).append('\'');
+        String url = (service == null ? "" : service.url()) + request.requestTarget();
+        b.append('\'').append(url.replace("'", "'\\''")).append('\'');
         return b.toString();
     }
 

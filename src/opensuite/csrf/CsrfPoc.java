@@ -24,6 +24,11 @@ public final class CsrfPoc {
     public static String generate(HttpService svc, HttpMessage req) {
         String method = req.method().isEmpty() ? "GET" : req.method().toUpperCase(Locale.ROOT);
         String action = svc.url() + req.path();
+        // A form's action query is kept for POST (and the fetch PoC), but a
+        // GET form replaces it with its inputs, which already carry the
+        // query's parameters. Dropping it for POST would aim the PoC at a
+        // different request than the one captured.
+        if (!method.equals("GET") && !req.query().isEmpty()) action += "?" + req.query();
         String ct = req.contentType();
 
         if (method.equals("GET")) return formPoc(action, "GET", req, Param.Type.URL, false);

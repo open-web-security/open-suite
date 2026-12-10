@@ -51,6 +51,18 @@ public final class WebSocketPreviewTest {
             Expect.equal(frame(WebSocketMessage.Op.BINARY, p).preview(), "00017fff", "short hex preview");
         });
 
+        Harness.test("a text frame's preview collapses whitespace and previews a large payload in a bounded allocation", () -> {
+            Expect.equal(frame(WebSocketMessage.Op.TEXT, "a  b\t\nc".getBytes(java.nio.charset.StandardCharsets.UTF_8)).preview(),
+                    "a b c", "whitespace collapses to single spaces");
+            byte[] big = new byte[2 << 20];
+            java.util.Arrays.fill(big, (byte) 'a');
+            WebSocketMessage m = frame(WebSocketMessage.Op.TEXT, big);
+            String[] preview = new String[1];
+            long mb = allocatedMb(() -> preview[0] = m.preview());
+            Expect.equal(preview[0].length(), 123, "120 characters and an ellipsis");
+            Expect.isTrue(mb < 1, "allocated " + mb + " MB to preview a 2 MB text frame");
+        });
+
         Harness.test("previewing a 2 MB binary frame allocates a bounded amount", () -> {
             WebSocketMessage m = frame(WebSocketMessage.Op.BINARY, random(2 << 20));
             String[] preview = new String[1];

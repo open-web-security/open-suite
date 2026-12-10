@@ -1,0 +1,34 @@
+package opensuite.ui;
+
+import opensuite.core.Bytes;
+import opensuite.core.HttpMessage;
+import opensuite.core.HttpService;
+import opensuite.testkit.Expect;
+import opensuite.testkit.Harness;
+
+/**
+ * "Copy as curl" is pasted into a terminal, so everything interpolated
+ * into the command must be quoted as shell text, the URL included: a
+ * captured request line is attacker-controlled.
+ */
+public final class MessageActionsCurlTest {
+
+    public void run() {
+        Harness.suite("copy as curl");
+
+        Harness.test("a single quote in the URL is escaped like the headers are", () -> {
+            HttpService svc = new HttpService("example.com", 80, false);
+            HttpMessage req = new HttpMessage(Bytes.bytes("GET /x';id>/tmp/pwn;'/ HTTP/1.1\r\nHost: example.com\r\n\r\n"));
+            String curl = MessageActions.curl(svc, req);
+            Expect.isTrue(curl.contains("'http://example.com/x'\\'';id>/tmp/pwn;'\\''/'"),
+                    "the URL is one quoted shell word: " + curl);
+        });
+
+        Harness.test("an ordinary request becomes the usual curl command", () -> {
+            HttpService svc = new HttpService("example.com", 80, false);
+            HttpMessage req = new HttpMessage(Bytes.bytes("GET /a?b=1 HTTP/1.1\r\nHost: example.com\r\n\r\n"));
+            Expect.equal(MessageActions.curl(svc, req),
+                    "curl -i -s -k -X GET -H 'Host: example.com' 'http://example.com/a?b=1'", "plain curl");
+        });
+    }
+}

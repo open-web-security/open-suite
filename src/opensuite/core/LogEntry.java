@@ -99,6 +99,7 @@ public class LogEntry implements Serializable {
         this.time = src.time;
         this.remoteIp = src.remoteIp;
         this.edited = src.edited;
+        this.offSiteMap = src.offSiteMap;
         this.notes = src.notes;
         this.highlight = src.highlight;
         this.durationMillis = src.durationMillis;

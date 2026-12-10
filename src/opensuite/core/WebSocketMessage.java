@@ -130,10 +130,37 @@ public final class WebSocketMessage implements Serializable {
      * every other frame waits behind.
      */
     private String previewOf(byte[] p) {
-        String t = op == Op.TEXT
-                ? new String(p, StandardCharsets.UTF_8).replaceAll("\\s+", " ")
-                : Bytes.toHex(Bytes.slice(p, 0, PREVIEW_CHARS / 2 + 1));
-        return t.length() > PREVIEW_CHARS ? t.substring(0, PREVIEW_CHARS) + "..." : t;
+        if (op != Op.TEXT) {
+            String t = Bytes.toHex(Bytes.slice(p, 0, PREVIEW_CHARS / 2 + 1));
+            return t.length() > PREVIEW_CHARS ? t.substring(0, PREVIEW_CHARS) + "..." : t;
+        }
+        // Text is decoded as a stream and the preview stops as soon as it is
+        // full: turning a whole multi-megabyte frame into a String (then
+        // regex-collapsing its whitespace) to keep 120 characters is the
+        // same unbounded allocation the binary branch avoids, on the same
+        // single offload thread. Whitespace collapses as it is read, the
+        // same runs the regex collapsed.
+        StringBuilder out = new StringBuilder(PREVIEW_CHARS + 4);
+        char[] buf = new char[256];
+        boolean inWs = false;
+        try (java.io.InputStreamReader r = new java.io.InputStreamReader(
+                new java.io.ByteArrayInputStream(p), StandardCharsets.UTF_8)) {
+            int n;
+            while (out.length() <= PREVIEW_CHARS && (n = r.read(buf)) >= 0) {
+                for (int i = 0; i < n && out.length() <= PREVIEW_CHARS; i++) {
+                    char c = buf[i];
+                    if (c == ' ' || c == '\t' || c == '\n' || c == '\u000B' || c == '\f' || c == '\r') {
+                        if (!inWs) { out.append(' '); inWs = true; }
+                    } else {
+                        out.append(c);
+                        inWs = false;
+                    }
+                }
+            }
+        } catch (java.io.IOException ignored) {
+            // a byte-array reader does not fail; the preview is what was read
+        }
+        return out.length() > PREVIEW_CHARS ? out.substring(0, PREVIEW_CHARS) + "..." : out.toString();
     }
 
     /** Whether this frame's payload lives on disk rather than in the heap. */

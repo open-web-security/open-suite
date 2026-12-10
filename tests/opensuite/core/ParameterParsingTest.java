@@ -48,6 +48,20 @@ public final class ParameterParsingTest {
             present(m, Param.Type.JSON, "token", "abc"); // nested object key
         });
 
+        Harness.test("cookie offsets come from the Cookie header line, not an earlier Cookie: in the target", () -> {
+            HttpMessage m = req(
+                    "GET /x?n=Cookie:evil HTTP/1.1\nHost: t\nCookie: sid=real",
+                    "");
+            present(m, Param.Type.COOKIE, "sid", "real");
+        });
+
+        Harness.test("cookie offsets come from the Cookie header line, not an earlier Cookie: in another header", () -> {
+            HttpMessage m = req(
+                    "GET /x HTTP/1.1\nHost: t\nReferer: http://x/Cookie:foo\nCookie: sid=real",
+                    "");
+            present(m, Param.Type.COOKIE, "sid", "real");
+        });
+
         Harness.test("JSON array elements share the array's key", () -> {
             HttpMessage m = req(
                     "POST /api HTTP/1.1\nHost: t.example\nContent-Type: application/json",
