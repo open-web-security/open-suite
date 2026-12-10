@@ -45,6 +45,8 @@ public final class RunTests {
         new opensuite.intruder.RecursiveGrepTest().run();
         new opensuite.intruder.ChainAttackTest().run();
         new opensuite.intruder.NumbersGeneratorRangeTest().run();
+        new opensuite.intruder.DatesGeneratorTest().run();
+        new opensuite.intruder.AttackStopTest().run();
         new opensuite.intruder.IntruderOptionsTest().run();
         new opensuite.report.ExportTest().run();
         new opensuite.report.ReportTest().run();

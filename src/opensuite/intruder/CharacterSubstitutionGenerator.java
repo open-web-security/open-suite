@@ -7,6 +7,7 @@ import javax.swing.table.DefaultTableModel;
 import java.awt.*;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -71,10 +72,24 @@ class CharacterSubstitutionGenerator extends AbstractGenerator {
     @Override public int count() {
         Map<Character, Character> rules = rules();
         long total = 0;
+        Set<String> seen = new HashSet<>();
         for (String item : base) {
-            int sub = 0;
-            for (int i = 0; i < item.length(); i++) if (rules.containsKey(item.charAt(i))) sub++;
-            total += 1L << Math.min(sub, 20);
+            // generate() dedups across the whole set, so a base item repeated
+            // makes no new variants the second time.
+            if (!seen.add(item)) continue;
+            // Per item, the distinct variants are the combinations of the
+            // positions the rules actually change, among the first twenty
+            // substitutable positions generate() explores: a rule mapping a
+            // character to itself changes nothing, however often applied.
+            List<Integer> positions = new ArrayList<>();
+            for (int i = 0; i < item.length(); i++) if (rules.containsKey(item.charAt(i))) positions.add(i);
+            int k = Math.min(positions.size(), 20);
+            int effective = 0;
+            for (int b = 0; b < k; b++) {
+                int p = positions.get(b);
+                if (rules.get(item.charAt(p)) != item.charAt(p)) effective++;
+            }
+            total += 1L << effective;
             if (total >= CAP) return CAP;
         }
         return (int) Math.min(total, CAP);

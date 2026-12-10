@@ -119,7 +119,7 @@ final class PayloadRules {
         try {
             switch (how) {
                 case "URL-decode": return java.net.URLDecoder.decode(s, StandardCharsets.ISO_8859_1);
-                case "Base64-decode": return new String(Base64.getDecoder().decode(s.strip()), StandardCharsets.ISO_8859_1);
+                case "Base64-decode": return PayloadProcessor.b64Decode(s.strip());
                 case "Decode as ASCII hex": {
                     String h = s.replaceAll("\\s", "");
                     if (h.length() % 2 != 0 || !h.matches("[0-9a-fA-F]*")) return s;
@@ -132,9 +132,23 @@ final class PayloadRules {
                     StringBuilder out = new StringBuilder();
                     while (m.find()) {
                         String e = m.group(1), to = switch (e) {
-                            case "lt" -> "<"; case "gt" -> ">"; case "amp" -> "&"; case "quot" -> "\""; case "apos" -> "'"; case "nbsp" -> " ";
-                            default -> String.valueOf((char) (e.charAt(1) == 'x' || e.charAt(1) == 'X'
-                                    ? Integer.parseInt(e.substring(2), 16) : Integer.parseInt(e.substring(1))));
+                            case "lt" -> "<"; case "gt" -> ">"; case "amp" -> "&"; case "quot" -> "\""; case "apos" -> "'"; case "nbsp" -> " ";
+                            default -> {
+                                // Out of range, a surrogate, or a number too
+                                // large for a long: the entity stays as it was
+                                // and its neighbours still decode, rather than
+                                // truncating it to a NUL or '?' or losing the
+                                // whole payload to the catch below.
+                                long cp;
+                                try {
+                                    cp = e.charAt(1) == 'x' || e.charAt(1) == 'X'
+                                            ? Long.parseLong(e.substring(2), 16) : Long.parseLong(e.substring(1));
+                                } catch (NumberFormatException overflow) {
+                                    cp = -1;
+                                }
+                                yield cp < 0 || cp > 0x10FFFF || cp >= 0xD800 && cp <= 0xDFFF
+                                        ? m.group(0) : new String(Character.toChars((int) cp));
+                            }
                         };
                         m.appendReplacement(out, Matcher.quoteReplacement(to));
                     }

@@ -322,14 +322,21 @@ final class Transforms {
     }
 
     private static int codePoint(String body) {
+        int cp;
         try {
-            if (body.startsWith("#x") || body.startsWith("#X")) return Integer.parseInt(body.substring(2), 16);
-            if (body.startsWith("#")) return Integer.parseInt(body.substring(1), 10);
+            if (body.startsWith("#x") || body.startsWith("#X")) cp = Integer.parseInt(body.substring(2), 16);
+            else if (body.startsWith("#")) cp = Integer.parseInt(body.substring(1), 10);
+            else {
+                Integer named = NAMED_ENTITIES.get(body);
+                return named == null ? -1 : named;
+            }
         } catch (NumberFormatException e) {
             return -1;
         }
-        Integer named = NAMED_ENTITIES.get(body);
-        return named == null ? -1 : named;
+        // Past the last code point, or a surrogate half on its own, is not an
+        // entity to write: -1 leaves the whole "&...;" as it was, instead of
+        // deleting it or replacing it with a '?' from the UTF-8 encoder.
+        return cp < 0 || cp > 0x10FFFF || cp >= 0xD800 && cp <= 0xDFFF ? -1 : cp;
     }
 
     private static void writeCodePoint(ByteArrayOutputStream out, int cp) {

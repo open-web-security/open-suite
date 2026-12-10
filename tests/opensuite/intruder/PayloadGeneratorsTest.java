@@ -65,6 +65,54 @@ public final class PayloadGeneratorsTest {
             Expect.equal(out.size(), PayloadGenerator.CAP, "capped at the payload limit");
             Expect.equal(out.get(1), "a".repeat(16) + "b", "rightmost character turns fastest");
         });
+
+        Harness.test("the reported count is the number of payloads the transforming generators make", () -> {
+            // Case substitution: lower-case and Propername collapse onto other
+            // modes for an already-lowercase item, and generate() dedups.
+            CaseSubstitutionGenerator cs = new CaseSubstitutionGenerator();
+            for (String name : new String[]{"lower", "upper", "proper1", "proper2"}) {
+                check(cs, name).setSelected(true);
+            }
+            cs.setBase(List.of("abc"));
+            Expect.equal(cs.generate().size(), 3, "abc, ABC and Abc are the distinct variants");
+            Expect.equal(cs.count(), cs.generate().size(), "case substitution count matches generate");
+
+            // Character substitution: a duplicated base item makes no new variants.
+            CharacterSubstitutionGenerator ch = new CharacterSubstitutionGenerator();
+            ch.setBase(List.of("abc", "abc"));
+            Expect.equal(ch.count(), ch.generate().size(), "character substitution count matches generate for a duplicated base");
+
+            // Bit flipper: a literal that is not hex makes nothing in hex format,
+            // however many bits are selected.
+            BitFlipperGenerator bf = new BitFlipperGenerator();
+            radio(bf, "fromString").setSelected(true);
+            radio(bf, "asHex").setSelected(true);
+            field(bf, "literal").setText("xyz");
+            Expect.equal(bf.count(), 0, "invalid hex counts nothing");
+            Expect.isTrue(bf.generate().isEmpty(), "…and generates nothing, so the attack can say so");
+            field(bf, "literal").setText("abcd");
+            Expect.equal(bf.count(), bf.generate().size(), "valid hex counts match generate");
+        });
+    }
+
+    private static javax.swing.JCheckBox check(Object owner, String name) {
+        try {
+            java.lang.reflect.Field f = owner.getClass().getDeclaredField(name);
+            f.setAccessible(true);
+            return (javax.swing.JCheckBox) f.get(owner);
+        } catch (ReflectiveOperationException e) {
+            throw new AssertionError(e);
+        }
+    }
+
+    private static javax.swing.JRadioButton radio(Object owner, String name) {
+        try {
+            java.lang.reflect.Field f = owner.getClass().getDeclaredField(name);
+            f.setAccessible(true);
+            return (javax.swing.JRadioButton) f.get(owner);
+        } catch (ReflectiveOperationException e) {
+            throw new AssertionError(e);
+        }
     }
 
     private static javax.swing.JTextField field(Object owner, String name) {

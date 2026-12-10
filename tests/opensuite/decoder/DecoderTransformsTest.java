@@ -68,6 +68,12 @@ public final class DecoderTransformsTest {
             Expect.isTrue(dec("html", "&euro;").length > 0, "euro decodes to something");
         });
 
+        Harness.test("an HTML entity past the last code point, or a surrogate, stays as it was", () -> {
+            Expect.equal(Bytes.str(dec("html", "X&#x110000;Y")), "X&#x110000;Y", "past U+10FFFF is not deleted");
+            Expect.equal(Bytes.str(dec("html", "&#xD800;")), "&#xD800;", "a surrogate is not replaced by a question mark");
+            Expect.equal(Bytes.str(dec("html", "&#9999999999;")), "&#9999999999;", "an overflowing number stays literal");
+        });
+
         Harness.test("named HTML entities keep their case", () -> {
             Expect.equal(dec("html", "&Eacute;")[0] & 0xff, 0xc9, "capital E acute");
             Expect.equal(dec("html", "&eacute;")[0] & 0xff, 0xe9, "small e acute");
