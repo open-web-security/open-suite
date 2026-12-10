@@ -115,10 +115,14 @@ public final class Interactsh {
                 .header("Content-Type", "application/json")
                 .POST(HttpRequest.BodyPublishers.ofString(body));
         if (!token.isEmpty()) b.header("Authorization", token);
-        HttpResponse<String> r = http.send(b.build(), HttpResponse.BodyHandlers.ofString());
+        HttpResponse<byte[]> r = http.send(b.build(), HttpResponse.BodyHandlers.ofByteArray());
+        if (r.body().length > opensuite.core.HttpClient.bodyLimit()) {
+            throw new IllegalStateException("registration failed: the response is larger than "
+                    + (opensuite.core.HttpClient.bodyLimit() >> 20) + " MB");
+        }
         if (r.statusCode() != 200) {
             throw new IllegalStateException("registration failed: HTTP " + r.statusCode()
-                    + " " + r.body());
+                    + " " + new String(r.body(), java.nio.charset.StandardCharsets.UTF_8));
         }
         registered = true;
     }
@@ -156,15 +160,29 @@ public final class Interactsh {
                 pollBase() + "/poll?id=" + correlationId + "&secret=" + secret))
                 .timeout(Duration.ofSeconds(15)).GET();
         if (!token.isEmpty()) b.header("Authorization", token);
-        HttpResponse<String> r = http.send(b.build(), HttpResponse.BodyHandlers.ofString());
+        HttpResponse<byte[]> r = http.send(b.build(), HttpResponse.BodyHandlers.ofByteArray());
         if (r.statusCode() != 200) return out;
+        // The server's word on how much arrived is not trusted for
+        // allocation either: past the suite's body limit the batch is
+        // refused whole rather than read into the heap.
+        if (r.body().length > opensuite.core.HttpClient.bodyLimit()) return out;
 
-        Cdp.JsonValue root = Cdp.JsonValue.parse(r.body());
-        Cdp.JsonValue aesKeyV = root.get("aes_key");
-        Cdp.JsonValue dataV = root.get("data");
-        if (aesKeyV == null || !aesKeyV.isString() || dataV == null || !dataV.isArray()) return out;
-
-        byte[] aesKey = rsaOaepDecrypt(Base64.getDecoder().decode(aesKeyV.asString()));
+        Cdp.JsonValue root;
+        byte[] aesKey;
+        Cdp.JsonValue dataV;
+        try {
+            root = Cdp.JsonValue.parse(new String(r.body(), java.nio.charset.StandardCharsets.UTF_8));
+            Cdp.JsonValue aesKeyV = root.get("aes_key");
+            dataV = root.get("data");
+            if (aesKeyV == null || !aesKeyV.isString() || dataV == null || !dataV.isArray()) return out;
+            aesKey = rsaOaepDecrypt(Base64.getDecoder().decode(aesKeyV.asString()));
+        } catch (Exception badBatch) {
+            // An undecryptable batch key (or unparseable poll body) drops
+            // this batch only, as one bad record below does, instead of
+            // throwing out of poll() every five seconds against the same
+            // server response.
+            return out;
+        }
         for (Cdp.JsonValue item : dataV.asArray()) {
             if (!item.isString()) continue;
             try {

@@ -52,6 +52,9 @@ public final class Collaborator {
 
     private static final long POLL_INTERVAL_MS = 5000;
 
+    /** The most interactions retained; past it the oldest are dropped, as the message and frame stores drop theirs. */
+    static final int MAX_INTERACTIONS = 10_000;
+
     private final Settings settings;
     private final List<Interaction> interactions = new CopyOnWriteArrayList<>();
     private final List<Listener> listeners = new CopyOnWriteArrayList<>();
@@ -167,10 +170,7 @@ public final class Collaborator {
                 Interactsh c = client;
                 if (c == null) break;
                 List<Interaction> fresh = c.poll();
-                if (!fresh.isEmpty()) {
-                    interactions.addAll(fresh);
-                    for (Listener l : listeners) l.interactionsAdded(fresh);
-                }
+                record(fresh);
             } catch (Exception e) {
                 // stop() interrupts a poll in flight; the HTTP client reports that as
                 // an exception, which is not a network error.
@@ -182,6 +182,20 @@ public final class Collaborator {
                 catch (InterruptedException e) { Thread.currentThread().interrupt(); return; }
             }
         }
+    }
+
+    /**
+     * Record one poll's interactions and tell the listeners. Retention is
+     * bounded: a target flooding callbacks for a planted hostname would
+     * otherwise grow this list (and every poll's copy of it) without
+     * limit for as long as the session runs.
+     */
+    void record(List<Interaction> fresh) {
+        if (fresh == null || fresh.isEmpty()) return;
+        interactions.addAll(fresh);
+        int excess = interactions.size() - MAX_INTERACTIONS;
+        if (excess > 0) interactions.subList(0, excess).clear();
+        for (Listener l : listeners) l.interactionsAdded(fresh);
     }
 
     private final Object pollLock = new Object();

@@ -89,6 +89,7 @@ public final class RunTests {
         new opensuite.proxy.WsMatchReplaceTest().run();
         new opensuite.proxy.WebSocketRelayCloseTest().run();
         new opensuite.proxy.WebSocketHandshakeTimeoutTest().run();
+        new opensuite.proxy.ProxyDeadlineTest().run();
         new opensuite.proxy.WebSocketIdleBrowserTest().run();
         new opensuite.proxy.HistoryFilterTest().run();
         new opensuite.proxy.HistorySaveTest().run();
@@ -107,6 +108,9 @@ public final class RunTests {
         new opensuite.core.FreezeWatchTest().run();
         new opensuite.oast.CollaboratorServersTest().run();
         new opensuite.oast.CollaboratorRestartTest().run();
+        new opensuite.spider.CdpMessageCapTest().run();
+        new opensuite.oast.InteractshPollTest().run();
+        new opensuite.oast.CollaboratorCapTest().run();
         new opensuite.dashboard.PageImageTest().run();
         new opensuite.engine.ScanAuthTest().run();
         new opensuite.engine.EngineLoginTest().run();
@@ -149,12 +153,14 @@ public final class RunTests {
         new opensuite.intruder.ResultsMenuRowTest().run();
         new opensuite.clickjack.ClickjackPocTest().run();
         new opensuite.engagement.SiteMapCompareTest().run();
+        new opensuite.engagement.CompareSiteMapsCloseTest().run();
         new opensuite.ui.TabbedPaneListenerTest().run();
         new opensuite.ui.IssueBadgeTest().run();
         new opensuite.ui.FieldUniformityTest().run();
         new opensuite.ui.SettingsPagesTest().run();
         new opensuite.ui.IssueBurstTest().run();
         new opensuite.dashboard.ScanWizardTest().run();
+        new opensuite.dashboard.ApiDefinitionFetchTest().run();
         new opensuite.dashboard.LiveViewTest().run();
         new opensuite.core.MessageCharsetTest().run();
         new opensuite.core.BodyEncodingTest().run();
@@ -165,6 +171,8 @@ public final class RunTests {
         new opensuite.proxy.CertificateAuthorityIsolationTest().run();
         new opensuite.ui.ProjectTasksTest().run();
         new opensuite.ui.ProjectSlimTest().run();
+        new opensuite.ui.MessageActionsCurlTest().run();
+        new opensuite.ui.UiTruncateTest().run();
         new opensuite.ui.ProjectFileTest().run();
         new opensuite.ui.ProjectSaveFailureTest().run();
         new opensuite.ui.FormStateTest().run();

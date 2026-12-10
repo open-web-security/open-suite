@@ -90,5 +90,50 @@ public final class ProjectStoreMidCorruptionTest {
                 Expect.equal(seen.toString(), "[entry-2, entry-3, entry-4]", "the appended record is read back");
             } catch (Exception e) { throw new RuntimeException(e); }
         });
+
+        Harness.test("resync over a large payload whose header is damaged finishes promptly and finds the tail", () -> {
+            try {
+                Path p = Files.createTempFile("midcorrupt-", ".store");
+                p.toFile().deleteOnExit();
+                Files.delete(p);
+                ProjectStore s = new ProjectStore(p, 1024 * 1024);
+                s.append(ProjectStore.ENTRY, Bytes.bytes("entry-1"));
+                byte[] body = new byte[32 << 20];
+                new java.util.Random(42).nextBytes(body);
+                long bodyOff = s.append(ProjectStore.BODY, body);
+                s.append(ProjectStore.ENTRY, Bytes.bytes("tail"));
+                s.close();
+                // Destroy the body record's claimed length: resync must now
+                // scan the whole 16 MB payload byte by byte for the tail.
+                try (RandomAccessFile raf = new RandomAccessFile(p.toFile(), "rw")) {
+                    raf.seek(bodyOff);
+                    raf.writeInt(Integer.MAX_VALUE);
+                }
+                List<String> seen = new ArrayList<>();
+                boolean[] finished = new boolean[1];
+                long[] allocated = new long[1];
+                var mx = (com.sun.management.ThreadMXBean) java.lang.management.ManagementFactory.getThreadMXBean();
+                Thread t = new Thread(() -> {
+                    long before = mx.getThreadAllocatedBytes(Thread.currentThread().getId());
+                    try {
+                        ProjectStore r = new ProjectStore(p, 1024 * 1024);
+                        r.scan((type, offset, data) -> seen.add(data == null ? "<body>" : Bytes.str(data)), false);
+                        r.close();
+                    } catch (Exception e) {
+                        throw new RuntimeException(e);
+                    }
+                    allocated[0] = mx.getThreadAllocatedBytes(Thread.currentThread().getId()) - before;
+                    finished[0] = true;
+                });
+                t.setDaemon(true);
+                t.start();
+                t.join(10000);
+                Expect.isTrue(finished[0], "the scan finished within 10 s instead of CRC-checking every candidate offset");
+                Expect.isTrue(allocated[0] < (256L << 20),
+                        "resync allocated " + (allocated[0] >> 20) + " MB hunting through a 32 MB payload");
+                Expect.isTrue(seen.contains("tail"), "the record after the damaged body is still found; saw " + seen);
+                Expect.isTrue(seen.contains("entry-1"), "the record before it is still read");
+            } catch (Exception e) { throw new RuntimeException(e); }
+        });
     }
 }

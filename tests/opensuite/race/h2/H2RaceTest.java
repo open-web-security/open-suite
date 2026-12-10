@@ -193,6 +193,41 @@ public final class H2RaceTest {
     public void run() {
         Harness.suite("race h2 wire");
 
+        Harness.test("a server that drips frames but never sends SETTINGS meets the handshake deadline", () -> {
+            byte[] windowUpdate = frame(8, 0, 0, new byte[]{0, 0, 0, 1});
+            InputStream endless = new InputStream() {
+                private int at;
+                @Override public int read() {
+                    int b = windowUpdate[at] & 0xFF;
+                    at = (at + 1) % windowUpdate.length;
+                    return b;
+                }
+            };
+            H2Race.Wire wire = new H2Race.Wire() {
+                @Override public InputStream in() { return endless; }
+                @Override public OutputStream out() { return new ByteArrayOutputStream(); }
+                @Override public void setSoTimeout(int millis) { }
+                @Override public String remoteIp() { return "192.0.2.1"; }
+                @Override public void close() { }
+            };
+            String[] outcome = new String[1];
+            Thread t = new Thread(() -> {
+                try {
+                    H2Race.sendAll(wire, SVC, requests(1, ""), false, 0, 1000);
+                    outcome[0] = "sent";
+                } catch (H2Race.NothingSent e) {
+                    outcome[0] = "nothing";
+                } catch (Exception e) {
+                    outcome[0] = "other: " + e;
+                }
+            });
+            t.setDaemon(true);
+            t.start();
+            try { t.join(5000); } catch (InterruptedException e) { throw new RuntimeException(e); }
+            Expect.isFalse(t.isAlive(), "the handshake gave up instead of reading dripped frames forever");
+            Expect.equal(outcome[0], "nothing", "nothing was sent, so the caller may fall back");
+        });
+
         Harness.test("a GET group: headers before the release, every empty final DATA in one write", () -> {
             FakeWire wire = new FakeWire(server(3, "ok:", ""));
             H2Race.Batch batch = send(wire, requests(3, ""), 0, 1000);

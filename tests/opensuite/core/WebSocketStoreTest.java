@@ -67,6 +67,17 @@ public final class WebSocketStoreTest {
             Expect.isTrue(store.residentBytes() <= 2500, "payload bytes within the cap");
         });
 
+        Harness.test("zero-length frames count against the cap too", () -> {
+            WebSocketStore store = new WebSocketStore();
+            store.setCapBytes(64 * 1024);
+            for (int i = 0; i < 10_000; i++) {
+                store.add(new WebSocketMessage(1, "example.com", WebSocketMessage.Direction.C2S,
+                        WebSocketMessage.Op.PING, new byte[0], false));
+            }
+            Expect.isTrue(store.size() < 10_000, "oldest empty frames evicted, size=" + store.size());
+            Expect.isTrue(store.size() > 0, "some empties fit under the cap, size=" + store.size());
+        });
+
         Harness.test("zero keeps everything; lowering the cap trims at once", () -> {
             WebSocketStore store = new WebSocketStore();
             AtomicInteger removed = new AtomicInteger();

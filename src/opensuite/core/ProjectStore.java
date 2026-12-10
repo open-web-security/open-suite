@@ -332,11 +332,40 @@ public final class ProjectStore implements Closeable {
         int crc = f.getInt();
         byte type = f.get();
         if (type < BODY || type > SNAPSHOT_Z || plen < 1 || plen > MAX_RECORD || q + FRAME + plen > size) return false;
-        ByteBuffer p = ByteBuffer.allocate(plen);
-        readFully(p, q + FRAME);
+        // The checksum is streamed in pieces: validating a candidate found
+        // while resyncing must not allocate its whole claimed payload, and
+        // the claim is the damaged file's own word.
         CRC32 c = new CRC32();
-        c.update(p.array(), 0, plen);
+        ByteBuffer piece = ByteBuffer.allocate(65536);
+        long at = q + FRAME;
+        int remaining = plen;
+        while (remaining > 0) {
+            piece.clear();
+            if (remaining < piece.capacity()) piece.limit(remaining);
+            readFully(piece, at);
+            c.update(piece.array(), 0, piece.position());
+            at += piece.position();
+            remaining -= piece.position();
+        }
         return (int) c.getValue() == crc;
+    }
+
+    /**
+     * Whether the bytes at {@code q} look like the start of a record, by
+     * header alone (no checksum). Used to screen resync candidates: a
+     * genuine record is followed by another record or by the end of the
+     * file, so a candidate whose claimed end lands in the middle of
+     * nothing is passed over without paying for its full checksum.
+     */
+    private boolean headerLooksValid(long q, long size) throws IOException {
+        if (q + FRAME + 1 > size) return true;   // less than one frame follows; let the checksum decide
+        ByteBuffer f = ByteBuffer.allocate(FRAME + 1);
+        readFully(f, q);
+        f.flip();
+        int plen = f.getInt();
+        f.getInt();
+        byte type = f.get();
+        return type >= BODY && type <= SNAPSHOT_Z && plen >= 1 && plen <= MAX_RECORD && q + FRAME + plen <= size;
     }
 
     /** The first offset from {@code from} on where a record that checks out starts, or -1. */
@@ -357,6 +386,13 @@ public final class ProjectStore implements Closeable {
             if (type < BODY || type > SNAPSHOT_Z) continue;
             int plen = w.getInt(i);
             if (plen < 1 || plen > MAX_RECORD || q + FRAME + plen > size) continue;
+            // Screening by the following header first keeps resync linear
+            // enough to open a badly damaged file: without it, every
+            // plausible-looking length in the damaged region pays a full
+            // payload checksum, which is quadratic in the region's size
+            // (and, before streaming, allocated that much per candidate).
+            long end = q + FRAME + plen;
+            if (end != size && !headerLooksValid(end, size)) continue;
             if (validAt(q, size)) return q;
         }
         return -1;

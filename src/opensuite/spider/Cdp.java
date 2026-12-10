@@ -26,7 +26,11 @@ public final class Cdp {
     private final WebSocket ws;
     private final AtomicInteger nextId = new AtomicInteger(1);
     private final Map<Integer, CompletableFuture<JsonValue>> pending = new ConcurrentHashMap<>();
+    /** The most of one fragmented text message kept while it arrives. */
+    static final int MAX_MESSAGE_CHARS = 8_000_000;
+
     private final StringBuilder textBuf = new StringBuilder();
+    private boolean discarding;   // the message in flight ran past the cap; its remaining fragments are dropped
     private volatile BiConsumer<String, String> eventListener;
 
     private Cdp(HttpClient http, WebSocket ws) {
@@ -88,7 +92,19 @@ public final class Cdp {
     }
 
     private synchronized void handleText(CharSequence data, boolean last) {
+        if (discarding) {
+            if (last) discarding = false;
+            return;
+        }
         textBuf.append(data);
+        if (textBuf.length() > MAX_MESSAGE_CHARS) {
+            // Past the cap the message is dropped whole and its remaining
+            // fragments discarded with it, instead of the buffer growing
+            // to whatever size the peer chooses to send.
+            textBuf.setLength(0);
+            discarding = !last;
+            return;
+        }
         if (!last) {
             return;
         }

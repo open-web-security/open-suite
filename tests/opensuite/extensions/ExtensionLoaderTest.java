@@ -118,6 +118,7 @@ public final class ExtensionLoaderTest {
         Harness.test("unloaded and loaded again, the extension gets a new loader and a new thread", () -> caseReload());
         Harness.test("a file that is not a complete jar is said so, by name and size, each time it is tried", () -> caseNotAJar());
         Harness.test("a jar with no entry point is listed and nothing is installed", () -> caseNoEntryPoint());
+        Harness.test("a class entry too large to be a class file is refused by size, not read whole", () -> caseOversizeClassEntry());
         Harness.test("a name already taken is refused", () -> caseNameTaken());
         Harness.test("a listener that sleeps does not delay the suite's thread", () -> caseSleepingListener());
         Harness.test("a listener that throws does not stop the listeners after it", () -> caseThrowingListener());
@@ -276,6 +277,28 @@ public final class ExtensionLoaderTest {
             Expect.isTrue(rig.ctx.tools().isEmpty(), "nothing was registered");
             Expect.isNull(x.loader, "no class loader was made");
         } finally { rig.close(); }
+    }
+
+    private void caseOversizeClassEntry() {
+        Rig rig = new Rig(SHORT);
+        try {
+            // One .class entry of 20 MB of zeros: a few hundred bytes in the
+            // jar, expanded whole by the entry-point scan before any code
+            // runs. The scan must refuse it by size, by name.
+            Path file = Files.createTempFile("opensuite-ext-oversize-", ".jar");
+            rig.files.add(file.toFile());
+            try (JarOutputStream out = new JarOutputStream(Files.newOutputStream(file))) {
+                out.putNextEntry(new JarEntry("Big.class"));
+                out.write(new byte[20 << 20]);
+                out.closeEntry();
+            }
+            LoadedExtension x = rig.add(file.toFile());
+            Expect.equal(x.status, "No entry point", "status");
+            Expect.isTrue(x.errors.toString().contains("too large"),
+                    "the refusal names the size, errors: " + x.errors);
+            Expect.isTrue(rig.host.added.isEmpty(), "nothing was given to the shell");
+        } catch (Exception e) { throw new RuntimeException(e); }
+        finally { rig.close(); }
     }
 
     private void caseNameTaken() {

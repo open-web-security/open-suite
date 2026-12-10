@@ -1388,6 +1388,15 @@ public final class Ui {
     public static String truncate(String s, int max) {
         if (s == null) return "";
         if (s.length() <= max) return s;
+        if (max < 58) {
+            // The same head-and-tail shape, scaled to the max given: the
+            // fixed 25-and-30 form returned 58 characters (or threw) for
+            // any smaller max asked for.
+            if (max <= 3) return s.substring(0, Math.max(0, max));
+            int head = (max - 3) / 2;
+            int tail = (max - 3) - head;
+            return s.substring(0, head) + "..." + s.substring(s.length() - tail);
+        }
         return s.substring(0, 25) + "..." + s.substring(s.length() - 30);
     }
 }

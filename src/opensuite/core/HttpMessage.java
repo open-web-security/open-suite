@@ -320,10 +320,14 @@ public class HttpMessage implements Serializable {
             parsePairs(target.substring(q + 1), targetStart + q + 1, Param.Type.URL, out, '&');
         }
 
-        // Cookies.
+        // Cookies. The value offsets are taken from the Cookie header line
+        // itself, searched at a line start inside the head: the first
+        // "Cookie:" in the raw bytes may be inside the request target or
+        // another header's value, and offsets taken from there point at
+        // the wrong bytes (Intruder then marks the wrong span).
         String cookie = header("Cookie");
         if (cookie != null) {
-            int base = Bytes.indexOfIgnoreCase(raw, Bytes.bytes("Cookie:"), 0);
+            int base = cookieHeaderOffset();
             if (base >= 0) {
                 int vstart = base + "Cookie:".length();
                 while (vstart < raw.length && (raw[vstart] == ' ' || raw[vstart] == '\t')) vstart++;
@@ -346,6 +350,20 @@ public class HttpMessage implements Serializable {
             parsePairs(bodyText(), bodyOffset(), Param.Type.BODY, out, '&');
         }
         return out;
+    }
+
+    /** Offset of the first Cookie header line in the head, or -1. Mirrors {@link #header}: header lines only, the first one wins. */
+    private int cookieHeaderOffset() {
+        int headEnd = bodyOffset();
+        int firstNl = -1;
+        for (int i = 0; i < headEnd; i++) if (raw[i] == 10) { firstNl = i; break; }
+        if (firstNl < 0) return -1;
+        byte[] want = Bytes.bytes("Cookie:");
+        for (int at = Bytes.indexOfIgnoreCase(raw, want, firstNl + 1); at >= 0 && at < headEnd;
+             at = Bytes.indexOfIgnoreCase(raw, want, at + 1)) {
+            if (raw[at - 1] == 10) return at;
+        }
+        return -1;
     }
 
     private boolean looksLikeJson() {

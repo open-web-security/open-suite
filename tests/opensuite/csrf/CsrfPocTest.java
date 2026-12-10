@@ -29,6 +29,15 @@ public final class CsrfPocTest {
             Expect.isTrue(html.contains("document.forms[0].submit()"), "auto-submit");
         });
 
+        Harness.test("a POST keeps its query string in the form action", () -> {
+            HttpService svc = new HttpService("bank.example.com", 443, true);
+            String html = CsrfPoc.generate(svc, req(
+                    "POST /transfer?to=mallory HTTP/1.1\nHost: bank.example.com\n"
+                            + "Content-Type: application/x-www-form-urlencoded\n\namount=100"));
+            Expect.isTrue(html.contains("action=\"https://bank.example.com/transfer?to=mallory\""),
+                    "the PoC reproduces the request, query included");
+        });
+
         Harness.test("a GET request builds a GET form from the query", () -> {
             String html = CsrfPoc.generate(new HttpService("x.example", 80, false),
                     req("GET /a?p=1&q=two HTTP/1.1\nHost: x.example\n\n"));

@@ -157,8 +157,8 @@ public class Scope implements Serializable {
             // a sequence that gives up after MATCH_LIMIT_MS, and a match that
             // runs out of time counts as no match.
             try {
-                return compiled.matcher(new Deadline(value, System.nanoTime() + MATCH_LIMIT_MS * 1_000_000L)).find();
-            } catch (Deadline.TimeUp e) {
+                return compiled.matcher(DeadlineText.within(value, MATCH_LIMIT_MS)).find();
+            } catch (DeadlineText.TimeUp e) {
                 warnSlow(source);
                 return false;
             }
@@ -172,24 +172,6 @@ public class Scope implements Serializable {
             if (WARNED.add(source)) {
                 opensuite.core.Debug.log("scope pattern took longer than " + MATCH_LIMIT_MS + " ms and was treated as not matching: " + source);
             }
-        }
-
-        /** Text that stops a regular expression once its time is up; the regex engine reads it a character at a time. */
-        private static final class Deadline implements CharSequence {
-            static final class TimeUp extends RuntimeException {
-                TimeUp() { super(null, null, false, false); }
-            }
-            private final CharSequence text;
-            private final long until;
-            private int reads;
-            Deadline(CharSequence text, long until) { this.text = text; this.until = until; }
-            @Override public char charAt(int i) {
-                if ((++reads & 0x3FF) == 0 && System.nanoTime() > until) throw new TimeUp();
-                return text.charAt(i);
-            }
-            @Override public int length() { return text.length(); }
-            @Override public CharSequence subSequence(int a, int b) { return new Deadline(text.subSequence(a, b), until); }
-            @Override public String toString() { return text.toString(); }
         }
 
         /**
