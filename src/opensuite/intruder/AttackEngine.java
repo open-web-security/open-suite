@@ -5,6 +5,7 @@ import opensuite.core.*;
 import javax.swing.*;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ThreadFactory;
@@ -42,6 +43,8 @@ public class AttackEngine {
     private volatile Thread chainThread;
     private volatile boolean stopped;
     private volatile boolean paused;
+    /** The sends in flight right now, one cancel handle each, so stop() can close every socket they are reading from. */
+    private final java.util.Set<HttpClient.Cancel> inFlight = ConcurrentHashMap.newKeySet();
 
     /** How much of a payload is kept in a result when full payloads are not stored. */
     static final int PAYLOAD_KEPT = 100;
@@ -154,9 +157,14 @@ public class AttackEngine {
         pool.shutdown();
     }
 
-    /** Stop the attack and release the pool. */
+    /**
+     * Stop the attack and release the pool. Interrupting the workers cannot
+     * unblock a socket read, so each in-flight send is cancelled as well:
+     * closing its socket is what ends it now rather than at the read timeout.
+     */
     public void stop() {
         stopped = true;
+        for (HttpClient.Cancel cancel : inFlight) cancel.cancel();
         if (pool != null) pool.shutdownNow();
         Thread t = chainThread;
         if (t != null) t.interrupt();
@@ -244,18 +252,29 @@ public class AttackEngine {
         opt.session = ctx.sessions();
         opt.sessionTool = "intruder";
         opt.mode = mode;
+        HttpClient.Cancel cancel = new HttpClient.Cancel();
+        opt.cancel = cancel;
+        inFlight.add(cancel);
 
         // Retry a network failure the configured number of times, pausing between tries.
         long t0 = System.currentTimeMillis();
-        HttpClient.Result r = new HttpClient().send(svc, req, opt);
-        for (int attempt = 0; attempt < opts.retries && !r.ok() && !stopped; attempt++) {
-            if (opts.retryPauseMs > 0) {
-                try { Thread.sleep(opts.retryPauseMs); }
-                catch (InterruptedException e) { Thread.currentThread().interrupt(); return null; }
-            }
+        HttpClient.Result r;
+        try {
             r = new HttpClient().send(svc, req, opt);
+            for (int attempt = 0; attempt < opts.retries && !r.ok() && !stopped; attempt++) {
+                if (opts.retryPauseMs > 0) {
+                    try { Thread.sleep(opts.retryPauseMs); }
+                    catch (InterruptedException e) { Thread.currentThread().interrupt(); return null; }
+                }
+                r = new HttpClient().send(svc, req, opt);
+            }
+        } finally {
+            inFlight.remove(cancel);
         }
         long ms = System.currentTimeMillis() - t0;
+        // Stopped (or cancelled) while this send was in flight: it is not
+        // recorded, neither as a result nor in the history.
+        if (stopped || cancel.cancelled()) return null;
 
         HttpMessage resp = r.ok() ? r.response : null;
         int status = resp != null ? resp.statusCode() : 0;
