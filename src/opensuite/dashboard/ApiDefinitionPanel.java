@@ -13,6 +13,7 @@ import java.awt.dnd.DnDConstants;
 import java.awt.dnd.DropTarget;
 import java.awt.dnd.DropTargetDropEvent;
 import java.io.File;
+import java.io.InputStream;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -157,33 +158,76 @@ public final class ApiDefinitionPanel extends JPanel {
         return "";
     }
 
+    /** The most of a definition that will be read, from a URL or a file alike. */
+    static final int MAX_DEFINITION_BYTES = 16 << 20;
+
     private void fetch() {
         String u = url.getText().strip();
         if (u.isEmpty()) { status.setText("Enter the URL of the definition."); return; }
         status.setText("Fetching " + u + " ...");
-        new Thread(() -> {
+        Thread t = new Thread(() -> {
             try {
-                HttpRequest.Builder b = HttpRequest.newBuilder(URI.create(u)).GET();
+                HttpRequest.Builder b = HttpRequest.newBuilder(URI.create(u))
+                        .timeout(java.time.Duration.ofSeconds(30)).GET();
                 if (auth != null) switch (auth.type()) {
                     case "Basic" -> b.header("Authorization", "Basic " + java.util.Base64.getEncoder().encodeToString((auth.name() + ":" + auth.value()).getBytes()));
                     case "Bearer" -> b.header("Authorization", "Bearer " + auth.value());
                     case "API key header" -> b.header(auth.name(), auth.value());
                     default -> { }
                 }
-                HttpResponse<String> r = HttpClient.newHttpClient().send(b.build(), HttpResponse.BodyHandlers.ofString());
-                String body = r.body();
+                // Streamed and bounded as it arrives: a definition URL is
+                // somebody else's server, and an endless or enormous body
+                // must not be read whole into the heap (or held forever:
+                // the request carries a timeout, and this thread is a daemon).
+                HttpResponse<InputStream> r = HttpClient.newHttpClient().send(b.build(), HttpResponse.BodyHandlers.ofInputStream());
+                byte[] bytes;
+                try (InputStream in = r.body()) { bytes = in.readNBytes(MAX_DEFINITION_BYTES + 1); }
+                if (bytes.length > MAX_DEFINITION_BYTES) {
+                    SwingUtilities.invokeLater(() -> status.setText(
+                            "Could not fetch the definition: it is larger than " + (MAX_DEFINITION_BYTES >> 20) + " MB"));
+                    return;
+                }
+                String body = new String(bytes, java.nio.charset.StandardCharsets.UTF_8);
                 SwingUtilities.invokeLater(() -> parse(body, u));
             } catch (Exception e) {
                 SwingUtilities.invokeLater(() -> status.setText("Could not fetch the definition: " + e.getMessage()));
             }
-        }, "api-definition-fetch").start();
+        }, "api-definition-fetch");
+        t.setDaemon(true);
+        t.start();
     }
 
     private void loadFile(File f) {
+        fileLabel.setText(f.getName());
+        long size;
         try {
-            fileLabel.setText(f.getName());
-            parse(Files.readString(f.toPath()), f.getName());
-        } catch (Exception e) { status.setText("Could not read " + f.getName() + ": " + e.getMessage()); }
+            size = Files.size(f.toPath());
+        } catch (Exception e) { status.setText("Could not read " + f.getName() + ": " + e.getMessage()); return; }
+        if (size > MAX_DEFINITION_BYTES) {
+            status.setText("Could not read " + f.getName() + ": it is larger than " + (MAX_DEFINITION_BYTES >> 20) + " MB");
+            return;
+        }
+        // Read off the event thread, bounded as it streams (the size above
+        // can lie by the time of the read): choosing a huge file must not
+        // freeze the window before parsing even starts.
+        status.setText("Reading " + f.getName() + " ...");
+        Thread t = new Thread(() -> {
+            try {
+                byte[] bytes;
+                try (InputStream in = Files.newInputStream(f.toPath())) { bytes = in.readNBytes(MAX_DEFINITION_BYTES + 1); }
+                if (bytes.length > MAX_DEFINITION_BYTES) {
+                    SwingUtilities.invokeLater(() -> status.setText(
+                            "Could not read " + f.getName() + ": it is larger than " + (MAX_DEFINITION_BYTES >> 20) + " MB"));
+                    return;
+                }
+                String text = new String(bytes, java.nio.charset.StandardCharsets.UTF_8);
+                SwingUtilities.invokeLater(() -> parse(text, f.getName()));
+            } catch (Exception e) {
+                SwingUtilities.invokeLater(() -> status.setText("Could not read " + f.getName() + ": " + e.getMessage()));
+            }
+        }, "api-definition-load");
+        t.setDaemon(true);
+        t.start();
     }
 
     /** OpenAPI 3 / Swagger 2 JSON, or a WSDL: pull out the operations. */
