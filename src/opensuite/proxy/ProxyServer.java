@@ -407,10 +407,20 @@ public class ProxyServer {
         void run() {
             try {
                 client.setSoTimeout(120000);
-                // No read-ahead buffer here: for CONNECT we hand the raw socket to
-                // TLS, and a buffer would swallow the ClientHello bytes.
-                InputStream in = client.getInputStream();
+                InputStream raw = client.getInputStream();
                 OutputStream out = client.getOutputStream();
+
+                // Read the request line first, so the rest of a plain head can
+                // be read through a buffer. Without one, a socket with a read
+                // timeout costs a poll per byte, and a head of a megabyte then
+                // takes about a minute to refuse instead of a moment. A
+                // CONNECT handshake is left unread-ahead: TLS reads the
+                // ClientHello that follows the head, and a buffer would
+                // swallow bytes beyond it.
+                byte[] startLine = readStartLine(raw);
+                if (startLine.length == 0) return;
+                InputStream in = new SequenceInputStream(new ByteArrayInputStream(startLine), raw);
+                if (!isConnect(startLine)) in = new BufferedInputStream(in, 32768);
 
                 byte[] head;
                 try { head = readHead(in); }
@@ -1055,6 +1065,32 @@ public class ProxyServer {
         } catch (IOException ignored) { /* the client has gone */ }
     }
 
+    /**
+     * Read the request line of a plain connection, so the caller can decide
+     * whether the rest may be buffered. It stops at the line feed, and never
+     * holds more than a request line needs, so no body or next request is
+     * consumed here.
+     */
+    private static byte[] readStartLine(InputStream in) throws IOException {
+        ByteArrayOutputStream line = new ByteArrayOutputStream();
+        int b;
+        try {
+            while ((b = in.read()) >= 0) {
+                line.write(b);
+                if (b == 10 || line.size() >= 8192) break;
+            }
+        } catch (SocketTimeoutException idle) {
+            // An idle kept connection: whatever did not arrive is no request.
+        }
+        return line.toByteArray();
+    }
+
+    /** Whether a request line is the CONNECT whose tunnel must not read ahead. */
+    private static boolean isConnect(byte[] startLine) {
+        String line = new String(startLine, java.nio.charset.StandardCharsets.ISO_8859_1);
+        return line.regionMatches(true, 0, "CONNECT ", 0, 8);
+    }
+
     static byte[] readHead(InputStream in) throws IOException {
         // An overall deadline on top of the socket's idle timeout: the
         // timeout restarts on every byte, so a head trickled a byte at a
@@ -1067,7 +1103,13 @@ public class ProxyServer {
         ByteArrayOutputStream buf = new ByteArrayOutputStream();
         int consecutive = 0;
         while (true) {
-            if (deadline != 0 && System.nanoTime() > deadline) return new byte[0];
+            // Consult the clock only when nothing is waiting to be read. On a
+            // socket with a read timeout each byte otherwise costs a poll, and
+            // on some platforms a clock read too: a megabyte head then takes
+            // about a minute to refuse. When bytes are already buffered, the
+            // head is making progress and a read cannot block, so the deadline
+            // is checked again as soon as the buffer runs dry.
+            if (deadline != 0 && in.available() == 0 && System.nanoTime() > deadline) return new byte[0];
             int b;
             try { b = in.read(); } catch (SocketTimeoutException e) { return new byte[0]; }
             if (b < 0) break;
