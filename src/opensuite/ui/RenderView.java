@@ -52,6 +52,45 @@ final class RenderView extends JPanel {
         return t;
     });
 
+    /** How a page is drawn: by the browser, or by a stand-in in the tests. */
+    interface Drawer { RenderBrowser.Shot draw(RenderBrowser.Page page, Settings settings) throws RenderBrowser.Unavailable; }
+    static volatile Drawer drawer = RenderBrowser::render;
+
+    /**
+     * The last picture a view showed, as the PNG the browser sent, and what it was a picture of. Going back to a
+     * view shows it as it was: the page is not drawn again, so nothing it names is fetched again and none of its
+     * scripts run again, and the picture is the one that was looked at before.
+     */
+    private record Kept(String key, byte[] png, double scale) {}
+
+    /** The kept pictures of all the views, least lately shown first. Used on the event thread only. */
+    private static final java.util.LinkedHashMap<RenderView, Kept> KEPT = new java.util.LinkedHashMap<>(16, 0.75f, true);
+    private static long keptBytes;
+    /** What the kept pictures may take together; past it the least lately shown are let go, and drawn again when next looked at. */
+    static long keepBudget = 16L << 20;
+
+    /** The bytes the kept pictures take now. */
+    static long keptBytes() { return keptBytes; }
+
+    /** Whether this view has a picture kept. */
+    boolean hasKept() { return KEPT.containsKey(this); }
+
+    private void keep(String key, RenderBrowser.Shot shot) {
+        forgetKept();
+        if (shot.png == null || shot.png.length > keepBudget) return;
+        KEPT.put(this, new Kept(key, shot.png, shot.scale));
+        keptBytes += shot.png.length;
+        for (java.util.Iterator<Kept> it = KEPT.values().iterator(); keptBytes > keepBudget && it.hasNext(); ) {
+            keptBytes -= it.next().png().length;
+            it.remove();
+        }
+    }
+
+    private void forgetKept() {
+        Kept was = KEPT.remove(this);
+        if (was != null) keptBytes -= was.png().length;
+    }
+
     private final CardLayout cards = new CardLayout();
     private final JPanel body = new JPanel(cards);
     /** Says that the page is on its way, or that there is none to show. */
@@ -109,6 +148,8 @@ final class RenderView extends JPanel {
     @Override public void removeNotify() {
         // Leaving tells the hierarchy listener, which still finds the window and would listen to it again: taken off after.
         super.removeNotify();
+        // Gone from its window for good (its tab closed): its picture goes with it.
+        forgetKept();
         if (window != null) window.removeWindowStateListener(iconified);
         window = null;
     }
@@ -172,6 +213,15 @@ final class RenderView extends JPanel {
         shown = key;
         if (!RenderBrowser.shows(response)) { failed((String) null); return; }
         if (response.body().length > MAX_BODY) { failed("The response is larger than is drawn (" + (MAX_BODY >> 20) + " MB)."); return; }
+        // Looked at before, as it is now: shown as it was then, without asking the browser again.
+        Kept had = KEPT.get(this);
+        java.awt.image.BufferedImage before = had != null && had.key().equals(key) ? RenderBrowser.picture(had.png()) : null;
+        if (before != null) {
+            picture.set(before, had.scale());
+            pictureScroll.getViewport().setViewPosition(new java.awt.Point(0, 0));
+            cards.show(body, PICTURE);
+            return;
+        }
         String url = RenderBrowser.addressOf(service, request);
         // A response with nowhere it came from still has to stand somewhere for the browser to show it.
         // The page is given the response as it is now: the editor may change its own while the page is open.
@@ -187,6 +237,7 @@ final class RenderView extends JPanel {
                 if (page != opened || now == null) return;
                 changed[0] = true;
                 picture.set(now.image, now.scale);
+                keep(key, now);
             });
         });
         // A page the browser closed under is asked for again, unless that has only just happened.
@@ -207,7 +258,7 @@ final class RenderView extends JPanel {
         DRAWING.execute(() -> {
             RenderBrowser.Shot shot = null;
             RenderBrowser.Unavailable why = null;
-            try { shot = RenderBrowser.render(opened, st); }
+            try { shot = drawer.draw(opened, st); }
             catch (RenderBrowser.Unavailable e) { why = e; }
             catch (RuntimeException e) { why = null; }
             RenderBrowser.Shot got = shot;
@@ -216,7 +267,7 @@ final class RenderView extends JPanel {
                 if (page != opened) { opened.cancel(); return; }   // the view has moved on, or is hidden
                 if (got == null) { opened.cancel(); page = null; failed(not); return; }
                 // A later picture that is already here is not put back to the first.
-                if (!changed[0]) picture.set(got.image, got.scale);
+                if (!changed[0]) { picture.set(got.image, got.scale); keep(key, got); }
                 pictureScroll.getViewport().setViewPosition(new java.awt.Point(0, 0));
                 cards.show(body, PICTURE);
             });

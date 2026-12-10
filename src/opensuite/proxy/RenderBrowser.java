@@ -134,7 +134,9 @@ public final class RenderBrowser {
         public final BufferedImage image;
         /** Screen dots to a CSS pixel in {@link #image}. */
         public final double scale;
-        Shot(BufferedImage image, double scale) { this.image = image; this.scale = scale; }
+        /** The picture as the browser sent it, a PNG; null when the browser sent none and a blank page stands in. */
+        public final byte[] png;
+        public Shot(BufferedImage image, double scale, byte[] png) { this.image = image; this.scale = scale; this.png = png; }
     }
 
     /** Why a page could not be drawn by the browser. */
@@ -1463,17 +1465,26 @@ public final class RenderBrowser {
         if (!j.live || watcher == null || j.page.cancelled() || data == j.handed) return;
         j.handed = data;
         try {
-            BufferedImage image = picture(data);
-            if (image != null) watcher.accept(new Shot(image, image.getWidth() / (double) j.page.width));
+            byte[] png = png(data);
+            BufferedImage image = picture(png);
+            if (image != null) watcher.accept(new Shot(image, image.getWidth() / (double) j.page.width, png));
         } catch (RuntimeException e) { Debug.log("render view: " + e); }
     }
 
-    private static BufferedImage picture(String data) {
+    /** The PNG bytes the browser sent, or null. */
+    private static byte[] png(String data) {
         if (data == null) return null;
+        try { return Base64.getDecoder().decode(data); }
+        catch (IllegalArgumentException e) { return null; }
+    }
+
+    /** A PNG read into a picture, or null when it is not one. */
+    public static BufferedImage picture(byte[] png) {
+        if (png == null) return null;
         // Read from memory: left to itself the reader writes each picture to a file first.
         // The reader closes what it is given once the picture is read.
-        try { return javax.imageio.ImageIO.read(new javax.imageio.stream.MemoryCacheImageInputStream(new ByteArrayInputStream(Base64.getDecoder().decode(data)))); }
-        catch (IOException | IllegalArgumentException e) { return null; }
+        try { return javax.imageio.ImageIO.read(new javax.imageio.stream.MemoryCacheImageInputStream(new ByteArrayInputStream(png))); }
+        catch (IOException | RuntimeException e) { return null; }
     }
 
     /** A request of the page's or of a worker of it, stopped before it was sent: answer it or refuse it. */
@@ -1610,15 +1621,17 @@ public final class RenderBrowser {
             while (!page.cancelled() && System.currentTimeMillis() < until
                     && (j.inFlight.get() > 0 || System.currentTimeMillis() - j.lastActivity < QUIET_MS)) Thread.sleep(40);
             if (page.cancelled()) throw new Unavailable("Another page was asked for.", false, true);
-            BufferedImage image = null;
+            byte[] png;
             String before = j.latest;
             try {
                 JsonValue shot = ask(r, j.session, "Page.captureScreenshot", "{\"format\":\"png\"}", 5_000);
-                image = picture(shot == null ? null : text(shot.get("data")));
+                png = png(shot == null ? null : text(shot.get("data")));
             } catch (java.util.concurrent.TimeoutException busy) {
                 // A script that never yields: the page is shown as it last was, or as nothing if it never was.
-                image = picture(j.latest);
+                png = png(j.latest);
             }
+            BufferedImage image = picture(png);
+            if (image == null) png = null;
             if (image == null) {
                 image = new BufferedImage((int) Math.round(page.width * page.scale), (int) Math.round(HEIGHT * page.scale), BufferedImage.TYPE_INT_RGB);
                 java.awt.Graphics2D g = image.createGraphics();
@@ -1628,7 +1641,7 @@ public final class RenderBrowser {
             }
             if (Debug.enabled()) Debug.log("rendered " + page.url + " in " + (System.currentTimeMillis() - began) + " ms, " + image.getWidth() + "x" + image.getHeight()
                     + ", additional requests " + (page.fetch ? "on (" + j.requests.get() + " fetched)" : "off"));
-            Shot shot = new Shot(image, image.getWidth() / (double) page.width);
+            Shot shot = new Shot(image, image.getWidth() / (double) page.width, png);
             if (page.watcher != null) {
                 // The page stays as it is, and its later pictures are handed on, until the view lets go of it.
                 watched = true;
