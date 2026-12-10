@@ -46,8 +46,12 @@ public final class MessageActions {
         StringBuilder b = new StringBuilder("curl -i -s -k ");
         // The method and the URL are quoted through the same escaping as the
         // headers: the command is pasted into a terminal, and a captured
-        // request line is whoever sent it, not the person pasting.
-        b.append("-X ").append(request.method().replace("'", "'\\''")).append(' ');
+        // request line is whoever sent it, not the person pasting. A method
+        // may hold characters such as | or & that a shell acts on, so any
+        // method that is not plain letters, digits, - or _ is quoted too.
+        String method = request.method();
+        b.append("-X ").append(method.matches("[A-Za-z0-9_-]+") ? method
+                : "'" + method.replace("'", "'\\''") + "'").append(' ');
         for (String line : request.headerLines()) {
             int c = line.indexOf(':');
             if (c < 0) continue;
