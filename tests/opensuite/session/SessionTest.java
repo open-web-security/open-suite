@@ -109,6 +109,68 @@ public final class SessionTest {
             Expect.isFalse(noRetry, "200 does not retry");
         });
 
+        Harness.test("a rule's authentication is applied after the cookies, replaces what the request had, and never shows its secret in the trace", () -> {
+            SessionManager sm = new SessionManager(null);
+            sm.setTracing(true);
+            SessionRule basic = new SessionRule();
+            basic.hostPattern = "example.com"; basic.useCookieJar = false;
+            basic.auth = SessionRule.Auth.BASIC; basic.authUser = "bob"; basic.authSecret = "s3cret";
+            sm.rules().add(basic);
+            HttpService svc = new HttpService("example.com", 80, false);
+            HttpMessage req = get("/", "example.com");
+            req.setHeader("Authorization", "Bearer old");
+            sm.beforeSend("repeater", svc, req);
+            Expect.equal(req.header("Authorization"), "Basic Ym9iOnMzY3JldA==", "Basic, replacing the old one");
+            Expect.equal(req.headerText().split("(?i)authorization:", -1).length, 2, "one Authorization header");
+            // A later rule overrides an earlier one.
+            SessionRule bearer = new SessionRule();
+            bearer.useCookieJar = false; bearer.auth = SessionRule.Auth.BEARER; bearer.authSecret = " tok123 ";
+            sm.rules().add(bearer);
+            HttpMessage again = get("/", "example.com");
+            sm.beforeSend("repeater", svc, again);
+            Expect.equal(again.header("Authorization"), "Bearer tok123", "the later rule wins");
+            for (SessionManager.Trace t : sm.trace()) Expect.isFalse(t.action().contains("s3cret") || t.action().contains("tok123"), "no secret in the trace: " + t.action());
+            HttpMessage other = get("/", "other.org");
+            sm.beforeSend("repeater", new HttpService("other.org", 80, false), other);
+            Expect.equal(other.header("Authorization"), "Bearer tok123", "a host only the second rule covers");
+        });
+
+        Harness.test("an API key goes in a header or the query, replaces its own earlier value, and leaves the other parameters as written", () -> {
+            Expect.equal(Authentication.withParameter("/a?x=1&api_key=old&y=%20z", "api_key", "k 1&2"), "/a?x=1&y=%20z&api_key=k%201%262", "replaced and encoded");
+            Expect.equal(Authentication.withParameter("/a", "k", "v"), "/a?k=v", "none before");
+            Expect.equal(Authentication.withParameter("/a?%6B=1", "k", "v"), "/a?k=v", "the same name, encoded");
+            SessionManager sm = new SessionManager(null);
+            SessionRule r = new SessionRule();
+            r.useCookieJar = false; r.auth = SessionRule.Auth.API_KEY_HEADER; r.authName = "X-API-Key"; r.authSecret = "abc";
+            sm.rules().add(r);
+            HttpMessage req = get("/p?q=1", "example.com");
+            sm.beforeSend("repeater", new HttpService("example.com", 80, false), req);
+            Expect.equal(req.header("X-API-Key"), "abc", "header");
+            Expect.equal(java.util.Arrays.asList(sm.credentialHeaders()), java.util.List.of("X-API-Key"), "the redirect strip knows it");
+            r.auth = SessionRule.Auth.API_KEY_QUERY; r.authName = "api_key";
+            HttpMessage q = get("/p?q=1", "example.com");
+            sm.beforeSend("repeater", new HttpService("example.com", 80, false), q);
+            Expect.equal(q.requestTarget(), "/p?q=1&api_key=abc", "query");
+        });
+
+        Harness.test("credentials that are incomplete, hold a line break, or come from an old project are not applied", () -> {
+            SessionManager sm = new SessionManager(null);
+            SessionRule r = new SessionRule();
+            r.useCookieJar = false; r.auth = SessionRule.Auth.BEARER; r.authSecret = "a\r\nX-Evil: 1";
+            sm.rules().add(r);
+            HttpMessage req = get("/", "example.com");
+            sm.beforeSend("repeater", new HttpService("example.com", 80, false), req);
+            Expect.isNull(req.header("Authorization"), "no header injection");
+            Expect.isNull(req.header("X-Evil"), "nothing smuggled");
+            r.auth = null; r.authSecret = null; r.authName = null; r.authUser = null;   // as read from a project saved before this existed
+            sm.beforeSend("repeater", new HttpService("example.com", 80, false), get("/", "example.com"));
+            Expect.equal(r.auth(), SessionRule.Auth.NONE, "no authentication");
+            Expect.isNull(SessionPanel.authProblem(SessionRule.Auth.NONE, "", "", ""), "None needs nothing");
+            Expect.isTrue(SessionPanel.authProblem(SessionRule.Auth.BASIC, "", "x", "") != null, "Basic needs a user");
+            Expect.isTrue(SessionPanel.authProblem(SessionRule.Auth.API_KEY_QUERY, "", "x", " ") != null, "a key needs a name");
+            Expect.isNull(SessionPanel.authProblem(SessionRule.Auth.BEARER, "", "t", ""), "a token alone is enough");
+        });
+
         Harness.test("beforeSend applies jar cookies when a rule governs the request", () -> {
             SessionManager sm = new SessionManager(null);
             SessionRule r = new SessionRule();

@@ -17,6 +17,9 @@ public final class SessionRule implements Serializable {
 
     public enum Trigger { NONE, STATUS, CONTAINS }
 
+    /** The credentials a rule puts on the requests it covers. */
+    public enum Auth { NONE, BASIC, BEARER, API_KEY_HEADER, API_KEY_QUERY }
+
     public String name = "rule";
     public boolean enabled = true;
     public String hostPattern = "";                      // substring, or a *.example glob; empty = all hosts
@@ -25,6 +28,13 @@ public final class SessionRule implements Serializable {
     public String macroName = "";                        // macro run to (re)establish the session
     public Trigger trigger = Trigger.STATUS;             // when to re-run the macro
     public String triggerValue = "401,403";             // STATUS: comma-separated codes; CONTAINS: response text
+
+    public Auth auth;                                    // null in a project saved before this existed
+    public String authUser = "";                         // BASIC: the user name
+    public String authSecret = "";                       // the password, token or key; kept in the project file as written
+    public String authName = "";                         // API key: the header or the parameter name
+
+    public Auth auth() { return auth == null ? Auth.NONE : auth; }
 
     public boolean appliesTo(String tool, HttpService svc) {
         if (!enabled || svc == null) return false;

@@ -114,6 +114,22 @@ public final class SessionManager implements SessionHook {
 
     @Override public void beforeSend(String tool, HttpService svc, HttpMessage req) {
         if (svc == null || req == null || !req.isRequest()) return;
+        addCookies(tool, svc, req);
+        // Every rule that covers the request applies its credentials, in the order listed: a later one overrides an earlier.
+        for (SessionRule r : rules) {
+            if (r.auth() == SessionRule.Auth.NONE || !r.appliesTo(tool, svc)) continue;
+            String done = Authentication.apply(req, r);
+            if (done != null) traced(tool, svc, req, r, done);
+        }
+    }
+
+    @Override public String[] credentialHeaders() {
+        List<String> names = new ArrayList<>();
+        for (SessionRule r : rules) if (r.enabled && r.auth() == SessionRule.Auth.API_KEY_HEADER && r.authName != null && !r.authName.isBlank()) names.add(r.authName.strip());
+        return names.toArray(new String[0]);
+    }
+
+    private void addCookies(String tool, HttpService svc, HttpMessage req) {
         SessionRule apply = null;
         for (SessionRule r : rules) if (r.useCookieJar && r.appliesTo(tool, svc)) { apply = r; break; }
         if (apply == null) return;
