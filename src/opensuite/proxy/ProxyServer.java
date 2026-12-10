@@ -1002,11 +1002,8 @@ public class ProxyServer {
     /** The most a request or response head may hold; one longer is refused, not cut. */
     static final int MAX_HEAD = 1024 * 1024;
 
-    /** How long one head may take to arrive in all, however steadily it trickles. */
+    /** How long one head may take to arrive in all, from its first byte, however steadily it trickles. */
     static volatile long headDeadlineMs = 120_000;
-
-    /** How long one request body may take to arrive in all, however steadily it trickles. */
-    static volatile long bodyDeadlineMs = 120_000;
 
     /** A head longer than {@link #MAX_HEAD}. */
     static final class HeadTooLarge extends IOException {
@@ -1026,15 +1023,18 @@ public class ProxyServer {
         // timeout restarts on every byte, so a head trickled a byte at a
         // time just inside it would otherwise hold this connection and its
         // permit indefinitely. Past the deadline the head is abandoned,
-        // exactly as when the idle timeout fires.
-        long deadline = System.nanoTime() + headDeadlineMs * 1_000_000L;
+        // exactly as when the idle timeout fires. The clock starts with the
+        // first byte, so a kept connection waiting for its next request, or
+        // a slow server thinking about its answer, is left to the idle timeout.
+        long deadline = 0;
         ByteArrayOutputStream buf = new ByteArrayOutputStream();
         int consecutive = 0;
         while (true) {
-            if (System.nanoTime() > deadline) return new byte[0];
+            if (deadline != 0 && System.nanoTime() > deadline) return new byte[0];
             int b;
             try { b = in.read(); } catch (SocketTimeoutException e) { return new byte[0]; }
             if (b < 0) break;
+            if (deadline == 0) deadline = System.nanoTime() + headDeadlineMs * 1_000_000L;
             buf.write(b);
             if (b == 10) {
                 consecutive++;
@@ -1053,21 +1053,6 @@ public class ProxyServer {
      *  chunk header from a client costs nothing beyond the bytes that
      *  actually arrive. */
     private static byte[] readBody(InputStream in, HttpMessage head) throws IOException {
-        // The body's overall deadline, as in readHead: checked on every
-        // read (chunk-size lines read a byte at a time, data in pieces),
-        // so a body trickled just inside the idle timeout is refused when
-        // its time is up rather than held indefinitely.
-        long deadline = System.nanoTime() + bodyDeadlineMs * 1_000_000L;
-        in = new java.io.FilterInputStream(in) {
-            @Override public int read() throws IOException {
-                if (System.nanoTime() > deadline) throw new SocketTimeoutException("the request body took longer than " + bodyDeadlineMs + " ms to arrive");
-                return super.read();
-            }
-            @Override public int read(byte[] b, int off, int len) throws IOException {
-                if (System.nanoTime() > deadline) throw new SocketTimeoutException("the request body took longer than " + bodyDeadlineMs + " ms to arrive");
-                return super.read(b, off, len);
-            }
-        };
         String te = head.header("Transfer-Encoding");
         if (te != null && te.toLowerCase(Locale.ROOT).contains("chunked")) {
             HttpClient.CappedBody out = new HttpClient.CappedBody(HttpClient.bodyLimit());

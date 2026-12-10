@@ -9,15 +9,15 @@ import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.lang.reflect.Method;
-import java.net.SocketTimeoutException;
 import java.nio.charset.StandardCharsets;
 
 /**
  * The proxy's socket timeout is per read, so a client that trickles a
  * head or a body a byte at a time, each byte just inside the idle
  * timeout, could hold its connection (and one of the listener's
- * permits) indefinitely. Each head and body gets an overall deadline
- * as well, after which the connection ends.
+ * permits) indefinitely. Each head gets an overall deadline as well,
+ * counted from its first byte. Bodies do not: a slow but steady upload
+ * is real traffic, and the idle timeout still ends one that stops.
  */
 public final class ProxyDeadlineTest {
 
@@ -53,33 +53,38 @@ public final class ProxyDeadlineTest {
             finally { ProxyServer.headDeadlineMs = before; }
         });
 
-        Harness.test("a body trickled past its deadline is refused instead of forwarded late", () -> {
-            long before = ProxyServer.bodyDeadlineMs;
-            ProxyServer.bodyDeadlineMs = 300;
+        Harness.test("a head's clock starts at its first byte, not while the connection waits", () -> {
+            long before = ProxyServer.headDeadlineMs;
+            ProxyServer.headDeadlineMs = 250;
+            try {
+                byte[] req = "GET / HTTP/1.1\r\nHost: t\r\n\r\n".getBytes(StandardCharsets.ISO_8859_1);
+                InputStream in = new InputStream() {
+                    private int at;
+                    @Override public int read() {
+                        if (at == 0) { try { Thread.sleep(500); } catch (InterruptedException e) { Thread.currentThread().interrupt(); } }
+                        return at < req.length ? req[at++] & 0xFF : -1;
+                    }
+                };
+                byte[] head = ProxyServer.readHead(in);
+                Expect.isTrue(new String(head, StandardCharsets.ISO_8859_1).startsWith("GET /"),
+                        "a head sent after a quiet spell longer than the deadline is read whole");
+            } catch (Exception e) { throw new RuntimeException(e); }
+            finally { ProxyServer.headDeadlineMs = before; }
+        });
+
+        Harness.test("a slow upload that keeps arriving is read whole: bodies have no overall deadline", () -> {
+            long before = ProxyServer.headDeadlineMs;
+            ProxyServer.headDeadlineMs = 100;
             try {
                 HttpMessage head = new HttpMessage(Bytes.bytes(
-                        "POST /x HTTP/1.1\r\nHost: t\r\nContent-Length: 100000\r\n\r\n"));
-                InputStream in = trickle("0123456789".getBytes(StandardCharsets.ISO_8859_1), 40);
+                        "POST /x HTTP/1.1\r\nHost: t\r\nContent-Length: 20\r\n\r\n"));
+                InputStream in = trickle("0123456789".getBytes(StandardCharsets.ISO_8859_1), 25);
                 Method readBody = ProxyServer.class.getDeclaredMethod("readBody", InputStream.class, HttpMessage.class);
                 readBody.setAccessible(true);
-                boolean[] refused = new boolean[1];
-                Thread t = new Thread(() -> {
-                    try {
-                        readBody.invoke(null, in, head);
-                    } catch (Exception e) {
-                        refused[0] = e.getCause() instanceof SocketTimeoutException;
-                    }
-                });
-                t.setDaemon(true);
-                long start = System.nanoTime();
-                t.start();
-                t.join(5000);
-                long millis = (System.nanoTime() - start) / 1_000_000;
-                Expect.isFalse(t.isAlive(), "the body read ended at the deadline instead of trickling on");
-                Expect.isTrue(refused[0], "the trickled body is refused at the deadline");
-                Expect.isTrue(millis < 5000, "refused promptly, took " + millis + " ms");
+                byte[] body = (byte[]) readBody.invoke(null, in, head);
+                Expect.equal(Bytes.str(body), "01234567890123456789", "the whole body arrives, however long it took");
             } catch (Exception e) { throw new RuntimeException(e); }
-            finally { ProxyServer.bodyDeadlineMs = before; }
+            finally { ProxyServer.headDeadlineMs = before; }
         });
 
         Harness.test("an ordinary head and body inside the deadlines are read as before", () -> {
