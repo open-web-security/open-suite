@@ -4,8 +4,10 @@ import opensuite.ui.Ui;
 
 import javax.swing.*;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 /** Generates case variants of each base item from a set of modifications. */
@@ -40,7 +42,23 @@ class CaseSubstitutionGenerator extends AbstractGenerator {
     @Override public JComponent config() { return panel; }
 
     @Override public int count() {
-        return Math.min(base.size() * Math.max(modes().size(), 1), CAP);
+        // The distinct outputs, as generate() dedups them: modes collapse
+        // onto each other for an item already in that case ("abc" to lower
+        // case is "abc"). Every mode only changes case, so outputs can only
+        // collide between base items that are the same letters in any case;
+        // grouping by the lower-cased item makes the count exact while
+        // applying each mode at most once per item.
+        Map<String, Set<String>> byLower = new LinkedHashMap<>();
+        for (String item : base) {
+            Set<String> outs = byLower.computeIfAbsent(item.toLowerCase(), k -> new LinkedHashSet<>());
+            for (int mode : modes()) outs.add(PayloadProcessor.applyCase(item, mode));
+        }
+        long total = 0;
+        for (Set<String> outs : byLower.values()) {
+            total += outs.size();
+            if (total >= CAP) return CAP;
+        }
+        return (int) total;
     }
 
     @Override public List<String> generate() {

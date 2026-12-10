@@ -65,7 +65,16 @@ class BitFlipperGenerator extends AbstractGenerator {
     @Override public int count() {
         long n = 0;
         int perByte = Integer.bitCount(mask());
-        for (String s : sources()) n += (long) (asHex.isSelected() ? s.length() / 2 : s.length()) * perByte;
+        for (String s : sources()) {
+            if (asHex.isSelected()) {
+                // As in flip(): a value that is not valid hex makes nothing,
+                // however many bits are selected.
+                if (s.length() % 2 != 0 || !s.matches("[0-9a-fA-F]*")) continue;
+                n += (long) (s.length() / 2) * perByte;
+            } else {
+                n += (long) s.length() * perByte;
+            }
+        }
         return (int) Math.min(n, CAP);
     }
 
