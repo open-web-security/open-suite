@@ -6,6 +6,7 @@ import javax.swing.*;
 import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
 import java.awt.*;
+import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Random;
@@ -59,6 +60,12 @@ class NumbersGenerator extends AbstractGenerator {
         // and the attack stopped at "The payload list is empty."
         double n = Math.floor(Math.abs(t - f) / Math.abs(s)) + 1;
         if (!(n > 0)) return 0;
+        if (n <= CAP && Double.isFinite(s)) {
+            // Counted again in decimal, as the numbers were typed: in doubles
+            // 0.3 / 0.1 is 2.9999999999999996, and 0 to 0.3 by 0.1 lost the 0.3.
+            n = BigDecimal.valueOf(t).subtract(BigDecimal.valueOf(f)).abs()
+                    .divideToIntegralValue(BigDecimal.valueOf(Math.abs(s))).doubleValue() + 1;
+        }
         return (int) Math.min(n, CAP);
     }
 
@@ -77,7 +84,13 @@ class NumbersGenerator extends AbstractGenerator {
             }
         } else {
             double dir = t >= f ? 1 : -1;
-            for (int i = 0; i < n; i++) out.add(format(f + dir * s * i, whole));
+            if (Double.isFinite(f) && Double.isFinite(s)) {
+                // Stepped in decimal too: in doubles 0 to 1 by 0.1 gave 0.30000000000000004.
+                BigDecimal first = BigDecimal.valueOf(f), by = BigDecimal.valueOf(dir * s);
+                for (int i = 0; i < n; i++) out.add(format(first.add(by.multiply(BigDecimal.valueOf(i))), whole));
+            } else {
+                for (int i = 0; i < n; i++) out.add(format(f + dir * s * i, whole));
+            }
         }
         return out;
     }
@@ -86,5 +99,12 @@ class NumbersGenerator extends AbstractGenerator {
         if (hex.isSelected()) return Long.toHexString((long) v);
         if (whole) return String.valueOf((long) v);
         return String.valueOf(v);
+    }
+
+    /** A stepped number, written out in full (0.0001, not 1.0E-4) with at least one decimal place. */
+    private String format(BigDecimal v, boolean whole) {
+        if (hex.isSelected() || whole) return format(v.doubleValue(), whole);
+        BigDecimal plain = v.stripTrailingZeros();
+        return (plain.scale() < 1 ? plain.setScale(1) : plain).toPlainString();
     }
 }
