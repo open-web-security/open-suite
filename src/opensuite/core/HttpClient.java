@@ -534,6 +534,37 @@ public class HttpClient {
         return r;
     }
 
+    
+    /**
+     * Returns true when the request-target cannot safely pass through
+     * the JDK URI/HTTP client without changing its meaning.
+     *
+     * Such requests must use the raw HTTP/1.1 socket sender.
+     */
+    private static boolean requiresRawHttp1(HttpService svc, HttpMessage request) {
+        String scheme = svc.secure() ? "https" : "http";
+        String authority = svc.defaultPort()
+                ? svc.host()
+                : svc.host() + ":" + svc.port();
+
+        String pq = request.path()
+                + (request.query().isEmpty() ? "" : "?" + request.query());
+
+        if (pq.isEmpty()) pq = "/";
+
+        try {
+            URI uri = URI.create(scheme + "://" + authority + pq);
+
+            // A literal # would become a URI fragment rather than part
+            // of the HTTP request-target.
+            return uri.getRawFragment() != null;
+
+        } catch (IllegalArgumentException invalidUri) {
+            return true;
+        }
+    }
+
+
     private Result sendOnce(HttpService svc, HttpMessage request, Options opt, HttpMode mode) {
         // The HTTP/2 client connects straight to the host. Where the settings route the host through a proxy
         // or to another address, HTTP/1 is used, so the request goes the way the user set, and the result says so.
@@ -543,28 +574,54 @@ public class HttpClient {
             viaSettings.note = "Sent as HTTP/1: HTTP/2 is not used through an upstream proxy, the SOCKS proxy or a DNS override.";
             return viaSettings;
         }
+
         if (mode != null && mode != HttpMode.HTTP_1) {
+
+            // The JDK HTTP client cannot represent every raw HTTP request-target.
+            // Never encode or normalize it to make the URI parser accept it.
+            if (requiresRawHttp1(svc, request)) {
+                Result raw = sendOnce(svc, request, opt, HttpMode.HTTP_1);
+
+                String warning =
+                        "Sent over HTTP/1.1 instead of HTTP/2";
+
+                raw.note = raw.note == null || raw.note.isEmpty()
+                        ? warning
+                        : raw.note + " " + warning;
+
+                return raw;
+            }
+
             Result r;
-            if (mode == opt.mode) r = Http2Client.send(svc, request, opt);
-            else {
+            if (mode == opt.mode) {
+                r = Http2Client.send(svc, request, opt);
+            } else {
                 Options other = new Options();
                 copy(opt, other);
                 other.mode = mode;
                 r = Http2Client.send(svc, request, other);
             }
+
             return overHttp1IfRefused(svc, request, opt, r);
         }
+
         // A kept connection is tried first; if it has gone stale the request is sent again on a new one.
         String key = idleKey(svc, opt);
         Idle idle = opt.keepAlive ? IDLE.remove(key) : null;
-        if (idle != null && (idle.socket().isClosed() || System.currentTimeMillis() - idle.since() > IDLE_MILLIS)) {
-            try { idle.socket().close(); } catch (IOException ignored) {}
+
+        if (idle != null && (idle.socket().isClosed()
+                || System.currentTimeMillis() - idle.since() > IDLE_MILLIS)) {
+            try {
+                idle.socket().close();
+            } catch (IOException ignored) {}
             idle = null;
         }
+
         if (idle != null) {
             Result reused = exchange(svc, request, opt, idle.socket(), key);
             if (reused.ok()) return reused;
         }
+
         return exchange(svc, request, opt, null, key);
     }
 
@@ -996,41 +1053,64 @@ public class HttpClient {
         return now;
     }
 
-    /**
-     * Decoded bytes held by every unpacking under way, together. One body may unpack to the limit,
-     * but many at once could each do so: a hostile site can send a page full of small bodies that each
-     * unpack to the limit, and the memory is gone. So they share one limit's worth between them.
-     */
-    private static final java.util.concurrent.atomic.AtomicLong UNPACKING = new java.util.concurrent.atomic.AtomicLong();
-
-    /** Decoded bytes held by unpackings under way now. */
-    static long unpackingNow() { return UNPACKING.get(); }
-
-    /**
-     * All of a stream, or a BodyTooLarge when it holds more than {@code max} bytes, or when it would take
-     * the bodies being unpacked at the same moment past the shared limit. Either way the caller keeps the
-     * body as it was received.
-     */
+    /** All of a stream, or a BodyTooLarge when it holds more than {@code max} bytes. */
     static byte[] readAll(InputStream in, int max) throws IOException {
-        long held = 0;
+        long reserved = 0;
+
         try (in) {
             ByteArrayOutputStream out = new ByteArrayOutputStream();
             byte[] buf = new byte[8192];
             int k;
+
             while ((k = in.read(buf)) > 0) {
-                if ((long) out.size() + k > max) throw new BodyTooLarge();
-                held += k;
-                if (UNPACKING.addAndGet(k) > unpackLimit()) throw new BodyTooLarge();
+                // Enforce the individual body's limit first.
+                if ((long) out.size() + k > max) {
+                    throw new BodyTooLarge();
+                }
+
+                // Enforce the shared limit across concurrent decompression.
+                if (!reserveUnpacking(k)) {
+                    throw new BodyTooLarge();
+                }
+
+                reserved += k;
                 out.write(buf, 0, k);
             }
+
             return out.toByteArray();
         } finally {
-            UNPACKING.addAndGet(-held);
+            releaseUnpacking(reserved);
         }
     }
 
     /** The most a compressed body is unpacked to; the default leaves room for several at once. */
     public static volatile long unpackLimitBytes = 0;
+
+    /** Bytes currently held by all concurrent decompression operations. */
+    private static final java.util.concurrent.atomic.AtomicLong UNPACKING_NOW =
+            new java.util.concurrent.atomic.AtomicLong();
+
+    /** Number of bytes currently reserved by concurrent decompression operations. */
+    public static long unpackingNow() {
+        return UNPACKING_NOW.get();
+    }
+
+    /** Reserve shared decompression memory without allowing concurrent operations to exceed the limit. */
+    private static boolean reserveUnpacking(long bytes) {
+        while (true) {
+            long current = UNPACKING_NOW.get();
+            long limit = unpackLimit();
+
+            if (bytes > limit || current > limit - bytes) return false;
+
+            if (UNPACKING_NOW.compareAndSet(current, current + bytes)) return true;
+        }
+    }
+
+    /** Return a reservation when decompression finishes or fails. */
+    private static void releaseUnpacking(long bytes) {
+        if (bytes > 0) UNPACKING_NOW.addAndGet(-bytes);
+    }
 
     public static long unpackLimit() {
         long set = unpackLimitBytes;
