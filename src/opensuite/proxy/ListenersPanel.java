@@ -124,13 +124,14 @@ public class ListenersPanel extends JPanel {
 
     private class Model extends AbstractTableModel {
         private final String[] cols = {"Running", "Interface", "Invisible", "Redirect",
-                                       "Certificate", "TLS Protocols"};
+                                       "Certificate", "TLS Protocols", "Support HTTP/2"};
         @Override public int getRowCount() { return server.listeners().size(); }
         @Override public int getColumnCount() { return cols.length; }
         @Override public String getColumnName(int c) { return cols[c]; }
         @Override public Class<?> getColumnClass(int c) {
-            return (c == 0 || c == 2) ? Boolean.class : String.class;
+            return (c == 0 || c == 2 || c == 6) ? Boolean.class : String.class;
         }
+        // Support HTTP/2 is shown but not editable until the listener offers h2.
         @Override public boolean isCellEditable(int r, int c) { return c == 0; }
 
         @Override public Object getValueAt(int r, int c) {
@@ -141,7 +142,8 @@ public class ListenersPanel extends JPanel {
                 case 2 -> l.invisible;
                 case 3 -> l.redirectLabel();
                 case 4 -> l.certLabel();
-                default -> l.tlsLabel();
+                case 5 -> l.tlsLabel();
+                default -> l.http2;
             };
         }
 

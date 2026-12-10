@@ -52,8 +52,8 @@ public final class Unbuilt {
     public static final Unbuilt EXT_SCRIPTS = of("OT-EXT-SCRIPTS", "Extensions > Script library > Running saved scripts from the tools");
 
     // The listener never offers h2 on its TLS handshake, so every intercepted
-    // connection falls back to HTTP/1.1. The checkbox that claimed otherwise
-    // was removed rather than left lying.
+    // connection falls back to HTTP/1.1. The listener's Support HTTP/2 box
+    // is shown greyed out until it does.
     public static final Unbuilt PROXY_H2 = of("OT-PROXY-H2", "Proxy > Listener > HTTP/2 interception");
 
     // A built-in Android device: planned, and not in the interface yet. It is driven by the standard

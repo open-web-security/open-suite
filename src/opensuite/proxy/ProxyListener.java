@@ -34,6 +34,7 @@ public class ProxyListener implements Serializable {
 
     /** Empty means the Java installation's default protocols. */
     public String tlsProtocols = "";
+    public boolean http2 = true;
 
     public ProxyListener() {}
 
@@ -92,6 +93,7 @@ public class ProxyListener implements Serializable {
         c.certFile = certFile;
         c.certPassword = certPassword;
         c.tlsProtocols = tlsProtocols;
+        c.http2 = http2;
         return c;
     }
 }

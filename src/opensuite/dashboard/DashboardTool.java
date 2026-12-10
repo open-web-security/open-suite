@@ -1415,11 +1415,6 @@ public class DashboardTool implements ToolModule {
         // keeps its place at no width, so the others keep their numbers.
         more.addActionListener(e -> {
             JPopupMenu m = new JPopupMenu();
-            JMenuItem report = new JMenuItem("Report issues ...");
-            report.setFont(Ui.PLAIN);
-            report.addActionListener(a -> exportIssuesReport());
-            m.add(report);
-            m.addSeparator();
             javax.swing.table.TableColumnModel cm = issuesTable.getColumnModel();
             for (int c = 0; c < issuesModel.getColumnCount(); c++) {
                 javax.swing.table.TableColumn col = cm.getColumn(issuesTable.convertColumnIndexToView(c));
