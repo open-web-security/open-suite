@@ -23,7 +23,7 @@ public class TargetPanel extends JPanel {
         url.setToolTipText("URL of the target server for the attack");
         url.putClientProperty("JTextField.placeholderText", "https://host");
         updateHost.setToolTipText("Update the request's Host header to match the target URL");
-        // Layout: a plain label, the field across the row, the tick at its end.
+        // A plain label, the field across the row, the tick at its end.
         add(Ui.label("Target"), BorderLayout.WEST);
         add(url, BorderLayout.CENTER);
         updateHost.setBorder(Ui.pad(0, 2, 0, 2));

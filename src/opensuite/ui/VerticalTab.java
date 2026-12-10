@@ -6,12 +6,12 @@ import java.awt.*;
 /**
  * A tab button with vertical text, for the slim strips on the right edge of a
  * panel (the message editor's Inspector / Notes, Intruder's Payloads / Resource
- * pool / Settings). The text reads top to bottom, turned on its side; the
+ * pool / Settings). The text reads top to bottom; the
  * selected tab sits on the selection tint with its text unchanged.
  */
 public final class VerticalTab extends JToggleButton {
 
-    /** The strip is 33 wide at the smallest font, 36 at the usual 13px. */
+    /** The strip is 33 wide at the smallest font (11px), 36 at the usual 13px. */
     public static final int WIDTH = Ui.roomy(33);
 
     private final Icon mark;

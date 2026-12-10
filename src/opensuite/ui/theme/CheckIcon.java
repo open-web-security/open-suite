@@ -12,7 +12,7 @@ import java.awt.geom.RoundRectangle2D;
 /** Flat check box and radio button marks: an outline, filled with the accent when on. */
 public class CheckIcon implements Icon, UIResource {
 
-    /** 14px at the smallest font, 16px at the usual 13px. */
+    /** 14px at the smallest font (11px), 16px at the usual 13px. */
     private static final int BASE = 14;
     private static final int SIZE = BASE + opensuite.ui.Ui.fontGrowth();
     private final boolean round;

@@ -19,7 +19,7 @@ public final class WebSocketInspectorTest {
     public void run() {
         Harness.suite("WebSocket Inspector");
 
-        Harness.test("a WebSocket message shows the selection card, never HTTP sections, and Selection once chosen", () -> {
+        Harness.test("a WebSocket message shows a selection card, never HTTP sections, and Selection once chosen", () -> {
             try {
                 List<?>[] seen = new List<?>[3];
                 SwingUtilities.invokeAndWait(() -> {

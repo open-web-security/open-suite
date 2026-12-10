@@ -140,7 +140,7 @@ public final class ProxyOptionsTest {
             Expect.isTrue(marked.bodyText().contains("type=\"text\" style=\"border:"), "marked: " + marked.bodyText());
         });
 
-        Harness.test("the default rules are present, in their order", () -> {
+        Harness.test("the default rules, in their order", () -> {
             ProxyServer server = server();
             Expect.equal(server.requestRules.size(), 4, "request rules");
             ProxyRule method = server.requestRules.get(2);

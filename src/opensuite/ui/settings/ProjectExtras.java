@@ -9,7 +9,7 @@ import javax.swing.*;
 import java.awt.*;
 
 /**
- * Settings that have no page of their own. Each sits as
+ * Settings of Open Suite's own, with no page of their own. Each sits as
  * one more block at the foot of the page whose subject it shares: what the
  * history records under Scope, what the project file keeps under Logging, and
  * how much traffic is held in memory under Performance.

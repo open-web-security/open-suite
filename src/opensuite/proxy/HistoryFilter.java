@@ -200,7 +200,7 @@ public class HistoryFilter implements Serializable {
 
     /**
      * A one-line description of the active structural filter, for the bar,
-     * phrased as a sentence: "Hiding out of scope and not found
+     * phrased as: "Hiding out of scope and not found
      * items; hiding CSS, image and general binary content; hiding 4xx responses".
      */
     public String summary() {

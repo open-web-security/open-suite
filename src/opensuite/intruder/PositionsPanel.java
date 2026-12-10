@@ -31,8 +31,8 @@ public class PositionsPanel extends JPanel {
             + "p3=" + MARK + "p3val" + MARK + "&p4=" + MARK + "p4val" + MARK;
 
     /**
-     * The request editor. Payload positions stand out because the editor
-     * draws them: dark red text on a grey block, or on the selection colour when
+     * The request editor. Payload positions are drawn as
+     * dark red text on a grey block, or on the selection colour when
      * the position is selected. A plain text area cannot colour ranges of text,
      * so the positions are painted over after the text itself.
      */
@@ -303,7 +303,7 @@ public class PositionsPanel extends JPanel {
         highlightLabel.setText(shown + (shown == 1 ? " highlight" : " highlights"));
     }
 
-    /** Padding above and below each header row, so the rules sit evenly between rows. */
+    /** Padding above and below each header row, so the rules sit in place. */
     private static final int ROW_PAD = 15;
 
     /** One white 52px band of the header. */

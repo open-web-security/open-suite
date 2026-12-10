@@ -5,8 +5,8 @@ package opensuite.clickjack;
  * in an iframe under a semi-transparent decoy, so a tester can see at a glance
  * whether the target refuses to be framed (a correct {@code X-Frame-Options} or
  * {@code Content-Security-Policy: frame-ancestors}) or sits inside the frame,
- * which is the finding. This is the engagement-tool equivalent of the
- * clickjacking recorder, without a browser capture step.
+ * which is the finding. It is a clickjacking recorder without a browser
+ * capture step.
  *
  * <p>Pure text, no Swing or network, so it is unit tested.
  */

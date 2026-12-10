@@ -283,7 +283,7 @@ public class RepeaterTool implements ToolModule {
             swatches[k] = b;
         }
 
-        // The window holds the name, the tick list with Select all at its right,
+        // The window: the name, the tick list with Select all at its right,
         // the row of colours, then Cancel and the one coloured button.
         JLabel all = new JLabel("<html><u>Select all</u></html>");
         all.setFont(Ui.PLAIN);
@@ -1358,7 +1358,7 @@ public class RepeaterTool implements ToolModule {
         return tab;
     }
 
-    /** The right-click menu on a WebSocket tab's history row. */
+    /** The right-click menu on a WebSocket tab's history row, in order. */
     private JPopupMenu webSocketRowMenu(WebSocketTab tab) {
         JPopupMenu m = new JPopupMenu();
         boolean row = tab.hasSelection();
@@ -1583,7 +1583,7 @@ public class RepeaterTool implements ToolModule {
                 if (p.equals("80") && https.isSelected()) port.setText("443");
                 else if (p.equals("443") && !https.isSelected()) port.setText("80");
             });
-            // Laid out to a fixed measure: the note on two lines, a gap, the
+            // Laid out as: the note on two lines, a gap, the
             // two inputs at one width with their tick boxes set in under them, and
             // room above the buttons.
             JTextArea about = Ui.note("The server this request is sent to.");
@@ -1595,7 +1595,7 @@ public class RepeaterTool implements ToolModule {
                     Ui.form("Host:", host), sni, Box.createVerticalStrut(8), Ui.form("Port:", port), https);
             form.setBorder(Ui.pad(0, 0, 22, 0));
             form.setPreferredSize(new Dimension(291, form.getPreferredSize().height));
-            // OK comes first here and Cancel after it. Option windows lay their
+            // OK comes first and Cancel after it here. Option windows lay their
             // buttons out last to first, so the choices are given in that order.
             String[] choices = { "Cancel", "OK" };
             int chosen = JOptionPane.showOptionDialog(this, form, "Configure target details", JOptionPane.DEFAULT_OPTION,
@@ -1802,7 +1802,7 @@ public class RepeaterTool implements ToolModule {
             JButton help = opensuite.ui.Glyphs.button(opensuite.ui.Glyphs.help(), "About Repeater", () -> JOptionPane.showMessageDialog(this,
                     "Edit the request in the left pane and click Send. The response is shown in the right pane.\n"
                   + "Use the arrows to navigate this tab's history and the pencil to edit the target.", "Repeater", JOptionPane.INFORMATION_MESSAGE));
-            // A thin pencil and help ring, the same as on a WebSocket tab.
+            // The thin pencil and help ring, the same as on a WebSocket tab.
             JButton pencil = opensuite.ui.Glyphs.button(opensuite.ui.Glyphs.headerPencil(Theme.TEXT), "Configure target details", this::configureTarget);
             pencil.setBorder(null);
             help.setIcon(opensuite.ui.Glyphs.headerHelp(Theme.TEXT));

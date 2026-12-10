@@ -5,7 +5,7 @@ import opensuite.testkit.Harness;
 
 /**
  * Tests the Intruder options panel's engine-option mapping and defaults, which
- * carry the default request-header, error-handling, result and auto-pause
+ * carry the request-header, error-handling, result and auto-pause
  * settings into the attack engine.
  */
 public final class IntruderOptionsTest {
@@ -13,7 +13,7 @@ public final class IntruderOptionsTest {
     public void run() {
         Harness.suite("intruder options");
 
-        Harness.test("engine options carry the expected defaults", () -> {
+        Harness.test("engine options carry the defaults", () -> {
             OptionsPanel p = new OptionsPanel();
             AttackEngine.Options o = p.engineOptions();
             Expect.isTrue(o.updateContentLength, "update Content-Length on by default");
@@ -42,7 +42,7 @@ public final class IntruderOptionsTest {
             Expect.isNull(AttackEngine.storedPayload(null, false), "no payload");
         });
 
-        Harness.test("the default grep-match list holds the expected markers", () -> {
+        Harness.test("the default grep-match list holds the common error markers", () -> {
             OptionsPanel p = new OptionsPanel();
             java.util.List<String> grep = p.grepExpressions();
             Expect.isTrue(grep.contains("error") && grep.contains("exception"), "error and exception");

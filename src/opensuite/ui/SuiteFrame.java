@@ -21,8 +21,8 @@ public class SuiteFrame extends JFrame implements ToolHost {
 
     /**
      * The main tab strip. The right end of its tab row is kept clear for the
-     * top-right tool icons (browser, console, search, settings), as in the
-     * reference. The reserve is an empty right border, which is what the
+     * top-right tool icons (browser, console, search, settings).
+     * The reserve is an empty right border, which is what the
      * scrolling tab layout sizes its tab viewport and scroll buttons from; the
      * content area is widened back by the same amount so pages still fill the
      * window. Re-applied on updateUI so it survives a theme switch.
@@ -427,7 +427,7 @@ public class SuiteFrame extends JFrame implements ToolHost {
     private void buildMenus() {
         menuBar.removeAll();
 
-        // The usual entries first, in their order; the rest come after them.
+        // The standard entries in their order; what only Open Suite has comes after them.
         JMenu suite = new JMenu("Open Suite");
         suite.setFont(Ui.PLAIN);
         addItem(suite, "Search", e -> new SearchWindow(ctx).setVisible(true));
@@ -627,8 +627,8 @@ public class SuiteFrame extends JFrame implements ToolHost {
     }
 
     /**
-     * The tab strip with the top-right tool icons on its tab row, as in the
-     * reference: a globe (browser), a console, a magnifier (search) and a gear
+     * The tab strip with the top-right tool icons on its tab row:
+     * a globe (browser), a console, a magnifier (search) and a gear
      * (settings). The tab UI reserves the right end of the row for them, so the
      * tabs wrap before that point and never sit under the icons. The globe
      * opens the browser, the console the command palette, the magnifier the

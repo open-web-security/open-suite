@@ -11,8 +11,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * A list of expressions with its buttons, laid out the same way as
- * every such list on the attack settings: Paste, Load, Remove and Clear in a
+ * A list of expressions with its buttons, laid out as
+ * every such list on the attack settings is: Paste, Load, Remove and Clear in a
  * column to the left of a plain list, then Add under the column with the entry
  * field under the list.
  */

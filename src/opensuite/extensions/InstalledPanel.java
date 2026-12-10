@@ -80,7 +80,7 @@ public final class InstalledPanel extends JPanel {
 
         Ui.styleTable(table);
         table.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
-        // Name takes the room of itself and two columns we do not show.
+        // Name takes the room of a name and two unshipped columns.
         Ui.exactWidths(table, 64, 97, 549, 194, 64);
         if (Ui.fontGrowth() > 0) {
             // As measured at the usual 13px.
@@ -306,7 +306,7 @@ public final class InstalledPanel extends JPanel {
     private JLabel totalImpactWord;
 
     /**
-     * The strip shown above the table: the combined estimated
+     * The strip above the table: the combined estimated
      * system impact of every loaded extension, as a word and a meter.
      */
     private JComponent buildImpactStrip() {

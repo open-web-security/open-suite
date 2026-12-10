@@ -43,7 +43,7 @@ public final class Ui {
 
     /** Colour the given table column by its severity label (High/Medium/Low/Information). */
     /**
-     * The severity cell reads as ordinary text. The issue list carries severity
+     * The severity cell reads as ordinary text. Severity is carried
      * on the coloured dot in the issue-type column, not by tinting the word, so
      * colouring it here as well said the same thing twice and made the column
      * shout.
@@ -262,7 +262,7 @@ public final class Ui {
     }
 
     /**
-     * A tick box drawn as a sliding switch, used to show an
+     * A tick box drawn as a sliding switch, which is how the suite shows an
      * on/off state that takes effect at once (Filter on, Capturing).
      */
     public static JCheckBox switchBox(String text, boolean selected) {
@@ -309,7 +309,7 @@ public final class Ui {
 
     public static JButton button(String text) {
         JButton b = new JButton(sentence(text));
-        b.setFont(BOLD);   // every button label is set in bold
+        b.setFont(BOLD);   // every button label is bold
         return b;
     }
 
@@ -383,7 +383,7 @@ public final class Ui {
         return fontGrowth() > 0 ? Glyphs.fold(Theme.TEXT, open) : Glyphs.chevron(16, Theme.TEXT, open ? 2 : 1, 1.5f);
     }
 
-    /** Client property: Boolean.TRUE sets a field's placeholder in italics, as used for "Enter a new item". */
+    /** Client property: Boolean.TRUE sets a field's placeholder in italics, as for "Enter a new item". */
     public static final String ITALIC_PLACEHOLDER = "opensuite.placeholder.italic";
 
     /**
@@ -643,7 +643,7 @@ public final class Ui {
 
     /**
      * Let a pane made by {@link #scrollColumn} scroll sideways rather than
-     * squeeze a fixed-width table: the wide settings pages do this when
+     * squeeze a fixed-width table: settings pages do this when
      * the window is narrower than their widest table.
      */
     public static void columnFitsFixedRows(JScrollPane sp) {
@@ -710,7 +710,7 @@ public final class Ui {
      */
     public static void leftAlign(JTable t) {
         // Text sits 4px inside its column, and 8px inside the table's first one,
-        // for both the header and the rows.
+        // spacing both the header and the rows.
         javax.swing.table.DefaultTableCellRenderer left = new javax.swing.table.DefaultTableCellRenderer() {
             @Override public Component getTableCellRendererComponent(JTable tb, Object v, boolean sel, boolean focus, int row, int column) {
                 super.getTableCellRendererComponent(tb, v, sel, focus, row, column);
@@ -1014,7 +1014,7 @@ public final class Ui {
      * place. Pass label, component, label, component, ...
      */
     /**
-     * A label-and-field form laid out as the side panels are drawn:
+     * A label-and-field form laid out as the side panels are:
      * labels left-aligned in a shared first column and fields stretched across
      * the rest of the width, rather than right-aligned labels beside fields at
      * their natural size.
@@ -1037,7 +1037,7 @@ public final class Ui {
      * explanatory paragraph before the controls.
      */
     public static JPanel section(String title, String description, JComponent body) {
-        // The side panels' spacing: a rule across the whole
+        // The side panels: a rule across the whole
         // panel, the title's centre 20px under it, the paragraph 12px under
         // the title row, the controls 14px under that, and 10px beneath.
         JPanel p = new JPanel(new BorderLayout());
@@ -1084,8 +1084,8 @@ public final class Ui {
      * (or a plain value) filling the rest, {@code height} tall.
      */
     /**
-     * A height given at the smallest font (11px), as it is at
-     * the font in use. It keeps its padding and lets a row grow by
+     * A height measured at the smallest font (11px), as it is at
+     * the font in use. The padding stays and lets a row grow by
      * exactly what its text grows: a 22px field at 11px is 24px at 13px.
      */
     public static int tall(int at11) { return at11 + Theme.FONT_SIZE - Theme.DEFAULT_FONT_SIZE; }
@@ -1130,11 +1130,11 @@ public final class Ui {
     /** A height or inset that grows half as fast again as the font: a 25px heading row is 28px at 13px. */
     public static int roomy(int at11) { return at11 + Math.round(fontGrowth() * 1.5f); }
 
-    /** The width to ask for where {@link #wide} is applied but {@code px} is kept at every font size. */
+    /** The width to ask for where {@link #wide} is applied but {@code px} stays the same at every font size. */
     public static int unwide(int px) { return Math.round(px * (float) px / wide(px)); }
 
     /**
-     * A fixed width given in scaled units: a 420px table
+     * A fixed width in scaled units: a 420px table
      * at 11px is 560px at 13px (a third wider for those two pixels of font).
      */
     public static int wide(int at11) { return Math.round(at11 * (1 + fontGrowth() / 6f)); }
@@ -1255,7 +1255,7 @@ public final class Ui {
      * "Crawl paths view" switch. The segments abut with square inner edges and
      * the outer corners rounded, the chosen one filled with the control colour
      * and the rest with the segment grey; {@code onChoose} is handed the chosen
-     * index. Geometry and both fills come from the theme.
+     * index. Geometry and both fills are fixed.
      */
     public static JPanel segmented(java.util.function.IntConsumer onChoose, String... labels) {
         JPanel p = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
@@ -1300,8 +1300,7 @@ public final class Ui {
     /**
      * A filter chip: a fully rounded pill that toggles on and off, as the
      * Collaborator's HTTP / DNS / SMTP filters are drawn. Off it is the page
-     * colour inside a grey outline with bold dark text, measured from the
-     * design; on it takes the control colour, like every other
+     * colour inside a grey outline with bold dark text; on it takes the control colour, like every other
      * switched-on control. The accent is not used here, because it belongs to
      * the one button that starts an action and this toolbar already has one.
      */
@@ -1344,8 +1343,8 @@ public final class Ui {
     }
 
     /**
-     * Boolean cells: a tick when true and nothing when false, as the table
-     * draws Params / Edited / TLS; an editable cell keeps its check box.
+     * Boolean cells: a tick when true and nothing when false, as
+     * Params / Edited / TLS are drawn; an editable cell keeps its check box.
      */
     public static final class TickRenderer extends javax.swing.table.DefaultTableCellRenderer {
         private final javax.swing.table.TableCellRenderer box = new JTable().getDefaultRenderer(Boolean.class);

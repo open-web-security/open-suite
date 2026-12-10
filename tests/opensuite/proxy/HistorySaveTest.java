@@ -13,7 +13,7 @@ import java.util.List;
 
 /**
  * Saving the proxy history whole: every row the table shows is taken, in the
- * table's order, and goes out as an items file that can be read back.
+ * table's order, and goes out as an items file.
  */
 public final class HistorySaveTest {
 

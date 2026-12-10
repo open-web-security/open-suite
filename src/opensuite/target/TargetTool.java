@@ -980,8 +980,8 @@ public class TargetTool implements ToolModule {
         t.setBorder(Ui.pad(5, 10, 5, 14));
         menu.add(t);
         menu.addSeparator();
-        // One item that reads as the opposite of the node's state, as in the
-        // reference: a node already in scope offers to leave it.
+        // One item that reads as the opposite of the node's state:
+        // a node already in scope offers to leave it.
         boolean inScope = node.service != null
                 && ctx.scope().isInScope(node.service, node.isHost ? "/" : node.path);
         if (inScope) {
@@ -1034,7 +1034,7 @@ public class TargetTool implements ToolModule {
         }
 
         if (single) {
-            // One request: the send-to tools, as listed for an item.
+            // One request: the send-to tools for an item.
             for (String tool : ctx.sinkNames()) {
                 if (opensuite.ui.Engagement.isEngagement(tool) || "scanner".equals(tool)) continue;
                 final String to = tool; final LogEntry e = le;

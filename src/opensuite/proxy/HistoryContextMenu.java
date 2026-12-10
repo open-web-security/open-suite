@@ -14,7 +14,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Right-click actions for a history table, in this order: scope,
+ * Right-click actions for a history table, in order: scope,
  * scanning, send-to for each tool, record an issue, open in browser,
  * engagement tools, notes and highlight, delete and clear, copy, save, site
  * map, documentation.
@@ -99,7 +99,7 @@ public class HistoryContextMenu {
         menu.add(title);
         menu.addSeparator();
 
-        // In order, with its groups and marks.
+        // In order, with the groups and marks.
         boolean inScope = single && ctx.scope().isInScope(first);
         if (inScope) {
             addK(menu, "Remove from scope", null, () -> {
@@ -120,7 +120,7 @@ public class HistoryContextMenu {
         addK(menu, "Active scan selected message", null, () -> scan(sel, true));
 
         menu.addSeparator();
-        // The tools a request is sent to from here, in order.
+        // The tools sent to from here, in order.
         List<String> sinks = ctx.sinkNames();
         for (String tool : List.of("intruder", "repeater", "sequencer", "comparer", "decoder", "organizer")) {
             if (!sinks.contains(tool)) continue;
@@ -321,7 +321,7 @@ public class HistoryContextMenu {
         return addK(menu, label, hotkey, action, null);
     }
 
-    /** A row with its mark drawn in the left margin. */
+    /** A row with its mark in the left margin. */
     private JMenuItem addK(JComponent menu, String label, String hotkey, Runnable action, Icon mark) {
         JMenuItem mi = mark == null ? new JMenuItem(label) : new opensuite.ui.GutterMenuItem(label, mark);
         mi.setFont(Ui.PLAIN);

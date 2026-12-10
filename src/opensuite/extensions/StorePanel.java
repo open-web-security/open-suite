@@ -16,8 +16,7 @@ import java.util.Locale;
  * Extensions > Store: a searchable list of the engine's marketplace add-ons on
  * the left and the selected add-on's detail card on the right: name and authors,
  * version and update date (when known), description, features, usage, source
- * and estimated system impact, with Install at the top. Laid out as the
- * fields above are listed. Ratings and popularity are left out: the marketplace
+ * and estimated system impact, with Install at the top. Ratings and popularity are left out: the marketplace
  * publishes neither. An installed add-on is removed on the Installed tab.
  */
 public final class StorePanel extends JPanel {
@@ -75,8 +74,8 @@ public final class StorePanel extends JPanel {
                 "The store lists the scan engine's add-ons from the ZAP marketplace. Install downloads one, with anything it needs, "
                 + "and adds it to the engine; Reinstall fetches its latest version again. An add-on you installed is removed on the Installed tab. "
                 + "The three dots hold the table's layout, Refresh list, and Import add-on file for a .zap file you already have.");
-        // Filter at the left. The choices it could offer are Featured, Recently updated and
-        // the maker's own; the marketplace says nothing of the first two, so the one that can be told is offered.
+        // Filter at the left. Of Featured, Recently updated and the maker's own, the marketplace
+        // says nothing of the first two, so the one that can be told is offered.
         JButton filterButton = new JButton("Filter", Glyphs.funnel(15, Theme.TEXT));
         filterButton.setFont(Ui.PLAIN);
         filterButton.setFocusPainted(false);

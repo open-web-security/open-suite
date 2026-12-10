@@ -1,7 +1,7 @@
 package opensuite.ui;
 
 /**
- * Classifies the "engagement tool" sinks, which the menus group in an
+ * Classifies the "engagement tool" sinks, which are grouped in an
  * Engagement tools submenu rather than listing flat beside Repeater and Intruder.
  */
 public final class Engagement {

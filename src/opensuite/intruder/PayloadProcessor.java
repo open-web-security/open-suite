@@ -14,8 +14,8 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Payload processing and payload encoding, laid out as follows: we draw
- * them: an ordered list of rules with Add / Edit / Remove / Up / Down beside
+ * Payload processing and payload encoding, laid out
+ * as an ordered list of rules with Add / Edit / Remove / Up / Down beside
  * it, then a separate encoding block.
  *
  * <p>{@link #process} runs a payload through each enabled rule in order and
@@ -29,7 +29,7 @@ public class PayloadProcessor extends JPanel {
             "do not modify", "to lower case", "to upper case", "to Propername", "to ProperName"
     };
 
-    /** What a rule does, in the order they are listed. The label is what the list and the table show. */
+    /** What a rule does, in order. The label is what the list and the table show. */
     enum Kind {
         PREFIX("Add prefix"),
         SUFFIX("Add suffix"),
@@ -186,7 +186,7 @@ public class PayloadProcessor extends JPanel {
         table.setRowSelectionInterval(to, to);
     }
 
-    /** Enabled / Rule, the labels of the two columns. */
+    /** Enabled / Rule, the two columns. */
     private final class RuleModel extends AbstractTableModel {
         private final String[] cols = {"Enabled", "Rule"};
         @Override public int getRowCount() { return rules.size(); }
@@ -335,7 +335,7 @@ public class PayloadProcessor extends JPanel {
     }
 
     /**
-     * Add or edit one rule in its own window: a line of
+     * Add or edit one rule, laid out as a window with a line of
      * guidance beside a help mark, the rule type across the width, and under
      * it only what that type needs.
      */

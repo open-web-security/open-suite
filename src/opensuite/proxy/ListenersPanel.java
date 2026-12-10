@@ -8,7 +8,7 @@ import javax.swing.table.AbstractTableModel;
 import java.awt.*;
 
 /**
- * Add, edit, start and stop proxy listeners, laid out as follows:
+ * Add, edit, start and stop proxy listeners, laid out as
  * an Add / Edit / Remove column at the left of the table, the listeners
  * themselves across it, and the CA certificate actions beneath.
  */

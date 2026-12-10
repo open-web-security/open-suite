@@ -21,7 +21,7 @@ import java.util.List;
  */
 public final class SinglePacketH2 implements BatchSender {
 
-    /** How long the server has to open every stream before the final frames are released. */
+    /** How long the server has to open every stream before the final frames are released: 100 ms. */
     static final int SETTLE_MILLIS = 100;
 
     private volatile Socket socket;

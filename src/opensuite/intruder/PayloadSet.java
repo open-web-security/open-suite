@@ -77,8 +77,8 @@ public class PayloadSet extends JPanel {
     }
 
     /**
-     * Put the panel's count rows directly under the type row, which is the
-     * order that reads best: position, type, then the two counts.
+     * Put the panel's count rows directly under the type row, in the
+     * order: position, type, then the two counts.
      */
     void setSummary(javax.swing.JLabel payloadCount, javax.swing.JLabel requestCount) {
         body.remove(typeRow);

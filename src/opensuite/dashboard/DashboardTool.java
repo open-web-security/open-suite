@@ -128,7 +128,7 @@ public class DashboardTool implements ToolModule {
     private final JLabel cfgConfig = Ui.label("");
 
     // Task progress: the metrics we can source honestly from the ZAP engine,
-    // shown in two columns side by side. Pending items and
+    // shown in two columns. Pending items and
     // network errors are not reported by the engine we poll, so they are left
     // out rather than shown as a fixed zero.
     private final JLabel progTotalItems   = Ui.label("");
@@ -254,7 +254,7 @@ public class DashboardTool implements ToolModule {
         issueRequestTab.add(issueRequest, BorderLayout.CENTER);
         issueResponseTab.add(issueResponse, BorderLayout.CENTER);
 
-        // The two default tasks the dashboard starts with: a live passive
+        // The two default tasks: a live passive
         // crawl and a live passive audit, both capturing from the Proxy. Scans
         // the user starts add their own tasks on top of these.
         liveCrawl = new ScanTask(ScanTask.Type.LIVE_PASSIVE,
@@ -1012,7 +1012,7 @@ public class DashboardTool implements ToolModule {
     /** The colour of a link in a card heading: a deep shade of the accent, underlined. */
     private static Color linkColour() { return Theme.dark ? Theme.shade(Theme.ACCENT, 1.45f) : Theme.shade(Theme.ACCENT, 0.8f); }
 
-    /** An underlined link, used for a card's action. */
+    /** An underlined link, for a card's action. */
     private static JLabel accentLink(String text, Runnable onClick) {
         JLabel l = new JLabel(text) {
             @Override protected void paintComponent(Graphics g) {
@@ -1310,7 +1310,7 @@ public class DashboardTool implements ToolModule {
                 chips.add(Box.createVerticalStrut(7));
             }
             chips.add(filterRule());
-            // The confidence group is headed with Verified. No issue here is marked verified,
+            // Verified heads the confidence group. No issue here is marked verified,
             // so the chip is shown and kept, and hides nothing.
             chips.add(filterChip("Verified", verified[0], on -> verified[0] = on));
             chips.add(Box.createVerticalStrut(7));
@@ -3280,7 +3280,7 @@ public class DashboardTool implements ToolModule {
             for (opensuite.core.Scope.Rule r : custom.exclude()) own.exclude().add(r);
         }
 
-        // The card reads plainly: what the job is, of what, and the
+        // The card reads: what the job is, of what, and the
         // configuration it runs with, e.g. "Crawl and audit of host" over
         // "Crawl and audit - Lightweight".
         // The port is part of the name when it is not the usual one: two sites on one host are two things.
@@ -3532,7 +3532,7 @@ public class DashboardTool implements ToolModule {
             catch (java.text.ParseException e) { return 0; }
         }
 
-        /** The host as it is written: with its scheme. */
+        /** The host with its scheme. */
         private static String site(Issue i) { return i.service() == null ? i.host() : i.service().url(); }
 
         IssueTableModel(String[] columns) {

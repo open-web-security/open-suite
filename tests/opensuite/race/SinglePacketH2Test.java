@@ -80,7 +80,7 @@ public final class SinglePacketH2Test {
         });
 
         Harness.test("the settle is 100 ms", () -> {
-            Expect.equal(SinglePacketH2.SETTLE_MILLIS, 100, "a 100 ms settle");
+            Expect.equal(SinglePacketH2.SETTLE_MILLIS, 100, "100 ms");
         });
     }
 }

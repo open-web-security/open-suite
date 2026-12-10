@@ -737,7 +737,7 @@ public final class RenderBrowserTest {
                 server.seen.clear();
                 for (int i = 0; i < 14; i++) server.page("/hop" + i, "302", "/hop" + (i + 1));
                 Expect.isNull(RenderBrowser.fetched(server.at("/hop0"), null, null, 0), "an address that only ever sends on comes to nothing");
-                Expect.equal(server.seen.size(), 10, "after ten requests at most: " + server.seen);
+                Expect.equal(server.seen.size(), 10, "after ten requests: " + server.seen);
                 server.page("/toport", "302", server.at("/arrived.txt"));
                 server.page("/arrived.txt", "text/plain", "arrived");
                 server.seen.clear();

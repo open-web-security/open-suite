@@ -93,7 +93,7 @@ public final class PayloadProcessorTest {
 
         Harness.test("the rule window has a box for every type that needs one", () -> {
             for (PayloadProcessor.Kind k : PayloadProcessor.Kind.values()) Expect.isTrue(!k.label.isBlank(), "labelled");
-            Expect.equal(PayloadProcessor.Kind.values().length, 14, "all fourteen types");
+            Expect.equal(PayloadProcessor.Kind.values().length, 14, "fourteen types");
             Expect.equal(PayloadProcessor.Kind.values()[0].label, "Add prefix", "first in its order");
         });
 

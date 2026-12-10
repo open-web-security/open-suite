@@ -4,8 +4,8 @@ import javax.swing.*;
 import java.awt.*;
 
 /**
- * A menu row with its mark drawn in the left margin. The point of
- * it: the row's text stays on the same edge as rows without a mark, rather
+ * A menu row with its mark drawn in the left margin:
+ * the row's text stays on the same edge as rows without a mark, rather
  * than every row's text moving right to make room.
  */
 public class GutterMenuItem extends JMenuItem {

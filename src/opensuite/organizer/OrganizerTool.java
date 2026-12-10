@@ -164,14 +164,13 @@ public class OrganizerTool implements ToolModule {
         Ui.balance(split, 0.4);
 
         // The chosen collection's contents, under its own heading and a
-        // "Contents" sub-tab beneath it.
+        // "Contents" sub-tab.
         JPanel contents = new JPanel(new BorderLayout());
         contents.add(buildFilterBar(), BorderLayout.NORTH);
         contents.add(split, BorderLayout.CENTER);
 
         // An empty collection shows only a full-pane hint, with no filter bar or
-        // message editors at all; they return with the
-        // first saved item.
+        // message editors; they return with the first saved item.
         contentsArea = new JPanel(contentsCards);
         contentsArea.add(contents, "full");
         contentsArea.add(emptyState(), "collection-empty");

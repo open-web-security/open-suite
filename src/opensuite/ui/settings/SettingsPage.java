@@ -13,7 +13,7 @@ import java.util.EnumSet;
 import java.util.List;
 
 /**
- * A settings page in the standard layout: a stack of blocks, each with a
+ * A settings page: a stack of blocks, each with a
  * help mark and title on the left, a "User setting" / "Project setting" pill
  * on the right, then a restore-defaults mark beside the description, then the
  * controls. The page remembers which kinds of setting it holds so the
@@ -186,8 +186,8 @@ public class SettingsPage extends OptionsPage {
     private static final String OVERRIDE = "opensuite.settings.override";
 
     /**
-     * The "Override options for this project only" row, and the way we draw
-     * it: a white box across the section, 42px tall, with a small switch.
+     * The "Override options for this project only" row:
+     * a white box across the section, 42px tall, with a small switch.
      */
     public static JPanel overrideRow(Settings s, String key) {
         opensuite.ui.SmallSwitch sw = new opensuite.ui.SmallSwitch(s.getBool(key, false));

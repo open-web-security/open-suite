@@ -59,7 +59,7 @@ public final class ToolPages {
                 opensuite.ui.Sections.gap(5),
                 opensuite.ui.Sections.caption("Log folder"),
                 SettingsPage.line(22, log[0], 5, log[1]));
-        // The extra browser settings follow the standard ones.
+        // Open Suite's own browser settings.
         if (existing != null) p.addSection(existing);
         return p;
     }

@@ -119,8 +119,8 @@ public final class ResourcePoolPanel extends JPanel {
         add(page, BorderLayout.CENTER);
 
         Runnable sync = () -> {
-            // The new pool's controls stay live whichever choice is made, as the
-            // reference leaves them; each still follows the tick box above it.
+            // The new pool's controls stay live whichever choice is made;
+            // each still follows the tick box above it.
             {
                 concurrent.setEnabled(limitConcurrent.isSelected());
                 boolean d = delayOn.isSelected();

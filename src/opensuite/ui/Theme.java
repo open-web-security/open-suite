@@ -55,8 +55,7 @@ public final class Theme {
     public static Color ACCENT_LIGHT = new Color(0xCA, 0xDA, 0xF0);
     /**
      * The colour of switched-on controls: check marks, radio dots, toggles,
-     * filter chips, selection bars. Chosen as the app's main blue, where it
-     * is by far the most common saturated blue.
+     * filter chips, selection bars. A saturated blue.
      */
     public static Color CONTROL      = new Color(0x26, 0x63, 0x9C);
     /** The tint behind a selected card or list row, sampled from the same frames. */
@@ -66,7 +65,7 @@ public final class Theme {
     /**
      * Tab titles. An unselected tab stays near-black rather than
      * greying it out: the selected tab is marked by its underline, not by the
-     * others fading. Both values are chosen for that reason.
+     * others fading.
      */
     public static Color TAB_TEXT     = new Color(0x2B, 0x2B, 0x2B);
     public static Color TAB_TEXT_ON  = new Color(0x00, 0x00, 0x00);
@@ -140,7 +139,7 @@ public final class Theme {
     public static void configure(boolean darkMode) {
         dark = darkMode;
         if (darkMode) {
-            // The dark theme, each colour chosen by hand: a
+            // The dark theme: a
             // blue-grey page, darker tables and editors, lighter headers and
             // buttons, a steel-blue selection, and the same orange accent.
             BG                 = new Color(0x32, 0x33, 0x34);
@@ -322,8 +321,8 @@ public final class Theme {
 
     /**
      * The desktop's own interface font size in pixels, or 0 when the desktop
-     * does not say. We follow it (a 10 point font at 96 dpi is 13
-     * pixels), so on a real desktop both draw at the same size; only a bare
+     * does not say. The suite follows it (a 10 point font at 96 dpi is 13
+     * pixels), so on a real desktop it draws at the desktop's size; only a bare
      * display with no desktop settings falls back to the smaller default.
      */
     static int desktopFontSize() {
@@ -363,8 +362,8 @@ public final class Theme {
 
     /**
      * Read the desktop's text smoothing. Forcing plain
-     * greyscale instead made every label look lighter and thinner than the
-     * reference on a desktop that uses subpixel rendering.
+     * greyscale instead made every label look lighter and thinner
+     * on a desktop that uses subpixel rendering.
      * {@code -Dopensuite.textSmoothing=grey|lcd} overrides it.
      */
     static void readTextSmoothing() {
@@ -557,7 +556,7 @@ public final class Theme {
         d.put("Table.selectionBackground", sel);
         d.put("Table.selectionForeground", text);
         // Zebra striping (Settings > Display > Table appearance), on by default as
-        // in the table: every standard cell renderer honours this colour.
+        // every standard cell renderer honours this colour.
         boolean zebra = true;
         try { zebra = !"off".equals(java.util.prefs.Preferences.userRoot().node("opensuite.v1").get("ui.zebra", "on")); }
         catch (Exception ignored) {}
@@ -614,7 +613,7 @@ public final class Theme {
             d.put(k + ".acceleratorSelectionForeground", text);
             d.put(k + ".acceleratorDelimiter", "+");
             d.put(k + ".acceleratorFont", font);
-            // Swing rounds a row's height up to an odd number unless told not to; these rows are 22px.
+            // Swing rounds a row's height up to an odd number unless told not to; the rows are 22px.
             d.put(k + ".evenHeight", Boolean.TRUE);
         }
         d.put("Menu.arrowIcon", new MenuChevron());

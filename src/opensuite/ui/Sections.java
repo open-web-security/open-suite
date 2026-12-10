@@ -8,8 +8,8 @@ import java.awt.geom.Path2D;
  * The one way a tool page lays out its settings: a column of sections, each
  * with a help mark in a left gutter, a bold heading, a paragraph, then its
  * controls, all starting on the same left edge. Sections are parted by a
- * hairline. Every measurement here sets one grid, so a page
- * built from these pieces lines up with it without any per-page nudging:
+ * hairline. Every measurement here is fixed, so a page
+ * built from these pieces lines up without any per-page nudging:
  *
  * <pre>
  *   10px margin (11 with the window edge) | 31px gutter (20px icons) | content from x = 42
@@ -289,8 +289,8 @@ public final class Sections {
     }
 
     /**
-     * A table (in its scroll pane) with a small black arrow that it
-     * draws at its right edge. Clicking the arrow grows the table to show more
+     * A table (in its scroll pane) with a small black arrow drawn
+     * at its right edge. Clicking the arrow grows the table to show more
      * rows, and clicking again puts it back.
      */
     public static JComponent withArrow(JComponent table, int widthAt11, int height) {

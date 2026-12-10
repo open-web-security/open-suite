@@ -16,7 +16,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 /**
  * The Intruder tool: automated customised attacks. Each numbered tab is one
  * attack configuration with its own target, payload positions, payload sets,
- * resource pool and settings, kept per tab; sending a request to
+ * resource pool and settings; sending a request to
  * Intruder opens it in a new tab. Starting an attack opens a results window
  * that fills in as responses arrive.
  */

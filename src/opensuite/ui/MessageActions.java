@@ -82,8 +82,8 @@ public final class MessageActions {
     }
 
     /**
-     * Show a captured response in a proxied browser the way a testing tool should
-     * do: the stored bytes are parked behind a sentinel URL on the proxy, which
+     * Show a captured response in a proxied browser:
+     * the stored bytes are parked behind a sentinel URL on the proxy, which
      * redirects the browser to the genuine address and serves the response for
      * that hit. The browser therefore shows the real URL while rendering exactly
      * what was captured, and the view is confined to a browser that is proxied

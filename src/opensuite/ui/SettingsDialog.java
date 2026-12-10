@@ -56,7 +56,7 @@ public final class SettingsDialog {
         PANES.put(category, pane);
     }
 
-    /** The tree: section -> pages, in display order. */
+    /** The tree: section -> pages, in order. */
     /**
      * Every settings page, built. Used by the test that opens all of them: a
      * page that throws on construction takes the whole dialog down, and that
@@ -734,8 +734,7 @@ public final class SettingsDialog {
      */
     /**
      * A sub-tab that is really a button: choosing it opens the Settings window
-     * at {@code category} rather than showing a page with a button on it, which
-     * is what the user expects. The component itself is never seen; the tab
+     * at {@code category} rather than showing a page with a button on it. The component itself is never seen; the tab
      * strip snaps back to where it was.
      *
      * <p>The heading and note are kept for the brief moment the pane is shown

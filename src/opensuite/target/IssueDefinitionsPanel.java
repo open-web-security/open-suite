@@ -18,7 +18,7 @@ import java.util.function.Supplier;
  * The Target > Issues tab: a catalogue of every issue the scan engine can
  * detect, an "Issue definitions" reference. Populated from the engine's
  * active and passive scan rules, loaded lazily the first time it is shown.
- * Laid out as two panes: the list on the left under a
+ * The list on the left under a
  * heading, the chosen definition on the right, Open in browser above it.
  */
 public class IssueDefinitionsPanel extends JPanel {
@@ -191,7 +191,7 @@ public class IssueDefinitionsPanel extends JPanel {
 
     private static final int TITLE_GAP = 5, FIRST_GAP = 15, HEAD_GAP = 18, TEXT_GAP = 6;
 
-    /** The definition as the right-hand pane shows it, in its usual order of headings. */
+    /** The definition as the right-hand pane shows it, with its headings in order. */
     static String describe(Def d, String severity) {
         // Spacing: heading, then its text 27px on, the next heading 40px after that.
         String h = "<p style='margin:" + HEAD_GAP + "px 0 0 0'><b>", t = "<p style='margin:" + TEXT_GAP + "px 0 0 0'>", l = "<ul style='margin:" + TEXT_GAP + "px 0 0 18px;padding:0'>";

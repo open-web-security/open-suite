@@ -12,8 +12,8 @@ import java.util.List;
 import java.util.concurrent.*;
 
 /**
- * Intercept lists every held message at once, HTTP and WebSocket together, as
- * one table (Time, Type, Direction, Method, URL, Status code,
+ * Intercept lists every held message at once, HTTP and WebSocket together
+ * (Time, Type, Direction, Method, URL, Status code,
  * Length), and any of them can be forwarded or dropped in any order.
  */
 public final class InterceptQueueTest {
@@ -73,7 +73,7 @@ public final class InterceptQueueTest {
             finally { pool.shutdownNow(); }
         });
 
-        Harness.test("the Intercept tab lists the held messages with their columns, and Forward acts on the chosen row", () -> {
+        Harness.test("the Intercept tab lists the held messages with its columns, and Forward acts on the chosen row", () -> {
             try {
                 java.nio.file.Path dir = Files.createTempDirectory("ot-intercept-queue");
                 SuiteContext ctx = new SuiteContext();
@@ -102,7 +102,7 @@ public final class InterceptQueueTest {
                     for (int i = 0; i < 7; i++) row[i] = String.valueOf(table.getValueAt(r, i));
                     table.setRowSelectionInterval(r, r);
                 });
-                Expect.equal(String.join("|", cols), "Time|Type|Direction|Method|URL|Status code|Length", "the queue's columns");
+                Expect.equal(String.join("|", cols), "Time|Type|Direction|Method|URL|Status code|Length", "the columns");
                 Expect.equal(row[1] + "|" + row[2] + "|" + row[3] + "|" + row[4], "HTTP|Request|GET|http://example.test/two", "the row: " + String.join("|", row));
                 JButton forward = null;
                 for (JButton b : all(panel[0], JButton.class)) if ("Forward".equals(b.getText())) forward = b;

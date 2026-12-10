@@ -45,7 +45,7 @@ class SimpleListGenerator extends AbstractGenerator {
         clear.addActionListener(e -> { model.setRowCount(0); changed(); });
         dedupe.addActionListener(e -> deduplicate());
 
-        // Layout: the button column to the left of a plain list
+        // The button column to the left of a plain list
         // (no header), then Add with its entry field across the row, and the
         // built-in list chooser across the full width under that.
         table.setTableHeader(null);

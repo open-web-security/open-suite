@@ -14,7 +14,7 @@ import java.awt.geom.RoundRectangle2D;
 /**
  * A tree whose selection is a rounded band across the whole pane rather than a
  * box round the label, on the page colour, with 24px rows. A click anywhere on
- * a row selects it. Measurements of the site map tree: the band
+ * a row selects it. Measurements for the site map tree: the band
  * 5px in from each side, the handle 26px in, the icon 38px, the text 55px.
  */
 public class RowTree extends JTree {
@@ -89,8 +89,8 @@ public class RowTree extends JTree {
     private boolean connectors;
 
     /**
-     * Join each row to the one it belongs under, the way a tree view
-     * does: a thin line down from the parent, a stub across to each child, a
+     * Join each row to the one it belongs under, as in the site map:
+     * a thin line down from the parent, a stub across to each child, a
      * dot where a top-level row sits on the line and a small ring in place of
      * the handle on a row with nothing under it. Rows are 27px with these.
      */

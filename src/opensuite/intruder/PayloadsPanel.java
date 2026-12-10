@@ -55,7 +55,7 @@ public class PayloadsPanel extends JPanel {
             }
         });
 
-        // Everything scrolls as one column, like the other side panels:
+        // Everything scrolls as one column, as a side panel does:
         // the payload position, then the set in front (its type, the two
         // counts and its sections).
         JPanel top = opensuite.ui.Sections.column(0, Ui.labelled("Payload position:", LABEL_WIDTH, setCombo, 22));

@@ -41,8 +41,8 @@ public final class TabStrip {
     }
 
     /**
-     * The deeper shade of a group's colour that the suite draws its outline, the lines between its
-     * tabs, its folder and its count's badge in.
+     * The deeper shade of a group's colour for its outline, the lines between its
+     * tabs, its folder and its count's badge.
      */
     public static Color groupLine(Color c) { return Theme.shade(c, 0.89f); }
 

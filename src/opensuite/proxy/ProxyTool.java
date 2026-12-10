@@ -307,7 +307,7 @@ public class ProxyTool implements ToolModule {
         /** A button and its dropdown chevron drawn as one control. */
         /**
          * The Forward / Drop pair: one rounded shape carrying a label and a
-         * chevron, sized and coloured to sit with the rest of the toolbar.
+         * chevron.
          *
          * <p>There are two styles: Forward as a flat grey slab, and
          * Drop as white with a hairline and a divider before its chevron. The
@@ -533,7 +533,7 @@ public class ProxyTool implements ToolModule {
             Ui.styleTable(queue);
             queue.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
             queue.getColumnModel().getColumn(2).setCellRenderer(new DirectionCell());
-            // Proportions across the window; the columns fill the width.
+            // In fixed proportions; the columns fill the width.
             queue.setAutoResizeMode(JTable.AUTO_RESIZE_ALL_COLUMNS);
             int[] widths = {158, 89, 214, 144, 1610, 215, 146};
             for (int i = 0; i < widths.length; i++) queue.getColumnModel().getColumn(i).setPreferredWidth(widths[i]);
@@ -750,7 +750,7 @@ public class ProxyTool implements ToolModule {
             this.respView = new MessageEditor(ctx, MessageEditor.RESPONSE, false);
 
             Ui.styleTable(table);
-            // Shown in a fixed order: cookies before the time, the listener port before the timer.
+            // In order: cookies before the time, the listener port before the timer.
             table.moveColumn(15, 14);
             table.moveColumn(17, 16);
             // #, host, method, URL, params, edited, status, length, MIME, ext, title, notes, TLS, IP, cookies, time, port, timer
@@ -871,7 +871,7 @@ public class ProxyTool implements ToolModule {
             return box;
         }
 
-        /** 5px more is left under a block that ends in tick boxes below a table. */
+        /** 5px more under a block that ends in tick boxes below a table. */
         private static JComponent tail() {
             JPanel p = new JPanel(null);
             p.setOpaque(false);
@@ -889,8 +889,7 @@ public class ProxyTool implements ToolModule {
                     "A listener is an address and port where the Proxy accepts requests from your browser. Set your browser to use one of them as its proxy server.",
                     null, new ListenersPanel(ctx, server));
 
-            // The two chains, each with its own switch, as the tab
-            // separates them. The chain itself is evaluated by ProxyRule.
+            // The two chains, each with its own switch. The chain itself is evaluated by ProxyRule.
             JCheckBox interceptReq = option(s, "interceptRequests", true, "Intercept requests based on the following rules:", v -> server.interceptRequests = v);
             page.block("Request interception rules", SettingsPage.Kind.PROJECT,
                     "Which requests are held in the Intercept tab, so that you can read and edit them before they are sent on.",

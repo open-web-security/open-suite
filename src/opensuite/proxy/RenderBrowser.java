@@ -184,7 +184,7 @@ public final class RenderBrowser {
     }
 
     /**
-     * The largest response a page is handed, unpacked: 75 MiB,
+     * The largest response a page is handed, unpacked: 75 MiB at most,
      * or less where there is little memory. A larger one fails, as a request
      * the network refused.
      */
@@ -476,7 +476,7 @@ public final class RenderBrowser {
         return new HttpMessage(b.toString().getBytes(StandardCharsets.ISO_8859_1));
     }
 
-    /** How many requests one request of a page may become, each sent on by the last, before it is given up. */
+    /** How many requests one request of a page may become, each sent on by the last, before it is given up: 10. */
     static final int MAX_HOPS = 10;
 
     /**

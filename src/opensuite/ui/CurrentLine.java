@@ -6,8 +6,8 @@ import javax.swing.text.JTextComponent;
 import java.awt.*;
 
 /**
- * The faint band behind the line the caret is on, as the message editors
- * draw it. It is a highlight, so it sits under the text and under a selection.
+ * The faint band behind the line the caret is on.
+ * It is a highlight, so it sits under the text and under a selection.
  */
 public final class CurrentLine {
     private CurrentLine() {}

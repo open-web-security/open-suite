@@ -8,7 +8,7 @@ import java.awt.*;
 import java.util.List;
 
 /**
- * One interception rule chain, laid out as follows: the
+ * One interception rule chain: the
  * "intercept based on these rules" switch with a note when master interception
  * is off, an Add / Edit / Remove / Up / Down column at the left of the table,
  * and the chain itself across it.

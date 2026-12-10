@@ -9,7 +9,7 @@ import java.awt.event.ActionEvent;
 import java.awt.event.KeyEvent;
 
 /**
- * The editor keyboard shortcuts provided on the request and
+ * The editor keyboard shortcuts on the request and
  * response editors: undo and redo, and delete-line. Native Swing already gives
  * word and paragraph navigation, select-all and clipboard actions, so only the
  * ones Swing lacks are added here.

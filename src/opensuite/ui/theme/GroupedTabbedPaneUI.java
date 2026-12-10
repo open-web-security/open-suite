@@ -5,7 +5,7 @@ import opensuite.ui.Theme;
 import java.awt.*;
 
 /**
- * Flat tabs whose last few sit in one rounded box, as drawn for the
+ * Flat tabs whose last few sit in one rounded box, as in the
  * Issues tab's "In-band | Request | Response": the first of the group is a
  * label that cannot be chosen, the others are tabs filled when chosen and never
  * underlined.

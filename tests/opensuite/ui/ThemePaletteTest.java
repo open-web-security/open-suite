@@ -72,7 +72,7 @@ public final class ThemePaletteTest {
             }
         });
 
-        Harness.test("the sampled colours are the ones the theme uses", () -> {
+        Harness.test("the sampled colours are the ones in use", () -> {
             // #26639C is the fill of the site map's selected "URL view"
             // segment and of the selected task card's edge bar. #EAEFF5 is
             // that card's fill and #DFDFDF the unselected segment. The project's

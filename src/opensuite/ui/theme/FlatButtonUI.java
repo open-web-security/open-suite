@@ -70,7 +70,7 @@ public class FlatButtonUI extends BasicButtonUI {
             int corner = Theme.RADIUS * 2;
             if ("right".equals(joined)) g2.fillRect(c.getWidth() - corner, 0, corner, c.getHeight());
             else if ("left".equals(joined)) {
-                // The arrow part is drawn a shade darker, with a light line between it and its button.
+                // The arrow part is a shade darker, with a light line between it and its button.
                 if (primary && m.isEnabled() && !m.isRollover() && !m.isPressed()) {
                     g2.setColor(Theme.ACCENT_DARK);
                     g2.fill(new RoundRectangle2D.Float(0, 0, c.getWidth(), c.getHeight(), corner, corner));

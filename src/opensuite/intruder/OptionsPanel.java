@@ -84,7 +84,7 @@ public class OptionsPanel extends OptionsPage {
     private final JCheckBox h2Default = Ui.check("Default to HTTP/2 if the server supports it", true);
 
     public OptionsPanel() {
-        // In a fixed order. Each section's second gutter mark puts it
+        // In order. Each section's second gutter mark puts it
         // back as a new attack has it.
         restore = () -> saveToProject.setSelected(false);
         JPanel save = section("Save attack",
@@ -219,10 +219,10 @@ public class OptionsPanel extends OptionsPage {
                 opensuite.ui.Sections.fill(overrideRow(h2Override, "Override the project-level HTTP/2 setting")),
                 opensuite.ui.Sections.gap(10), OptionsPage.indent(h2Default, 16));
         restore = null;
-        // This pane is laid out a little wider than the panel shows
-        // and lets it scroll sideways, so its paragraphs break where they do there.
+        // This pane is laid out a little wider than the panel shows and
+        // scrolls sideways, so its paragraphs break at a fixed width.
         setMinWidth(MIN_WIDTH);
-        setWheelStep(25);   // 25px a notch here
+        setWheelStep(25);   // 25px a notch
     }
 
     /** The width the pane is laid out at when the panel is narrower. */

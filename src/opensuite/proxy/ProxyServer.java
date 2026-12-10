@@ -52,7 +52,7 @@ public class ProxyServer {
     public volatile boolean http10 = false;
     public volatile boolean logOutOfScope = true;
     public volatile boolean stripProxyHeaders = true;
-    // Settings > Tools > Proxy > Miscellaneous, each under its own name.
+    // Settings > Tools > Proxy > Miscellaneous, each by its name there.
     public volatile boolean http10Responses = false;
     public volatile boolean closeResponses = false;
     public volatile boolean closeRequests = false;
@@ -949,7 +949,7 @@ public class ProxyServer {
      * Take out the headers meant for the proxy itself. A client that asked the
      * proxy to keep its connection open, and said nothing of the connection to
      * the server, is taken to want the same there: the request goes on with
-     * "Connection: keep-alive" set on it.
+     * "Connection: keep-alive".
      */
     static void stripProxyHeaders(HttpMessage request) {
         String kept = request.header("Proxy-Connection");

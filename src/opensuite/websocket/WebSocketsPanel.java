@@ -17,7 +17,7 @@ import java.util.Date;
 import java.util.List;
 
 /**
- * Proxy > WebSockets history, laid out in order: the filter bar, a
+ * Proxy > WebSockets history: the filter bar, a
  * table of every message relayed, and the chosen message below with the
  * Inspector and Notes beside it. Messages are held and edited in Proxy >
  * Intercept, and sent again from Repeater.
@@ -63,7 +63,7 @@ public class WebSocketsPanel extends JPanel {
         Ui.styleTable(table);
         table.setRowSorter(sorter);
         sorter.setSortKeys(List.of(new RowSorter.SortKey(0, SortOrder.ASCENDING)));
-        // #, URL, Direction, Edited, Length, Notes, TLS, Time, Listener port, WebSocket ID: the column proportions.
+        // #, URL, Direction, Edited, Length, Notes, TLS, Time, Listener port, WebSocket ID: their proportions.
         Ui.distributeWidths(table, 82, 450, 224, 120, 150, 224, 90, 180, 180, 210);
         table.getColumnModel().getColumn(2).setCellRenderer(new DirectionCell());
         DefaultTableCellRenderer left = new DefaultTableCellRenderer();
@@ -221,7 +221,7 @@ public class WebSocketsPanel extends JPanel {
 
     // ---------------- row menu ----------------
 
-    /** The right-click menu on a row, with its items in order. */
+    /** The right-click menu on a row, in order. */
     JPopupMenu rowMenu() {
         JPopupMenu menu = new JPopupMenu();
         WebSocketMessage first = selected();

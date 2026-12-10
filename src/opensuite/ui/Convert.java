@@ -5,7 +5,7 @@ import java.util.Base64;
 
 /**
  * The "Convert selection" transforms: encode and decode a selected string in
- * place, as a message editor should. Each is a pure String to String map
+ * place. Each is a pure String to String map
  * over the selection. Bytes are handled as ISO-8859-1 so a round trip is exact.
  */
 public final class Convert {

@@ -63,7 +63,7 @@ public final class SuitePages {
         JLabel heading = Ui.heading("API Keys");
         JComponent configure = (JComponent) opensuite.ui.Sections.text("The keys that clients of the REST API sign in with.");
         configure.setBorder(Ui.pad(1, 0, 0, 0));
-        // The heading row is 4px taller here, leaving room for a button.
+        // The heading row is 4px taller here, as if it carried a button.
         JPanel block = p.block("REST API", SettingsPage.Kind.USER,
                 "Other tools can work with Open Suite through its REST API. The API gives access to sensitive functions and data, so keep it on the loopback address and require an API key unless you have a reason not to.",
                 () -> { SettingsPage.clearPrefix(s, "rest."); running.setSelected(false); },

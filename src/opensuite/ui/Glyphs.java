@@ -695,7 +695,7 @@ public final class Glyphs {
 
     /**
      * A mark as it is drawn at the font in use: an eighth larger at the usual
-     * 13px than at the smallest size, as other marks are.
+     * 13px than at the smallest size (11px).
      */
     public static Icon scaled(Icon icon) {
         if (icon == null || Ui.fontGrowth() == 0) return icon;

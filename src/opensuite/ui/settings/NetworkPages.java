@@ -40,7 +40,7 @@ public final class NetworkPages {
                 null,
                 SettingsPage.overrideRow(s, "upstream.overrideProject"),
                 new opensuite.proxy.UpstreamProxyPanel(ctx));
-        // A small switch with its label, for this one option.
+        // A small switch with its label for this one option.
         opensuite.ui.SmallSwitch socksSwitch = new opensuite.ui.SmallSwitch(s.getBool("socks.enabled", false));
         socksSwitch.setOnToggle(() -> s.setBool("socks.enabled", socksSwitch.isOn()));
         s.addListener(k -> { if (k.equals("socks.enabled")) SwingUtilities.invokeLater(() -> socksSwitch.setOn(s.getBool("socks.enabled", false))); });

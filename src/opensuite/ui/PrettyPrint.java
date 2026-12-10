@@ -5,7 +5,7 @@ import java.util.Set;
 
 /**
  * Pretty-printing for the Pretty view of a read-only message: JSON and markup
- * bodies are re-indented for reading, so the structure is clear. Only
+ * bodies are re-indented for reading. Only
  * the text on screen changes; the message bytes are untouched, and an editable
  * message is never reformatted, because its Pretty view is what gets sent.
  *
@@ -241,7 +241,7 @@ public final class PrettyPrint {
     }
 
     /**
-     * A style sheet set out in the usual way: the selector and its
+     * A style sheet set out with the selector and its
      * opening brace on one line, one declaration to a line inside, the closing
      * brace on its own. Strings, comments and bracketed values are passed
      * through whole, and the space inside a value is kept, so what is shown
