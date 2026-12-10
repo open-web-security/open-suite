@@ -412,11 +412,9 @@ public class ProxyServer {
 
                 // Read the request line first, so the rest of a plain head can
                 // be read through a buffer. Without one, a socket with a read
-                // timeout costs a poll per byte, and a head of a megabyte then
-                // takes about a minute to refuse instead of a moment. A
-                // CONNECT handshake is left unread-ahead: TLS reads the
-                // ClientHello that follows the head, and a buffer would
-                // swallow bytes beyond it.
+                // timeout costs a poll per byte. A CONNECT handshake is left
+                // unread-ahead: TLS reads the ClientHello that follows the
+                // head, and a buffer would swallow bytes beyond it.
                 byte[] startLine = readStartLine(raw);
                 if (startLine.length == 0) return;
                 InputStream in = new SequenceInputStream(new ByteArrayInputStream(startLine), raw);
@@ -1067,17 +1065,20 @@ public class ProxyServer {
 
     /**
      * Read the request line of a plain connection, so the caller can decide
-     * whether the rest may be buffered. It stops at the line feed, and never
-     * holds more than a request line needs, so no body or next request is
-     * consumed here.
+     * whether the rest may be buffered. It stops at the line feed that ends
+     * the request line (blank lines a client sends before it are kept and
+     * read past), and never holds more than a request line needs, so no body
+     * or next request is consumed here.
      */
-    private static byte[] readStartLine(InputStream in) throws IOException {
+    static byte[] readStartLine(InputStream in) throws IOException {
         ByteArrayOutputStream line = new ByteArrayOutputStream();
+        boolean text = false;
         int b;
         try {
             while ((b = in.read()) >= 0) {
                 line.write(b);
-                if (b == 10 || line.size() >= 8192) break;
+                if (b != 10 && b != 13) text = true;
+                if ((b == 10 && text) || line.size() >= 8192) break;
             }
         } catch (SocketTimeoutException idle) {
             // An idle kept connection: whatever did not arrive is no request.
@@ -1085,9 +1086,9 @@ public class ProxyServer {
         return line.toByteArray();
     }
 
-    /** Whether a request line is the CONNECT whose tunnel must not read ahead. */
-    private static boolean isConnect(byte[] startLine) {
-        String line = new String(startLine, java.nio.charset.StandardCharsets.ISO_8859_1);
+    /** Whether a request line, after any blank lines before it, is the CONNECT whose tunnel must not read ahead. */
+    static boolean isConnect(byte[] startLine) {
+        String line = new String(startLine, java.nio.charset.StandardCharsets.ISO_8859_1).replaceFirst("^[\\r\\n]+", "");
         return line.regionMatches(true, 0, "CONNECT ", 0, 8);
     }
 
@@ -1103,12 +1104,11 @@ public class ProxyServer {
         ByteArrayOutputStream buf = new ByteArrayOutputStream();
         int consecutive = 0;
         while (true) {
-            // Consult the clock only when nothing is waiting to be read. On a
-            // socket with a read timeout each byte otherwise costs a poll, and
-            // on some platforms a clock read too: a megabyte head then takes
-            // about a minute to refuse. When bytes are already buffered, the
-            // head is making progress and a read cannot block, so the deadline
-            // is checked again as soon as the buffer runs dry.
+            // Consult the clock only when nothing is waiting to be read: a
+            // clock read per byte adds up over a large head. When bytes are
+            // already buffered, the head is making progress and a read cannot
+            // block, so the deadline is checked again as soon as the buffer
+            // runs dry.
             if (deadline != 0 && in.available() == 0 && System.nanoTime() > deadline) return new byte[0];
             int b;
             try { b = in.read(); } catch (SocketTimeoutException e) { return new byte[0]; }

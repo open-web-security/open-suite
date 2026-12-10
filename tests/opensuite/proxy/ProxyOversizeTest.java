@@ -64,6 +64,25 @@ public final class ProxyOversizeTest {
             Expect.equal(request.body().length, 1000, "exactly at the limit is unpacked");
         });
 
+        Harness.test("the request line is read on its own, and nothing after it", () -> {
+            try {
+                ByteArrayInputStream in = new ByteArrayInputStream(bytes("GET / HTTP/1.1\r\nHost: h\r\n\r\nbody"));
+                Expect.equal(new String(ProxyServer.readStartLine(in), StandardCharsets.ISO_8859_1), "GET / HTTP/1.1\r\n", "the request line");
+                Expect.equal(new String(in.readAllBytes(), StandardCharsets.ISO_8859_1), "Host: h\r\n\r\nbody", "the rest is left to read");
+                Expect.isFalse(ProxyServer.isConnect(bytes("GET / HTTP/1.1\r\n")), "a GET is read through a buffer");
+            } catch (IOException e) { throw new java.io.UncheckedIOException(e); }
+        });
+
+        Harness.test("a CONNECT after blank lines is still seen, so its TLS bytes are not read ahead", () -> {
+            try {
+                ByteArrayInputStream in = new ByteArrayInputStream(bytes("\r\n\r\nCONNECT h:443 HTTP/1.1\r\n\r\n\u0016\u0003\u0001"));
+                byte[] line = ProxyServer.readStartLine(in);
+                Expect.equal(new String(line, StandardCharsets.ISO_8859_1), "\r\n\r\nCONNECT h:443 HTTP/1.1\r\n", "read past the blank lines to the request line");
+                Expect.isTrue(ProxyServer.isConnect(line), "seen as a CONNECT");
+                Expect.equal(new String(in.readAllBytes(), StandardCharsets.ISO_8859_1), "\r\n\u0016\u0003\u0001", "the handshake bytes are left where they were");
+            } catch (IOException e) { throw new java.io.UncheckedIOException(e); }
+        });
+
         Harness.test("the proxy answers an oversized head with 431 and closes", () -> {
             try { over(); } catch (Exception e) { throw new RuntimeException(e); }
         });
