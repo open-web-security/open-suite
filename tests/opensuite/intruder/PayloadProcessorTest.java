@@ -23,7 +23,10 @@ public final class PayloadProcessorTest {
         Harness.test("URL-decode and base64-decode reverse their encodings", () -> {
             Expect.equal(PayloadProcessor.urlDecode("a%20b%2Fc"), "a b/c", "url decode");
             Expect.equal(PayloadProcessor.b64Decode("aGVsbG8="), "hello", "base64 decode");
+            Expect.equal(PayloadProcessor.b64Decode("-_-/"), "\u00FB\u00FF\u00BF", "the URL-safe alphabet a JWT uses decodes too");
+            Expect.equal(PayloadProcessor.b64Decode("-_"), "\u00FB", "unpadded URL-safe input decodes");
             Expect.equal(PayloadProcessor.b64Decode("not base64!!"), "not base64!!", "bad base64 passes through");
+            Expect.equal(PayloadRules.decode("-_-/", "Base64-decode"), "\u00FB\u00FF\u00BF", "the Base64-decode rule takes the URL-safe alphabet");
         });
 
         Harness.test("every rule type does what it is named for", () -> {
@@ -59,6 +62,12 @@ public final class PayloadProcessorTest {
             Expect.equal(PayloadRules.encode("ab", "Convert to MySQL constructed string"), "CHAR(97,98)", "MySQL");
             Expect.equal(PayloadRules.decode("a%20b%26", "URL-decode"), "a b&", "URL-decode");
             Expect.equal(PayloadRules.decode("&lt;a&#x62;&#99;&amp;", "HTML-decode"), "<abc&", "HTML-decode");
+            Expect.equal(PayloadRules.decode("&lt;&#9999999999;&gt;", "HTML-decode"), "<&#9999999999;>",
+                    "one out-of-range entity stays literal and its neighbours still decode");
+            Expect.equal(PayloadRules.decode("X&#x110000;Y", "HTML-decode"), "X&#x110000;Y",
+                    "an entity past the last code point is not deleted or truncated to a NUL");
+            Expect.equal(PayloadRules.decode("&#xD800;", "HTML-decode"), "&#xD800;", "a surrogate entity stays literal");
+            Expect.equal(PayloadRules.decode("&#128512;", "HTML-decode"), "\uD83D\uDE00", "an astral entity decodes whole");
             Expect.equal(PayloadRules.decode("aGVsbG8=", "Base64-decode"), "hello", "Base64-decode");
             Expect.equal(PayloadRules.decode("6162", "Decode as ASCII hex"), "ab", "hex decode");
             Expect.equal(PayloadRules.decode("xyz", "Decode as ASCII hex"), "xyz", "not hex is left alone");

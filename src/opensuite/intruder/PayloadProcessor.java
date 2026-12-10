@@ -292,8 +292,14 @@ public class PayloadProcessor extends JPanel {
     }
 
     static String b64Decode(String s) {
-        try { return new String(Base64.getDecoder().decode(s), StandardCharsets.ISO_8859_1); }
-        catch (Exception e) { return s; }
+        try {
+            // The URL-safe alphabet (a JWT is written in it) and padding left
+            // off are normalised first, as the Decoder tool does; anything
+            // still undecodable passes through as it was.
+            String t = s.strip().replace('-', '+').replace('_', '/');
+            int pad = (4 - t.length() % 4) % 4;
+            return new String(Base64.getDecoder().decode(t + "=".repeat(pad)), StandardCharsets.ISO_8859_1);
+        } catch (Exception e) { return s; }
     }
 
     /** Apply one of {@link #CASE_OPTIONS} by index. */

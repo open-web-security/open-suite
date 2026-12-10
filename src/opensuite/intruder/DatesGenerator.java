@@ -7,6 +7,7 @@ import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
 import java.awt.*;
 import java.time.LocalDate;
+import java.time.DateTimeException;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
@@ -46,13 +47,20 @@ class DatesGenerator extends AbstractGenerator {
         try { return Math.max(1, Integer.parseInt(step.getText().trim())); } catch (Exception e) { return 1; }
     }
 
+    /** The next date, or null when the step carries past the last representable
+     *  date: that is past every typed "to", so the range simply ends there
+     *  instead of throwing on the event thread while the count is refreshed. */
     private LocalDate advance(LocalDate d, int step) {
-        return switch (unit.getSelectedIndex()) {
-            case 1 -> d.plusWeeks(step);
-            case 2 -> d.plusMonths(step);
-            case 3 -> d.plusYears(step);
-            default -> d.plusDays(step);
-        };
+        try {
+            return switch (unit.getSelectedIndex()) {
+                case 1 -> d.plusWeeks(step);
+                case 2 -> d.plusMonths(step);
+                case 3 -> d.plusYears(step);
+                default -> d.plusDays(step);
+            };
+        } catch (DateTimeException overflow) {
+            return null;
+        }
     }
 
     @Override public String label() { return " dates"; }
@@ -69,7 +77,9 @@ class DatesGenerator extends AbstractGenerator {
         LocalDate d = f;
         while (!d.isAfter(t) && out.size() < CAP) {
             out.add(d.format(fmt));
-            d = advance(d, s);
+            LocalDate next = advance(d, s);
+            if (next == null) break;
+            d = next;
         }
         return out;
     }
@@ -80,7 +90,12 @@ class DatesGenerator extends AbstractGenerator {
         int s = step();
         int n = 0;
         LocalDate d = f;
-        while (!d.isAfter(t) && n < CAP) { n++; d = advance(d, s); }
+        while (!d.isAfter(t) && n < CAP) {
+            n++;
+            LocalDate next = advance(d, s);
+            if (next == null) break;
+            d = next;
+        }
         return n;
     }
 }
