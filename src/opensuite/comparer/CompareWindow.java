@@ -49,10 +49,37 @@ final class CompareWindow extends JFrame {
         root.add(centre, BorderLayout.CENTER);
         root.add(footer(leftScroll, rightScroll), BorderLayout.SOUTH);
 
-        setContentPane(root);
+        JTabbedPane tabs = new JTabbedPane();
+        tabs.setFont(Ui.PLAIN);
+        tabs.addTab("Differences", root);
+        tabs.addTab("Semantic", semantic(one, two));
+        setContentPane(tabs);
         setSize(1100, 720);
         setLocationRelativeTo(owner);
     }
+
+    /** What differs between the two read as HTTP: method, path, status, headers, cookies and parameters. */
+    private static JComponent semantic(ComparerTool.Item one, ComparerTool.Item two) {
+        List<SemanticDiff.Row> rows = SemanticDiff.compare(one.data(), two.data());
+        if (rows == null || rows.isEmpty()) {
+            JLabel say = Ui.label(rows == null ? "A semantic comparison needs two requests or two responses."
+                    : "No difference in the method, path, status, headers, cookies or parameters.");
+            say.setHorizontalAlignment(SwingConstants.CENTER);
+            say.setForeground(opensuite.ui.Theme.MUTED);
+            return say;
+        }
+        javax.swing.table.DefaultTableModel model = new javax.swing.table.DefaultTableModel(
+                new Object[]{"Part", "Name", "#" + one.id(), "#" + two.id()}, 0) {
+            @Override public boolean isCellEditable(int r, int c) { return false; }
+        };
+        for (SemanticDiff.Row r : rows) model.addRow(new Object[]{r.part(), r.name(), shown(r.left()), shown(r.right())});
+        JTable table = new JTable(model);
+        Ui.styleTable(table);
+        Ui.distributeWidths(table, 110, 170, 380, 380);
+        return Ui.scroll(table);
+    }
+
+    private static String shown(String value) { return value.isEmpty() ? "(not present)" : value; }
 
     private static JTextPane pane() {
         JTextPane p = new JTextPane();

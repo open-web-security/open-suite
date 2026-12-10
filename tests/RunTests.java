@@ -71,6 +71,7 @@ public final class RunTests {
         new opensuite.sequencer.TokenHandlingTest().run();
         new opensuite.sequencer.CharacterTransitionTest().run();
         new opensuite.comparer.DiffMemoryTest().run();
+        new opensuite.comparer.SemanticDiffTest().run();
         new opensuite.comparer.DiffSingleLineTest().run();
         new opensuite.sequencer.FormFieldScanTest().run();
         new opensuite.organizer.OrganizerTest().run();
