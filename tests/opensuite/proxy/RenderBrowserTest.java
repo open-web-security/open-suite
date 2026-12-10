@@ -561,8 +561,8 @@ public final class RenderBrowserTest {
                 String direct = "<!doctype html><body style='margin:0;background:#fff'>" + box("fetch") + "<script>"
                         + "fetch('/arrived.txt').then(function(r){return r.text()}).then(function(t){if(t=='arrived')document.getElementById('fetch')" + green + "})</script>";
                 RenderBrowser.Shot second = render(new RenderBrowser.Page(url, html(direct), 400, 1, false), settings);
-                Expect.equal(at(second, "fetch"), GREEN, "where a redirect ended is kept at its own address");
-                Expect.equal(server.seen.toString(), "[]", "so it is not asked for again");
+                Expect.equal(at(second, "fetch"), WHITE, "where a redirect ended is not kept: with requests off a later page has nothing there");
+                Expect.equal(server.seen.toString(), "[]", "and nothing is sent");
                 String again = "<!doctype html><body style='margin:0;background:#fff'>" + box("hop") + "<script>"
                         + "fetch('/moved').then(function(r){return r.text()}).then(function(t){if(t=='arrived')document.getElementById('hop')" + green + "})</script>";
                 RenderBrowser.Shot off = render(new RenderBrowser.Page(url, html(again), 400, 1, false), settings);
@@ -757,15 +757,15 @@ public final class RenderBrowserTest {
                 server.page("/large", "text/plain", "x".repeat(200_000));
                 server.seen.clear();
                 opensuite.core.HttpClient.bodyLimitBytes = 1 << 16;
+                String asks = "<body style='margin:0;background:rgb(0,0,255)'><script>fetch('/large').then(function(){document.body.style.background='rgb(0,128,0)'},"
+                        + "function(){document.body.style.background='rgb(255,0,0)'})</script>";
                 try {
                     Expect.isNull(RenderBrowser.fetched(server.at("/large"), null, null, 0), "a response too large comes to nothing");
+                    RenderBrowser.Shot shot = render(new RenderBrowser.Page(url, html(asks), 400, 1, true), settings);
+                    Expect.equal(colour(shot, 20, 20), RED, "a page that names it is told it failed");
                 } finally {
                     opensuite.core.HttpClient.bodyLimitBytes = 0;
                 }
-                String asks = "<body style='margin:0;background:rgb(0,0,255)'><script>fetch('/large').then(function(){document.body.style.background='rgb(0,128,0)'},"
-                        + "function(){document.body.style.background='rgb(255,0,0)'})</script>";
-                RenderBrowser.Shot shot = render(new RenderBrowser.Page(url, html(asks), 400, 1, true), settings);
-                Expect.equal(colour(shot, 20, 20), RED, "a page that names it is told it failed");
                 Expect.equal(server.seen.toString(), "[/large, /large]", "asked for again, as nothing is kept");
                 // Small as it arrives, and more than a page is handed once unpacked.
                 server.whole.put("/packed", Bytes.concat(("HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Encoding: gzip\r\nAccess-Control-Allow-Origin: *\r\nConnection: close\r\n\r\n")
