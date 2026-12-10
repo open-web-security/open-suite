@@ -147,6 +147,7 @@ public final class RunTests {
         new opensuite.intruder.ResultsMenuRowTest().run();
         new opensuite.clickjack.ClickjackPocTest().run();
         new opensuite.engagement.SiteMapCompareTest().run();
+        new opensuite.engagement.CompareSiteMapsCloseTest().run();
         new opensuite.ui.TabbedPaneListenerTest().run();
         new opensuite.ui.IssueBadgeTest().run();
         new opensuite.ui.FieldUniformityTest().run();

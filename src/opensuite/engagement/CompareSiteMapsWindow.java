@@ -11,6 +11,8 @@ import opensuite.ui.Ui;
 import javax.swing.*;
 import javax.swing.table.DefaultTableModel;
 import java.awt.*;
+import java.awt.event.WindowAdapter;
+import java.awt.event.WindowEvent;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -47,6 +49,9 @@ public class CompareSiteMapsWindow extends JFrame {
     private final JProgressBar progress = new JProgressBar();
     private final JButton run = Ui.primaryButton("Compare", "Re-request each URL with and without its cookies");
     private volatile boolean running;
+    private volatile boolean closed;
+    private volatile Thread worker;
+    private volatile HttpClient.Cancel inFlight;
 
     public CompareSiteMapsWindow(SuiteContext ctx, HttpService svc, HttpMessage req) {
         super("compare site maps");
@@ -54,6 +59,13 @@ public class CompareSiteMapsWindow extends JFrame {
         this.svc = svc;
         this.path = req == null || req.path() == null || req.path().isEmpty() ? "/" : req.path();
         setDefaultCloseOperation(DISPOSE_ON_CLOSE);
+        // Closing the window is how a running comparison is stopped: the
+        // worker notices between URLs, and the send in flight is cancelled
+        // outright, so nothing keeps re-requesting behind the user's back.
+        addWindowListener(new WindowAdapter() {
+            @Override public void windowClosing(WindowEvent e) { cancelRun(); }
+            @Override public void windowClosed(WindowEvent e) { cancelRun(); }
+        });
         reqView = new MessageEditor(ctx, MessageEditor.REQUEST, false);
         respView = new MessageEditor(ctx, MessageEditor.RESPONSE, false);
 
@@ -140,7 +152,18 @@ public class CompareSiteMapsWindow extends JFrame {
             SwingUtilities.invokeLater(() -> finish(result));
         }, "compare-site-maps");
         t.setDaemon(true);
+        worker = t;
         t.start();
+    }
+
+    /** Stop a running comparison because the window went away: no more sends, and none finishes onto a disposed frame. */
+    private void cancelRun() {
+        closed = true;
+        running = false;
+        HttpClient.Cancel c = inFlight;
+        if (c != null) c.cancel();
+        Thread t = worker;
+        if (t != null) t.interrupt();
     }
 
     /** Re-send one entry's request, optionally with its Cookie header removed. */
@@ -150,13 +173,22 @@ public class CompareSiteMapsWindow extends JFrame {
         HttpClient.Options o = new HttpClient.Options();
         o.unpackGzip = true;
         o.followRedirects = false;
-        HttpClient.Result r = new HttpClient().send(e.service(), req, o);
+        HttpClient.Cancel cancel = new HttpClient.Cancel();
+        o.cancel = cancel;
+        inFlight = cancel;
+        HttpClient.Result r;
+        try {
+            r = new HttpClient().send(e.service(), req, o);
+        } finally {
+            if (inFlight == cancel) inFlight = null;
+        }
         if (!r.ok()) return null;
         return new SiteMapCompare.Item(e.request().method(), e.url(),
                 r.response.statusCode(), r.response.body().length);
     }
 
     private void finish(List<SiteMapCompare.Row> result) {
+        if (closed) { running = false; return; }
         rows.addAll(result);
         int concerns = 0;
         for (SiteMapCompare.Row row : result) {
