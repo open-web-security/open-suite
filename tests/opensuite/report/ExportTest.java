@@ -80,6 +80,23 @@ public final class ExportTest {
             Expect.isFalse(Export.issuesHtml(List.of(sample())).contains("Raised by"), "none for a built-in finding");
         });
 
+        Harness.test("the items XML parses when notes and paths hold characters XML forbids", () -> {
+            LogEntry e = entry();
+            e.setNotes("vertical\u000Btab, nul\u0000 and unit\u001F separator");
+            StringBuilder out = new StringBuilder();
+            try {
+                Export.writeItems(out, List.of(e), true);
+            } catch (java.io.IOException ex) { throw new RuntimeException(ex); }
+            String err = null;
+            try {
+                javax.xml.parsers.DocumentBuilderFactory.newInstance().newDocumentBuilder()
+                        .parse(new java.io.ByteArrayInputStream(out.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+            } catch (Exception ex) {
+                err = ex.getMessage();
+            }
+            Expect.isNull(err, "items XML parse error: " + err);
+        });
+
         Harness.test("traffic CSV has a header and one row per entry", () -> {
             String csv = Export.trafficCsv(List.of(entry(), entry()));
             String[] lines = csv.split("\n");

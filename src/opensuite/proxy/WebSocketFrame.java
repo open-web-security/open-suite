@@ -34,12 +34,23 @@ public final class WebSocketFrame {
             len = 0;
             for (int i = 0; i < 8; i++) len = (len << 8) | readByte(in);
         }
-        // The length is the sender's word alone, and room is made for it before a byte of it arrives.
+        // The length is the sender's word alone, so room is made for the
+        // payload only as its bytes actually arrive, in pieces: a header
+        // declaring 64 MiB followed by silence costs a small buffer, not
+        // 64 MiB, on every connection it is sent on.
         if (len < 0 || len > MAX_PAYLOAD) throw new IOException("frame too large: it declares " + len + " bytes");
         byte[] mask = new byte[4];
         if (masked) readFully(in, mask);
-        byte[] p = new byte[(int) len];
-        readFully(in, p);
+        ByteArrayOutputStream buf = new ByteArrayOutputStream(len < 8192 ? (int) len : 8192);
+        byte[] piece = new byte[8192];
+        long remaining = len;
+        while (remaining > 0) {
+            int k = in.read(piece, 0, (int) Math.min(piece.length, remaining));
+            if (k < 0) throw new IOException("unexpected end of WebSocket stream");
+            buf.write(piece, 0, k);
+            remaining -= k;
+        }
+        byte[] p = buf.toByteArray();
         if (masked) for (int i = 0; i < p.length; i++) p[i] ^= mask[i & 3];
         f.payload = p;
         return f;

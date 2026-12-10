@@ -34,11 +34,15 @@ public class HttpMessage implements Serializable {
     /** Offset of the first body byte. Equals length() when there is no body. */
     public int bodyOffset() {
         if (bodyOffsetCache != null) return bodyOffsetCache;
-        int i = Bytes.indexOf(raw, Bytes.CRLF2);
-        if (i >= 0) { bodyOffsetCache = i + 4; return bodyOffsetCache; }
-        // Tolerate bare-LF message framing.
-        for (int k = 0; k + 1 < raw.length; k++) {
-            if (raw[k] == 10 && raw[k + 1] == 10) { bodyOffsetCache = k + 2; return bodyOffsetCache; }
+        // The first blank line ends the head, whatever line ending it uses:
+        // CRLF, bare LF, or a mix of the two. Taking the earliest match
+        // matters: a CRLF blank line inside a body framed by bare-LF headers
+        // is body, not the end of the head, and the other way round the
+        // body would be read as part of the headers and lost on a rewrite.
+        for (int k = 0; k < raw.length; k++) {
+            if (raw[k] != 10) continue;
+            if (k + 1 < raw.length && raw[k + 1] == 10) { bodyOffsetCache = k + 2; return bodyOffsetCache; }
+            if (k + 2 < raw.length && raw[k + 1] == 13 && raw[k + 2] == 10) { bodyOffsetCache = k + 3; return bodyOffsetCache; }
         }
         bodyOffsetCache = raw.length;
         return bodyOffsetCache;
@@ -164,7 +168,10 @@ public class HttpMessage implements Serializable {
 
     public String path() {
         String t = requestTarget();
-        if (t.startsWith("http://") || t.startsWith("https://")) {
+        // Schemes are case-insensitive: an uppercase absolute-form target
+        // still carries a path, and reading it whole would let it slip
+        // past path-based scope rules.
+        if (t.regionMatches(true, 0, "http://", 0, 7) || t.regionMatches(true, 0, "https://", 0, 8)) {
             int i = t.indexOf('/', t.indexOf("//") + 2);
             t = i < 0 ? "/" : t.substring(i);
         }

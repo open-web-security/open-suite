@@ -600,8 +600,17 @@ public class HttpClient {
             boolean streamUrl = NetworkConfig.streams(svc, request.path());
             BODY_CUT.remove();
             byte[] raw = readResponse(timed, request.method(), sock, opt.streamTimeoutMs, framed, streamUrl);
-            // Settings > Network > HTTP > Status 100 response handling: the real response follows the interim one.
-            for (int n = 0; n < 5 && raw.length > 0 && NetworkConfig.understands100() && new HttpMessage(raw).statusCode() == 100; n++) {
+            // Interim 1xx responses precede the final one (RFC 9110 section 15.2):
+            // 100 Continue, 103 Early Hints and the rest are passed over, while
+            // 101 Switching Protocols is final. Taking any of them as the answer
+            // leaves the real response to be read as the next request's on a
+            // kept connection. Settings > Network > HTTP still decides whether
+            // a bare 100 is understood and whether interims are kept.
+            for (int n = 0; n < 5 && raw.length > 0; n++) {
+                int sc = new HttpMessage(raw).statusCode();
+                boolean interim = sc == 100 ? NetworkConfig.understands100()
+                        : sc > 100 && sc < 200 && sc != 101;
+                if (!interim) break;
                 if (!NetworkConfig.removes100()) r.interim = raw;
                 raw = readResponse(timed, request.method(), sock, opt.streamTimeoutMs, framed, streamUrl);
             }
@@ -759,14 +768,28 @@ public class HttpClient {
                         // more field lines and then a blank line. Read all of it:
                         // one line is only the whole section when there are no
                         // trailers, and any line left behind is read as the next
-                        // message on a kept connection.
+                        // message on a kept connection. The section is bounded in
+                        // total bytes: each line is capped on its own, and a
+                        // peer that never sends the blank line -- or keeps
+                        // sending lines -- must not hold this read forever, the
+                        // socket timeout being reset by every arriving line.
+                        // Past the cap the message ends unframed, so the
+                        // connection is closed rather than reused.
                         String trailer;
+                        long trailerBytes = 0;
+                        boolean trailerOverflow = false;
                         while ((trailer = readLine(in)) != null && !trailer.trim().isEmpty()) {
+                            trailerBytes += trailer.length();
+                            if (trailerBytes > MAX_TRAILER_BYTES) { trailerOverflow = true; break; }
                             if (keepFraming) {
                                 String field = trailer.endsWith("\r")
                                         ? trailer.substring(0, trailer.length() - 1) : trailer;
                                 body.write(Bytes.bytes(field + "\r\n"));
                             }
+                        }
+                        if (trailerOverflow) {
+                            if (framed != null) framed[0] = false;
+                            break;
                         }
                         if (keepFraming) body.write(Bytes.bytes("\r\n"));
                         break;
@@ -825,6 +848,9 @@ public class HttpClient {
 
     /** The longest chunk-size line read: the size with any extensions. A longer one is an attack, not a message. */
     public static final int CHUNK_LINE_LIMIT = 8192;
+
+    /** The most a chunked trailer section may hold in all its lines together. */
+    public static final int MAX_TRAILER_BYTES = 64 * 1024;
 
     /** Read one chunk-size or trailer line, refusing one longer than {@link #CHUNK_LINE_LIMIT}. */
     public static String readChunkLine(InputStream in) throws IOException { return readLine(in); }

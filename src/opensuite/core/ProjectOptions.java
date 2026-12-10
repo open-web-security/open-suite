@@ -47,7 +47,12 @@ public final class ProjectOptions {
     /** The body cap in bytes, or 0 for none. */
     public static int bodyCapBytes(Settings s) {
         int kb = s.getInt(BODY_CAP_KB, 0);
-        return kb <= 0 ? 0 : kb * 1024;
+        if (kb <= 0) return 0;
+        // In long arithmetic, then saturated: a cap of 4194305 KB multiplied
+        // out in int wraps to exactly 1024, silently cutting every body
+        // past 1 KiB instead of keeping them all.
+        long bytes = kb * 1024L;
+        return bytes >= Integer.MAX_VALUE ? Integer.MAX_VALUE : (int) bytes;
     }
 
     /** The in-memory audit cap in bytes, or 0 for none. */

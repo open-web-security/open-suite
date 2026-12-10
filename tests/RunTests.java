@@ -15,6 +15,8 @@ public final class RunTests {
         opensuite.ui.Theme.install();
 
         new opensuite.core.ParameterParsingTest().run();
+        new opensuite.core.MessageFramingRegressionTest().run();
+        new opensuite.core.InterimAndTrailerTest().run();
         new opensuite.core.SettingsTest().run();
         new opensuite.core.HttpModeTest().run();
         new opensuite.core.Http2RefusedHeaderTest().run();
@@ -84,6 +86,7 @@ public final class RunTests {
         new opensuite.proxy.WebSocketInjectTest().run();
         new opensuite.proxy.WsMatchReplaceTest().run();
         new opensuite.proxy.WebSocketRelayCloseTest().run();
+        new opensuite.proxy.WebSocketHandshakeTimeoutTest().run();
         new opensuite.proxy.WebSocketIdleBrowserTest().run();
         new opensuite.proxy.HistoryFilterTest().run();
         new opensuite.proxy.HistorySaveTest().run();

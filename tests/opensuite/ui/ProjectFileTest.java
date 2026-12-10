@@ -139,6 +139,39 @@ public final class ProjectFileTest {
     public void run() {
         Harness.suite("single-file project");
 
+        Harness.test("a snapshot of the wrong shape refuses the file without clobbering the live session", () -> {
+            try {
+                // Seven strings where the seven session objects belong: allowed
+                // classes, right object count, wrong types. The pre-check used
+                // to pass this, the live history was replaced, and only then
+                // did applying the snapshot fail.
+                ByteArrayOutputStream baos = new ByteArrayOutputStream();
+                try (ObjectOutputStream oos = new ObjectOutputStream(baos)) {
+                    for (int i = 0; i < 7; i++) oos.writeObject("not the expected object " + i);
+                }
+                File f = tmp();
+                try {
+                    try (ProjectStore ps = new ProjectStore(f.toPath(), 1024 * 1024)) {
+                        ps.append(ProjectStore.ENTRY, entry("/frombadfile", 3).indexBytes());
+                        ps.append(ProjectStore.SNAPSHOT, baos.toByteArray());
+                        ps.sync();
+                    }
+                    SuiteContext ctx = new SuiteContext();
+                    ctx.store().add(entry("/mine", 3));
+                    boolean refused = false;
+                    try {
+                        StateIO.restore(ctx, f);
+                    } catch (Exception expected) {
+                        refused = true;
+                    }
+                    Expect.isTrue(refused, "a wrongly-shaped snapshot refuses the file");
+                    Expect.equal(ctx.store().all().size(), 1, "the live history is still there");
+                    Expect.equal(ctx.store().all().get(0).pathAndQuery(), "/mine", "…and it is the user's own entry");
+                    ctx.store().closeStore();
+                } finally { f.delete(); }
+            } catch (Exception e) { throw new RuntimeException(e); }
+        });
+
         Harness.test("a bound session records to the file and reopens with everything", () -> {
             try {
                 SuiteContext ctx = new SuiteContext();

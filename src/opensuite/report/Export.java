@@ -357,8 +357,8 @@ public final class Export {
         b.append("  <item>\n");
         plain(b, "time", fmt.format(e.time()));
         cdata(b, "url", e.url());
-        b.append("    <host ip=\"").append(Advisory.esc(e.remoteIp())).append("\">")
-         .append(Advisory.esc(svc == null ? "" : svc.host())).append("</host>\n");
+        b.append("    <host ip=\"").append(Report.stripInvalidXml(Advisory.esc(e.remoteIp()))).append("\">")
+         .append(Report.stripInvalidXml(Advisory.esc(svc == null ? "" : svc.host()))).append("</host>\n");
         plain(b, "port", String.valueOf(svc == null ? 0 : svc.port()));
         plain(b, "protocol", svc != null && svc.secure() ? "https" : "http");
         cdata(b, "method", e.method());
@@ -375,11 +375,14 @@ public final class Export {
     }
 
     private static void plain(StringBuilder b, String tag, String v) {
-        b.append("    <").append(tag).append('>').append(Advisory.esc(v == null ? "" : v)).append("</").append(tag).append(">\n");
+        // Escaping alone is not enough: characters XML 1.0 forbids outright
+        // (control characters other than tab/LF/CR, unpaired surrogates)
+        // would make the whole file unparseable, as Report.xml strips.
+        b.append("    <").append(tag).append('>').append(Report.stripInvalidXml(Advisory.esc(v == null ? "" : v))).append("</").append(tag).append(">\n");
     }
 
     private static void cdata(StringBuilder b, String tag, String v) {
-        b.append("    <").append(tag).append("><![CDATA[").append(cdataSafe(v)).append("]]></").append(tag).append(">\n");
+        b.append("    <").append(tag).append("><![CDATA[").append(Report.stripInvalidXml(cdataSafe(v))).append("]]></").append(tag).append(">\n");
     }
 
     private static void bodyEl(StringBuilder b, String tag, byte[] raw, boolean base64) {
