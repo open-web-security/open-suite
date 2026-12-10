@@ -1054,7 +1054,14 @@ public class ProxyServer {
                     // on the connection made the next request start in the
                     // middle of this one, and it was answered 502.
                     String trailer;
+                    long trailerBytes = 0;
                     while ((trailer = HttpClient.readChunkLine(in)) != null && !trailer.trim().isEmpty()) {
+                        // Bounded as a whole, as in HttpClient: a peer that never
+                        // sends the blank line must not hold this connection.
+                        trailerBytes += trailer.length();
+                        if (trailerBytes > HttpClient.MAX_TRAILER_BYTES) {
+                            throw new IOException("trailer section longer than " + HttpClient.MAX_TRAILER_BYTES + " bytes");
+                        }
                         out.write(Bytes.bytes((trailer.endsWith("\r")
                                 ? trailer.substring(0, trailer.length() - 1) : trailer) + "\r\n"));
                     }
