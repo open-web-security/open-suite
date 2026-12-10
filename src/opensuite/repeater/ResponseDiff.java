@@ -40,13 +40,12 @@ final class ResponseDiff extends JPanel {
     private final List<Integer> starts = new ArrayList<>();
     private int at = -1;
 
-    private List<HttpMessage> responses = List.of();   // the tab's history, a failed send as null
+    private List<HttpMessage> responses = List.of();
     private int pos = -1;
     private boolean stale;
 
     ResponseDiff() {
         super(new BorderLayout());
-        against.setFocusable(true);
         against.getAccessibleContext().setAccessibleName("Compare with");
         against.addActionListener(e -> { stale = true; refresh(); });
         text.setEditable(false);
@@ -78,7 +77,7 @@ final class ResponseDiff extends JPanel {
         add(key, BorderLayout.SOUTH);
     }
 
-    /** The tab's responses and which of them is on show. Compared now if this view is showing, otherwise when it is. */
+    /** The tab's responses (a failed send as null) and which is on show. Compared now if this view is showing, otherwise when it is. */
     void setResponses(List<HttpMessage> responses, int pos) {
         this.responses = responses;
         this.pos = pos;
