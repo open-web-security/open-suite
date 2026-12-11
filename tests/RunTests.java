@@ -138,6 +138,7 @@ public final class RunTests {
         new opensuite.ui.RestartTest().run();
         new opensuite.ui.EditorKeysTest().run();
         new opensuite.ui.PrettyPrintTest().run();
+        new opensuite.discover.ResponsiveGridTest().run();
         new opensuite.ui.PrettyPrintNestingTest().run();
         new opensuite.repeater.RepeaterTabsTest().run();
         new opensuite.repeater.RepeaterGroupsTest().run();
