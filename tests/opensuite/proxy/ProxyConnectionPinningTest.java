@@ -153,7 +153,7 @@ public final class ProxyConnectionPinningTest {
                 for (Thread th : ts) th.join(10_000);
                 Expect.equal(worked.get(), 48, "all 48 requests logged in by the client, four at a time with the host busy");
             } catch (Exception e) { throw new RuntimeException(e); }
-            finally { PlatformAuth.bind(null); }
+            finally { s.remove(PlatformAuth.ROWS); s.remove(PlatformAuth.ON); PlatformAuth.bind(null); }
         });
     }
 
