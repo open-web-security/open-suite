@@ -21,8 +21,8 @@ import java.util.Map;
 /**
  * The Compare site maps engagement tool, for access-control testing. It takes
  * the recorded URLs at or below the selected node and re-requests each one in
- * two sessions - once with the request's original cookies, once with the
- * cookies stripped (an unauthenticated user) - then shows, per URL, what each
+ * two sessions - once as the request was, once with its cookies and
+ * Authorization header taken off and no platform login (an unauthenticated user) - then shows, per URL, what each
  * session got back and whether the two look alike. A similar, successful
  * response in the stripped session is flagged as a possible access-control
  * failure.
@@ -99,7 +99,7 @@ public class CompareSiteMapsWindow extends JFrame {
         JPanel south = new JPanel(new BorderLayout(10, 0));
         south.setBorder(Ui.pad(3, 6, 3, 6));
         south.add(Ui.note("Re-requests the " + targets.size() + " URL(s) under " + svc.url() + path
-                + " with their cookies and again with the cookies stripped. "
+                + " as they were and again with their cookies and Authorization header taken off. "
                 + "A similar 2xx response in session 2 may be an access-control failure (shown in red)."),
                 BorderLayout.CENTER);
         south.add(progress, BorderLayout.EAST);
@@ -166,13 +166,27 @@ public class CompareSiteMapsWindow extends JFrame {
         if (t != null) t.interrupt();
     }
 
-    /** Re-send one entry's request, optionally with its Cookie header removed. */
-    private SiteMapCompare.Item requestItem(LogEntry e, boolean stripCookies) {
-        HttpMessage req = new HttpMessage(e.request().raw().clone());
-        if (stripCookies) req.removeHeader("Cookie");
+    /** The request as an unauthenticated user would send it: no cookies and no Authorization header. */
+    static HttpMessage unauthenticated(HttpMessage request) {
+        HttpMessage req = new HttpMessage(request.raw().clone());
+        req.removeHeader("Cookie");
+        req.removeHeader("Authorization");
+        return req;
+    }
+
+    /** How a session's requests are sent. Session 2 never answers a 401 with the platform credentials from Settings. */
+    static HttpClient.Options options(boolean unauthenticated) {
         HttpClient.Options o = new HttpClient.Options();
         o.unpackGzip = true;
         o.followRedirects = false;
+        if (unauthenticated) o.platformAuth = false;
+        return o;
+    }
+
+    /** Re-send one entry's request, as it was or as an unauthenticated user. */
+    private SiteMapCompare.Item requestItem(LogEntry e, boolean stripCredentials) {
+        HttpMessage req = stripCredentials ? unauthenticated(e.request()) : new HttpMessage(e.request().raw().clone());
+        HttpClient.Options o = options(stripCredentials);
         HttpClient.Cancel cancel = new HttpClient.Cancel();
         o.cancel = cancel;
         inFlight = cancel;
