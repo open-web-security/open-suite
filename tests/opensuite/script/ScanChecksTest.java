@@ -448,6 +448,7 @@ public final class ScanChecksTest {
                 r.save("edit", "return List.of(Issue.of(\"v2\", Issue.Severity.LOW));");
                 r.checks.submit(entry("crawl", "/b"), "Scan 1");
                 Expect.isTrue(await(() -> r.count("v2") == 1, 5000), "saved from the editor: v2 runs");
+                Expect.isTrue(await(() -> r.count("marker") == 2, 5000), "the second message's marker has been counted");   // else it would be taken for the third's
                 r.write("edit", "return List.of(Issue.of(\"v3\", Issue.Severity.LOW));");
                 long markers = r.count("marker");
                 r.checks.submit(entry("crawl", "/c"), "Scan 1");
