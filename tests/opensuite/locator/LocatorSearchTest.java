@@ -70,6 +70,16 @@ public final class LocatorSearchTest {
             Expect.equal(find(Type.REFERENCES, "http://nowhere.test", false, false, false, page).size(), 0, "no such link");
         });
 
+        Harness.test("a page built to be slow to search ends each search in a moment", () -> {
+            LogEntry slow = entry("GET /slow", "<!--".repeat(100_000) + "<script>".repeat(50_000) + "<style>/*".repeat(50_000), "text/html");
+            for (Type t : new Type[]{Type.COMMENTS, Type.SCRIPTS, Type.REFERENCES}) {
+                long t0 = System.nanoTime();
+                find(t, "", false, false, false, slow);
+                long ms = (System.nanoTime() - t0) / 1_000_000;
+                Expect.isTrue(ms < 5000, t + " took " + ms + " ms");
+            }
+        });
+
         Harness.test("parameters are the request's, by kind, and a text narrows them", () -> {
             LogEntry a = entry("GET /a?id=7&name=bob", "x", "text/plain");
             Expect.equal(find(Type.PARAMETERS, "", false, false, false, a).get(0).count(), 2, "both");

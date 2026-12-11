@@ -31,7 +31,7 @@ final class ResponseDiff extends JPanel {
     /** Larger than this, a response is not compared: the diff is meant to be read. */
     static final int MAX_BYTES = 2 * 1024 * 1024;
 
-    private final JComboBox<Against> against = new JComboBox<>(Against.values());
+    private final JComboBox<Against> against = Ui.combo(Against.values());
     private final JLabel count = Ui.label("");
     private final JTextPane text = new JTextPane();
     private final JLabel note = Ui.label("");

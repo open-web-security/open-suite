@@ -32,6 +32,15 @@ public final class ResponseDiffTest {
         try { SwingUtilities.invokeAndWait(r); } catch (Exception e) { throw new AssertionError(e); }
     }
 
+    private static <T> List<T> find(java.awt.Container root, Class<T> type) {
+        List<T> out = new ArrayList<>();
+        for (java.awt.Component c : root.getComponents()) {
+            if (type.isInstance(c)) out.add(type.cast(c));
+            if (c instanceof java.awt.Container k) out.addAll(find(k, type));
+        }
+        return out;
+    }
+
     public void run() {
         Harness.suite("repeater response diff");
 
@@ -73,23 +82,47 @@ public final class ResponseDiffTest {
             });
         });
 
-        Harness.test("the editor carries an extra view, selects it on request, keeps it through a rebuild, and never offers it to a headerless message", () -> {
+        Harness.test("the Diff toggle on the response heading shows the view in place of the others, and is not offered for a headerless message", () -> {
             if (java.awt.GraphicsEnvironment.isHeadless()) return;
             onEdt(() -> {
                 int[] shown = {0};
                 MessageEditor ed = new MessageEditor(null, MessageEditor.RESPONSE, false);
-                ed.setExtraView("Diff", new JPanel(), () -> shown[0]++);
-                ed.selectView("Diff");
-                Expect.equal(shown[0], 1, "told when it is selected");
-                ed.selectView("Raw");
-                ed.setExtraView("Diff", new JPanel(), () -> shown[0]++);
-                ed.selectView("Diff");
-                Expect.equal(shown[0], 2, "still there after it was set again");
-                MessageEditor bare = new MessageEditor(null, MessageEditor.RESPONSE, false);
-                bare.setHeaderless();
-                bare.setExtraView("Diff", new JPanel(), () -> shown[0]++);
-                bare.selectView("Diff");
-                Expect.equal(shown[0], 2, "not offered to a headerless message");
+                JPanel view = new JPanel();
+                ed.setExtraView("Diff", view, () -> shown[0]++);
+                JToggleButton toggle = null;
+                for (JToggleButton t : find(ed, JToggleButton.class)) if ("Diff".equals(t.getText())) toggle = t;
+                Expect.notNull(toggle, "a Diff toggle on the heading row");
+                JTabbedPane views = find(ed, JTabbedPane.class).get(0);
+                Expect.equal(views.indexOfTab("Diff"), -1, "not one of the view tabs");
+                toggle.doClick();
+                Expect.equal(shown[0], 1, "told when it is turned on");
+                Expect.isTrue(ed.extraShowing() && view.isVisible() && !views.getParent().isVisible(), "shown in place of the views");
+                toggle.doClick();
+                Expect.isTrue(!ed.extraShowing() && views.getParent().isVisible(), "off again, the views are back");
+                ed.setExtraView("Diff", view, () -> shown[0]++);
+                ed.showExtra(true);
+                Expect.equal(shown[0], 2, "still works after it was set again");
+                ed.setHeaderless();
+                Expect.isFalse(ed.extraShowing(), "a headerless message turns it off");
+                for (JToggleButton t : find(ed, JToggleButton.class)) if ("Diff".equals(t.getText())) Expect.isFalse(t.isVisible(), "and hides the toggle");
+            });
+        });
+
+        Harness.test("the view and the toggle paint", () -> {
+            if (java.awt.GraphicsEnvironment.isHeadless()) return;
+            onEdt(() -> {
+                MessageEditor ed = new MessageEditor(null, MessageEditor.RESPONSE, false);
+                ResponseDiff d = new ResponseDiff();
+                ed.setExtraView("Diff", d, d::refresh);
+                d.setResponses(List.of(response("one two"), response("one three")), 1);
+                ed.showExtra(true);
+                ed.setSize(700, 400);
+                ed.doLayout();
+                for (java.awt.Component c : find(ed, java.awt.Component.class)) if (c instanceof java.awt.Container k) k.doLayout();
+                java.awt.image.BufferedImage img = new java.awt.image.BufferedImage(700, 400, java.awt.image.BufferedImage.TYPE_INT_RGB);
+                java.awt.Graphics2D g = img.createGraphics();
+                try { ed.paint(g); } finally { g.dispose(); }
+                Expect.equal(d.countText(), "1 difference", "compared once shown");
             });
         });
     }

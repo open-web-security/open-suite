@@ -539,10 +539,9 @@ public class HttpClient {
 
     
     /**
-     * Returns true when the request-target cannot safely pass through
-     * the JDK URI/HTTP client without changing its meaning.
-     *
-     * Such requests must use the raw HTTP/1.1 socket sender.
+     * Whether the request target cannot go through the HTTP/2 client unchanged: its URL parser refuses
+     * some characters, and takes a '#' as the start of a fragment it then leaves off. Such a request is
+     * sent over HTTP/1.1, exactly as written.
      */
     private static boolean requiresRawHttp1(HttpService svc, HttpMessage request) {
         String scheme = svc.secure() ? "https" : "http";
@@ -580,13 +579,11 @@ public class HttpClient {
 
         if (mode != null && mode != HttpMode.HTTP_1) {
 
-            // The JDK HTTP client cannot represent every raw HTTP request-target.
-            // Never encode or normalize it to make the URI parser accept it.
+            // Never encode or tidy the target to make the HTTP/2 client take it: what the user wrote is what is sent.
             if (requiresRawHttp1(svc, request)) {
                 Result raw = sendOnce(svc, request, opt, HttpMode.HTTP_1);
 
-                String warning =
-                        "Sent over HTTP/1.1 instead of HTTP/2";
+                String warning = "Sent as HTTP/1: the request target has characters the HTTP/2 client cannot send as written.";
 
                 raw.note = raw.note == null || raw.note.isEmpty()
                         ? warning
@@ -1056,7 +1053,11 @@ public class HttpClient {
         return now;
     }
 
-    /** All of a stream, or a BodyTooLarge when it holds more than {@code max} bytes. */
+    /**
+     * All of a stream, or a BodyTooLarge when it holds more than {@code max} bytes, or when it would take
+     * the bodies being unpacked at the same moment past the shared limit. Either way the caller keeps the
+     * body as it was received.
+     */
     static byte[] readAll(InputStream in, int max) throws IOException {
         long reserved = 0;
 
@@ -1089,16 +1090,20 @@ public class HttpClient {
     /** The most a compressed body is unpacked to; the default leaves room for several at once. */
     public static volatile long unpackLimitBytes = 0;
 
-    /** Bytes currently held by all concurrent decompression operations. */
+    /**
+     * Decoded bytes held by every unpacking under way, together. One body may unpack to the limit,
+     * but many at once could each do so: a hostile site can send a page full of small bodies that each
+     * unpack to the limit, and the memory is gone. So they share one limit's worth between them.
+     */
     private static final java.util.concurrent.atomic.AtomicLong UNPACKING_NOW =
             new java.util.concurrent.atomic.AtomicLong();
 
-    /** Number of bytes currently reserved by concurrent decompression operations. */
-    public static long unpackingNow() {
+    /** Decoded bytes held by unpackings under way now. */
+    static long unpackingNow() {
         return UNPACKING_NOW.get();
     }
 
-    /** Reserve shared decompression memory without allowing concurrent operations to exceed the limit. */
+    /** Take room for more decoded bytes from the shared limit; false, and nothing taken, when there is not enough. */
     private static boolean reserveUnpacking(long bytes) {
         while (true) {
             long current = UNPACKING_NOW.get();
@@ -1110,7 +1115,7 @@ public class HttpClient {
         }
     }
 
-    /** Return a reservation when decompression finishes or fails. */
+    /** Give back what an unpacking held, once it is done or has failed. */
     private static void releaseUnpacking(long bytes) {
         if (bytes > 0) UNPACKING_NOW.addAndGet(-bytes);
     }

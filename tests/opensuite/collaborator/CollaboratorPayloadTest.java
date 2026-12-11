@@ -12,6 +12,12 @@ import opensuite.testkit.Harness;
  */
 public final class CollaboratorPayloadTest {
 
+    private static boolean exportOpen(CollaboratorTool tool) {
+        for (java.awt.Component c : tool.rowMenu().getComponents())
+            if (c instanceof javax.swing.JMenuItem mi && mi.getText().equals("Export as .eml")) return mi.isEnabled();
+        throw new AssertionError("no Export as .eml item");
+    }
+
     public void run() {
         Harness.suite("collaborator payloads");
 
@@ -21,6 +27,29 @@ public final class CollaboratorPayloadTest {
             Expect.equal(CollaboratorTool.uniquePrefix("nodots"), "nodots",
                     "a hostname with no server part is left alone");
             Expect.equal(CollaboratorTool.uniquePrefix(null), "", "a missing hostname is empty");
+        });
+
+        Harness.test("Export as .eml on the row menu is open for one SMTP interaction with an email, and only then", () -> {
+            try {
+                javax.swing.SwingUtilities.invokeAndWait(() -> {
+                    CollaboratorTool tool = new CollaboratorTool();
+                    tool.init(new opensuite.core.SuiteContext());
+                    tool.tabs();
+                    opensuite.oast.Interaction mail = new opensuite.oast.Interaction("smtp", "abc.oast.example", "192.0.2.7", "",
+                            "EHLO x\r\nDATA\r\nSubject: hi\r\n\r\nbody\r\n.\r\n", "", "");
+                    opensuite.oast.Interaction dns = new opensuite.oast.Interaction("dns", "def.oast.example", "192.0.2.8", "", "query", "", "");
+                    tool.addInteractions(java.util.List.of(mail, dns));
+                    javax.swing.JTable t = tool.table();
+                    Expect.isFalse(exportOpen(tool), "nothing selected");
+                    for (int r = 0; r < t.getRowCount(); r++) {
+                        t.setRowSelectionInterval(r, r);
+                        String type = String.valueOf(t.getValueAt(r, 2));
+                        Expect.equal(exportOpen(tool), type.equalsIgnoreCase("smtp"), "one row of type " + type);
+                    }
+                    t.setRowSelectionInterval(0, 1);
+                    Expect.isFalse(exportOpen(tool), "two rows selected");
+                });
+            } catch (Exception e) { throw new AssertionError(e); }
         });
     }
 }

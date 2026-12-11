@@ -19,6 +19,7 @@ public final class RunTests {
         new opensuite.core.InterimAndTrailerTest().run();
         new opensuite.core.SettingsTest().run();
         new opensuite.core.UnpackBudgetTest().run();
+        new opensuite.core.RawTargetTest().run();
         new opensuite.core.HttpModeTest().run();
         new opensuite.core.ClientFramingTest().run();
         new opensuite.core.Http2RefusedHeaderTest().run();

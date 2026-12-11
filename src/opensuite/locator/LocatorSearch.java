@@ -133,17 +133,20 @@ public final class LocatorSearch {
     static List<String> comments(HttpMessage res) {
         List<String> out = new ArrayList<>();
         if (res == null) return out;
-        String body = res.bodyText(), kind = res.mimeType();
-        for (Matcher m = HTML_COMMENT.matcher(body); m.find(); ) add(out, m.group(1));
-        if (kind.equals("script") || kind.equals("CSS")) {
-            code(out, body, kind.equals("CSS"));
-        } else {
-            for (Matcher m = CODE_BLOCK.matcher(body); m.find(); ) code(out, m.group(2), m.group(1).equalsIgnoreCase("style"));
-        }
+        CharSequence body = DeadlineText.within(res.bodyText(), REGEX_LIMIT_MS);
+        String kind = res.mimeType();
+        try {
+            for (Matcher m = HTML_COMMENT.matcher(body); m.find(); ) add(out, m.group(1));
+            if (kind.equals("script") || kind.equals("CSS")) {
+                code(out, body, kind.equals("CSS"));
+            } else {
+                for (Matcher m = CODE_BLOCK.matcher(body); m.find(); ) code(out, body.subSequence(m.start(2), m.end(2)), m.group(1).equalsIgnoreCase("style"));
+            }
+        } catch (StackOverflowError | DeadlineText.TimeUp e) { /* a page built to be slow: what was found so far */ }
         return out;
     }
 
-    private static void code(List<String> out, String code, boolean css) {
+    private static void code(List<String> out, CharSequence code, boolean css) {
         for (Matcher m = BLOCK_COMMENT.matcher(code); m.find(); ) add(out, m.group(1));
         if (!css) for (Matcher m = LINE_COMMENT.matcher(code); m.find(); ) add(out, m.group(1));
     }
@@ -164,14 +167,16 @@ public final class LocatorSearch {
     static List<String> scripts(HttpMessage res) {
         List<String> out = new ArrayList<>();
         if (res == null) return out;
-        String body = res.bodyText();
-        for (Matcher m = INLINE_SCRIPT.matcher(body); m.find(); ) {
-            Matcher src = SCRIPT_SRC.matcher(m.group(1));
-            if (src.find()) add(out, first(src.group(1), src.group(2), src.group(3)));
-            add(out, m.group(2));
-        }
-        for (Matcher m = HANDLER.matcher(body); m.find(); ) add(out, first(m.group(1), m.group(2)));
-        for (Matcher m = JS_URL.matcher(body); m.find(); ) add(out, m.group());
+        CharSequence body = DeadlineText.within(res.bodyText(), REGEX_LIMIT_MS);
+        try {
+            for (Matcher m = INLINE_SCRIPT.matcher(body); m.find(); ) {
+                Matcher src = SCRIPT_SRC.matcher(m.group(1));
+                if (src.find()) add(out, first(src.group(1), src.group(2), src.group(3)));
+                add(out, m.group(2));
+            }
+            for (Matcher m = HANDLER.matcher(body); m.find(); ) add(out, first(m.group(1), m.group(2)));
+            for (Matcher m = JS_URL.matcher(body); m.find(); ) add(out, m.group());
+        } catch (StackOverflowError | DeadlineText.TimeUp e) { /* a page built to be slow: what was found so far */ }
         return out;
     }
 
@@ -189,12 +194,14 @@ public final class LocatorSearch {
     private static List<String> references(LogEntry e, Options o) {
         List<String> out = new ArrayList<>();
         if (e.response() == null) return out;
-        String body = e.response().bodyText();
+        CharSequence body = DeadlineText.within(e.response().bodyText(), REGEX_LIMIT_MS);
         URI base = null;
         try { base = URI.create(e.service().url() + (e.request() == null ? "/" : e.request().path())); } catch (RuntimeException ignored) { }
         List<String> links = new ArrayList<>();
-        for (Matcher m = LINK.matcher(body); m.find(); ) links.add(first(m.group(1), m.group(2), m.group(3)).strip());
-        for (Matcher m = ABSOLUTE.matcher(body); m.find(); ) links.add(m.group());
+        try {
+            for (Matcher m = LINK.matcher(body); m.find(); ) links.add(first(m.group(1), m.group(2), m.group(3)).strip());
+            for (Matcher m = ABSOLUTE.matcher(body); m.find(); ) links.add(m.group());
+        } catch (StackOverflowError | DeadlineText.TimeUp ex) { /* a page built to be slow: the links found so far */ }
         Matcher want = o.regex() && !o.text().isBlank()
                 ? Pattern.compile(o.text(), o.matchCase() ? 0 : Pattern.CASE_INSENSITIVE).matcher("") : null;
         String prefix = o.regex() || o.text().isBlank() ? "" : (o.matchCase() ? o.text().strip() : o.text().strip().toLowerCase(Locale.ROOT));

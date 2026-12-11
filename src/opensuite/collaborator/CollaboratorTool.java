@@ -61,7 +61,7 @@ public class CollaboratorTool implements ToolModule {
         this.collab = ctx.collaborator();
         collab.addListener(new Collaborator.Listener() {
             @Override public void interactionsAdded(List<Interaction> added) {
-                SwingUtilities.invokeLater(() -> { model.add(added); refreshStatus(); });
+                SwingUtilities.invokeLater(() -> { addInteractions(added); refreshStatus(); });
             }
             @Override public void statusChanged(String status) {
                 SwingUtilities.invokeLater(CollaboratorTool.this::refreshStatus);
@@ -94,6 +94,7 @@ public class CollaboratorTool implements ToolModule {
         Ui.newestFirst(table, 0);
         Ui.distributeWidths(table, 40, 150, 70, 380, 160, 160);
         opensuite.ui.RowSelection.watch(table, model::at, this::showSelected);
+        installRowMenu();
 
         // Detail area as tabs, rebuilt per interaction so the set matches the
         // protocol of each interaction: a DNS lookup shows the query, an
@@ -317,29 +318,51 @@ public class CollaboratorTool implements ToolModule {
         return Ui.scroll(a);
     }
 
-    /** The email an SMTP interaction carried, with a button to save it as a .eml file. */
-    private JComponent emailTab(Interaction i) {
-        String mail = i.email();
-        JButton save = Ui.button("Save as .eml...", "Save this email to a file that a mail client opens");
-        save.addActionListener(e -> {
-            JFileChooser fc = new opensuite.ui.FileChooser();
-            fc.setDialogTitle("Save email");
-            fc.setSelectedFile(new java.io.File("collaborator-" + i.fullId().replaceAll("[^A-Za-z0-9._-]", "_") + ".eml"));
-            if (fc.showSaveDialog(save) != JFileChooser.APPROVE_OPTION) return;
-            try {
-                java.nio.file.Files.write(fc.getSelectedFile().toPath(), mail.getBytes(java.nio.charset.StandardCharsets.UTF_8));
-            } catch (java.io.IOException ex) {
-                JOptionPane.showMessageDialog(save, "Could not write the file: " + ex.getMessage(), "Save email", JOptionPane.ERROR_MESSAGE);
+    /** List interactions that have arrived. */
+    void addInteractions(List<Interaction> added) { model.add(added); }
+
+    /** The interactions table, for the tests. */
+    JTable table() { return table; }
+
+    /** A right-click on a row offers to export one SMTP interaction's email. */
+    private void installRowMenu() {
+        table.addMouseListener(new java.awt.event.MouseAdapter() {
+            @Override public void mousePressed(java.awt.event.MouseEvent e)  { maybe(e); }
+            @Override public void mouseReleased(java.awt.event.MouseEvent e) { maybe(e); }
+            private void maybe(java.awt.event.MouseEvent e) {
+                if (!e.isPopupTrigger()) return;
+                int row = table.rowAtPoint(e.getPoint());
+                if (row >= 0 && !table.isRowSelected(row)) table.setRowSelectionInterval(row, row);
+                rowMenu().show(table, e.getX(), e.getY());
             }
         });
-        JPanel bar = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 4));
-        bar.setOpaque(false);
-        bar.add(save);
-        JPanel p = new JPanel(new BorderLayout());
-        p.setOpaque(false);
-        p.add(bar, BorderLayout.NORTH);
-        p.add(textTab(mail, false), BorderLayout.CENTER);
-        return p;
+    }
+
+    /** The row menu: Export as .eml, open only when exactly one interaction carrying an email is selected. */
+    JPopupMenu rowMenu() {
+        JPopupMenu m = new JPopupMenu();
+        Interaction one = table.getSelectedRowCount() == 1 ? model.at(table.convertRowIndexToModel(table.getSelectedRow())) : null;
+        JMenuItem eml = new JMenuItem("Export as .eml");
+        eml.setFont(Ui.PLAIN);
+        eml.setEnabled(one != null && one.email() != null);
+        eml.addActionListener(e -> saveEmail(one));
+        m.add(eml);
+        return m;
+    }
+
+    /** Write the email an SMTP interaction carried to a .eml file the user chooses. */
+    private void saveEmail(Interaction i) {
+        String mail = i == null ? null : i.email();
+        if (mail == null) return;
+        JFileChooser fc = new opensuite.ui.FileChooser();
+        fc.setDialogTitle("Export as .eml");
+        fc.setSelectedFile(new java.io.File("collaborator-" + i.fullId().replaceAll("[^A-Za-z0-9._-]", "_") + ".eml"));
+        if (fc.showSaveDialog(table) != JFileChooser.APPROVE_OPTION) return;
+        try {
+            java.nio.file.Files.write(fc.getSelectedFile().toPath(), mail.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        } catch (java.io.IOException ex) {
+            JOptionPane.showMessageDialog(table, "Could not write the file: " + ex.getMessage(), "Export as .eml", JOptionPane.ERROR_MESSAGE);
+        }
     }
 
     /** Put the number of interactions not yet looked at on the tool's tab, so one that arrives is seen from any tool. */
@@ -388,7 +411,6 @@ public class CollaboratorTool implements ToolModule {
             detailTabs.addTab("Interaction", textTab(orNone(i.rawRequest(), "data"), false));
             if (!i.rawResponse().isBlank())
                 detailTabs.addTab("Response", textTab(i.rawResponse(), false));
-            if (i.email() != null) detailTabs.addTab("Email", emailTab(i));
         }
 
         // Keep the same tab selected across rows where it still exists, so a

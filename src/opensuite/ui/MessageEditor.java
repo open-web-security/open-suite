@@ -85,7 +85,10 @@ public class MessageEditor extends JPanel {
     public void setTitle(String text) { titleLabel.setText(text); }
 
     /** Put a control (a layout switch, say) at the right end of the heading row. */
-    public void setTitleTrailing(JComponent c) { titleBar.add(c, BorderLayout.EAST); titleBar.revalidate(); }
+    public void setTitleTrailing(JComponent c) { titleTools.add(c); titleBar.revalidate(); }
+
+    /** The controls at the right end of the heading row: an extra view's toggle, then what a host puts there. */
+    private final JPanel titleTools = new JPanel(new FlowLayout(FlowLayout.RIGHT, 6, 0));
 
     private final int flags;
     private final boolean editable;
@@ -324,6 +327,8 @@ public class MessageEditor extends JPanel {
         // At the usual 13px the names on the tabs under the heading stand 1px higher in their row.
         if (Ui.fontGrowth() > 0) views.putClientProperty(opensuite.ui.theme.FlatTabbedPaneUI.LABEL_SHIFT, -1);
         titleBar.add(titleLabel, BorderLayout.WEST);
+        titleTools.setOpaque(false);
+        titleBar.add(titleTools, BorderLayout.EAST);
         // One fixed height, so a request and a response heading line up even
         // when one of them carries a control.
         titleBar.setPreferredSize(new Dimension(10, Ui.roomy(40)));
@@ -333,7 +338,9 @@ public class MessageEditor extends JPanel {
         top.add(noteLabel, BorderLayout.SOUTH);
         JComponent editorSide = new JPanel(new BorderLayout());
         editorSide.add(top, BorderLayout.NORTH);
-        editorSide.add(layer, BorderLayout.CENTER);
+        viewCards.setOpaque(false);
+        viewCards.add(layer, "views");
+        editorSide.add(viewCards, BorderLayout.CENTER);
         CurrentLine.install(prettyPane);
         CurrentLine.install(rawArea);
 
@@ -342,7 +349,7 @@ public class MessageEditor extends JPanel {
         JPanel column = new JPanel(new BorderLayout());
         column.add(editorSide, BorderLayout.CENTER);
         footer = buildFooter();
-        viewLayer = layer;
+        viewLayer = viewCards;
         column.setBackground(Theme.CONTENT);
         editorSide.setBackground(Theme.CONTENT);
         column.add(footer, BorderLayout.SOUTH);
@@ -448,28 +455,86 @@ public class MessageEditor extends JPanel {
     public void setHeaderless() {
         headerless = true;
         if (hideHeaders != null) hideHeaders.setVisible(false);
+        if (extraToggle != null) { showExtra(false); extraToggle.setVisible(false); }
         viewSignature = null;
         applyViewSettings();
     }
     private boolean headerless;
     private JButton hideHeaders;
 
-    private String extraCaption;
+    private final CardLayout viewCardLayout = new CardLayout();
+    private final JPanel viewCards = new JPanel(viewCardLayout);
     private JComponent extraView;
     private Runnable extraShown;
+    private JToggleButton extraToggle;
 
     /**
-     * Add one view of the caller's own after the others, such as a Repeater response's Diff; {@code null}
-     * takes it away. {@code shown} runs each time the view is selected, so that it can be filled only when seen.
-     * Not offered to a headerless message.
+     * Give the editor one view of the caller's own, such as a Repeater response's Diff, shown in place of the
+     * message views while its toggle on the heading row is on; {@code null} takes it away. {@code shown} runs
+     * each time it is turned on, so that it can be filled only when seen. Not offered for a headerless message.
      */
     public void setExtraView(String caption, JComponent view, Runnable shown) {
-        extraCaption = view == null ? null : caption;
+        if (extraView != null) viewCards.remove(extraView);
+        if (extraToggle != null) titleTools.remove(extraToggle);
         extraView = view;
         extraShown = shown;
-        viewSignature = null;
-        applyViewSettings();
+        extraToggle = null;
+        if (view != null) {
+            viewCards.add(view, "extra");
+            extraToggle = markToggle(caption);
+            extraToggle.addActionListener(e -> showExtra(extraToggle.isSelected()));
+            extraToggle.setVisible(!headerless);
+            titleTools.add(extraToggle, 0);
+        }
+        viewCardLayout.show(viewCards, "views");
+        titleBar.revalidate();
+        titleBar.repaint();
     }
+
+    /** Whether the extra view is on show in place of the message views. */
+    public boolean extraShowing() { return extraToggle != null && extraToggle.isSelected(); }
+
+    /** Turn the extra view on or off, as its toggle does. */
+    public void showExtra(boolean on) {
+        if (extraToggle == null || headerless) on = false;
+        if (extraToggle != null && extraToggle.isSelected() != on) extraToggle.setSelected(on);
+        viewCardLayout.show(viewCards, on ? "extra" : "views");
+        if (on && extraShown != null) extraShown.run();
+        viewCards.revalidate();
+        viewCards.repaint();
+    }
+
+    /** A toggle on the heading row, its caption in a rounded box of the control colour while on. */
+    private static JToggleButton markToggle(String caption) {
+        JToggleButton t = new JToggleButton(caption, false) {
+            @Override protected void paintComponent(Graphics g) {
+                Graphics2D g2 = (Graphics2D) g.create();
+                g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                Theme.textSmoothing(g2);
+                if (isSelected()) {
+                    g2.setColor(Theme.CONTROL);
+                    g2.fillRoundRect(0, 0, getWidth(), getHeight(), 7, 7);
+                }
+                g2.setFont(getFont());
+                g2.setColor(isSelected() ? Color.WHITE : Theme.TEXT);
+                FontMetrics fm = g2.getFontMetrics();
+                g2.drawString(getText(), (getWidth() - fm.stringWidth(getText())) / 2f, (getHeight() + fm.getAscent() - fm.getDescent()) / 2f);
+                g2.dispose();
+            }
+        };
+        t.setFont(Ui.PLAIN);
+        t.setToolTipText(caption);
+        t.getAccessibleContext().setAccessibleName(caption);
+        t.setFocusable(false);
+        t.setBorder(BorderFactory.createEmptyBorder());
+        t.setContentAreaFilled(false);
+        t.setOpaque(false);
+        t.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        FontMetrics fm = t.getFontMetrics(t.getFont());
+        t.setPreferredSize(new Dimension(fm.stringWidth(caption) + 16, Ui.tall(22)));
+        return t;
+    }
+
     /** For a WebSocket message: what Send to Repeater does, opening a WebSocket tab; null offers no Send to Repeater. */
     private Runnable sendFrameToRepeater;
 
@@ -1301,8 +1366,6 @@ public class MessageEditor extends JPanel {
         }
         List<ExtView> ext = new ArrayList<>();
         for (ExtView v : extViews()) if (v.on) { ext.add(v); sig.append("ext:").append(System.identityHashCode(v)).append('|'); }
-        JComponent extra = headerless ? null : extraView;
-        if (extra != null) sig.append("extra:").append(extraCaption).append('|');
         if (sig.toString().equals(viewSignature)) return;
         viewSignature = sig.toString();
         String was = views.getSelectedIndex() >= 0 ? views.getTitleAt(views.getSelectedIndex()) : null;
@@ -1323,7 +1386,6 @@ public class MessageEditor extends JPanel {
                 }
             }
             for (ExtView v : ext) views.addTab(Untrusted.text(v.caption), v.component);
-            if (extra != null) views.addTab(extraCaption, extra);
             int keep = was == null ? -1 : views.indexOfTab(was);
             if (views.getTabCount() > 0) views.setSelectedIndex(keep >= 0 ? keep : 0);
         } finally { rebuildingViews = false; }
@@ -1539,7 +1601,6 @@ public class MessageEditor extends JPanel {
         if (left != null && left.component != selected) takeExtEdits(left);
         ExtView chosen = extViewOf(selected);
         if (chosen != null) chosen.tab.setMessage(service, message.copy());
-        if (selected != null && selected == extraView && extraShown != null) extraShown.run();
         updating = true;
         if (selected == prettyView) {
             String text = prettyTextOf(message);
