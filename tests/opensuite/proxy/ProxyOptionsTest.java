@@ -36,6 +36,48 @@ public final class ProxyOptionsTest {
     public void run() {
         Harness.suite("proxy options");
 
+        Harness.test("a large or open-ended answer may stream, and what needs the body whole, or the setting, keeps it from streaming", () -> {
+            ProxyServer srv = server();
+            HttpMessage big = new HttpMessage("HTTP/1.1 200 OK\r\nContent-Type: application/octet-stream\r\nContent-Length: 300000\r\n\r\n".getBytes(StandardCharsets.ISO_8859_1));
+            HttpMessage small = new HttpMessage("HTTP/1.1 200 OK\r\nContent-Length: 20000\r\n\r\n".getBytes(StandardCharsets.ISO_8859_1));
+            HttpMessage chunked = new HttpMessage("HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n".getBytes(StandardCharsets.ISO_8859_1));
+            HttpMessage unknown = new HttpMessage("HTTP/1.1 200 OK\r\nContent-Type: video/mp4\r\n\r\n".getBytes(StandardCharsets.ISO_8859_1));
+            HttpMessage packed = new HttpMessage("HTTP/1.1 200 OK\r\nContent-Encoding: gzip\r\nContent-Length: 300000\r\n\r\n".getBytes(StandardCharsets.ISO_8859_1));
+            Expect.isTrue(srv.mayStream(big), "300 KB with a length: over the 256 KB default");
+            Expect.isFalse(srv.mayStream(small), "20 KB: read whole");
+            Expect.isTrue(srv.mayStream(chunked) && srv.mayStream(unknown), "chunked, and of unknown length");
+            srv.streamThresholdBytes = 10 * 1024;
+            Expect.isTrue(srv.mayStream(small), "the size is the setting's");
+            srv.streamThresholdBytes = 256 * 1024;
+            Expect.isFalse(srv.mayStream(packed), "a compressed body that is to be unpacked");
+            srv.unpackGzip = false;
+            Expect.isTrue(srv.mayStream(packed), "but not when nothing is unpacked");
+            srv.streamResponses = false;
+            Expect.isFalse(srv.mayStream(big) || srv.mayStream(chunked), "the setting off: nothing streams");
+            srv.streamResponses = true;
+            srv.interceptingEnabled = true;
+            srv.interceptResponses = true;
+            Expect.isFalse(srv.mayStream(big), "responses held in Intercept");
+            srv.interceptResponses = false;
+            Expect.isTrue(srv.mayStream(big), "request interception alone does not matter");
+            srv.http10Responses = true;
+            Expect.isFalse(srv.mayStream(big), "HTTP/1.0 answers");
+            srv.http10Responses = false;
+            srv.closeResponses = true;
+            Expect.isFalse(srv.mayStream(big), "Connection: close forced");
+            srv.closeResponses = false;
+            srv.removeJsValidation = true;
+            Expect.isFalse(srv.mayStream(big), "a response modification that changes a body");
+            srv.removeJsValidation = false;
+            MatchReplaceRule rule = new MatchReplaceRule();
+            rule.type = MatchReplaceRule.RESP_HEADER;
+            rule.match = "x";
+            srv.matchReplace.add(rule);
+            Expect.isFalse(srv.mayStream(big), "a response rule, header or body");
+            rule.enabled = false;
+            Expect.isTrue(srv.mayStream(big), "unless it is switched off");
+        });
+
         Harness.test("a listener whose port is taken at start moves to the next free port", () -> {
             try (java.net.ServerSocket held = new java.net.ServerSocket(0, 1, java.net.InetAddress.getByName("127.0.0.1"))) {
                 ProxyServer server = server();

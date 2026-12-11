@@ -981,6 +981,23 @@ public class ProxyTool implements ToolModule {
                     SwingUtilities.invokeLater(() -> notOutOfScope.setSelected(!ProjectOptions.logOutOfScope(s)));
             });
             JCheckBox unpack = SettingsPage.check(s, "http.unpackGzip", true, "Unpack gzip / deflate in responses");
+            JCheckBox stream = option(s, "stream", true, "Pass large responses to the browser as they arrive", v -> server.streamResponses = v);
+            JTextField streamKb = SettingsPage.number(s, "proxy.opt.streamKb", 256, 7);
+            Runnable applyStreamSize = () -> {
+                try { server.streamThresholdBytes = Math.max(1, Integer.parseInt(streamKb.getText().trim())) * 1024; }
+                catch (NumberFormatException keepLast) { /* a half-typed number leaves the last good one */ }
+            };
+            applyStreamSize.run();
+            streamKb.getDocument().addDocumentListener(new SimpleDoc(applyStreamSize));
+            Ui.sized(streamKb, 62);
+            page.block("Large responses", SettingsPage.Kind.PROJECT,
+                    "A response that is large, or whose length is not known, can go to the browser while it is still arriving instead of after all of it has. "
+                    + "It is read whole when it is held in Intercept, changed by a rule or a setting under Response modification, or unpacked from gzip. "
+                    + "Smaller responses are always read whole.",
+                    () -> { s.setBool("proxy.opt.stream", true); stream.setSelected(true); s.setInt("proxy.opt.streamKb", 256); streamKb.setText("256"); },
+                    stream,
+                    SettingsPage.line(22, opensuite.ui.Sections.caption("A response with a length, from"), 7, streamKb, 5, opensuite.ui.Sections.caption("KB up")));
+
             page.block("Miscellaneous", SettingsPage.Kind.PROJECT,
                     "Further details of how the Proxy behaves.",
                     null,

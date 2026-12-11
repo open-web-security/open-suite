@@ -47,8 +47,8 @@ public class ProxyServer {
     /** Whether a speed-up is on: it is, unless its system property says false (the way to switch it off should it ever misbehave, and the way the benchmark compares). */
     private static boolean enabled(String property) { return !"false".equalsIgnoreCase(System.getProperty(property)); }
 
-    /** The smallest body, in bytes, that is passed on as it is read when its length is given: the system property opensuite.proxy.streamThreshold, 256 KB. */
-    private static int streamThreshold() { return Integer.getInteger("opensuite.proxy.streamThreshold", 256 * 1024); }
+    /** The smallest body, in bytes, that is passed on as it is read when its length is given: the setting, or the system property opensuite.proxy.streamThreshold when that is set. */
+    private int streamThreshold() { return Integer.getInteger("opensuite.proxy.streamThreshold", streamThresholdBytes); }
 
     /**
      * Whether an answer with this head may go to the browser as it is read: only when nothing needs the whole body, which is when
@@ -56,6 +56,7 @@ public class ProxyServer {
      * no compressed body is to be unpacked, and the body is large or its length unknown.
      */
     boolean mayStream(HttpMessage head) {
+        if (!streamResponses) return false;
         if (interceptingEnabled && interceptResponses) return false;
         if (http10Responses || closeResponses) return false;
         if (unhideHiddenFields || enableDisabledFields || removeLengthLimits || removeJsValidation || removeAllJavaScript || removeObjectTags || httpsLinksToHttp) return false;
@@ -75,6 +76,9 @@ public class ProxyServer {
     public volatile boolean updateContentLengthRequests = true;
     public volatile boolean updateContentLengthResponses = true;
     public volatile boolean unpackGzip = true;
+    /** Settings > Tools > Proxy: pass a large or open-ended answer to the browser as it is read, and how large (in bytes) a body with a length must be. */
+    public volatile boolean streamResponses = true;
+    public volatile int streamThresholdBytes = 256 * 1024;
     public volatile boolean http10 = false;
     public volatile boolean logOutOfScope = true;
     public volatile boolean stripProxyHeaders = true;
