@@ -18,7 +18,7 @@ public final class SessionRule implements Serializable {
     public enum Trigger { NONE, STATUS, CONTAINS }
 
     /** The credentials a rule puts on the requests it covers. */
-    public enum Auth { NONE, BASIC, BEARER, API_KEY_HEADER, API_KEY_QUERY }
+    public enum Auth { NONE, BASIC, BEARER, API_KEY_HEADER, API_KEY_QUERY, AWS_SIGV4, OAUTH1, OAUTH1_SHA256 }
 
     public String name = "rule";
     public boolean enabled = true;
@@ -32,7 +32,10 @@ public final class SessionRule implements Serializable {
     public Auth auth;                                    // null in a project saved before this existed
     public String authUser = "";                         // BASIC: the user name
     public String authSecret = "";                       // the password, token or key; kept in the project file as written
-    public String authName = "";                         // API key: the header or the parameter name
+    public String authName = "";                         // API key: the header or the parameter name; AWS: the region
+    public String authService = "";                      // AWS: the service, such as s3 or execute-api
+    public String authToken = "";                        // AWS: the session token; OAuth 1.0a: the access token (both optional)
+    public String authTokenSecret = "";                  // OAuth 1.0a: the token secret (optional)
 
     public Auth auth() { return auth == null ? Auth.NONE : auth; }
 
