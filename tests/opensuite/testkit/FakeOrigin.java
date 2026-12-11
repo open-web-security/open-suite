@@ -25,7 +25,7 @@ import java.util.List;
  */
 public final class FakeOrigin implements AutoCloseable {
     private final ServerSocket server;
-    public final AtomicInteger connections = new AtomicInteger(), requests = new AtomicInteger();
+    public final AtomicInteger connections = new AtomicInteger(), requests = new AtomicInteger(), open = new AtomicInteger();   // open: connections not yet ended
     /** Each request's line (method and target), in the order they arrived. */
     public final List<String> seen = new CopyOnWriteArrayList<>();
 
@@ -49,6 +49,7 @@ public final class FakeOrigin implements AutoCloseable {
                 while (true) {
                     Socket s = server.accept();
                     connections.incrementAndGet();
+                    open.incrementAndGet();
                     Thread h = new Thread(() -> serve(s), "fake-origin-connection");
                     h.setDaemon(true);
                     h.start();
@@ -69,6 +70,7 @@ public final class FakeOrigin implements AutoCloseable {
             InputStream in = s.getInputStream();
             OutputStream out = s.getOutputStream();
             int served = 0;
+            boolean challenged = false, authenticated = false;   // what an NTLM server remembers of a connection: the second leg of the handshake only counts on the connection that had the first, and a login lasts as long as the connection
             while (true) {
                 s.setSoTimeout(idleCloseMs > 0 ? idleCloseMs : 30_000);
                 String head;
@@ -85,6 +87,32 @@ public final class FakeOrigin implements AutoCloseable {
                 seen.add(method + " " + path);
                 if (delayMs > 0) Thread.sleep(delayMs);
                 if (path.startsWith("/reset")) { s.setSoLinger(true, 0); return; }
+                if (path.equals("/ntlm") || path.equals("/secret")) {   // a login tied to the connection: type 1 asks for a challenge, type 3 counts only on the connection that was challenged, and what it proves lasts as long as the connection
+                    String lower = head.toLowerCase();
+                    int at2 = lower.indexOf("authorization:");
+                    String auth = at2 < 0 ? "" : head.substring(at2 + 14, head.indexOf('\r', at2)).trim();
+                    int step = auth.equals("NTLM TYPE1") ? 1 : auth.equals("NTLM TYPE3") ? 3 : ntlmStep(auth);
+                    String answer;
+                    if (path.equals("/secret") && step == 0) {
+                        answer = authenticated ? "HTTP/1.1 200 OK\r\nContent-Length: 6\r\nConnection: keep-alive\r\n\r\nsecret" : "HTTP/1.1 401 Unauthorized\r\nWWW-Authenticate: NTLM\r\nContent-Length: 0\r\nConnection: keep-alive\r\n\r\n";
+                    } else if (step == 1) {
+                        challenged = true;
+                        authenticated = false;
+                        answer = "HTTP/1.1 401 Unauthorized\r\nWWW-Authenticate: NTLM " + (auth.equals("NTLM TYPE1") ? "CHALLENGE" : java.util.Base64.getEncoder().encodeToString(ntlmChallenge())) + "\r\nContent-Length: 0\r\nConnection: keep-alive\r\n\r\n";
+                    } else if (step == 3 && challenged) {
+                        authenticated = true;
+                        answer = "HTTP/1.1 200 OK\r\nContent-Length: 7\r\nConnection: keep-alive\r\n\r\nwelcome";
+                    } else if (path.equals("/ntlm") && authenticated && step == 0) {
+                        answer = "HTTP/1.1 200 OK\r\nContent-Length: 7\r\nConnection: keep-alive\r\n\r\nwelcome";
+                    } else {
+                        challenged = false;
+                        answer = "HTTP/1.1 401 Unauthorized\r\nWWW-Authenticate: NTLM\r\nContent-Length: 0\r\nConnection: keep-alive\r\n\r\n";
+                    }
+                    out.write(answer.getBytes(StandardCharsets.ISO_8859_1));
+                    out.flush();
+                    served++;
+                    continue;
+                }
                 if (path.startsWith("/status/")) {   // an answer with that status and a body of its own
                     int code = Integer.parseInt(path.substring(8));
                     byte[] bodyBytes = ("status " + code).getBytes(StandardCharsets.ISO_8859_1);
@@ -168,6 +196,28 @@ public final class FakeOrigin implements AutoCloseable {
                 if (closeNow) return;
             }
         } catch (Exception ignored) { /* the client left */ }
+        finally { open.decrementAndGet(); }
+    }
+
+    /** 1 or 3 for a real NTLM message in an Authorization value ("NTLM " and base64), 0 for anything else. */
+    private static int ntlmStep(String auth) {
+        if (!auth.regionMatches(true, 0, "NTLM ", 0, 5)) return 0;
+        try {
+            byte[] m = java.util.Base64.getDecoder().decode(auth.substring(5).trim());
+            return m.length >= 12 && m[0] == 'N' ? m[8] : 0;
+        } catch (IllegalArgumentException e) { return 0; }
+    }
+
+    /** A challenge message the client's NTLM can answer: the specification's own, with its target information. */
+    private static byte[] ntlmChallenge() {
+        byte[] targetInfo = {2, 0, 12, 0, 'D', 0, 'o', 0, 'm', 0, 'a', 0, 'i', 0, 'n', 0, 1, 0, 12, 0, 'S', 0, 'e', 0, 'r', 0, 'v', 0, 'e', 0, 'r', 0, 0, 0, 0, 0};
+        java.nio.ByteBuffer t2 = java.nio.ByteBuffer.allocate(48 + targetInfo.length).order(java.nio.ByteOrder.LITTLE_ENDIAN);
+        t2.put("NTLMSSP\0".getBytes(StandardCharsets.US_ASCII)).putInt(2);
+        t2.putShort((short) 0).putShort((short) 0).putInt(48);
+        t2.putInt(0x00088205).put(new byte[]{1, 35, 69, 103, (byte) 137, (byte) 171, (byte) 205, (byte) 239}).putLong(0);
+        t2.putShort((short) targetInfo.length).putShort((short) targetInfo.length).putInt(48);
+        t2.put(targetInfo);
+        return t2.array();
     }
 
     /** The bytes the {@code /gated} paths send: byte i is a letter by its place, so a reader can tell any byte out of place. */

@@ -47,6 +47,17 @@ public class ProxyServer {
     /** Whether a speed-up is on: it is, unless its system property says false (the way to switch it off should it ever misbehave, and the way the benchmark compares). */
     private static boolean enabled(String property) { return !"false".equalsIgnoreCase(System.getProperty(property)); }
 
+    /** Whether a request offers a login the server ties to the connection it came over: NTLM or Negotiate, to the server or to a proxy. */
+    static boolean connectionBound(HttpMessage request) {
+        for (String name : new String[]{"Authorization", "Proxy-Authorization"}) {
+            for (String v : request.headers(name)) {
+                String scheme = v.trim().split("\\s+", 2)[0];
+                if (scheme.equalsIgnoreCase("NTLM") || scheme.equalsIgnoreCase("Negotiate")) return true;
+            }
+        }
+        return false;
+    }
+
     /** Tidy a request's trailing new lines when it is forwarded after editing. */
     public volatile boolean fixRequestNewlines = false;
     public volatile boolean updateContentLengthRequests = true;
@@ -403,6 +414,8 @@ public class ProxyServer {
         private final Socket client;
         private HttpService tunnelService;
         private Socket readSide;   // the socket the browser's bytes are read from: client, or the TLS layer over it
+        /** The server connection of a login the server ties to a connection (NTLM, Negotiate): kept for this browser connection from the first request that carries one, and ended with it. */
+        private HttpClient.Pin pin;
 
         Connection(ProxyListener cfg, Socket client) {
             this.cfg = cfg; this.client = client; this.readSide = client;
@@ -452,6 +465,7 @@ public class ProxyServer {
                 // level rather than reporting every malformed request.
                 Debug.log("proxy exchange failed: " + e);
             } finally {
+                if (pin != null) pin.close();
                 try { client.close(); } catch (IOException ignored) {}
             }
         }
@@ -685,6 +699,9 @@ public class ProxyServer {
             // With "Use keep-alive for HTTP/1" ticked under Settings > Network > HTTP, the connection to the server is kept for the
             // next request: a page of sixty resources no longer pays sixty handshakes. Unticked, each request has its own connection.
             if (!enabled("opensuite.proxy.upstreamKeepAlive")) opt.keepAlive = false;
+            // A login the server ties to a connection only works over the one connection: from the first request that offers one, this browser connection has a server connection of its own.
+            if (pin == null && connectionBound(request)) pin = new HttpClient.Pin();
+            opt.pin = pin;
             // Live passive scanning: route in-scope traffic through the scan engine.
             if (ctx.liveScanRouter() != null) opt.upstream = ctx.liveScanRouter().apply(svc);
             long t0 = System.currentTimeMillis();
