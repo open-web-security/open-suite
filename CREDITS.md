@@ -21,6 +21,16 @@ than packed into the jar:
   fetched by `fetch-browser.sh`, or by the application itself the first time
   the browser is opened on a machine that has none.
 
+# Payload lists
+
+Most of the payload lists of Intruder's "Add from list" are written for Open Suite. These are taken from
+**SecLists** (https://github.com/danielmiessler/SecLists), by Daniel Miessler and contributors, licensed MIT, which is
+compatible with Open Suite's AGPL-3.0 licence: Directories - long, Filenames - long, Extensions - long and Form field
+names - long (from its `Discovery/Web-Content` lists), Usernames - first names (`Usernames/Names`), Passwords - top 1,000
+and top 10,000 (`Passwords/Common-Credentials`), and the long Linux and Windows lists of local files
+(`Fuzzing/LFI`). The licence text is kept with the lists, in `src/opensuite/intruder/lists/LICENSE-SecLists.txt`,
+and goes into the product with them.
+
 # Organisation logos
 
 The logos in the "Supporting software freedom" section are each organisation's

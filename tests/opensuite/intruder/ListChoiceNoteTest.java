@@ -31,6 +31,20 @@ public final class ListChoiceNoteTest {
             Expect.isNull(ListChoices.placeholderNote(List.of("a", "b")), "none");
         });
 
+        Harness.test("a list of twenty thousand is added whole, in order, and added again it adds nothing", () -> {
+            ListChoices.Choice big = named("Directories - long");
+            SimpleListGenerator g = new SimpleListGenerator();
+            long t0 = System.nanoTime();
+            g.choose(big, Integer.MAX_VALUE);
+            long ms = (System.nanoTime() - t0) / 1_000_000;
+            Expect.isTrue(g.count() > 20_000, "all of it: " + g.count());
+            Expect.equal(g.generate().get(0), big.items().apply(Integer.MAX_VALUE)[0], "in the list's order");
+            Expect.isTrue(ms < 5_000, "added in one go, not row by row: " + ms + " ms");
+            int first = g.count();
+            g.choose(big, Integer.MAX_VALUE);
+            Expect.equal(g.count(), first, "nothing twice");
+        });
+
         Harness.test("choosing a list with a note still adds its payloads", () -> {
             SimpleListGenerator g = new SimpleListGenerator();
             g.choose(named("Fuzzing - out of band"), Integer.MAX_VALUE);

@@ -7,15 +7,24 @@ short-words|Words and numbers|Short words|A few short words and single letters
 lowercase-letters|Words and numbers|a-z|a to z
 uppercase-letters|Words and numbers|A-Z|A to Z
 digits|Words and numbers|0-9|The ten digits
+usernames-first-names|Credentials|Usernames - first names|First names in many languages, as user names are often made. From SecLists (MIT licence, see CREDITS.md).
+passwords-top-1000|Credentials|Passwords - top 1,000|The thousand passwords most used in breaches, the most used first. From SecLists (MIT licence, see CREDITS.md).
+passwords-top-10000|Credentials|Passwords - top 10,000|The ten thousand passwords most used in breaches, the most used first. From SecLists (MIT licence, see CREDITS.md).
 directories-short|Web names|Directories - short|Folder names that are common on web servers
+directories-long|Web names|Directories - long|Folder names found on real web servers, the most common first. From SecLists (MIT licence, see CREDITS.md).
 filenames-short|Web names|Filenames - short|File names that are common on web servers
+filenames-long|Web names|Filenames - long|File names found on real web servers, the most common first. From SecLists (MIT licence, see CREDITS.md).
 extensions-short|Web names|Extensions - short|File name extensions of pages, scripts, backups and archives
+extensions-long|Web names|Extensions - long|File name extensions found on real web servers, without the dot, the most common first. From SecLists (MIT licence, see CREDITS.md).
 form-field-names-short|Web names|Form field names - short|Names of the fields a form commonly has
+form-field-names-long|Web names|Form field names - long|Words that are common as field, parameter and path names, the most common first. From SecLists (MIT licence, see CREDITS.md).
 form-field-values|Web names|Form field values|Plain and edge-case values for a field
 server-side-variables|Web names|Server-side variable names|Environment, CGI and framework variable names
 cgi-scripts|Web names|CGI scripts|Paths of scripts that are common in a cgi-bin folder
 local-files-linux|Local files|Local files - Linux|Files to read on a Linux host through a file-inclusion or traversal flaw
+local-files-linux-long|Local files|Local files - Linux (long)|Paths of files of a Linux host, to read through a file-inclusion or traversal flaw. From SecLists (MIT licence, see CREDITS.md).
 local-files-windows|Local files|Local files - Windows|Files to read on a Windows host through a file-inclusion or traversal flaw
+local-files-windows-forms|Local files|Local files - Windows (path forms)|The Windows hosts file written in the many forms a path filter may let through. From SecLists (MIT licence, see CREDITS.md).
 fuzzing-xss|Fuzzing|Fuzzing - XSS|Cross-site scripting probes: tags, attributes, scripts and encodings, each calling alert(1)
 fuzzing-path-traversal|Fuzzing|Fuzzing - path traversal|Traversal to /etc/passwd and win.ini in plain, encoded and filtered forms
 fuzzing-template-injection|Fuzzing|Fuzzing - template injection|Arithmetic probes for server-side template engines: a page that shows 49 evaluates it
