@@ -54,6 +54,10 @@ public final class PredefinedListsTest {
             Expect.equal(byName.get("HTTP methods").items().size(), 9, "nine methods");
             for (String w : byName.get("3 letter words").items()) Expect.equal(w.length(), 3, "three letters: " + w);
             for (String w : byName.get("4 letter words").items()) Expect.equal(w.length(), 4, "four letters: " + w);
+            Expect.isTrue(byName.get("Fuzzing - template injection").items().contains("{{7*7}}"), "template probes are arithmetic");
+            Expect.isTrue(byName.get("Fuzzing - path traversal").items().stream().allMatch(p -> p.contains("passwd") || p.contains("win.ini") || p.contains("environ") || p.contains("version") || p.contains("hosts") || p.contains("issue")), "traversal probes read a file that shows the flaw and change nothing");
+            Expect.isTrue(byName.get("Fuzzing - out of band").items().stream().allMatch(p -> p.contains("{domain}")), "every out of band payload names the Collaborator address");
+            Expect.isTrue(byName.get("Fuzzing - full").items().size() > byName.get("Fuzzing - quick").items().size(), "full is larger than quick");
             Expect.isTrue(byName.get("Local files - Linux").items().contains("/etc/passwd"), "Linux files");
             Expect.isTrue(byName.get("Local files - Windows").items().stream().anyMatch(s -> s.endsWith("win.ini")), "Windows files");
         });

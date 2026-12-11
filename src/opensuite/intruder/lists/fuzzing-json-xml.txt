@@ -1,0 +1,55 @@
+{
+}
+[
+]
+{}
+[]
+{"a":
+{"a":1
+{"a":1,}
+{'a':1}
+{"a":1}}
+[1,]
+[1,2
+null
+"
+"\
+"\u
+"\ud800"
+{"a":"\x"}
+{"__proto__":{}}
+{"constructor":{"prototype":{}}}
+[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[]]]]]]]]]]]]]]]]]]]]]]]]]]]]]
+{"a":{"a":{"a":{"a":{"a":{"a":{"a":{"a":{}}}}}}}}}
+{"a":1e999}
+{"a":-}
+{"a":.5}
+{"a":01}
+{"a":NaN}
+<
+<a
+<a>
+<a></b>
+</a>
+<a b=>
+<a b='>
+<?xml
+<?xml version="1.0"?>
+<?xml version="1.0"?><a/>
+<?xml version="9.9"?><a/>
+<?xml version="1.0" encoding="nope"?><a/>
+<![CDATA[x]]>
+<a><![CDATA[x</a>
+<!-- x
+<!DOCTYPE a>
+<!DOCTYPE a [<!ENTITY x "test">]><a>&x;</a>
+<!DOCTYPE a [<!ENTITY x "&x;">]><a>&x;</a>
+<a>&unknown;</a>
+<a>&#0;</a>
+<a xmlns:x="" x:y="1"/>
+<a:b xmlns:a="urn:x"/>
+<a><a><a><a><a><a><a><a><a><a></a></a></a></a></a></a></a></a></a></a>
+<root>{base}</root>
+<a>{base}</a>
+{"a":"{base}"}
+["{base}"]

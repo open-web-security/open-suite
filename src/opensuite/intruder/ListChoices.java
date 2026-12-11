@@ -21,9 +21,11 @@ final class ListChoices {
 
     /**
      * One row of the chooser. {@code items} gives the first n payloads of the list; a row that adds nothing
-     * (the first, a header) has none. {@code warns} asks the panel to show the detection note.
+     * (the first, a header) has none. {@code warns} asks the panel to show the detection note, and {@code note}, when there is one, says what to do before the payloads are used.
      */
-    record Choice(String name, IntFunction<String[]> items, boolean warns) {
+    record Choice(String name, IntFunction<String[]> items, boolean warns, String note) {
+        Choice(String name, IntFunction<String[]> items, boolean warns) { this(name, items, warns, null); }
+
         static Choice row(String name) { return new Choice(name, null, false); }
 
         boolean adds() { return items != null; }
@@ -56,7 +58,7 @@ final class ListChoices {
                 out.add(Choice.row(g.name()));
                 for (PredefinedLists.Entry e : g.entries()) {
                     String[] items = e.items().toArray(new String[0]);
-                    out.add(new Choice(e.name(), n -> first(items, n), false));
+                    out.add(new Choice(e.name(), n -> first(items, n), false, placeholderNote(e.items())));
                 }
             }
         }
@@ -64,6 +66,16 @@ final class ListChoices {
         for (SqlCatalogue.NamedList l : sql.lists())
             out.add(new Choice(l.name(), n -> l.items(n).toArray(new String[0]), true));
         return out;
+    }
+
+    /** What to do about the placeholders a list holds ({base} and {domain}), or null when it holds none. */
+    static String placeholderNote(List<String> items) {
+        boolean base = items.stream().anyMatch(i -> i.contains("{base}")), domain = items.stream().anyMatch(i -> i.contains("{domain}"));
+        if (!base && !domain) return null;
+        return "Holds " + (base && domain ? "{base} and {domain}" : base ? "{base}" : "{domain}") + ": under Payload processing, add "
+                + (base ? "the rule \"Replace placeholder with base value\"" : "")
+                + (base && domain ? " and " : "")
+                + (domain ? "the rule \"Replace placeholder with collaborator payload\"" : "") + ".";
     }
 
     private static String[] read(File f) {

