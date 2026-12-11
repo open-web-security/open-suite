@@ -85,10 +85,17 @@ public class MessageEditor extends JPanel {
     public void setTitle(String text) { titleLabel.setText(text); }
 
     /** Put a control (a layout switch, say) at the right end of the heading row. */
-    public void setTitleTrailing(JComponent c) { titleTools.add(c); titleBar.revalidate(); }
+    public void setTitleTrailing(JComponent c) { titleTools.add(c, toolGap()); titleBar.revalidate(); }
 
     /** The controls at the right end of the heading row: an extra view's toggle, then what a host puts there. */
-    private final JPanel titleTools = new JPanel(new FlowLayout(FlowLayout.RIGHT, 6, 0));
+    private final JPanel titleTools = new JPanel(new GridBagLayout());
+
+    /** Each control on the heading row stands centred in its height, 6px from the one before. */
+    private static GridBagConstraints toolGap() {
+        GridBagConstraints c = new GridBagConstraints();
+        c.insets = new Insets(0, 6, 0, 0);
+        return c;
+    }
 
     private final int flags;
     private final boolean editable;
@@ -484,7 +491,7 @@ public class MessageEditor extends JPanel {
             extraToggle = markToggle(caption);
             extraToggle.addActionListener(e -> showExtra(extraToggle.isSelected()));
             extraToggle.setVisible(!headerless);
-            titleTools.add(extraToggle, 0);
+            titleTools.add(extraToggle, toolGap(), 0);
         }
         viewCardLayout.show(viewCards, "views");
         titleBar.revalidate();

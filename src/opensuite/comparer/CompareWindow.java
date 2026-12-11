@@ -51,6 +51,9 @@ final class CompareWindow extends JFrame {
 
         JTabbedPane tabs = new JTabbedPane();
         tabs.setFont(Ui.PLAIN);
+        // Painted whole, so the row beside the two tabs shows the window's colour and not what lies behind it.
+        tabs.setOpaque(true);
+        tabs.setBackground(root.getBackground());
         tabs.addTab("Differences", root);
         tabs.addTab("Semantic", semantic(one, two));
         setContentPane(tabs);

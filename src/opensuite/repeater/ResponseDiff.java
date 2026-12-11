@@ -22,7 +22,7 @@ import java.util.List;
 final class ResponseDiff extends JPanel {
 
     enum Against {
-        PREVIOUS("Previous response"), FIRST("First response");
+        PREVIOUS("Previous"), FIRST("First");
         private final String label;
         Against(String label) { this.label = label; }
         @Override public String toString() { return label; }
@@ -59,18 +59,14 @@ final class ResponseDiff extends JPanel {
         head.setOpaque(false);
         head.add(Ui.label("Compare with:"));
         head.add(against);
-        head.add(Box.createHorizontalStrut(8));
-        head.add(count);
         head.add(Glyphs.button(Glyphs.arrow(16, Theme.ICON, 3), "Previous difference", () -> step(-1)));
         head.add(Glyphs.button(Glyphs.arrow(16, Theme.ICON, 0), "Next difference", () -> step(1)));
+        head.add(count);
 
-        JPanel key = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 2));
+        JPanel key = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 2));
         key.setOpaque(false);
-        key.add(Ui.bold("Key:  "));
-        key.add(chip(" − Only in the compared response ", Theme.DIFF_DELETED));
-        key.add(Ui.bold("  "));
-        key.add(chip(" + Only in this response ", Theme.DIFF_ADDED));
-        key.add(Ui.label("   Word-level, on the raw text."));
+        key.add(chip(" \u2212 Removed ", Theme.DIFF_DELETED));
+        key.add(chip(" + Added ", Theme.DIFF_ADDED));
 
         add(head, BorderLayout.NORTH);
         add(body, BorderLayout.CENTER);
