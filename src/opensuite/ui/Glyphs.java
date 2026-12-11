@@ -20,15 +20,50 @@ public final class Glyphs {
     private interface Draw { void paint(Graphics2D g, int s); }
 
     private static Icon make(int size, Color colour, Draw d) {
+        return new ImageIcon(fitted(size, g -> {
+            g.setColor(colour == null ? Theme.ICON : colour);
+            g.setStroke(new BasicStroke(Math.max(1.2f, size / 11f)));
+            d.paint(g, size);
+        }));
+    }
+
+    /**
+     * A size x size image of what {@code draw} paints, with nothing cut off: the drawing is first painted with room
+     * all round, and when any of its ink (a stroke's width included) falls on the outermost pixels or outside the
+     * square it is scaled down about the centre until it clears them. A drawing that already does is left exactly as drawn.
+     */
+    static BufferedImage fitted(int size, java.util.function.Consumer<Graphics2D> draw) {
+        int pad = Math.max(4, size / 2), big = size + 2 * pad;
+        BufferedImage probe = paint(big, g -> { g.translate(pad, pad); draw.accept(g); });
+        double reach = reach(probe), half = size / 2.0;
+        double scale = reach <= half - 0.5 ? 1.0 : (half - 0.75) / reach;
+        return paint(size, g -> {
+            g.translate(half, half);
+            g.scale(scale, scale);
+            g.translate(-half, -half);
+            draw.accept(g);
+        });
+    }
+
+    private static BufferedImage paint(int size, java.util.function.Consumer<Graphics2D> draw) {
         BufferedImage img = new BufferedImage(size, size, BufferedImage.TYPE_INT_ARGB);
         Graphics2D g = img.createGraphics();
         g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
         g.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_PURE);
-        g.setColor(colour == null ? Theme.ICON : colour);
-        g.setStroke(new BasicStroke(Math.max(1.2f, size / 11f)));
-        d.paint(g, size);
+        draw.accept(g);
         g.dispose();
-        return new ImageIcon(img);
+        return img;
+    }
+
+    /** How far the ink reaches from the centre of the image, in pixels, counting each visible pixel whole. */
+    private static double reach(BufferedImage img) {
+        int n = img.getWidth();
+        double c = n / 2.0, far = 0;
+        for (int y = 0; y < n; y++)
+            for (int x = 0; x < n; x++)
+                if ((img.getRGB(x, y) >>> 24) >= 6)
+                    far = Math.max(far, Math.max(Math.abs(x + 0.5 - c), Math.abs(y + 0.5 - c)) + 0.5);
+        return far;
     }
 
     public static final int SIZE = 16;
