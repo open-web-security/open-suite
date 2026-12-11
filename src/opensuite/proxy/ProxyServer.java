@@ -682,8 +682,9 @@ public class ProxyServer {
             opt.followRedirects = false;
             opt.session = ctx.sessions();
             opt.sessionTool = "proxy";
-            // The connection to the server is kept for the next request: a page of sixty resources no longer pays sixty handshakes.
-            opt.keepAlive = enabled("opensuite.proxy.upstreamKeepAlive");
+            // With "Use keep-alive for HTTP/1" ticked under Settings > Network > HTTP, the connection to the server is kept for the
+            // next request: a page of sixty resources no longer pays sixty handshakes. Unticked, each request has its own connection.
+            if (!enabled("opensuite.proxy.upstreamKeepAlive")) opt.keepAlive = false;
             // Live passive scanning: route in-scope traffic through the scan engine.
             if (ctx.liveScanRouter() != null) opt.upstream = ctx.liveScanRouter().apply(svc);
             long t0 = System.currentTimeMillis();

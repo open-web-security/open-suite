@@ -524,11 +524,22 @@ public class HttpClient {
     private static Idle takeIdle(String key, long maxIdle) {
         java.util.ArrayDeque<Idle> q = IDLE.get(key);
         if (q == null) return null;
-        synchronized (q) {
-            Idle i = q.peekFirst();
-            if (i == null || i.socket().isClosed() || System.currentTimeMillis() > i.expires() || System.currentTimeMillis() - i.since() > maxIdle) return null;
-            return q.pollFirst();
+        while (true) {
+            Idle i;
+            synchronized (q) {
+                i = q.peekFirst();
+                if (i == null || i.socket().isClosed() || System.currentTimeMillis() > i.expires() || System.currentTimeMillis() - i.since() > maxIdle) return null;
+                q.pollFirst();
+            }
+            // Bytes the server sent after its last answer would be read as the answer to the next request: such a connection is not used again.
+            if (!hasUnread(i.socket())) return i;
+            closeQuietly(i.socket());
         }
+    }
+
+    /** Whether bytes are waiting on an idle connection that no request asked for (or it cannot be told). */
+    static boolean hasUnread(Socket s) {
+        try { return s.getInputStream().available() > 0; } catch (IOException e) { return true; }
     }
 
     private static void putIdle(String key, Idle idle) {

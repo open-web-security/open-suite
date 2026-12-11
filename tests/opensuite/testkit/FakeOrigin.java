@@ -107,6 +107,11 @@ public final class FakeOrigin implements AutoCloseable {
                     out.write(bytes);
                     out.flush();
                     return;
+                } else if (path.startsWith("/extra")) {
+                    // An answer followed by a second one nobody asked for, as a server out of step with its client sends.
+                    out.write(("HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Length: " + bytes.length + "\r\n" + conn + "\r\n").getBytes(StandardCharsets.ISO_8859_1));
+                    out.write(bytes);
+                    out.write("HTTP/1.1 200 OK\r\nContent-Length: 8\r\n\r\nunasked!".getBytes(StandardCharsets.ISO_8859_1));
                 } else if (path.equals("/stall")) {
                     out.write(("HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Length: 100\r\n" + conn + "\r\n" + "x".repeat(40)).getBytes(StandardCharsets.ISO_8859_1));
                     out.flush();

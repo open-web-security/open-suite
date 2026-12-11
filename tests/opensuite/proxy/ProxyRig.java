@@ -17,8 +17,14 @@ final class ProxyRig implements AutoCloseable {
     final SuiteContext ctx = new SuiteContext();
     final ProxyServer server;
     final int port;
+    private final boolean keptBefore = opensuite.core.HttpClient.defaultKeepAlive;
 
-    ProxyRig() throws Exception {
+    /** A proxy with "Use keep-alive for HTTP/1" ticked, so its connections to the server are kept. */
+    ProxyRig() throws Exception { this(true); }
+
+    /** A proxy with "Use keep-alive for HTTP/1" ticked or not; the setting is put back on close. */
+    ProxyRig(boolean keepAlive) throws Exception {
+        opensuite.core.HttpClient.defaultKeepAlive = keepAlive;
         java.nio.file.Path dir = Files.createTempDirectory("opensuite-rig-ca");
         dir.toFile().deleteOnExit();
         dir.resolve("ca.p12").toFile().deleteOnExit();
@@ -122,5 +128,5 @@ final class ProxyRig implements AutoCloseable {
         return ctx.store().size() >= n;
     }
 
-    @Override public void close() { server.stopAll(); }
+    @Override public void close() { server.stopAll(); opensuite.core.HttpClient.defaultKeepAlive = keptBefore; }
 }
