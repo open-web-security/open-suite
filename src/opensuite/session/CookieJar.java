@@ -96,32 +96,37 @@ public final class CookieJar implements Serializable {
     }
 
     /**
-     * The Cookie header value for a request: jar cookies that match the host and
-     * path, merged over any cookies already on the request (jar wins on a clash).
+     * The Cookie header value for a request: jar cookies that match the host and path, merged over any cookies
+     * already on the request (jar wins on a clash: every cookie of that name on the request gives way to the jar's).
+     * The jar's cookies go in RFC 6265 5.4 order, the longer path first, so cookies of one name set for different paths
+     * are all sent; they stand where the request had its first clashing cookie, or at the end. The request's own
+     * cookies keep their order and are never merged with each other.
      * Returns null when nothing from the jar applies and the request had none.
      */
     public synchronized String headerFor(HttpService svc, HttpMessage req, String existingCookie) {
-        LinkedHashMap<String, String> merged = new LinkedHashMap<>();
+        String path = req == null ? "/" : req.path();
+        List<Cookie> fromJar = new ArrayList<>();
+        for (Cookie c : cookies.values()) if (c.matches(svc, path)) fromJar.add(c);
+        if (fromJar.isEmpty() && existingCookie == null) return null;
+        // Longer paths first; for an equal path the jar's own order, which is the order they were first set.
+        fromJar.sort(java.util.Comparator.comparingInt((Cookie c) -> c.path == null ? 0 : c.path.length()).reversed());
+        java.util.Set<String> jarNames = new java.util.HashSet<>();
+        List<String> jarPairs = new ArrayList<>();
+        for (Cookie c : fromJar) { jarNames.add(c.name); jarPairs.add(c.name + "=" + c.value); }
+
+        List<String> out = new ArrayList<>();
+        boolean placed = false;
         if (existingCookie != null) {
             for (String p : existingCookie.split(";")) {
                 String t = p.trim();
                 if (t.isEmpty()) continue;
                 int eq = t.indexOf('=');
-                if (eq < 0) merged.put(t, "");
-                else merged.put(t.substring(0, eq).trim(), t.substring(eq + 1).trim());
+                String name = eq < 0 ? t : t.substring(0, eq).trim();
+                if (!jarNames.contains(name)) out.add(eq < 0 ? t : name + "=" + t.substring(eq + 1).trim());
+                else if (!placed) { out.addAll(jarPairs); placed = true; }   // the jar's cookies stand where the first clash was
             }
         }
-        String path = req == null ? "/" : req.path();
-        boolean anyFromJar = false;
-        for (Cookie c : cookies.values()) {
-            if (c.matches(svc, path)) { merged.put(c.name, c.value); anyFromJar = true; }
-        }
-        if (!anyFromJar && existingCookie == null) return null;
-        StringBuilder sb = new StringBuilder();
-        for (Map.Entry<String, String> e : merged.entrySet()) {
-            if (sb.length() > 0) sb.append("; ");
-            sb.append(e.getKey()).append('=').append(e.getValue());
-        }
-        return sb.toString();
+        if (!placed) out.addAll(jarPairs);
+        return String.join("; ", out);
     }
 }

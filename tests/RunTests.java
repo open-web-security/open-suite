@@ -40,6 +40,7 @@ public final class RunTests {
         new opensuite.core.WebSocketPreviewTest().run();
         new opensuite.session.SessionTest().run();
         new opensuite.session.CookieHostOnlyTest().run();
+        new opensuite.session.CookiePathTest().run();
         new opensuite.session.ExtractionOverflowTest().run();
         new opensuite.intruder.PayloadProcessorTest().run();
         new opensuite.intruder.ResponseGrepTest().run();
@@ -139,6 +140,10 @@ public final class RunTests {
         new opensuite.ui.RestartTest().run();
         new opensuite.ui.EditorKeysTest().run();
         new opensuite.ui.PrettyPrintTest().run();
+        new opensuite.ui.GlyphsFitTest().run();
+        new opensuite.ui.TabStripScrollTest().run();
+        new opensuite.ui.ComboTextTest().run();
+        new opensuite.discover.ResponsiveGridTest().run();
         new opensuite.ui.PrettyPrintNestingTest().run();
         new opensuite.repeater.RepeaterTabsTest().run();
         new opensuite.repeater.RepeaterGroupsTest().run();
@@ -162,13 +167,19 @@ public final class RunTests {
         new opensuite.intruder.sqli.ProbeFileTest().run();
         new opensuite.intruder.sqli.SqlCatalogueTest().run();
         new opensuite.intruder.SqlListChooserTest().run();
+        new opensuite.intruder.lists.PredefinedListsTest().run();
+        new opensuite.core.ReleaseResourcesTest().run();
+        new opensuite.intruder.ListChoiceNoteTest().run();
         new opensuite.intruder.AttackTypeCountTest().run();
         new opensuite.intruder.ResultsCsvTest().run();
         new opensuite.intruder.ResultsMenuRowTest().run();
         new opensuite.clickjack.ClickjackPocTest().run();
         new opensuite.engagement.SiteMapCompareTest().run();
         new opensuite.engagement.CompareSiteMapsCloseTest().run();
+        new opensuite.engagement.CompareSiteMapsAuthTest().run();
         new opensuite.ui.TabbedPaneListenerTest().run();
+        new opensuite.ui.TabStripCloseTest().run();
+        new opensuite.proxy.HistoryHighlightTest().run();
         new opensuite.ui.IssueBadgeTest().run();
         new opensuite.ui.FieldUniformityTest().run();
         new opensuite.ui.SettingsPagesTest().run();
@@ -248,6 +259,7 @@ public final class RunTests {
         new opensuite.extensions.ScriptLibraryCheckTest().run();
         new opensuite.extensions.ScriptRuntimeTest().run();
         new opensuite.extensions.ScanCheckTabTest().run();
+        new opensuite.ui.StartupDialogOpenTest().run();
 
         System.exit(Harness.report());
     }

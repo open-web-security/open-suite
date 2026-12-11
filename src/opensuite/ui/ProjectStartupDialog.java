@@ -250,6 +250,14 @@ public final class ProjectStartupDialog extends JDialog {
                 openExisting.setSelected(true);
             }
         });
+        // A double click on a recent project opens it straight away, the same
+        // as choosing it and pressing Next.
+        recentsTable.addMouseListener(new java.awt.event.MouseAdapter() {
+            @Override public void mouseClicked(java.awt.event.MouseEvent e) {
+                if (e.getClickCount() != 2 || !SwingUtilities.isLeftMouseButton(e)) return;
+                openRecent(recentsTable.rowAtPoint(e.getPoint()));
+            }
+        });
         JScrollPane sp = new JScrollPane(recentsTable);
         sp.setPreferredSize(new Dimension(590, 210));
         sp.setMaximumSize(new Dimension(Integer.MAX_VALUE, 210));
@@ -414,6 +422,17 @@ public final class ProjectStartupDialog extends JDialog {
         bar.setBorder(Ui.pad(0, 0, 4, 14));
         bar.add(cancel); bar.add(next);
         return bar;
+    }
+
+    /** Open the recent project shown in {@code viewRow}, as a double click does. */
+    private void openRecent(int viewRow) {
+        if (viewRow < 0) return;
+        int row = recentsTable.convertRowIndexToModel(viewRow);
+        if (row < 0 || row >= recentsTable.getModel().getRowCount()) return;
+        recentsTable.setRowSelectionInterval(viewRow, viewRow);
+        openFile.setText((String) recentsTable.getModel().getValueAt(row, 1));
+        openExisting.setSelected(true);
+        onNext();
     }
 
     private void onNext() {

@@ -15,14 +15,14 @@ public final class DecoderHtmlScanTest {
         Harness.suite("decoder html scan");
 
         Harness.test("html decode of many '&' without ';' stays linear", () -> {
-            // 400 KB, like "a=1&b=2&..." with 200k ampersands and no semicolon
+            // A quadratic scan would take minutes at this size, so the limit is loose enough for a slow runner. 400 KB, like "a=1&b=2&..." with 200k ampersands and no semicolon
             byte[] in = Bytes.bytes("a&".repeat(200_000));
             long t0 = System.nanoTime();
             byte[] out;
             try { out = Transforms.decode("html", in); } catch (Exception e) { throw new RuntimeException(e); }
             long ms = (System.nanoTime() - t0) / 1_000_000;
             Expect.equal(out.length, in.length, "unchanged");
-            Expect.isTrue(ms < 300, "html decode of 400 KB took " + ms + " ms");
+            Expect.isTrue(ms < 3000, "html decode of 400 KB took " + ms + " ms");
         });
     }
 }

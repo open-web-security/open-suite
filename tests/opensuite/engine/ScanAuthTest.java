@@ -372,12 +372,12 @@ public final class ScanAuthTest {
             Expect.equal(page.service().url(), "https://app.test", "the service");
             Expect.equal(page.request().requestTarget(), "/login", "the request line is put back to a path");
             Expect.equal(page.status(), 200, "status");
-            Expect.isFalse(EngineLogin.judge(List.of(page), "alice").ok(), "nothing was submitted");
-            Expect.isTrue(EngineLogin.judge(List.of(page), "alice").detail().contains("no username and password fields"), "and it says why");
+            Expect.isFalse(EngineLogin.judge(List.of(page), "alice", "bad").ok(), "nothing was submitted");
+            Expect.isTrue(EngineLogin.judge(List.of(page), "alice", "bad").detail().contains("no username and password fields"), "and it says why");
 
             EngineLogin.Seen post = EngineLogin.seen(new ZapApi.Recorded("11", "POST https://app.test/login HTTP/1.1\r\nHost: app.test\r\n\r\n", "u=alice&p=bad",
                     "HTTP/1.1 200 OK\r\n\r\n", "<form><input type=password name=p></form>"));
-            EngineLogin.Result refused = EngineLogin.judge(List.of(page, post), "alice");
+            EngineLogin.Result refused = EngineLogin.judge(List.of(page, post), "alice", "bad");
             Expect.isFalse(refused.ok(), "the form came back and no session was sent");
             Expect.isTrue(refused.detail().contains("not accepted"), refused.detail());
             Expect.isNull(EngineLogin.seen(new ZapApi.Recorded("11", "nonsense", "", "", "")), "an unreadable exchange is skipped");

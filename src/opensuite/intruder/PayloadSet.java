@@ -127,11 +127,15 @@ public class PayloadSet extends JPanel {
      */
     public PayloadChain chain(String base) {
         PayloadChain inner = current().chain(base);
-        if (inner == null) return null;
+        return inner == null ? null : processed(inner, base);
+    }
+
+    private PayloadChain processed(PayloadChain inner, String base) {
         return new PayloadChain() {
             @Override public String first() { return processed(inner.first()); }
             @Override public String next(opensuite.core.HttpMessage answer) { return processed(inner.next(answer)); }
             @Override public int limit() { return inner.limit(); }
+            @Override public PayloadChain again() { return PayloadSet.this.processed(inner.again(), base); }
             private String processed(String raw) {
                 if (raw == null) return null;
                 String[] out = new String[1];

@@ -101,16 +101,7 @@ public class ResultsWindow extends JFrame {
                 };
             }
         };
-        table = new JTable(model) {
-            /** A highlighted row keeps its colour under whatever the cell shows, unless it is the chosen row. */
-            @Override public Component prepareRenderer(javax.swing.table.TableCellRenderer renderer, int row, int column) {
-                Component c = super.prepareRenderer(renderer, row, column);
-                int at = convertRowIndexToModel(row);
-                Color tint = at < rows.size() ? highlights.get(rows.get(at).number()) : null;
-                if (tint != null && !isRowSelected(row)) { c.setBackground(tint); c.setForeground(Color.BLACK); }
-                return c;
-            }
-        };
+        table = new JTable(model);
         Ui.styleTable(table);
         table.addMouseListener(new java.awt.event.MouseAdapter() {
             @Override public void mousePressed(java.awt.event.MouseEvent e) { if (e.isPopupTrigger()) rowMenu(e); }
@@ -124,6 +115,8 @@ public class ResultsWindow extends JFrame {
                 plain.getTableCellRendererComponent(t, Boolean.TRUE.equals(v) ? "\u2713" : "", sel, foc, r, c);
         table.getColumnModel().getColumn(6).setCellRenderer(flag);
         table.getColumnModel().getColumn(7).setCellRenderer(flag);
+        // A highlighted row keeps its colour under whatever the cell shows, unless it is the chosen row.
+        opensuite.ui.RowTint.install(table, at -> at < rows.size() ? highlights.get(rows.get(at).number()) : null);
         table.setAutoResizeMode(JTable.AUTO_RESIZE_ALL_COLUMNS);
         table.setColumnSelectionAllowed(false);
         table.setRowSorter(new opensuite.ui.NumberSorter<>(table.getModel()));
@@ -599,12 +592,10 @@ public class ResultsWindow extends JFrame {
         JPopupMenu m = new JPopupMenu();
         JMenu highlight = new JMenu("Highlight");
         highlight.setFont(Ui.PLAIN);
-        for (String[] c : new String[][]{ { "", "None" }, { "#ff6b6b", "Red" }, { "#ffa94d", "Orange" }, { "#ffe066", "Yellow" },
-                { "#8ce99a", "Green" }, { "#66d9e8", "Cyan" }, { "#74c0fc", "Blue" }, { "#faa2c1", "Pink" }, { "#e599f7", "Magenta" },
-                { "#ced4da", "Grey" } }) {
-            JMenuItem mi = new JMenuItem(c[1]);
+        for (String[] c : opensuite.ui.Theme.HIGHLIGHTS) {
+            JMenuItem mi = new JMenuItem(Character.toUpperCase(c[1].charAt(0)) + c[1].substring(1));
             mi.setFont(Ui.PLAIN);
-            if (!c[0].isEmpty()) { mi.setOpaque(true); mi.setBackground(Color.decode(c[0])); mi.setForeground(Color.BLACK); }
+            if (!c[0].isEmpty()) { mi.setOpaque(true); mi.setBackground(Color.decode(c[0])); mi.setForeground(opensuite.ui.Theme.HIGHLIGHT_TEXT); }
             mi.addActionListener(a -> {
                 for (Result r : chosen) {
                     int number = r.number();

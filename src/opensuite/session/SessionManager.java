@@ -118,14 +118,24 @@ public final class SessionManager implements SessionHook {
         // Every rule that covers the request applies its credentials, in the order listed: a later one overrides an earlier.
         for (SessionRule r : rules) {
             if (r.auth() == SessionRule.Auth.NONE || !r.appliesTo(tool, svc)) continue;
-            String done = Authentication.apply(req, r);
+            String done = Authentication.apply(req, svc, r);
+            if (done != null) traced(tool, svc, req, r, done);
+        }
+        // Signatures come last, so each covers the request exactly as it leaves, credentials included.
+        for (SessionRule r : rules) {
+            if (r.sign() == SessionRule.Sign.NONE || !r.appliesTo(tool, svc)) continue;
+            String done = Authentication.sign(req, svc, r);
             if (done != null) traced(tool, svc, req, r, done);
         }
     }
 
     @Override public String[] credentialHeaders() {
         List<String> names = new ArrayList<>();
-        for (SessionRule r : rules) if (r.enabled && r.auth() == SessionRule.Auth.API_KEY_HEADER && r.authName != null && !r.authName.isBlank()) names.add(r.authName.strip());
+        for (SessionRule r : rules) {
+            if (!r.enabled) continue;
+            if (r.auth() == SessionRule.Auth.API_KEY_HEADER && r.authName != null && !r.authName.isBlank()) names.add(r.authName.strip());
+            if (r.sign() == SessionRule.Sign.AWS_SIGV4) names.add("X-Amz-Security-Token");
+        }
         return names.toArray(new String[0]);
     }
 

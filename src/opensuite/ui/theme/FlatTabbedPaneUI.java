@@ -89,6 +89,41 @@ public class FlatTabbedPaneUI extends BasicTabbedPaneUI {
         return in;
     }
 
+    /** The arrow that scrolls a scrolling tab row, drawn flat in the text colour. */
+    public static final class ScrollArrow extends javax.swing.JButton implements javax.swing.plaf.UIResource {
+        ScrollArrow(int direction) {
+            super(opensuite.ui.Glyphs.chevron(16, Theme.TEXT, direction == javax.swing.SwingConstants.WEST ? 3 : 0));
+            setToolTipText(direction == javax.swing.SwingConstants.WEST ? "Scroll the tabs left" : "Scroll the tabs right");
+            setFocusable(false);
+            setContentAreaFilled(false);
+            setBorder(javax.swing.BorderFactory.createEmptyBorder());
+            setCursor(java.awt.Cursor.getPredefinedCursor(java.awt.Cursor.HAND_CURSOR));
+        }
+    }
+
+    @Override protected javax.swing.JButton createScrollButton(int direction) { return new ScrollArrow(direction); }
+
+    /**
+     * Put the scroll arrows of a scrolling tab row where the row ends. Swing lays them out at the right edge of the
+     * pane, which is where a pane that keeps its right end for other things (the tool icons) has them hidden underneath.
+     * Call after the pane has been laid out.
+     */
+    public static void placeScrollArrows(JTabbedPane pane) {
+        javax.swing.JViewport viewport = null;
+        java.util.List<ScrollArrow> arrows = new java.util.ArrayList<>();
+        for (java.awt.Component c : pane.getComponents()) {
+            if (c instanceof javax.swing.JViewport v) viewport = v;
+            else if (c instanceof ScrollArrow a && a.isVisible()) arrows.add(a);
+        }
+        if (viewport == null) return;
+        arrows.sort(java.util.Comparator.comparingInt(java.awt.Component::getX));
+        int x = viewport.getX() + viewport.getWidth() + 4;
+        for (ScrollArrow a : arrows) {
+            a.setLocation(x, viewport.getY() + (viewport.getHeight() - a.getHeight()) / 2);
+            x += a.getWidth() + 2;
+        }
+    }
+
     @Override protected int calculateTabHeight(int p, int i, int fontHeight) { return fontHeight + tabInsets.top + tabInsets.bottom + 3; }
 
     /**

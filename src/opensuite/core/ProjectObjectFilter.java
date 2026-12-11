@@ -103,6 +103,7 @@ public final class ProjectObjectFilter {
             "opensuite.session.SessionRule",
             "opensuite.session.SessionRule$Trigger",
             "opensuite.session.SessionRule$Auth",
+            "opensuite.session.SessionRule$Sign",
             "opensuite.session.Macro",
             "opensuite.session.Macro$Item",
             "opensuite.session.Extraction",

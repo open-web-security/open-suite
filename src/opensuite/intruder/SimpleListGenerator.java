@@ -50,7 +50,8 @@ class SimpleListGenerator extends AbstractGenerator {
         // built-in list chooser across the full width under that.
         table.setTableHeader(null);
         JPanel buttons = Ui.buttonColumn(paste, load, delete, clear, dedupe);
-        JComboBox<String> fromList = Ui.combo(new String[]{ListChoices.FIRST_ROW});
+        // List names are shown as written: "a-z", "3 letter words", the user's own file names.
+        JComboBox<String> fromList = Ui.comboAsWritten(new String[]{ListChoices.FIRST_ROW});
         // The lists on offer are the built-in ones, or the text files of the directory chosen under
         // Settings > Tools > Intruder, then the SQL injection lists; made each time the list opens.
         final java.util.List<ListChoices.Choice> offered = new java.util.ArrayList<>();
@@ -122,6 +123,7 @@ class SimpleListGenerator extends AbstractGenerator {
         }
         changed();
         if (skipped > 0) countLabel.setText(model.getRowCount() + " items, " + skipped + " already in the list");
+        if (c.note() != null) countLabel.setText(countLabel.getText() + ". " + c.note());
     }
 
     /** Drop repeated items, keeping the first of each. */

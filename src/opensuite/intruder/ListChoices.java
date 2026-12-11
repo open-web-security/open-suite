@@ -1,5 +1,6 @@
 package opensuite.intruder;
 
+import opensuite.intruder.lists.PredefinedLists;
 import opensuite.intruder.sqli.SqlCatalogue;
 
 import java.io.File;
@@ -12,7 +13,7 @@ import java.util.List;
 import java.util.function.IntFunction;
 
 /**
- * What the "Add from list" chooser offers: the built-in lists, or the text files of the user's folder, then the
+ * What the "Add from list" chooser offers: the built-in lists in one run, or the text files of the user's folder, then the
  * SQL injection lists. It builds rows and knows nothing of Swing, so the panel only shows them.
  */
 final class ListChoices {
@@ -20,9 +21,11 @@ final class ListChoices {
 
     /**
      * One row of the chooser. {@code items} gives the first n payloads of the list; a row that adds nothing
-     * (the first, a header) has none. {@code warns} asks the panel to show the detection note.
+     * (the first, a header) has none. {@code warns} asks the panel to show the detection note, and {@code note}, when there is one, says what to do before the payloads are used.
      */
-    record Choice(String name, IntFunction<String[]> items, boolean warns) {
+    record Choice(String name, IntFunction<String[]> items, boolean warns, String note) {
+        Choice(String name, IntFunction<String[]> items, boolean warns) { this(name, items, warns, null); }
+
         static Choice row(String name) { return new Choice(name, null, false); }
 
         boolean adds() { return items != null; }
@@ -34,33 +37,13 @@ final class ListChoices {
     /** The header row above the SQL injection lists. */
     static final String SQL_HEADER = "SQL injection detection";
 
-    private static final String[] BUILT_IN_NAMES = {
-            "Short words", "Common directories", "Common filenames",
-            "HTTP methods", "Fuzzing - quick", "Numbers 0-99", "User agents" };
-
-    private static final String[][] BUILT_IN = {
-        {"a", "b", "c", "d", "e", "f", "g", "test", "foo", "bar"},
-        {"admin", "api", "assets", "backup", "cgi-bin", "config", "css", "images", "js", "logs",
-         "private", "public", "static", "tmp", "uploads"},
-        {"index.html", "index.php", "login.php", "admin.php", "config.php", "web.config",
-         ".env", ".git/HEAD", "robots.txt", "sitemap.xml", "backup.zip"},
-        {"GET", "POST", "PUT", "DELETE", "PATCH", "HEAD", "OPTIONS", "TRACE", "CONNECT"},
-        {"'", "\"", "<script>", "../", "..\\", "%00", "${7*7}", "{{7*7}}", "|id", ";id", "`id`"},
-        numbers(),
-        {"Mozilla/5.0", "curl/8.5.0", "python-requests/2.31.0", "Googlebot/2.1", "Wget/1.21"},
-    };
-
-    private static String[] numbers() {
-        String[] nums = new String[100];
-        for (int i = 0; i < 100; i++) nums[i] = String.valueOf(i);
-        return nums;
-    }
-
     /**
      * The rows: the first row, then the built-in lists or the text files of {@code customDir} when there is one,
      * then the header and the SQL injection lists of {@code sql}.
      */
-    static List<Choice> offered(File customDir, SqlCatalogue sql) {
+    static List<Choice> offered(File customDir, SqlCatalogue sql) { return offered(customDir, sql, PredefinedLists.standard()); }
+
+    static List<Choice> offered(File customDir, SqlCatalogue sql, PredefinedLists lists) {
         List<Choice> out = new ArrayList<>();
         out.add(Choice.row(FIRST_ROW));
         if (customDir != null && customDir.isDirectory()) {
@@ -71,15 +54,25 @@ final class ListChoices {
                     out.add(new Choice(f.getName().replaceFirst("\\.(txt|lst|list)$", ""), n -> first(read(f), n), false));
             }
         } else {
-            for (int i = 0; i < BUILT_IN_NAMES.length; i++) {
-                String[] items = BUILT_IN[i];
-                out.add(new Choice(BUILT_IN_NAMES[i], n -> first(items, n), false));
+            for (PredefinedLists.Entry e : lists.entries()) {
+                String[] items = e.items().toArray(new String[0]);
+                out.add(new Choice(e.name(), n -> first(items, n), false, placeholderNote(e.items())));
             }
         }
         out.add(Choice.row(SQL_HEADER));
         for (SqlCatalogue.NamedList l : sql.lists())
             out.add(new Choice(l.name(), n -> l.items(n).toArray(new String[0]), true));
         return out;
+    }
+
+    /** What to do about the placeholders a list holds ({base} and {domain}), or null when it holds none. */
+    static String placeholderNote(List<String> items) {
+        boolean base = items.stream().anyMatch(i -> i.contains("{base}")), domain = items.stream().anyMatch(i -> i.contains("{domain}"));
+        if (!base && !domain) return null;
+        return "Holds " + (base && domain ? "{base} and {domain}" : base ? "{base}" : "{domain}") + ": under Payload processing, add "
+                + (base ? "the rule \"Replace placeholder with base value\"" : "")
+                + (base && domain ? " and " : "")
+                + (domain ? "the rule \"Replace placeholder with collaborator payload\"" : "") + ".";
     }
 
     private static String[] read(File f) {
