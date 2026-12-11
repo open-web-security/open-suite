@@ -44,6 +44,9 @@ public class ProxyServer {
     public volatile boolean interceptRequests = true;
     public volatile boolean interceptResponses = false;
     public volatile boolean interceptingEnabled = false;
+    /** Whether a speed-up is on: it is, unless its system property says false (the way to switch it off should it ever misbehave, and the way the benchmark compares). */
+    private static boolean enabled(String property) { return !"false".equalsIgnoreCase(System.getProperty(property)); }
+
     /** Tidy a request's trailing new lines when it is forwarded after editing. */
     public volatile boolean fixRequestNewlines = false;
     public volatile boolean updateContentLengthRequests = true;
@@ -678,6 +681,8 @@ public class ProxyServer {
             opt.followRedirects = false;
             opt.session = ctx.sessions();
             opt.sessionTool = "proxy";
+            // The connection to the server is kept for the next request: a page of sixty resources no longer pays sixty handshakes.
+            opt.keepAlive = enabled("opensuite.proxy.upstreamKeepAlive");
             // Live passive scanning: route in-scope traffic through the scan engine.
             if (ctx.liveScanRouter() != null) opt.upstream = ctx.liveScanRouter().apply(svc);
             long t0 = System.currentTimeMillis();
@@ -721,7 +726,9 @@ public class ProxyServer {
             }
 
             entry.setResponse(response);
-            logEntry(entry, svc, request);
+            // The browser is handed its answer before the exchange is recorded and every listener told, so none of them can slow a page.
+            final boolean respondFirst = enabled("opensuite.proxy.respondFirst");
+            if (!respondFirst) logEntry(entry, svc, request);
 
             // What the browser is handed may differ in protocol and connection handling from what is recorded.
             if (http10Responses || closeResponses) {
@@ -743,8 +750,12 @@ public class ProxyServer {
                 response = response.copy();
                 response.setHeader("Connection", "close");
             }
-            out.write(response.raw());
-            out.flush();
+            try {
+                out.write(response.raw());
+                out.flush();
+            } finally {
+                if (respondFirst) logEntry(entry, svc, request);
+            }
             return keep;
         }
 

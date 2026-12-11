@@ -491,8 +491,47 @@ public class HttpClient {
 
     /** An idle HTTP/1 connection kept for reuse, and when it was put by. */
     private record Idle(Socket socket, long since) {}
-    private static final java.util.concurrent.ConcurrentHashMap<String, Idle> IDLE = new java.util.concurrent.ConcurrentHashMap<>();
+    /** Idle connections by server, the most lately used first. */
+    private static final java.util.concurrent.ConcurrentHashMap<String, java.util.ArrayDeque<Idle>> IDLE = new java.util.concurrent.ConcurrentHashMap<>();
     private static final long IDLE_MILLIS = 30_000;
+    /** How long a connection may have been idle for a request that must not be sent twice: servers close idle connections after a few seconds. */
+    private static final long IDLE_MILLIS_UNSAFE = 1_000;
+
+    /** How many idle connections a server may keep: eight, a browser's usual parallel requests plus a few; opensuite.http.idlePerHost says otherwise. */
+    private static int idlePerHost() { return Math.max(1, Integer.getInteger("opensuite.http.idlePerHost", 8)); }
+
+    /** Close every idle connection kept for reuse: the next request to any server connects afresh. */
+    public static void closeIdle() {
+        for (java.util.ArrayDeque<Idle> q : IDLE.values()) {
+            java.util.List<Idle> all;
+            synchronized (q) { all = new java.util.ArrayList<>(q); q.clear(); }
+            for (Idle i : all) closeQuietly(i.socket());
+        }
+    }
+
+    /** The most lately used idle connection to the server if it has been idle no longer than {@code maxIdle}, else null. */
+    private static Idle takeIdle(String key, long maxIdle) {
+        java.util.ArrayDeque<Idle> q = IDLE.get(key);
+        if (q == null) return null;
+        synchronized (q) {
+            Idle i = q.peekFirst();
+            if (i == null || i.socket().isClosed() || System.currentTimeMillis() - i.since() > maxIdle) return null;
+            return q.pollFirst();
+        }
+    }
+
+    private static void putIdle(String key, Idle idle) {
+        java.util.ArrayDeque<Idle> q = IDLE.computeIfAbsent(key, k -> new java.util.ArrayDeque<>());
+        java.util.List<Idle> dropped = new java.util.ArrayList<>();
+        synchronized (q) {
+            q.addFirst(idle);
+            long now = System.currentTimeMillis();
+            while (q.size() > idlePerHost() || (q.size() > 1 && now - q.peekLast().since() > IDLE_MILLIS)) dropped.add(q.pollLast());
+        }
+        for (Idle old : dropped) closeQuietly(old.socket());
+    }
+
+    private static void closeQuietly(Socket s) { try { s.close(); } catch (IOException ignored) { } }
 
     private static String idleKey(HttpService svc, Options opt) {
         return svc.host().toLowerCase(Locale.ROOT) + ":" + svc.port() + ":" + svc.secure()
@@ -605,23 +644,15 @@ public class HttpClient {
             return overHttp1IfRefused(svc, request, opt, r);
         }
 
-        // A kept connection is tried first; if it has gone stale the request is sent again on a new one.
+        // A kept connection is tried first. If it has gone stale, a request that is safe to repeat is sent again on a new one;
+        // any other request is not, since the server may have had it: it is only given a connection that was idle a moment.
         String key = idleKey(svc, opt);
-        Idle idle = opt.keepAlive ? IDLE.remove(key) : null;
-
-        if (idle != null && (idle.socket().isClosed()
-                || System.currentTimeMillis() - idle.since() > IDLE_MILLIS)) {
-            try {
-                idle.socket().close();
-            } catch (IOException ignored) {}
-            idle = null;
-        }
-
+        boolean safe = safeToRepeat(request);
+        Idle idle = opt.keepAlive ? takeIdle(key, safe ? IDLE_MILLIS : IDLE_MILLIS_UNSAFE) : null;
         if (idle != null) {
             Result reused = exchange(svc, request, opt, idle.socket(), key);
-            if (reused.ok()) return reused;
+            if (reused.ok() || !safe) return reused;
         }
-
         return exchange(svc, request, opt, null, key);
     }
 
@@ -710,8 +741,7 @@ public class HttpClient {
         } finally {
             if (sock != null) {
                 if (keep) {
-                    Idle old = IDLE.put(key, new Idle(sock, System.currentTimeMillis()));
-                    if (old != null) try { old.socket().close(); } catch (IOException ignored) {}
+                    putIdle(key, new Idle(sock, System.currentTimeMillis()));
                 } else {
                     try { sock.close(); } catch (IOException ignored) {}
                 }
