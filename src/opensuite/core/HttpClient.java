@@ -490,13 +490,69 @@ public class HttpClient {
     }
 
     /** An idle HTTP/1 connection kept for reuse, and when it was put by. */
-    private record Idle(Socket socket, long since) {}
-    private static final java.util.concurrent.ConcurrentHashMap<String, Idle> IDLE = new java.util.concurrent.ConcurrentHashMap<>();
+    private record Idle(Socket socket, long since, long expires) {}
+    /** Idle connections by server, the most lately used first. */
+    private static final java.util.concurrent.ConcurrentHashMap<String, java.util.ArrayDeque<Idle>> IDLE = new java.util.concurrent.ConcurrentHashMap<>();
     private static final long IDLE_MILLIS = 30_000;
+    /** How long a connection may have been idle for a request that must not be sent twice: servers close idle connections after a few seconds. */
+    private static final long IDLE_MILLIS_UNSAFE = 1_000;
+
+    /** How many idle connections a server may keep: eight, a browser's usual parallel requests plus a few; opensuite.http.idlePerHost says otherwise. */
+    private static int idlePerHost() { return Math.max(1, Integer.getInteger("opensuite.http.idlePerHost", 8)); }
+
+    /** Close every idle connection kept for reuse: the next request to any server connects afresh. */
+    public static void closeIdle() {
+        for (java.util.ArrayDeque<Idle> q : IDLE.values()) {
+            java.util.List<Idle> all;
+            synchronized (q) { all = new java.util.ArrayList<>(q); q.clear(); }
+            for (Idle i : all) closeQuietly(i.socket());
+        }
+    }
+
+    /** The most lately used idle connection to the server if it has been idle no longer than {@code maxIdle}, else null. */
+    private static Idle takeIdle(String key, long maxIdle) {
+        java.util.ArrayDeque<Idle> q = IDLE.get(key);
+        if (q == null) return null;
+        synchronized (q) {
+            Idle i = q.peekFirst();
+            if (i == null || i.socket().isClosed() || System.currentTimeMillis() > i.expires() || System.currentTimeMillis() - i.since() > maxIdle) return null;
+            return q.pollFirst();
+        }
+    }
+
+    private static void putIdle(String key, Idle idle) {
+        java.util.ArrayDeque<Idle> q = IDLE.computeIfAbsent(key, k -> new java.util.ArrayDeque<>());
+        java.util.List<Idle> dropped = new java.util.ArrayList<>();
+        synchronized (q) {
+            q.addFirst(idle);
+            long now = System.currentTimeMillis();
+            while (q.size() > idlePerHost() || (q.size() > 1 && now > q.peekLast().expires())) dropped.add(q.pollLast());
+        }
+        for (Idle old : dropped) closeQuietly(old.socket());
+    }
+
+    private static void closeQuietly(Socket s) { try { s.close(); } catch (IOException ignored) { } }
 
     private static String idleKey(HttpService svc, Options opt) {
         return svc.host().toLowerCase(Locale.ROOT) + ":" + svc.port() + ":" + svc.secure()
                 + (opt.upstream == null ? "" : "@" + opt.upstream.host + ":" + opt.upstream.port);
+    }
+
+    /**
+     * What a response's Keep-Alive header says: when the server will close the connection if it is left idle (as a time, a
+     * little short of what it names, since the server's clock starts before ours does) and how many requests it will still
+     * take. Each is -1 or {@code Long.MAX_VALUE} for what is not said.
+     */
+    static long[] keepAliveHint(HttpMessage resp) {
+        long until = Long.MAX_VALUE, max = -1;
+        String h = resp.header("Keep-Alive");
+        if (h != null) {
+            java.util.regex.Matcher t = java.util.regex.Pattern.compile("timeout\\s*=\\s*(\\d+)").matcher(h);
+            if (t.find()) until = System.currentTimeMillis() + Math.max(0, Long.parseLong(t.group(1)) * 1000 - 500);
+            java.util.regex.Matcher m = java.util.regex.Pattern.compile("max\\s*=\\s*(\\d+)").matcher(h);
+            if (m.find()) max = Long.parseLong(m.group(1));
+        }
+        return new long[]{until, max};
     }
 
     /** The header named when the HTTP/2 client refuses a response that carries a connection header, or null. */
@@ -605,23 +661,15 @@ public class HttpClient {
             return overHttp1IfRefused(svc, request, opt, r);
         }
 
-        // A kept connection is tried first; if it has gone stale the request is sent again on a new one.
+        // A kept connection is tried first. If it has gone stale, a request that is safe to repeat is sent again on a new one;
+        // any other request is not, since the server may have had it: it is only given a connection that was idle a moment.
         String key = idleKey(svc, opt);
-        Idle idle = opt.keepAlive ? IDLE.remove(key) : null;
-
-        if (idle != null && (idle.socket().isClosed()
-                || System.currentTimeMillis() - idle.since() > IDLE_MILLIS)) {
-            try {
-                idle.socket().close();
-            } catch (IOException ignored) {}
-            idle = null;
-        }
-
+        boolean safe = safeToRepeat(request);
+        Idle idle = opt.keepAlive ? takeIdle(key, safe ? IDLE_MILLIS : IDLE_MILLIS_UNSAFE) : null;
         if (idle != null) {
             Result reused = exchange(svc, request, opt, idle.socket(), key);
-            if (reused.ok()) return reused;
+            if (reused.ok() || !safe) return reused;
         }
-
         return exchange(svc, request, opt, null, key);
     }
 
@@ -642,6 +690,7 @@ public class HttpClient {
         Result r = new Result();
         Socket sock = kept;
         boolean keep = false;
+        long keepUntil = Long.MAX_VALUE;
         try {
             if (sock == null) sock = connect(svc, opt.connectTimeoutMs, opt.readTimeoutMs, opt.upstream, null, opt.cancel);
             else sock.setSoTimeout(opt.readTimeoutMs);
@@ -690,6 +739,10 @@ public class HttpClient {
             if (framed[1] && !NetworkConfig.storesStreams() && resp.body().length > 0) resp.setBody(new byte[0]);
             // Only a response with its own framing leaves the connection fit for another request.
             keep = opt.keepAlive && framed[0] && (opt.cancel == null || !opt.cancel.cancelled()) && !closes(request) && !closes(resp);
+            // What the server says of its keep-alive ("Keep-Alive: timeout=5, max=100") is believed: not past the time it gives, and not once it has said this is the last.
+            long[] hint = keepAliveHint(resp);
+            keepUntil = hint[0];
+            if (hint[1] >= 0 && hint[1] <= 1) keep = false;
             if (opt.unpackGzip) unpack(resp);
             if (Boolean.TRUE.equals(BODY_CUT.get())) {
                 BODY_CUT.remove();
@@ -710,8 +763,8 @@ public class HttpClient {
         } finally {
             if (sock != null) {
                 if (keep) {
-                    Idle old = IDLE.put(key, new Idle(sock, System.currentTimeMillis()));
-                    if (old != null) try { old.socket().close(); } catch (IOException ignored) {}
+                    long now = System.currentTimeMillis();
+                    putIdle(key, new Idle(sock, now, keepUntil == Long.MAX_VALUE ? now + IDLE_MILLIS : Math.min(keepUntil, now + IDLE_MILLIS)));
                 } else {
                     try { sock.close(); } catch (IOException ignored) {}
                 }

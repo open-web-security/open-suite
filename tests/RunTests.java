@@ -90,6 +90,9 @@ public final class RunTests {
         new opensuite.proxy.ChunkedTrailerTest().run();
         new opensuite.proxy.ResponseFramingTest().run();
         new opensuite.proxy.PlainKeepAliveTest().run();
+        new opensuite.proxy.RespondFirstTest().run();
+        new opensuite.proxy.ProxyRealWorldTest().run();
+        new opensuite.proxy.ProxyInterceptKeepAliveTest().run();
         new opensuite.proxy.InterceptStaleSnapshotTest().run();
         new opensuite.proxy.InterceptExclusionTest().run();
         new opensuite.proxy.InterceptQueueTest().run();
@@ -226,6 +229,8 @@ public final class RunTests {
         new opensuite.target.SiteMapDeepPathTest().run();
         new opensuite.intruder.AttackConfigTextTest().run();
         new opensuite.core.HttpClientOptionsTest().run();
+        new opensuite.core.IdleConnectionPoolTest().run();
+        new opensuite.core.IdleConnectionPoolRealWorldTest().run();
         new opensuite.core.HttpClientHooksTest().run();
         new opensuite.core.TrafficLogTest().run();
         new opensuite.core.RestApiTest().run();

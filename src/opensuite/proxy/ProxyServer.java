@@ -44,6 +44,9 @@ public class ProxyServer {
     public volatile boolean interceptRequests = true;
     public volatile boolean interceptResponses = false;
     public volatile boolean interceptingEnabled = false;
+    /** Whether a speed-up is on: it is, unless its system property says false (the way to switch it off should it ever misbehave, and the way the benchmark compares). */
+    private static boolean enabled(String property) { return !"false".equalsIgnoreCase(System.getProperty(property)); }
+
     /** Tidy a request's trailing new lines when it is forwarded after editing. */
     public volatile boolean fixRequestNewlines = false;
     public volatile boolean updateContentLengthRequests = true;
@@ -678,6 +681,8 @@ public class ProxyServer {
             opt.followRedirects = false;
             opt.session = ctx.sessions();
             opt.sessionTool = "proxy";
+            // The connection to the server is kept for the next request: a page of sixty resources no longer pays sixty handshakes.
+            opt.keepAlive = enabled("opensuite.proxy.upstreamKeepAlive");
             // Live passive scanning: route in-scope traffic through the scan engine.
             if (ctx.liveScanRouter() != null) opt.upstream = ctx.liveScanRouter().apply(svc);
             long t0 = System.currentTimeMillis();
@@ -721,7 +726,10 @@ public class ProxyServer {
             }
 
             entry.setResponse(response);
-            logEntry(entry, svc, request);
+            // The exchange takes its place in the history, then the browser is handed its answer, then every listener is told: none of them can slow a page, and the history keeps the order the answers came in.
+            final boolean respondFirst = enabled("opensuite.proxy.respondFirst");
+            final boolean kept = record(entry, svc, request);   // in the history in the order the answers arrived, before the browser sees one
+            if (kept && !respondFirst) announce(entry);
 
             // What the browser is handed may differ in protocol and connection handling from what is recorded.
             if (http10Responses || closeResponses) {
@@ -743,8 +751,12 @@ public class ProxyServer {
                 response = response.copy();
                 response.setHeader("Connection", "close");
             }
-            out.write(response.raw());
-            out.flush();
+            try {
+                out.write(response.raw());
+                out.flush();
+            } finally {
+                if (kept && respondFirst) announce(entry);
+            }
             return keep;
         }
 
@@ -918,10 +930,24 @@ public class ProxyServer {
      * out-of-scope setting says.
      */
     private void logEntry(LogEntry entry, HttpService svc, HttpMessage request) {
-        if (dontLog) return;
+        if (record(entry, svc, request)) announce(entry);
+    }
+
+    /**
+     * Put the exchange in the history, in the place it arrived. This is the part that fixes the history's order, so it is done
+     * before the browser is handed its answer: a request the browser makes after seeing an answer can never be listed before it.
+     * Returns whether the exchange was kept.
+     */
+    private boolean record(LogEntry entry, HttpService svc, HttpMessage request) {
+        if (dontLog) return false;
         boolean inScope = ctx.scope().isEmpty() || ctx.scope().isInScope(svc, request.path());
-        if (!inScope && !logOutOfScope) return;
+        if (!inScope && !logOutOfScope) return false;
         ctx.store().add(entry);
+        return true;
+    }
+
+    /** Tell everything that follows the exchange (the site map, the proxy tab, extensions' listeners): the part that may be slow, and may wait for the answer to be sent. */
+    private void announce(LogEntry entry) {
         ctx.siteMapChanged(entry);
         if (observer != null) observer.exchangeLogged(entry);
     }
