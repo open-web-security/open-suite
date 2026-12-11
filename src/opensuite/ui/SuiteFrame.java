@@ -28,6 +28,10 @@ public class SuiteFrame extends JFrame implements ToolHost {
      * window. Re-applied on updateUI so it survives a theme switch.
      */
     private final JTabbedPane tabs = new JTabbedPane() {
+        @Override public void doLayout() {
+            super.doLayout();
+            opensuite.ui.theme.FlatTabbedPaneUI.placeScrollArrows(this);   // Swing puts them under the tool icons
+        }
         @Override public void updateUI() {
             setUI(new opensuite.ui.theme.FlatTabbedPaneUI() {
                 @Override protected void installDefaults() {
