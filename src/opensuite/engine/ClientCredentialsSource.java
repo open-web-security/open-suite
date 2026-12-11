@@ -1,14 +1,14 @@
 package opensuite.engine;
 
+import opensuite.core.Bytes;
+import opensuite.core.HttpClient;
+import opensuite.core.HttpMessage;
+import opensuite.core.HttpService;
 import opensuite.spider.Cdp.JsonValue;
 
 import java.net.URI;
 import java.net.URLEncoder;
-import java.net.http.HttpClient;
-import java.net.http.HttpRequest;
-import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
-import java.time.Duration;
 import java.util.Base64;
 import java.util.List;
 
@@ -19,9 +19,6 @@ import java.util.List;
 public final class ClientCredentialsSource implements TokenSource {
 
     private static final long DEFAULT_SECONDS = 300, LEAST_SECONDS = 60;
-
-    /** Java's own client, not the suite's: the secret must not be written to the suite's history. */
-    private static final HttpClient HTTP = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(15)).build();
 
     private final String tokenUrl, clientId, clientSecret;
     private final List<String> scopes;
@@ -41,17 +38,24 @@ public final class ClientCredentialsSource implements TokenSource {
         try { uri = URI.create(tokenUrl); } catch (IllegalArgumentException e) { throw new Exception("the token URL is not a valid address"); }
         if (uri.getScheme() == null || !uri.getScheme().matches("(?i)https?") || uri.getHost() == null)
             throw new Exception("the token URL must be a full http:// or https:// address");
-        HttpRequest request = HttpRequest.newBuilder(uri)
-                .timeout(Duration.ofSeconds(15))
-                .header("Content-Type", "application/x-www-form-urlencoded")
-                .header("Accept", "application/json")
-                .header("Authorization", "Basic " + basic)
-                .POST(HttpRequest.BodyPublishers.ofString(form.toString()))
-                .build();
-        HttpResponse<String> answer = HTTP.send(request, HttpResponse.BodyHandlers.ofString());
-        if (answer.statusCode() / 100 != 2) throw new Exception("token request failed: HTTP " + answer.statusCode());
+        boolean tls = uri.getScheme().equalsIgnoreCase("https");
+        String host = uri.getHost().replaceAll("^\\[|\\]$", "");
+        HttpService svc = new HttpService(host, uri.getPort() >= 0 ? uri.getPort() : tls ? 443 : 80, tls);
+        String path = (uri.getRawPath() == null || uri.getRawPath().isEmpty() ? "/" : uri.getRawPath()) + (uri.getRawQuery() == null ? "" : "?" + uri.getRawQuery());
+        byte[] body = form.toString().getBytes(StandardCharsets.UTF_8);
+        HttpMessage request = new HttpMessage(Bytes.bytes("POST " + path + " HTTP/1.1\r\nHost: " + uri.getHost() + (uri.getPort() >= 0 ? ":" + uri.getPort() : "")
+                + "\r\nContent-Type: application/x-www-form-urlencoded\r\nAccept: application/json\r\nAuthorization: Basic " + basic
+                + "\r\nContent-Length: " + body.length + "\r\nConnection: close\r\n\r\n" + form));
+        // The suite's own client, so the upstream proxy, the SOCKS proxy, DNS overrides and the TLS settings apply.
+        // Nothing here writes to the history, which keeps the secret out of it; no session rule or platform login is offered the request.
+        HttpClient.Options options = new HttpClient.Options();
+        options.platformAuth = false;
+        HttpClient.Result answer = new HttpClient().send(svc, request, options);
+        if (!answer.ok()) throw new Exception("token request failed: " + answer.error);
+        int status = answer.response.statusCode();
+        if (status / 100 != 2) throw new Exception("token request failed: HTTP " + status);
         JsonValue json;
-        try { json = JsonValue.parse(answer.body()); }
+        try { json = JsonValue.parse(answer.response.bodyText()); }
         catch (RuntimeException e) { throw new Exception("token request failed: the answer is not JSON"); }
         JsonValue token = json == null ? null : json.get("access_token");
         if (token == null || !token.isString() || token.asString().isBlank()) throw new Exception("no access_token in the answer");
