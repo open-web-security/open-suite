@@ -1288,29 +1288,50 @@ public class MessageEditor extends JPanel {
             this.tab = tab; this.caption = caption; this.component = component;
         }
     }
-    /** Made once, the first time this editor is given a message with a context; empty for none. */
+    /**
+     * Made the first time this editor is given a message with a context, and made again for the
+     * factories that came or went since: an extension can load or be removed after the editor exists.
+     */
     private List<ExtView> extViews;
+    /** The factories {@link #extViews} was made from, and the view each made (null when it made none). */
+    private List<opensuite.core.ExtensionHooks.EditorTabFactory> extFactories = List.of();
+    private final java.util.Map<opensuite.core.ExtensionHooks.EditorTabFactory, ExtView> extMade = new java.util.IdentityHashMap<>();
     /** The view shown before the one now chosen, so an extension's tab can hand back its edits when it is left. */
     private Component lastView;
     private boolean takingExtEdits;
 
     private List<ExtView> extViews() {
-        if (extViews != null) return extViews;
         if (ctx == null || headerless) return List.of();
+        List<opensuite.core.ExtensionHooks.EditorTabFactory> now = ctx.editorTabFactories();
+        if (extViews != null && now.equals(extFactories)) return extViews;
         List<ExtView> made = new ArrayList<>();
+        java.util.Map<opensuite.core.ExtensionHooks.EditorTabFactory, ExtView> kept = new java.util.IdentityHashMap<>();
         boolean request = (flags & RESPONSE) == 0;
-        for (opensuite.core.ExtensionHooks.EditorTabFactory f : ctx.editorTabFactories()) {
-            try {
-                opensuite.core.ExtensionHooks.EditorTab t = f.create(request, editable);
-                if (t == null) continue;
-                String caption = t.caption();
-                JComponent c = t.component();
-                if (caption == null || caption.isBlank() || c == null) continue;
-                made.add(new ExtView(t, caption, c));
-            } catch (RuntimeException e) { Debug.error("an extension's editor tab could not be made", e); }
+        for (opensuite.core.ExtensionHooks.EditorTabFactory f : now) {
+            ExtView v = extMade.containsKey(f) ? extMade.get(f) : make(f, request);
+            kept.put(f, v);
+            if (v != null) made.add(v);
         }
+        extMade.clear();
+        extMade.putAll(kept);
+        extFactories = now;
         extViews = made;
         return made;
+    }
+
+    /** The view one factory makes for this editor, or null when it makes none. */
+    private ExtView make(opensuite.core.ExtensionHooks.EditorTabFactory f, boolean request) {
+        try {
+            opensuite.core.ExtensionHooks.EditorTab t = f.create(request, editable);
+            if (t == null) return null;
+            String caption = t.caption();
+            JComponent c = t.component();
+            if (caption == null || caption.isBlank() || c == null) return null;
+            return new ExtView(t, caption, c);
+        } catch (RuntimeException e) {
+            Debug.error("an extension's editor tab could not be made", e);
+            return null;
+        }
     }
 
     private ExtView extViewOf(Component c) {
@@ -1321,9 +1342,11 @@ public class MessageEditor extends JPanel {
 
     /** Ask each extension's tab whether it is offered for the message now shown, and show the views again when that changed. */
     private void offerExtViews() {
+        List<ExtView> before = extViews;
         List<ExtView> all = extViews();
-        if (all.isEmpty()) return;
-        boolean changed = false;
+        // A tab that came or went changes the views even when no tab still here changed.
+        boolean changed = all != before && before != null;
+        if (all.isEmpty() && !changed) return;
         for (ExtView v : all) {
             boolean on;
             try { on = v.tab.enabledFor(service, message.copy()); }
