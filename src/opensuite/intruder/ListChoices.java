@@ -1,5 +1,6 @@
 package opensuite.intruder;
 
+import opensuite.intruder.lists.PredefinedLists;
 import opensuite.intruder.sqli.SqlCatalogue;
 
 import java.io.File;
@@ -12,7 +13,7 @@ import java.util.List;
 import java.util.function.IntFunction;
 
 /**
- * What the "Add from list" chooser offers: the built-in lists, or the text files of the user's folder, then the
+ * What the "Add from list" chooser offers: the built-in lists under their group headings, or the text files of the user's folder, then the
  * SQL injection lists. It builds rows and knows nothing of Swing, so the panel only shows them.
  */
 final class ListChoices {
@@ -34,33 +35,13 @@ final class ListChoices {
     /** The header row above the SQL injection lists. */
     static final String SQL_HEADER = "SQL injection detection";
 
-    private static final String[] BUILT_IN_NAMES = {
-            "Short words", "Common directories", "Common filenames",
-            "HTTP methods", "Fuzzing - quick", "Numbers 0-99", "User agents" };
-
-    private static final String[][] BUILT_IN = {
-        {"a", "b", "c", "d", "e", "f", "g", "test", "foo", "bar"},
-        {"admin", "api", "assets", "backup", "cgi-bin", "config", "css", "images", "js", "logs",
-         "private", "public", "static", "tmp", "uploads"},
-        {"index.html", "index.php", "login.php", "admin.php", "config.php", "web.config",
-         ".env", ".git/HEAD", "robots.txt", "sitemap.xml", "backup.zip"},
-        {"GET", "POST", "PUT", "DELETE", "PATCH", "HEAD", "OPTIONS", "TRACE", "CONNECT"},
-        {"'", "\"", "<script>", "../", "..\\", "%00", "${7*7}", "{{7*7}}", "|id", ";id", "`id`"},
-        numbers(),
-        {"Mozilla/5.0", "curl/8.5.0", "python-requests/2.31.0", "Googlebot/2.1", "Wget/1.21"},
-    };
-
-    private static String[] numbers() {
-        String[] nums = new String[100];
-        for (int i = 0; i < 100; i++) nums[i] = String.valueOf(i);
-        return nums;
-    }
-
     /**
      * The rows: the first row, then the built-in lists or the text files of {@code customDir} when there is one,
      * then the header and the SQL injection lists of {@code sql}.
      */
-    static List<Choice> offered(File customDir, SqlCatalogue sql) {
+    static List<Choice> offered(File customDir, SqlCatalogue sql) { return offered(customDir, sql, PredefinedLists.standard()); }
+
+    static List<Choice> offered(File customDir, SqlCatalogue sql, PredefinedLists lists) {
         List<Choice> out = new ArrayList<>();
         out.add(Choice.row(FIRST_ROW));
         if (customDir != null && customDir.isDirectory()) {
@@ -71,9 +52,12 @@ final class ListChoices {
                     out.add(new Choice(f.getName().replaceFirst("\\.(txt|lst|list)$", ""), n -> first(read(f), n), false));
             }
         } else {
-            for (int i = 0; i < BUILT_IN_NAMES.length; i++) {
-                String[] items = BUILT_IN[i];
-                out.add(new Choice(BUILT_IN_NAMES[i], n -> first(items, n), false));
+            for (PredefinedLists.Group g : lists.groups()) {
+                out.add(Choice.row(g.name()));
+                for (PredefinedLists.Entry e : g.entries()) {
+                    String[] items = e.items().toArray(new String[0]);
+                    out.add(new Choice(e.name(), n -> first(items, n), false));
+                }
             }
         }
         out.add(Choice.row(SQL_HEADER));

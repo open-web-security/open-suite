@@ -1,0 +1,40 @@
+test
+1
+0
+-1
+true
+false
+null
+undefined
+admin
+user
+guest
+yes
+no
+on
+off
+none
+N/A
+aaaa
+1234
+12345
+0.0
+2147483647
+-2147483648
+4294967295
+9999999999
+1.5
+test@example.com
+example.com
+http://example.com/
+2000-01-01
+1970-01-01
+00:00:00
+Test User
+John Smith
+123 Test Street
++1 555 0100
+[]
+{}
+[1]
+{"a":1}

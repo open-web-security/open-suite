@@ -28,6 +28,8 @@ javac -nowarn -d build -cp "lib/*${S}build" "${APP_SRCS[@]}"
 # The SQL injection lists are data files beside their classes.
 mkdir -p build/opensuite/intruder/sqli
 cp src/opensuite/intruder/sqli/*.txt build/opensuite/intruder/sqli/
+mkdir -p build/opensuite/intruder/lists
+cp src/opensuite/intruder/lists/*.txt build/opensuite/intruder/lists/
 
 echo "Compiling tests..."
 rm -rf build-tests && mkdir -p build-tests
