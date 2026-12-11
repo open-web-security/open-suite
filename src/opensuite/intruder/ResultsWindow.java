@@ -101,16 +101,7 @@ public class ResultsWindow extends JFrame {
                 };
             }
         };
-        table = new JTable(model) {
-            /** A highlighted row keeps its colour under whatever the cell shows, unless it is the chosen row. */
-            @Override public Component prepareRenderer(javax.swing.table.TableCellRenderer renderer, int row, int column) {
-                Component c = super.prepareRenderer(renderer, row, column);
-                int at = convertRowIndexToModel(row);
-                Color tint = at < rows.size() ? highlights.get(rows.get(at).number()) : null;
-                if (tint != null && !isRowSelected(row)) { c.setBackground(tint); c.setForeground(opensuite.ui.Theme.HIGHLIGHT_TEXT); }
-                return c;
-            }
-        };
+        table = new JTable(model);
         Ui.styleTable(table);
         table.addMouseListener(new java.awt.event.MouseAdapter() {
             @Override public void mousePressed(java.awt.event.MouseEvent e) { if (e.isPopupTrigger()) rowMenu(e); }
@@ -124,6 +115,8 @@ public class ResultsWindow extends JFrame {
                 plain.getTableCellRendererComponent(t, Boolean.TRUE.equals(v) ? "\u2713" : "", sel, foc, r, c);
         table.getColumnModel().getColumn(6).setCellRenderer(flag);
         table.getColumnModel().getColumn(7).setCellRenderer(flag);
+        // A highlighted row keeps its colour under whatever the cell shows, unless it is the chosen row.
+        opensuite.ui.RowTint.install(table, at -> at < rows.size() ? highlights.get(rows.get(at).number()) : null);
         table.setAutoResizeMode(JTable.AUTO_RESIZE_ALL_COLUMNS);
         table.setColumnSelectionAllowed(false);
         table.setRowSorter(new opensuite.ui.NumberSorter<>(table.getModel()));

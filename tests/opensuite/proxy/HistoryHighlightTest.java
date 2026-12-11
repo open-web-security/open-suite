@@ -32,8 +32,12 @@ public final class HistoryHighlightTest {
     private interface Check { void run() throws Exception; }
 
     private static void onEdt(Check c) {
-        try { SwingUtilities.invokeAndWait(() -> { try { c.run(); } catch (Exception e) { throw new RuntimeException(e); } }); }
+        Throwable[] failed = new Throwable[1];
+        try { SwingUtilities.invokeAndWait(() -> { try { c.run(); } catch (Throwable e) { failed[0] = e; } }); }
         catch (Exception e) { throw new RuntimeException(e); }
+        if (failed[0] instanceof RuntimeException r) throw r;
+        if (failed[0] instanceof Error err) throw err;
+        if (failed[0] != null) throw new RuntimeException(failed[0]);
     }
 
     public void run() {
@@ -53,6 +57,12 @@ public final class HistoryHighlightTest {
             for (int c = 0; c < table.getColumnCount(); c++)
                 Expect.equal(background(table, 1, c), want, "column " + table.getColumnName(c) + " of the red row");
             Expect.isFalse(want.equals(background(table, 0, 0)), "the other row is not");
+            for (int c = 0; c < table.getColumnCount(); c++) {
+                background(table, 1, c);
+                Component plainCell = table.prepareRenderer(table.getCellRenderer(0, c), 0, c);
+                Expect.isFalse(want.equals(plainCell.getBackground()), "a plain row painted straight after a red one keeps its own colour, column " + c);
+                Expect.isFalse(Theme.HIGHLIGHT_TEXT.equals(plainCell.getForeground()), "and its own text colour, column " + c);
+            }
             table.setRowSelectionInterval(1, 1);
             Expect.isFalse(want.equals(background(table, 1, 0)), "the selected row shows the selection");
             table.clearSelection();

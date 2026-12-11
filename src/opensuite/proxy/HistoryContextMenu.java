@@ -60,7 +60,7 @@ public class HistoryContextMenu {
         // A highlighted entry's row shows its colour.
         opensuite.ui.RowTint.install(table, row -> {
             LogEntry e = resolver.apply(row);
-            return e == null ? null : e.highlight();
+            return e == null ? null : Theme.highlight(e.highlight());
         });
         // Hotkeys reach this menu's items through the table.
         table.putClientProperty(opensuite.ui.Hotkeys.MENU, (java.util.function.Supplier<JPopupMenu>) this::build);

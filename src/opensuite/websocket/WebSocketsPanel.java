@@ -400,28 +400,15 @@ public class WebSocketsPanel extends JPanel {
     }
 
     /** A highlighted message's row takes its colour, as the HTTP history's does. */
+    private boolean tinted;
+
     @Override public void addNotify() {
         super.addNotify();
-        for (int c = 0; c < table.getColumnCount(); c++) {
-            javax.swing.table.TableCellRenderer base = table.getColumnModel().getColumn(c).getCellRenderer();
-            if (base == null) base = table.getDefaultRenderer(model.getColumnClass(c));
-            javax.swing.table.TableCellRenderer inner = base;
-            if (inner instanceof Tinted) continue;
-            table.getColumnModel().getColumn(c).setCellRenderer(new Tinted(inner));
-        }
-    }
-
-    private final class Tinted implements javax.swing.table.TableCellRenderer {
-        private final javax.swing.table.TableCellRenderer inner;
-        Tinted(javax.swing.table.TableCellRenderer inner) { this.inner = inner; }
-        @Override public Component getTableCellRendererComponent(JTable t, Object v, boolean sel, boolean focus, int row, int col) {
-            Component c = inner.getTableCellRendererComponent(t, v, sel, focus, row, col);
-            if (!sel) {
-                WebSocketMessage m = model.at(t.convertRowIndexToModel(row));
-                Color h = m == null ? null : opensuite.ui.Theme.highlight(m.highlight());
-                if (h != null) { c.setBackground(h); c.setForeground(opensuite.ui.Theme.HIGHLIGHT_TEXT); if (c instanceof JComponent j) j.setOpaque(true); }
-            }
-            return c;
-        }
+        if (tinted) return;
+        tinted = true;
+        opensuite.ui.RowTint.install(table, row -> {
+            WebSocketMessage m = model.at(row);
+            return m == null ? null : opensuite.ui.Theme.highlight(m.highlight());
+        });
     }
 }
