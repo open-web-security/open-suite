@@ -29,6 +29,78 @@ public final class RespondFirstTest {
         Harness.test("with the speed-up switched off the answer waits for the listener", () -> {
             try { exchange(false); } catch (Exception e) { throw new RuntimeException(e); }
         });
+
+        orderTests();
+    }
+
+    public void orderTests() {
+        Harness.test("the history already holds an exchange when the browser has its answer, and lists them in the order the answers came, with a slow listener", () -> {
+            opensuite.core.HttpClient.closeIdle();
+            try (ProxyRig rig = new ProxyRig(); opensuite.testkit.FakeOrigin o = new opensuite.testkit.FakeOrigin(); ProxyRig.Browser b = rig.browser()) {
+                rig.ctx.addSiteMapListener(new SuiteContext.SiteMapListener() {
+                    @Override public void siteMapChanged(LogEntry e) { try { Thread.sleep(40); } catch (InterruptedException x) { Thread.currentThread().interrupt(); } }
+                });
+                for (int i = 0; i < 25; i++) {
+                    Expect.isTrue(b.send("GET", o.port(), "/echo/" + i, "").body().contains("/echo/" + i), "answered " + i);
+                    Expect.equal(rig.ctx.store().size(), i + 1, "recorded by the time the browser had answer " + i);
+                }
+                for (int i = 0; i < 25; i++) Expect.equal(rig.ctx.store().get(i).request().path(), "/echo/" + i, "in order at " + i);
+            } catch (Exception e) { throw new RuntimeException(e); }
+        });
+
+        Harness.test("the exchange is in the history while its answer is still being written to the browser, and the listeners are told after", () -> {
+            opensuite.core.HttpClient.closeIdle();
+            try (ProxyRig rig = new ProxyRig(); opensuite.testkit.FakeOrigin o = new opensuite.testkit.FakeOrigin()) {
+                java.util.concurrent.atomic.AtomicInteger told = new java.util.concurrent.atomic.AtomicInteger();
+                rig.ctx.addSiteMapListener(e -> told.incrementAndGet());
+                // A browser that does not read: its receive buffer is small, so a 24 MB answer cannot be written all at once.
+                try (java.net.Socket s = new java.net.Socket()) {
+                    s.setReceiveBufferSize(4096);
+                    s.connect(new java.net.InetSocketAddress(java.net.InetAddress.getLoopbackAddress(), rig.port), 5000);
+                    s.getOutputStream().write(("GET http://127.0.0.1:" + o.port() + "/bytes/25165824 HTTP/1.1\r\nHost: 127.0.0.1:" + o.port() + "\r\n\r\n").getBytes());
+                    s.getOutputStream().flush();
+                    long end = System.currentTimeMillis() + 10_000;
+                    while (rig.ctx.store().size() == 0 && System.currentTimeMillis() < end) Thread.sleep(10);
+                    Thread.sleep(300);   // the write is stuck by now: nothing reads
+                    Expect.equal(rig.ctx.store().size(), 1, "recorded while the answer is still being written");
+                    Expect.equal(told.get(), 0, "and the listeners are not told until it is written");
+                    byte[] sink = new byte[1 << 16];
+                    long total = 0, head = -1;
+                    s.setSoTimeout(15_000);
+                    while (head < 0 || total < head + 25165824) {
+                        int n = s.getInputStream().read(sink);
+                        if (n < 0) break;
+                        if (head < 0) {   // the first read carries the whole head
+                            String first = new String(sink, 0, n, java.nio.charset.StandardCharsets.ISO_8859_1);
+                            head = first.indexOf("\r\n\r\n") + 4;
+                        }
+                        total += n;
+                    }
+                    Expect.equal(total - head, 25165824L, "the whole answer arrives");
+                    long wait = System.currentTimeMillis() + 5000;
+                    while (told.get() == 0 && System.currentTimeMillis() < wait) Thread.sleep(10);
+                    Expect.equal(told.get(), 1, "the listeners are told once it is written");
+                }
+            } catch (Exception e) { throw new RuntimeException(e); }
+        });
+
+        Harness.test("a request made on another connection the moment an answer arrives is listed after it, however slow the listeners are", () -> {
+            opensuite.core.HttpClient.closeIdle();
+            try (ProxyRig rig = new ProxyRig(); opensuite.testkit.FakeOrigin o = new opensuite.testkit.FakeOrigin(); ProxyRig.Browser a = rig.browser(); ProxyRig.Browser c = rig.browser()) {
+                rig.ctx.addSiteMapListener(new SuiteContext.SiteMapListener() {
+                    @Override public void siteMapChanged(LogEntry e) { try { Thread.sleep(300); } catch (InterruptedException x) { Thread.currentThread().interrupt(); } }
+                });
+                for (int i = 0; i < 6; i++) {
+                    a.send("GET", o.port(), "/echo/first" + i, "");
+                    c.send("GET", o.port(), "/echo/second" + i, "");
+                }
+                Expect.isTrue(rig.awaitLogged(12), "all recorded");
+                for (int i = 0; i < 6; i++) {
+                    Expect.equal(rig.ctx.store().get(2 * i).request().path(), "/echo/first" + i, "first before second, pair " + i);
+                    Expect.equal(rig.ctx.store().get(2 * i + 1).request().path(), "/echo/second" + i, "second after first, pair " + i);
+                }
+            } catch (Exception e) { throw new RuntimeException(e); }
+        });
     }
 
     private static void exchange(boolean respondFirst) throws Exception {

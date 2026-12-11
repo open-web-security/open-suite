@@ -18,7 +18,7 @@ import java.util.List;
  * and lists each request it saw, so that a test can say exactly what reached it and how often.
  *
  * <p>Paths choose a behaviour: {@code /echo/...} answers with the request line, a blank line and the request's body;
- * {@code /chunked/...} the same in chunks; {@code /close/...} up to the close, with no length; {@code /204}, {@code /304};
+ * {@code /chunked/...} the same in chunks; {@code /bytes/N} N bytes of "a"; {@code /close/...} up to the close, with no length; {@code /204}, {@code /304};
  * {@code /stall} sends half of a body it promised and holds the connection; {@code /reset} closes without a word; anything else
  * answers {@code ok}.
  */
@@ -87,7 +87,8 @@ public final class FakeOrigin implements AutoCloseable {
                 String conn = closeNow && announceClose ? "Connection: close\r\n" : "Connection: keep-alive\r\n";
                 if (keepAliveTimeoutSeconds > 0) conn += "Keep-Alive: timeout=" + keepAliveTimeoutSeconds + (keepAliveMax > 0 ? ", max=" + keepAliveMax : "") + "\r\n";
                 boolean head1 = method.equals("HEAD");
-                String payload = path.startsWith("/echo") || path.startsWith("/chunked") || path.startsWith("/close") ? line + "\r\n\r\n" + body : "ok";
+                String payload = path.startsWith("/echo") || path.startsWith("/chunked") || path.startsWith("/close") ? line + "\r\n\r\n" + body
+                        : path.startsWith("/bytes/") ? "a".repeat(Integer.parseInt(path.substring(7))) : "ok";
                 byte[] bytes = payload.getBytes(StandardCharsets.ISO_8859_1);
                 if (path.equals("/204")) out.write(("HTTP/1.1 204 No Content\r\n" + conn + "\r\n").getBytes(StandardCharsets.ISO_8859_1));
                 else if (path.equals("/304")) out.write(("HTTP/1.1 304 Not Modified\r\n" + conn + "\r\n").getBytes(StandardCharsets.ISO_8859_1));

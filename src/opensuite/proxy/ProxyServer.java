@@ -727,9 +727,10 @@ public class ProxyServer {
             }
 
             entry.setResponse(response);
-            // The browser is handed its answer before the exchange is recorded and every listener told, so none of them can slow a page.
+            // The exchange takes its place in the history, then the browser is handed its answer, then every listener is told: none of them can slow a page, and the history keeps the order the answers came in.
             final boolean respondFirst = enabled("opensuite.proxy.respondFirst");
-            if (!respondFirst) logEntry(entry, svc, request);
+            final boolean kept = record(entry, svc, request);   // in the history in the order the answers arrived, before the browser sees one
+            if (kept && !respondFirst) announce(entry);
 
             // What the browser is handed may differ in protocol and connection handling from what is recorded.
             if (http10Responses || closeResponses) {
@@ -755,7 +756,7 @@ public class ProxyServer {
                 out.write(response.raw());
                 out.flush();
             } finally {
-                if (respondFirst) logEntry(entry, svc, request);
+                if (kept && respondFirst) announce(entry);
             }
             return keep;
         }
@@ -930,10 +931,24 @@ public class ProxyServer {
      * out-of-scope setting says.
      */
     private void logEntry(LogEntry entry, HttpService svc, HttpMessage request) {
-        if (dontLog) return;
+        if (record(entry, svc, request)) announce(entry);
+    }
+
+    /**
+     * Put the exchange in the history, in the place it arrived. This is the part that fixes the history's order, so it is done
+     * before the browser is handed its answer: a request the browser makes after seeing an answer can never be listed before it.
+     * Returns whether the exchange was kept.
+     */
+    private boolean record(LogEntry entry, HttpService svc, HttpMessage request) {
+        if (dontLog) return false;
         boolean inScope = ctx.scope().isEmpty() || ctx.scope().isInScope(svc, request.path());
-        if (!inScope && !logOutOfScope) return;
+        if (!inScope && !logOutOfScope) return false;
         ctx.store().add(entry);
+        return true;
+    }
+
+    /** Tell everything that follows the exchange (the site map, the proxy tab, extensions' listeners): the part that may be slow, and may wait for the answer to be sent. */
+    private void announce(LogEntry entry) {
         ctx.siteMapChanged(entry);
         if (observer != null) observer.exchangeLogged(entry);
     }
