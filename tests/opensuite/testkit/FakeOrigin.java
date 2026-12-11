@@ -18,7 +18,8 @@ import java.util.List;
  * and lists each request it saw, so that a test can say exactly what reached it and how often.
  *
  * <p>Paths choose a behaviour: {@code /echo/...} answers with the request line, a blank line and the request's body;
- * {@code /chunked/...} the same in chunks; {@code /bytes/N} N bytes of "a"; {@code /close/...} up to the close, with no length; {@code /204}, {@code /304};
+ * {@code /chunked/...} the same in chunks; {@code /bytes/N} N bytes of "a"; {@code /gated/N}, {@code /gatedchunked/N}, {@code /gatedclose/N}
+ * and {@code /gateddie/N} an N-byte body in two halves with the {@link #gate} between them (the last ends the connection with a reset instead of sending the second half); {@code /close/...} up to the close, with no length; {@code /204}, {@code /304};
  * {@code /stall} sends half of a body it promised and holds the connection; {@code /reset} closes without a word; anything else
  * answers {@code ok}.
  */
@@ -36,6 +37,8 @@ public final class FakeOrigin implements AutoCloseable {
     public volatile int idleCloseMs;
     /** Think time before every answer. */
     public volatile int delayMs;
+    /** Held by the {@code /gated...} paths between the two halves of a body, until the test counts it down; null does not wait. */
+    public volatile java.util.concurrent.CountDownLatch gate;
     /** Whether responses carry "Keep-Alive: timeout=N, max=M" with these values; 0 says nothing. */
     public volatile int keepAliveTimeoutSeconds, keepAliveMax;
 
@@ -82,6 +85,46 @@ public final class FakeOrigin implements AutoCloseable {
                 seen.add(method + " " + path);
                 if (delayMs > 0) Thread.sleep(delayMs);
                 if (path.startsWith("/reset")) { s.setSoLinger(true, 0); return; }
+                if (path.startsWith("/status/")) {   // an answer with that status and a body of its own
+                    int code = Integer.parseInt(path.substring(8));
+                    byte[] bodyBytes = ("status " + code).getBytes(StandardCharsets.ISO_8859_1);
+                    out.write(("HTTP/1.1 " + code + " X\r\nContent-Length: " + bodyBytes.length + "\r\nConnection: keep-alive\r\n\r\n").getBytes(StandardCharsets.ISO_8859_1));
+                    out.write(bodyBytes);
+                    out.flush();
+                    served++;
+                    continue;
+                }
+                if (path.startsWith("/gated")) {   // a body in two halves with a wait between them, for tests of what passes through while it is still coming
+                    String kind = path.substring(1, path.indexOf('/', 1));
+                    int n = Integer.parseInt(path.substring(path.indexOf('/', 1) + 1));
+                    byte[] all = pattern(n);
+                    int half = n / 2;
+                    String base = "HTTP/1.1 200 OK\r\nContent-Type: application/octet-stream\r\n";
+                    if (kind.equals("gatedchunked")) {
+                        out.write((base + "Transfer-Encoding: chunked\r\n\r\n" + Integer.toHexString(half) + "\r\n").getBytes(StandardCharsets.ISO_8859_1));
+                        out.write(all, 0, half);
+                        out.write("\r\n".getBytes(StandardCharsets.ISO_8859_1));
+                        out.flush();
+                        waitForGate();
+                        out.write((Integer.toHexString(n - half) + "\r\n").getBytes(StandardCharsets.ISO_8859_1));
+                        out.write(all, half, n - half);
+                        out.write("\r\n0\r\n\r\n".getBytes(StandardCharsets.ISO_8859_1));
+                        out.flush();
+                        served++;
+                        continue;
+                    }
+                    boolean closes = kind.equals("gatedclose");
+                    out.write((base + (closes ? "" : "Content-Length: " + n + "\r\nConnection: keep-alive\r\n") + "\r\n").getBytes(StandardCharsets.ISO_8859_1));
+                    out.write(all, 0, half);
+                    out.flush();
+                    waitForGate();
+                    if (kind.equals("gateddie")) { s.setSoLinger(true, 0); return; }
+                    out.write(all, half, n - half);
+                    out.flush();
+                    if (closes) return;
+                    served++;
+                    continue;
+                }
                 served++;
                 boolean closeNow = maxPerConnection > 0 && served >= maxPerConnection;
                 String conn = closeNow && announceClose ? "Connection: close\r\n" : "Connection: keep-alive\r\n";
@@ -125,6 +168,18 @@ public final class FakeOrigin implements AutoCloseable {
                 if (closeNow) return;
             }
         } catch (Exception ignored) { /* the client left */ }
+    }
+
+    /** The bytes the {@code /gated} paths send: byte i is a letter by its place, so a reader can tell any byte out of place. */
+    public static byte[] pattern(int n) {
+        byte[] b = new byte[n];
+        for (int i = 0; i < n; i++) b[i] = (byte) ('a' + (i % 26));
+        return b;
+    }
+
+    private void waitForGate() throws InterruptedException {
+        java.util.concurrent.CountDownLatch g = gate;
+        if (g != null) g.await(10, java.util.concurrent.TimeUnit.SECONDS);
     }
 
     private static String readHead(InputStream in) throws Exception {
