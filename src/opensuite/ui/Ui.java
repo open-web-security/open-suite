@@ -425,7 +425,15 @@ public final class Ui {
         return f;
     }
 
-    public static <T> JComboBox<T> combo(T[] items) {
+    public static <T> JComboBox<T> combo(T[] items) { return combo(items, true); }
+
+    /**
+     * A drop-down whose items are names to show exactly as written, such as list names ("a-z", "3 letter words")
+     * or the user's own file names, which a leading capital would change.
+     */
+    public static <T> JComboBox<T> comboAsWritten(T[] items) { return combo(items, false); }
+
+    private static <T> JComboBox<T> combo(T[] items, boolean capital) {
         JComboBox<T> c = new JComboBox<>(items);
         c.setFont(PLAIN);
         c.setMaximumRowCount(14);
@@ -436,7 +444,8 @@ public final class Ui {
             @Override public Component getListCellRendererComponent(JList<?> l, Object v, int i,
                     boolean sel, boolean focus) {
                 super.getListCellRendererComponent(l, v, i, sel, focus);
-                setText(v == null ? "" : sentence(String.valueOf(v)));
+                String text = v == null ? "" : String.valueOf(v);
+                setText(capital ? sentence(text) : text);
                 setFont(PLAIN);
                 return this;
             }
