@@ -117,12 +117,26 @@ class SimpleListGenerator extends AbstractGenerator {
         java.util.Set<String> have = new java.util.HashSet<>();
         for (int r = 0; r < model.getRowCount(); r++) have.add(String.valueOf(model.getValueAt(r, 0)));
         int skipped = 0;
+        java.util.List<String> fresh = new java.util.ArrayList<>();
         for (String item : c.items().apply(limit)) {
-            if (have.add(item)) model.addRow(new Object[]{item}); else skipped++;
+            if (have.add(item)) fresh.add(item); else skipped++;
         }
+        addRows(fresh);
         changed();
         if (skipped > 0) countLabel.setText(model.getRowCount() + " items, " + skipped + " already in the list");
         if (c.note() != null) countLabel.setText(countLabel.getText() + ". " + c.note());
+    }
+
+    /** Add rows in one go: a list of thousands of items tells the table once, not once for each. */
+    private void addRows(java.util.List<String> items) {
+        if (items.isEmpty()) return;
+        int first = model.getRowCount();
+        for (String item : items) {
+            java.util.Vector<Object> row = new java.util.Vector<>(1);
+            row.add(item);
+            model.getDataVector().add(row);
+        }
+        model.fireTableRowsInserted(first, first + items.size() - 1);
     }
 
     /** Drop repeated items, keeping the first of each. */
@@ -130,7 +144,7 @@ class SimpleListGenerator extends AbstractGenerator {
         java.util.LinkedHashSet<String> seen = new java.util.LinkedHashSet<>();
         for (int r = 0; r < model.getRowCount(); r++) seen.add(String.valueOf(model.getValueAt(r, 0)));
         model.setRowCount(0);
-        for (String v : seen) model.addRow(new Object[]{v});
+        addRows(new java.util.ArrayList<>(seen));
         changed();
     }
 
@@ -153,7 +167,9 @@ class SimpleListGenerator extends AbstractGenerator {
         if (fc.showOpenDialog(panel) != JFileChooser.APPROVE_OPTION) return;
         try (BufferedReader r = new BufferedReader(new FileReader(fc.getSelectedFile()))) {
             String line;
-            while ((line = r.readLine()) != null) model.addRow(new Object[]{line});
+            java.util.List<String> lines = new java.util.ArrayList<>();
+            while ((line = r.readLine()) != null) lines.add(line);
+            addRows(lines);
             changed();
         } catch (Exception ex) {
             JOptionPane.showMessageDialog(panel, "Could not read file: " + ex.getMessage());

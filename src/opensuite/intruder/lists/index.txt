@@ -31,3 +31,12 @@ fuzzing-json-xml|Fuzzing|Fuzzing - JSON/XML injection|Malformed and unusual JSON
 fuzzing-out-of-band|Fuzzing|Fuzzing - out of band|Payloads that make the target call a Collaborator address (needs {domain} replaced by a Collaborator payload)
 format-strings|Fuzzing|Format strings|Printf-style and other format directives that provoke a formatter's errors
 ssrf-targets|Fuzzing|SSRF targets|Addresses a server-side request should not reach: loopback in many spellings, private ranges, cloud metadata, file (uses {domain})
+directories-long|Web names|Directories - long|Folder names found on real web servers, the most common first. From SecLists (MIT licence, see CREDITS.md).
+filenames-long|Web names|Filenames - long|File names found on real web servers, the most common first. From SecLists (MIT licence, see CREDITS.md).
+extensions-long|Web names|Extensions - long|File name extensions found on real web servers, without the dot, the most common first. From SecLists (MIT licence, see CREDITS.md).
+form-field-names-long|Web names|Form field names - long|Words that are common as field, parameter and path names, the most common first. From SecLists (MIT licence, see CREDITS.md).
+usernames-first-names|Credentials|Usernames - first names|First names in many languages, as user names are often made. From SecLists (MIT licence, see CREDITS.md).
+passwords-top-1000|Credentials|Passwords - top 1,000|The thousand passwords most used in breaches, the most used first. From SecLists (MIT licence, see CREDITS.md).
+passwords-top-10000|Credentials|Passwords - top 10,000|The ten thousand passwords most used in breaches, the most used first. From SecLists (MIT licence, see CREDITS.md).
+local-files-linux-long|Local files|Local files - Linux (long)|Paths of files of a Linux host, to read through a file-inclusion or traversal flaw. From SecLists (MIT licence, see CREDITS.md).
+local-files-windows-forms|Local files|Local files - Windows (path forms)|The Windows hosts file written in the many forms a path filter may let through. From SecLists (MIT licence, see CREDITS.md).
