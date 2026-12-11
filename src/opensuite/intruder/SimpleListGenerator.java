@@ -122,6 +122,7 @@ class SimpleListGenerator extends AbstractGenerator {
         }
         changed();
         if (skipped > 0) countLabel.setText(model.getRowCount() + " items, " + skipped + " already in the list");
+        if (c.note() != null) countLabel.setText(countLabel.getText() + ". " + c.note());
     }
 
     /** Drop repeated items, keeping the first of each. */
