@@ -368,7 +368,14 @@ public final class ExtensionLoaderTest {
             LoadedExtension x = rig.add(jar(rig, "slowly", SlowExtension.class));
             int sent = 1300;
             long worst = 0;
-            for (int i = 0; i < sent; i++) {
+            // The first event goes in and the thread takes it before the rest are offered. Offered at once, a slow
+            // runner can fill the queue before the thread wakes, and it then takes one more event into the space.
+            rig.ctx.siteMapChanged(entry());
+            await("the first event being taken and asleep", () -> {
+                Thread w = x.thread.worker();
+                return w != null && w.getState() == Thread.State.TIMED_WAITING;
+            });
+            for (int i = 1; i < sent; i++) {
                 long started = System.nanoTime();
                 rig.ctx.siteMapChanged(entry());
                 worst = Math.max(worst, millisSince(started));
