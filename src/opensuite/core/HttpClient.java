@@ -612,9 +612,14 @@ public class HttpClient {
 
     private static void closeQuietly(Socket s) { try { s.close(); } catch (IOException ignored) { } }
 
+    /**
+     * The pool a connection to this server belongs in. Sends that must not log in (platform authentication off for them, as for an
+     * unauthenticated session) have a pool of their own: a connection a platform login used stays logged in, and would let them in.
+     */
     private static String idleKey(HttpService svc, Options opt) {
         return svc.host().toLowerCase(Locale.ROOT) + ":" + svc.port() + ":" + svc.secure()
-                + (opt.upstream == null ? "" : "@" + opt.upstream.host + ":" + opt.upstream.port);
+                + (opt.upstream == null ? "" : "@" + opt.upstream.host + ":" + opt.upstream.port)
+                + (opt.platformAuth ? "" : "!login");
     }
 
     /**

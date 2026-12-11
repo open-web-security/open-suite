@@ -135,5 +135,31 @@ public final class PlatformAuthPinTest {
                 s.remove(PlatformAuth.ROWS); HttpClient.setGate(null); PlatformAuth.bind(null); NetworkConfig.bind(null);
             }
         });
+
+        Harness.test("a send that must not log in is never given a connection a platform login has logged in", () -> {
+            SuiteContext ctx = new SuiteContext();
+            Settings s = ctx.settings();
+            boolean keptBefore = HttpClient.defaultKeepAlive;
+            HttpClient.closeIdle();
+            try (NtlmServer server = new NtlmServer()) {
+                s.set(PlatformAuth.ROWS, "true\t127.0.0.1\tNTLMv2\talice\tpw\tCORP\tPC1\n");
+                HttpClient.defaultKeepAlive = true;
+                HttpService svc = new HttpService("127.0.0.1", server.port(), false);
+                HttpClient.Result in = new HttpClient().send(svc, new HttpMessage("GET /private HTTP/1.1\r\nHost: x\r\n\r\n".getBytes()), new HttpClient.Options());
+                Expect.equal(in.response.statusCode(), 200, "the platform login got in");
+                HttpClient.Options unauthenticated = new HttpClient.Options();
+                unauthenticated.platformAuth = false;
+                HttpClient.Result out = new HttpClient().send(svc, new HttpMessage("GET /private HTTP/1.1\r\nHost: x\r\n\r\n".getBytes()), unauthenticated);
+                Expect.equal(out.response.statusCode(), 401, "a send with platform authentication off is not let in over the login's connection");
+                HttpClient.Result again = new HttpClient().send(svc, new HttpMessage("GET /private HTTP/1.1\r\nHost: x\r\n\r\n".getBytes()), new HttpClient.Options());
+                Expect.equal(again.response.statusCode(), 200, "while a send that may log in still gets in");
+            } catch (Exception e) {
+                throw new IllegalStateException(e);
+            } finally {
+                HttpClient.defaultKeepAlive = keptBefore;
+                HttpClient.closeIdle();
+                s.remove(PlatformAuth.ROWS); HttpClient.setGate(null); PlatformAuth.bind(null); NetworkConfig.bind(null);
+            }
+        });
     }
 }
