@@ -2945,7 +2945,7 @@ public class DashboardTool implements ToolModule {
         boolean addedFace = t == liveCrawl;
         leftCardsLayout.show(leftCards, addedFace ? "added" : "issues");
         if (leftHead != null && leftHead.getClientProperty("heading") instanceof JLabel hl) {
-            hl.setText(addedFace ? "Items added to site map" : "Most serious vulnerabilities (live)");
+            hl.setText(addedFace ? "Items added to site map" : "Most serious vulnerabilities found (live)");
             hl.setIcon(boxed14(sectionIcon(addedFace ? "folder" : "warning")));
             Component link = ((BorderLayout) ((JPanel) leftHead.getComponent(0)).getLayout()).getLayoutComponent(BorderLayout.EAST);
             if (link instanceof JLabel ll) ll.setText(addedFace ? "View site map" : "View all");
