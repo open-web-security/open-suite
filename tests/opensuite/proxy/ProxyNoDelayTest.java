@@ -54,7 +54,9 @@ public final class ProxyNoDelayTest {
                         out.flush();
                         Thread.sleep(15);
                     }
-                    String answer = new String(s.getInputStream().readNBytes(400), java.nio.charset.StandardCharsets.ISO_8859_1);
+                    byte[] buf = new byte[400];
+                    int n = s.getInputStream().read(buf);
+                    String answer = new String(buf, 0, Math.max(0, n), java.nio.charset.StandardCharsets.ISO_8859_1);
                     Expect.isTrue(answer.contains("200 OK"), "answered (switch " + on + ")");
                     s.close();
                     Expect.equal(o.seen.toString(), "[POST /echo/pieces]", "the server saw one request");
