@@ -301,16 +301,22 @@ public final class TabStrip {
             if (i < 0) return;
             if (tabs.getComponentAt(i) != plusBody) { wasInFront[0] = tabs.getComponentAt(i); return; }
             Component back = wasInFront[0];
+            // Closing a tab puts the next one in front, and for the last request
+            // tab that next one is "+". That is a close, not a choice to open a
+            // tab, so the menu stays shut and the selection is put back.
+            boolean closedAway = back == null || tabs.indexOfComponent(back) < 0;
             SwingUtilities.invokeLater(() -> {
                 if (plusMenu != null) {
-                    int p = tabs.indexOfComponent(plusBody);
-                    java.awt.Rectangle r = p < 0 ? null : tabs.getBoundsAt(p);
-                    JPopupMenu m = plusMenu.get();
-                    // The menu opens over the "+" itself.
-                    if (m != null && r != null && tabs.isShowing()) m.show(tabs, r.x, r.y);
+                    if (!closedAway) {
+                        int p = tabs.indexOfComponent(plusBody);
+                        java.awt.Rectangle r = p < 0 ? null : tabs.getBoundsAt(p);
+                        JPopupMenu m = plusMenu.get();
+                        // The menu opens over the "+" itself.
+                        if (m != null && r != null && tabs.isShowing()) m.show(tabs, r.x, r.y);
+                    }
                     // Opening the menu adds nothing: go back to the tab that was shown.
-                    if (back != null && back.getParent() == tabs) tabs.setSelectedComponent(back);
-                } else {
+                    if (back != null && tabs.indexOfComponent(back) >= 0) tabs.setSelectedComponent(back);
+                } else if (!closedAway) {
                     onNew.run();
                 }
                 // Keep "+" last.
