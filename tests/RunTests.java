@@ -240,6 +240,7 @@ public final class RunTests {
         new opensuite.core.RestApiTest().run();
         new opensuite.core.NetworkConfigTest().run();
         new opensuite.core.PlatformAuthTest().run();
+        new opensuite.core.PlatformAuthPinTest().run();
         new opensuite.core.LaunchTest().run();
         new opensuite.core.DropOutOfScopeTest().run();
         new opensuite.core.ClassificationsTest().run();

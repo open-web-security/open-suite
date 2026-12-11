@@ -41,6 +41,8 @@ public class HttpClient {
         public int maxRedirects = 5;
         /** Reuse an idle HTTP/1 connection to the same server when one is open. */
         public boolean keepAlive = defaultKeepAlive;
+        /** One connection held for this caller alone, outside the shared pool, or null: the steps of an NTLM login go over it. */
+        Pin pin;
         /** Whether a redirect from the first service to the second is followed; null follows all. */
         public java.util.function.BiPredicate<HttpService, HttpService> redirectFilter;
         /** Carry cookies a redirect sets into the request that follows it. */
@@ -368,7 +370,18 @@ public class HttpClient {
                 copy(opt, kept);
                 kept.keepAlive = true;   // an NTLM handshake lives on one connection
                 kept.mode = HttpMode.HTTP_1;
-                one = PlatformAuth.answer(cur, req, one, m -> sendOnce(to, m, kept, HttpMode.HTTP_1));
+                // Held for this login alone, so no other send can take the connection between its steps.
+                kept.pin = new Pin();
+                try {
+                    one = PlatformAuth.answer(cur, req, one, m -> sendOnce(to, m, kept, HttpMode.HTTP_1));
+                } finally {
+                    // The logged-in connection joins the shared pool, as any kept connection does.
+                    Socket done = kept.pin.take();
+                    if (done != null) {
+                        long now = System.currentTimeMillis();
+                        putIdle(idleKey(to, kept), new Idle(done, now, now + IDLE_MILLIS));
+                    }
+                }
             }
             r.remoteIp = one.remoteIp;
             r.sentAt = one.sentAt;
@@ -488,6 +501,19 @@ public class HttpClient {
             sb.append(e.getKey()).append('=').append(e.getValue());
         }
         return sb.toString();
+    }
+
+    /** One server connection held for a single caller, never put in the shared pool while held. */
+    static final class Pin {
+        private Socket socket;
+
+        /** The held connection, now the caller's, or null when there is none fit to use. */
+        synchronized Socket take() {
+            Socket s = socket;
+            socket = null;
+            if (s != null && (s.isClosed() || hasUnread(s))) { closeQuietly(s); return null; }
+            return s;
+        }
     }
 
     /** An idle HTTP/1 connection kept for reuse, and when it was put by. */
@@ -686,6 +712,11 @@ public class HttpClient {
         // A kept connection is tried first. If it has gone stale, a request that is safe to repeat is sent again on a new one;
         // any other request is not, since the server may have had it: it is only given a connection that was idle a moment.
         String key = idleKey(svc, opt);
+        if (opt.pin != null) {
+            // A login tied to a connection: each step goes over the connection the step before it used, or a new one for the first.
+            Socket held = opt.pin.take();
+            return exchange(svc, request, opt, held, key);
+        }
         boolean safe = safeToRepeat(request);
         Idle idle = opt.keepAlive ? takeIdle(key, safe ? IDLE_MILLIS : IDLE_MILLIS_UNSAFE) : null;
         if (idle != null) {
@@ -784,7 +815,9 @@ public class HttpClient {
             r.error = String.valueOf(e.getMessage());
         } finally {
             if (sock != null) {
-                if (keep) {
+                if (keep && opt.pin != null) {
+                    opt.pin.socket = sock;
+                } else if (keep) {
                     long now = System.currentTimeMillis();
                     putIdle(key, new Idle(sock, now, keepUntil == Long.MAX_VALUE ? now + IDLE_MILLIS : Math.min(keepUntil, now + IDLE_MILLIS)));
                 } else {
