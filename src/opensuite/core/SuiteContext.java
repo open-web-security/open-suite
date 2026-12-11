@@ -271,8 +271,8 @@ public class SuiteContext {
     private final Map<Object, Object> hookStandIns = java.util.Collections.synchronizedMap(new java.util.IdentityHashMap<>());
 
     /**
-     * Add a tab to every message editor made from now on, beside Pretty, Raw
-     * and Hex. An extension's factory, and each tab it makes, are called on its
+     * Add a tab to every message editor, beside Pretty, Raw and Hex. An editor
+     * that already exists takes it up the next time it is given a message. An extension's factory, and each tab it makes, are called on its
      * own thread within {@link ExtensionHooks#EDITOR_MILLIS}.
      */
     public void registerEditorTab(ExtensionHooks.EditorTabFactory factory) {

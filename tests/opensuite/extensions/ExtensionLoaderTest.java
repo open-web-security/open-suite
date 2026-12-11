@@ -139,6 +139,7 @@ public final class ExtensionLoaderTest {
         Harness.test("an extension's traffic handler changes what any tool sends and gets, on its own thread", () -> caseHookedTraffic());
         Harness.test("an extension's menu items show under Extensions and run on its own thread", () -> caseHookedMenu());
         Harness.test("an extension's editor tab shows for the messages it takes, and its edits are taken", () -> caseHookedEditor());
+        Harness.test("an editor that already showed a message takes up a tab loaded after it, and drops it on unload", () -> caseHookedEditorLate());
         Harness.test("hooks that do not answer in time are left out, and the suite goes on", () -> caseHookedSlow());
         Harness.test("the extensions listed last time load again on startup", () -> caseStartup());
     }
@@ -865,6 +866,35 @@ public final class ExtensionLoaderTest {
             Expect.equal(got[2], "yes", "the tab's edits are in the message taken from an editor that can change it");
             Expect.isTrue(got[3] == null || "".equals(got[3]), "and are not asked for in one that cannot");
             Expect.isTrue(rig.state(x).contains("tab:one@opensuite-ext-hooked"), "the tab was given the message on the extension's thread: " + rig.state(x));
+        } catch (Exception e) {
+            throw new RuntimeException(e);
+        } finally { rig.close(); }
+    }
+
+    private void caseHookedEditorLate() {
+        Rig rig = new Rig(SHORT);
+        try {
+            HttpService svc = new HttpService("example.com", 80, false);
+            opensuite.ui.MessageEditor[] ed = new opensuite.ui.MessageEditor[1];
+            // The proxy's panes are made, and shown a message, before the extensions listed under Installed load.
+            SwingUtilities.invokeAndWait(() -> {
+                ed[0] = new opensuite.ui.MessageEditor(rig.ctx, opensuite.ui.MessageEditor.REQUEST, false);
+                ed[0].setMessage(svc, message("GET / HTTP/1.1\r\nHost: example.com\r\nX-Hook: one\r\n\r\n"));
+            });
+            LoadedExtension x = rig.add(jar(rig, "hooked", HOOKED));
+            int[] got = new int[2];
+            SwingUtilities.invokeAndWait(() -> {
+                ed[0].setMessage(svc, message("GET / HTTP/1.1\r\nHost: example.com\r\nX-Hook: two\r\n\r\n"));
+                got[0] = views(ed[0]).indexOfTab("Hooked");
+            });
+            Expect.isTrue(got[0] >= 0, "the tab shows in the editor made before the extension loaded");
+            rig.loader.setLoaded(x, false);
+            await("the unload", () -> "Not loaded".equals(x.status));
+            SwingUtilities.invokeAndWait(() -> {
+                ed[0].setMessage(svc, message("GET / HTTP/1.1\r\nHost: example.com\r\nX-Hook: three\r\n\r\n"));
+                got[1] = views(ed[0]).indexOfTab("Hooked");
+            });
+            Expect.equal(got[1], -1, "and leaves it once the extension is unloaded");
         } catch (Exception e) {
             throw new RuntimeException(e);
         } finally { rig.close(); }
