@@ -171,27 +171,49 @@ public class AttackEngine {
     }
 
     /**
-     * A chain attack: the baseline if asked for, then for each position in turn (Sniper) or for all of them at
-     * once (Battering ram) a chain run, one request at a time. The window is told how each chain ended.
+     * A chain attack, one request at a time: the baseline if asked for, then
+     * Sniper: for each position in turn a chain run; Battering ram: one run for all positions;
+     * Pitchfork: one run in which every position advances, a list by its next payload and a chain by the answer;
+     * Cluster bomb: a chain run for each combination of the other positions' payloads.
+     * The window is told how each run ended.
      */
     private void startChain() {
-        boolean sniper = type == AttackType.SNIPER;
-        int targets = sniper ? Math.max(1, positions) : 1;
         // Built here, where the panels may be read, so that the chain thread never touches them.
-        List<PayloadChain> runs = new ArrayList<>();
-        for (int k = 0; k < targets; k++) runs.add(chains.apply(sniper ? k : -1));
-        window.setTotal((opts.baselineRequest ? 1 : 0) + targets * runs.get(0).limit());
+        List<PayloadChain> own = new ArrayList<>();
+        boolean sniper = type == AttackType.SNIPER, perPosition = type == AttackType.PITCHFORK || type == AttackType.CLUSTER_BOMB;
+        int runs = sniper ? Math.max(1, positions) : 1;
+        for (int k = 0; k < (perPosition ? positions : runs); k++) own.add(chains.apply(sniper || perPosition ? k : -1));
+        int chainAt = -1;
+        for (int k = 0; perPosition && k < own.size(); k++) if (own.get(k) != null) chainAt = k;
+        final int clusterChain = type == AttackType.CLUSTER_BOMB ? chainAt : -1;
+        List<Combo> outer = clusterChain < 0 ? List.of() : clusterCombos(clusterChain);
+        int limit = Integer.MAX_VALUE;
+        for (int k = 0; k < own.size(); k++) {
+            if (own.get(k) != null) limit = Math.min(limit, own.get(k).limit());
+            else if (type == AttackType.PITCHFORK) limit = Math.min(limit, set(k).size());
+        }
+        if (limit == Integer.MAX_VALUE) limit = 0;
+        long total = (opts.baselineRequest ? 1 : 0) + Math.min(MAX_REQUESTS, (long) (clusterChain >= 0 ? outer.size() : runs) * limit);
+        window.setTotal((int) total);
         Thread t = new Thread(() -> {
             StringBuilder ended = new StringBuilder();
             try {
                 int[] number = {0};
                 if (opts.baselineRequest) runOne(number[0], new Combo(new String[positions], ""));
-                for (int k = 0; k < targets && !stopped; k++) {
-                    int target = sniper ? k : -1;
-                    ChainRun.Ran ran = ChainRun.run(runs.get(k), payload -> runOne(++number[0], chainCombo(target, payload)), () -> stopped);
-                    if (ended.length() > 0) ended.append("; ");
-                    if (sniper && positions > 1) ended.append("position ").append(k + 1).append(": ");
-                    ended.append(endText(ran));
+                if (type == AttackType.PITCHFORK) {
+                    List<PayloadChain> all = new ArrayList<>();
+                    for (int k = 0; k < positions; k++) all.add(own.get(k) != null ? own.get(k) : ChainRun.over(set(k)));
+                    ended.append(endText(ChainRun.run(all, values -> runOne(++number[0], new Combo(values, String.join(", ", values))), () -> stopped)));
+                } else if (clusterChain >= 0) {
+                    ended.append(runCluster(outer, own.get(clusterChain), clusterChain, number));
+                } else {
+                    for (int k = 0; k < runs && !stopped; k++) {
+                        int target = sniper ? k : -1;
+                        ChainRun.Ran ran = ChainRun.run(own.get(k), payload -> runOne(++number[0], chainCombo(target, payload)), () -> stopped);
+                        if (ended.length() > 0) ended.append("; ");
+                        if (sniper && positions > 1) ended.append("position ").append(k + 1).append(": ");
+                        ended.append(endText(ran));
+                    }
                 }
             } catch (Exception e) {
                 Debug.log("intruder chain: " + e);
@@ -205,6 +227,27 @@ public class AttackEngine {
         t.start();
     }
 
+    /** The chain run to its end for each of the other positions' combinations, and what came of them. */
+    private String runCluster(List<Combo> outer, PayloadChain first, int chainAt, int[] number) {
+        int runs = 0, sent = 0, limited = 0, failed = 0;
+        PayloadChain chain = first;
+        for (Combo combo : outer) {
+            if (stopped || number[0] >= MAX_REQUESTS) break;
+            ChainRun.Ran ran = ChainRun.run(chain, payload -> {
+                String[] values = combo.values().clone();
+                values[chainAt] = payload;
+                return runOne(++number[0], new Combo(values, String.join(", ", values)));
+            }, () -> stopped || number[0] >= MAX_REQUESTS);
+            chain = chain.again();
+            runs++; sent += ran.sent();
+            if (ran.end() == ChainRun.End.LIMIT) limited++;
+            if (ran.end() == ChainRun.End.FAILED) failed++;
+        }
+        return "ran " + runs + (runs == 1 ? " chain" : " chains") + " of " + outer.size() + ", " + sent + (sent == 1 ? " request" : " requests")
+                + (limited > 0 ? "; " + limited + " reached the maximum" : "") + (failed > 0 ? "; " + failed + " ended on a failed request" : "")
+                + (stopped ? "; stopped" : runs < outer.size() ? "; stopped at the limit of " + MAX_REQUESTS + " requests" : "");
+    }
+
     private Combo chainCombo(int target, String payload) {
         String[] values = new String[positions];
         if (target < 0) java.util.Arrays.fill(values, payload); else values[target] = payload;
@@ -214,7 +257,7 @@ public class AttackEngine {
     private static String endText(ChainRun.Ran ran) {
         String requests = ran.sent() + (ran.sent() == 1 ? " request" : " requests");
         return switch (ran.end()) {
-            case NOTHING_FOUND -> "ended after " + requests + ": no next payload was found, it repeated, or a rule dropped it";
+            case NOTHING_FOUND -> "ended after " + requests + ": no next payload was found, it repeated, a rule dropped it, or a list ran out";
             case LIMIT -> "ended at the maximum of " + requests;
             case STOPPED -> "stopped after " + requests;
             case FAILED -> "ended after " + requests + ": a request failed";
@@ -360,22 +403,32 @@ public class AttackEngine {
                     out.add(new Combo(values, String.join(", ", values)));
                 }
             }
-            case CLUSTER_BOMB -> cluster(out);
+            case CLUSTER_BOMB -> cluster(out, payloadsPerSet);
         }
         return out;
     }
 
-    private void cluster(List<Combo> out) {
+    /** The combinations of the other positions' payloads, the chain's own position left unset. */
+    private List<Combo> clusterCombos(int chainAt) {
+        List<List<String>> sets = new ArrayList<>(payloadsPerSet);
+        while (sets.size() < positions) sets.add(List.of());
+        sets.set(chainAt, java.util.Collections.singletonList(null));
+        List<Combo> out = new ArrayList<>();
+        cluster(out, sets);
+        return out;
+    }
+
+    private void cluster(List<Combo> out, List<List<String>> sets) {
         int[] idx = new int[positions];
-        for (int p = 0; p < positions; p++) if (set(p).isEmpty()) return;
+        for (int p = 0; p < positions; p++) if (p >= sets.size() || sets.get(p).isEmpty()) return;
         while (out.size() < MAX_REQUESTS) {
             String[] values = new String[positions];
-            for (int p = 0; p < positions; p++) values[p] = set(p).get(idx[p]);
+            for (int p = 0; p < positions; p++) values[p] = sets.get(p).get(idx[p]);
             out.add(new Combo(values, String.join(", ", values)));
             // increment the odometer
             int p = positions - 1;
             while (p >= 0) {
-                if (++idx[p] < set(p).size()) break;
+                if (++idx[p] < sets.get(p).size()) break;
                 idx[p] = 0;
                 p--;
             }

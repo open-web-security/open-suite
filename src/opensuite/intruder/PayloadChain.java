@@ -18,4 +18,7 @@ public interface PayloadChain {
 
     /** The most requests the chain may make. */
     int limit();
+
+    /** A new chain with the same settings, for another run of the attack. Reads no panel, so any thread may call it. */
+    PayloadChain again();
 }

@@ -70,12 +70,12 @@ public final class RecursiveGrepTest {
             Expect.isTrue(new RecursiveGrepChain.Settings("", "x", "", "", 100, true, false).problem().contains("initial payload"), "no initial payload");
         });
 
-        Harness.test("only Sniper and Battering ram can run a chain", () -> {
-            Expect.isNull(RecursiveGrepChain.refusal(AttackType.SNIPER), "sniper");
-            Expect.isNull(RecursiveGrepChain.refusal(AttackType.BATTERING_RAM), "battering ram");
-            Expect.equal(RecursiveGrepChain.refusal(AttackType.PITCHFORK),
-                    "Recursive grep needs a Sniper or Battering ram attack: the next payload depends on the previous response.", "pitchfork");
-            Expect.notNull(RecursiveGrepChain.refusal(AttackType.CLUSTER_BOMB), "cluster bomb");
+        Harness.test("a chain starts again with its own settings", () -> {
+            PayloadChain c = new RecursiveGrepChain(by("x", "", ""));
+            Expect.equal(c.first(), "first", "first");
+            PayloadChain again = c.again();
+            Expect.equal(again.first(), "first", "the new chain starts from the initial payload");
+            Expect.equal(again.limit(), c.limit(), "the same limit");
         });
     }
 }
