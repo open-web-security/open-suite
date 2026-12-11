@@ -107,7 +107,7 @@ public class ResultsWindow extends JFrame {
                 Component c = super.prepareRenderer(renderer, row, column);
                 int at = convertRowIndexToModel(row);
                 Color tint = at < rows.size() ? highlights.get(rows.get(at).number()) : null;
-                if (tint != null && !isRowSelected(row)) { c.setBackground(tint); c.setForeground(Color.BLACK); }
+                if (tint != null && !isRowSelected(row)) { c.setBackground(tint); c.setForeground(opensuite.ui.Theme.HIGHLIGHT_TEXT); }
                 return c;
             }
         };
@@ -599,12 +599,10 @@ public class ResultsWindow extends JFrame {
         JPopupMenu m = new JPopupMenu();
         JMenu highlight = new JMenu("Highlight");
         highlight.setFont(Ui.PLAIN);
-        for (String[] c : new String[][]{ { "", "None" }, { "#ff6b6b", "Red" }, { "#ffa94d", "Orange" }, { "#ffe066", "Yellow" },
-                { "#8ce99a", "Green" }, { "#66d9e8", "Cyan" }, { "#74c0fc", "Blue" }, { "#faa2c1", "Pink" }, { "#e599f7", "Magenta" },
-                { "#ced4da", "Grey" } }) {
-            JMenuItem mi = new JMenuItem(c[1]);
+        for (String[] c : opensuite.ui.Theme.HIGHLIGHTS) {
+            JMenuItem mi = new JMenuItem(Character.toUpperCase(c[1].charAt(0)) + c[1].substring(1));
             mi.setFont(Ui.PLAIN);
-            if (!c[0].isEmpty()) { mi.setOpaque(true); mi.setBackground(Color.decode(c[0])); mi.setForeground(Color.BLACK); }
+            if (!c[0].isEmpty()) { mi.setOpaque(true); mi.setBackground(Color.decode(c[0])); mi.setForeground(opensuite.ui.Theme.HIGHLIGHT_TEXT); }
             mi.addActionListener(a -> {
                 for (Result r : chosen) {
                     int number = r.number();

@@ -112,6 +112,22 @@ public final class Theme {
     public static Color DIFF_ADDED    = new Color(0xCB, 0xE8, 0xCB);
     public static Color DIFF_MODIFIED = new Color(0xC7, 0xDC, 0xF5);
 
+    /**
+     * The colours an item can be highlighted with, as {hex, name}, in the order the Highlight menus list them;
+     * "none" first. The same in both themes, with {@link #HIGHLIGHT_TEXT} written over them.
+     */
+    public static final String[][] HIGHLIGHTS = {{"", "none"}, {"#ff6b6b", "red"}, {"#ffa94d", "orange"}, {"#ffe066", "yellow"},
+            {"#8ce99a", "green"}, {"#66d9e8", "cyan"}, {"#74c0fc", "blue"}, {"#faa2c1", "pink"}, {"#e599f7", "magenta"}, {"#ced4da", "grey"}};
+    /** Text over a highlight colour: dark in both themes, as the colours are light in both. */
+    public static final Color HIGHLIGHT_TEXT = new Color(0x14, 0x14, 0x14);
+
+    /** The colour of a highlight by name (any case), or null for none or a name not in {@link #HIGHLIGHTS}. */
+    public static Color highlight(String name) {
+        if (name == null || name.isBlank()) return null;
+        for (String[] c : HIGHLIGHTS) if (c[1].equalsIgnoreCase(name.strip()) && !c[0].isEmpty()) return Color.decode(c[0]);
+        return null;
+    }
+
     /** Fill of text inputs and combo boxes: a shade off the page. */
     public static Color FIELD        = new Color(0xFB, 0xFB, 0xFB);
     /** Outline of text inputs and combo boxes. */
