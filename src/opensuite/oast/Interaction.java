@@ -46,6 +46,25 @@ public final class Interaction {
     public boolean isSmtp() { return "smtp".equalsIgnoreCase(protocol); }
 
     /**
+     * The email an SMTP interaction carried, as the text of a {@code .eml} file: what the client sent after
+     * {@code DATA}, up to the lone dot that ends it, with the dot-stuffing taken off. Null when this is not an
+     * SMTP interaction or the conversation holds no message.
+     */
+    public String email() {
+        if (!isSmtp()) return null;
+        String[] lines = rawRequest.split("\r\n|\r|\n", -1);
+        int i = 0;
+        while (i < lines.length && !lines[i].strip().equalsIgnoreCase("DATA")) i++;
+        if (i == lines.length) return null;
+        if (i + 1 < lines.length && lines[i + 1].startsWith("354")) i++;   // the server's go-ahead, when the transcript has it
+        StringBuilder mail = new StringBuilder();
+        for (i++; i < lines.length && !lines[i].equals("."); i++) {
+            mail.append(lines[i].startsWith("..") ? lines[i].substring(1) : lines[i]).append("\r\n");
+        }
+        return mail.isEmpty() ? null : mail.toString();
+    }
+
+    /**
      * The per-probe nonce: the part of the contacted hostname after the shared
      * correlation id. A check that planted a payload matches on this to know
      * the callback was its own.

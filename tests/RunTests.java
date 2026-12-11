@@ -117,6 +117,7 @@ public final class RunTests {
         new opensuite.spider.CdpMessageCapTest().run();
         new opensuite.oast.InteractshPollTest().run();
         new opensuite.oast.CollaboratorCapTest().run();
+        new opensuite.oast.InteractionEmailTest().run();
         new opensuite.dashboard.PageImageTest().run();
         new opensuite.dashboard.IssuesReportTest().run();
         new opensuite.engine.ScanAuthTest().run();
