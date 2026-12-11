@@ -288,10 +288,12 @@ public final class ScanChecksTest {
         });
 
         Harness.test("with three scripts that cannot be stopped the lane waits, counts what it dropped, then goes on", () -> {
+            // Held for 3 s, so that on a slow machine the first has not ended before the third is given up on and the second message is handed over.
+            String deaf = DEAF.replace("1_500_000_000L", "3_000_000_000L");
             try (Rig r = new Rig()) {
-                r.script("a1", DEAF, true);
-                r.script("a2", DEAF, true);
-                r.script("a3", DEAF, true);
+                r.script("a1", deaf, true);
+                r.script("a2", deaf, true);
+                r.script("a3", deaf, true);
                 r.script("b-good", GOOD, true);
                 r.checks.submit(entry("crawl", "/a"), "Scan 1");
                 Expect.isTrue(await(() -> r.checks.paused(), 5000), "paused");
