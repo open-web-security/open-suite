@@ -54,6 +54,13 @@ final class ProxyRig implements AutoCloseable {
             return read(method.equals("HEAD"));
         }
 
+        /** Send exactly these bytes. */
+        void writeRaw(String text) throws Exception {
+            if (s.isClosed()) open();
+            out.write(text.getBytes(StandardCharsets.ISO_8859_1));
+            out.flush();
+        }
+
         void write(String method, int originPort, String path, String body) throws Exception {
             if (s.isClosed()) open();
             String target = "http://127.0.0.1:" + originPort + path;

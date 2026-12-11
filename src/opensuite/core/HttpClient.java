@@ -70,6 +70,8 @@ public class HttpClient {
         public StartGate gate;
         /** Lets the caller end this send from another thread; null for a send that cannot be cancelled. */
         public Cancel cancel;
+        /** A connection held for these sends alone, and the way back to it: for a login that belongs to a connection (see {@link Pin}); null uses the shared pool. */
+        public Pin pin;
         /** Takes a response's body on as it is read, when it chooses to (see {@link StreamTarget}); null reads every response whole. */
         public StreamTarget stream;
 
@@ -154,6 +156,43 @@ public class HttpClient {
             @Override public void flush() throws IOException { t.flush(); }
             @Override public boolean started() { return t.started(); }
         };
+    }
+
+    /**
+     * One connection to a server kept for a caller's own use. A login that the server ties to a connection (NTLM, Negotiate: the second
+     * step only counts on the connection that had the first, and what is learnt lasts as long as the connection) cannot be sent over
+     * whichever connection the shared pool hands out, so a caller that has such a login in hand sends everything for it through one
+     * Pin. Sends with a pin take the pin's connection when there is one (and open one when there is not), put it back when the answer
+     * leaves it fit for another request, and never touch the shared pool. {@link #close} ends the connection.
+     */
+    public static final class Pin implements AutoCloseable {
+        private Socket socket;
+        private String key;
+
+        synchronized Socket take() {
+            Socket s = socket;
+            socket = null;
+            return s != null && !s.isClosed() ? s : null;
+        }
+
+        synchronized void put(Socket s, String key) {
+            if (socket != null && socket != s) closeQuietly(socket);
+            socket = s;
+            this.key = key;
+        }
+
+        /** Give the connection to the shared pool, for the next request to that server: what it learnt of its login goes with it. */
+        public synchronized void release() {
+            Socket s = socket;
+            socket = null;
+            if (s != null && !s.isClosed() && key != null) putIdle(key, new Idle(s, System.currentTimeMillis(), System.currentTimeMillis() + IDLE_MILLIS));
+            else if (s != null) closeQuietly(s);
+        }
+
+        @Override public synchronized void close() {
+            if (socket != null) closeQuietly(socket);
+            socket = null;
+        }
     }
 
     /** Resolves an optional upstream proxy per destination; null routes direct. */
@@ -407,7 +446,11 @@ public class HttpClient {
                 copy(opt, kept);
                 kept.keepAlive = true;   // an NTLM handshake lives on one connection
                 kept.mode = HttpMode.HTTP_1;
-                one = PlatformAuth.answer(cur, req, one, m -> sendOnce(to, m, kept, HttpMode.HTTP_1));
+                // Its two sends go over one connection of its own, whatever else is being sent to the host meanwhile; what is learnt goes back to the pool with it.
+                final Pin handshake = opt.pin != null ? opt.pin : new Pin();
+                kept.pin = handshake;
+                try { one = PlatformAuth.answer(cur, req, one, m -> sendOnce(to, m, kept, HttpMode.HTTP_1)); }
+                finally { if (opt.pin == null) handshake.release(); }
             }
             r.remoteIp = one.remoteIp;
             r.sentAt = one.sentAt;
@@ -715,7 +758,13 @@ public class HttpClient {
         // any other request is not, since the server may have had it: it is only given a connection that was idle a moment.
         String key = idleKey(svc, opt);
         boolean safe = safeToRepeat(request);
-        Idle idle = opt.keepAlive ? takeIdle(key, safe ? IDLE_MILLIS : IDLE_MILLIS_UNSAFE) : null;
+        Idle idle;
+        if (opt.pin != null) {   // the caller's own connection, whatever its age: what a login learnt lives in it
+            Socket held = opt.pin.take();
+            idle = held == null ? null : new Idle(held, System.currentTimeMillis(), Long.MAX_VALUE);
+        } else {
+            idle = opt.keepAlive ? takeIdle(key, safe ? IDLE_MILLIS : IDLE_MILLIS_UNSAFE) : null;
+        }
         if (idle != null) {
             Result reused = exchange(svc, request, opt, idle.socket(), key);
             if (reused.ok() || !safe || (opt.stream != null && opt.stream.started())) return reused;
@@ -734,6 +783,7 @@ public class HttpClient {
         to.writer = from.writer; to.gate = from.gate; to.cancel = from.cancel;
         to.platformAuth = from.platformAuth;
         to.stream = from.stream;
+        to.pin = from.pin;
     }
 
     /** One request and its response on {@code kept} (an idle connection) or, when null, a new connection. */
@@ -790,7 +840,7 @@ public class HttpClient {
             // A streaming response that is not to be stored keeps its headers only.
             if (framed[1] && !NetworkConfig.storesStreams() && resp.body().length > 0) resp.setBody(new byte[0]);
             // Only a response with its own framing leaves the connection fit for another request.
-            keep = opt.keepAlive && framed[0] && (opt.cancel == null || !opt.cancel.cancelled()) && !closes(request) && !closes(resp);
+            keep = (opt.keepAlive || opt.pin != null) && framed[0] && (opt.cancel == null || !opt.cancel.cancelled()) && !closes(request) && !closes(resp);
             // What the server says of its keep-alive ("Keep-Alive: timeout=5, max=100") is believed: not past the time it gives, and not once it has said this is the last.
             long[] hint = keepAliveHint(resp);
             keepUntil = hint[0];
@@ -816,7 +866,8 @@ public class HttpClient {
             if (sock != null) {
                 if (keep) {
                     long now = System.currentTimeMillis();
-                    putIdle(key, new Idle(sock, now, keepUntil == Long.MAX_VALUE ? now + IDLE_MILLIS : Math.min(keepUntil, now + IDLE_MILLIS)));
+                    if (opt.pin != null) opt.pin.put(sock, key);
+                    else putIdle(key, new Idle(sock, now, keepUntil == Long.MAX_VALUE ? now + IDLE_MILLIS : Math.min(keepUntil, now + IDLE_MILLIS)));
                 } else {
                     try { sock.close(); } catch (IOException ignored) {}
                 }
