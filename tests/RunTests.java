@@ -91,6 +91,7 @@ public final class RunTests {
         new opensuite.proxy.ResponseFramingTest().run();
         new opensuite.proxy.PlainKeepAliveTest().run();
         new opensuite.proxy.RespondFirstTest().run();
+        new opensuite.proxy.ProxyStreamingTest().run();
         new opensuite.proxy.ProxyRealWorldTest().run();
         new opensuite.proxy.ProxyInterceptKeepAliveTest().run();
         new opensuite.proxy.InterceptStaleSnapshotTest().run();
@@ -231,6 +232,7 @@ public final class RunTests {
         new opensuite.core.HttpClientOptionsTest().run();
         new opensuite.core.IdleConnectionPoolTest().run();
         new opensuite.core.SocketTuningTest().run();
+        new opensuite.core.ResponsePassThroughTest().run();
         new opensuite.proxy.ProxyNoDelayTest().run();
         new opensuite.core.IdleConnectionPoolRealWorldTest().run();
         new opensuite.core.HttpClientHooksTest().run();

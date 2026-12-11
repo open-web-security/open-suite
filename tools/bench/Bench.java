@@ -168,11 +168,14 @@ public final class Bench {
         });
         sb.append("\nDifference of the median with a 95% bootstrap interval and a Mann-Whitney p-value:\n\n| comparison | difference (ms) | 95% interval | p | reading |\n|---|---|---|---|---|\n");
         List<String> names = new ArrayList<>(got.keySet());
-        compare(sb, got, p, "proxy-baseline", "direct", "what the proxy costs");
-        compare(sb, got, p, "proxy-baseline-repeat (A/A)", "proxy-baseline", "A/A: the same configuration twice, so noise");
-        for (String n : names.subList(3, names.size())) {
-            compare(sb, got, p, n, "proxy-baseline", "the tuning against the baseline");
-            compare(sb, got, p, n, "direct", "what is left over direct");
+        for (String metric : sc.compared()) {
+            String tag = sc.compared().size() > 1 ? metric + ": " : "";
+            compare(sb, got, metric, "proxy-baseline", "direct", tag + "what the proxy costs");
+            compare(sb, got, metric, "proxy-baseline-repeat (A/A)", "proxy-baseline", tag + "A/A: the same configuration twice, so noise");
+            for (String n : names.subList(3, names.size())) {
+                compare(sb, got, metric, n, "proxy-baseline", tag + "the tuning against the baseline");
+                compare(sb, got, metric, n, "direct", tag + "what is left over direct");
+            }
         }
         double[] base = values(got.get("proxy-baseline"), p);
         double spread = Stats.iqr(base) / Math.max(1, Stats.median(base));

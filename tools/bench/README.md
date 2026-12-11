@@ -41,7 +41,7 @@ added for) can be measured against the build's own behaviour in the same run, in
 
 To add one, add an entry to `Scenario.all()` in `Scenario.java`: a `Site` for the origin to serve (`Site.page(...)`
 or built by hand), the JavaScript that measures it (it returns a JSON object of numbers; every number is reported),
-which metric is compared, and optionally a condition on the proxy for its length. Nothing else changes.
+which metrics are compared (the primary one, or a list when more than one matters, as first byte and last byte of a download), and optionally a condition on the proxy for its length. Nothing else changes.
 
 ## Why the numbers can be trusted
 

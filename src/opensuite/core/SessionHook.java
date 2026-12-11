@@ -13,6 +13,12 @@ public interface SessionHook {
     /** The names of headers a rule puts credentials in, which must not follow a redirect to another origin. */
     default String[] credentialHeaders() { return new String[0]; }
 
+    /**
+     * Whether {@link #afterResponse} might ask for this tool's request to this service to be sent again. A client that has begun to hand
+     * a response on cannot take it back, so it only does that when this is false. The safe answer is true.
+     */
+    default boolean mayRetry(String tool, HttpService svc) { return true; }
+
     /** Mutate the outgoing request before it goes on the wire (e.g. add cookies). */
     void beforeSend(String tool, HttpService svc, HttpMessage req);
 

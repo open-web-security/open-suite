@@ -70,6 +70,8 @@ public class HttpClient {
         public StartGate gate;
         /** Lets the caller end this send from another thread; null for a send that cannot be cancelled. */
         public Cancel cancel;
+        /** Takes a response's body on as it is read, when it chooses to (see {@link StreamTarget}); null reads every response whole. */
+        public StreamTarget stream;
 
         /** An independent copy, so one template can serve many sends. */
         public Options copy() {
@@ -115,6 +117,43 @@ public class HttpClient {
         public HttpService finalService;
         public HttpMessage finalRequest;
         public boolean ok() { return error.isEmpty() && response != null; }
+    }
+
+    /**
+     * Somewhere a response's body may go as it is read, instead of only after all of it is. The client reads the head, shows it to
+     * {@link #begin}, and when that says yes passes every byte of the body on as the server framed it (chunk lines included) while it
+     * also keeps the body as it always has, so the {@link Result} is the same whole message either way. Only an HTTP/1 response with a
+     * body that nothing in the client needs to see whole is offered: not one a traffic hook, a session rule that may send again, a
+     * platform login, a redirect or the unpacking of a compressed body has a say in.
+     */
+    public interface StreamTarget {
+        /** The head of the final response. True takes the body on from here; false leaves the whole response to the client. */
+        boolean begin(byte[] head) throws IOException;
+
+        /** A piece of the body, in the server's own framing. It need not leave at once: {@link #flush} says when it must. */
+        void bytes(byte[] b, int off, int len) throws IOException;
+
+        /** Everything passed on so far must go now: the client is about to wait for the server, or the body has ended. */
+        void flush() throws IOException;
+
+        /** Whether {@link #begin} has said yes: from then on nothing may be sent again, and a failure cannot become an error page. */
+        boolean started();
+    }
+
+    /** The target for this send, or null when something in it needs the whole response before anyone is told. */
+    private static StreamTarget streamFor(HttpService svc, HttpMessage request, Options opt) {
+        StreamTarget t = opt.stream;
+        if (t == null || !TRAFFIC.isEmpty() || opt.followRedirects) return null;
+        if (opt.session != null && opt.session.mayRetry(opt.sessionTool, svc)) return null;
+        return new StreamTarget() {
+            @Override public boolean begin(byte[] head) throws IOException {
+                if (opt.platformAuth && new HttpMessage(head).statusCode() == 401) return false;   // the client may answer it and send again
+                return t.begin(head);
+            }
+            @Override public void bytes(byte[] b, int off, int len) throws IOException { t.bytes(b, off, len); }
+            @Override public void flush() throws IOException { t.flush(); }
+            @Override public boolean started() { return t.started(); }
+        };
     }
 
     /** Resolves an optional upstream proxy per destination; null routes direct. */
@@ -679,7 +718,7 @@ public class HttpClient {
         Idle idle = opt.keepAlive ? takeIdle(key, safe ? IDLE_MILLIS : IDLE_MILLIS_UNSAFE) : null;
         if (idle != null) {
             Result reused = exchange(svc, request, opt, idle.socket(), key);
-            if (reused.ok() || !safe) return reused;
+            if (reused.ok() || !safe || (opt.stream != null && opt.stream.started())) return reused;
         }
         return exchange(svc, request, opt, null, key);
     }
@@ -694,6 +733,7 @@ public class HttpClient {
         to.h2StripConnection = from.h2StripConnection; to.streamTimeoutMs = from.streamTimeoutMs;
         to.writer = from.writer; to.gate = from.gate; to.cancel = from.cancel;
         to.platformAuth = from.platformAuth;
+        to.stream = from.stream;
     }
 
     /** One request and its response on {@code kept} (an idle connection) or, when null, a new connection. */
@@ -729,7 +769,8 @@ public class HttpClient {
             boolean[] framed = new boolean[2];
             boolean streamUrl = NetworkConfig.streams(svc, request.path());
             BODY_CUT.remove();
-            byte[] raw = readResponse(timed, request.method(), sock, opt.streamTimeoutMs, framed, streamUrl);
+            StreamTarget target = streamFor(svc, request, opt);
+            byte[] raw = readResponse(timed, request.method(), sock, opt.streamTimeoutMs, framed, streamUrl, target);
             // Interim 1xx responses precede the final one (RFC 9110 section 15.2):
             // 100 Continue, 103 Early Hints and the rest are passed over, while
             // 101 Switching Protocols is final. Taking any of them as the answer
@@ -742,7 +783,7 @@ public class HttpClient {
                         : sc > 100 && sc < 200 && sc != 101;
                 if (!interim) break;
                 if (!NetworkConfig.removes100()) r.interim = raw;
-                raw = readResponse(timed, request.method(), sock, opt.streamTimeoutMs, framed, streamUrl);
+                raw = readResponse(timed, request.method(), sock, opt.streamTimeoutMs, framed, streamUrl, target);
             }
             if (raw.length == 0) { r.error = "empty response"; return r; }
             HttpMessage resp = new HttpMessage(raw);
@@ -869,6 +910,15 @@ public class HttpClient {
      */
     public static byte[] readResponse(InputStream in, String requestMethod, Socket sock, int streamTimeoutMs,
                                       boolean[] framed, boolean streamUrl) throws IOException {
+        return readResponse(in, requestMethod, sock, streamTimeoutMs, framed, streamUrl, null);
+    }
+
+    /**
+     * As above; when {@code target} takes the response on, its body is also handed to it as it is read (see {@link StreamTarget}).
+     * What is returned is the same whole message either way.
+     */
+    public static byte[] readResponse(InputStream in, String requestMethod, Socket sock, int streamTimeoutMs,
+                                      boolean[] framed, boolean streamUrl, StreamTarget target) throws IOException {
         ByteArrayOutputStream head = new ByteArrayOutputStream();
         int state = 0;
         while (state < 4) {
@@ -920,6 +970,9 @@ public class HttpClient {
             }
             if (framed != null) framed[0] = !streaming && (chunked || cl != null);
             if (framed != null && framed.length > 1) framed[1] = endless;
+            // The head is shown to the target now, the body follows it as it is read. A response the client already reads as a stream is not offered.
+            final boolean pass = target != null && !endless && target.begin(headBytes);
+            final Tee tee = new Tee(body, pass ? target : null, in);
 
             if (chunked) {
                 // A streaming response may keep its chunk framing, so each piece is seen as the server sent it.
@@ -927,13 +980,14 @@ public class HttpClient {
                 while (true) {
                     String line = readLine(in);
                     if (line == null) break;
+                    if (pass) target.bytes(lineBytes(line), 0, lineBytes(line).length);
                     if (keepFraming) body.write(Bytes.bytes((line.endsWith("\r") ? line.substring(0, line.length() - 1) : line) + "\r\n"));
                     String sz = line.trim();
                     int semi = sz.indexOf(';');
                     if (semi >= 0) sz = sz.substring(0, semi);
                     int n;
-                    try { n = Integer.parseInt(sz.trim(), 16); } catch (Exception e) { break; }
-                    if (n < 0) break;
+                    try { n = Integer.parseInt(sz.trim(), 16); } catch (Exception e) { if (pass) throw new IOException("a chunk size that could not be read"); break; }
+                    if (n < 0) { if (pass) throw new IOException("a chunk size that could not be read"); break; }
                     if (n == 0) {
                         // The last chunk is followed by a trailer section, zero or
                         // more field lines and then a blank line. Read all of it:
@@ -951,7 +1005,12 @@ public class HttpClient {
                         boolean trailerOverflow = false;
                         while ((trailer = readLine(in)) != null && !trailer.trim().isEmpty()) {
                             trailerBytes += trailer.length();
-                            if (trailerBytes > MAX_TRAILER_BYTES) { trailerOverflow = true; break; }
+                            if (trailerBytes > MAX_TRAILER_BYTES) {
+                                if (pass) throw new IOException("a trailer section that is too long");
+                                trailerOverflow = true;
+                                break;
+                            }
+                            if (pass) target.bytes(lineBytes(trailer), 0, lineBytes(trailer).length);
                             if (keepFraming) {
                                 String field = trailer.endsWith("\r")
                                         ? trailer.substring(0, trailer.length() - 1) : trailer;
@@ -962,6 +1021,7 @@ public class HttpClient {
                             if (framed != null) framed[0] = false;
                             break;
                         }
+                        if (pass) { target.bytes(CRLF, 0, 2); target.flush(); }
                         if (keepFraming) body.write(Bytes.bytes("\r\n"));
                         break;
                     }
@@ -972,10 +1032,12 @@ public class HttpClient {
                     while (remaining > 0) {
                         int k = in.read(buf, 0, Math.min(buf.length, remaining));
                         if (k < 0) { complete = false; break; }
-                        body.write(buf, 0, k);
+                        tee.write(buf, 0, k);
                         remaining -= k;
                     }
+                    if (!complete && pass) throw new IOException("the server ended the response early");
                     readLine(in);
+                    if (pass) target.bytes(CRLF, 0, 2);
                     if (!complete) break;
                     if (keepFraming) body.write(Bytes.bytes("\r\n"));
                 }
@@ -995,16 +1057,17 @@ public class HttpClient {
                     while (remaining > 0) {
                         int k = in.read(buf, 0, Math.min(buf.length, remaining));
                         if (k < 0) break;
-                        body.write(buf, 0, k);
+                        tee.write(buf, 0, k);
                         remaining -= k;
                     }
+                    if (remaining > 0 && pass) throw new IOException("the server ended the response early");
                     return Bytes.concat(headBytes, body.toByteArray());
                 }
             }
 
             try {
                 int k;
-                while ((k = in.read(buf)) > 0) body.write(buf, 0, k);
+                while ((k = in.read(buf)) > 0) tee.write(buf, 0, k);
             } catch (SocketTimeoutException ignored) {
             }
             return Bytes.concat(headBytes, body.toByteArray());
@@ -1014,6 +1077,38 @@ public class HttpClient {
             if (framed != null) framed[0] = false;
             BODY_CUT.set(Boolean.TRUE);
             return Bytes.concat(headBytes, body.toByteArray());
+        }
+    }
+
+    private static final byte[] CRLF = {13, 10};
+
+    /** A chunk-size or trailer line as it goes on to the target: the line, then the line end. */
+    private static byte[] lineBytes(String line) {
+        return Bytes.bytes((line.endsWith("\r") ? line.substring(0, line.length() - 1) : line) + "\r\n");
+    }
+
+    /**
+     * The body as it is read: kept (up to the limit, as it always was) and, when a target has taken the response on, passed to it.
+     * With a target the limit only stops the keeping: the rest still goes on, since the target has the head and is owed the body.
+     */
+    private static final class Tee {
+        private final CappedBody body;
+        private final StreamTarget target;
+        private boolean full;
+
+        private final InputStream in;
+
+        Tee(CappedBody body, StreamTarget target, InputStream in) { this.body = body; this.target = target; this.in = in; }
+
+        void write(byte[] b, int off, int len) throws IOException {
+            if (target == null) { body.write(b, off, len); return; }
+            if (!full) {
+                try { body.write(b, off, len); }
+                catch (CappedBody.Full f) { full = true; BODY_CUT.set(Boolean.TRUE); }
+            }
+            target.bytes(b, off, len);
+            // What is already waiting is passed on with this; the next read may be a wait, so what has been passed on goes now.
+            if (in.available() == 0) target.flush();
         }
     }
 

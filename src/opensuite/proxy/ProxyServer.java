@@ -47,6 +47,29 @@ public class ProxyServer {
     /** Whether a speed-up is on: it is, unless its system property says false (the way to switch it off should it ever misbehave, and the way the benchmark compares). */
     private static boolean enabled(String property) { return !"false".equalsIgnoreCase(System.getProperty(property)); }
 
+    /** The smallest body, in bytes, that is passed on as it is read when its length is given: the system property opensuite.proxy.streamThreshold, 256 KB. */
+    private static int streamThreshold() { return Integer.getInteger("opensuite.proxy.streamThreshold", 256 * 1024); }
+
+    /**
+     * Whether an answer with this head may go to the browser as it is read: only when nothing needs the whole body, which is when
+     * responses are not held in Intercept, no response rule or setting changes a body or the version or connection of the answer,
+     * no compressed body is to be unpacked, and the body is large or its length unknown.
+     */
+    boolean mayStream(HttpMessage head) {
+        if (interceptingEnabled && interceptResponses) return false;
+        if (http10Responses || closeResponses) return false;
+        if (unhideHiddenFields || enableDisabledFields || removeLengthLimits || removeJsValidation || removeAllJavaScript || removeObjectTags || httpsLinksToHttp) return false;
+        for (MatchReplaceRule r : matchReplace) if (r.enabled && !r.appliesToRequest()) return false;
+        String encoding = head.header("Content-Encoding");
+        if (unpackGzip && encoding != null && !encoding.trim().equalsIgnoreCase("identity")) return false;
+        String length = head.header("Content-Length");
+        if (length != null && head.header("Transfer-Encoding") == null) {
+            try { return Long.parseLong(length.trim()) >= streamThreshold(); }
+            catch (NumberFormatException e) { return false; }
+        }
+        return true;
+    }
+
     /** Tidy a request's trailing new lines when it is forwarded after editing. */
     public volatile boolean fixRequestNewlines = false;
     public volatile boolean updateContentLengthRequests = true;
@@ -686,10 +709,14 @@ public class ProxyServer {
             opt.keepAlive = enabled("opensuite.proxy.upstreamKeepAlive");
             // Live passive scanning: route in-scope traffic through the scan engine.
             if (ctx.liveScanRouter() != null) opt.upstream = ctx.liveScanRouter().apply(svc);
+            // A large or open-ended answer that nothing here needs whole is passed to the browser as it is read.
+            BrowserStream stream = enabled("opensuite.proxy.streaming") ? new BrowserStream(out, request, entry, svc) : null;
+            opt.stream = stream;
             long t0 = System.currentTimeMillis();
             HttpClient.Result res = new HttpClient().send(svc, request, opt);
             entry.setDurationMillis(System.currentTimeMillis() - t0);
             entry.setRemoteIp(res.remoteIp);
+            if (stream != null && stream.started()) return finishStreamed(stream, res, entry);
 
             if (!res.ok()) {
                 entry.setError(res.error);
@@ -759,6 +786,63 @@ public class ProxyServer {
                 if (kept && respondFirst) announce(entry);
             }
             return keep;
+        }
+
+        /**
+         * The browser's side of a streamed answer: shown the head when it arrives, it decides whether nothing needs the body whole, and
+         * if so records the exchange (head only, in its place in the history), writes the head to the browser, and then writes each piece of body as it comes.
+         */
+        private final class BrowserStream implements HttpClient.StreamTarget {
+            private final OutputStream out;
+            private final HttpMessage request;
+            private final LogEntry entry;
+            private final HttpService svc;
+            private volatile boolean started;
+            boolean recorded, keep;
+
+            BrowserStream(OutputStream out, HttpMessage request, LogEntry entry, HttpService svc) {
+                this.out = out; this.request = request; this.entry = entry; this.svc = svc;
+            }
+
+            @Override public boolean begin(byte[] head) throws IOException {
+                HttpMessage m = new HttpMessage(head);
+                if (!mayStream(m)) return false;
+                applyResponseModification(m);   // only the cookie flag can change a head: anything that changes a body has kept the answer from streaming
+                stripSecurityResponseHeaders(m);
+                keep = keepConnectionAfter(request, m);
+                if (!keep) m.setHeader("Connection", "close");
+                entry.setResponse(new HttpMessage(m.raw().clone()));
+                started = true;   // from here nothing can be sent again, and a failure cannot become an error page
+                recorded = record(entry, svc, request);   // in the history, in its order, before the browser sees the answer
+                out.write(m.raw());
+                out.flush();
+                return true;
+            }
+
+            @Override public void bytes(byte[] b, int off, int len) throws IOException { out.write(b, off, len); }
+
+            @Override public void flush() throws IOException { out.flush(); }
+
+            @Override public boolean started() { return started; }
+        }
+
+        /** What follows a streamed answer: the whole exchange goes into the history in place of its head, and the listeners are told. */
+        private boolean finishStreamed(BrowserStream stream, HttpClient.Result res, LogEntry entry) {
+            if (res.ok()) {
+                HttpMessage full = res.response;
+                HttpMessage shown = full.copy();
+                applyResponseModification(shown);
+                stripSecurityResponseHeaders(shown);
+                entry.setResponse(shown);
+                if (!Arrays.equals(full.raw(), shown.raw())) entry.setOriginalResponse(full);
+            } else {
+                entry.setError(res.error);   // the browser has what arrived and is let go: there is no page to send
+            }
+            if (stream.recorded) {
+                ctx.store().updated(entry);
+                announce(entry);
+            }
+            return res.ok() && stream.keep;
         }
 
         private boolean isLocalRequest(HttpMessage req, HttpService svc) {

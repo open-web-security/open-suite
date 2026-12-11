@@ -170,6 +170,13 @@ public final class SessionManager implements SessionHook {
         return false;
     }
 
+    /** A rule that runs a macro when the answer looks like an expired session is the only thing here that sends a request again. */
+    @Override public boolean mayRetry(String tool, HttpService svc) {
+        for (SessionRule r : rules)
+            if (r.enabled && r.trigger != SessionRule.Trigger.NONE && r.macroName != null && !r.macroName.isBlank() && r.appliesTo(tool, svc)) return true;
+        return false;
+    }
+
     /** Run a macro now, logging its traffic so it is visible in the Logger. */
     public Map<String, String> runMacro(Macro m) {
         if (m == null) return Map.of();

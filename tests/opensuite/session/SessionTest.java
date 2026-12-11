@@ -264,6 +264,25 @@ public final class SessionTest {
             Expect.isNull(old.header("Authorization"), "no signature");
         });
 
+        Harness.test("a rule that may run a macro and send again is what makes a response unfit to be handed on as it is read", () -> {
+            SessionManager sm = new SessionManager(null);
+            HttpService svc = new HttpService("example.com", 80, false);
+            Expect.isFalse(sm.mayRetry("proxy", svc), "no rules");
+            SessionRule r = new SessionRule();
+            r.hostPattern = "example.com";
+            sm.rules().add(r);
+            Expect.isTrue(r.macroName == null || r.macroName.isBlank(), "a fresh rule runs no macro");
+            Expect.isFalse(sm.mayRetry("proxy", svc), "a rule with no macro cannot send again");
+            r.macroName = "login";
+            Expect.isTrue(sm.mayRetry("proxy", svc), "one with a macro and a trigger may");
+            Expect.isFalse(sm.mayRetry("proxy", new HttpService("other.org", 80, false)), "not for a host it does not cover");
+            r.trigger = SessionRule.Trigger.NONE;
+            Expect.isFalse(sm.mayRetry("proxy", svc), "not with no trigger");
+            r.trigger = SessionRule.Trigger.STATUS;
+            r.enabled = false;
+            Expect.isFalse(sm.mayRetry("proxy", svc), "not when switched off");
+        });
+
         Harness.test("beforeSend applies jar cookies when a rule governs the request", () -> {
             SessionManager sm = new SessionManager(null);
             SessionRule r = new SessionRule();

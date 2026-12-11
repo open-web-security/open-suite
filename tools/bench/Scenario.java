@@ -18,6 +18,9 @@ interface Scenario {
     /** The metric the comparison is about; every metric the script returns is reported as well. */
     default String primary() { return "load"; }
 
+    /** The metrics each comparison is run on (an interval and a test for each); the primary one unless a scenario says more than one matters. */
+    default java.util.List<String> compared() { return java.util.List.of(primary()); }
+
     /** Whether each sample starts with the proxy's kept server connections closed. A scenario about reuse between pages says false. */
     default boolean coldPool() { return true; }
 
@@ -80,6 +83,7 @@ interface Scenario {
             public String about() { return "one 16 MB download: when its first byte and its last reach the page"; }
             public Site site() { return new Site().html("/", "<!doctype html><title>bench</title>", 0).add("/big", Site.filler(1, 16 << 20, ""), "application/octet-stream", 0); }
             public String primary() { return "done"; }
+            public java.util.List<String> compared() { return java.util.List.of("first_byte", "done"); }
             public String script() {
                 return "(async()=>{const t=performance.now();const r=await fetch('/big');const rd=r.body.getReader();let first=0,n=0;"
                         + "for(;;){const c=await rd.read();if(c.done)break;if(!first)first=performance.now()-t;n+=c.value.length;}"
