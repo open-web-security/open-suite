@@ -168,6 +168,7 @@ public final class RunTests {
         new opensuite.engagement.SiteMapCompareTest().run();
         new opensuite.engagement.CompareSiteMapsCloseTest().run();
         new opensuite.ui.TabbedPaneListenerTest().run();
+        new opensuite.ui.TabStripCloseTest().run();
         new opensuite.ui.IssueBadgeTest().run();
         new opensuite.ui.FieldUniformityTest().run();
         new opensuite.ui.SettingsPagesTest().run();
