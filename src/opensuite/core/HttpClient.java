@@ -490,7 +490,7 @@ public class HttpClient {
     }
 
     /** An idle HTTP/1 connection kept for reuse, and when it was put by. */
-    private record Idle(Socket socket, long since) {}
+    private record Idle(Socket socket, long since, long expires) {}
     /** Idle connections by server, the most lately used first. */
     private static final java.util.concurrent.ConcurrentHashMap<String, java.util.ArrayDeque<Idle>> IDLE = new java.util.concurrent.ConcurrentHashMap<>();
     private static final long IDLE_MILLIS = 30_000;
@@ -515,7 +515,7 @@ public class HttpClient {
         if (q == null) return null;
         synchronized (q) {
             Idle i = q.peekFirst();
-            if (i == null || i.socket().isClosed() || System.currentTimeMillis() - i.since() > maxIdle) return null;
+            if (i == null || i.socket().isClosed() || System.currentTimeMillis() > i.expires() || System.currentTimeMillis() - i.since() > maxIdle) return null;
             return q.pollFirst();
         }
     }
@@ -526,7 +526,7 @@ public class HttpClient {
         synchronized (q) {
             q.addFirst(idle);
             long now = System.currentTimeMillis();
-            while (q.size() > idlePerHost() || (q.size() > 1 && now - q.peekLast().since() > IDLE_MILLIS)) dropped.add(q.pollLast());
+            while (q.size() > idlePerHost() || (q.size() > 1 && now > q.peekLast().expires())) dropped.add(q.pollLast());
         }
         for (Idle old : dropped) closeQuietly(old.socket());
     }
@@ -536,6 +536,23 @@ public class HttpClient {
     private static String idleKey(HttpService svc, Options opt) {
         return svc.host().toLowerCase(Locale.ROOT) + ":" + svc.port() + ":" + svc.secure()
                 + (opt.upstream == null ? "" : "@" + opt.upstream.host + ":" + opt.upstream.port);
+    }
+
+    /**
+     * What a response's Keep-Alive header says: when the server will close the connection if it is left idle (as a time, a
+     * little short of what it names, since the server's clock starts before ours does) and how many requests it will still
+     * take. Each is -1 or {@code Long.MAX_VALUE} for what is not said.
+     */
+    static long[] keepAliveHint(HttpMessage resp) {
+        long until = Long.MAX_VALUE, max = -1;
+        String h = resp.header("Keep-Alive");
+        if (h != null) {
+            java.util.regex.Matcher t = java.util.regex.Pattern.compile("timeout\\s*=\\s*(\\d+)").matcher(h);
+            if (t.find()) until = System.currentTimeMillis() + Math.max(0, Long.parseLong(t.group(1)) * 1000 - 500);
+            java.util.regex.Matcher m = java.util.regex.Pattern.compile("max\\s*=\\s*(\\d+)").matcher(h);
+            if (m.find()) max = Long.parseLong(m.group(1));
+        }
+        return new long[]{until, max};
     }
 
     /** The header named when the HTTP/2 client refuses a response that carries a connection header, or null. */
@@ -673,6 +690,7 @@ public class HttpClient {
         Result r = new Result();
         Socket sock = kept;
         boolean keep = false;
+        long keepUntil = Long.MAX_VALUE;
         try {
             if (sock == null) sock = connect(svc, opt.connectTimeoutMs, opt.readTimeoutMs, opt.upstream, null, opt.cancel);
             else sock.setSoTimeout(opt.readTimeoutMs);
@@ -721,6 +739,10 @@ public class HttpClient {
             if (framed[1] && !NetworkConfig.storesStreams() && resp.body().length > 0) resp.setBody(new byte[0]);
             // Only a response with its own framing leaves the connection fit for another request.
             keep = opt.keepAlive && framed[0] && (opt.cancel == null || !opt.cancel.cancelled()) && !closes(request) && !closes(resp);
+            // What the server says of its keep-alive ("Keep-Alive: timeout=5, max=100") is believed: not past the time it gives, and not once it has said this is the last.
+            long[] hint = keepAliveHint(resp);
+            keepUntil = hint[0];
+            if (hint[1] >= 0 && hint[1] <= 1) keep = false;
             if (opt.unpackGzip) unpack(resp);
             if (Boolean.TRUE.equals(BODY_CUT.get())) {
                 BODY_CUT.remove();
@@ -741,7 +763,8 @@ public class HttpClient {
         } finally {
             if (sock != null) {
                 if (keep) {
-                    putIdle(key, new Idle(sock, System.currentTimeMillis()));
+                    long now = System.currentTimeMillis();
+                    putIdle(key, new Idle(sock, now, keepUntil == Long.MAX_VALUE ? now + IDLE_MILLIS : Math.min(keepUntil, now + IDLE_MILLIS)));
                 } else {
                     try { sock.close(); } catch (IOException ignored) {}
                 }
