@@ -1,29 +1,21 @@
-# id|group|name|description (the payloads are in <id>.txt beside this file)
-short-words|Words and numbers|Short words|A few short words and single letters
-words-3|Words and numbers|3 letter words|Common three-letter English words
-words-4|Words and numbers|4 letter words|Common four-letter English words
-lowercase-letters|Words and numbers|Lowercase letters|a to z
-uppercase-letters|Words and numbers|Uppercase letters|A to Z
-digits|Words and numbers|Numbers 0-9|The ten digits
-numbers-0-99|Words and numbers|Numbers 0-99|0 to 99
-years|Words and numbers|Years|1970 to 2035
-days|Words and numbers|Days of the week|Full and short names, in two cases
-months|Words and numbers|Months|Full and short names, in two cases
+# id|group|name|description in the order the chooser offers them (the payloads are in <id>.txt beside this file)
+fuzzing-quick|Fuzzing|Fuzzing - quick|A short probe of every kind: quotes, special characters, template and command separators, traversal, edge numbers (uses {base})
+fuzzing-full|Fuzzing|Fuzzing - full|Every fuzzing list but the SQL injection lists, in one (uses {base} and {domain})
 usernames|Credentials|Usernames|Account names that are common on systems and applications
 passwords|Credentials|Passwords|Passwords that are common in breaches and defaults
+short-words|Words and numbers|Short words|A few short words and single letters
+lowercase-letters|Words and numbers|a-z|a to z
+uppercase-letters|Words and numbers|A-Z|A to Z
+digits|Words and numbers|0-9|The ten digits
+directories-short|Web names|Directories - short|Folder names that are common on web servers
+filenames-short|Web names|Filenames - short|File names that are common on web servers
+extensions-short|Web names|Extensions - short|File name extensions of pages, scripts, backups and archives
 form-field-names-short|Web names|Form field names - short|Names of the fields a form commonly has
 form-field-values|Web names|Form field values|Plain and edge-case values for a field
 server-side-variables|Web names|Server-side variable names|Environment, CGI and framework variable names
 cgi-scripts|Web names|CGI scripts|Paths of scripts that are common in a cgi-bin folder
-directories-short|Web names|Directories - short|Folder names that are common on web servers
-filenames-short|Web names|Filenames - short|File names that are common on web servers
-extensions-short|Web names|Extensions - short|File name extensions of pages, scripts, backups and archives
 local-files-linux|Local files|Local files - Linux|Files to read on a Linux host through a file-inclusion or traversal flaw
 local-files-windows|Local files|Local files - Windows|Files to read on a Windows host through a file-inclusion or traversal flaw
-http-methods|Other|HTTP methods|The request methods
-user-agents|Other|User agents|Browser, tool and crawler User-Agent values
-fuzzing-quick|Fuzzing|Fuzzing - quick|A short probe of every kind: quotes, special characters, template and command separators, traversal, edge numbers (uses {base})
-fuzzing-full|Fuzzing|Fuzzing - full|Every fuzzing list but the SQL injection lists, in one (uses {base} and {domain})
 fuzzing-xss|Fuzzing|Fuzzing - XSS|Cross-site scripting probes: tags, attributes, scripts and encodings, each calling alert(1)
 fuzzing-path-traversal|Fuzzing|Fuzzing - path traversal|Traversal to /etc/passwd and win.ini in plain, encoded and filtered forms
 fuzzing-template-injection|Fuzzing|Fuzzing - template injection|Arithmetic probes for server-side template engines: a page that shows 49 evaluates it
@@ -31,3 +23,11 @@ fuzzing-json-xml|Fuzzing|Fuzzing - JSON/XML injection|Malformed and unusual JSON
 fuzzing-out-of-band|Fuzzing|Fuzzing - out of band|Payloads that make the target call a Collaborator address (needs {domain} replaced by a Collaborator payload)
 format-strings|Fuzzing|Format strings|Printf-style and other format directives that provoke a formatter's errors
 ssrf-targets|Fuzzing|SSRF targets|Addresses a server-side request should not reach: loopback in many spellings, private ranges, cloud metadata, file (uses {domain})
+words-3|Words and numbers|3 letter words|Common three-letter English words
+words-4|Words and numbers|4 letter words|Common four-letter English words
+numbers-0-99|Words and numbers|Numbers 0-99|0 to 99
+days|Words and numbers|Days of the week|Full and short names, in two cases
+months|Words and numbers|Months|Full and short names, in two cases
+years|Words and numbers|Years|1970 to 2035
+http-methods|Other|HTTP methods|The request methods
+user-agents|Other|User agents|Browser, tool and crawler User-Agent values

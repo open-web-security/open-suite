@@ -30,8 +30,9 @@ public final class PredefinedLists {
     }
 
     private final List<Group> groups;
+    private final List<Entry> entries;
 
-    private PredefinedLists(List<Group> groups) { this.groups = List.copyOf(groups); }
+    private PredefinedLists(List<Group> groups, List<Entry> entries) { this.groups = List.copyOf(groups); this.entries = List.copyOf(entries); }
 
     private static final class Holder {
         static final PredefinedLists STANDARD = load();
@@ -43,8 +44,12 @@ public final class PredefinedLists {
     /** The groups, in the order the index first names them. */
     public List<Group> groups() { return groups; }
 
+    /** Every list, in the order the index names them: the order the chooser offers them in. */
+    public List<Entry> entries() { return entries; }
+
     private static PredefinedLists load() {
         Map<String, List<Entry>> byGroup = new LinkedHashMap<>();
+        List<Entry> inOrder = new ArrayList<>();
         for (String raw : lines("index.txt")) {
             String line = raw.strip();
             if (line.isEmpty() || line.startsWith("#")) continue;
@@ -52,10 +57,11 @@ public final class PredefinedLists {
             if (part.length < 3) throw new IllegalStateException("a line of the payload list index is not id|group|name|description: " + line);
             Entry e = new Entry(part[0].strip(), part[2].strip(), part.length > 3 ? part[3].strip() : "", payloads(part[0].strip()));
             byGroup.computeIfAbsent(part[1].strip(), g -> new ArrayList<>()).add(e);
+            inOrder.add(e);
         }
         List<Group> out = new ArrayList<>();
         byGroup.forEach((name, entries) -> out.add(new Group(name, entries)));
-        return new PredefinedLists(out);
+        return new PredefinedLists(out, inOrder);
     }
 
     /** The payloads of a list: each line but a blank one, each once, as written. */

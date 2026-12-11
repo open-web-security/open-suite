@@ -13,7 +13,7 @@ import java.util.List;
 import java.util.function.IntFunction;
 
 /**
- * What the "Add from list" chooser offers: the built-in lists under their group headings, or the text files of the user's folder, then the
+ * What the "Add from list" chooser offers: the built-in lists in one run, or the text files of the user's folder, then the
  * SQL injection lists. It builds rows and knows nothing of Swing, so the panel only shows them.
  */
 final class ListChoices {
@@ -54,12 +54,9 @@ final class ListChoices {
                     out.add(new Choice(f.getName().replaceFirst("\\.(txt|lst|list)$", ""), n -> first(read(f), n), false));
             }
         } else {
-            for (PredefinedLists.Group g : lists.groups()) {
-                out.add(Choice.row(g.name()));
-                for (PredefinedLists.Entry e : g.entries()) {
-                    String[] items = e.items().toArray(new String[0]);
-                    out.add(new Choice(e.name(), n -> first(items, n), false, placeholderNote(e.items())));
-                }
+            for (PredefinedLists.Entry e : lists.entries()) {
+                String[] items = e.items().toArray(new String[0]);
+                out.add(new Choice(e.name(), n -> first(items, n), false, placeholderNote(e.items())));
             }
         }
         out.add(Choice.row(SQL_HEADER));

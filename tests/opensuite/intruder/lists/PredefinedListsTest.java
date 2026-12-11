@@ -18,11 +18,11 @@ public final class PredefinedListsTest {
     public void run() {
         Harness.suite("predefined payload lists");
 
-        Harness.test("the lists come in groups, in the order the index names them, each with entries", () -> {
-            List<PredefinedLists.Group> groups = PredefinedLists.standard().groups();
-            Expect.isTrue(groups.size() >= 4, "several groups: " + groups.size());
-            Expect.equal(groups.get(0).name(), "Words and numbers", "the first group");
-            for (PredefinedLists.Group g : groups) Expect.isFalse(g.entries().isEmpty(), g.name() + " has lists");
+        Harness.test("the lists come in the order the index names them, the quick fuzzing list first", () -> {
+            List<String> names = PredefinedLists.standard().entries().stream().map(PredefinedLists.Entry::name).toList();
+            Expect.equal(names.subList(0, 8), List.of("Fuzzing - quick", "Fuzzing - full", "Usernames", "Passwords", "Short words", "a-z", "A-Z", "0-9"),
+                    "the first eight");
+            Expect.equal(names.size(), all().size(), "every list once");
         });
 
         Harness.test("every list has a name, a description and payloads, each payload once and none blank", () -> {
@@ -49,8 +49,8 @@ public final class PredefinedListsTest {
             java.util.Map<String, PredefinedLists.Entry> byName = new java.util.HashMap<>();
             for (PredefinedLists.Entry e : all()) byName.put(e.name(), e);
             Expect.equal(byName.get("Numbers 0-99").items().size(), 100, "a hundred numbers");
-            Expect.equal(byName.get("Numbers 0-9").items().size(), 10, "ten digits");
-            Expect.equal(byName.get("Lowercase letters").items().size(), 26, "26 letters");
+            Expect.equal(byName.get("0-9").items().size(), 10, "ten digits");
+            Expect.equal(byName.get("a-z").items().size(), 26, "26 letters");
             Expect.equal(byName.get("HTTP methods").items().size(), 9, "nine methods");
             for (String w : byName.get("3 letter words").items()) Expect.equal(w.length(), 3, "three letters: " + w);
             for (String w : byName.get("4 letter words").items()) Expect.equal(w.length(), 4, "four letters: " + w);
