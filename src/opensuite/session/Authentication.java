@@ -1,11 +1,14 @@
 package opensuite.session;
 
 import opensuite.core.HttpMessage;
+import opensuite.core.HttpService;
 
 import java.net.URLDecoder;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
+import java.time.Instant;
 import java.util.Base64;
+import java.util.UUID;
 import java.util.StringJoiner;
 
 /**
@@ -16,12 +19,14 @@ final class Authentication {
     private Authentication() {}
 
     /** Put the credentials on the request. Returns what was done, secret masked, for the tracer; null when the rule applies none. */
-    static String apply(HttpMessage req, SessionRule r) {
+    static String apply(HttpMessage req, HttpService svc, SessionRule r) {
         String user = text(r.authUser), secret = text(r.authSecret), name = text(r.authName).strip();
         SessionRule.Auth how = r.auth();
         if (how == SessionRule.Auth.NONE) return null;
-        if (secret.isEmpty()) return "Authentication not applied: no " + (how == SessionRule.Auth.BASIC ? "password" : "token or key") + " is set";
-        if (hasBreak(user) || hasBreak(secret) || hasBreak(name)) return "Authentication not applied: a credential holds a line break";
+        String service = text(r.authService).strip(), token = text(r.authToken).strip(), tokenSecret = text(r.authTokenSecret).strip();
+        if (secret.isEmpty()) return "Authentication not applied: no " + (how == SessionRule.Auth.BASIC ? "password" : how == SessionRule.Auth.AWS_SIGV4 || how == SessionRule.Auth.OAUTH1 || how == SessionRule.Auth.OAUTH1_SHA256 ? "secret" : "token or key") + " is set";
+        if (hasBreak(user) || hasBreak(secret) || hasBreak(name) || hasBreak(service) || hasBreak(token) || hasBreak(tokenSecret))
+            return "Authentication not applied: a credential holds a line break";
         switch (how) {
             case BASIC -> {
                 req.setHeader("Authorization", "Basic " + Base64.getEncoder().encodeToString((user + ":" + secret).getBytes(StandardCharsets.UTF_8)));
@@ -40,6 +45,17 @@ final class Authentication {
                 if (name.isEmpty()) return "Authentication not applied: no parameter name is set";
                 req.setRequestTarget(withParameter(req.requestTarget(), name, secret));
                 return "Set query parameter " + name + "=****";
+            }
+            case AWS_SIGV4 -> {
+                if (user.isEmpty() || name.isEmpty() || service.isEmpty()) return "Signature not applied: the access key, region and service are all needed";
+                RequestSigner.aws(req, svc, new RequestSigner.Credentials(user, secret, token, "", name, service), Instant.now());
+                return "Signed with AWS Signature V4 for " + service + " in " + name + " as " + user;
+            }
+            case OAUTH1, OAUTH1_SHA256 -> {
+                if (user.isEmpty()) return "Signature not applied: the consumer key is needed";
+                RequestSigner.oauth1(req, svc, new RequestSigner.Credentials(user, secret, token, tokenSecret, "", ""),
+                        how == SessionRule.Auth.OAUTH1_SHA256, Instant.now(), UUID.randomUUID().toString().replace("-", ""));
+                return "Signed with OAuth 1.0a as " + user;
             }
             default -> { return null; }
         }

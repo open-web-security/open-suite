@@ -158,6 +158,7 @@ public class SessionPanel extends SettingsPage {
             copy.tools.addAll(from.tools); copy.useCookieJar = from.useCookieJar; copy.macroName = from.macroName;
             copy.trigger = from.trigger; copy.triggerValue = from.triggerValue;
             copy.auth = from.auth; copy.authUser = from.authUser; copy.authSecret = from.authSecret; copy.authName = from.authName;
+            copy.authService = from.authService; copy.authToken = from.authToken; copy.authTokenSecret = from.authTokenSecret;
             sm.rules().add(i + 1, copy);
             ruleModel.fireTableDataChanged();
         });
@@ -167,16 +168,20 @@ public class SessionPanel extends SettingsPage {
                 Sections.withArrow(Ui.scroll(table), 540, Ui.buttonBlock(6).height));   // as tall as its six buttons
     }
 
-    static final String[] AUTH_LABELS = { "None", "Basic authentication", "Bearer token", "API key in a header", "API key in the query" };
+    static final String[] AUTH_LABELS = { "None", "Basic authentication", "Bearer token", "API key in a header", "API key in the query",
+            "AWS Signature V4", "OAuth 1.0a (HMAC-SHA1)", "OAuth 1.0a (HMAC-SHA256)" };
 
     /** What is missing from the credentials a rule is to apply, or null when they are complete. */
-    static String authProblem(SessionRule.Auth how, String user, String secret, String name) {
+    static String authProblem(SessionRule.Auth how, String user, String secret, String name, String service) {
         if (how == SessionRule.Auth.NONE) return null;
-        if (how == SessionRule.Auth.BASIC && user.isBlank()) return "Enter the user name for Basic authentication.";
-        if (secret.isBlank()) return "Enter the " + (how == SessionRule.Auth.BASIC ? "password" : how == SessionRule.Auth.BEARER ? "token" : "key") + " to send.";
+        boolean aws = how == SessionRule.Auth.AWS_SIGV4, oauth = how == SessionRule.Auth.OAUTH1 || how == SessionRule.Auth.OAUTH1_SHA256;
+        if ((how == SessionRule.Auth.BASIC || aws || oauth) && user.isBlank())
+            return "Enter the " + (how == SessionRule.Auth.BASIC ? "user name for Basic authentication" : aws ? "access key id" : "consumer key") + ".";
+        if (secret.isBlank()) return "Enter the " + (how == SessionRule.Auth.BASIC ? "password" : how == SessionRule.Auth.BEARER ? "token" : aws || oauth ? "secret" : "key") + " to send.";
+        if (aws && (name.isBlank() || service.isBlank())) return "Enter the AWS region and the service to sign for.";
         if ((how == SessionRule.Auth.API_KEY_HEADER || how == SessionRule.Auth.API_KEY_QUERY) && name.isBlank())
             return "Enter the name of the " + (how == SessionRule.Auth.API_KEY_HEADER ? "header" : "parameter") + " that carries the key.";
-        if ((user + secret + name).matches("(?s).*[\\r\\n].*")) return "A credential cannot hold a line break.";
+        if ((user + secret + name + service).matches("(?s).*[\\r\\n].*")) return "A credential cannot hold a line break.";
         return null;
     }
 
@@ -203,11 +208,18 @@ public class SessionPanel extends SettingsPage {
         JTextField authUser = Ui.field(r.authUser == null ? "" : r.authUser);
         JPasswordField authSecret = new JPasswordField(r.authSecret == null ? "" : r.authSecret, 24);
         JTextField authName = Ui.field(r.authName == null ? "" : r.authName);
+        JTextField authService = Ui.field(r.authService == null ? "" : r.authService);
+        JPasswordField authToken = new JPasswordField(r.authToken == null ? "" : r.authToken, 24);
+        JPasswordField authTokenSecret = new JPasswordField(r.authTokenSecret == null ? "" : r.authTokenSecret, 24);
         Runnable enable = () -> {
             SessionRule.Auth a = SessionRule.Auth.values()[Math.max(0, auth.getSelectedIndex())];
-            authUser.setEnabled(a == SessionRule.Auth.BASIC);
+            boolean aws = a == SessionRule.Auth.AWS_SIGV4, oauth = a == SessionRule.Auth.OAUTH1 || a == SessionRule.Auth.OAUTH1_SHA256;
+            authUser.setEnabled(a == SessionRule.Auth.BASIC || aws || oauth);
             authSecret.setEnabled(a != SessionRule.Auth.NONE);
-            authName.setEnabled(a == SessionRule.Auth.API_KEY_HEADER || a == SessionRule.Auth.API_KEY_QUERY);
+            authName.setEnabled(a == SessionRule.Auth.API_KEY_HEADER || a == SessionRule.Auth.API_KEY_QUERY || aws);
+            authService.setEnabled(aws);
+            authToken.setEnabled(aws || oauth);
+            authTokenSecret.setEnabled(oauth);
         };
         auth.addActionListener(e -> enable.run());
         enable.run();
@@ -218,11 +230,15 @@ public class SessionPanel extends SettingsPage {
                 "Tools", tools,
                 "Cookies", jar,
                 "Authentication", auth,
-                "User name (Basic)", authUser,
-                "Password, token or key", authSecret,
-                "Header or parameter name (API key)", authName,
+                "User name, access key id or consumer key", authUser,
+                "Password, token, key or secret", authSecret,
+                "Header or parameter name (API key), AWS region", authName,
+                "AWS service (such as s3)", authService,
+                "AWS session token or OAuth token (optional)", authToken,
+                "OAuth token secret (optional)", authTokenSecret,
                 "", Ui.note("Credentials replace what a request already has under that header or parameter, "
-                        + "and are kept in the project file as written. They go to every host this rule covers."),
+                        + "and are kept in the project file as written. They go to every host this rule covers. "
+                        + "A signature is computed again for every request sent."),
                 "Macro to run", macro,
                 "Run macro when", trig,
                 "Status codes, or response text", trigVal);
@@ -232,7 +248,7 @@ public class SessionPanel extends SettingsPage {
                     JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE);
             if (ok != JOptionPane.OK_OPTION) return false;
             String problem = authProblem(SessionRule.Auth.values()[Math.max(0, auth.getSelectedIndex())], authUser.getText(),
-                    new String(authSecret.getPassword()), authName.getText());
+                    new String(authSecret.getPassword()), authName.getText(), authService.getText());
             if (problem == null) break;
             JOptionPane.showMessageDialog(window(), problem, "Session handling rule editor", JOptionPane.WARNING_MESSAGE);
         }
@@ -240,6 +256,9 @@ public class SessionPanel extends SettingsPage {
         r.authUser = authUser.getText().strip();
         r.authSecret = new String(authSecret.getPassword());
         r.authName = authName.getText().strip();
+        r.authService = authService.getText().strip();
+        r.authToken = new String(authToken.getPassword()).strip();
+        r.authTokenSecret = new String(authTokenSecret.getPassword()).strip();
 
         r.name = name.getText().trim().isEmpty() ? "rule" : name.getText().trim();
         r.hostPattern = host.getText().trim();
