@@ -413,7 +413,10 @@ public class HttpClient {
                 }
                 nr.setRequestTarget(target);
                 nr.setHeader("Host", cur.defaultPort() ? cur.host() : cur.host() + ":" + cur.port());
-                if (elsewhere) for (String h : CREDENTIAL_HEADERS) nr.removeHeader(h);
+                if (elsewhere) {
+                    for (String h : CREDENTIAL_HEADERS) nr.removeHeader(h);
+                    if (opt.session != null) for (String h : opt.session.credentialHeaders()) nr.removeHeader(h);
+                }
                 if (carried != null && !carried.isEmpty()) nr.setHeader("Cookie", carried);
                 req = nr;
                 r.redirectsFollowed++;

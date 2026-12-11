@@ -157,6 +157,7 @@ public class SessionPanel extends SettingsPage {
             copy.name = from.name; copy.enabled = from.enabled; copy.hostPattern = from.hostPattern;
             copy.tools.addAll(from.tools); copy.useCookieJar = from.useCookieJar; copy.macroName = from.macroName;
             copy.trigger = from.trigger; copy.triggerValue = from.triggerValue;
+            copy.auth = from.auth; copy.authUser = from.authUser; copy.authSecret = from.authSecret; copy.authName = from.authName;
             sm.rules().add(i + 1, copy);
             ruleModel.fireTableDataChanged();
         });
@@ -164,6 +165,19 @@ public class SessionPanel extends SettingsPage {
         down.addActionListener(e -> move(sm.rules(), table, ruleModel, 1));
         return Sections.besideTable(sixButtons(add, edit, remove, duplicate, up, down),
                 Sections.withArrow(Ui.scroll(table), 540, Ui.buttonBlock(6).height));   // as tall as its six buttons
+    }
+
+    static final String[] AUTH_LABELS = { "None", "Basic authentication", "Bearer token", "API key in a header", "API key in the query" };
+
+    /** What is missing from the credentials a rule is to apply, or null when they are complete. */
+    static String authProblem(SessionRule.Auth how, String user, String secret, String name) {
+        if (how == SessionRule.Auth.NONE) return null;
+        if (how == SessionRule.Auth.BASIC && user.isBlank()) return "Enter the user name for Basic authentication.";
+        if (secret.isBlank()) return "Enter the " + (how == SessionRule.Auth.BASIC ? "password" : how == SessionRule.Auth.BEARER ? "token" : "key") + " to send.";
+        if ((how == SessionRule.Auth.API_KEY_HEADER || how == SessionRule.Auth.API_KEY_QUERY) && name.isBlank())
+            return "Enter the name of the " + (how == SessionRule.Auth.API_KEY_HEADER ? "header" : "parameter") + " that carries the key.";
+        if ((user + secret + name).matches("(?s).*[\\r\\n].*")) return "A credential cannot hold a line break.";
+        return null;
     }
 
     private boolean editRule(SessionRule r) {
@@ -184,18 +198,48 @@ public class SessionPanel extends SettingsPage {
             tools.add(toolBoxes[i]);
         }
 
+        JComboBox<String> auth = Ui.combo(AUTH_LABELS);
+        auth.setSelectedIndex(r.auth().ordinal());
+        JTextField authUser = Ui.field(r.authUser == null ? "" : r.authUser);
+        JPasswordField authSecret = new JPasswordField(r.authSecret == null ? "" : r.authSecret, 24);
+        JTextField authName = Ui.field(r.authName == null ? "" : r.authName);
+        Runnable enable = () -> {
+            SessionRule.Auth a = SessionRule.Auth.values()[Math.max(0, auth.getSelectedIndex())];
+            authUser.setEnabled(a == SessionRule.Auth.BASIC);
+            authSecret.setEnabled(a != SessionRule.Auth.NONE);
+            authName.setEnabled(a == SessionRule.Auth.API_KEY_HEADER || a == SessionRule.Auth.API_KEY_QUERY);
+        };
+        auth.addActionListener(e -> enable.run());
+        enable.run();
+
         JPanel form = Ui.form(
                 "Rule description", name,
                 "Host (blank = all, *.example.com allowed)", host,
                 "Tools", tools,
                 "Cookies", jar,
+                "Authentication", auth,
+                "User name (Basic)", authUser,
+                "Password, token or key", authSecret,
+                "Header or parameter name (API key)", authName,
+                "", Ui.note("Credentials replace what a request already has under that header or parameter, "
+                        + "and are kept in the project file as written. They go to every host this rule covers."),
                 "Macro to run", macro,
                 "Run macro when", trig,
                 "Status codes, or response text", trigVal);
 
-        int ok = JOptionPane.showConfirmDialog(window(), form, "Session handling rule editor",
-                JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE);
-        if (ok != JOptionPane.OK_OPTION) return false;
+        while (true) {
+            int ok = JOptionPane.showConfirmDialog(window(), form, "Session handling rule editor",
+                    JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE);
+            if (ok != JOptionPane.OK_OPTION) return false;
+            String problem = authProblem(SessionRule.Auth.values()[Math.max(0, auth.getSelectedIndex())], authUser.getText(),
+                    new String(authSecret.getPassword()), authName.getText());
+            if (problem == null) break;
+            JOptionPane.showMessageDialog(window(), problem, "Session handling rule editor", JOptionPane.WARNING_MESSAGE);
+        }
+        r.auth = SessionRule.Auth.values()[Math.max(0, auth.getSelectedIndex())];
+        r.authUser = authUser.getText().strip();
+        r.authSecret = new String(authSecret.getPassword());
+        r.authName = authName.getText().strip();
 
         r.name = name.getText().trim().isEmpty() ? "rule" : name.getText().trim();
         r.hostPattern = host.getText().trim();
