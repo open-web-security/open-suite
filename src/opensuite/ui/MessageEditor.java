@@ -453,6 +453,23 @@ public class MessageEditor extends JPanel {
     }
     private boolean headerless;
     private JButton hideHeaders;
+
+    private String extraCaption;
+    private JComponent extraView;
+    private Runnable extraShown;
+
+    /**
+     * Add one view of the caller's own after the others, such as a Repeater response's Diff; {@code null}
+     * takes it away. {@code shown} runs each time the view is selected, so that it can be filled only when seen.
+     * Not offered to a headerless message.
+     */
+    public void setExtraView(String caption, JComponent view, Runnable shown) {
+        extraCaption = view == null ? null : caption;
+        extraView = view;
+        extraShown = shown;
+        viewSignature = null;
+        applyViewSettings();
+    }
     /** For a WebSocket message: what Send to Repeater does, opening a WebSocket tab; null offers no Send to Repeater. */
     private Runnable sendFrameToRepeater;
 
@@ -1284,6 +1301,8 @@ public class MessageEditor extends JPanel {
         }
         List<ExtView> ext = new ArrayList<>();
         for (ExtView v : extViews()) if (v.on) { ext.add(v); sig.append("ext:").append(System.identityHashCode(v)).append('|'); }
+        JComponent extra = headerless ? null : extraView;
+        if (extra != null) sig.append("extra:").append(extraCaption).append('|');
         if (sig.toString().equals(viewSignature)) return;
         viewSignature = sig.toString();
         String was = views.getSelectedIndex() >= 0 ? views.getTitleAt(views.getSelectedIndex()) : null;
@@ -1304,6 +1323,7 @@ public class MessageEditor extends JPanel {
                 }
             }
             for (ExtView v : ext) views.addTab(Untrusted.text(v.caption), v.component);
+            if (extra != null) views.addTab(extraCaption, extra);
             int keep = was == null ? -1 : views.indexOfTab(was);
             if (views.getTabCount() > 0) views.setSelectedIndex(keep >= 0 ? keep : 0);
         } finally { rebuildingViews = false; }
@@ -1519,6 +1539,7 @@ public class MessageEditor extends JPanel {
         if (left != null && left.component != selected) takeExtEdits(left);
         ExtView chosen = extViewOf(selected);
         if (chosen != null) chosen.tab.setMessage(service, message.copy());
+        if (selected != null && selected == extraView && extraShown != null) extraShown.run();
         updating = true;
         if (selected == prettyView) {
             String text = prettyTextOf(message);

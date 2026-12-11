@@ -140,6 +140,7 @@ public final class RunTests {
         new opensuite.repeater.RepeaterTabsTest().run();
         new opensuite.repeater.RepeaterGroupsTest().run();
         new opensuite.repeater.GroupSendTest().run();
+        new opensuite.repeater.ResponseDiffTest().run();
         new opensuite.repeater.RepeaterCancelTest().run();
         new opensuite.repeater.RepeaterSendGuardTest().run();
         new opensuite.repeater.RepeaterFirstTabTest().run();

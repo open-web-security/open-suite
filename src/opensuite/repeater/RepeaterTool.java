@@ -1709,6 +1709,7 @@ public class RepeaterTool implements ToolModule {
         private record Snapshot(HttpService svc, byte[] request, HttpMessage response, String status, String size) {}
         private final java.util.List<Snapshot> history = new java.util.ArrayList<>();
         private int historyPos = -1;
+        private final ResponseDiff diff = new ResponseDiff();
 
         RepeaterTab(HttpService svc, HttpMessage req) {
             super(new BorderLayout());
@@ -1720,6 +1721,7 @@ public class RepeaterTool implements ToolModule {
                 ed.setHistorySaver(this::saveEntireHistory);
             }
             reqEditor.setTargetSetter(this::useTarget);
+            respEditor.setExtraView("Diff", diff, diff::refresh);
             reqEditor.setMessage(svc, req);
             // The hotkey dispatcher carries an action out by finding a menu item of
             // its name on the way up from the component with the focus. Repeater
@@ -2107,6 +2109,7 @@ public class RepeaterTool implements ToolModule {
             history.add(s);
             historyPos = history.size() - 1;
             updateNav();
+            showDiff();
         }
 
         private void navigate(int delta) {
@@ -2127,6 +2130,12 @@ public class RepeaterTool implements ToolModule {
             }
             status.setText(s.status());
             updateNav();
+            showDiff();
+        }
+
+        /** Hand the Diff view the tab's responses and the one on show. */
+        private void showDiff() {
+            diff.setResponses(history.stream().map(Snapshot::response).toList(), historyPos);
         }
 
         private void updateNav() {
