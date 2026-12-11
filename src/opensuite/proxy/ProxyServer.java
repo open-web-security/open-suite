@@ -360,6 +360,7 @@ public class ProxyServer {
                 Socket client;
                 try { client = ss.accept(); }
                 catch (Throwable t) { connections.release(); throw t; }
+                try { HttpClient.tune(client); } catch (IOException ignored) { }
                 Runnable handle = () -> {
                     try { new Connection(cfg, client).run(); }
                     // Per-connection isolation: one broken exchange must not

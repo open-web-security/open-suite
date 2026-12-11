@@ -222,6 +222,7 @@ public class HttpClient {
             httpConnectTunnel(base, svc, up);
         }
         base.setSoTimeout(readTimeoutMs);
+        tune(base);
         if (!svc.secure()) return base;
         // Settings > Network > TLS: trust, client certificate, protocols and ciphers.
         SSLSocket s = (SSLSocket) NetworkConfig.context(svc.host()).getSocketFactory().createSocket(base, svc.host(), svc.port(), true);
@@ -499,6 +500,16 @@ public class HttpClient {
 
     /** How many idle connections a server may keep: eight, a browser's usual parallel requests plus a few; opensuite.http.idlePerHost says otherwise. */
     private static int idlePerHost() { return Math.max(1, Integer.getInteger("opensuite.http.idlePerHost", 8)); }
+
+    /**
+     * Send what is written at once, not after the last segment has been acknowledged (Nagle's algorithm). A request or a response
+     * that goes out in two writes would otherwise wait on the other side's delayed acknowledgement, some tens of milliseconds
+     * for every exchange, which was most of what the proxy added to a page. Applied to every socket the suite opens or accepts
+     * for HTTP; opensuite.net.tcpNoDelay=false leaves them as they were.
+     */
+    public static void tune(Socket s) throws SocketException {
+        if (!"false".equalsIgnoreCase(System.getProperty("opensuite.net.tcpNoDelay"))) s.setTcpNoDelay(true);
+    }
 
     /** Close every idle connection kept for reuse: the next request to any server connects afresh. */
     public static void closeIdle() {
