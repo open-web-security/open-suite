@@ -110,7 +110,8 @@ public final class LivePassiveScanner {
     synchronized void attach(java.util.function.Supplier<ZapApi> api, UpstreamProxy proxy) {
         engineApi = api;
         zapProxy = proxy;
-        startPoller();
+        // Not while the audit is off: that poller would end at once, and a turn-on in that instant would find it still alive.
+        if (enabled) startPoller();
     }
 
     private AlertFeed feed;     // read by the poller only
