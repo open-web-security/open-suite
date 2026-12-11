@@ -108,6 +108,7 @@ public final class FakeOrigin implements AutoCloseable {
                         challenged = false;
                         answer = "HTTP/1.1 401 Unauthorized\r\nWWW-Authenticate: NTLM\r\nContent-Length: 0\r\nConnection: keep-alive\r\n\r\n";
                     }
+                    if (keepAliveTimeoutSeconds > 0) answer = answer.replace("Connection: keep-alive\r\n", "Connection: keep-alive\r\nKeep-Alive: timeout=" + keepAliveTimeoutSeconds + "\r\n");
                     out.write(answer.getBytes(StandardCharsets.ISO_8859_1));
                     out.flush();
                     served++;

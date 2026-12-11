@@ -93,6 +93,7 @@ public final class RunTests {
         new opensuite.proxy.RespondFirstTest().run();
         new opensuite.proxy.ProxySoakTest().run();
         new opensuite.proxy.ProxyConnectionPinningTest().run();
+        new opensuite.proxy.ProxyLoginConnectionsTest().run();
         new opensuite.proxy.ProxyRealWorldTest().run();
         new opensuite.proxy.ProxyKeepAliveSettingTest().run();
         new opensuite.proxy.ProxyInterceptKeepAliveTest().run();

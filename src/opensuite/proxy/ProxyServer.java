@@ -414,7 +414,7 @@ public class ProxyServer {
         private final Socket client;
         private HttpService tunnelService;
         private Socket readSide;   // the socket the browser's bytes are read from: client, or the TLS layer over it
-        /** The server connection of a login the server ties to a connection (NTLM, Negotiate): kept for this browser connection from the first request that carries one, and ended with it. */
+        /** The server connections of a login the server ties to a connection (NTLM, Negotiate), one for each server: kept for this browser connection from the first request that carries one, and ended with it. */
         private HttpClient.Pin pin;
 
         Connection(ProxyListener cfg, Socket client) {
@@ -699,7 +699,7 @@ public class ProxyServer {
             // With "Use keep-alive for HTTP/1" ticked under Settings > Network > HTTP, the connection to the server is kept for the
             // next request: a page of sixty resources no longer pays sixty handshakes. Unticked, each request has its own connection.
             if (!enabled("opensuite.proxy.upstreamKeepAlive")) opt.keepAlive = false;
-            // A login the server ties to a connection only works over the one connection: from the first request that offers one, this browser connection has a server connection of its own.
+            // A login the server ties to a connection only works over the one connection: from the first request that offers one, this browser connection has a connection of its own to each server it sends to.
             if (pin == null && connectionBound(request)) pin = new HttpClient.Pin();
             opt.pin = pin;
             // Live passive scanning: route in-scope traffic through the scan engine.

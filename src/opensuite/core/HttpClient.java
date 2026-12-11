@@ -120,41 +120,53 @@ public class HttpClient {
     }
 
     /**
-     * One connection to a server kept for a caller's own use. A login that the server ties to a connection (NTLM, Negotiate: the second
-     * step only counts on the connection that had the first, and what is learnt lasts as long as the connection) cannot be sent over
-     * whichever connection the shared pool hands out, so a caller that has such a login in hand sends everything for it through one
-     * Pin. Sends with a pin take the pin's connection when there is one (and open one when there is not), put it back when the answer
-     * leaves it fit for another request, and never touch the shared pool. {@link #close} ends the connection.
+     * Connections to servers kept for one caller's own use, one for each server. A login that the server ties to a connection (NTLM,
+     * Negotiate: the second step only counts on the connection that had the first, and what is learnt lasts as long as the connection)
+     * cannot be sent over whichever connection the shared pool hands out, so a caller that has such a login in hand sends everything for
+     * it through one Pin. A send with a pin takes the pin's connection to its own server when there is one (and opens one when there is
+     * not), puts it back when the answer leaves it fit for another request, and never touches the shared pool. A send to another server
+     * never gets that connection: the pin keeps one for each server, eight at most, and closes the least lately used past that.
+     * {@link #close} ends them all.
      */
     public static final class Pin implements AutoCloseable {
-        private Socket socket;
-        private String key;
+        private static final int MOST = 8;
+        /** A held connection, and the time after which the server said it would close it ({@code Long.MAX_VALUE} when it said nothing). */
+        private record Held(Socket socket, long until) {}
+        /** The connection held for each server, by the shared pool's key for it, the least lately used first. */
+        private final java.util.LinkedHashMap<String, Held> held = new java.util.LinkedHashMap<>();
 
-        /** The held connection, now the caller's, or null when there is none fit to use: one closed, or with bytes waiting that no request asked for, is ended. */
-        synchronized Socket take() {
-            Socket s = socket;
-            socket = null;
-            if (s != null && (s.isClosed() || hasUnread(s))) { closeQuietly(s); return null; }
+        /**
+         * The connection held for this server, now the caller's, or null when there is none fit to use: one that is closed, that the
+         * server said it would have closed by now, or that has bytes waiting no request asked for, is ended.
+         */
+        synchronized Socket take(String key) {
+            Held h = held.remove(key);
+            if (h == null) return null;
+            Socket s = h.socket();
+            if (s.isClosed() || System.currentTimeMillis() > h.until() || hasUnread(s)) { closeQuietly(s); return null; }
             return s;
         }
 
-        synchronized void put(Socket s, String key) {
-            if (socket != null && socket != s) closeQuietly(socket);
-            socket = s;
-            this.key = key;
+        synchronized void put(String key, Socket s, long until) {
+            Held old = held.put(key, new Held(s, until));
+            if (old != null && old.socket() != s) closeQuietly(old.socket());
+            while (held.size() > MOST) closeQuietly(held.remove(held.keySet().iterator().next()).socket());
         }
 
-        /** Give the connection to the shared pool, for the next request to that server: what it learnt of its login goes with it. */
+        /** Give the connections to the shared pool, for the next request to their servers: what each learnt of its login goes with it. */
         public synchronized void release() {
-            Socket s = socket;
-            socket = null;
-            if (s != null && !s.isClosed() && key != null) putIdle(key, new Idle(s, System.currentTimeMillis(), System.currentTimeMillis() + IDLE_MILLIS));
-            else if (s != null) closeQuietly(s);
+            long now = System.currentTimeMillis();
+            for (java.util.Map.Entry<String, Held> e : held.entrySet()) {
+                Socket s = e.getValue().socket();
+                if (s.isClosed()) continue;
+                putIdle(e.getKey(), new Idle(s, now, Math.min(e.getValue().until(), now + IDLE_MILLIS)));
+            }
+            held.clear();
         }
 
         @Override public synchronized void close() {
-            if (socket != null) closeQuietly(socket);
-            socket = null;
+            for (Held h : held.values()) closeQuietly(h.socket());
+            held.clear();
         }
     }
 
@@ -733,8 +745,8 @@ public class HttpClient {
         String key = idleKey(svc, opt);
         boolean safe = safeToRepeat(request);
         Idle idle;
-        if (opt.pin != null) {   // the caller's own connection, whatever its age: what a login learnt lives in it
-            Socket held = opt.pin.take();
+        if (opt.pin != null) {   // the caller's own connection to this server, whatever its age: what a login learnt lives in it
+            Socket held = opt.pin.take(key);
             idle = held == null ? null : new Idle(held, System.currentTimeMillis(), Long.MAX_VALUE);
         } else {
             idle = opt.keepAlive ? takeIdle(key, safe ? IDLE_MILLIS : IDLE_MILLIS_UNSAFE) : null;
@@ -838,7 +850,7 @@ public class HttpClient {
             if (sock != null) {
                 if (keep) {
                     long now = System.currentTimeMillis();
-                    if (opt.pin != null) opt.pin.put(sock, key);
+                    if (opt.pin != null) opt.pin.put(key, sock, keepUntil);
                     else putIdle(key, new Idle(sock, now, keepUntil == Long.MAX_VALUE ? now + IDLE_MILLIS : Math.min(keepUntil, now + IDLE_MILLIS)));
                 } else {
                     try { sock.close(); } catch (IOException ignored) {}
