@@ -500,7 +500,6 @@ btr
 cer
 common.php
 de.html
-html‎
 jbf
 lbi
 lib.php
@@ -559,7 +558,6 @@ opendir
 out
 pgt
 php,
-php‎
 po
 prt
 query
@@ -1225,7 +1223,6 @@ printer
 properties
 propfinder
 pvx
-p​hp
 recherche
 redirect
 req
