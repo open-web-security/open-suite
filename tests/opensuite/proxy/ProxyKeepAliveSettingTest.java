@@ -30,7 +30,7 @@ public final class ProxyKeepAliveSettingTest {
         Harness.test("a kept connection on which the server sent an answer nobody asked for is not used again", () -> {
             HttpClient.closeIdle();
             try (ProxyRig rig = new ProxyRig(true); FakeOrigin o = new FakeOrigin(); ProxyRig.Browser b = rig.browser()) {
-                Expect.isTrue(b.send("GET", o.port(), "/extra/a", "").body().contains("GET /extra/a"), "the first answer");
+                Expect.equal(b.send("GET", o.port(), "/extra/a", "").body(), "ok", "the first answer");
                 Thread.sleep(200);
                 ProxyRig.Response next = b.send("GET", o.port(), "/echo/b", "");
                 Expect.isTrue(next.body().contains("GET /echo/b"), "the next request gets its own answer, not the unasked one: " + next.body());
