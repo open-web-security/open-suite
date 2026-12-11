@@ -28,7 +28,19 @@ import java.util.Set;
 public final class EngineLogin {
     private EngineLogin() {}
 
+    /**
+     * The start of the name of a login's context in the engine. Each login has its own, so logins that run at the
+     * same time do not remove or overwrite one another's.
+     */
     static final String CONTEXT = "Open Suite login";
+
+    /** Held while a login runs in the engine. */
+    private static final java.util.concurrent.locks.ReentrantLock ONE_AT_A_TIME = new java.util.concurrent.locks.ReentrantLock(true);
+
+    /** A context name for one login, not shared with any other. */
+    static String contextName() {
+        return CONTEXT + " " + java.util.UUID.randomUUID().toString().replace("-", "").substring(0, 12);
+    }
     /**
      * The login add-on's own passive checks. They report on how a login works,
      * not on a weakness of the target, so they are switched off when the
@@ -64,12 +76,18 @@ public final class EngineLogin {
         if (page == null) return Result.failed("\"" + loginUrl + "\" is not a URL that a browser can open");
         all.add(page.url());
         List<Seen> seen = new ArrayList<>();
+        String name = contextName();
+        boolean made = false;
+        // One login at a time: the engine's browser login does not run several at once (started together, all but
+        // one end without opening the page), and a login's own requests are then the only ones in its window.
+        try { ONE_AT_A_TIME.lockInterruptibly(); }
+        catch (InterruptedException e) { Thread.currentThread().interrupt(); return Result.failed("the login was stopped before it began"); }
         try {
             if (!api.canBrowserLogin()) return Result.failed("this scan engine does not support browser-based login");
             api.setBrowserSandboxOff(noSandbox);
-            try { api.removeContext(CONTEXT); } catch (Exception ignore) { /* none yet */ }
-            String ctx = api.newContext(CONTEXT);
-            for (String site : all) api.includeInContext(CONTEXT, SessionGuard.regex(site) + "(/.*)?");
+            String ctx = api.newContext(name);
+            made = true;
+            for (String site : all) api.includeInContext(name, SessionGuard.regex(site) + "(/.*)?");
             api.setBrowserLogin(ctx, loginUrl);
             String user = api.newUser(ctx, username, password);
             Mark mark = mark(api, all);
@@ -77,11 +95,13 @@ public final class EngineLogin {
             if (api.lastLogin(ctx, user) == 0)
                 return Result.failed("the browser could not be started to open the login page");
             seen.addAll(since(api, all, mark));
-            try { api.removeContext(CONTEXT); } catch (Exception ignore) { }
         } catch (Exception e) {
             return Result.failed("the scan engine could not run the login (" + e.getMessage() + ")");
+        } finally {
+            if (made) try { api.removeContext(name); } catch (Exception ignore) { }
+            ONE_AT_A_TIME.unlock();
         }
-        return judge(seen, username);
+        return judge(seen, username, password);
     }
 
     /**
@@ -141,13 +161,18 @@ public final class EngineLogin {
     }
 
     /** Work out from what the browser did whether the login was accepted, and what the session is. */
-    static Result judge(List<Seen> seen, String username) {
+    static Result judge(List<Seen> seen, String username, String password) {
         if (seen.isEmpty()) return Result.failed("the browser opened the login page but no request was sent");
-        // Only what came after the password was sent belongs to the session.
+        // Only what came after the password was sent belongs to the session. The last request that carried it is the
+        // login; a page may also post things of its own as it loads (policy reports, beacons) that are not.
         int sent = -1;
-        for (int i = 0; i < seen.size(); i++) {
-            Seen s = seen.get(i);
-            if (!"GET".equals(s.request().method()) && s.request().body().length > 0) sent = i;
+        for (int i = 0; i < seen.size(); i++) if (carries(seen.get(i).request(), password)) sent = i;
+        if (sent < 0) {
+            // The password is nowhere to be read as sent (encoded by script, say): the last form or body the page sent.
+            for (int i = 0; i < seen.size(); i++) {
+                HttpMessage r = seen.get(i).request();
+                if (!"GET".equals(r.method()) && r.body().length > 0 && !report(r)) sent = i;
+            }
         }
         if (sent < 0) return Result.failed("no username and password fields were found on the login page");
         List<Seen> after = seen.subList(sent, seen.size());
@@ -162,6 +187,24 @@ public final class EngineLogin {
         // Offered first: a page that names the user, the likeliest to have text worth marking.
         candidates.sort((a, b) -> Boolean.compare(names(b, after, username), names(a, after, username)));
         return new Result(true, headers, candidates, "a session was received");
+    }
+
+    /** Whether the request's body carries the password: as typed, form-encoded or written into JSON. */
+    static boolean carries(HttpMessage request, String password) {
+        if (password == null || password.isEmpty() || "GET".equals(request.method()) || request.body().length == 0) return false;
+        String body = request.bodyText();
+        String form = java.net.URLEncoder.encode(password, java.nio.charset.StandardCharsets.UTF_8);
+        String json = password.replace("\\", "\\\\").replace("\"", "\\\"");
+        return body.contains(password) || body.contains(form) || body.contains(form.replace("+", "%20")) || body.contains(json);
+    }
+
+    /** A report the browser sends by itself as a page loads: a policy violation, a network error and the like. */
+    static boolean report(HttpMessage request) {
+        String type = request.header("Content-Type");
+        if (type == null) return false;
+        type = type.toLowerCase(java.util.Locale.ROOT);
+        return type.startsWith("application/csp-report") || type.startsWith("application/reports+json")
+                || type.startsWith("application/expect-ct-report+json");
     }
 
     private static boolean names(ScanAuth.Check c, List<Seen> seen, String username) {

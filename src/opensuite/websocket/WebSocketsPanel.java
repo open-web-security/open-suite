@@ -265,7 +265,7 @@ public class WebSocketsPanel extends JPanel {
             if (v != null) { for (WebSocketMessage m : sel) m.setNotes(v); model.fireTableDataChanged(); }
         });
         JMenu highlight = sub("Highlight");
-        for (String[] c : HIGHLIGHTS) {
+        for (String[] c : opensuite.ui.Theme.HIGHLIGHTS) {
             JMenuItem mi = new JMenuItem(Untrusted.text(svc == null ? first.host : svc.host()));
             mi.setFont(Ui.PLAIN);
             if (!c[0].isEmpty()) { mi.setOpaque(true); mi.setBackground(Color.decode(c[0])); }
@@ -298,14 +298,6 @@ public class WebSocketsPanel extends JPanel {
         menu.addSeparator();
         item(menu, "Proxy history documentation", null, null, () -> Unbuilt.openProject(table));
         return menu;
-    }
-
-    private static final String[][] HIGHLIGHTS = {{"", "none"}, {"#ff6b6b", "red"}, {"#ffa94d", "orange"}, {"#ffe066", "yellow"},
-            {"#8ce99a", "green"}, {"#66d9e8", "cyan"}, {"#74c0fc", "blue"}, {"#faa2c1", "pink"}, {"#e599f7", "magenta"}, {"#ced4da", "grey"}};
-
-    private static Color highlightColour(String name) {
-        for (String[] c : HIGHLIGHTS) if (c[1].equals(name) && !c[0].isEmpty()) return Color.decode(c[0]);
-        return null;
     }
 
     private WebSocketConnection connection(WebSocketMessage m) {
@@ -408,28 +400,15 @@ public class WebSocketsPanel extends JPanel {
     }
 
     /** A highlighted message's row takes its colour, as the HTTP history's does. */
+    private boolean tinted;
+
     @Override public void addNotify() {
         super.addNotify();
-        for (int c = 0; c < table.getColumnCount(); c++) {
-            javax.swing.table.TableCellRenderer base = table.getColumnModel().getColumn(c).getCellRenderer();
-            if (base == null) base = table.getDefaultRenderer(model.getColumnClass(c));
-            javax.swing.table.TableCellRenderer inner = base;
-            if (inner instanceof Tinted) continue;
-            table.getColumnModel().getColumn(c).setCellRenderer(new Tinted(inner));
-        }
-    }
-
-    private final class Tinted implements javax.swing.table.TableCellRenderer {
-        private final javax.swing.table.TableCellRenderer inner;
-        Tinted(javax.swing.table.TableCellRenderer inner) { this.inner = inner; }
-        @Override public Component getTableCellRendererComponent(JTable t, Object v, boolean sel, boolean focus, int row, int col) {
-            Component c = inner.getTableCellRendererComponent(t, v, sel, focus, row, col);
-            if (!sel) {
-                WebSocketMessage m = model.at(t.convertRowIndexToModel(row));
-                Color h = m == null ? null : highlightColour(m.highlight());
-                if (h != null) { c.setBackground(h); if (c instanceof JComponent j) j.setOpaque(true); }
-            }
-            return c;
-        }
+        if (tinted) return;
+        tinted = true;
+        opensuite.ui.RowTint.install(table, row -> {
+            WebSocketMessage m = model.at(row);
+            return m == null ? null : opensuite.ui.Theme.highlight(m.highlight());
+        });
     }
 }

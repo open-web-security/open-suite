@@ -32,12 +32,6 @@ final class RecursiveGrepChain implements PayloadChain {
         }
     }
 
-    /** Why this kind of payload cannot be used with an attack type, or null. */
-    static String refusal(AttackType type) {
-        return type == AttackType.SNIPER || type == AttackType.BATTERING_RAM ? null
-                : "Recursive grep needs a Sniper or Battering ram attack: the next payload depends on the previous response.";
-    }
-
     private final Settings settings;
     private final ResponseGrep rule;
     private String current;
@@ -60,4 +54,6 @@ final class RecursiveGrepChain implements PayloadChain {
     }
 
     @Override public int limit() { return settings.limit(); }
+
+    @Override public PayloadChain again() { return new RecursiveGrepChain(settings); }
 }

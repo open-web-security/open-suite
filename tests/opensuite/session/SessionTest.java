@@ -171,6 +171,99 @@ public final class SessionTest {
             Expect.isNull(SessionPanel.authProblem(SessionRule.Auth.BEARER, "", "t", ""), "a token alone is enough");
         });
 
+        Harness.test("AWS Signature V4 matches Amazon's published get-vanilla and post-vanilla vectors, and a second signing replaces the first", () -> {
+            HttpService svc = new HttpService("example.amazonaws.com", 443, true);
+            RequestSigner.Credentials c = new RequestSigner.Credentials("AKIDEXAMPLE", "wJalrXUtnFEMI/K7MDENG+bPxRfiCYEXAMPLEKEY", "", "", "us-east-1", "service");
+            java.time.Instant at = java.time.Instant.parse("2015-08-30T12:36:00Z");
+            HttpMessage req = get("/", "example.amazonaws.com");
+            RequestSigner.aws(req, svc, c, at);
+            Expect.equal(req.header("Authorization"), "AWS4-HMAC-SHA256 Credential=AKIDEXAMPLE/20150830/us-east-1/service/aws4_request, SignedHeaders=host;x-amz-date, "
+                    + "Signature=5fa00fa31553b73ebf1942676e86291e8372ff2a2260956d9b8aae1d763fbf31", "get-vanilla");
+            Expect.equal(req.header("X-Amz-Date"), "20150830T123600Z", "the date header");
+            RequestSigner.aws(req, svc, c, at);
+            Expect.equal(req.headerText().split("(?i)authorization:", -1).length, 2, "signed twice, one Authorization");
+            HttpMessage post = new HttpMessage(Bytes.bytes("POST / HTTP/1.1\r\nHost: example.amazonaws.com\r\n\r\n"));
+            RequestSigner.aws(post, svc, c, at);
+            Expect.isTrue(post.header("Authorization").endsWith("Signature=5da7c1a2acd57cee7505fc6676e4e544621c30862966e37dddb68e92efbe5d6b"), "post-vanilla");
+            HttpMessage withBody = new HttpMessage(Bytes.bytes("POST /a%20b?z=2&a=1 HTTP/1.1\r\nHost: example.amazonaws.com\r\nContent-Type: text/plain\r\nContent-Length: 2\r\n\r\nhi"));
+            RequestSigner.aws(withBody, svc, c, at);
+            Expect.isTrue(withBody.header("Authorization").contains("SignedHeaders=content-type;host;x-amz-date"), "a content type is signed");
+            RequestSigner.Credentials s3 = new RequestSigner.Credentials("AKID", "sk", "tok", "", "eu-west-1", "s3");
+            HttpMessage bucket = get("/k", "example.amazonaws.com");
+            RequestSigner.aws(bucket, svc, s3, at);
+            Expect.equal(bucket.header("X-Amz-Security-Token"), "tok", "session token sent");
+            Expect.isTrue(bucket.header("X-Amz-Content-Sha256") != null, "S3 body hash sent");
+            Expect.isTrue(bucket.header("Authorization").contains("SignedHeaders=host;x-amz-content-sha256;x-amz-date;x-amz-security-token"), "S3 and token headers signed");
+        });
+
+        Harness.test("OAuth 1.0a matches the published HMAC-SHA1 example, folds the body in only for a form, and SHA-256 differs", () -> {
+            HttpService svc = new HttpService("api.twitter.com", 443, true);
+            RequestSigner.Credentials c = new RequestSigner.Credentials("xvz1evFS4wEEPTGEFPHBog", "kAcSOqF21Fu85e7zjz7ZN2U4ZRhfV3WpwPAoE3Z7kBw",
+                    "370773112-GmHxMAgYyLbNEtIKZeRNFsMKPR9EyMZeS9weJAEb", "LswwdoUaIvS8ltyTt5jkRh4J50vUPVVHtR2YPi5kE", "", "");
+            java.time.Instant at = java.time.Instant.ofEpochSecond(1318622958L);
+            String nonce = "kYjzVBB8Y0ZFabxSWbWovY3uYSQ2pTgmZeNu2VS4cg";
+            String body = "status=Hello%20Ladies%20%2B%20Gentlemen%2C%20a%20signed%20OAuth%20request%21";
+            HttpMessage req = new HttpMessage(Bytes.bytes("POST /1.1/statuses/update.json?include_entities=true HTTP/1.1\r\nHost: api.twitter.com\r\n"
+                    + "Content-Type: application/x-www-form-urlencoded\r\nContent-Length: " + body.length() + "\r\nAuthorization: OAuth old\r\n\r\n" + body));
+            RequestSigner.oauth1(req, svc, c, false, at, nonce);
+            Expect.isTrue(req.header("Authorization").contains("oauth_signature=\"hCtSmYh%2BiHYCEqBWrE7C7hYmtUk%3D\""), "the published signature");
+            Expect.equal(req.headerText().split("(?i)authorization:", -1).length, 2, "the old Authorization is replaced");
+            HttpMessage json = new HttpMessage(Bytes.bytes("POST /1.1/statuses/update.json?include_entities=true HTTP/1.1\r\nHost: api.twitter.com\r\n"
+                    + "Content-Type: application/json\r\nContent-Length: " + body.length() + "\r\n\r\n" + body));
+            RequestSigner.oauth1(json, svc, c, false, at, nonce);
+            Expect.isTrue(!json.header("Authorization").contains("hCtSmYh"), "a non-form body is not part of the signature");
+            RequestSigner.oauth1(req, svc, c, true, at, nonce);
+            Expect.isTrue(req.header("Authorization").contains("oauth_signature_method=\"HMAC-SHA256\""), "the SHA-256 method");
+            Expect.isTrue(!req.header("Authorization").contains("hCtSmYh"), "a different signature");
+        });
+
+        Harness.test("a rule that signs is traced without its secret, skips a missing field, and sends the security token only to its own host", () -> {
+            SessionManager sm = new SessionManager(null);
+            sm.setTracing(true);
+            SessionRule r = new SessionRule();
+            r.hostPattern = "amazonaws.com"; r.useCookieJar = false; r.sign = SessionRule.Sign.AWS_SIGV4;
+            r.signKey = "AKID"; r.signSecret = "topsecret"; r.signRegion = "us-east-1"; r.signService = "s3"; r.signToken = "sessiontok";
+            sm.rules().add(r);
+            HttpService svc = new HttpService("example.amazonaws.com", 443, true);
+            HttpMessage req = get("/", "example.amazonaws.com");
+            sm.beforeSend("repeater", svc, req);
+            Expect.isTrue(req.header("Authorization").contains("Credential=AKID/"), "signed through the rule");
+            for (SessionManager.Trace tr : sm.trace()) Expect.isFalse(tr.action().contains("topsecret") || tr.action().contains("sessiontok"), "no secret in the trace");
+            Expect.isTrue(java.util.Arrays.asList(sm.credentialHeaders()).contains("X-Amz-Security-Token"), "the token is stripped on a cross-origin redirect");
+            r.signService = "";
+            HttpMessage no = get("/", "example.amazonaws.com");
+            sm.beforeSend("repeater", svc, no);
+            Expect.isNull(no.header("Authorization"), "not signed with the service missing");
+            r.sign = SessionRule.Sign.OAUTH1; r.signKey = "ck"; r.signSecret = "cs"; r.signToken = ""; r.signTokenSecret = "";
+            HttpMessage o = get("/", "example.amazonaws.com");
+            sm.beforeSend("repeater", svc, o);
+            Expect.isTrue(o.header("Authorization").contains("OAuth oauth_consumer_key=\"ck\""), "OAuth through the rule");
+            Expect.isNull(SessionPanel.signProblem(SessionRule.Sign.AWS_SIGV4, "k", "s", "us-east-1", "s3", "", ""), "AWS complete");
+            Expect.isTrue(SessionPanel.signProblem(SessionRule.Sign.AWS_SIGV4, "k", "s", "", "s3", "", "") != null, "AWS needs a region");
+            Expect.isTrue(SessionPanel.signProblem(SessionRule.Sign.OAUTH1, "", "s", "", "", "", "") != null, "OAuth needs a consumer key");
+            Expect.isTrue(SessionPanel.signProblem(SessionRule.Sign.OAUTH1, "k", "s", "", "", "t\nX: y", "") != null, "no line break in a token");
+            Expect.isNull(SessionPanel.signProblem(SessionRule.Sign.NONE, "", "", "", "", "", ""), "None needs nothing");
+        });
+
+        Harness.test("a rule can both authenticate and sign, and the signature covers the credential it added", () -> {
+            SessionManager sm = new SessionManager(null);
+            SessionRule r = new SessionRule();
+            r.useCookieJar = false;
+            r.auth = SessionRule.Auth.API_KEY_HEADER; r.authName = "X-Api-Key"; r.authSecret = "k1";
+            r.sign = SessionRule.Sign.AWS_SIGV4; r.signKey = "AKID"; r.signSecret = "sk"; r.signRegion = "eu-west-1"; r.signService = "execute-api";
+            sm.rules().add(r);
+            HttpService svc = new HttpService("api.example.com", 443, true);
+            HttpMessage req = get("/", "api.example.com");
+            sm.beforeSend("repeater", svc, req);
+            Expect.equal(req.header("X-Api-Key"), "k1", "the key was added");
+            Expect.isTrue(req.header("Authorization").startsWith("AWS4-HMAC-SHA256 Credential=AKID/"), "and the request signed");
+            r.sign = null; r.signKey = null; r.signSecret = null; r.signRegion = null; r.signService = null; r.signToken = null; r.signTokenSecret = null;
+            HttpMessage old = get("/", "api.example.com");
+            sm.beforeSend("repeater", svc, old);
+            Expect.equal(r.sign(), SessionRule.Sign.NONE, "a project saved before signing existed signs nothing");
+            Expect.isNull(old.header("Authorization"), "no signature");
+        });
+
         Harness.test("beforeSend applies jar cookies when a rule governs the request", () -> {
             SessionManager sm = new SessionManager(null);
             SessionRule r = new SessionRule();

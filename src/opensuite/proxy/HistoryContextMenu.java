@@ -57,6 +57,11 @@ public class HistoryContextMenu {
     }
 
     public void install() {
+        // A highlighted entry's row shows its colour.
+        opensuite.ui.RowTint.install(table, row -> {
+            LogEntry e = resolver.apply(row);
+            return e == null ? null : Theme.highlight(e.highlight());
+        });
         // Hotkeys reach this menu's items through the table.
         table.putClientProperty(opensuite.ui.Hotkeys.MENU, (java.util.function.Supplier<JPopupMenu>) this::build);
         table.addMouseListener(new MouseAdapter() {
@@ -162,8 +167,7 @@ public class HistoryContextMenu {
             if (v != null) { first.setNotes(v); refresh(); }
         }, Glyphs.note(17, Theme.TEXT));
         JMenu highlight = sub("Highlight");
-        for (String[] c : new String[][]{{"", "none"}, {"#ff6b6b", "red"}, {"#ffa94d", "orange"}, {"#ffe066", "yellow"}, {"#8ce99a", "green"},
-                {"#66d9e8", "cyan"}, {"#74c0fc", "blue"}, {"#faa2c1", "pink"}, {"#e599f7", "magenta"}, {"#ced4da", "grey"}}) {
+        for (String[] c : Theme.HIGHLIGHTS) {
             JMenuItem mi = new JMenuItem(opensuite.ui.Untrusted.text(first.service().host()));
             mi.setFont(Ui.PLAIN);
             if (!c[0].isEmpty()) { mi.setOpaque(true); mi.setBackground(Color.decode(c[0])); }

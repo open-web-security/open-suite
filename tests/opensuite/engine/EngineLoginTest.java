@@ -85,6 +85,16 @@ public final class EngineLoginTest {
         });
     }
 
+    private static EngineLogin.Seen seen(opensuite.core.HttpService svc, String raw, int status, String body) {
+        return new EngineLogin.Seen(svc, new opensuite.core.HttpMessage(opensuite.core.Bytes.bytes(raw)), status, body);
+    }
+
+    private static opensuite.core.HttpMessage post(String body) { return post(body, "application/x-www-form-urlencoded"); }
+
+    private static opensuite.core.HttpMessage post(String body, String type) {
+        return new opensuite.core.HttpMessage(opensuite.core.Bytes.bytes("POST /login HTTP/1.1\r\nHost: h\r\nContent-Type: " + type + "\r\n\r\n" + body));
+    }
+
     private static List<String> targets(List<EngineLogin.Seen> seen) {
         return seen.stream().map(s -> s.request().method() + " " + s.request().requestTarget()).toList();
     }
@@ -108,8 +118,8 @@ public final class EngineLoginTest {
                 EngineLogin.Mark mark = EngineLogin.mark(api, List.of(SITE));
                 List<EngineLogin.Seen> seen = EngineLogin.since(api, List.of(SITE), mark);
                 Expect.equal(targets(seen), List.of("GET /login", "POST /login"), "the login is still found");
-                Expect.isTrue(EngineLogin.judge(seen, "alice").detail() == null
-                        || !EngineLogin.judge(seen, "alice").detail().contains("no request was sent"), "and is not called empty");
+                Expect.isTrue(EngineLogin.judge(seen, "alice", "pw").detail() == null
+                        || !EngineLogin.judge(seen, "alice", "pw").detail().contains("no request was sent"), "and is not called empty");
             }
         });
         test("requests to another site are not the login's", () -> {
@@ -127,6 +137,37 @@ public final class EngineLoginTest {
                 Expect.isFalse(mark.byAddOn(), "the engine's own count is used");
                 Expect.equal(mark.counts().get(SITE), 40, "how many requests the site had");
             }
+        });
+
+        test("a policy report the page posts after the login is not taken for the login", () -> {
+            opensuite.core.HttpService svc = opensuite.core.HttpService.parse(SITE);
+            List<EngineLogin.Seen> seen = List.of(
+                    seen(svc, "GET /login HTTP/1.1\r\nHost: app.test:8080\r\n\r\n", 200, "<form><input type=password name=password></form>"),
+                    seen(svc, "POST /login HTTP/1.1\r\nHost: app.test:8080\r\nContent-Type: application/x-www-form-urlencoded\r\n\r\nusername=alice&password=p%40ss+word", 302, ""),
+                    seen(svc, "GET /account HTTP/1.1\r\nHost: app.test:8080\r\nCookie: session=abc\r\n\r\n", 200, "<p>Welcome alice</p>"),
+                    seen(svc, "POST /csp-report?token= HTTP/1.1\r\nHost: app.test:8080\r\nContent-Type: application/csp-report\r\nCookie: session=abc\r\n\r\n{\"csp-report\":{}}", 204, ""));
+            EngineLogin.Result r = EngineLogin.judge(seen, "alice", "p@ss word");
+            Expect.isTrue(r.ok(), "logged in: " + r.detail());
+            Expect.isTrue(r.headers().stream().anyMatch(h -> h.value().contains("session=abc")), "the session cookie is the scan's: " + r.headers());
+            EngineLogin.Result noPassword = EngineLogin.judge(seen, "alice", "typed elsewhere");
+            Expect.isTrue(noPassword.ok(), "with the password nowhere to be read, the report is still passed over: " + noPassword.detail());
+        });
+
+        test("the password is found however the page sent it", () -> {
+            Expect.isTrue(EngineLogin.carries(post("username=a&password=p%40ss+word"), "p@ss word"), "a form");
+            Expect.isTrue(EngineLogin.carries(post("username=a&password=p%40ss%20word"), "p@ss word"), "a form with %20");
+            Expect.isTrue(EngineLogin.carries(post("{\"password\":\"say \\\"hi\\\"\"}"), "say \"hi\""), "JSON with an escaped quote");
+            Expect.isTrue(EngineLogin.carries(post("password=plain"), "plain"), "as typed");
+            Expect.isFalse(EngineLogin.carries(post("q=other"), "plain"), "not there");
+            Expect.isFalse(EngineLogin.carries(post("q=other"), ""), "no password, nothing found");
+            Expect.isTrue(EngineLogin.report(post("x", "application/reports+json")), "a reporting API post is a report");
+            Expect.isFalse(EngineLogin.report(post("x", "application/json")), "JSON is not");
+        });
+
+        test("each login has its own context in the engine", () -> {
+            String a = EngineLogin.contextName(), b = EngineLogin.contextName();
+            Expect.isTrue(a.startsWith(EngineLogin.CONTEXT + " ") && b.startsWith(EngineLogin.CONTEXT + " "), "named as a login: " + a);
+            Expect.isFalse(a.equals(b), "two logins, two names");
         });
     }
 }

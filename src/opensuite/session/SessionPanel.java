@@ -158,6 +158,8 @@ public class SessionPanel extends SettingsPage {
             copy.tools.addAll(from.tools); copy.useCookieJar = from.useCookieJar; copy.macroName = from.macroName;
             copy.trigger = from.trigger; copy.triggerValue = from.triggerValue;
             copy.auth = from.auth; copy.authUser = from.authUser; copy.authSecret = from.authSecret; copy.authName = from.authName;
+            copy.sign = from.sign; copy.signKey = from.signKey; copy.signSecret = from.signSecret; copy.signRegion = from.signRegion;
+            copy.signService = from.signService; copy.signToken = from.signToken; copy.signTokenSecret = from.signTokenSecret;
             sm.rules().add(i + 1, copy);
             ruleModel.fireTableDataChanged();
         });
@@ -169,6 +171,8 @@ public class SessionPanel extends SettingsPage {
 
     static final String[] AUTH_LABELS = { "None", "Basic authentication", "Bearer token", "API key in a header", "API key in the query" };
 
+    static final String[] SIGN_LABELS = { "None", "AWS Signature V4", "OAuth 1.0a (HMAC-SHA1)", "OAuth 1.0a (HMAC-SHA256)" };
+
     /** What is missing from the credentials a rule is to apply, or null when they are complete. */
     static String authProblem(SessionRule.Auth how, String user, String secret, String name) {
         if (how == SessionRule.Auth.NONE) return null;
@@ -177,6 +181,17 @@ public class SessionPanel extends SettingsPage {
         if ((how == SessionRule.Auth.API_KEY_HEADER || how == SessionRule.Auth.API_KEY_QUERY) && name.isBlank())
             return "Enter the name of the " + (how == SessionRule.Auth.API_KEY_HEADER ? "header" : "parameter") + " that carries the key.";
         if ((user + secret + name).matches("(?s).*[\\r\\n].*")) return "A credential cannot hold a line break.";
+        return null;
+    }
+
+    /** What is missing from the keys a rule is to sign with, or null when they are complete. */
+    static String signProblem(SessionRule.Sign how, String key, String secret, String region, String service, String token, String tokenSecret) {
+        if (how == SessionRule.Sign.NONE) return null;
+        boolean aws = how == SessionRule.Sign.AWS_SIGV4;
+        if (key.isBlank()) return "Enter the " + (aws ? "access key ID" : "consumer key") + " to sign with.";
+        if (secret.isBlank()) return "Enter the " + (aws ? "secret access key" : "consumer secret") + " to sign with.";
+        if (aws && (region.isBlank() || service.isBlank())) return "Enter the AWS region and the service to sign for.";
+        if ((key + secret + region + service + token + tokenSecret).matches("(?s).*[\\r\\n].*")) return "A credential cannot hold a line break.";
         return null;
     }
 
@@ -212,6 +227,27 @@ public class SessionPanel extends SettingsPage {
         auth.addActionListener(e -> enable.run());
         enable.run();
 
+        JComboBox<String> sign = Ui.combo(SIGN_LABELS);
+        sign.setSelectedIndex(r.sign().ordinal());
+        JTextField signKey = Ui.field(r.signKey == null ? "" : r.signKey);
+        JPasswordField signSecret = new JPasswordField(r.signSecret == null ? "" : r.signSecret, 24);
+        JTextField signRegion = Ui.field(r.signRegion == null ? "" : r.signRegion);
+        JTextField signService = Ui.field(r.signService == null ? "" : r.signService);
+        JPasswordField signToken = new JPasswordField(r.signToken == null ? "" : r.signToken, 24);
+        JPasswordField signTokenSecret = new JPasswordField(r.signTokenSecret == null ? "" : r.signTokenSecret, 24);
+        Runnable enableSign = () -> {
+            SessionRule.Sign s = SessionRule.Sign.values()[Math.max(0, sign.getSelectedIndex())];
+            boolean aws = s == SessionRule.Sign.AWS_SIGV4, oauth = s == SessionRule.Sign.OAUTH1 || s == SessionRule.Sign.OAUTH1_SHA256;
+            signKey.setEnabled(aws || oauth);
+            signSecret.setEnabled(aws || oauth);
+            signRegion.setEnabled(aws);
+            signService.setEnabled(aws);
+            signToken.setEnabled(aws || oauth);
+            signTokenSecret.setEnabled(oauth);
+        };
+        sign.addActionListener(e -> enableSign.run());
+        enableSign.run();
+
         JPanel form = Ui.form(
                 "Rule description", name,
                 "Host (blank = all, *.example.com allowed)", host,
@@ -223,6 +259,15 @@ public class SessionPanel extends SettingsPage {
                 "Header or parameter name (API key)", authName,
                 "", Ui.note("Credentials replace what a request already has under that header or parameter, "
                         + "and are kept in the project file as written. They go to every host this rule covers."),
+                "Sign request", sign,
+                "Access key ID or consumer key", signKey,
+                "Secret access key or consumer secret", signSecret,
+                "AWS region", signRegion,
+                "AWS service (such as s3)", signService,
+                "Session token or access token (optional)", signToken,
+                "Token secret (OAuth, optional)", signTokenSecret,
+                "", Ui.note("The signature is worked out afresh for each request, after the credentials above are added, "
+                        + "and takes the place of any signature the request already carries."),
                 "Macro to run", macro,
                 "Run macro when", trig,
                 "Status codes, or response text", trigVal);
@@ -233,6 +278,9 @@ public class SessionPanel extends SettingsPage {
             if (ok != JOptionPane.OK_OPTION) return false;
             String problem = authProblem(SessionRule.Auth.values()[Math.max(0, auth.getSelectedIndex())], authUser.getText(),
                     new String(authSecret.getPassword()), authName.getText());
+            if (problem == null) problem = signProblem(SessionRule.Sign.values()[Math.max(0, sign.getSelectedIndex())], signKey.getText(),
+                    new String(signSecret.getPassword()), signRegion.getText(), signService.getText(),
+                    new String(signToken.getPassword()), new String(signTokenSecret.getPassword()));
             if (problem == null) break;
             JOptionPane.showMessageDialog(window(), problem, "Session handling rule editor", JOptionPane.WARNING_MESSAGE);
         }
@@ -240,6 +288,13 @@ public class SessionPanel extends SettingsPage {
         r.authUser = authUser.getText().strip();
         r.authSecret = new String(authSecret.getPassword());
         r.authName = authName.getText().strip();
+        r.sign = SessionRule.Sign.values()[Math.max(0, sign.getSelectedIndex())];
+        r.signKey = signKey.getText().strip();
+        r.signSecret = new String(signSecret.getPassword());
+        r.signRegion = signRegion.getText().strip();
+        r.signService = signService.getText().strip();
+        r.signToken = new String(signToken.getPassword()).strip();
+        r.signTokenSecret = new String(signTokenSecret.getPassword()).strip();
 
         r.name = name.getText().trim().isEmpty() ? "rule" : name.getText().trim();
         r.hostPattern = host.getText().trim();
