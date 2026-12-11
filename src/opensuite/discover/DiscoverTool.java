@@ -47,9 +47,22 @@ public class DiscoverTool implements ToolModule {
         return sp;
     }
 
+    /**
+     * The page: as wide as the window while the window is wide enough to lay it out, and scrolling sideways below
+     * that, instead of being as wide as its widest row and cutting the rest off.
+     */
+    static final class Page extends JPanel implements Scrollable {
+        static final int LEAST_WIDTH = 640;
+        @Override public Dimension getPreferredScrollableViewportSize() { return getPreferredSize(); }
+        @Override public int getScrollableUnitIncrement(Rectangle r, int o, int d) { return 16; }
+        @Override public int getScrollableBlockIncrement(Rectangle r, int o, int d) { return Math.max(16, r.height - 32); }
+        @Override public boolean getScrollableTracksViewportWidth() { return !(getParent() instanceof JViewport v) || v.getWidth() >= LEAST_WIDTH; }
+        @Override public boolean getScrollableTracksViewportHeight() { return false; }
+    }
+
     /** Hero band, resource cards, "Discover more" gallery, then the four-step guide. */
     private JComponent landing() {
-        JPanel root = new JPanel();
+        JPanel root = new Page();
         root.setLayout(new BoxLayout(root, BoxLayout.Y_AXIS));
         root.setBackground(Theme.BG);
 
@@ -103,15 +116,14 @@ public class DiscoverTool implements ToolModule {
         root.add(hero);
 
         // Resource cards.
-        JPanel cards = new JPanel(new GridLayout(1, 5, 16, 0));
+        JPanel cards = new ResponsiveGrid(228, 5, 16);
         cards.setOpaque(false);
         cards.setBorder(Ui.pad(16, 24, 16, 24));
         cards.add(resource("Documentation", "README and guides", Glyphs.book(28, Theme.ICON), Unbuilt.DOCS_URL));
         cards.add(resource("Roadmap", "planned features", Glyphs.arrow(28, Theme.ICON, 0), Unbuilt.PROJECT_URL + "/blob/main/ROADMAP.md"));
-        cards.add(resource("Issues", "report a bug or request a feature", Glyphs.help(28, Theme.ICON), Unbuilt.PROJECT_URL + "/issues"));
-        cards.add(resource("Releases", "download the latest build", Glyphs.export(28, Theme.ICON), Unbuilt.PROJECT_URL + "/releases"));
-        cards.add(resource("Contributing", "how to submit a pull request", Glyphs.github(28, Theme.ICON), Unbuilt.PROJECT_URL + "/blob/main/CONTRIBUTING.md"));
-        cards.setMaximumSize(new Dimension(Integer.MAX_VALUE, 110));
+        cards.add(resource("Issues", "bugs and ideas", Glyphs.help(28, Theme.ICON), Unbuilt.PROJECT_URL + "/issues"));
+        cards.add(resource("Releases", "download the latest", Glyphs.export(28, Theme.ICON), Unbuilt.PROJECT_URL + "/releases"));
+        cards.add(resource("Contributing", "how to contribute", Glyphs.github(28, Theme.ICON), Unbuilt.PROJECT_URL + "/blob/main/CONTRIBUTING.md"));
         root.add(cards);
 
         // Discover more: feature tiles.
@@ -120,14 +132,13 @@ public class DiscoverTool implements ToolModule {
         more.setAlignmentX(Component.CENTER_ALIGNMENT);
         more.setBorder(Ui.pad(16, 0, 8, 0));
         root.add(more);
-        JPanel gallery = new JPanel(new GridLayout(1, 4, 16, 0));
+        JPanel gallery = new ResponsiveGrid(280, 4, 16);
         gallery.setOpaque(false);
         gallery.setBorder(Ui.pad(8, 24, 24, 24));
         gallery.add(tile("Command palette", "Press Ctrl+K and type a destination: any tool, sub-tab or setting.", "proxy|\n> Go to Proxy\n> Go to Proxy > HTTP history\n> Go to Proxy > Intercept"));
         gallery.add(tile("Scripts", "Filters, custom actions and scan checks are short Java scripts stored in a single library.", "boolean matches(HttpRequestResponse r,\n        Utilities u) {\n  return r.hasResponse();\n}"));
         gallery.add(tile("Intruder", "Payload positions, four attack types, resource pools and grep rules.", "POST /login HTTP/1.1\nHost: §target§\n\nuser=§admin§&pass=§x§"));
         gallery.add(tile("Inspector", "Every message editor includes an inspector for attributes, parameters and headers.", "Request attributes      2\nRequest query params    3\nRequest headers        19"));
-        gallery.setMaximumSize(new Dimension(Integer.MAX_VALUE, 240));
         root.add(gallery);
 
         root.add(gettingStarted());

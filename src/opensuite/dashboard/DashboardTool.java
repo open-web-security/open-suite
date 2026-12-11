@@ -981,7 +981,8 @@ public class DashboardTool implements ToolModule {
         JLabel h = Ui.bold(title);
         h.setForeground(Theme.TEXT);
         if (icon != null) { h.setIcon(boxed14(icon)); h.setIconTextGap(10); }
-        row.add(h, BorderLayout.WEST);
+        // The title takes what the link leaves, and is cut short rather than run into it.
+        row.add(h, BorderLayout.CENTER);
         if (linkText != null) row.add(accentLink(linkText, onLink), BorderLayout.EAST);
         row.setPreferredSize(new Dimension(10, Ui.tall(17)));
         JPanel p = new JPanel(new BorderLayout());
@@ -2944,7 +2945,7 @@ public class DashboardTool implements ToolModule {
         boolean addedFace = t == liveCrawl;
         leftCardsLayout.show(leftCards, addedFace ? "added" : "issues");
         if (leftHead != null && leftHead.getClientProperty("heading") instanceof JLabel hl) {
-            hl.setText(addedFace ? "Items added to site map" : "Most serious vulnerabilities found (live)");
+            hl.setText(addedFace ? "Items added to site map" : "Most serious vulnerabilities (live)");
             hl.setIcon(boxed14(sectionIcon(addedFace ? "folder" : "warning")));
             Component link = ((BorderLayout) ((JPanel) leftHead.getComponent(0)).getLayout()).getLayoutComponent(BorderLayout.EAST);
             if (link instanceof JLabel ll) ll.setText(addedFace ? "View site map" : "View all");
