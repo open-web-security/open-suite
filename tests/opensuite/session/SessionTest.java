@@ -165,10 +165,10 @@ public final class SessionTest {
             r.auth = null; r.authSecret = null; r.authName = null; r.authUser = null;   // as read from a project saved before this existed
             sm.beforeSend("repeater", new HttpService("example.com", 80, false), get("/", "example.com"));
             Expect.equal(r.auth(), SessionRule.Auth.NONE, "no authentication");
-            Expect.isNull(SessionPanel.authProblem(SessionRule.Auth.NONE, "", "", "", ""), "None needs nothing");
-            Expect.isTrue(SessionPanel.authProblem(SessionRule.Auth.BASIC, "", "x", "", "") != null, "Basic needs a user");
-            Expect.isTrue(SessionPanel.authProblem(SessionRule.Auth.API_KEY_QUERY, "", "x", " ", "") != null, "a key needs a name");
-            Expect.isNull(SessionPanel.authProblem(SessionRule.Auth.BEARER, "", "t", "", ""), "a token alone is enough");
+            Expect.isNull(SessionPanel.authProblem(SessionRule.Auth.NONE, "", "", ""), "None needs nothing");
+            Expect.isTrue(SessionPanel.authProblem(SessionRule.Auth.BASIC, "", "x", "") != null, "Basic needs a user");
+            Expect.isTrue(SessionPanel.authProblem(SessionRule.Auth.API_KEY_QUERY, "", "x", " ") != null, "a key needs a name");
+            Expect.isNull(SessionPanel.authProblem(SessionRule.Auth.BEARER, "", "t", ""), "a token alone is enough");
         });
 
         Harness.test("AWS Signature V4 matches Amazon's published get-vanilla and post-vanilla vectors, and a second signing replaces the first", () -> {
@@ -221,8 +221,8 @@ public final class SessionTest {
             SessionManager sm = new SessionManager(null);
             sm.setTracing(true);
             SessionRule r = new SessionRule();
-            r.hostPattern = "amazonaws.com"; r.useCookieJar = false; r.auth = SessionRule.Auth.AWS_SIGV4;
-            r.authUser = "AKID"; r.authSecret = "topsecret"; r.authName = "us-east-1"; r.authService = "s3"; r.authToken = "sessiontok";
+            r.hostPattern = "amazonaws.com"; r.useCookieJar = false; r.sign = SessionRule.Sign.AWS_SIGV4;
+            r.signKey = "AKID"; r.signSecret = "topsecret"; r.signRegion = "us-east-1"; r.signService = "s3"; r.signToken = "sessiontok";
             sm.rules().add(r);
             HttpService svc = new HttpService("example.amazonaws.com", 443, true);
             HttpMessage req = get("/", "example.amazonaws.com");
@@ -230,17 +230,38 @@ public final class SessionTest {
             Expect.isTrue(req.header("Authorization").contains("Credential=AKID/"), "signed through the rule");
             for (SessionManager.Trace tr : sm.trace()) Expect.isFalse(tr.action().contains("topsecret") || tr.action().contains("sessiontok"), "no secret in the trace");
             Expect.isTrue(java.util.Arrays.asList(sm.credentialHeaders()).contains("X-Amz-Security-Token"), "the token is stripped on a cross-origin redirect");
-            r.authService = "";
+            r.signService = "";
             HttpMessage no = get("/", "example.amazonaws.com");
             sm.beforeSend("repeater", svc, no);
             Expect.isNull(no.header("Authorization"), "not signed with the service missing");
-            r.auth = SessionRule.Auth.OAUTH1; r.authUser = "ck"; r.authSecret = "cs"; r.authToken = ""; r.authTokenSecret = "";
+            r.sign = SessionRule.Sign.OAUTH1; r.signKey = "ck"; r.signSecret = "cs"; r.signToken = ""; r.signTokenSecret = "";
             HttpMessage o = get("/", "example.amazonaws.com");
             sm.beforeSend("repeater", svc, o);
             Expect.isTrue(o.header("Authorization").contains("OAuth oauth_consumer_key=\"ck\""), "OAuth through the rule");
-            Expect.isNull(SessionPanel.authProblem(SessionRule.Auth.AWS_SIGV4, "k", "s", "us-east-1", "s3"), "AWS complete");
-            Expect.isTrue(SessionPanel.authProblem(SessionRule.Auth.AWS_SIGV4, "k", "s", "", "s3") != null, "AWS needs a region");
-            Expect.isTrue(SessionPanel.authProblem(SessionRule.Auth.OAUTH1, "", "s", "", "") != null, "OAuth needs a consumer key");
+            Expect.isNull(SessionPanel.signProblem(SessionRule.Sign.AWS_SIGV4, "k", "s", "us-east-1", "s3", "", ""), "AWS complete");
+            Expect.isTrue(SessionPanel.signProblem(SessionRule.Sign.AWS_SIGV4, "k", "s", "", "s3", "", "") != null, "AWS needs a region");
+            Expect.isTrue(SessionPanel.signProblem(SessionRule.Sign.OAUTH1, "", "s", "", "", "", "") != null, "OAuth needs a consumer key");
+            Expect.isTrue(SessionPanel.signProblem(SessionRule.Sign.OAUTH1, "k", "s", "", "", "t\nX: y", "") != null, "no line break in a token");
+            Expect.isNull(SessionPanel.signProblem(SessionRule.Sign.NONE, "", "", "", "", "", ""), "None needs nothing");
+        });
+
+        Harness.test("a rule can both authenticate and sign, and the signature covers the credential it added", () -> {
+            SessionManager sm = new SessionManager(null);
+            SessionRule r = new SessionRule();
+            r.useCookieJar = false;
+            r.auth = SessionRule.Auth.API_KEY_HEADER; r.authName = "X-Api-Key"; r.authSecret = "k1";
+            r.sign = SessionRule.Sign.AWS_SIGV4; r.signKey = "AKID"; r.signSecret = "sk"; r.signRegion = "eu-west-1"; r.signService = "execute-api";
+            sm.rules().add(r);
+            HttpService svc = new HttpService("api.example.com", 443, true);
+            HttpMessage req = get("/", "api.example.com");
+            sm.beforeSend("repeater", svc, req);
+            Expect.equal(req.header("X-Api-Key"), "k1", "the key was added");
+            Expect.isTrue(req.header("Authorization").startsWith("AWS4-HMAC-SHA256 Credential=AKID/"), "and the request signed");
+            r.sign = null; r.signKey = null; r.signSecret = null; r.signRegion = null; r.signService = null; r.signToken = null; r.signTokenSecret = null;
+            HttpMessage old = get("/", "api.example.com");
+            sm.beforeSend("repeater", svc, old);
+            Expect.equal(r.sign(), SessionRule.Sign.NONE, "a project saved before signing existed signs nothing");
+            Expect.isNull(old.header("Authorization"), "no signature");
         });
 
         Harness.test("beforeSend applies jar cookies when a rule governs the request", () -> {

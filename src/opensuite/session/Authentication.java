@@ -23,10 +23,8 @@ final class Authentication {
         String user = text(r.authUser), secret = text(r.authSecret), name = text(r.authName).strip();
         SessionRule.Auth how = r.auth();
         if (how == SessionRule.Auth.NONE) return null;
-        String service = text(r.authService).strip(), token = text(r.authToken).strip(), tokenSecret = text(r.authTokenSecret).strip();
-        if (secret.isEmpty()) return "Authentication not applied: no " + (how == SessionRule.Auth.BASIC ? "password" : how == SessionRule.Auth.AWS_SIGV4 || how == SessionRule.Auth.OAUTH1 || how == SessionRule.Auth.OAUTH1_SHA256 ? "secret" : "token or key") + " is set";
-        if (hasBreak(user) || hasBreak(secret) || hasBreak(name) || hasBreak(service) || hasBreak(token) || hasBreak(tokenSecret))
-            return "Authentication not applied: a credential holds a line break";
+        if (secret.isEmpty()) return "Authentication not applied: no " + (how == SessionRule.Auth.BASIC ? "password" : "token or key") + " is set";
+        if (hasBreak(user) || hasBreak(secret) || hasBreak(name)) return "Authentication not applied: a credential holds a line break";
         switch (how) {
             case BASIC -> {
                 req.setHeader("Authorization", "Basic " + Base64.getEncoder().encodeToString((user + ":" + secret).getBytes(StandardCharsets.UTF_8)));
@@ -46,19 +44,31 @@ final class Authentication {
                 req.setRequestTarget(withParameter(req.requestTarget(), name, secret));
                 return "Set query parameter " + name + "=****";
             }
-            case AWS_SIGV4 -> {
-                if (user.isEmpty() || name.isEmpty() || service.isEmpty()) return "Signature not applied: the access key, region and service are all needed";
-                RequestSigner.aws(req, svc, new RequestSigner.Credentials(user, secret, token, "", name, service), Instant.now());
-                return "Signed with AWS Signature V4 for " + service + " in " + name + " as " + user;
-            }
-            case OAUTH1, OAUTH1_SHA256 -> {
-                if (user.isEmpty()) return "Signature not applied: the consumer key is needed";
-                RequestSigner.oauth1(req, svc, new RequestSigner.Credentials(user, secret, token, tokenSecret, "", ""),
-                        how == SessionRule.Auth.OAUTH1_SHA256, Instant.now(), UUID.randomUUID().toString().replace("-", ""));
-                return "Signed with OAuth 1.0a as " + user;
-            }
             default -> { return null; }
         }
+    }
+
+    /**
+     * The "sign request" action of a session rule: computes the rule's signature over the request as it now stands
+     * and puts it on, replacing an earlier one. Returns what was done, secret masked, for the tracer; null when the rule signs nothing.
+     */
+    static String sign(HttpMessage req, HttpService svc, SessionRule r) {
+        SessionRule.Sign how = r.sign();
+        if (how == SessionRule.Sign.NONE) return null;
+        String key = text(r.signKey).strip(), secret = text(r.signSecret), region = text(r.signRegion).strip(), service = text(r.signService).strip(),
+                token = text(r.signToken).strip(), tokenSecret = text(r.signTokenSecret).strip();
+        if (secret.isEmpty()) return "Signature not applied: no secret is set";
+        if (hasBreak(key) || hasBreak(secret) || hasBreak(region) || hasBreak(service) || hasBreak(token) || hasBreak(tokenSecret))
+            return "Signature not applied: a credential holds a line break";
+        if (how == SessionRule.Sign.AWS_SIGV4) {
+            if (key.isEmpty() || region.isEmpty() || service.isEmpty()) return "Signature not applied: the access key, region and service are all needed";
+            RequestSigner.aws(req, svc, new RequestSigner.Credentials(key, secret, token, "", region, service), Instant.now());
+            return "Signed with AWS Signature V4 for " + service + " in " + region + " as " + key;
+        }
+        if (key.isEmpty()) return "Signature not applied: the consumer key is needed";
+        RequestSigner.oauth1(req, svc, new RequestSigner.Credentials(key, secret, token, tokenSecret, "", ""),
+                how == SessionRule.Sign.OAUTH1_SHA256, Instant.now(), UUID.randomUUID().toString().replace("-", ""));
+        return "Signed with OAuth 1.0a as " + key;
     }
 
     /** The target with the parameter set to the value: one of that name already there is replaced, all other pairs stay as written. */
