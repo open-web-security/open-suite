@@ -94,7 +94,12 @@ public final class Bench {
 
     private static Map<String, String> properties(String spec) {
         Map<String, String> m = new LinkedHashMap<>();
-        for (String kv : spec.split(",")) { String[] p = kv.split(":", 2); m.put(p[0], p[1]); }
+        // Properties are separated by ";" (or by "," when none holds a ";"), so that a value may itself be a list.
+        for (String kv : spec.split(spec.contains(";") ? ";" : ",")) {
+            String[] p = kv.split(":", 2);
+            if (p.length < 2) throw new IllegalArgumentException("a property is written key:value, not \"" + kv + "\"");
+            m.put(p[0], p[1]);
+        }
         return m;
     }
 

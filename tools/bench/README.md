@@ -12,8 +12,8 @@ tools/bench/run.sh --scenarios download,posts --samples 20
 tools/bench/run.sh --tuning fast=opensuite.proxy.respondFirst:true,opensuite.http.idlePerHost:8
 ```
 
-Options: `--samples N` (30), `--warmup N` (3), `--scenarios a,b`, `--tuning NAME=key:value,key:value` (repeatable),
-`--baseline key:value,key:value` (properties pinned for the baseline and inherited by every tuning, to compare against an older behaviour),
+Options: `--samples N` (30), `--warmup N` (3), `--scenarios a,b`, `--tuning NAME=key:value;key:value` (repeatable; a `,` separates too when no value holds a comma),
+`--baseline key:value;key:value` (properties pinned for the baseline and inherited by every tuning, to compare against an older behaviour),
 `--out DIR` (`bench-out`), `--chrome PATH`. Needs a Chrome or Chromium; close other heavy programs first. The report
 (`report.md`) and the raw samples (`samples-<scenario>.csv`) go to the output folder.
 

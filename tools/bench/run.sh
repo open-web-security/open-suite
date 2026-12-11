@@ -10,5 +10,5 @@ CLASSES="$(mktemp -d)"
 trap 'rm -rf "$CLASSES"' EXIT
 [ -d build/opensuite ] || { echo "Build first: ./build.sh"; exit 1; }
 javac -nowarn -d "$CLASSES" -cp "build:lib/*" tools/bench/*.java
-java -Dopensuite.test.inMemorySettings=true -Djava.util.prefs.PreferencesFactory=opensuite.testkit.MemoryPreferences \
+java ${BENCH_JAVA_OPTS:-} -Dopensuite.test.inMemorySettings=true -Djava.util.prefs.PreferencesFactory=opensuite.testkit.MemoryPreferences \
      -cp "$CLASSES:build:build-tests:lib/*" Bench "$@"

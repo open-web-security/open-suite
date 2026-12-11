@@ -230,6 +230,8 @@ public final class RunTests {
         new opensuite.intruder.AttackConfigTextTest().run();
         new opensuite.core.HttpClientOptionsTest().run();
         new opensuite.core.IdleConnectionPoolTest().run();
+        new opensuite.core.SocketTuningTest().run();
+        new opensuite.proxy.ProxyNoDelayTest().run();
         new opensuite.core.IdleConnectionPoolRealWorldTest().run();
         new opensuite.core.HttpClientHooksTest().run();
         new opensuite.core.TrafficLogTest().run();
