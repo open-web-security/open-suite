@@ -39,7 +39,9 @@ class RecursiveGrepGenerator extends AbstractGenerator {
                 excludeHeaders,
                 Ui.note("Each request's response is searched for the next payload. Requests are sent one at a time, "
                         + "whatever the resource pool allows. In a Sniper attack each position starts again from the initial "
-                        + "payload, and the maximum is for each position. Without an end, the payload runs to the end of the line."));
+                        + "payload, and the maximum is for each position. In a Pitchfork attack the other positions move on one payload for "
+                        + "every request, and the attack ends when any of them runs out. In a Cluster bomb attack the chain runs "
+                        + "to its end for each combination of the other positions' payloads; only one position may use it. Without an end, the payload runs to the end of the line."));
     }
 
     /** The panel's fields as settings. */
@@ -56,8 +58,5 @@ class RecursiveGrepGenerator extends AbstractGenerator {
     @Override public List<String> generate() { return List.of(initial.getText()); }
     @Override public PayloadChain chain(String base) { return new RecursiveGrepChain(settings()); }
 
-    @Override public String problem(AttackType type) {
-        String refused = RecursiveGrepChain.refusal(type);
-        return refused != null ? refused : settings().problem();
-    }
+    @Override public String problem(AttackType type) { return settings().problem(); }
 }
