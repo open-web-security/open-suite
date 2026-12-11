@@ -1,0 +1,20 @@
+C:\Windows\win.ini
+C:\Windows\system.ini
+C:\Windows\System32\drivers\etc\hosts
+C:\Windows\System32\drivers\etc\networks
+C:\Windows\System32\config\SAM
+C:\Windows\repair\SAM
+C:\Windows\debug\NetSetup.log
+C:\Windows\php.ini
+C:\Windows\System32\inetsrv\config\applicationHost.config
+C:\boot.ini
+C:\inetpub\wwwroot\web.config
+C:\inetpub\logs\LogFiles\W3SVC1\
+C:\xampp\apache\conf\httpd.conf
+C:\xampp\php\php.ini
+C:\xampp\mysql\bin\my.ini
+C:\Program Files\Apache Group\Apache2\conf\httpd.conf
+C:\Users\Public\Desktop\desktop.ini
+C:/Windows/win.ini
+C:/boot.ini
+../../../../../../../../windows/win.ini

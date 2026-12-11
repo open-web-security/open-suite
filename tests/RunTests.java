@@ -165,6 +165,7 @@ public final class RunTests {
         new opensuite.intruder.sqli.ProbeFileTest().run();
         new opensuite.intruder.sqli.SqlCatalogueTest().run();
         new opensuite.intruder.SqlListChooserTest().run();
+        new opensuite.intruder.lists.PredefinedListsTest().run();
         new opensuite.intruder.AttackTypeCountTest().run();
         new opensuite.intruder.ResultsCsvTest().run();
         new opensuite.intruder.ResultsMenuRowTest().run();
