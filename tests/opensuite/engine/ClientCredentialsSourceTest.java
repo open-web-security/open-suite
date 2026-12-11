@@ -93,6 +93,31 @@ public final class ClientCredentialsSourceTest {
             } finally { e.stop(); }
         });
 
+        Harness.test("the token request goes through the upstream proxy of the suite's settings", () -> {
+            Endpoint e = new Endpoint(200, "{\"access_token\":\"abc\",\"expires_in\":120}");
+            AtomicReference<String> seen = new AtomicReference<>("");
+            try (java.net.ServerSocket proxy = new java.net.ServerSocket(0, 5, java.net.InetAddress.getByName("127.0.0.1"))) {
+                Thread t = new Thread(() -> {
+                    try (java.net.Socket c = proxy.accept()) {
+                        seen.set(new java.io.BufferedReader(new java.io.InputStreamReader(c.getInputStream(), StandardCharsets.ISO_8859_1)).readLine());
+                        c.getOutputStream().write("HTTP/1.1 502 Bad Gateway\r\nContent-Length: 0\r\n\r\n".getBytes(StandardCharsets.ISO_8859_1));
+                    } catch (Exception ignored) { }
+                });
+                t.start();
+                opensuite.core.UpstreamProxy up = new opensuite.core.UpstreamProxy();
+                up.host = "127.0.0.1"; up.port = proxy.getLocalPort();
+                opensuite.core.HttpClient.setProxyProvider(svc -> up);
+                try {
+                    String msg = failure(new ClientCredentialsSource(e.url(), "id", "s3cr3t", List.of()));
+                    t.join(5000);
+                    Expect.isTrue(seen.get().startsWith("CONNECT 127.0.0.1:" + e.server.getAddress().getPort()), "the proxy was asked for the token server: " + seen.get());
+                    Expect.isTrue(msg != null && msg.contains("proxy"), "the failure names the proxy: " + msg);
+                    Expect.isFalse(msg.contains("s3cr3t"), "secret not shown");
+                } finally { opensuite.core.HttpClient.setProxyProvider(null); }
+            } catch (Exception x) { throw new RuntimeException(x); }
+            finally { e.stop(); }
+        });
+
         Harness.test("fetch fails when the answer has no access_token", () -> {
             Endpoint e = new Endpoint(200, "{\"token_type\":\"bearer\"}");
             try {
