@@ -44,7 +44,8 @@ import java.util.regex.Matcher;
  *
  * <p>The hold comes first, so a request that waited goes out with the session
  * as it is when it is let go: after a new login, the new one. Logins, manual
- * requests and proxied browsing are never touched.
+ * requests and proxied browsing are never touched, except that the sender a
+ * browser login goes through is told to keep no cookies of its own.
  */
 public class ExtensionGate extends ExtensionAdaptor implements HttpSenderListener {
 
@@ -74,6 +75,7 @@ public class ExtensionGate extends ExtensionAdaptor implements HttpSenderListene
 
     @Override
     public void onHttpRequestSend(HttpMessage msg, int initiator, HttpSender sender) {
+        if (initiator == HttpSender.AUTHENTICATION_HELPER_INITIATOR) { browserKeepsCookies(sender); return; }
         if (initiator != HttpSender.ACTIVE_SCANNER_INITIATOR && initiator != HttpSender.SPIDER_INITIATOR
                 && initiator != HttpSender.AJAX_SPIDER_INITIATOR) return;
         // An audit probes the site before its first rule runs: its first request is in time to start listening to it.
@@ -103,6 +105,22 @@ public class ExtensionGate extends ExtensionAdaptor implements HttpSenderListene
 
     @Override
     public void onHttpResponseReceive(HttpMessage msg, int initiator, HttpSender sender) { }
+
+    /** The login senders already told to keep no cookies. */
+    private static final java.util.Set<HttpSender> NO_COOKIES = java.util.Collections.synchronizedSet(
+            java.util.Collections.newSetFromMap(new java.util.WeakHashMap<>()));
+
+    /**
+     * A browser login's requests reach the site through one sender that the engine's login add-on keeps for every
+     * login. Left to keep cookies, it remembers what each login was sent and puts it on the next login's requests to
+     * the same host name, whatever the port, so one application's session reaches another's login page. The browser
+     * keeps its own cookies for the login it is doing, so the sender is told to keep none. The first request of the
+     * first login comes here before the sender has kept anything.
+     */
+    static void browserKeepsCookies(HttpSender sender) {
+        if (sender == null || !NO_COOKIES.add(sender)) return;
+        try { sender.setUseCookies(false); } catch (RuntimeException e) { NO_COOKIES.remove(sender); }
+    }
 
     // ------------------------------------------------------------- the hold
 
