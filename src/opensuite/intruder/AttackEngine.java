@@ -22,6 +22,9 @@ public class AttackEngine {
     /** Upper bound on the number of requests a single attack will issue. */
     static final int MAX_REQUESTS = 50_000;
 
+    /** Most combinations of a cluster bomb looked at while making the list of requests, including those left out. */
+    static final long MAX_COMBINATIONS_WALKED = 5_000_000L;
+
     private final SuiteContext ctx;
     private final HttpService svc;
     private final String markedText;
@@ -117,6 +120,22 @@ public class AttackEngine {
 
     /** Run the attack as a chain: {@code chains} gives a new chain for a position (its index; -1 for all positions at once). */
     public void setChain(java.util.function.IntFunction<PayloadChain> chains) { this.chains = chains; }
+
+    /**
+     * For each position, the position whose payload it copies, or -1; null when none does. A position that copies is not
+     * a dimension of a cluster bomb: it takes the payload its source has in each request, from a list of the same order.
+     */
+    public void setCopies(int[] copiesFrom) { this.copies = copiesFrom; }
+
+    private int[] copies;
+
+    private boolean copies(int p) { return copies != null && p < copies.length && copies[p] >= 0; }
+
+    /** Whether a position that copies has nothing in this request, because a processing rule dropped the payload it was given. */
+    private boolean dropped(String[] values) {
+        for (int p = 0; p < values.length; p++) if (copies(p) && values[p] == null) return true;
+        return false;
+    }
 
     public void start() {
         if (chains != null) { startChain(); return; }
@@ -400,7 +419,7 @@ public class AttackEngine {
                 for (int i = 0; i < n && out.size() < MAX_REQUESTS; i++) {
                     String[] values = new String[positions];
                     for (int p = 0; p < positions; p++) values[p] = set(p).get(i);
-                    out.add(new Combo(values, String.join(", ", values)));
+                    if (!dropped(values)) out.add(new Combo(values, String.join(", ", values)));
                 }
             }
             case CLUSTER_BOMB -> cluster(out, payloadsPerSet);
@@ -421,13 +440,15 @@ public class AttackEngine {
     private void cluster(List<Combo> out, List<List<String>> sets) {
         int[] idx = new int[positions];
         for (int p = 0; p < positions; p++) if (p >= sets.size() || sets.get(p).isEmpty()) return;
-        while (out.size() < MAX_REQUESTS) {
+        // Combinations left out because a rule dropped a copy do not count towards the limit, so the walk has its own.
+        for (long step = 0; out.size() < MAX_REQUESTS && step < MAX_COMBINATIONS_WALKED; step++) {
             String[] values = new String[positions];
-            for (int p = 0; p < positions; p++) values[p] = sets.get(p).get(idx[p]);
-            out.add(new Combo(values, String.join(", ", values)));
-            // increment the odometer
+            for (int p = 0; p < positions; p++) values[p] = sets.get(p).get(copies(p) ? idx[copies[p]] : idx[p]);
+            if (!dropped(values)) out.add(new Combo(values, String.join(", ", values)));
+            // increment the odometer, over the positions that have payloads of their own
             int p = positions - 1;
             while (p >= 0) {
+                if (copies(p)) { p--; continue; }
                 if (++idx[p] < sets.get(p).size()) break;
                 idx[p] = 0;
                 p--;

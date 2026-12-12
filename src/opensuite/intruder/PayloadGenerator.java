@@ -34,6 +34,12 @@ public interface PayloadGenerator {
      */
     default PayloadChain chain(String base) { return null; }
 
+    /**
+     * The payload set whose payloads this type copies, counted from 0, or -1 for the usual kind, which makes its own.
+     * Such a type is given the payloads of the set it copies, and adds nothing to how many requests the attack makes.
+     */
+    default int copiesFrom() { return -1; }
+
     /** What stops this type being used with {@code type}, or is wrong with its settings, to be said before the attack starts; else null. */
     default String problem(AttackType type) { return null; }
 
