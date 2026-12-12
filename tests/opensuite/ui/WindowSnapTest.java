@@ -55,6 +55,9 @@ public final class WindowSnapTest {
             Expect.equal(b, new Rectangle(690, 18, 1000, 700), "three quarters of the way across, as it was held");
         });
 
+        Harness.test("windows and Linux snap, which no desktop does for a window that draws its own title bar; macOS does not", () ->
+                Expect.equal(TitleBar.snapping, !opensuite.core.Os.MAC, "snapping by platform"));
+
         Harness.test("the title bar does it: dragged to the left edge, then pulled away again", () -> {
             if (GraphicsEnvironment.isHeadless()) return;
             boolean was = TitleBar.snapping;
@@ -96,7 +99,7 @@ public final class WindowSnapTest {
                     if (Toolkit.getDefaultToolkit().isFrameStateSupported(Frame.MAXIMIZED_BOTH))
                         Expect.isTrue((f.getExtendedState() & Frame.MAXIMIZED_BOTH) == Frame.MAXIMIZED_BOTH, "let go at the top edge: maximised");
 
-                    // Switched off (every desktop but Windows), a drag to the edge only moves the window.
+                    // Switched off (macOS), a drag to the edge only moves the window.
                     TitleBar.snapping = false;
                     JFrame g = new JFrame("no snap");
                     TitleBar.install(g, new JMenuBar());

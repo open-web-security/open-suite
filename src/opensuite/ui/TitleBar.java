@@ -86,7 +86,7 @@ public final class TitleBar extends JPanel {
                 grab = null; pressed = null; moved = false;
                 if (!SwingUtilities.isLeftMouseButton(ev)) return;
                 if (maximised() || snapped != null) {
-                    // Windows lets such a window be pulled away by its title bar; elsewhere a maximised one stays put.
+                    // Such a window is pulled away by its title bar where windows snap; on macOS a maximised one stays put.
                     if (snapping) pressed = ev.getLocationOnScreen();
                     if (maximised() || snapping) return;
                 }
@@ -154,10 +154,11 @@ public final class TitleBar extends JPanel {
     // ---- snapping to the edges of the screen ----
 
     /**
-     * Whether a window let go at an edge of the screen snaps there. On Windows only: a frame with its
-     * own title bar gets no snapping from Windows, while other desktops still do it themselves.
+     * Whether a window let go at an edge of the screen snaps there. A frame with its own title bar gets no
+     * snapping from the desktop it is on, which only snaps the windows it moves itself: Windows and the Linux
+     * desktops alike. macOS has none to give, so a window is only moved there.
      */
-    static boolean snapping = opensuite.core.Os.WINDOWS;
+    static boolean snapping = !opensuite.core.Os.MAC;
 
     private Rectangle snapped;   // the bounds the window was snapped to, while it still has them
     private Rectangle before;    // its bounds before it was snapped or maximised
