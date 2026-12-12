@@ -294,6 +294,52 @@ public final class SessionTest {
             Expect.equal(SigningSupport.pathAndQuery("/a?c"), "/a?c", "an origin-form target is as it is");
         });
 
+        Harness.test("EdgeGrid matches Akamai's published test cases: signatures for GET, POST (with and past the body limit), PUT, PATCH and chosen headers", () -> {
+            String host = "akaa-baseurl-xxxxxxxxxxx-xxxxxxxxxxxxx.luna.akamaiapis.net";
+            HttpService svc = new HttpService(host, 443, true);
+            java.time.Instant at = java.time.Instant.parse("2014-03-21T19:34:21Z");
+            String nonce = "nonce-xx-xxxx-xxxx-xxxx-xxxxxxxxxxxx";
+            String prefix = "EG1-HMAC-SHA256 client_token=akab-client-token-xxx-xxxxxxxxxxxxxxxx;access_token=akab-access-token-xxx-xxxxxxxxxxxxxxxx;"
+                    + "timestamp=20140321T19:34:21+0000;nonce=" + nonce + ";signature=";
+            RequestSignature.Credentials c = new RequestSignature.Credentials("akab-client-token-xxx-xxxxxxxxxxxxxxxx", "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx=",
+                    "akab-access-token-xxx-xxxxxxxxxxxxxxxx", "", "", "X-Test1, X-Test2, X-Test3");
+            Object[][] cases = {
+                { "simple GET", "GET", "/", "", "", "tL+y4hxyHxgWVD30X3pWnGKHcPzmrIF+LThiAOhMxYU=" },
+                { "GET with querystring", "GET", "/testapi/v1/t1?p1=1&p2=2", "", "", "hKDH1UlnQySSHjvIcZpDMbQHihTQ0XyVAKZaApabdeA=" },
+                { "POST inside limit", "POST", "/testapi/v1/t3", "", "datadatadatadatadatadatadatadata", "hXm4iCxtpN22m4cbZb4lVLW5rhX8Ca82vCFqXzSTPe4=" },
+                { "POST too large", "POST", "/testapi/v1/t3", "", "d".repeat(2048 + 1000), "6Q6PiTipLae6n4GsSIDTCJ54bEbHUBp+4MUXrbQCBoY=" },
+                { "POST length equals max_body", "POST", "/testapi/v1/t3", "", "d".repeat(2048), "6Q6PiTipLae6n4GsSIDTCJ54bEbHUBp+4MUXrbQCBoY=" },
+                { "POST empty body", "POST", "/testapi/v1/t6", "", "", "1gEDxeQGD5GovIkJJGcBaKnZ+VaPtrc4qBUHixjsPCQ=" },
+                { "simple header", "GET", "/testapi/v1/t4", "X-Test1: test-simple-header\r\n", "", "8F9AybcRw+PLxnvT+H0JRkjROrrUgsxJTnRXMzqvcwY=" },
+                { "header with spaces", "GET", "/testapi/v1/t4", "X-Test1: \"     test-header-with-spaces     \"\r\n", "", "ucq2AbjCNtobHfCTuS38fdkl5UDdWHZhQX46fYR8CqI=" },
+                { "headers out of order", "GET", "/testapi/v1/t4", "X-Test2: t2\r\nX-Test1: t1\r\nX-Test3: t3\r\n", "", "Wus73Nx8jOYM+kkBFF2q8D1EATRIMr0WLWwpLBgkBqY=" },
+                { "extra header", "GET", "/testapi/v1/t5", "X-Test2: t2\r\nX-Test1: t1\r\nX-Test3: t3\r\nX-Extra: this won't be included\r\n", "", "Knd/jc0A5Ghhizjayr0AUUvl2MZjBpS3FDSzvtq4Ixc=" },
+                { "PUT is not hashed", "PUT", "/testapi/v1/t6", "", "PPPPPPPPPPPPPPPPPPPPPPPPPPPPPPP", "GNBWEYSEWOLtu+7dD52da2C39aX/Jchpon3K/AmBqBU=" },
+                { "PATCH is not hashed", "PATCH", "/testapi/v1/t6", "", "PPPPPPPPPPPPPPPPPPPPPPPPPPPPPPP", "JIl05ImY1AOnMtmw+9LKgaFA8mnzsEKabbnHmI8LsQ4=" },
+                { "query params", "GET", "/testapi/v1/configs/111?from=12345&limit=200000", "", "", "XM+hsuSs6nuy/5eDRty1IjtVCAdr8xPFRAZ/b8RXDm8=" },
+                { "separator in the path", "GET", "/testapi/v1/configs/111;222;333?from=12345&limit=200000", "", "", "pmQF7Is2+O4r/mMojPR4yeF58BrempNNoBX5/DT0Fxs=" },
+            };
+            for (Object[] t : cases) {
+                String body = (String) t[4];
+                HttpMessage req = new HttpMessage(Bytes.bytes(t[1] + " " + t[2] + " HTTP/1.1\r\nHost: " + host + "\r\n" + t[3]
+                        + (body.isEmpty() ? "" : "Content-Length: " + body.length() + "\r\n") + "\r\n" + body));
+                new EdgeGridSignature().sign(req, svc, c, at, nonce, 2048);
+                Expect.equal(req.header("Authorization"), prefix + t[5], "Akamai's case: " + t[0]);
+            }
+            HttpMessage again = new HttpMessage(Bytes.bytes("GET / HTTP/1.1\r\nHost: " + host + "\r\nAuthorization: old\r\n\r\n"));
+            new EdgeGridSignature().sign(again, svc, c, at, nonce);
+            new EdgeGridSignature().sign(again, svc, c, at, nonce);
+            Expect.equal(again.headerText().split("(?i)authorization:", -1).length, 2, "signed twice, one Authorization");
+            Expect.equal(again.header("Authorization"), prefix + "tL+y4hxyHxgWVD30X3pWnGKHcPzmrIF+LThiAOhMxYU=", "the default body limit leaves a GET as it was");
+            HttpMessage chunked = new HttpMessage(Bytes.bytes("POST /testapi/v1/t3 HTTP/1.1\r\nHost: " + host + "\r\nTransfer-Encoding: chunked\r\n\r\n"
+                    + "20\r\ndatadatadatadatadatadatadatadata\r\n0\r\n\r\n"));
+            new EdgeGridSignature().sign(chunked, svc, c, at, nonce, 2048);
+            Expect.equal(chunked.header("Authorization"), prefix + "hXm4iCxtpN22m4cbZb4lVLW5rhX8Ca82vCFqXzSTPe4=", "a chunked POST is hashed as the data it carries");
+            Expect.isNull(new EdgeGridSignature().problem(c), "complete credentials");
+            Expect.isTrue(new EdgeGridSignature().problem(new RequestSignature.Credentials("k", "s", " ", "", "", "")) != null, "the access token is needed");
+            Expect.isTrue(new EdgeGridSignature().problem(new RequestSignature.Credentials("k;x", "s", "t", "", "", "")) != null, "a semicolon would end the client token early");
+        });
+
         Harness.test("every signature is listed once, named in the saved rule, and a rule can choose each; the editor's rows follow the list", () -> {
             java.util.Set<SessionRule.Sign> seen = new java.util.HashSet<>();
             for (RequestSignature s : RequestSignatures.all()) {
