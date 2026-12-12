@@ -38,6 +38,29 @@ public final class NarrowDashboardTest {
             } catch (InterruptedException e) { throw new RuntimeException(e); }
         });
 
+        Harness.test("a card heading cut short gives its whole title as a tooltip, and one shown whole gives none", () -> {
+            try {
+                DashboardTool d = new DashboardTool();
+                java.lang.reflect.Method m = DashboardTool.class.getDeclaredMethod("sectionHeader",
+                        String.class, javax.swing.Icon.class, String.class, Runnable.class);
+                m.setAccessible(true);
+                SwingUtilities.invokeAndWait(() -> {
+                    try {
+                        javax.swing.JComponent card = (javax.swing.JComponent) m.invoke(d, "Most serious vulnerabilities found (live)", null, null, null);
+                        JLabel h = (JLabel) card.getClientProperty("heading");
+                        Expect.notNull(h, "the heading is there");
+                        Dimension whole = h.getPreferredSize();
+                        h.setSize(whole);
+                        Expect.equal(h.getToolTipText(), null, "shown whole: no tooltip");
+                        h.setSize(new Dimension(whole.width / 2, whole.height));
+                        Expect.equal(h.getToolTipText(), h.getText(), "cut short: the whole title");
+                    } catch (ReflectiveOperationException e) { throw new RuntimeException(e); }
+                });
+            } catch (java.lang.reflect.InvocationTargetException e) {
+                throw e.getCause() instanceof RuntimeException r ? r : new RuntimeException(e.getCause());
+            } catch (Exception e) { throw new RuntimeException(e); }
+        });
+
         Harness.test("a welcome sketch wider than its half is drawn smaller, never cut, and never below 0.4", () -> {
             Expect.equal(opensuite.ui.ToolIntro.fit(600, 700, 446, 408, 16), 1.0, "it fits: full size");
             double k = opensuite.ui.ToolIntro.fit(400, 700, 446, 408, 16);
