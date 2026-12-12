@@ -55,12 +55,10 @@ public final class NetworkConfig {
     public static void bind(Settings s) {
         settings = s;
         CONTEXTS.clear();
-        applyRuntime(s);
         HttpClient.defaultKeepAlive = s != null && s.getBool("http.keepAlive", false);
         if (s != null) s.addListener(key -> {
             if (key == null || key.equals("http.keepAlive")) HttpClient.defaultKeepAlive = s.getBool("http.keepAlive", false);
             if (key == null || key.startsWith("tls.")) CONTEXTS.clear();
-            if (key == null || key.equals(DNS_FAILED)) applyRuntime(s);
             if (key == null || key.startsWith("socks.")) for (Runnable r : SOCKS_WATCHERS) r.run();
         });
     }
@@ -84,14 +82,12 @@ public final class NetworkConfig {
             System.setProperty("sun.security.ssl.allowUnsafeRenegotiation", "true");
             System.setProperty("sun.security.ssl.allowLegacyHelloMessages", "true");
         }
-        applyRuntime(s);
-    }
-
-    private static void applyRuntime(Settings s) {
-        if (s == null) return;
-        // How long a failed lookup is remembered, in seconds; 0 asks again every time.
-        int failed = Math.max(0, s.getInt(DNS_FAILED, 60));
-        try { java.security.Security.setProperty("networkaddress.cache.negative.ttl", String.valueOf(failed)); } catch (RuntimeException ignored) { }
+        // The suite keeps the addresses itself ({@link DnsCache}), for as long as Settings > Network says, so Java must not keep them too:
+        // a second copy would survive "Clear DNS cache". Java reads these once, before its first lookup.
+        try {
+            java.security.Security.setProperty("networkaddress.cache.ttl", "0");
+            java.security.Security.setProperty("networkaddress.cache.negative.ttl", "0");
+        } catch (RuntimeException ignored) { /* a security manager that forbids it: Java's own cache stays, and clearing ours is then partial */ }
     }
 
     // ---- names ----
@@ -105,8 +101,20 @@ public final class NetworkConfig {
             // The name is kept with the address, so TLS still names the host asked for.
             return InetAddress.getByAddress(host, InetAddress.getByName(fixed).getAddress());
         }
-        return prefer(lookup(host, s.getInt(DNS_TIMEOUT, 300)), s.get(DNS_MODE, "system"));
+        int timeout = s.getInt(DNS_TIMEOUT, 300);
+        return prefer(DNS.lookup(host, ADDRESS_KEPT_SECONDS, Math.max(0, s.getInt(DNS_FAILED, 60)), h -> lookup(h, timeout)), s.get(DNS_MODE, "system"));
     }
+
+    /** How long the addresses of a name are kept, in seconds, as long as Java's own default. */
+    static final int ADDRESS_KEPT_SECONDS = 30;
+
+    private static final DnsCache DNS = new DnsCache(() -> System.nanoTime() / 1_000_000L);
+
+    /** Forget every address looked up so far (Settings > Network > DNS). Returns how many names were forgotten. */
+    public static int clearDnsCache() { return DNS.clear(); }
+
+    /** How many names the DNS cache holds. */
+    public static int dnsCacheSize() { return DNS.size(); }
 
     /** Whether Settings > Network > DNS gives this hostname an address of the user's choosing. */
     public static boolean overridden(String host) {

@@ -249,6 +249,7 @@ public final class RunTests {
         new opensuite.core.TrafficLogTest().run();
         new opensuite.core.RestApiTest().run();
         new opensuite.core.NetworkConfigTest().run();
+        new opensuite.core.DnsCacheTest().run();
         new opensuite.core.PlatformAuthTest().run();
         new opensuite.core.PlatformAuthPinTest().run();
         new opensuite.core.LaunchTest().run();
