@@ -398,10 +398,9 @@ public class TargetTool implements ToolModule {
             @Override public void changedUpdate(javax.swing.event.DocumentEvent e) { go(); }
         });
         JButton contentsMenu = opensuite.ui.Glyphs.menuButton("Table layout", () -> opensuite.ui.TableLayoutMenu.build(itemsTable));
-        // The search takes what the heading leaves, to its usual width at most: a narrow pane makes it shorter, not overlap the title.
-        Dimension searchWide = contentsSearch.getPreferredSize();
-        contentsSearch.setPreferredSize(new Dimension(Math.min(searchWide.width, Ui.em(200)), searchWide.height));
-        contentsSearch.setMinimumSize(new Dimension(Ui.em(90), searchWide.height));
+        // The search is as wide as its 22 columns; in a pane too narrow for it beside the heading it drops to
+        // its shortest rather than lie over the title.
+        contentsSearch.setMinimumSize(new Dimension(Ui.em(90), contentsSearch.getPreferredSize().height));
         JPanel contentsTools = new JPanel(new java.awt.GridBagLayout());
         contentsTools.setOpaque(false);
         java.awt.GridBagConstraints at = new java.awt.GridBagConstraints();
