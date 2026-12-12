@@ -978,7 +978,12 @@ public class DashboardTool implements ToolModule {
     private JPanel sectionHeader(String title, javax.swing.Icon icon, String linkText, Runnable onLink) {
         JPanel row = new JPanel(new BorderLayout());
         row.setOpaque(false);
-        JLabel h = Ui.bold(title);
+        // Cut short by a narrow card, the whole title is in the tooltip.
+        JLabel h = new JLabel(Ui.sentence(title)) {
+            @Override public String getToolTipText() { return getText(); }
+        };
+        h.setFont(Ui.BOLD);
+        ToolTipManager.sharedInstance().registerComponent(h);
         h.setForeground(Theme.TEXT);
         if (icon != null) { h.setIcon(boxed14(icon)); h.setIconTextGap(10); }
         // The title takes what the link leaves, and is cut short rather than run into it.

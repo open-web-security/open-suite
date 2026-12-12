@@ -549,23 +549,27 @@ public final class SettingsDialog {
         };
     }
 
-    private static void selectPath(JTree tree, String path) {
-        for (int i = 0; i < tree.getRowCount(); i++) {
-            Object o = tree.getPathForRow(i).getLastPathComponent();
-            if (o instanceof DefaultMutableTreeNode n && n.getUserObject() instanceof Page p && p.path().equals(path)) {
-                tree.setSelectionRow(i);
-                final int row = i;
-                // Keep the top of the tree in view when the row is near it, so
-                // the row's group heading is not scrolled away.
-                SwingUtilities.invokeLater(() -> {
-                    Rectangle r = tree.getRowBounds(row);
-                    if (r == null) return;
-                    int room = tree.getParent() == null ? 0 : tree.getParent().getHeight();
-                    if (r.y + r.height <= room) tree.scrollRectToVisible(new Rectangle(0, 0, 1, 1));
-                    else tree.scrollRowToVisible(row);
-                });
-                return;
-            }
+    /** Select the page's row, unfolding the group it is in when that is folded. */
+    static void selectPath(JTree tree, String path) {
+        DefaultMutableTreeNode root = (DefaultMutableTreeNode) tree.getModel().getRoot();
+        java.util.Enumeration<?> nodes = root.depthFirstEnumeration();
+        while (nodes.hasMoreElements()) {
+            DefaultMutableTreeNode n = (DefaultMutableTreeNode) nodes.nextElement();
+            if (!(n.getUserObject() instanceof Page p) || !p.path().equals(path)) continue;
+            javax.swing.tree.TreePath at = new javax.swing.tree.TreePath(n.getPath());
+            tree.expandPath(at.getParentPath());
+            tree.setSelectionPath(at);
+            // Keep the top of the tree in view when the row is near it, so
+            // the row's group heading is not scrolled away.
+            SwingUtilities.invokeLater(() -> {
+                int row = tree.getRowForPath(at);
+                Rectangle r = row < 0 ? null : tree.getRowBounds(row);
+                if (r == null) return;
+                int room = tree.getParent() == null ? 0 : tree.getParent().getHeight();
+                if (r.y + r.height <= room) tree.scrollRectToVisible(new Rectangle(0, 0, 1, 1));
+                else tree.scrollRowToVisible(row);
+            });
+            return;
         }
     }
 

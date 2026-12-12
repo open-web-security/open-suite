@@ -236,7 +236,13 @@ public class SettingsPage extends OptionsPage {
                 // BoxLayout sizes by the minimum and maximum, which a set preferred size does not change.
                 // A text field with a column count takes its width from that, whatever size it was given.
                 if (jc.isPreferredSizeSet() && jc instanceof JTextField tf) tf.setColumns(0);
-                if (jc.isPreferredSizeSet()) { jc.setMinimumSize(jc.getPreferredSize()); jc.setMaximumSize(jc.getPreferredSize()); }
+                if (jc.isPreferredSizeSet()) {
+                    Dimension size = jc.getPreferredSize();
+                    // A text field gives way when the row is wider than the window (a folder or a key can be scrolled
+                    // through); a button or a number keeps its size.
+                    jc.setMinimumSize(jc instanceof JTextField ? new Dimension(Math.min(size.width, Ui.em(90)), size.height) : size);
+                    jc.setMaximumSize(size);
+                }
             }
             width += c.getPreferredSize().width;
             p.add(c);
