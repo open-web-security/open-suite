@@ -79,7 +79,10 @@ public class SearchWindow extends JFrame {
         table.getSelectionModel().addListSelectionListener(e -> showSelected());
 
         setContentPane(root);
-        setSize(1000, 700);
+        // The options and the locations sit side by side above the table; narrower than they need, a tick box loses its text.
+        int needs = north.getPreferredSize().width + 20;
+        setMinimumSize(new Dimension(needs, 400));
+        setSize(Math.max(1000, needs), 700);
         setLocationRelativeTo(ctx.frame());
     }
 

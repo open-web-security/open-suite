@@ -32,6 +32,7 @@ final class WsFilterDialog extends JDialog {
         port.setColumns(6);
         setContentPane(build());
         pack();
+        setMinimumSize(getPreferredSize());   // the four boxes are side by side; narrower than they are, the last is cut
         setLocationRelativeTo(owner);
     }
 

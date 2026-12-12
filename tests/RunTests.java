@@ -223,6 +223,7 @@ public final class RunTests {
         new opensuite.ui.HelpActionsTest().run();
         new opensuite.ui.AdvisoryEvidenceTest().run();
         new opensuite.ui.SearchWindowTest().run();
+        new opensuite.ui.DialogFitTest().run();
         new opensuite.core.MigrationTest().run();
         new opensuite.proxy.BrowserInstallerTest().run();
         new opensuite.proxy.StartPageTest().run();
