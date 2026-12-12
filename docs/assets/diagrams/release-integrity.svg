@@ -13,7 +13,7 @@
 
   <rect x="40" y="108" width="1020" height="68" rx="10" fill="#e6eef7" stroke="#3f5b78" stroke-width="1.6"/>
   <text x="58" y="136" font-family="Arial, Helvetica, sans-serif" font-size="16" font-weight="bold" fill="#1b2a3a">Built and smoke-tested artifacts</text>
-  <text x="58" y="159" font-family="Arial, Helvetica, sans-serif" font-size="12.5" fill="#52657c">opensuite-x86_64.appimage, opensuite-macos-arm64.dmg and opensuite-windows-x64.zip built with pinned inputs</text>
+  <text x="58" y="159" font-family="Arial, Helvetica, sans-serif" font-size="12.5" fill="#52657c">opensuite-linux-x64.appimage, opensuite-macos-arm64.dmg and opensuite-windows-x64.zip built with pinned inputs</text>
 
   <rect x="40" y="210" width="490" height="110" rx="10" fill="#f4f7fb" stroke="#6b7c93" stroke-width="1.5"/>
   <text x="58" y="240" font-family="Arial, Helvetica, sans-serif" font-size="15" font-weight="bold" fill="#1b2a3a">Release notes: Checksums (SHA-256)</text>

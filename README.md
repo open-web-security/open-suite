@@ -5,7 +5,7 @@
 <p>Free and open-source web security testing, built on the trusted ZAP engine.</p>
 
 <p>
-<a href="https://github.com/open-web-security/open-suite/releases/latest/download/opensuite-x86_64.appimage"><img src="https://img.shields.io/badge/Download-AppImage%20for%20Linux-26639C?style=for-the-badge&labelColor=414143&logo=linux&logoColor=white" alt="Download the latest AppImage for Linux"></a>
+<a href="https://github.com/open-web-security/open-suite/releases/latest/download/opensuite-linux-x64.appimage"><img src="https://img.shields.io/badge/Download-AppImage%20for%20Linux-26639C?style=for-the-badge&labelColor=414143&logo=linux&logoColor=white" alt="Download the latest AppImage for Linux"></a>
 &nbsp;
 <a href="https://github.com/open-web-security/open-suite/releases/latest/download/opensuite-macos-arm64.dmg"><img src="https://img.shields.io/badge/Download-Mac%20(Apple%20Silicon)-26639C?style=for-the-badge&labelColor=414143&logo=apple&logoColor=white" alt="Download the latest disk image for Apple Silicon Macs"></a>
 &nbsp;
@@ -25,7 +25,7 @@
 Download and run it:
 
 ```sh
-f=opensuite-x86_64.appimage \
+f=opensuite-linux-x64.appimage \
   && wget https://github.com/open-web-security/open-suite/releases/latest/download/$f \
   && chmod +x $f \
   && ./$f
@@ -220,19 +220,19 @@ audited as you browse.
 Download the one file and run it. There is nothing to install: the AppImage
 carries its own Java runtime, the scan engine and the testing browser inside it.
 
-**[Download the latest AppImage](https://github.com/open-web-security/open-suite/releases/latest/download/opensuite-x86_64.appimage)** - this link always points at the newest release.
+**[Download the latest AppImage](https://github.com/open-web-security/open-suite/releases/latest/download/opensuite-linux-x64.appimage)** - this link always points at the newest release.
 
 Linux does not let a freshly downloaded file run until you allow it, so the
 first time you need to mark it runnable. The quickest way, no terminal needed:
 
-1. Right-click the downloaded **opensuite-x86_64.appimage** and choose **Properties**.
+1. Right-click the downloaded **opensuite-linux-x64.appimage** and choose **Properties**.
 2. On the **Permissions** tab, tick **Allow executing file as a program**.
 3. Close, then **double-click** the file to launch Open Suite.
 
 Prefer the terminal? One command does the same:
 
 ```sh
-f=opensuite-x86_64.appimage \
+f=opensuite-linux-x64.appimage \
   && wget https://github.com/open-web-security/open-suite/releases/latest/download/$f \
   && chmod +x $f \
   && ./$f
@@ -305,7 +305,7 @@ release jar, `./package-appimage.sh` packs the AppImage that is published, and
 `./package-macos.sh` builds the Mac disk image (on a Mac of the kind it is for, or by
 hand with the macOS app workflow), and `./package-windows.sh` builds the Windows
 zip (in Git Bash on Windows, or by hand with the Windows app workflow).
-On 64-bit ARM Linux, `./package-appimage.sh` builds `dist/opensuite-aarch64.appimage`
+On 64-bit ARM Linux, `./package-appimage.sh` builds `dist/opensuite-linux-arm64.appimage`
 with the runtime and the scan engine but no browser, since no Chromium snapshot
 is built for ARM64 Linux; it uses the system's Chromium and chromedriver instead.
 

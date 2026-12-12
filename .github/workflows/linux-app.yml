@@ -57,7 +57,7 @@ jobs:
         if: always()
         with:
           name: opensuite-linux-x86_64
-          path: dist/opensuite-x86_64.appimage
+          path: dist/opensuite-linux-x64.appimage
           retention-days: 14
           compression-level: 0
 
@@ -72,8 +72,8 @@ jobs:
             echo "built commit $(git rev-parse HEAD) does not match release target $expected" >&2
             exit 1
           fi
-          gh release upload "$RELEASE" dist/opensuite-x86_64.appimage --repo "$GITHUB_REPOSITORY" --clobber
-          sha256sum dist/opensuite-x86_64.appimage | tee -a "$GITHUB_STEP_SUMMARY"
+          gh release upload "$RELEASE" dist/opensuite-linux-x64.appimage --repo "$GITHUB_REPOSITORY" --clobber
+          sha256sum dist/opensuite-linux-x64.appimage | tee -a "$GITHUB_STEP_SUMMARY"
 
   # The same AppImage for 64-bit ARM Linux. It carries no browser (no Chromium
   # snapshot is built for ARM64 Linux) and uses the system's Chromium and
@@ -114,13 +114,13 @@ jobs:
           sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 || true
           Xvfb :99 -screen 0 1920x1080x24 >/dev/null 2>&1 &
           sleep 2
-          DISPLAY=:99 tools/smoke-test-linux.sh dist/opensuite-aarch64.appimage
+          DISPLAY=:99 tools/smoke-test-linux.sh dist/opensuite-linux-arm64.appimage
 
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: opensuite-linux-aarch64
-          path: dist/opensuite-aarch64.appimage
+          path: dist/opensuite-linux-arm64.appimage
           retention-days: 14
           compression-level: 0
 
@@ -135,5 +135,5 @@ jobs:
             echo "built commit $(git rev-parse HEAD) does not match release target $expected" >&2
             exit 1
           fi
-          gh release upload "$RELEASE" dist/opensuite-aarch64.appimage --repo "$GITHUB_REPOSITORY" --clobber
-          sha256sum dist/opensuite-aarch64.appimage | tee -a "$GITHUB_STEP_SUMMARY"
+          gh release upload "$RELEASE" dist/opensuite-linux-arm64.appimage --repo "$GITHUB_REPOSITORY" --clobber
+          sha256sum dist/opensuite-linux-arm64.appimage | tee -a "$GITHUB_STEP_SUMMARY"

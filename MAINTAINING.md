@@ -69,7 +69,7 @@ position for each platform, record the archives' sha256 in `tools/versions`
 and in `BrowserInstaller.java`, and run the smoke tests.
 
 Test a local build by hand (`./package-appimage.sh` makes
-`dist/opensuite-x86_64.appimage`), commit and push, then:
+`dist/opensuite-linux-x64.appimage`), commit and push, then:
 
 ```
 ./publish.sh <notes.md>               # drafts the release and starts the builds
@@ -203,7 +203,7 @@ Verify portability after building: every binary in the AppImage should require n
 newer than `GLIBC_2.17`:
 
 ```
-dist/opensuite-x86_64.appimage --appimage-extract >/dev/null
+dist/opensuite-linux-x64.appimage --appimage-extract >/dev/null
 find squashfs-root -type f \( -name '*.so*' -o -perm -u+x \) \
   -exec sh -c 'readelf -V "$1" 2>/dev/null | grep -oE "GLIBC_[0-9]+\.[0-9]+"' _ {} \; \
   | sort -V | tail -1

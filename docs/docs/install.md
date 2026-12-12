@@ -16,30 +16,30 @@ Get the files from the [download page]({{ site.baseurl }}/download/) or from the
 
 | Platform | Package | Asset | Requirements |
 |----------|---------|-------|--------------|
-| Linux x86-64 | AppImage | `opensuite-x86_64.appimage` | glibc 2.25 or newer |
+| Linux x86-64 | AppImage | `opensuite-linux-x64.appimage` | glibc 2.25 or newer |
 | macOS 12 or later, Apple Silicon | Disk image | `opensuite-macos-arm64.dmg` | Apple Silicon (arm64) |
 | macOS 12 or later, Intel | Disk image | `opensuite-macos-x64.dmg` | Intel (x86-64) |
 | Windows 10 or 11, 64-bit | Portable ZIP | `opensuite-windows-x64.zip` | 64-bit Windows |
-| Linux ARM64 | AppImage | `opensuite-aarch64.appimage` | The distribution's Chromium and chromedriver, the same version |
+| Linux ARM64 | AppImage | `opensuite-linux-arm64.appimage` | The distribution's Chromium and chromedriver, the same version |
 
-There are **no 32-bit release builds**. The code is portable Java, but the packaged runtime and browser are pinned per platform. The Linux ARM64 AppImage (`opensuite-aarch64.appimage`, or built from source with `./package-appimage.sh`) carries the runtime and the scan engine but no browser, since no Chromium snapshot is built for ARM64 Linux: install the distribution's Chromium and its driver (for example `chromium` and `chromium-driver` on Debian), and Open Suite uses those.
+There are **no 32-bit release builds**. The code is portable Java, but the packaged runtime and browser are pinned per platform. The Linux ARM64 AppImage (`opensuite-linux-arm64.appimage`, or built from source with `./package-appimage.sh`) carries the runtime and the scan engine but no browser, since no Chromium snapshot is built for ARM64 Linux: install the distribution's Chromium and its driver (for example `chromium` and `chromium-driver` on Debian), and Open Suite uses those.
 
 ## Linux (AppImage)
 
-Download `opensuite-x86_64.appimage`. Linux does not run a freshly downloaded file until you allow it, so mark it executable first.
+Download `opensuite-linux-x64.appimage`. Linux does not run a freshly downloaded file until you allow it, so mark it executable first.
 
 With the file manager, no terminal needed:
 
-1. Right-click **opensuite-x86_64.appimage** and choose **Properties**.
+1. Right-click **opensuite-linux-x64.appimage** and choose **Properties**.
 2. On the **Permissions** tab, tick **Allow executing file as a program**.
 3. Close the dialog and double-click the file to launch Open Suite.
 
 Or from a terminal:
 
 ```sh
-wget https://github.com/open-web-security/open-suite/releases/latest/download/opensuite-x86_64.appimage
-chmod +x opensuite-x86_64.appimage
-./opensuite-x86_64.appimage
+wget https://github.com/open-web-security/open-suite/releases/latest/download/opensuite-linux-x64.appimage
+chmod +x opensuite-linux-x64.appimage
+./opensuite-linux-x64.appimage
 ```
 
 Nothing is installed, and the browser and engine are inside the AppImage. It runs across mainstream distributions because the bundled runtime is built against an old glibc.
@@ -60,7 +60,7 @@ The program is not signed, so Windows SmartScreen asks once before the first sta
 
 ## Common startup problems
 
-- **The AppImage does nothing when double-clicked.** It is not executable yet. Use the file manager's Properties dialog as above, or `chmod +x opensuite-x86_64.appimage`.
+- **The AppImage does nothing when double-clicked.** It is not executable yet. Use the file manager's Properties dialog as above, or `chmod +x opensuite-linux-x64.appimage`.
 - **macOS says the app cannot be opened.** This is expected on first launch because the app is ad hoc signed and not notarised. Use **System Settings > Privacy & Security > Open Anyway**.
 - **SmartScreen blocks the Windows program.** Click **More info**, then **Run anyway**. The ZIP is not signed.
 - **A blank white window on a tiling compositor.** Under sway, i3, Hyprland, river, dwl, bspwm and labwc, Java's X11 toolkit needs a hint. The AppImage and the dev launcher set `_JAVA_AWT_WM_NONREPARENTING=1` for these desktops automatically; if you launch the app another way, set that environment variable yourself before starting it.

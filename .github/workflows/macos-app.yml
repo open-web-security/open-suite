@@ -141,8 +141,8 @@ jobs:
           state="$(python3 - <<'PY'
           import json, re
           r = json.load(open("release.json"))
-          want = ["opensuite-x86_64.appimage", "opensuite-macos-arm64.dmg", "opensuite-macos-x64.dmg",
-                  "opensuite-windows-x64.zip", "opensuite-aarch64.appimage"]
+          want = ["opensuite-linux-x64.appimage", "opensuite-macos-arm64.dmg", "opensuite-macos-x64.dmg",
+                  "opensuite-windows-x64.zip", "opensuite-linux-arm64.appimage"]
           have = {a["name"] for a in r["assets"]}
           if r["isDraft"]: print("draft")
           elif not re.search(r"^## Not here yet", r["body"] or "", re.M): print("complete")

@@ -81,7 +81,7 @@
   <path d="M 250 650 L 250 676" fill="none" stroke="#6b7c93" stroke-width="1.6" marker-end="url(#arrow)"/>
   <path d="M 520 715 L 556 715" fill="none" stroke="#6b7c93" stroke-width="1.6" marker-end="url(#arrow)"/>
 
-  <text x="40" y="795" font-family="Arial, Helvetica, sans-serif" font-size="12" fill="#52657c">Permanent links: /releases/latest/download/opensuite-x86_64.appimage, opensuite-macos-arm64.dmg, opensuite-windows-x64.zip</text>
+  <text x="40" y="795" font-family="Arial, Helvetica, sans-serif" font-size="12" fill="#52657c">Permanent links: /releases/latest/download/opensuite-linux-x64.appimage, opensuite-macos-arm64.dmg, opensuite-windows-x64.zip</text>
   <text x="40" y="820" font-family="Arial, Helvetica, sans-serif" font-size="12" fill="#52657c">The jar is not published. All three platform packages are built, smoke-tested and attached on GitHub.</text>
   <text x="40" y="845" font-family="Arial, Helvetica, sans-serif" font-size="12" fill="#52657c">The testing browser is bundled by the platform packages, or downloaded on first use.</text>
 </svg>

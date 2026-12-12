@@ -20,7 +20,7 @@ The permanent links use `/releases/latest/download/<asset>` and always serve the
 
 ### Linux AppImage
 
-Download the new `opensuite-x86_64.appimage` over the old one, mark it executable again if your file manager does not keep the bit, and run the new file. The asset keeps a fixed name, so the permanent link always gives you the newest build. A copy of the old AppImage that is already running keeps running from its own file; restart it to use the new build.
+Download the new `opensuite-linux-x64.appimage` over the old one, mark it executable again if your file manager does not keep the bit, and run the new file. The asset keeps a fixed name, so the permanent link always gives you the newest build. A copy of the old AppImage that is already running keeps running from its own file; restart it to use the new build.
 
 ### macOS disk image
 

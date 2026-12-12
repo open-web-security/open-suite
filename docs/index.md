@@ -109,7 +109,7 @@ description: Free and open-source web security testing - an intercepting proxy a
     <div class="steps">
       <h3>From the terminal (Linux AppImage)</h3>
       <p>Fetch and start the latest Linux AppImage with one command. The permanent link always serves the newest release.</p>
-      <pre class="copy"><code>f=opensuite-x86_64.appimage \
+      <pre class="copy"><code>f=opensuite-linux-x64.appimage \
   &amp;&amp; wget https://github.com/open-web-security/open-suite/releases/latest/download/$f \
   &amp;&amp; chmod +x $f \
   &amp;&amp; ./$f</code><button type="button" aria-label="Copy the command">Copy</button></pre>

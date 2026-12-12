@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Build a single-file, self-contained Open Suite AppImage for Linux.
 #
-# The result (dist/opensuite-x86_64.appimage, or dist/opensuite-aarch64.appimage
+# The result (dist/opensuite-linux-x64.appimage, or dist/opensuite-linux-arm64.appimage
 # on 64-bit ARM) bundles a Java runtime and the scan engine, so a user downloads
 # one file and runs it, with nothing installed, no Java, no terminal. It works
 # across distributions.
@@ -16,11 +16,13 @@ source "$DIR/tools/versions"
 # The AppImage is for the machine it is built on. On 64-bit ARM the pinned tools
 # are their aarch64 builds, and the browser is left out (see fetch-browser.sh).
 case "$(uname -m)" in
-    x86_64)  ARCH=x86_64;  AIT_SHA="$APPIMAGETOOL_SHA256";     AIR_SHA="$APPIMAGE_RUNTIME_SHA256" ;;
-    aarch64) ARCH=aarch64; AIT_SHA="$APPIMAGETOOL_SHA256_ARM"; AIR_SHA="$APPIMAGE_RUNTIME_SHA256_ARM" ;;
+    x86_64)  ARCH=x86_64;  NAME=x64;   AIT_SHA="$APPIMAGETOOL_SHA256";     AIR_SHA="$APPIMAGE_RUNTIME_SHA256" ;;
+    aarch64) ARCH=aarch64; NAME=arm64; AIT_SHA="$APPIMAGETOOL_SHA256_ARM"; AIR_SHA="$APPIMAGE_RUNTIME_SHA256_ARM" ;;
     *) echo "No AppImage build for $(uname -m)" >&2; exit 1 ;;
 esac
-OUT="opensuite-$ARCH.appimage"
+# The file is named as the Mac and Windows ones are: the system, then x64 or arm64.
+# ARCH stays the machine's own name, which the AppImage tools are published under.
+OUT="opensuite-linux-$NAME.appimage"
 
 # The AppImage runtime must be built from the pinned portable JDK (old glibc),
 # or the packaged app only starts on machines as new as the build host (it quits

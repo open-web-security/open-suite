@@ -12,11 +12,11 @@ lead: Check a download's SHA-256 digest against the release notes and GitHub's a
 
 Download Open Suite from the [GitHub releases of open-web-security/open-suite](https://github.com/open-web-security/open-suite/releases/latest) or from the links on the [download page]({{ site.baseurl }}/download/). Do not use third-party mirrors or copies shared elsewhere. The permanent links use `/releases/latest/download/<asset>`:
 
-- `opensuite-x86_64.appimage`
+- `opensuite-linux-x64.appimage`
 - `opensuite-macos-arm64.dmg`
 - `opensuite-macos-x64.dmg`
 - `opensuite-windows-x64.zip`
-- `opensuite-aarch64.appimage`
+- `opensuite-linux-arm64.appimage`
 
 `latest/download` always serves the newest release, so check which tag it resolves to before assuming you have a particular version. On GitHub, open the releases page and look at the tag the latest link points at, or follow the link and check the tag in the resulting URL. The build identifier in the app's title bar and About box is a UTC timestamp such as `20261203-190612`, which is also the release tag.
 
@@ -32,7 +32,7 @@ Compute the SHA-256 digest of the file on your machine and check that all 64 hex
 On Linux:
 
 ```sh
-sha256sum opensuite-x86_64.appimage
+sha256sum opensuite-linux-x64.appimage
 ```
 
 On macOS:

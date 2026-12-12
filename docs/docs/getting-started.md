@@ -16,10 +16,10 @@ It is built for penetration testers, bug bounty hunters, AppSec engineers and st
 
 Open Suite ships one self-contained download per supported platform:
 
-- **Linux x86-64**: an AppImage (`opensuite-x86_64.appimage`) needing glibc 2.25 or newer.
+- **Linux x86-64**: an AppImage (`opensuite-linux-x64.appimage`) needing glibc 2.25 or newer.
 - **macOS 12 or later**: a disk image, `opensuite-macos-arm64.dmg` for Apple Silicon or `opensuite-macos-x64.dmg` for Intel.
 - **Windows 10 or 11, 64-bit**: a portable ZIP (`opensuite-windows-x64.zip`).
-- **Linux ARM64**: an AppImage (`opensuite-aarch64.appimage`) that uses the system's Chromium and chromedriver.
+- **Linux ARM64**: an AppImage (`opensuite-linux-arm64.appimage`) that uses the system's Chromium and chromedriver.
 
 There are no 32-bit builds. The Java code is portable, but the packaged runtime and browser are pinned for each platform above.
 

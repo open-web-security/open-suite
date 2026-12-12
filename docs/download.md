@@ -22,8 +22,8 @@ description: Download Open Suite for Linux, macOS or Windows, with system requir
           <li>Runs across mainstream distributions</li>
           <li>Java, ZAP engine and browser bundled</li>
         </ul>
-        <a class="btn btn-primary" href="https://github.com/open-web-security/open-suite/releases/latest/download/opensuite-x86_64.appimage">Download AppImage</a>
-        <a class="btn btn-primary" href="https://github.com/open-web-security/open-suite/releases/latest/download/opensuite-aarch64.appimage">ARM64 AppImage</a>
+        <a class="btn btn-primary" href="https://github.com/open-web-security/open-suite/releases/latest/download/opensuite-linux-x64.appimage">Download AppImage</a>
+        <a class="btn btn-primary" href="https://github.com/open-web-security/open-suite/releases/latest/download/opensuite-linux-arm64.appimage">ARM64 AppImage</a>
       </div>
       <div class="tile" id="macos">
         <h2>{% include os-mac.html %} macOS</h2>
@@ -62,11 +62,11 @@ description: Download Open Suite for Linux, macOS or Windows, with system requir
         <table>
           <thead><tr><th>System</th><th>Package</th><th>Minimum</th></tr></thead>
           <tbody>
-            <tr><td>Linux x86-64</td><td><code>opensuite-x86_64.appimage</code></td><td>glibc 2.25 or newer; desktop with FUSE or AppImage extraction</td></tr>
+            <tr><td>Linux x86-64</td><td><code>opensuite-linux-x64.appimage</code></td><td>glibc 2.25 or newer; desktop with FUSE or AppImage extraction</td></tr>
             <tr><td>macOS Apple Silicon</td><td><code>opensuite-macos-arm64.dmg</code></td><td>macOS 12 or later on Apple Silicon</td></tr>
             <tr><td>macOS Intel</td><td><code>opensuite-macos-x64.dmg</code></td><td>macOS 12 or later on an Intel Mac</td></tr>
             <tr><td>Windows x64</td><td><code>opensuite-windows-x64.zip</code></td><td>64-bit Windows 10 or 11</td></tr>
-            <tr><td>Linux ARM64</td><td><code>opensuite-aarch64.appimage</code></td><td>The distribution's Chromium and chromedriver, the same version</td></tr>
+            <tr><td>Linux ARM64</td><td><code>opensuite-linux-arm64.appimage</code></td><td>The distribution's Chromium and chromedriver, the same version</td></tr>
           </tbody>
         </table>
       </div>
@@ -75,7 +75,7 @@ description: Download Open Suite for Linux, macOS or Windows, with system requir
       <h2>Installation</h2>
       <h3>Linux</h3>
       <p>Make the AppImage executable and start it. In a file manager, right-click the file, open Properties, then the Permissions tab and tick <em>Allow executing file as a program</em>. Or use a terminal:</p>
-      <pre class="copy"><code>f=opensuite-x86_64.appimage \
+      <pre class="copy"><code>f=opensuite-linux-x64.appimage \
   &amp;&amp; wget https://github.com/open-web-security/open-suite/releases/latest/download/$f \
   &amp;&amp; chmod +x $f \
   &amp;&amp; ./$f</code><button type="button" aria-label="Copy the commands">Copy</button></pre>
