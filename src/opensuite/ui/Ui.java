@@ -1163,6 +1163,14 @@ public final class Ui {
         return at11 + (int) Math.round(now - small);
     }
 
+    /** The width of the widest of these texts in this font at the size in use, rounded up. */
+    public static int widest(Font font, String... texts) {
+        java.awt.font.FontRenderContext frc = new java.awt.font.FontRenderContext(null, true, false);
+        double most = 0;
+        for (String t : texts) most = Math.max(most, font.getStringBounds(t, frc).getWidth());
+        return (int) Math.ceil(most);
+    }
+
     public static JPanel labelled(String label, int labelWidth, JComponent control, int rowHeight) {
         int height = tall(rowHeight);
         JLabel l = label(label);
