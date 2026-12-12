@@ -18,8 +18,8 @@ import java.util.Date;
 import java.util.List;
 
 /**
- * The collaborator tab: an out-of-band interaction view, in the spirit of the
- * out-of-band application testing and ZAP's OAST.
+ * The collaborator tab: a view of the out-of-band interactions (DNS lookups,
+ * HTTP requests, mail) that a payload sets off.
  *
  * <p>It drives one {@link Collaborator} session. The top bar mints a payload to
  * copy into a manual test and shows the registration status; the table lists
@@ -96,9 +96,9 @@ public class CollaboratorTool implements ToolModule {
         opensuite.ui.RowSelection.watch(table, model::at, this::showSelected);
         installRowMenu();
 
-        // Detail area as tabs, rebuilt per interaction so the set matches the
-        // protocol of each interaction: a DNS lookup shows the query, an
-        // HTTP request shows both the request and the response the server sent.
+        // Detail area as tabs, rebuilt per interaction so the set matches its
+        // protocol: a DNS lookup shows the query, an HTTP request shows both the
+        // request and the response the server sent.
         detailTabs = new JTabbedPane();
         // A narrow pane scrolls its tabs; it never stacks them over several rows.
         detailTabs.setTabLayoutPolicy(JTabbedPane.SCROLL_TAB_LAYOUT);
@@ -374,8 +374,8 @@ public class CollaboratorTool implements ToolModule {
         if (i == null) return;
         if (viewed.add(i)) { table.repaint(); showUnread(); }
 
-        // Description, in plain words and naming the query type
-        // for a DNS lookup.
+        // Description: what the server received, from which address and when,
+        // naming the query type for a DNS lookup.
         StringBuilder d = new StringBuilder();
         if (i.isDns()) {
             String qt = i.queryType().isBlank() ? "" : " of type " + i.queryType();
@@ -396,7 +396,7 @@ public class CollaboratorTool implements ToolModule {
         d.append(" at ").append(i.timestamp()).append(".");
         detailTabs.addTab("description", textTab(d.toString(), true));
 
-        // Per-protocol tabs, one set for each kind of interaction.
+        // One tab for each part the protocol carries.
         if (i.isDns()) {
             detailTabs.addTab("DNS query", textTab(orNone(i.rawRequest(), "query"), false));
         } else if (i.isHttp()) {

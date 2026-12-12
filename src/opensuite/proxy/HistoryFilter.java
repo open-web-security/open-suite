@@ -11,8 +11,7 @@ import java.util.regex.Pattern;
 /**
  * The display filter applied to a history or site-map table.
  *
- * <p>It holds two independent searches, each with its own share of
- * the job:
+ * <p>It holds two independent searches, each for its own job:
  *
  * <ul>
  *   <li>{@link #urlSearch} is the fast one. It matches the URL only, so typing in

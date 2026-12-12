@@ -10,9 +10,8 @@ import java.awt.*;
  * The filter popup for a history or site-map table.
  *
  * <p>This is the thorough half of the search. It gathers every structural filter
- * and the full-text search term into one dialog, the way a full set of
- * filter settings do, so the bar beside the table stays a one-line summary and
- * the quick box beside it stays a fast URL search.
+ * and the full-text search term into one dialog, so the bar beside the table
+ * stays a one-line summary and the quick box beside it stays a fast URL search.
  *
  * <p>The dialog edits the live {@link HistoryFilter} and calls back on apply, so
  * the table re-filters immediately. Revert puts the controls back to the
