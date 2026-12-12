@@ -966,10 +966,6 @@ public final class Ui {
         SwingUtilities.invokeLater(fit);
     }
 
-    /**
-     * A scroll pane with no box around it, for a table or list that fills one
-     * side of a split pane: the divider's hairline is its only edge.
-     */
     /** Call {@code run} whenever the text of {@code field} changes, however it changes. */
     public static void onEdit(javax.swing.text.JTextComponent field, Runnable run) {
         field.getDocument().addDocumentListener(new javax.swing.event.DocumentListener() {
@@ -979,6 +975,10 @@ public final class Ui {
         });
     }
 
+    /**
+     * A scroll pane with no box around it, for a table or list that fills one
+     * side of a split pane: the divider's hairline is its only edge.
+     */
     public static JScrollPane scrollPlain(Component c) {
         JScrollPane s = scroll(c);
         s.setBorder(BorderFactory.createEmptyBorder());
