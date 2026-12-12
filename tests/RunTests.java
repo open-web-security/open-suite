@@ -79,6 +79,7 @@ public final class RunTests {
         new opensuite.sequencer.CharacterTransitionTest().run();
         new opensuite.comparer.DiffMemoryTest().run();
         new opensuite.comparer.SemanticDiffTest().run();
+        new opensuite.comparer.CompareMaskTest().run();
         new opensuite.locator.LocatorSearchTest().run();
         new opensuite.comparer.DiffSingleLineTest().run();
         new opensuite.sequencer.FormFieldScanTest().run();

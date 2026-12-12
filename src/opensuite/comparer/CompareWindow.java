@@ -25,11 +25,16 @@ final class CompareWindow extends JFrame {
         catch (Exception e) { return false; }
     }
 
-    CompareWindow(ComparerTool.Item one, ComparerTool.Item two, boolean words, Frame owner) {
-        List<Diff.Block> blocks = Diff.compare(one.data(), two.data(), words);
+    CompareWindow(ComparerTool.Item one, ComparerTool.Item two, boolean words, Frame owner) { this(one, two, words, owner, CompareMask.NONE); }
+
+    /** With {@code mask}, the parts it finds are left out of the comparison and shown as {@link CompareMask#PLACEHOLDER}; the Hex tabs show the items as they are. */
+    CompareWindow(ComparerTool.Item one, ComparerTool.Item two, boolean words, Frame owner, CompareMask mask) {
+        CompareMask.Masked left0 = mask.apply(one.data()), right0 = mask.apply(two.data());
+        byte[] a = left0.data(), b = right0.data();
+        List<Diff.Block> blocks = Diff.compare(a, b, words);
         int differences = Diff.differences(blocks);
         setTitle((words ? "Word" : "Byte") + " compare of #" + one.id() + " and #" + two.id()
-                + "  (" + differences + (differences == 1 ? " difference" : " differences") + ")");
+                + "  (" + differences + (differences == 1 ? " difference" : " differences") + (mask.isEmpty() ? "" : ", masked") + ")");
         setDefaultCloseOperation(DISPOSE_ON_CLOSE);
 
         JTextPane left = pane();
@@ -43,11 +48,21 @@ final class CompareWindow extends JFrame {
         centre.setOpaque(false);
         centre.add(side(one.data(), leftScroll));
         centre.add(side(two.data(), rightScroll));
+        int skipped = left0.skipped() + right0.skipped();
 
         JPanel root = new JPanel(new BorderLayout(0, 8));
         root.setBorder(Ui.pad(10, 10, 10, 10));
         root.add(centre, BorderLayout.CENTER);
-        root.add(footer(leftScroll, rightScroll), BorderLayout.SOUTH);
+        JPanel south = new JPanel(new BorderLayout(0, 4));
+        south.setOpaque(false);
+        if (!mask.isEmpty()) {
+            JLabel said = Ui.label("Masked: " + mask.describe() + ". Masked parts show as " + CompareMask.PLACEHOLDER + "."
+                    + (skipped > 0 ? " " + skipped + (skipped == 1 ? " mask was" : " masks were") + " too slow and left out." : ""));
+            said.setForeground(opensuite.ui.Theme.MUTED);
+            south.add(said, BorderLayout.NORTH);
+        }
+        south.add(footer(leftScroll, rightScroll), BorderLayout.CENTER);
+        root.add(south, BorderLayout.SOUTH);
 
         JTabbedPane tabs = new JTabbedPane();
         tabs.setFont(Ui.PLAIN);
@@ -55,15 +70,15 @@ final class CompareWindow extends JFrame {
         tabs.setOpaque(true);
         tabs.setBackground(root.getBackground());
         tabs.addTab("Differences", root);
-        tabs.addTab("Semantic", semantic(one, two));
+        tabs.addTab("Semantic", semantic(one, two, a, b));
         setContentPane(tabs);
         setSize(1100, 720);
         setLocationRelativeTo(owner);
     }
 
     /** What differs between the two read as HTTP: method, path, status, headers, cookies and parameters. */
-    private static JComponent semantic(ComparerTool.Item one, ComparerTool.Item two) {
-        List<SemanticDiff.Row> rows = SemanticDiff.compare(one.data(), two.data());
+    private static JComponent semantic(ComparerTool.Item one, ComparerTool.Item two, byte[] left, byte[] right) {
+        List<SemanticDiff.Row> rows = SemanticDiff.compare(left, right);
         if (rows == null || rows.isEmpty()) {
             JLabel say = Ui.label(rows == null ? "A semantic comparison needs two requests or two responses."
                     : "No difference in the method, path, status, headers, cookies or parameters.");

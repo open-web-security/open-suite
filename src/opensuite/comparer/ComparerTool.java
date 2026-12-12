@@ -215,10 +215,20 @@ public class ComparerTool implements ToolModule {
         compareBox.add(compareLabel, BorderLayout.NORTH);
         compareBox.add(compares, BorderLayout.CENTER);
 
+        JButton masks = Ui.button("Masks...", "Leave dates, ids and other values that differ every time out of a comparison");
+        masks.setBorder(Ui.pad(0, 0, 0, 0));
+        masks.setPreferredSize(Ui.buttonBlock(1));
+        masks.addActionListener(e -> { if (ctx != null) MaskDialog.ask(root, ctx.settings()); });
+        JPanel maskBox = new JPanel(new BorderLayout());
+        maskBox.setOpaque(false);
+        maskBox.setBorder(Ui.pad(0, 0, 14, 0));
+        maskBox.add(masks, BorderLayout.SOUTH);
+
         JPanel holder = new JPanel(new BorderLayout());
         holder.setOpaque(false);
         holder.setBorder(Ui.pad(LABEL_H + LABEL_GAP, 0, 1, 0));
         holder.add(actions, BorderLayout.NORTH);
+        holder.add(maskBox, BorderLayout.CENTER);
         holder.add(compareBox, BorderLayout.SOUTH);
         return holder;
     }
@@ -317,7 +327,7 @@ public class ComparerTool implements ToolModule {
         int second = secondList.getSelectedRow();
         if (first < 0 || second < 0 || first == second) return;
         CompareWindow w = new CompareWindow(items.get(first), items.get(second), asWords,
-                ctx == null ? null : ctx.frame());
+                ctx == null ? null : ctx.frame(), CompareMask.fromSettings(ctx == null ? null : ctx.settings()));
         w.setVisible(true);
     }
 
