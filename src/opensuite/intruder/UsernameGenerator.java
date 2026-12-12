@@ -50,6 +50,7 @@ class UsernameGenerator extends AbstractGenerator {
     }
 
     @Override public String label() { return " username generator"; }
+    @Override public String description() { return "Likely user names made from a list of people's names or email addresses."; }
     @Override public JComponent config() { return panel; }
     @Override public int count() { return generate().size(); }
     @Override public List<String> generate() { return usernames(List.of(names.getText().split("\\R")), keepDomain.isSelected(), CAP); }

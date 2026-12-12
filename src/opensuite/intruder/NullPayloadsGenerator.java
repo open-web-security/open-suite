@@ -39,6 +39,7 @@ class NullPayloadsGenerator extends AbstractGenerator {
     }
 
     @Override public String label() { return " null payloads"; }
+    @Override public String description() { return "Empty payloads, to send the base request a set number of times or until stopped."; }
     @Override public JComponent config() { return panel; }
 
     @Override public int count() {

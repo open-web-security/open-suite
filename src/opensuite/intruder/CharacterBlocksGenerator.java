@@ -36,6 +36,7 @@ class CharacterBlocksGenerator extends AbstractGenerator {
     }
 
     @Override public String label() { return " character blocks"; }
+    @Override public String description() { return "A string repeated to a range of lengths, to test how the application copes with long input."; }
     @Override public JComponent config() { return panel; }
     @Override public int count() { return blocks(base.getText(), num(min, 0), num(max, 0), num(step, 0), CAP, true).size(); }
     @Override public List<String> generate() { return blocks(base.getText(), num(min, 0), num(max, 0), num(step, 0), CAP, false); }

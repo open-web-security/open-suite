@@ -64,6 +64,7 @@ class DatesGenerator extends AbstractGenerator {
     }
 
     @Override public String label() { return " dates"; }
+    @Override public String description() { return "Dates from one day to another in steps, written to a pattern."; }
     @Override public JComponent config() { return panel; }
 
     @Override public List<String> generate() {

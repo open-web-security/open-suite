@@ -193,6 +193,7 @@ class SimpleListGenerator extends AbstractGenerator {
     }
 
     @Override public String label() { return " simple list"; }
+    @Override public String description() { return "A plain list of strings, each used as a payload."; }
     @Override public JComponent config() { return panel; }
 
     @Override public List<String> generate() {

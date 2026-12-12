@@ -53,6 +53,7 @@ class RecursiveGrepGenerator extends AbstractGenerator {
     }
 
     @Override public String label() { return " recursive grep"; }
+    @Override public String description() { return "Each payload after the first is taken from the response to the request before it."; }
     @Override public JComponent config() { return panel; }
     @Override public int count() { return settings().limit(); }
     @Override public List<String> generate() { return List.of(initial.getText()); }

@@ -545,7 +545,7 @@ public class IntruderTool implements ToolModule {
 
         List<PayloadSet> sets = payloads.activeSets();
         // Feed the marked positions' original values to transforming payload
-        // types (character and case substitution) so they have base items.
+        // types (character substitution, case modification) so they have base items.
         List<String> base = originalValues(positions.markedText());
         for (PayloadSet s : sets) s.setBase(base);
         final List<List<String>> materialised = new ArrayList<>();

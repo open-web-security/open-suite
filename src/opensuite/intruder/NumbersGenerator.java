@@ -49,6 +49,7 @@ class NumbersGenerator extends AbstractGenerator {
     }
 
     @Override public String label() { return " numbers"; }
+    @Override public String description() { return "Numbers in a range, in order or at random, written in decimal or hex."; }
     @Override public JComponent config() { return panel; }
 
     @Override public int count() {

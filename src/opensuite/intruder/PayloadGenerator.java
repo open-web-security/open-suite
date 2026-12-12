@@ -18,6 +18,9 @@ public interface PayloadGenerator {
     /** User-visible type name, exactly as it appears in the combo. */
     String label();
 
+    /** One sentence on what this type makes, shown under Payload configuration while it is the type chosen. */
+    String description();
+
     /** The configuration panel shown when this type is selected. */
     JComponent config();
 

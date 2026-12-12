@@ -19,25 +19,14 @@ class CopyOtherPayloadGenerator extends AbstractGenerator {
     private final JPanel panel;
 
     CopyOtherPayloadGenerator() {
-        setNumber.getDocument().addDocumentListener(new javax.swing.event.DocumentListener() {
-            @Override public void insertUpdate(javax.swing.event.DocumentEvent e) { fire(); }
-            @Override public void removeUpdate(javax.swing.event.DocumentEvent e) { fire(); }
-            @Override public void changedUpdate(javax.swing.event.DocumentEvent e) { fire(); }
-        });
+        fireOnEdit(setNumber);
         panel = new JPanel(new java.awt.BorderLayout());            // at the top, whatever the height
         panel.setOpaque(false);
-        panel.add(Ui.vbox(Ui.row(Ui.label("payload set to copy:"), Ui.natural(setNumber)),
-                note("Each request gets the payload the chosen set has in that request, then this set's processing rules are applied to it.")),
-                java.awt.BorderLayout.NORTH);
-    }
-
-    private static JTextArea note(String text) {
-        JTextArea n = Ui.note(text);
-        n.setBorder(Ui.pad(8, 0, 0, 0));
-        return n;
+        panel.add(Ui.vbox(Ui.row(Ui.label("payload set to copy:"), Ui.natural(setNumber))), java.awt.BorderLayout.NORTH);
     }
 
     @Override public String label() { return " copy other payload"; }
+    @Override public String description() { return "Each request gets the payload another set has in it, put through this set's processing rules."; }
     @Override public JComponent config() { return panel; }
 
     /** It makes none: the payloads come from the other set when the attack starts. */

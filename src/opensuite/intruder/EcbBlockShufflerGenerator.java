@@ -51,6 +51,7 @@ class EcbBlockShufflerGenerator extends AbstractGenerator {
     }
 
     @Override public String label() { return " ECB block shuffler"; }
+    @Override public String description() { return "Moves the blocks of an encrypted value around, to see whether the application notices a token whose blocks were rearranged."; }
     @Override public JComponent config() { return panel; }
     /** What {@link #generate} makes; nothing for a setting {@link #problem} refuses, so a value too long to work on is never built just to be counted. */
     @Override public int count() { return problem(null) != null ? 0 : generate().size(); }

@@ -73,6 +73,7 @@ class CustomIteratorGenerator extends AbstractGenerator {
     }
 
     @Override public String label() { return " custom iterator"; }
+    @Override public String description() { return "Every combination of the items in up to eight lists, each item followed by its list's separator."; }
     @Override public JComponent config() { return panel; }
 
     @Override public int count() {

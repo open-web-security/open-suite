@@ -38,7 +38,8 @@ class CaseSubstitutionGenerator extends AbstractGenerator {
         return m;
     }
 
-    @Override public String label() { return " case substitution"; }
+    @Override public String label() { return " case modification"; }
+    @Override public String description() { return "Variants of the original values in the payload positions, in each of the cases ticked below."; }
     @Override public JComponent config() { return panel; }
 
     @Override public int count() {

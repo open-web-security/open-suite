@@ -39,6 +39,7 @@ class BitFlipperGenerator extends AbstractGenerator {
     }
 
     @Override public String label() { return " bit flipper"; }
+    @Override public String description() { return "Flips one bit of a value at a time, to see whether the application notices a tampered token."; }
     @Override public JComponent config() { return panel; }
 
     @Override public int count() {

@@ -36,6 +36,7 @@ class CharacterFrobberGenerator extends AbstractGenerator {
     }
 
     @Override public String label() { return " character frobber"; }
+    @Override public String description() { return "Raises one character of a value by one at a time, to find which characters the application checks."; }
     @Override public JComponent config() { return panel; }
 
     @Override public int count() {

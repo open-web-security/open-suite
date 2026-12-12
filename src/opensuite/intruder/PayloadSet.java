@@ -15,19 +15,19 @@ public class PayloadSet extends JPanel {
     private final PayloadGenerator[] generators = {
             new SimpleListGenerator(),
             new RuntimeFileGenerator(),
+            new CustomIteratorGenerator(),
+            new CharacterSubstitutionGenerator(),
+            new CaseSubstitutionGenerator(),
+            new RecursiveGrepGenerator(),
+            new CharacterBlocksGenerator(),
             new NumbersGenerator(),
             new DatesGenerator(),
             new BruteForcerGenerator(),
             new NullPayloadsGenerator(),
-            new CharacterSubstitutionGenerator(),
-            new CaseSubstitutionGenerator(),
-            new CustomIteratorGenerator(),
-            new CharacterBlocksGenerator(),
             new CharacterFrobberGenerator(),
             new BitFlipperGenerator(),
-            new RecursiveGrepGenerator(),
-            new EcbBlockShufflerGenerator(),
             new UsernameGenerator(),
+            new EcbBlockShufflerGenerator(),
             new CopyOtherPayloadGenerator(),
     };
 
@@ -57,9 +57,9 @@ public class PayloadSet extends JPanel {
         });
 
         this.typeRow = summary(Ui.label("0"), Ui.label("0"));
-        JPanel config = Ui.section("Payload configuration",
-                "A plain list of strings, each used as a payload.",
-                cards);
+        JPanel config = Ui.section("Payload configuration", generators[0].description(), cards);
+        // The sentence under the heading says what the chosen type makes.
+        description = text(config, generators[0].description());
         setLayout(new BorderLayout());
         body = opensuite.ui.Sections.column(0, opensuite.ui.Sections.fill(typeRow), opensuite.ui.Sections.fill(config),
                 opensuite.ui.Sections.fill(processor));
@@ -92,6 +92,18 @@ public class PayloadSet extends JPanel {
 
     private void showCard(int i) {
         ((CardLayout) cards.getLayout()).show(cards, String.valueOf(i));
+        if (description != null) { description.setText(generators[i].description()); description.revalidate(); }
+    }
+
+    /** The sentence under the Payload configuration heading. */
+    private javax.swing.JTextArea description;
+
+    private static javax.swing.JTextArea text(java.awt.Container c, String text) {
+        for (java.awt.Component k : c.getComponents()) {
+            if (k instanceof javax.swing.JTextArea a && text.equals(a.getText())) return a;
+            if (k instanceof java.awt.Container kc) { javax.swing.JTextArea a = text(kc, text); if (a != null) return a; }
+        }
+        return null;
     }
 
     private PayloadGenerator current() { return generators[typeCombo.getSelectedIndex()]; }

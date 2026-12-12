@@ -34,6 +34,7 @@ class BruteForcerGenerator extends AbstractGenerator {
     private int max() { try { return Math.max(min(), Integer.parseInt(max.getText().trim())); } catch (Exception e) { return min(); } }
 
     @Override public String label() { return " brute forcer"; }
+    @Override public String description() { return "Every string of the given characters between a shortest and a longest length."; }
     @Override public JComponent config() { return panel; }
 
     @Override public int count() {

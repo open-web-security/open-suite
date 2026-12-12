@@ -45,6 +45,7 @@ class RuntimeFileGenerator extends AbstractGenerator {
     }
 
     @Override public String label() { return " runtime file"; }
+    @Override public String description() { return "Payloads read from a file, one per line, as the attack runs."; }
     @Override public JComponent config() { return panel; }
 
     @Override public List<String> generate() {
