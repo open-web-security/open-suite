@@ -392,12 +392,26 @@ public final class ZapApi {
         checked(call("network", "action", "setSocksProxyEnabled", p("enabled", "true")));
     }
 
+    /**
+     * The upstream proxy everything the engine sends goes through, with the user name and password it must give there: Open
+     * Suite's relay, which sends each request on following the user's network settings.
+     */
+    public synchronized void setHttpProxy(String host, int port, String realm, String user, String password) throws Exception {
+        checked(call("network", "action", "setHttpProxy", p("host", host, "port", String.valueOf(port),
+                "realm", realm, "username", user, "password", password)));
+        checked(call("network", "action", "setHttpProxyAuthEnabled", p("enabled", "true")));
+        checked(call("network", "action", "setHttpProxyEnabled", p("enabled", "true")));
+    }
+
     private int ownTimeout = -1;  // the engine's timeout before a scan first changed it
 
     /** How long the engine waits on a connection, in seconds: 0 is for ever, and below 0 puts back the engine's own. */
     public synchronized void setTimeoutSecs(int seconds) throws Exception {
         if (ownTimeout < 0) ownTimeout = Math.max(0, intOf(call("network", "view", "getConnectionTimeout", null), "getConnectionTimeout"));
-        call("network", "action", "setConnectionTimeout", p("timeout", String.valueOf(seconds < 0 ? ownTimeout : seconds)));
+        int given = seconds < 0 ? ownTimeout : seconds;
+        call("network", "action", "setConnectionTimeout", p("timeout", String.valueOf(given)));
+        // The engine's requests go on through Open Suite's relay, which waits as long as the engine was told to.
+        opensuite.proxy.EngineRelay.timeoutSecs(given);
     }
 
     private List<String[]> ownSkips;   // the engine's list of parameters left alone, before a scan first changed it

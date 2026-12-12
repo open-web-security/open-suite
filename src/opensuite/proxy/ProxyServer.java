@@ -1178,7 +1178,7 @@ public class ProxyServer {
      *  body is streamed through a small buffer, so a bogus Content-Length or
      *  chunk header from a client costs nothing beyond the bytes that
      *  actually arrive. */
-    private static byte[] readBody(InputStream in, HttpMessage head) throws IOException {
+    static byte[] readBody(InputStream in, HttpMessage head) throws IOException {
         String te = head.header("Transfer-Encoding");
         if (te != null && te.toLowerCase(Locale.ROOT).contains("chunked")) {
             HttpClient.CappedBody out = new HttpClient.CappedBody(HttpClient.bodyLimit());

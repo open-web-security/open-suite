@@ -47,6 +47,10 @@ public class HttpClient {
         public boolean cookiesInRedirects = false;
         /** Answer a 401 with the host's credentials from Settings > Network > Connections > Platform authentication. */
         public boolean platformAuth = true;
+        /** Hand the request and its response to the handlers extensions add; off for the scan engine's traffic, which they have never seen. */
+        public boolean handlers = true;
+        /** Keep a chunked response's framing as the server sent it, rather than joining its chunks under a Content-Length. */
+        public boolean keepChunks = false;
         /** Keep the chosen protocol when a redirect leads to another host; otherwise HTTP/1 is used there. */
         public boolean modeAcrossHosts = true;
         /** One HTTP/2 client shared between sends, so its connections are reused. */
@@ -384,9 +388,9 @@ public class HttpClient {
                             + " beforeSend failed; sending the request without session handling", e);
                 }
             }
-            if (!TRAFFIC.isEmpty()) start = handledRequest(opt.sessionTool, svc, start);
+            if (opt.handlers && !TRAFFIC.isEmpty()) start = handledRequest(opt.sessionTool, svc, start);
             r = sendFollowingRedirects(svc, start, opt);
-            if (!TRAFFIC.isEmpty() && r.ok() && r.response != null)
+            if (opt.handlers && !TRAFFIC.isEmpty() && r.ok() && r.response != null)
                 r.response = handledResponse(opt.sessionTool, r.finalService != null ? r.finalService : svc,
                         r.finalRequest != null ? r.finalRequest : start, r.response);
             if (opt.session == null || !r.ok()) break;
@@ -772,6 +776,8 @@ public class HttpClient {
         to.h2StripConnection = from.h2StripConnection; to.streamTimeoutMs = from.streamTimeoutMs;
         to.writer = from.writer; to.gate = from.gate; to.cancel = from.cancel;
         to.platformAuth = from.platformAuth;
+        to.handlers = from.handlers;
+        to.keepChunks = from.keepChunks;
         to.pin = from.pin;
     }
 
@@ -808,20 +814,26 @@ public class HttpClient {
             boolean[] framed = new boolean[2];
             boolean streamUrl = NetworkConfig.streams(svc, request.path());
             BODY_CUT.remove();
-            byte[] raw = readResponse(timed, request.method(), sock, opt.streamTimeoutMs, framed, streamUrl);
-            // Interim 1xx responses precede the final one (RFC 9110 section 15.2):
-            // 100 Continue, 103 Early Hints and the rest are passed over, while
-            // 101 Switching Protocols is final. Taking any of them as the answer
-            // leaves the real response to be read as the next request's on a
-            // kept connection. Settings > Network > HTTP still decides whether
-            // a bare 100 is understood and whether interims are kept.
-            for (int n = 0; n < 5 && raw.length > 0; n++) {
-                int sc = new HttpMessage(raw).statusCode();
-                boolean interim = sc == 100 ? NetworkConfig.understands100()
-                        : sc > 100 && sc < 200 && sc != 101;
-                if (!interim) break;
-                if (!NetworkConfig.removes100()) r.interim = raw;
+            KEEP_CHUNKS.set(opt.keepChunks);
+            byte[] raw;
+            try {
                 raw = readResponse(timed, request.method(), sock, opt.streamTimeoutMs, framed, streamUrl);
+                // Interim 1xx responses precede the final one (RFC 9110 section 15.2):
+                // 100 Continue, 103 Early Hints and the rest are passed over, while
+                // 101 Switching Protocols is final. Taking any of them as the answer
+                // leaves the real response to be read as the next request's on a
+                // kept connection. Settings > Network > HTTP still decides whether
+                // a bare 100 is understood and whether interims are kept.
+                for (int n = 0; n < 5 && raw.length > 0; n++) {
+                    int sc = new HttpMessage(raw).statusCode();
+                    boolean interim = sc == 100 ? NetworkConfig.understands100()
+                            : sc > 100 && sc < 200 && sc != 101;
+                    if (!interim) break;
+                    if (!NetworkConfig.removes100()) r.interim = raw;
+                    raw = readResponse(timed, request.method(), sock, opt.streamTimeoutMs, framed, streamUrl);
+                }
+            } finally {
+                KEEP_CHUNKS.remove();
             }
             if (raw.length == 0) { r.error = "empty response"; return r; }
             HttpMessage resp = new HttpMessage(raw);
@@ -1003,7 +1015,7 @@ public class HttpClient {
 
             if (chunked) {
                 // A streaming response may keep its chunk framing, so each piece is seen as the server sent it.
-                boolean keepFraming = endless && !NetworkConfig.stripsChunked();
+                boolean keepFraming = Boolean.TRUE.equals(KEEP_CHUNKS.get()) || (endless && !NetworkConfig.stripsChunked());
                 while (true) {
                     String line = readLine(in);
                     if (line == null) break;
@@ -1129,6 +1141,8 @@ public class HttpClient {
 
     /** Set on the reading thread when the last body read was cut at the limit. */
     static final ThreadLocal<Boolean> BODY_CUT = new ThreadLocal<>();
+    /** Set while a send that keeps chunked framing reads its response (Options.keepChunks). */
+    private static final ThreadLocal<Boolean> KEEP_CHUNKS = new ThreadLocal<>();
 
     /** A body buffer that stops at a limit; past it what fits is kept and {@link Full} is thrown. */
     public static final class CappedBody extends ByteArrayOutputStream {
