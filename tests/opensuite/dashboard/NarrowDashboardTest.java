@@ -1,0 +1,54 @@
+package opensuite.dashboard;
+
+import opensuite.testkit.Expect;
+import opensuite.testkit.Harness;
+
+import javax.swing.JLabel;
+import javax.swing.JScrollPane;
+import javax.swing.SwingUtilities;
+import java.awt.Dimension;
+
+/** In a narrow window the Summary tab keeps its two cards whole and scrolls sideways instead of cutting their words. */
+public final class NarrowDashboardTest {
+
+    public void run() {
+        Harness.suite("narrow windows");
+
+        Harness.test("the summary cards keep their least width and scroll below it, and follow the window above it", () -> {
+            try {
+                SwingUtilities.invokeAndWait(() -> {
+                    DashboardTool.SummaryCards cards = new DashboardTool.SummaryCards();
+                    cards.add(new JLabel("a"));
+                    cards.add(new JLabel("b"));
+                    JScrollPane sp = new JScrollPane(cards);
+                    int least = DashboardTool.SummaryCards.least();
+
+                    sp.setSize(new Dimension(least / 2, 400));
+                    sp.doLayout(); sp.getViewport().doLayout();
+                    Expect.equal(cards.getWidth() >= least, true, "narrow: not squeezed below the least width");
+                    Expect.equal(sp.getHorizontalScrollBar().isVisible(), true, "narrow: the tab scrolls sideways");
+
+                    sp.setSize(new Dimension(least * 2, 400));
+                    sp.doLayout(); sp.getViewport().doLayout();
+                    Expect.equal(cards.getWidth(), sp.getViewport().getWidth(), "wide: the cards fill the tab");
+                    Expect.equal(sp.getHorizontalScrollBar().isVisible(), false, "wide: no scrollbar");
+                });
+            } catch (java.lang.reflect.InvocationTargetException e) {
+                throw e.getCause() instanceof RuntimeException r ? r : new RuntimeException(e.getCause());
+            } catch (InterruptedException e) { throw new RuntimeException(e); }
+        });
+
+        Harness.test("a welcome sketch wider than its half is drawn smaller, never cut, and never below 0.4", () -> {
+            Expect.equal(opensuite.ui.ToolIntro.fit(600, 700, 446, 408, 16), 1.0, "it fits: full size");
+            double k = opensuite.ui.ToolIntro.fit(400, 700, 446, 408, 16);
+            Expect.equal(k < 1.0 && 446 * k <= 400 - 32 + 0.001, true, "narrow: fits inside the margins");
+            Expect.equal(opensuite.ui.ToolIntro.fit(50, 50, 446, 408, 16), 0.4, "tiny: a floor");
+        });
+
+        Harness.test("the Discover hero sentence keeps its width where it fits and shrinks in proportion where it does not", () -> {
+            Expect.equal(opensuite.discover.DiscoverTool.blurbWidth(560, 700, 800), 560, "fits: unchanged");
+            Expect.equal(opensuite.discover.DiscoverTool.blurbWidth(560, 700, 350), 280, "half the room: half the width");
+            Expect.equal(opensuite.discover.DiscoverTool.blurbWidth(560, 700, 100), 176, "tiny room: the floor of 220 shown");
+        });
+    }
+}

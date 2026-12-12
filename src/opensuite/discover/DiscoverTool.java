@@ -87,8 +87,7 @@ public class DiscoverTool implements ToolModule {
         JLabel headline = new JLabel("<html>Open Suite, <span style='color:" + Theme.hex(Theme.ACCENT) + "'>open.</span></html>");
         headline.setFont(new Font("Dialog", Font.BOLD, 36));
         headline.setForeground(Color.WHITE);
-        JLabel blurb = new JLabel("<html><div style='width:560px'>A free, open-source web security testing suite: proxy, crawler, scanner, "
-                + "Intruder, Repeater and more, built on the ZAP engine and shaped by its community.</div></html>");
+        JLabel blurb = new JLabel(blurbHtml(560));
         blurb.setFont(new Font("Dialog", Font.PLAIN, 16));
         blurb.setForeground(new Color(0xE6, 0xE6, 0xEA));
         JLabel small = new JLabel("Free under the AGPL. No accounts, no licence keys.");
@@ -113,6 +112,15 @@ public class DiscoverTool implements ToolModule {
         heroRow.add(new JLabel(AppIcon.icon(96)));
         heroRow.add(heroText);
         hero.add(heroRow, new GridBagConstraints());
+        // The sentence is 560 wide where the band allows it, and narrower (so it wraps) where it does not.
+        hero.addComponentListener(new java.awt.event.ComponentAdapter() {
+            @Override public void componentResized(java.awt.event.ComponentEvent e) {
+                blurb.setText(blurbHtml(560));
+                int shown = blurb.getPreferredSize().width;
+                int room = hero.getWidth() - 96 - 30 * 3;
+                if (shown > room) blurb.setText(blurbHtml(blurbWidth(560, shown, room)));
+            }
+        });
         root.add(hero);
 
         // Resource cards.
@@ -136,13 +144,24 @@ public class DiscoverTool implements ToolModule {
         gallery.setOpaque(false);
         gallery.setBorder(Ui.pad(8, 24, 24, 24));
         gallery.add(tile("Command palette", "Press Ctrl+K and type a destination: any tool, sub-tab or setting.", "proxy|\n> Go to Proxy\n> Go to Proxy > HTTP history\n> Go to Proxy > Intercept"));
-        gallery.add(tile("Scripts", "Filters, custom actions and scan checks are short Java scripts stored in a single library.", "boolean matches(HttpRequestResponse r,\n        Utilities u) {\n  return r.hasResponse();\n}"));
+        gallery.add(tile("Scripts", "Filters, custom actions and scan checks are short Java scripts stored in a single library.", "boolean matches(\n    HttpRequestResponse r,\n    Utilities u) {\n  return r.hasResponse();\n}"));
         gallery.add(tile("Intruder", "Payload positions, four attack types, resource pools and grep rules.", "POST /login HTTP/1.1\nHost: §target§\n\nuser=§admin§&pass=§x§"));
         gallery.add(tile("Inspector", "Every message editor includes an inspector for attributes, parameters and headers.", "Request attributes      2\nRequest query params    3\nRequest headers        19"));
         root.add(gallery);
 
         root.add(gettingStarted());
         return root;
+    }
+
+    /** The hero sentence as a block of the given width. */
+    private static String blurbHtml(int width) {
+        return "<html><div style='width:" + width + "px'>A free, open-source web security testing suite: proxy, crawler, scanner, "
+                + "Intruder, Repeater and more, built on the ZAP engine and shaped by its community.</div></html>";
+    }
+
+    /** The style width that makes the hero sentence, which shows {@code shown} wide at {@code base}, fit {@code room}: not below 220 shown. */
+    public static int blurbWidth(int base, int shown, int room) {
+        return shown <= room ? base : Math.max(1, (int) ((long) base * Math.max(220, room) / shown));
     }
 
     private JComponent resource(String title, String sub, Icon icon, String url) {

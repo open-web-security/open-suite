@@ -123,6 +123,11 @@ public final class ToolIntro extends JPanel {
         };
     }
 
+    /** How much of its size a block of w by h keeps in a room of width by height with a margin: 1 when it fits, never below 0.4. */
+    public static double fit(int width, int height, int w, int h, int margin) {
+        return Math.max(0.4, Math.min(1.0, Math.min((width - 2.0 * margin) / w, (height - 2.0 * margin) / h)));
+    }
+
     /** The left half: the sentence, then a sketch of choosing Send to Repeater on a request. */
     private static final class HowTo extends JPanel {
         private final String tool;
@@ -137,6 +142,13 @@ public final class ToolIntro extends JPanel {
             // A block 446 by 408, centred: two lines of words, then the sketch.
             int w = px(446), h = px(408);
             int x = (getWidth() - w) / 2 + 1, y = (getHeight() - h) / 2 + 4;
+            // A half narrower than the block draws it smaller, about its centre, so no edge of it is cut.
+            double k = fit(getWidth(), getHeight(), w, h, px(32));
+            if (k < 1) {
+                g2.translate(getWidth() / 2.0, getHeight() / 2.0);
+                g2.scale(k, k);
+                g2.translate(-getWidth() / 2.0, -getHeight() / 2.0);
+            }
 
             g2.setColor(Theme.TAB_TEXT_ON);
             g2.setFont(Ui.PLAIN.deriveFont(f(22f)));

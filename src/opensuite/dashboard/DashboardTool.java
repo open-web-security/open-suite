@@ -502,7 +502,9 @@ public class DashboardTool implements ToolModule {
         JPanel header = new JPanel(new BorderLayout());
         header.setOpaque(false);
         header.setBorder(Ui.pad(18, 21, 29 + Ui.fontGrowth() / 2, 20 + Ui.fontGrowth() / 2));
-        header.add(rightHeader, BorderLayout.WEST);
+        // The title takes what the buttons leave and ends in an ellipsis; it never runs under them.
+        rightHeader.setMinimumSize(new Dimension(0, 0));
+        header.add(rightHeader, BorderLayout.CENTER);
         header.add(headerControls, BorderLayout.EAST);
         header.setPreferredSize(new Dimension(10, Ui.roomy(74)));
         right.add(header, BorderLayout.NORTH);
@@ -817,12 +819,31 @@ public class DashboardTool implements ToolModule {
         leftCol.add(sitesCard, BorderLayout.NORTH);
         leftCol.add(vulnsCard, BorderLayout.CENTER);
 
-        JPanel holder = new JPanel(new GridLayout(1, 2, 20, 0));
+        SummaryCards holder = new SummaryCards();
         holder.setBackground(Theme.CONTENT);
         holder.setBorder(Ui.pad(20, 20, 20, 20));
         holder.add(leftCol);
         holder.add(rightCol);
-        return holder;
+        // Two cards need room to show their words and figures: in a narrow window the tab scrolls sideways.
+        JScrollPane sp = new JScrollPane(holder, JScrollPane.VERTICAL_SCROLLBAR_AS_NEEDED,
+                JScrollPane.HORIZONTAL_SCROLLBAR_AS_NEEDED);
+        sp.setBorder(null);
+        sp.getViewport().setBackground(Theme.CONTENT);
+        return sp;
+    }
+
+    /** The Summary tab's two cards side by side, never narrower than {@link #least()}; the viewport scrolls below that. */
+    static final class SummaryCards extends JPanel implements Scrollable {
+        static int least() { return Ui.em(600); }
+        SummaryCards() { super(new GridLayout(1, 2, 20, 0)); }
+        @Override public Dimension getPreferredSize() { return new Dimension(Math.max(least(), super.getPreferredSize().width), super.getPreferredSize().height); }
+        @Override public Dimension getPreferredScrollableViewportSize() { return getPreferredSize(); }
+        @Override public int getScrollableUnitIncrement(Rectangle r, int o, int d) { return 16; }
+        @Override public int getScrollableBlockIncrement(Rectangle r, int o, int d) { return 16 * 4; }
+        @Override public boolean getScrollableTracksViewportWidth() {
+            return !(getParent() instanceof JViewport v) || v.getWidth() >= least();
+        }
+        @Override public boolean getScrollableTracksViewportHeight() { return true; }
     }
 
     /** The left summary card's two faces and its heading, which changes with the task. */
