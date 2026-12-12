@@ -16,4 +16,9 @@ abstract class AbstractGenerator implements PayloadGenerator {
 
     /** Notify the owning set that the count may have changed. */
     protected void fire() { if (onChange != null) onChange.run(); }
+
+    /** Notify the owning set whenever the text of any of these fields changes. */
+    protected void fireOnEdit(javax.swing.text.JTextComponent... fields) {
+        for (javax.swing.text.JTextComponent f : fields) opensuite.ui.Ui.onEdit(f, this::fire);
+    }
 }

@@ -26,6 +26,8 @@ public class PayloadSet extends JPanel {
             new CharacterFrobberGenerator(),
             new BitFlipperGenerator(),
             new RecursiveGrepGenerator(),
+            new EcbBlockShufflerGenerator(),
+            new UsernameGenerator(),
     };
 
     private final JComboBox<String> typeCombo;

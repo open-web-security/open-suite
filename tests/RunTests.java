@@ -45,6 +45,8 @@ public final class RunTests {
         new opensuite.intruder.PayloadProcessorTest().run();
         new opensuite.intruder.ResponseGrepTest().run();
         new opensuite.intruder.PayloadGeneratorsTest().run();
+        new opensuite.intruder.EcbBlockShufflerTest().run();
+        new opensuite.intruder.UsernameGeneratorTest().run();
         new opensuite.intruder.ChainRunTest().run();
         new opensuite.intruder.RecursiveGrepTest().run();
         new opensuite.intruder.ChainAttackTest().run();
