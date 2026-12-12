@@ -100,26 +100,21 @@ public class CollaboratorTool implements ToolModule {
         // protocol of each interaction: a DNS lookup shows the query, an
         // HTTP request shows both the request and the response the server sent.
         detailTabs = new JTabbedPane();
+        // A narrow pane scrolls its tabs; it never stacks them over several rows.
+        detailTabs.setTabLayoutPolicy(JTabbedPane.SCROLL_TAB_LAYOUT);
         detailTabs.setFont(Ui.PLAIN);
 
         // Empty state over the table until the first interaction arrives.
         final CardLayout tableCards = new CardLayout();
         final JPanel tableArea = new JPanel(tableCards);
         tableArea.setOpaque(false);
-        JPanel emptyCol = new JPanel();
-        emptyCol.setLayout(new BoxLayout(emptyCol, BoxLayout.Y_AXIS));
-        emptyCol.setOpaque(false);
-        JLabel emptyIcon = new JLabel(opensuite.ui.Glyphs.search(64, opensuite.ui.Theme.BORDER));
-        JLabel emptyTitle = new JLabel("Your interactions will appear here");
-        emptyTitle.setFont(new Font("Dialog", Font.BOLD, 18));
-        JTextArea emptyText = Ui.note("\"Copy to clipboard\" makes Collaborator payloads for you to use in your testing");
-        Ui.sizeNote(emptyText, 420);
         JButton learn = Ui.button("Learn more");
         learn.addActionListener(e -> opensuite.ui.Unbuilt.openProject(table));
-        for (JComponent c : new JComponent[]{emptyIcon, emptyTitle, emptyText, learn}) { c.setAlignmentX(Component.CENTER_ALIGNMENT); emptyCol.add(c); emptyCol.add(Box.createVerticalStrut(10)); }
-        JPanel empty = new JPanel(new GridBagLayout());
-        empty.setOpaque(false);
-        empty.add(emptyCol, new GridBagConstraints());
+        // The shared empty state: the picture, the title and the sentence centred, then the button.
+        JPanel empty = opensuite.ui.EmptyState.of(opensuite.ui.Glyphs.search(64, opensuite.ui.Theme.BORDER), 10,
+                "Your interactions will appear here",
+                "\"Copy to clipboard\" makes Collaborator payloads for you to use in your testing",
+                520, javax.swing.UIManager.getColor("Panel.background"), learn);
         tableArea.add(empty, "empty");
         tableArea.add(Ui.scroll(table), "table");
         tableCards.show(tableArea, "empty");

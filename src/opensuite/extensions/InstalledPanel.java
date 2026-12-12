@@ -209,10 +209,21 @@ public final class InstalledPanel extends JPanel {
         loadedRow.add(east, BorderLayout.EAST);
         loadedRow.setPreferredSize(new Dimension(10, big ? 44 : 41));
 
-        JTable dt = new JTable(details);
+        // Item keeps its width and Detail takes the rest of the pane; below 690 the table scrolls sideways.
+        JTable dt = new JTable(details) {
+            @Override public boolean getScrollableTracksViewportWidth() {
+                int least = 0;
+                for (int i = 0; i < getColumnCount(); i++) least += getColumnModel().getColumn(i).getMinWidth();
+                return getParent() instanceof javax.swing.JViewport v && v.getWidth() >= least;
+            }
+        };
         Ui.styleTable(dt);
         Ui.exactWidths(dt, 210, 480);
-        dt.setAutoResizeMode(JTable.AUTO_RESIZE_OFF);
+        for (int i = 0; i < dt.getColumnCount(); i++) {
+            javax.swing.table.TableColumn c = dt.getColumnModel().getColumn(i);
+            c.setMinWidth(c.getPreferredWidth());
+        }
+        dt.setAutoResizeMode(JTable.AUTO_RESIZE_LAST_COLUMN);
         dt.putClientProperty(Ui.KEEP_WIDTHS, Boolean.TRUE);
         JPanel detailsTab = new JPanel(new BorderLayout());
         detailsTab.setBackground(Theme.BG);
@@ -221,6 +232,8 @@ public final class InstalledPanel extends JPanel {
         detailsTab.add(Ui.scroll(dt), BorderLayout.CENTER);
 
         JTabbedPane detail = new JTabbedPane();
+        // A narrow pane scrolls its tabs; it never stacks them over several rows.
+        detail.setTabLayoutPolicy(JTabbedPane.SCROLL_TAB_LAYOUT);
         detail.setFont(Ui.PLAIN);
         detail.setBorder(Ui.pad(2, 0, 0, 0));
         detail.putClientProperty(opensuite.ui.theme.FlatTabbedPaneUI.LEFT_INSET, 15);

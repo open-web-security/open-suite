@@ -550,6 +550,8 @@ public class TargetTool implements ToolModule {
 
         // One tabbed detail pane: Advisory, Request, Response, Path to issue, Log.
         JTabbedPane detailTabs = new JTabbedPane();
+        // A narrow pane scrolls its tabs; it never stacks them over several rows.
+        detailTabs.setTabLayoutPolicy(JTabbedPane.SCROLL_TAB_LAYOUT);
         detailTabs.setFont(Ui.PLAIN);
         detailTabs.addTab("Advisory", Ui.scroll(issueAdvisory));
         detailTabs.addTab("Request", issueReq);
