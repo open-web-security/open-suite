@@ -508,6 +508,8 @@ public class DashboardTool implements ToolModule {
         right.add(header, BorderLayout.NORTH);
 
         taskTabs = new JTabbedPane();
+        // A narrow pane scrolls its tabs; it never stacks them over several rows.
+        taskTabs.setTabLayoutPolicy(JTabbedPane.SCROLL_TAB_LAYOUT);
         taskTabs.setBorder(Ui.pad(0, 0, 0, 0));
         taskTabs.putClientProperty(opensuite.ui.theme.FlatTabbedPaneUI.LEFT_INSET, 20);
         allTabs.add(new Object[] { "Summary", buildSummaryTab() });
