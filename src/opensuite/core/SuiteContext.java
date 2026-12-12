@@ -154,9 +154,9 @@ public class SuiteContext {
     private final java.util.concurrent.ConcurrentHashMap<String, java.io.Serializable> heldToolStates =
             new java.util.concurrent.ConcurrentHashMap<>();
 
-    // Live passive scanning: the proxy consults this to route in-scope traffic
-    // through the scan engine. Null = no live scanning.
-    private volatile java.util.function.Function<HttpService, UpstreamProxy> liveScanRouter;
+    // Live passive scanning: the proxy hands this a copy of each exchange it makes,
+    // for the scan engine's passive checks. Null = no live scanning.
+    private volatile LiveCopies liveCopies;
 
     private java.awt.Frame frame;
     // The project file this session is bound to, chosen at startup. Null for a
@@ -207,9 +207,16 @@ public class SuiteContext {
     public boolean restoring() { return restoring; }
     public void setRestoring(boolean b) { this.restoring = b; }
 
-    /** Proxy routing info, set by the proxy tool, used by the browser crawler. */
-    public java.util.function.Function<HttpService, UpstreamProxy> liveScanRouter() { return liveScanRouter; }
-    public void setLiveScanRouter(java.util.function.Function<HttpService, UpstreamProxy> r) { this.liveScanRouter = r; }
+    /**
+     * Where the proxy hands a copy of each exchange for the live audit's passive checks: the request as it was sent and the
+     * response as it came back. The traffic itself goes where the user's settings send it, never through the scan engine.
+     */
+    public interface LiveCopies {
+        void offer(HttpService svc, HttpMessage request, HttpMessage response, long sentMillis, long tookMillis);
+    }
+
+    public LiveCopies liveCopies() { return liveCopies; }
+    public void setLiveCopies(LiveCopies c) { this.liveCopies = c; }
 
     public int proxyPort()            { return proxyPort; }
     public void setProxyPort(int p)   { this.proxyPort = p; }

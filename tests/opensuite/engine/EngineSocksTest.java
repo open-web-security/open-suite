@@ -62,33 +62,26 @@ public final class EngineSocksTest {
             } finally { server.stop(0); }
         });
 
-        Harness.test("traffic goes through the engine only when the engine follows the SOCKS setting", () -> {
+        Harness.test("the live audit sends nothing through the engine: with the SOCKS proxy on, every host in scope is copied for its checks", () -> {
             SuiteContext ctx = new SuiteContext();
             Settings s = ctx.settings();
             try {
                 LivePassiveScanner live = new LivePassiveScanner(ctx);
                 live.everyMs = 60_000;
                 ZapApi api = new ZapApi("http://127.0.0.1:1", "");
-                UpstreamProxy engine = new UpstreamProxy();
-                engine.host = "127.0.0.1"; engine.port = 1;
-                boolean[] follows = { true };
-                live.followsSocks = () -> follows[0];
-                live.attach(() -> api, engine);
+                live.attach(() -> api);
                 live.setEnabled(true);
                 HttpService app = new HttpService("app.test", 80, false), inside = new HttpService("intranet.test", 80, false);
-
-                Expect.isTrue(live.routeFor(app) == engine, "no SOCKS proxy: through the engine");
+                Expect.isTrue(live.wants(app), "no SOCKS proxy: copied");
 
                 s.set(NetworkConfig.SOCKS_HOST, "127.0.0.1"); s.set(NetworkConfig.SOCKS_PORT, "1080");
                 s.setBool(NetworkConfig.SOCKS_ON, true);
                 s.set(NetworkConfig.SOCKS_BYPASS, "intranet.test");
                 Expect.isTrue(NetworkConfig.socksProxy() != null, "the SOCKS proxy is on");
-                Expect.isTrue(live.routeFor(app) == engine, "SOCKS on and the engine has it: through the engine");
-                Expect.isTrue(live.routeFor(inside) == null, "a host left out of SOCKS goes straight from the proxy: the engine has no such list");
-
-                follows[0] = false;
-                Expect.isTrue(live.routeFor(app) == null, "the engine does not have the setting yet: not through the engine");
+                Expect.isTrue(live.wants(app), "SOCKS on: copied, while the traffic itself goes through the SOCKS proxy");
+                Expect.isTrue(live.wants(inside), "a host the SOCKS proxy leaves out is copied as well: its traffic goes straight, and is still checked");
                 live.setEnabled(false);
+                Expect.isFalse(live.wants(app), "and nothing is copied once the audit is off");
             } finally {
                 s.setBool(NetworkConfig.SOCKS_ON, false); s.set(NetworkConfig.SOCKS_HOST, ""); s.set(NetworkConfig.SOCKS_BYPASS, "");
             }
@@ -108,7 +101,7 @@ public final class EngineSocksTest {
             } finally { s.set(NetworkConfig.SOCKS_HOST, ""); s.set("http.keepAlive", "false"); }
         });
 
-        Harness.test("an upstream proxy rule for the host comes before the engine", () -> {
+        Harness.test("an upstream proxy rule for the host comes before an override given for the send", () -> {
             AtomicReference<String> ruleSaw = new AtomicReference<>(""), engineSaw = new AtomicReference<>("");
             ServerSocket ruleProxy = listen(), engineProxy = listen();
             serve(ruleProxy, ruleSaw); serve(engineProxy, engineSaw);
@@ -124,14 +117,14 @@ public final class EngineSocksTest {
                         new HttpMessage(opensuite.core.Bytes.bytes("GET / HTTP/1.1\r\nHost: ruled.test\r\n\r\n")), opt);
                 Expect.isTrue(r.ok(), "answered: " + r.error);
                 Expect.isTrue(ruleSaw.get().startsWith("CONNECT ruled.test:80"), "the user's proxy got it");
-                Expect.equal(engineSaw.get(), "", "the engine did not");
+                Expect.equal(engineSaw.get(), "", "the override did not");
 
                 opt = new HttpClient.Options();
                 opt.upstream = engine;
                 r = new HttpClient().send(new HttpService("free.test", 80, false),
                         new HttpMessage(opensuite.core.Bytes.bytes("GET / HTTP/1.1\r\nHost: free.test\r\n\r\n")), opt);
                 Expect.isTrue(r.ok(), "answered: " + r.error);
-                Expect.isTrue(engineSaw.get().startsWith("CONNECT free.test:80"), "a host with no rule still goes through the engine");
+                Expect.isTrue(engineSaw.get().startsWith("CONNECT free.test:80"), "a host with no rule goes through the override");
             } finally {
                 HttpClient.setProxyProvider(null);
                 try { ruleProxy.close(); } catch (Exception ignored) { }

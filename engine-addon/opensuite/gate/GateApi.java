@@ -4,9 +4,11 @@ import net.sf.json.JSONObject;
 import org.parosproxy.paros.db.RecordAlert;
 import org.parosproxy.paros.db.TableAlert;
 import org.parosproxy.paros.model.Model;
+import org.zaproxy.zap.extension.api.ApiAction;
 import org.zaproxy.zap.extension.api.ApiException;
 import org.zaproxy.zap.extension.api.ApiImplementor;
 import org.zaproxy.zap.extension.api.ApiResponse;
+import org.zaproxy.zap.extension.api.ApiResponseElement;
 import org.zaproxy.zap.extension.api.ApiResponseSet;
 import org.zaproxy.zap.extension.api.ApiView;
 
@@ -42,6 +44,8 @@ public class GateApi extends ApiImplementor {
     private static final String VIEW_RULE_STEPS = "ruleSteps";
     private static final String VIEW_MESSAGES = "messages";
     private static final String VIEW_LAST_MESSAGE = "lastMessage";
+    private static final String VIEW_COPIES = "copies";
+    private static final String ACTION_RECORD = "recordFile";
     private static final int MOST = 2000;
     /** The most steps given in one answer; the caller asks again for the rest. */
     private static final int STEPS = 50_000;
@@ -51,14 +55,41 @@ public class GateApi extends ApiImplementor {
         addApiView(new ApiView(VIEW_RULE_STEPS, new String[]{"scanId"}, new String[]{"after", "names", "addresses"}));
         addApiView(new ApiView(VIEW_MESSAGES, new String[]{"after"}, new String[]{"count"}));
         addApiView(new ApiView(VIEW_LAST_MESSAGE));
+        addApiView(new ApiView(VIEW_COPIES));
+        addApiAction(new ApiAction(ACTION_RECORD, new String[]{"file"}));
     }
 
     @Override public String getPrefix() { return PREFIX; }
+
+    /**
+     * Take in a copy of one exchange of Open Suite's proxy for the passive checks (see {@link Copies}): the name of the file
+     * Open Suite put it in, in the folder the view {@code copies} gives.
+     */
+    @Override
+    public ApiResponse handleApiAction(String name, JSONObject params) throws ApiException {
+        if (!ACTION_RECORD.equals(name)) throw new ApiException(ApiException.Type.BAD_ACTION);
+        try {
+            return new ApiResponseElement("recorded", String.valueOf(Copies.recordFile(params.getString("file"))));
+        } catch (IllegalArgumentException e) {
+            throw new ApiException(ApiException.Type.ILLEGAL_PARAMETER, "file");
+        } catch (Exception e) {
+            throw new ApiException(ApiException.Type.INTERNAL_ERROR, String.valueOf(e));
+        }
+    }
 
     @Override
     public ApiResponse handleApiView(String name, JSONObject params) throws ApiException {
         if (VIEW_RULE_STEPS.equals(name)) return ruleSteps(params);
         if (VIEW_MESSAGES.equals(name)) return messages(params);
+        if (VIEW_COPIES.equals(name)) {
+            // Where Open Suite puts the copies of its traffic, and the most of a body the engine keeps.
+            Map<String, String> out = new LinkedHashMap<>();
+            try { out.put("dir", Copies.folder().toString()); }
+            catch (java.io.IOException e) { throw new ApiException(ApiException.Type.INTERNAL_ERROR, String.valueOf(e)); }
+            out.put("requestBodySize", String.valueOf(Copies.requestLimit()));
+            out.put("responseBodySize", String.valueOf(Copies.responseLimit()));
+            return new ApiResponseSet<>(VIEW_COPIES, out);
+        }
         if (VIEW_LAST_MESSAGE.equals(name)) {
             // The number of the last request recorded, to ask later for the ones after it.
             Map<String, String> out = new LinkedHashMap<>();

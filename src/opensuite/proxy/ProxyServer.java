@@ -702,8 +702,6 @@ public class ProxyServer {
             // A login the server ties to a connection only works over the one connection: from the first request that offers one, this browser connection has a connection of its own to each server it sends to.
             if (pin == null && connectionBound(request)) pin = new HttpClient.Pin();
             opt.pin = pin;
-            // Live passive scanning: route in-scope traffic through the scan engine.
-            if (ctx.liveScanRouter() != null) opt.upstream = ctx.liveScanRouter().apply(svc);
             long t0 = System.currentTimeMillis();
             HttpClient.Result res = new HttpClient().send(svc, request, opt);
             entry.setDurationMillis(System.currentTimeMillis() - t0);
@@ -721,6 +719,10 @@ public class ProxyServer {
             // the real headers even when response modification or security-header
             // stripping changes what the browser is handed.
             HttpMessage serverResponse = response.copy();
+            // Live passive scanning: the scan engine is handed a copy of the exchange, the request as it was sent and the
+            // response as it came back. The traffic itself went where the user's settings send it, not through the engine.
+            SuiteContext.LiveCopies live = ctx.liveCopies();
+            if (live != null) live.offer(svc, res.finalRequest != null ? res.finalRequest : request, serverResponse, res.sentAt, res.millis);
             if (rulesOn) MatchReplaceRule.applyAll(matchReplace, response, false);
             applyResponseModification(response);
             stripSecurityResponseHeaders(response);

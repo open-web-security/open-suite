@@ -717,6 +717,64 @@ public final class ZapApi {
     /** The version of the add-on that lists the engine's requests from a given one on, passing over any it cannot read. */
     public static final int HISTORY_NEEDS_GATE = 5;
     public static final int LAST_MESSAGE_NEEDS_GATE = 6;
+    /** Version 7 takes in copies of the proxy's traffic for the passive checks. */
+    public static final int RECORD_NEEDS_GATE = 7;
+
+    /** Where the engine takes copies, and the most of a request's and of a response's body it keeps; asked once. */
+    private volatile String[] copies;
+
+    /**
+     * Hand the engine a copy of one exchange the proxy made, the request and the response as they went over the wire: the
+     * engine records it, and checks it passively, as it would traffic through its own proxy. The copy goes as a file in the
+     * engine's folder for them, named at random, and the call names the file: a call's parameters are read as text, which
+     * for a body of some megabytes takes the engine many seconds. A body larger than the engine keeps is not handed over,
+     * as the engine would not have recorded it from its own proxy either. Returns whether the engine took the copy.
+     */
+    public boolean record(String url, byte[] request, byte[] response, long sentMillis, long tookMillis) throws Exception {
+        String[] c = copies;
+        if (c == null) {
+            JsonValue v = checked(call("opensuitegate", "view", "copies", null));
+            c = new String[]{ str(v, "dir"), str(v, "requestBodySize"), str(v, "responseBodySize") };
+            if (c[0] == null || c[0].isEmpty()) throw new Exception("the engine named no folder for copies");
+            copies = c;
+        }
+        if (bodyLength(request) > Long.parseLong(c[1]) || bodyLength(response) > Long.parseLong(c[2])) return false;
+        byte[] random = new byte[16];
+        RANDOM.nextBytes(random);
+        String name = java.util.HexFormat.of().formatHex(random) + ".copy";
+        java.nio.file.Path file = java.nio.file.Path.of(c[0]).resolve(name);
+        try {
+            try (java.io.DataOutputStream out = new java.io.DataOutputStream(new java.io.BufferedOutputStream(
+                    java.nio.file.Files.newOutputStream(file, java.nio.file.StandardOpenOption.CREATE_NEW), 1 << 16))) {
+                byte[] u = url.getBytes(StandardCharsets.UTF_8);
+                out.writeInt(COPY_MARK);
+                out.writeInt(u.length);
+                out.write(u);
+                out.writeLong(sentMillis);
+                out.writeLong(tookMillis);
+                out.writeInt(request.length);
+                out.writeInt(response.length);
+                out.write(request);
+                out.write(response);
+            }
+            return "true".equals(str(checked(call("opensuitegate", "action", "recordFile", p("file", name))), "recorded"));
+        } finally {
+            java.nio.file.Files.deleteIfExists(file);
+        }
+    }
+
+    /** The mark a copy's file starts with: "OSC1". */
+    static final int COPY_MARK = 0x4f534331;
+
+    private static final java.security.SecureRandom RANDOM = new java.security.SecureRandom();
+
+    /** How long a message's body is: what follows the blank line after its head. */
+    static int bodyLength(byte[] raw) {
+        for (int i = 0; i + 3 < raw.length; i++) {
+            if (raw[i] == '\r' && raw[i + 1] == '\n' && raw[i + 2] == '\r' && raw[i + 3] == '\n') return raw.length - (i + 4);
+        }
+        return 0;
+    }
 
     /** The number of the last request the engine recorded. Needs version {@link #LAST_MESSAGE_NEEDS_GATE} of the add-on. */
     public int lastMessage() throws Exception {

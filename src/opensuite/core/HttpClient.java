@@ -61,7 +61,7 @@ public class HttpClient {
         public String sessionTool = "";
         /** Protocol to use. HTTP/1.x is the raw byte-exact default. */
         public HttpMode mode = HttpMode.HTTP_1;
-        /** Optional upstream override (e.g. the ZAP engine for live passive scanning);
+        /** Optional upstream override: the request is sent on through it rather than straight;
          *  falls back to a direct connection if it cannot be reached. */
         public UpstreamProxy upstream;
         /** How an HTTP/1 request is written to the connection; null writes it all at once. */
@@ -223,8 +223,8 @@ public class HttpClient {
     /** @param cancel  given each socket before it is connected, so that a send can be ended while its connection is still being made; may be null */
     private static Socket connect(HttpService svc, int connectTimeoutMs, int readTimeoutMs, UpstreamProxy override, String[] alpn,
                                   Cancel cancel) throws Exception {
-        // An upstream proxy the user set for this host comes first: sent on by the engine, the
-        // request would leave from there and never pass through it.
+        // An upstream proxy the user set for this host comes first: sent on through the override,
+        // the request would leave from there and never pass through it.
         if (override != null && proxyProvider != null && proxyProvider.proxyFor(svc) != null) override = null;
         if (override != null) {
             try { return connectVia(svc, connectTimeoutMs, readTimeoutMs, override, alpn, cancel); }
@@ -239,10 +239,9 @@ public class HttpClient {
     }
 
     /**
-     * Connect, optionally through an override upstream (used for live passive
-     * scanning through the ZAP engine). If the override cannot be reached the
-     * connection falls back to direct, so the scan engine being down never breaks
-     * the user's traffic.
+     * Connect, optionally through an override upstream. If the override cannot be
+     * reached the connection falls back to direct, so the override being down
+     * never breaks the traffic.
      */
     private static Socket connect(HttpService svc, int ct, int rt, UpstreamProxy override) throws Exception {
         return connect(svc, ct, rt, override, null);

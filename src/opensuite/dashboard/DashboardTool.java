@@ -270,10 +270,10 @@ public class DashboardTool implements ToolModule {
         liveAudit.log("Capturing in-scope traffic from the Proxy; the passive checks run on every exchange");
         ctx.addTask(liveAudit);
 
-        // Live passive scanning: route in-scope proxy traffic through the engine
+        // Live passive scanning: hand the engine a copy of in-scope proxy traffic
         // and poll its alerts into issues. On by default.
         passiveScanner = new opensuite.engine.LivePassiveScanner(ctx);
-        ctx.setLiveScanRouter(passiveScanner::routeFor);
+        ctx.setLiveCopies(passiveScanner::offer);
         passiveScanner.setEnabled(true);
 
         rebuildTasks();

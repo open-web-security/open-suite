@@ -94,6 +94,7 @@ public final class RunTests {
         new opensuite.proxy.ProxySoakTest().run();
         new opensuite.proxy.ProxyConnectionPinningTest().run();
         new opensuite.proxy.ProxyLoginConnectionsTest().run();
+        new opensuite.proxy.ProxyLiveCopiesTest().run();
         new opensuite.proxy.ProxyRealWorldTest().run();
         new opensuite.proxy.ProxyKeepAliveSettingTest().run();
         new opensuite.proxy.ProxyInterceptKeepAliveTest().run();
@@ -121,6 +122,7 @@ public final class RunTests {
         new opensuite.core.SiteProgressTest().run();
         new opensuite.engine.AlertFeedTest().run();
         new opensuite.engine.EngineSocksTest().run();
+        new opensuite.engine.LiveCopiesTest().run();
         new opensuite.engine.RuleProgressTest().run();
         new opensuite.core.FreezeWatchTest().run();
         new opensuite.oast.CollaboratorServersTest().run();
