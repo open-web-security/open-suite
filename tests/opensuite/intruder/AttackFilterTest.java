@@ -59,5 +59,36 @@ public final class AttackFilterTest {
             Expect.isTrue(!f.accepts(result("a", 0, ""), "", false) && f.accepts(result("a", 200, ""), "", false), "an unanswered request is discarded");
             Expect.isTrue("Discarding items without responses".equals(f.summary("")), "got " + f.summary(""));
         });
+
+        Harness.test("every choice in the filter dialogs sits inside its group, at the font in use", () -> {
+            if (java.awt.GraphicsEnvironment.isHeadless()) return;
+            try {
+                for (boolean capture : new boolean[] { false, true }) {
+                    AttackFilterDialog[] d = new AttackFilterDialog[1];
+                    javax.swing.SwingUtilities.invokeAndWait(() -> d[0] = new AttackFilterDialog(null, capture, new AttackFilter()));
+                    javax.swing.SwingUtilities.invokeAndWait(() -> {
+                        java.awt.Container root = d[0].getContentPane();
+                        root.setSize(root.getPreferredSize());
+                        root.doLayout();
+                        int groups = 0;
+                        for (java.awt.Component g : root.getComponents()) {
+                            if (!(g instanceof javax.swing.JPanel p)) continue;
+                            groups++;
+                            for (java.awt.Component c : p.getComponents())
+                                Expect.isTrue(c.getX() + c.getWidth() <= p.getWidth(), (capture ? "capture" : "view") + " filter: "
+                                        + (c instanceof javax.swing.AbstractButton b ? b.getText() : c.getClass().getSimpleName())
+                                        + " ends at " + (c.getX() + c.getWidth()) + " in a group " + p.getWidth() + " wide");
+                            Expect.isTrue(g.getX() + g.getWidth() <= root.getWidth(), "a group stays inside the dialog");
+                        }
+                        Expect.equal(groups, capture ? 4 : 3, "the groups are all there");
+                        for (java.awt.Component c : root.getComponents())
+                            if (c instanceof javax.swing.JButton b)
+                                Expect.isTrue(b.getX() + b.getWidth() <= root.getWidth(), b.getText() + " stays inside the dialog");
+                        d[0].dispose();
+                    });
+                }
+            } catch (java.lang.reflect.InvocationTargetException e) { throw new RuntimeException(e.getCause()); }
+            catch (InterruptedException e) { throw new RuntimeException(e); }
+        });
     }
 }
