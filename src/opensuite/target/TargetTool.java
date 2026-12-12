@@ -1051,7 +1051,7 @@ public class TargetTool implements ToolModule {
                 final String to = tool; final LogEntry e = le;
                 addItem(menu, "Send to " + Ui.sentence(to), () -> ctx.sendTo(to, e.service(),
                         e.request() == null ? null : e.request().copy(),
-                        e.response() == null ? null : e.response().copy(), null));
+                        e.response() == null ? null : e.response().copy(), null, e.durationMillis()));
             }
             if (le.response() != null) {
                 addItem(menu, "Show response in browser", () -> opensuite.ui.MessageActions.openResponseInBrowser(
@@ -1227,7 +1227,7 @@ public class TargetTool implements ToolModule {
             mi.setFont(Ui.PLAIN);
             mi.addActionListener(ev -> ctx.sendTo(to, e.service(),
                     e.request() == null ? null : e.request().copy(),
-                    e.response() == null ? null : e.response().copy(), null));
+                    e.response() == null ? null : e.response().copy(), null, e.durationMillis()));
             sub.add(mi);
         }
         menu.add(sub);

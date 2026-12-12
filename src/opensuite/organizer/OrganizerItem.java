@@ -21,8 +21,15 @@ public final class OrganizerItem implements Serializable {
     public HttpMessage request;
     public HttpMessage response;
     public final long time = System.currentTimeMillis();
+    /** How long the response took, in milliseconds; null when it is not known, and for an item saved before this was kept. */
+    public Long responseMillis;
 
     public OrganizerItem() {}
+
+    public OrganizerItem(HttpService service, HttpMessage request, HttpMessage response, String caption, String tool, long responseMillis) {
+        this(service, request, response, caption, tool);
+        this.responseMillis = responseMillis < 0 ? null : responseMillis;
+    }
 
     public OrganizerItem(HttpService service, HttpMessage request, HttpMessage response, String caption, String tool) {
         this.service = service;

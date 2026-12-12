@@ -136,7 +136,7 @@ public class HistoryContextMenu {
                 if (first.response() != null) addK(menu, label + " (response)", null, () -> ctx.sendTo(tool, first.service(), null, first.response().copy(), null));
             } else {
                 addK(menu, label, hk, () -> { for (LogEntry e : sel) ctx.sendTo(tool, e.service(),
-                        e.request() == null ? null : e.request().copy(), e.response() == null ? null : e.response().copy(), null); });
+                        e.request() == null ? null : e.request().copy(), e.response() == null ? null : e.response().copy(), null, e.durationMillis()); });
             }
         }
 
