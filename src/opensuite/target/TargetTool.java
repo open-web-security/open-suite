@@ -398,14 +398,24 @@ public class TargetTool implements ToolModule {
             @Override public void changedUpdate(javax.swing.event.DocumentEvent e) { go(); }
         });
         JButton contentsMenu = opensuite.ui.Glyphs.menuButton("Table layout", () -> opensuite.ui.TableLayoutMenu.build(itemsTable));
-        JPanel contentsTools = new JPanel(new FlowLayout(FlowLayout.RIGHT, 6, 0));
+        // The search takes what the heading leaves, to its usual width at most: a narrow pane makes it shorter, not overlap the title.
+        Dimension searchWide = contentsSearch.getPreferredSize();
+        contentsSearch.setPreferredSize(new Dimension(Math.min(searchWide.width, Ui.em(200)), searchWide.height));
+        contentsSearch.setMinimumSize(new Dimension(Ui.em(90), searchWide.height));
+        JPanel contentsTools = new JPanel(new java.awt.GridBagLayout());
         contentsTools.setOpaque(false);
-        contentsTools.add(contentsSearch); contentsTools.add(contentsMenu);
+        java.awt.GridBagConstraints at = new java.awt.GridBagConstraints();
+        at.gridy = 0; at.weightx = 1;
+        contentsTools.add(Box.createHorizontalGlue(), at);
+        at.weightx = 0; at.fill = java.awt.GridBagConstraints.HORIZONTAL; at.insets = new Insets(0, 6, 0, 6);
+        contentsTools.add(contentsSearch, at);
+        at.fill = java.awt.GridBagConstraints.NONE; at.insets = new Insets(0, 0, 0, 0);
+        contentsTools.add(contentsMenu, at);
         JPanel contentsHead = new JPanel(new BorderLayout());
         contentsHead.setOpaque(false);
         contentsHead.setBorder(Ui.pad(5, 10, 5, 6));
         contentsHead.add(Ui.bold("Contents"), BorderLayout.WEST);
-        contentsHead.add(contentsTools, BorderLayout.EAST);
+        contentsHead.add(contentsTools, BorderLayout.CENTER);
         JPanel contents = new JPanel(new BorderLayout());
         contents.setOpaque(false);
         contents.add(contentsHead, BorderLayout.NORTH);

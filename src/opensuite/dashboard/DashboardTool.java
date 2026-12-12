@@ -1107,7 +1107,10 @@ public class DashboardTool implements ToolModule {
     }
 
     private static final int CONFIG_COLUMN = Ui.column(99, Ui.BOLD, "Configuration:");
-    private static final int PROGRESS_COLUMN = Ui.column(144, Ui.BOLD, "Site map items added:");
+    /** Wide enough for the longest caption the progress rows ever carry, so none is cut short. */
+    private static final int PROGRESS_COLUMN = Math.max(Ui.column(144, Ui.BOLD, "Site map items added:"),
+            Ui.widest(Ui.BOLD, "Site map items added:", "Audit items in progress:", "Audit items completed:", "Responses processed:",
+                    "Responses queued:", "Total audit items:") + 8);
 
     /** One caption and value: an 18px row with the value {@code column} px in, rows 26px apart. */
     private static JPanel kv(JLabel caption, int column, JComponent value) {

@@ -486,7 +486,8 @@ public class ProxyTool implements ToolModule {
             openBrowser.setIcon(globeIcon());
             openBrowser.setIconTextGap(8);
             openBrowser.setBorder(Ui.pad(3, 11, 3, 21));   // the globe sits nearer the edge than a plain label would
-            openBrowser.setPreferredSize(new Dimension(Ui.column(134, openBrowser.getFont(), "Open browser"), BUTTON_HEIGHT));
+            // At least what its icon, text and padding need: a fixed width cut the label to "Open bro..." in a wider font.
+            openBrowser.setPreferredSize(new Dimension(Math.max(Ui.column(134, openBrowser.getFont(), "Open browser"), openBrowser.getPreferredSize().width), BUTTON_HEIGHT));
             openBrowser.addActionListener(ev -> launchBrowser.run());
             JButton help = opensuite.ui.Glyphs.button(opensuite.ui.Glyphs.help(20, Theme.TEXT), "About interception", () -> JOptionPane.showMessageDialog(this,
                     "When interception is on, each request and response from the browser is held here until it is forwarded or dropped.\n"

@@ -66,6 +66,7 @@ public final class RunTests {
         new opensuite.engine.LoginStoreTest().run();
         new opensuite.ui.MessageEditorJsonTest().run();
         new opensuite.ui.BinaryBodyNoteTest().run();
+        new opensuite.proxy.LabelFitTest().run();
         new opensuite.ui.EditorMenuTest().run();
         new opensuite.ui.RecentProjectsTest().run();
         new opensuite.core.HttpMessageTitleTest().run();
