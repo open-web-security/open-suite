@@ -520,6 +520,7 @@ public class SequencerTool implements ToolModule {
         rCookie.setEnabled(false);
         rManual.setEnabled(false);
         rForm.setEnabled(false);
+        for (JRadioButton r : new JRadioButton[] { rCookie, rForm, rManual }) r.setToolTipText("Choose a request above first");
 
         cookieCombo = Ui.combo(new String[0]);
         formCombo   = Ui.combo(new String[0]);
@@ -585,6 +586,11 @@ public class SequencerTool implements ToolModule {
         formCombo.setEnabled(hasForms);
         // The custom location is offered once there is a request to take it from.
         if (rManual != null) rManual.setEnabled(baseRequest != null);
+        // Why a choice is greyed, for whoever looks for the reason.
+        String first = "Choose a request above first";
+        rCookie.setToolTipText(hasCookies ? null : baseRequest == null ? first : "The response sets no cookie");
+        rForm.setToolTipText(hasForms ? null : baseRequest == null ? first : "The response has no form field");
+        if (rManual != null) rManual.setToolTipText(baseRequest == null ? first : null);
     }
 
     private static final Pattern NAME_ATTR = attrPattern("name");
