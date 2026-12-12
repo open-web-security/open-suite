@@ -567,6 +567,12 @@ public class IntruderTool implements ToolModule {
             JOptionPane.showMessageDialog(ctx.frame(), tooMany, "Payload set", JOptionPane.WARNING_MESSAGE);
             return;
         }
+        String badCopy = CopiedPayloads.problem(sets, positions.attackType());
+        if (badCopy != null) {
+            JOptionPane.showMessageDialog(ctx.frame(), badCopy, "Payload set", JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+        final int[] copies = CopiedPayloads.sources(sets);
         final boolean anyChain = chains > 0;
         // A sniper attack puts one set into every position in turn. Where a rule
         // works from the position's own value, each position gets payloads of its own.
@@ -574,9 +580,16 @@ public class IntruderTool implements ToolModule {
         for (int k = 0; k < (perPosition ? positionCount : sets.size()); k++) {
             PayloadSet set = sets.get(perPosition ? 0 : k);
             if (set.isChain()) { materialised.add(List.of()); continue; }   // its payloads come from the responses
+            if (set.copiesFrom() >= 0) { materialised.add(List.of()); continue; }   // copied below, once the sets it copies are made
             List<String> p = set.payloads(k < base.size() ? base.get(k) : "");
             materialised.add(p);
             if (p.isEmpty() && (!perPosition || k == 0)) errors.add("Payload position " + (k + 1) + ": The payload list is empty.");
+        }
+        for (int k = 0; k < sets.size(); k++) {
+            if (copies[k] < 0) continue;
+            List<String> p = sets.get(k).processCopied(materialised.get(copies[k]), k < base.size() ? base.get(k) : "");
+            materialised.set(k, p);
+            if (p.isEmpty() && !materialised.get(copies[k]).isEmpty()) errors.add("Payload position " + (k + 1) + ": The payload list is empty.");
         }
 
         final HttpService svc = target.service();
@@ -609,6 +622,7 @@ public class IntruderTool implements ToolModule {
             window.setSaveToProject(engineOptions.saveToProject);
             window.setOnClose(engine::stop);
             window.setPauseControl(engine::setPaused);
+            engine.setCopies(copies);
             // A set of its own for each position, except where one set serves them all; a position fed from a list gets no chain.
             if (anyChain) engine.setChain(p -> sets.size() > 1 && p >= sets.size() ? null : sets.get(sets.size() == 1 ? 0 : p).chain(p < 0 || p >= base.size() ? "" : base.get(p)));
             window.setVisible(true);

@@ -113,14 +113,17 @@ public class PayloadsPanel extends JPanel {
             sets[idx].setSummary(payloadCount, requestCount);
             summaryAt = idx;
         }
-        int c = sets[idx].count();
+        List<PayloadSet> active = activeSets();
+        int[] own = new int[activeSetCount];
+        for (int i = 0; i < activeSetCount; i++) {
+            int n = sets[i].count();
+            own[i] = n < 0 ? 0 : n;
+        }
+        int c = idx < activeSetCount && sets[idx].copiesFrom() >= 0 ? CopiedPayloads.size(active, idx, own) : sets[idx].count();
         payloadCount.setText(c < 0 ? "unknown" : String.valueOf(c));
 
         int[] sizes = new int[activeSetCount];
-        for (int i = 0; i < activeSetCount; i++) {
-            int n = sets[i].count();
-            sizes[i] = n < 0 ? 0 : n;
-        }
+        for (int i = 0; i < activeSetCount; i++) sizes[i] = CopiedPayloads.sizeForRequests(active, i, own, attackType);
         long reqs = attackType.requestCount(positions, sizes);
         requestCount.setText(String.valueOf(reqs));
     }

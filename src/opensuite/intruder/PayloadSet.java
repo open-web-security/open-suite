@@ -28,6 +28,7 @@ public class PayloadSet extends JPanel {
             new RecursiveGrepGenerator(),
             new EcbBlockShufflerGenerator(),
             new UsernameGenerator(),
+            new CopyOtherPayloadGenerator(),
     };
 
     private final JComboBox<String> typeCombo;
@@ -116,6 +117,19 @@ public class PayloadSet extends JPanel {
 
     /** Whether the payloads depend on the value of the position they go into. */
     public boolean usesBase() { return processor.usesBase(); }
+
+    /** The number of the payload set this set copies, counted from 0, or -1 when it makes its own payloads. */
+    public int copiesFrom() { return current().copiesFrom(); }
+
+    /**
+     * The payloads of the set this one copies, put through this set's processing rules, one for each, in the same order;
+     * null where a rule dropped it, which leaves that request out of the attack.
+     */
+    public List<String> processCopied(List<String> copied, String base) {
+        List<String> out = new java.util.ArrayList<>(copied.size());
+        for (String p : copied) out.add(processor.process(p, base));
+        return out;
+    }
 
     /** Whether this set takes each payload from the answer to the one before. */
     public boolean isChain() { return current().chain("") != null; }
