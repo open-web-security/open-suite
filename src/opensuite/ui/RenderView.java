@@ -137,7 +137,9 @@ final class RenderView extends JPanel {
         buttons.setOpaque(false);
         buttons.add(load);
         buttons.add(close);
-        notice.setBackground(Theme.SURFACE);
+        // The page's own colour, as under other rows of buttons: an ordinary button is filled and outlined in the
+        // surface colour, so on a bar of that colour the dark theme shows its label alone.
+        notice.setBackground(Theme.BG);
         notice.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createMatteBorder(0, 0, 1, 0, Ui.GRID), BorderFactory.createEmptyBorder(4, 8, 4, 8)));
         noticeText.setForeground(Theme.MUTED);
         notice.add(noticeText, BorderLayout.CENTER);

@@ -105,6 +105,8 @@ public final class RenderViewTest {
                 edt(() -> v[0].show(settings, null, null, page));
                 until(() -> asked.size() == 1 && button(v[0], "Load them") != null && button(v[0], "Load them").isShowing(), "the notice is shown");
                 edt(() -> Expect.isTrue(texts(v[0]).contains("3 resources were not loaded."), "it says how many: " + texts(v[0])));
+                edt(() -> Expect.isFalse(Theme.SURFACE.equals(button(v[0], "Load them").getParent().getParent().getBackground()),
+                        "the bar is not the colour its buttons are drawn in, so they show as buttons in either theme"));
 
                 edt(() -> button(v[0], "Load them").doClick());
                 until(() -> asked.size() == 2, "the page is drawn again");
