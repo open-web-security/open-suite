@@ -114,7 +114,7 @@ public class CollaboratorTool implements ToolModule {
         JPanel empty = opensuite.ui.EmptyState.of(opensuite.ui.Glyphs.search(64, opensuite.ui.Theme.BORDER), 10,
                 "Your interactions will appear here",
                 "\"Copy to clipboard\" makes Collaborator payloads for you to use in your testing",
-                520, javax.swing.UIManager.getColor("Panel.background"), learn);
+                280, Theme.BG, learn);
         tableArea.add(empty, "empty");
         tableArea.add(Ui.scroll(table), "table");
         tableCards.show(tableArea, "empty");

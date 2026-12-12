@@ -209,21 +209,10 @@ public final class InstalledPanel extends JPanel {
         loadedRow.add(east, BorderLayout.EAST);
         loadedRow.setPreferredSize(new Dimension(10, big ? 44 : 41));
 
-        // Item keeps its width and Detail takes the rest of the pane; below 690 the table scrolls sideways.
-        JTable dt = new JTable(details) {
-            @Override public boolean getScrollableTracksViewportWidth() {
-                int least = 0;
-                for (int i = 0; i < getColumnCount(); i++) least += getColumnModel().getColumn(i).getMinWidth();
-                return getParent() instanceof javax.swing.JViewport v && v.getWidth() >= least;
-            }
-        };
+        JTable dt = new JTable(details);
         Ui.styleTable(dt);
         Ui.exactWidths(dt, 210, 480);
-        for (int i = 0; i < dt.getColumnCount(); i++) {
-            javax.swing.table.TableColumn c = dt.getColumnModel().getColumn(i);
-            c.setMinWidth(c.getPreferredWidth());
-        }
-        dt.setAutoResizeMode(JTable.AUTO_RESIZE_LAST_COLUMN);
+        dt.setAutoResizeMode(JTable.AUTO_RESIZE_OFF);
         dt.putClientProperty(Ui.KEEP_WIDTHS, Boolean.TRUE);
         JPanel detailsTab = new JPanel(new BorderLayout());
         detailsTab.setBackground(Theme.BG);
