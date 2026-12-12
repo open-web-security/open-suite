@@ -68,6 +68,7 @@ public final class RunTests {
         new opensuite.extensions.LayoutNitsTest().run();
         new opensuite.ui.BinaryBodyNoteTest().run();
         new opensuite.proxy.LabelFitTest().run();
+        new opensuite.dashboard.NarrowDashboardTest().run();
         new opensuite.ui.EditorMenuTest().run();
         new opensuite.ui.RecentProjectsTest().run();
         new opensuite.core.HttpMessageTitleTest().run();
