@@ -413,6 +413,7 @@ pre.copy button:hover{background:var(--code-btn-hover)}
 .tile ul{margin:0 0 20px;padding-left:20px;color:var(--muted);font-size:.93rem}
 .tile li+li{margin-top:5px}
 .tile .btn{width:100%;margin-top:auto}
+.tile .btn+.btn{margin-top:10px}
 .notice{background:var(--accent-soft);border-left:4px solid var(--orange);border-radius:6px;padding:14px 18px;margin:20px 0 0}
 .notice p:last-child{margin:0}
 
