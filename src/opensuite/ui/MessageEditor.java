@@ -1058,8 +1058,12 @@ public class MessageEditor extends JPanel {
 
     /** Said of a body that is not text: the views other than Hex show it as characters, which is not how to read it. */
     static String binaryNoteOf(HttpMessage m) {
-        if (m == null || !Bytes.looksBinary(m.body(), 4096)) return "";
-        return "Binary body, " + m.body().length + " bytes. Hex shows it exactly.";
+        if (m == null) return "";
+        // Read where the message holds it: only the start is looked at, so the body is not copied, however large.
+        byte[] raw = m.raw();
+        int at = Math.min(m.bodyOffset(), raw.length);
+        if (!Bytes.looksBinary(Bytes.slice(raw, at, Math.min(raw.length, at + 4096)), 4096)) return "";
+        return "Binary body, " + (raw.length - at) + " bytes. Hex shows it exactly.";
     }
 
     /** The message, with what was changed in an extension's tab when one is shown. */
