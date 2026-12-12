@@ -81,10 +81,10 @@ public final class InstalledPanel extends JPanel {
         Ui.styleTable(table);
         table.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
         // Name takes the room of a name and two unshipped columns.
-        Ui.exactWidths(table, 64, 97, 549, 194, 64);
+        Ui.exactWidths(table, 64, 97, 525, 194, 88);
         if (Ui.fontGrowth() > 0) {
             // As measured at the usual 13px.
-            int[] at13 = { 75, 112, 637, 225, 75 };
+            int[] at13 = { 75, 112, 608, 225, 101 };
             for (int i = 0; i < at13.length; i++) table.getColumnModel().getColumn(i).setPreferredWidth(at13[i]);
         }
         table.setAutoResizeMode(JTable.AUTO_RESIZE_OFF);
@@ -318,9 +318,16 @@ public final class InstalledPanel extends JPanel {
                 // At the usual 13px: 15, 41, 248 and 295, in a band two pixels shorter.
                 int g = Ui.fontGrowth(), band = 50 - g;
                 int[] xs = { 15, 39 + g, 219 + Math.round(14.5f * g), 259 + 18 * g };
+                // The word follows where the caption's text really ends, and the meter the word, when a wider font
+                // runs the text past the place they were put at.
+                int after = 0;
                 for (Component c : getComponents()) {
                     Dimension d = c.getPreferredSize();
-                    c.setBounds(xs[n++], (band - d.height) / 2, n == 2 ? 175 + 15 * g : d.width, d.height);
+                    int x = n >= 2 ? Math.max(xs[n], after) : xs[n];
+                    c.setBounds(x, (band - d.height) / 2, n == 1 ? 175 + 15 * g : d.width, d.height);
+                    if (n == 1) after = x + d.width + 6;
+                    else if (n == 2) after = x + d.width + 14;
+                    n++;
                 }
             }
         };
