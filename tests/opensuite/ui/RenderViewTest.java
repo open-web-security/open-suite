@@ -82,6 +82,51 @@ public final class RenderViewTest {
             paint(v, 600, 400);
         }));
 
+        Harness.test("a page drawn without what it names says so, and fetches it for this view only when asked", () -> {
+            java.util.List<Boolean> asked = java.util.Collections.synchronizedList(new ArrayList<>());
+            RenderView.Drawer was = RenderView.drawer;
+            RenderView.drawer = (page, settings) -> {
+                asked.add(page.fetch);
+                return shot(600, page.fetch ? 0 : 3);
+            };
+            opensuite.core.Settings settings = new SuiteContext().settings();
+            JFrame[] f = new JFrame[1];
+            RenderView[] v = new RenderView[1];
+            try {
+                edt(() -> {
+                    v[0] = new RenderView();
+                    f[0] = new JFrame("render notice test");
+                    f[0].getContentPane().add(v[0]);
+                    f[0].setSize(640, 480);
+                    f[0].setVisible(true);
+                });
+                settle();
+                HttpMessage page = response("text/html", "<img src=\"http://example.invalid/a.png\">");
+                edt(() -> v[0].show(settings, null, null, page));
+                until(() -> asked.size() == 1 && button(v[0], "Load them") != null && button(v[0], "Load them").isShowing(), "the notice is shown");
+                edt(() -> Expect.isTrue(texts(v[0]).contains("3 resources were not loaded."), "it says how many: " + texts(v[0])));
+
+                edt(() -> button(v[0], "Load them").doClick());
+                until(() -> asked.size() == 2, "the page is drawn again");
+                Expect.equal(asked.get(1), Boolean.TRUE, "this time with additional requests on");
+                until(() -> !button(v[0], "Load them").isShowing(), "and the notice goes");
+                Expect.equal(settings.getBool("render.allowHttp", false), false, "the setting is not changed");
+
+                // Another response starts as the setting says.
+                HttpMessage other = response("text/html", "<p>other</p>");
+                edt(() -> v[0].show(settings, null, null, other));
+                until(() -> asked.size() == 3 && !asked.get(2) && button(v[0], "Load them").isShowing(), "another response is drawn without, and has the notice");
+
+                edt(() -> button(v[0], "Dismiss").doClick());
+                until(() -> !button(v[0], "Load them").isShowing(), "the notice can be put away");
+                settle();
+                Expect.equal(asked.size(), 3, "without drawing again");
+            } finally {
+                RenderView.drawer = was;
+                edt(() -> { if (f[0] != null) f[0].dispose(); });
+            }
+        });
+
         Harness.test("going back to a view shows the picture it had, without drawing the page again", () -> {
             java.util.concurrent.atomic.AtomicInteger drawn = new java.util.concurrent.atomic.AtomicInteger();
             RenderView.Drawer was = RenderView.drawer;
@@ -149,12 +194,25 @@ public final class RenderViewTest {
     }
 
     /** A plain picture as the browser would send one, a PNG, at a width. */
-    private static opensuite.proxy.RenderBrowser.Shot shot(int width) {
+    private static opensuite.proxy.RenderBrowser.Shot shot(int width) { return shot(width, 0); }
+
+    private static JButton button(Container root, String text) {
+        for (JButton b : find(root, JButton.class)) if (text.equals(b.getText())) return b;
+        return null;
+    }
+
+    private static String texts(Container root) {
+        StringBuilder out = new StringBuilder();
+        for (JLabel l : find(root, JLabel.class)) out.append(l.getText()).append('|');
+        return out.toString();
+    }
+
+    private static opensuite.proxy.RenderBrowser.Shot shot(int width, int held) {
         try {
             BufferedImage img = new BufferedImage(width, 40, BufferedImage.TYPE_INT_RGB);
             java.io.ByteArrayOutputStream png = new java.io.ByteArrayOutputStream();
             javax.imageio.ImageIO.write(img, "png", png);
-            return new opensuite.proxy.RenderBrowser.Shot(img, 1, png.toByteArray());
+            return new opensuite.proxy.RenderBrowser.Shot(img, 1, png.toByteArray(), held);
         } catch (java.io.IOException e) { throw new java.io.UncheckedIOException(e); }
     }
 

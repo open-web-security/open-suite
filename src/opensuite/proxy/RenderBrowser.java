@@ -84,7 +84,7 @@ public final class RenderBrowser {
         final HttpMessage response;
         final int width;
         final double scale;
-        final boolean fetch;
+        public final boolean fetch;
         private final CompletableFuture<Void> stop = new CompletableFuture<>();
         private volatile Consumer<Shot> watcher;
         private volatile Consumer<Boolean> lost;
@@ -136,7 +136,10 @@ public final class RenderBrowser {
         public final double scale;
         /** The picture as the browser sent it, a PNG; null when the browser sent none and a blank page stands in. */
         public final byte[] png;
-        public Shot(BufferedImage image, double scale, byte[] png) { this.image = image; this.scale = scale; this.png = png; }
+        /** How many requests for web addresses the page made that were not sent because additional requests were off. */
+        public final int held;
+        public Shot(BufferedImage image, double scale, byte[] png) { this(image, scale, png, 0); }
+        public Shot(BufferedImage image, double scale, byte[] png, int held) { this.image = image; this.scale = scale; this.png = png; this.held = held; }
     }
 
     /** Why a page could not be drawn by the browser. */
@@ -642,6 +645,8 @@ public final class RenderBrowser {
         volatile String context, target, session;
         final AtomicBoolean first = new AtomicBoolean(true), ended = new AtomicBoolean();
         final AtomicInteger requests = new AtomicInteger(), inFlight = new AtomicInteger();
+        /** Requests that would have been fetched had additional requests been on. */
+        final AtomicInteger held = new AtomicInteger();
         final CompletableFuture<Void> loaded = new CompletableFuture<>();
         volatile long lastActivity = System.currentTimeMillis();
         volatile boolean done;
@@ -1467,7 +1472,7 @@ public final class RenderBrowser {
         try {
             byte[] png = png(data);
             BufferedImage image = picture(png);
-            if (image != null) watcher.accept(new Shot(image, image.getWidth() / (double) j.page.width, png));
+            if (image != null) watcher.accept(new Shot(image, image.getWidth() / (double) j.page.width, png, j.held.get()));
         } catch (RuntimeException e) { Debug.log("render view: " + e); }
     }
 
@@ -1514,6 +1519,7 @@ public final class RenderBrowser {
         // Only a GET is ever made for a page, and it is the suite's own: a request of another kind is not sent.
         if (v == Verdict.FETCH && method != null && !method.equals("GET")) v = Verdict.REFUSE;
         if (v == Verdict.REFUSE || !j.page.fetch) {
+            if (v == Verdict.FETCH) j.held.incrementAndGet();
             tell(r, session, "Fetch.failRequest", "{\"requestId\":\"" + Cdp.jsonEscape(id) + "\",\"errorReason\":\"BlockedByClient\"}");
             return;
         }
@@ -1641,7 +1647,7 @@ public final class RenderBrowser {
             }
             if (Debug.enabled()) Debug.log("rendered " + page.url + " in " + (System.currentTimeMillis() - began) + " ms, " + image.getWidth() + "x" + image.getHeight()
                     + ", additional requests " + (page.fetch ? "on (" + j.requests.get() + " fetched)" : "off"));
-            Shot shot = new Shot(image, image.getWidth() / (double) page.width, png);
+            Shot shot = new Shot(image, image.getWidth() / (double) page.width, png, j.held.get());
             if (page.watcher != null) {
                 // The page stays as it is, and its later pictures are handed on, until the view lets go of it.
                 watched = true;

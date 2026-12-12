@@ -485,11 +485,13 @@ public final class RenderBrowserTest {
                 Expect.equal(at(shot, "js"), GREEN, "its own script runs, as in a browser");
                 Expect.equal(at(shot, "script"), WHITE, "a script it names is not fetched, so does not");
                 Expect.equal(server.seen.toString(), "[]", "the server is sent nothing");
+                Expect.isTrue(shot.held >= 3, "the picture says how many web requests were held back (stylesheet, image, script): " + shot.held);
             });
 
             Harness.test("with additional requests on, what the page names is fetched by the suite, over http only", () -> {
                 server.seen.clear();
                 RenderBrowser.Shot shot = render(new RenderBrowser.Page(url, response, 800, 1, true), settings);
+                Expect.equal(shot.held, 0, "nothing is held back, so the picture has no notice to give");
                 Expect.equal(at(shot, "inline"), BLUE, "the page's own markup");
                 Expect.equal(at(shot, "css"), GREEN, "its stylesheet is applied");
                 Expect.equal(at(shot, "img"), GREEN, "its image shown");
