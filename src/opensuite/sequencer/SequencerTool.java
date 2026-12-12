@@ -587,10 +587,10 @@ public class SequencerTool implements ToolModule {
         // The custom location is offered once there is a request to take it from.
         if (rManual != null) rManual.setEnabled(baseRequest != null);
         // Why a choice is greyed, for whoever looks for the reason.
-        String first = "Choose a request above first";
-        rCookie.setToolTipText(hasCookies ? null : baseRequest == null ? first : "The response sets no cookie");
-        rForm.setToolTipText(hasForms ? null : baseRequest == null ? first : "The response has no form field");
-        if (rManual != null) rManual.setToolTipText(baseRequest == null ? first : null);
+        String why = baseRequest == null ? "Choose a request above first" : resp == null ? "The request has no response" : null;
+        rCookie.setToolTipText(hasCookies ? null : why != null ? why : "The response sets no cookie");
+        rForm.setToolTipText(hasForms ? null : why != null ? why : "The response has no form field");
+        if (rManual != null) rManual.setToolTipText(baseRequest == null ? why : null);
     }
 
     private static final Pattern NAME_ATTR = attrPattern("name");

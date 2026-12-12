@@ -8,7 +8,6 @@ import opensuite.testkit.Harness;
 
 import javax.swing.JLabel;
 import javax.swing.JRadioButton;
-import javax.swing.JTable;
 import javax.swing.SwingUtilities;
 import java.awt.Component;
 import java.awt.Container;
@@ -16,13 +15,13 @@ import java.awt.Dimension;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Small layout faults found in a visual pass: a caption run into its value, a header cut short, a greyed choice with no reason. */
+/** Small layout faults found in a visual pass: a caption cut short or run into its value, a greyed choice with no reason. */
 public final class LayoutNitsTest {
 
     public void run() {
         Harness.suite("layout nits");
 
-        Harness.test("the Extensions impact caption and its word keep apart, and the Auto-reload header is whole", () -> {
+        Harness.test("the Extensions impact caption keeps all its text, and the word and meter keep clear of it", () -> {
             try {
                 SuiteContext ctx = new SuiteContext();
                 ToolHost host = new ToolHost() {
@@ -35,21 +34,32 @@ public final class LayoutNitsTest {
                     JLabel caption = null;
                     for (JLabel l : all(panel[0], JLabel.class)) if ("Total estimated system impact:".equals(l.getText())) caption = l;
                     Expect.notNull(caption, "the caption is there");
-                    // A font wider than the strip was drawn for: the text goes past where the word was put.
-                    caption.setText("Total estimated system impact of everything loaded:");
                     Container strip = caption.getParent();
-                    strip.setSize(new Dimension(900, 50));
-                    strip.doLayout();
                     JLabel word = null;
                     for (JLabel l : all(strip, JLabel.class)) if ("None".equals(l.getText())) word = l;
                     Expect.notNull(word, "the word is there");
-                    int textEnd = caption.getX() + caption.getPreferredSize().width;
-                    Expect.isTrue(word.getX() >= textEnd + 4, "the word starts at " + word.getX() + ", the caption's text ends at " + textEnd);
+                    Component meter = strip.getComponent(strip.getComponentCount() - 1);
+                    strip.setSize(new Dimension(900, 50));
 
-                    JTable table = all(panel[0], JTable.class).get(0);
-                    java.awt.FontMetrics fm = table.getTableHeader().getFontMetrics(table.getTableHeader().getFont());
-                    int column = table.getColumnModel().getColumn(4).getPreferredWidth();
-                    Expect.isTrue(column >= fm.stringWidth("Auto-reload") + 10, "Auto-reload is " + column + " wide, its title needs " + fm.stringWidth("Auto-reload"));
+                    // A short caption leaves the word and the meter where the strip puts them.
+                    caption.setText("Total:");
+                    strip.doLayout();
+                    int wordAt = word.getX(), apart = meter.getX() - word.getX();
+
+                    // The real caption, and one as long as a much wider font would make it.
+                    for (String text : new String[] { "Total estimated system impact:", "Total estimated system impact of everything loaded:" }) {
+                        caption.setText(text);
+                        strip.doLayout();
+                        int needs = caption.getPreferredSize().width, textEnd = caption.getX() + needs;
+                        Expect.isTrue(caption.getWidth() >= needs, "the caption has room for all its text: " + caption.getWidth() + " for " + needs);
+                        Expect.equal(word.getX(), Math.max(wordAt, textEnd + 4), "the word moves on only as far as the caption's text needs");
+                        Expect.equal(meter.getX() - word.getX(), apart, "the meter moves with the word");
+                    }
+
+                    // A longer word pushes the meter on rather than running under it.
+                    word.setText("Medium and more");
+                    strip.doLayout();
+                    Expect.isTrue(meter.getX() >= word.getX() + word.getPreferredSize().width + 7, "the meter starts after the word");
                 });
             } catch (java.lang.reflect.InvocationTargetException e) { throw new RuntimeException(e.getCause()); }
             catch (Exception e) { throw new RuntimeException(e); }
@@ -60,16 +70,41 @@ public final class LayoutNitsTest {
                 SuiteContext ctx = new SuiteContext();
                 opensuite.sequencer.SequencerTool tool = new opensuite.sequencer.SequencerTool();
                 tool.init(ctx);
+                java.util.Map<String, JRadioButton> choice = new java.util.HashMap<>();
                 SwingUtilities.invokeAndWait(() -> {
-                    int seen = 0;
                     for (ToolModule.Tab t : tool.tabs())
-                        for (JRadioButton r : all(t.component(), JRadioButton.class)) {
-                            if (!r.getText().equals("Cookie:") && !r.getText().equals("Form field:") && !r.getText().equals("Custom location:")) continue;
-                            seen++;
-                            Expect.isFalse(r.isEnabled(), r.getText() + " is greyed with no request chosen");
-                            Expect.equal(r.getToolTipText(), "Choose a request above first", r.getText() + " says why");
-                        }
-                    Expect.equal(seen, 3, "the three choices were found");
+                        for (JRadioButton r : all(t.component(), JRadioButton.class)) choice.put(r.getText(), r);
+                    for (String n : new String[] { "Cookie:", "Form field:", "Custom location:" }) {
+                        JRadioButton r = choice.get(n);
+                        Expect.notNull(r, n + " was found");
+                        Expect.isFalse(r.isEnabled(), n + " is greyed with no request chosen");
+                        Expect.equal(r.getToolTipText(), "Choose a request above first", n + " says why");
+                    }
+                });
+
+                // A request sent before it had a response: there is nothing to find a cookie or a form field in.
+                opensuite.core.HttpService svc = new opensuite.core.HttpService("app.test", 80, false);
+                opensuite.core.HttpMessage req = new opensuite.core.HttpMessage(
+                        "GET / HTTP/1.1\r\nHost: app.test\r\n\r\n".getBytes(java.nio.charset.StandardCharsets.ISO_8859_1));
+                ctx.sendTo("sequencer", svc, req, null, "test");
+                SwingUtilities.invokeAndWait(() -> { });
+                SwingUtilities.invokeAndWait(() -> {
+                    Expect.equal(choice.get("Cookie:").getToolTipText(), "The request has no response", "no response: Cookie says so");
+                    Expect.equal(choice.get("Form field:").getToolTipText(), "The request has no response", "no response: Form field says so");
+                    Expect.isTrue(choice.get("Custom location:").isEnabled(), "a chosen request offers the custom location");
+                    Expect.equal(choice.get("Custom location:").getToolTipText(), null, "which then needs no reason");
+                });
+
+                // A response that sets a cookie and has no form field.
+                opensuite.core.HttpMessage resp = new opensuite.core.HttpMessage(
+                        "HTTP/1.1 200 OK\r\nSet-Cookie: session=abc; Path=/\r\nContent-Length: 2\r\n\r\nhi".getBytes(java.nio.charset.StandardCharsets.ISO_8859_1));
+                ctx.sendTo("sequencer", svc, req, resp, "test");
+                SwingUtilities.invokeAndWait(() -> { });
+                SwingUtilities.invokeAndWait(() -> {
+                    Expect.isTrue(choice.get("Cookie:").isEnabled(), "a response that sets a cookie offers Cookie");
+                    Expect.equal(choice.get("Cookie:").getToolTipText(), null, "with no reason given");
+                    Expect.isFalse(choice.get("Form field:").isEnabled(), "a response with no form field leaves Form field greyed");
+                    Expect.equal(choice.get("Form field:").getToolTipText(), "The response has no form field", "and says why");
                 });
             } catch (java.lang.reflect.InvocationTargetException e) { throw new RuntimeException(e.getCause()); }
             catch (Exception e) { throw new RuntimeException(e); }

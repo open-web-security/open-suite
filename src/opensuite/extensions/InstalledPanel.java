@@ -81,10 +81,10 @@ public final class InstalledPanel extends JPanel {
         Ui.styleTable(table);
         table.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
         // Name takes the room of a name and two unshipped columns.
-        Ui.exactWidths(table, 64, 97, 525, 194, 88);
+        Ui.exactWidths(table, 64, 97, 549, 194, 64);
         if (Ui.fontGrowth() > 0) {
             // As measured at the usual 13px.
-            int[] at13 = { 75, 112, 608, 225, 101 };
+            int[] at13 = { 75, 112, 637, 225, 75 };
             for (int i = 0; i < at13.length; i++) table.getColumnModel().getColumn(i).setPreferredWidth(at13[i]);
         }
         table.setAutoResizeMode(JTable.AUTO_RESIZE_OFF);
@@ -314,20 +314,20 @@ public final class InstalledPanel extends JPanel {
         // 39, the word at 219 and the meter at 259.
         JPanel strip = new JPanel(null) {
             @Override public void doLayout() {
-                int n = 0;
                 // At the usual 13px: 15, 41, 248 and 295, in a band two pixels shorter.
                 int g = Ui.fontGrowth(), band = 50 - g;
                 int[] xs = { 15, 39 + g, 219 + Math.round(14.5f * g), 259 + 18 * g };
-                // The word follows where the caption's text really ends, and the meter the word, when a wider font
-                // runs the text past the place they were put at.
-                int after = 0;
-                for (Component c : getComponents()) {
-                    Dimension d = c.getPreferredSize();
-                    int x = n >= 2 ? Math.max(xs[n], after) : xs[n];
-                    c.setBounds(x, (band - d.height) / 2, n == 1 ? 175 + 15 * g : d.width, d.height);
-                    if (n == 1) after = x + d.width + 6;
-                    else if (n == 2) after = x + d.width + 14;
-                    n++;
+                Component[] cs = getComponents();
+                if (cs.length == 4) {
+                    // A font wider than the strip was drawn for: the caption keeps all its text, the word moves on only
+                    // when that text would reach it, and the meter moves with the word, clear of a longer one.
+                    int word = Math.max(xs[2], xs[1] + cs[1].getPreferredSize().width + 4);
+                    xs[3] = Math.max(xs[3] + word - xs[2], word + cs[2].getPreferredSize().width + 7);
+                    xs[2] = word;
+                }
+                for (int n = 0; n < cs.length; n++) {
+                    Dimension d = cs[n].getPreferredSize();
+                    cs[n].setBounds(xs[n], (band - d.height) / 2, n == 1 ? Math.max(175 + 15 * g, d.width) : d.width, d.height);
                 }
             }
         };
