@@ -7,6 +7,7 @@ import opensuite.proxy.BrowserFlags;
 import opensuite.proxy.RenderBrowser;
 
 import javax.swing.BorderFactory;
+import javax.swing.JButton;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
@@ -61,7 +62,7 @@ final class RenderView extends JPanel {
      * view shows it as it was: the page is not drawn again, so nothing it names is fetched again and none of its
      * scripts run again, and the picture is the one that was looked at before.
      */
-    private record Kept(String key, byte[] png, double scale) {}
+    private record Kept(String key, byte[] png, double scale, int held) {}
 
     /** The kept pictures of all the views, least lately shown first. Used on the event thread only. */
     private static final java.util.LinkedHashMap<RenderView, Kept> KEPT = new java.util.LinkedHashMap<>(16, 0.75f, true);
@@ -78,7 +79,7 @@ final class RenderView extends JPanel {
     private void keep(String key, RenderBrowser.Shot shot) {
         forgetKept();
         if (shot.png == null || shot.png.length > keepBudget) return;
-        KEPT.put(this, new Kept(key, shot.png, shot.scale));
+        KEPT.put(this, new Kept(key, shot.png, shot.scale, shot.held));
         keptBytes += shot.png.length;
         for (java.util.Iterator<Kept> it = KEPT.values().iterator(); keptBytes > keepBudget && it.hasNext(); ) {
             keptBytes -= it.next().png().length;
@@ -98,6 +99,13 @@ final class RenderView extends JPanel {
     private final Picture picture = new Picture();
     private final JScrollPane pictureScroll = Ui.scroll(picture);
     private final Timer resized;
+    /** Says that the page named things that were not fetched, and offers to fetch them for this view. */
+    private final JPanel notice = new JPanel(new BorderLayout(8, 0));
+    private final JLabel noticeText = Ui.label("");
+    /** Whether this view fetches what its page names although the setting does not, and whether its notice was put away. */
+    private boolean loadHere, putAway;
+    /** How many requests the picture shown was without. */
+    private int held;
 
     private Settings settings;
     private HttpService service;
@@ -121,6 +129,21 @@ final class RenderView extends JPanel {
         body.add(wait, WAIT);
         body.add(pictureScroll, PICTURE);
         add(body, BorderLayout.CENTER);
+        JButton load = Ui.button("Load them", "Fetch what this page names, for this view only. The setting is not changed.");
+        load.addActionListener(e -> { loadHere = true; showNotice(0); refresh(); });
+        JButton close = Ui.button("Dismiss", "Hide this notice");
+        close.addActionListener(e -> { putAway = true; showNotice(held); });
+        JPanel buttons = new JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.RIGHT, 8, 0));
+        buttons.setOpaque(false);
+        buttons.add(load);
+        buttons.add(close);
+        notice.setBackground(Theme.SURFACE);
+        notice.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createMatteBorder(0, 0, 1, 0, Ui.GRID), BorderFactory.createEmptyBorder(4, 8, 4, 8)));
+        noticeText.setForeground(Theme.MUTED);
+        notice.add(noticeText, BorderLayout.CENTER);
+        notice.add(buttons, BorderLayout.EAST);
+        notice.setVisible(false);
+        add(notice, BorderLayout.NORTH);
         setBorder(BorderFactory.createLineBorder(Ui.GRID));
 
         // A page is laid out for the width it is given, so a view made wider or narrower is drawn again.
@@ -167,6 +190,8 @@ final class RenderView extends JPanel {
         this.settings = settings;
         this.service = service;
         this.request = request;
+        // Another response is another page: what was chosen for the last is not chosen for it.
+        if (response != this.response) { loadHere = false; putAway = false; }
         this.response = response;
         refresh();
     }
@@ -182,6 +207,7 @@ final class RenderView extends JPanel {
     /** Let go of the page and its picture. Nothing is held until the view is looked at again. */
     private void release() {
         resized.stop();
+        showNotice(0);
         if (page != null) { page.cancel(); page = null; }
         shown = null;
         picture.set(null, 1);
@@ -202,7 +228,7 @@ final class RenderView extends JPanel {
             SwingUtilities.invokeLater(() -> { if (shown == null && room()) refresh(); });
             return;
         }
-        boolean fetch = settings != null && settings.getBool("render.allowHttp", false);
+        boolean fetch = loadHere || settings != null && settings.getBool("render.allowHttp", false);
         boolean noSandbox = settings != null && settings.getBool(BrowserFlags.NO_SANDBOX, false);
         double scale = scale();
         // By what the response says, not which one it is: the editor changes a message in place.
@@ -218,6 +244,7 @@ final class RenderView extends JPanel {
         java.awt.image.BufferedImage before = had != null && had.key().equals(key) ? RenderBrowser.picture(had.png()) : null;
         if (before != null) {
             picture.set(before, had.scale());
+            showNotice(had.held());
             pictureScroll.getViewport().setViewPosition(new java.awt.Point(0, 0));
             cards.show(body, PICTURE);
             return;
@@ -237,6 +264,7 @@ final class RenderView extends JPanel {
                 if (page != opened || now == null) return;
                 changed[0] = true;
                 picture.set(now.image, now.scale);
+                showNotice(now.held);
                 keep(key, now);
             });
         });
@@ -267,7 +295,7 @@ final class RenderView extends JPanel {
                 if (page != opened) { opened.cancel(); return; }   // the view has moved on, or is hidden
                 if (got == null) { opened.cancel(); page = null; failed(not); return; }
                 // A later picture that is already here is not put back to the first.
-                if (!changed[0]) { picture.set(got.image, got.scale); keep(key, got); }
+                if (!changed[0]) { picture.set(got.image, got.scale); showNotice(got.held); keep(key, got); }
                 pictureScroll.getViewport().setViewPosition(new java.awt.Point(0, 0));
                 cards.show(body, PICTURE);
             });
@@ -285,9 +313,18 @@ final class RenderView extends JPanel {
 
     private void failed(String why) {
         picture.set(null, 1);
+        showNotice(0);
         waiting.setText("Could not render");
         waiting.setToolTipText(why);
         cards.show(body, WAIT);
+    }
+
+    /** Shows the notice for a picture that was drawn without {@code count} requests, or hides it when there were none. */
+    private void showNotice(int count) {
+        held = count;
+        boolean show = count > 0 && !putAway;
+        if (show) noticeText.setText(count == 1 ? "1 resource was not loaded." : count + " resources were not loaded.");
+        notice.setVisible(show);
     }
 
     /** Screen dots to a unit of the window's own measure: 1 on an ordinary display, 2 on a dense one. */
