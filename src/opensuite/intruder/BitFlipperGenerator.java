@@ -15,19 +15,11 @@ import java.util.List;
  */
 class BitFlipperGenerator extends AbstractGenerator {
 
-    private final JRadioButton fromPosition = Ui.radio("base value of payload position", true);
-    private final JRadioButton fromString = Ui.radio("specific string:", false);
-    private final JTextField literal = Ui.field("", 24);
-    private final JRadioButton asLiteral = Ui.radio("literal value", true);
-    private final JRadioButton asHex = Ui.radio("ASCII hex", false);
+    private final ValueSource source = new ValueSource(this::fire);
     private final JCheckBox[] bits = new JCheckBox[8];
     private final JPanel panel;
 
     BitFlipperGenerator() {
-        ButtonGroup g = new ButtonGroup();
-        g.add(fromPosition); g.add(fromString);
-        ButtonGroup f = new ButtonGroup();
-        f.add(asLiteral); f.add(asHex);
         JPanel bitRow = new JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.LEFT, 4, 0));
         bitRow.setOpaque(false);
         for (int i = 0; i < 8; i++) {
@@ -35,23 +27,10 @@ class BitFlipperGenerator extends AbstractGenerator {
             bits[i].addActionListener(e -> fire());
             bitRow.add(bits[i]);
         }
-        for (AbstractButton b : new AbstractButton[]{fromPosition, fromString, asLiteral, asHex}) {
-            b.addActionListener(e -> fire());
-        }
-        literal.getDocument().addDocumentListener(new javax.swing.event.DocumentListener() {
-            public void insertUpdate(javax.swing.event.DocumentEvent e)  { fire(); }
-            public void removeUpdate(javax.swing.event.DocumentEvent e)  { fire(); }
-            public void changedUpdate(javax.swing.event.DocumentEvent e) { fire(); }
-        });
-        panel = Ui.vbox(
-                Ui.label("operate on:"), fromPosition, Ui.row(fromString, literal),
-                Ui.label("format of original data:"), Ui.row(asLiteral, asHex),
-                Ui.label("select bits to flip (1 is the least significant):"), bitRow);
+        panel = source.panel(Ui.label("select bits to flip (1 is the least significant):"), bitRow);
     }
 
-    private List<String> sources() {
-        return fromString.isSelected() ? List.of(literal.getText()) : base;
-    }
+    private List<String> sources() { return source.values(base); }
 
     private int mask() {
         int m = 0;
@@ -66,7 +45,7 @@ class BitFlipperGenerator extends AbstractGenerator {
         long n = 0;
         int perByte = Integer.bitCount(mask());
         for (String s : sources()) {
-            if (asHex.isSelected()) {
+            if (source.hex()) {
                 // As in flip(): a value that is not valid hex makes nothing,
                 // however many bits are selected.
                 if (s.length() % 2 != 0 || !s.matches("[0-9a-fA-F]*")) continue;
@@ -81,7 +60,7 @@ class BitFlipperGenerator extends AbstractGenerator {
     @Override public List<String> generate() {
         List<String> out = new ArrayList<>();
         for (String s : sources()) {
-            for (String v : flip(s, asHex.isSelected(), mask())) {
+            for (String v : flip(s, source.hex(), mask())) {
                 if (out.size() >= CAP) return out;
                 out.add(v);
             }

@@ -85,14 +85,22 @@ public final class PayloadGeneratorsTest {
             // Bit flipper: a literal that is not hex makes nothing in hex format,
             // however many bits are selected.
             BitFlipperGenerator bf = new BitFlipperGenerator();
-            radio(bf, "fromString").setSelected(true);
-            radio(bf, "asHex").setSelected(true);
-            field(bf, "literal").setText("xyz");
+            source(bf).use("xyz", true);
             Expect.equal(bf.count(), 0, "invalid hex counts nothing");
             Expect.isTrue(bf.generate().isEmpty(), "…and generates nothing, so the attack can say so");
-            field(bf, "literal").setText("abcd");
+            source(bf).use("abcd", true);
             Expect.equal(bf.count(), bf.generate().size(), "valid hex counts match generate");
         });
+    }
+
+    private static ValueSource source(Object owner) {
+        try {
+            java.lang.reflect.Field f = owner.getClass().getDeclaredField("source");
+            f.setAccessible(true);
+            return (ValueSource) f.get(owner);
+        } catch (ReflectiveOperationException e) {
+            throw new AssertionError(e);
+        }
     }
 
     private static javax.swing.JCheckBox check(Object owner, String name) {
