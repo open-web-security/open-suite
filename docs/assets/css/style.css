@@ -190,7 +190,9 @@ body{
   -webkit-font-smoothing:antialiased;
 }
 .wrap{max-width:var(--maxw);margin:0 auto;padding:0 24px}
-.prose{max-width:74ch}
+.prose{max-width:88ch;margin:0 auto}
+/* A file name in a table keeps to one line where there is room for it; on a phone it wraps, so the other columns keep theirs. */
+@media (min-width:681px){.prose td code{white-space:nowrap}}
 img{max-width:100%;height:auto}
 a{color:var(--orange);text-decoration-thickness:1px;text-underline-offset:3px}
 a:hover{color:var(--orange-d)}
