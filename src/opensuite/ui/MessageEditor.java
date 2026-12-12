@@ -1017,6 +1017,8 @@ public class MessageEditor extends JPanel {
         this.message = m == null ? new HttpMessage(new byte[0]) : m;
         this.relatedRequest = related;
         this.marks = List.of();   // marks belong to the message they were set on
+        binaryNote = binaryNoteOf(this.message);
+        showNote();
         loadActiveFromMessage();
         refreshViews();
         offerExtViews();
@@ -1040,9 +1042,24 @@ public class MessageEditor extends JPanel {
 
     /** A line shown above the views, or hidden when null. */
     public void setNote(String text) {
-        noteLabel.setText(text == null ? "" : text);
-        noteLabel.setVisible(text != null && !text.isEmpty());
+        callerNote = text == null ? "" : text;
+        showNote();
+    }
+
+    /** What the caller said about the message, and what the editor says about its body: both, on one line. */
+    private String callerNote = "", binaryNote = "";
+
+    private void showNote() {
+        String text = callerNote.isEmpty() ? binaryNote : binaryNote.isEmpty() ? callerNote : callerNote + "  ·  " + binaryNote;
+        noteLabel.setText(text);
+        noteLabel.setVisible(!text.isEmpty());
         noteLabel.getParent().revalidate();
+    }
+
+    /** Said of a body that is not text: the views other than Hex show it as characters, which is not how to read it. */
+    static String binaryNoteOf(HttpMessage m) {
+        if (m == null || !Bytes.looksBinary(m.body(), 4096)) return "";
+        return "Binary body, " + m.body().length + " bytes. Hex shows it exactly.";
     }
 
     /** The message, with what was changed in an extension's tab when one is shown. */

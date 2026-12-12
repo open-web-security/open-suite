@@ -90,6 +90,20 @@ public final class Bytes {
         return out;
     }
 
+    /**
+     * Whether the start of {@code data} is not text: it has a NUL or another control byte that no text of any
+     * charset is written with (tab, line feed, form feed, carriage return and escape are text).
+     */
+    public static boolean looksBinary(byte[] data, int limit) {
+        if (data == null) return false;
+        int n = Math.min(data.length, limit);
+        for (int i = 0; i < n; i++) {
+            int v = data[i] & 0xff;
+            if (v < 32 && v != 9 && v != 10 && v != 12 && v != 13 && v != 27) return true;
+        }
+        return false;
+    }
+
     public static boolean isPrintableText(byte[] data, int limit) {
         if (data == null) return true;
         int n = Math.min(data.length, limit);
