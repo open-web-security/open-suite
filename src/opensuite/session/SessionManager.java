@@ -134,7 +134,8 @@ public final class SessionManager implements SessionHook {
         for (SessionRule r : rules) {
             if (!r.enabled) continue;
             if (r.auth() == SessionRule.Auth.API_KEY_HEADER && r.authName != null && !r.authName.isBlank()) names.add(r.authName.strip());
-            if (r.sign() == SessionRule.Sign.AWS_SIGV4) names.add("X-Amz-Security-Token");
+            RequestSignature signature = RequestSignatures.of(r.sign());
+            if (signature != null) names.addAll(signature.credentialHeaders());
         }
         return names.toArray(new String[0]);
     }

@@ -5,6 +5,7 @@ import opensuite.core.HttpMessage;
 import opensuite.core.HttpService;
 import opensuite.testkit.Expect;
 import opensuite.testkit.Harness;
+import java.util.Arrays;
 
 /**
  * Tests the session-handling engine headless: the cookie jar's parsing and
@@ -173,24 +174,24 @@ public final class SessionTest {
 
         Harness.test("AWS Signature V4 matches Amazon's published get-vanilla and post-vanilla vectors, and a second signing replaces the first", () -> {
             HttpService svc = new HttpService("example.amazonaws.com", 443, true);
-            RequestSigner.Credentials c = new RequestSigner.Credentials("AKIDEXAMPLE", "wJalrXUtnFEMI/K7MDENG+bPxRfiCYEXAMPLEKEY", "", "", "us-east-1", "service");
+            RequestSignature.Credentials c = new RequestSignature.Credentials("AKIDEXAMPLE", "wJalrXUtnFEMI/K7MDENG+bPxRfiCYEXAMPLEKEY", "", "", "us-east-1", "service");
             java.time.Instant at = java.time.Instant.parse("2015-08-30T12:36:00Z");
             HttpMessage req = get("/", "example.amazonaws.com");
-            RequestSigner.aws(req, svc, c, at);
+            new AwsSigV4Signature().sign(req, svc, c, at, "");
             Expect.equal(req.header("Authorization"), "AWS4-HMAC-SHA256 Credential=AKIDEXAMPLE/20150830/us-east-1/service/aws4_request, SignedHeaders=host;x-amz-date, "
                     + "Signature=5fa00fa31553b73ebf1942676e86291e8372ff2a2260956d9b8aae1d763fbf31", "get-vanilla");
             Expect.equal(req.header("X-Amz-Date"), "20150830T123600Z", "the date header");
-            RequestSigner.aws(req, svc, c, at);
+            new AwsSigV4Signature().sign(req, svc, c, at, "");
             Expect.equal(req.headerText().split("(?i)authorization:", -1).length, 2, "signed twice, one Authorization");
             HttpMessage post = new HttpMessage(Bytes.bytes("POST / HTTP/1.1\r\nHost: example.amazonaws.com\r\n\r\n"));
-            RequestSigner.aws(post, svc, c, at);
+            new AwsSigV4Signature().sign(post, svc, c, at, "");
             Expect.isTrue(post.header("Authorization").endsWith("Signature=5da7c1a2acd57cee7505fc6676e4e544621c30862966e37dddb68e92efbe5d6b"), "post-vanilla");
             HttpMessage withBody = new HttpMessage(Bytes.bytes("POST /a%20b?z=2&a=1 HTTP/1.1\r\nHost: example.amazonaws.com\r\nContent-Type: text/plain\r\nContent-Length: 2\r\n\r\nhi"));
-            RequestSigner.aws(withBody, svc, c, at);
+            new AwsSigV4Signature().sign(withBody, svc, c, at, "");
             Expect.isTrue(withBody.header("Authorization").contains("SignedHeaders=content-type;host;x-amz-date"), "a content type is signed");
-            RequestSigner.Credentials s3 = new RequestSigner.Credentials("AKID", "sk", "tok", "", "eu-west-1", "s3");
+            RequestSignature.Credentials s3 = new RequestSignature.Credentials("AKID", "sk", "tok", "", "eu-west-1", "s3");
             HttpMessage bucket = get("/k", "example.amazonaws.com");
-            RequestSigner.aws(bucket, svc, s3, at);
+            new AwsSigV4Signature().sign(bucket, svc, s3, at, "");
             Expect.equal(bucket.header("X-Amz-Security-Token"), "tok", "session token sent");
             Expect.isTrue(bucket.header("X-Amz-Content-Sha256") != null, "S3 body hash sent");
             Expect.isTrue(bucket.header("Authorization").contains("SignedHeaders=host;x-amz-content-sha256;x-amz-date;x-amz-security-token"), "S3 and token headers signed");
@@ -198,23 +199,137 @@ public final class SessionTest {
 
         Harness.test("OAuth 1.0a matches the published HMAC-SHA1 example, folds the body in only for a form, and SHA-256 differs", () -> {
             HttpService svc = new HttpService("api.twitter.com", 443, true);
-            RequestSigner.Credentials c = new RequestSigner.Credentials("xvz1evFS4wEEPTGEFPHBog", "kAcSOqF21Fu85e7zjz7ZN2U4ZRhfV3WpwPAoE3Z7kBw",
+            RequestSignature.Credentials c = new RequestSignature.Credentials("xvz1evFS4wEEPTGEFPHBog", "kAcSOqF21Fu85e7zjz7ZN2U4ZRhfV3WpwPAoE3Z7kBw",
                     "370773112-GmHxMAgYyLbNEtIKZeRNFsMKPR9EyMZeS9weJAEb", "LswwdoUaIvS8ltyTt5jkRh4J50vUPVVHtR2YPi5kE", "", "");
             java.time.Instant at = java.time.Instant.ofEpochSecond(1318622958L);
             String nonce = "kYjzVBB8Y0ZFabxSWbWovY3uYSQ2pTgmZeNu2VS4cg";
             String body = "status=Hello%20Ladies%20%2B%20Gentlemen%2C%20a%20signed%20OAuth%20request%21";
             HttpMessage req = new HttpMessage(Bytes.bytes("POST /1.1/statuses/update.json?include_entities=true HTTP/1.1\r\nHost: api.twitter.com\r\n"
                     + "Content-Type: application/x-www-form-urlencoded\r\nContent-Length: " + body.length() + "\r\nAuthorization: OAuth old\r\n\r\n" + body));
-            RequestSigner.oauth1(req, svc, c, false, at, nonce);
+            new OAuth1Signature(false).sign(req, svc, c, at, nonce);
             Expect.isTrue(req.header("Authorization").contains("oauth_signature=\"hCtSmYh%2BiHYCEqBWrE7C7hYmtUk%3D\""), "the published signature");
             Expect.equal(req.headerText().split("(?i)authorization:", -1).length, 2, "the old Authorization is replaced");
             HttpMessage json = new HttpMessage(Bytes.bytes("POST /1.1/statuses/update.json?include_entities=true HTTP/1.1\r\nHost: api.twitter.com\r\n"
                     + "Content-Type: application/json\r\nContent-Length: " + body.length() + "\r\n\r\n" + body));
-            RequestSigner.oauth1(json, svc, c, false, at, nonce);
+            new OAuth1Signature(false).sign(json, svc, c, at, nonce);
             Expect.isTrue(!json.header("Authorization").contains("hCtSmYh"), "a non-form body is not part of the signature");
-            RequestSigner.oauth1(req, svc, c, true, at, nonce);
+            new OAuth1Signature(true).sign(req, svc, c, at, nonce);
             Expect.isTrue(req.header("Authorization").contains("oauth_signature_method=\"HMAC-SHA256\""), "the SHA-256 method");
             Expect.isTrue(!req.header("Authorization").contains("hCtSmYh"), "a different signature");
+        });
+
+        Harness.test("Hawk matches the specification's two examples (a GET and a POST with a payload hash), and signing again replaces the header", () -> {
+            HttpService svc = new HttpService("example.com", 8000, false);
+            RequestSignature.Credentials c = new RequestSignature.Credentials("dh37fgj492je", "werxhqb98rpaxn39848xrunpaw3489ruxnpa98w4rxn", "", "", "", "some-app-ext-data");
+            java.time.Instant at = java.time.Instant.ofEpochSecond(1353832234L);
+            HttpMessage get = new HttpMessage(Bytes.bytes("GET /resource/1?b=1&a=2 HTTP/1.1\r\nHost: example.com:8000\r\nAuthorization: Hawk old\r\n\r\n"));
+            new HawkSignature().sign(get, svc, c, at, "j4h3g2");
+            Expect.equal(get.header("Authorization"), "Hawk id=\"dh37fgj492je\", ts=\"1353832234\", nonce=\"j4h3g2\", ext=\"some-app-ext-data\", "
+                    + "mac=\"6R4rV5iE+NPoym+WwjeHzjAGXUtLNIxmo1vpMofpLAE=\"", "the specification's GET");
+            new HawkSignature().sign(get, svc, c, at, "j4h3g2");
+            Expect.equal(get.headerText().split("(?i)authorization:", -1).length, 2, "signed twice, one Authorization");
+            HttpMessage post = new HttpMessage(Bytes.bytes("POST /resource/1?b=1&a=2 HTTP/1.1\r\nHost: example.com:8000\r\nContent-Type: text/plain; charset=utf-8\r\n"
+                    + "Content-Length: 25\r\n\r\nThank you for flying Hawk"));
+            new HawkSignature().sign(post, svc, c, at, "j4h3g2");
+            Expect.equal(post.header("Authorization"), "Hawk id=\"dh37fgj492je\", ts=\"1353832234\", nonce=\"j4h3g2\", hash=\"Yi9LfIIFRtBEPt74PVmbTF/xVAwPn7ub15ePICfgnuY=\", "
+                    + "ext=\"some-app-ext-data\", mac=\"aSe1DERmZuRl3pI36/9BdZmnErTw3sNzOOAUlfeKjVw=\"", "the specification's POST, content type parameters ignored in the hash");
+            RequestSignature.Credentials noExt = new RequestSignature.Credentials("dh37fgj492je", "k", "", "", "", "");
+            HttpMessage plain = new HttpMessage(Bytes.bytes("GET / HTTP/1.1\r\nHost: Example.COM\r\n\r\n"));
+            new HawkSignature().sign(plain, new HttpService("example.com", 443, true), noExt, at, "n");
+            Expect.isTrue(!plain.header("Authorization").contains("ext=") && !plain.header("Authorization").contains("hash="), "no ext and no body: neither in the header");
+            HttpMessage noHost = new HttpMessage(Bytes.bytes("GET / HTTP/1.1\r\n\r\n"));
+            new HawkSignature().sign(noHost, new HttpService("example.com", 8000, false), c, at, "j4h3g2");
+            HttpMessage withHost = new HttpMessage(Bytes.bytes("GET / HTTP/1.1\r\nHost: example.com:8000\r\n\r\n"));
+            new HawkSignature().sign(withHost, new HttpService("example.com", 8000, false), c, at, "j4h3g2");
+            Expect.equal(noHost.header("Authorization"), withHost.header("Authorization"), "with no Host header, the service's host and port are used");
+            HttpMessage absolute = new HttpMessage(Bytes.bytes("GET http://example.com:8000/resource/1?b=1&a=2 HTTP/1.1\r\nHost: example.com:8000\r\n\r\n"));
+            new HawkSignature().sign(absolute, svc, c, at, "j4h3g2");
+            Expect.equal(absolute.header("Authorization"), get.header("Authorization"), "an absolute-form target signs the same resource");
+            Expect.isTrue(new HawkSignature().problem(new RequestSignature.Credentials("a\"b", "k", "", "", "", "")) != null, "a quote in the key id is refused");
+            Expect.isTrue(new HawkSignature().problem(new RequestSignature.Credentials("a", "k", "", "", "", "x\\y")) != null, "a backslash in the ext data is refused");
+            Expect.isNull(new HawkSignature().problem(c), "the example's credentials are fine");
+        });
+
+        Harness.test("Hawk hashes the body the server reads: chunked framing off, binary and typeless bodies, an empty body only when the method carries one", () -> {
+            HttpService svc = new HttpService("example.com", 8000, false);
+            RequestSignature.Credentials c = new RequestSignature.Credentials("id", "key", "", "", "", "");
+            java.time.Instant at = java.time.Instant.ofEpochSecond(1353832234L);
+            String plainBody = "Thank you for flying Hawk";
+            HttpMessage sized = new HttpMessage(Bytes.bytes("POST /r HTTP/1.1\r\nHost: example.com:8000\r\nContent-Type: text/plain\r\n\r\n" + plainBody));
+            HttpMessage chunked = new HttpMessage(Bytes.bytes("POST /r HTTP/1.1\r\nHost: example.com:8000\r\nContent-Type: text/plain\r\nTransfer-Encoding: chunked\r\n\r\n"
+                    + "5;ext=1\r\nThank\r\n14\r\n you for flying Hawk\r\n0\r\nTrailer: x\r\n\r\n"));
+            new HawkSignature().sign(sized, svc, c, at, "n");
+            String trace = new HawkSignature().sign(chunked, svc, c, at, "n");
+            Expect.equal(chunked.header("Authorization"), sized.header("Authorization"), "a chunked body is hashed as the data it carries");
+            Expect.isFalse(trace.contains("not hashed"), "…and is not reported as unread");
+            HttpMessage broken = new HttpMessage(Bytes.bytes("POST /r HTTP/1.1\r\nHost: example.com:8000\r\nTransfer-Encoding: chunked\r\n\r\nzz\r\nbad"));
+            String said = new HawkSignature().sign(broken, svc, c, at, "n");
+            Expect.isTrue(said.contains("not hashed") && !broken.header("Authorization").contains("hash="), "a chunked body that cannot be read is left out, and the trace says so");
+            Expect.isTrue(Arrays.equals(SigningSupport.dechunk(Bytes.bytes("A\r\n0123456789\r\n0\r\n\r\n")), Bytes.bytes("0123456789")), "hex sizes in upper case");
+            Expect.isNull(SigningSupport.dechunk(Bytes.bytes("5\r\nab\r\n0\r\n\r\n")), "a chunk shorter than its size");
+            Expect.isNull(SigningSupport.dechunk(Bytes.bytes("2\r\nabXX0\r\n\r\n")), "no line end after the data");
+            Expect.isNull(SigningSupport.dechunk(Bytes.bytes("FFFFFFFF\r\n")), "a size that is too big to be one");
+            Expect.isNull(SigningSupport.dechunk(new byte[0]), "nothing at all");
+            HttpMessage empty = new HttpMessage(Bytes.bytes("POST /r HTTP/1.1\r\nHost: example.com:8000\r\n\r\n"));
+            new HawkSignature().sign(empty, svc, c, at, "n");
+            Expect.isTrue(empty.header("Authorization").contains("hash=\"" + HawkSignature.payloadHash(null, new byte[0]) + "\""), "an empty POST carries the hash of nothing");
+            HttpMessage get = new HttpMessage(Bytes.bytes("GET /r HTTP/1.1\r\nHost: example.com:8000\r\n\r\n"));
+            new HawkSignature().sign(get, svc, c, at, "n");
+            Expect.isFalse(get.header("Authorization").contains("hash="), "a GET with no body has none");
+            byte[] binary = new byte[256];
+            for (int i = 0; i < 256; i++) binary[i] = (byte) i;
+            Expect.equal(HawkSignature.payloadHash("Application/Octet-Stream; x=y", binary), HawkSignature.payloadHash("application/octet-stream", binary), "the type is lower-cased and loses its parameters");
+            Expect.isFalse(HawkSignature.payloadHash("a/b", binary).equals(HawkSignature.payloadHash("a/b", Arrays.copyOf(binary, 255))), "every byte counts");
+            HttpMessage v6 = new HttpMessage(Bytes.bytes("GET /r HTTP/1.1\r\nHost: [::1]:8000\r\n\r\n"));
+            HttpMessage v6bare = new HttpMessage(Bytes.bytes("GET /r HTTP/1.1\r\nHost: ::1\r\n\r\n"));
+            HttpMessage v6default = new HttpMessage(Bytes.bytes("GET /r HTTP/1.1\r\nHost: [::1]\r\n\r\n"));
+            new HawkSignature().sign(v6, svc, c, at, "n");
+            new HawkSignature().sign(v6bare, new HttpService("::1", 80, false), c, at, "n");
+            new HawkSignature().sign(v6default, new HttpService("::1", 80, false), c, at, "n");
+            Expect.equal(v6bare.header("Authorization"), v6default.header("Authorization"), "::1 without brackets has no port, like [::1]");
+            Expect.isFalse(v6.header("Authorization").equals(v6default.header("Authorization")), "…and [::1]:8000 has one");
+            Expect.equal(SigningSupport.pathAndQuery("http://h?x=1"), "/?x=1", "an absolute-form target with a query and no path");
+            Expect.equal(SigningSupport.pathAndQuery("https://h"), "/", "…and with neither");
+            Expect.equal(SigningSupport.pathAndQuery("http://h/a/b?c"), "/a/b?c", "…and with both");
+            Expect.equal(SigningSupport.pathAndQuery("/a?c"), "/a?c", "an origin-form target is as it is");
+        });
+
+        Harness.test("every signature is listed once, named in the saved rule, and a rule can choose each; the editor's rows follow the list", () -> {
+            java.util.Set<SessionRule.Sign> seen = new java.util.HashSet<>();
+            for (RequestSignature s : RequestSignatures.all()) {
+                Expect.isTrue(seen.add(s.id()), "no name twice: " + s.id());
+                Expect.isTrue(RequestSignatures.of(s.id()) == s, "found by its name: " + s.id());
+                Expect.isTrue(s.fields().key() != null && s.fields().secret() != null, "every scheme has a key and a secret: " + s.label());
+                Expect.equal(SessionPanel.SIGN_LABELS[RequestSignatures.all().indexOf(s) + 1], s.label(), "the list shows it in its place");
+                Expect.isTrue(SessionPanel.signatureAt(RequestSignatures.all().indexOf(s) + 1) == s, "the row leads back to it");
+            }
+            Expect.isNull(RequestSignatures.of(SessionRule.Sign.NONE), "None has no signature");
+            Expect.isNull(SessionPanel.signatureAt(0), "the first row is None");
+            Expect.equal(SessionPanel.SIGN_LABELS[0], "None", "…and says so");
+            for (SessionRule.Sign id : SessionRule.Sign.values()) if (id != SessionRule.Sign.NONE) Expect.isTrue(seen.contains(id), "every name has a signature: " + id);
+        });
+
+        Harness.test("a rule signs with Hawk through the manager, traced without the key", () -> {
+            SessionManager sm = new SessionManager(null);
+            sm.setTracing(true);
+            SessionRule r = new SessionRule();
+            r.useCookieJar = false; r.sign = SessionRule.Sign.HAWK_SHA256; r.signKey = "id1"; r.signSecret = "hawk-key-secret";
+            sm.rules().add(r);
+            HttpService svc = new HttpService("api.example.com", 443, true);
+            HttpMessage req = get("/x", "api.example.com");
+            sm.beforeSend("repeater", svc, req);
+            Expect.isTrue(req.header("Authorization").startsWith("Hawk id=\"id1\", ts=\""), "signed through the rule");
+            Expect.isFalse(sm.trace().isEmpty(), "the signing was traced");
+            boolean said = false;
+            for (SessionManager.Trace tr : sm.trace()) {
+                Expect.isFalse(tr.action().contains("hawk-key-secret"), "no key in the trace");
+                said |= tr.action().contains("Signed with Hawk as id1");
+            }
+            Expect.isTrue(said, "…and says what was done");
+            r.signSecret = "";
+            HttpMessage no = get("/x", "api.example.com");
+            sm.beforeSend("repeater", svc, no);
+            Expect.isNull(no.header("Authorization"), "not signed with no key");
         });
 
         Harness.test("a rule that signs is traced without its secret, skips a missing field, and sends the security token only to its own host", () -> {

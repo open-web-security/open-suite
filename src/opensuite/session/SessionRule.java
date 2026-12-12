@@ -21,7 +21,7 @@ public final class SessionRule implements Serializable {
     public enum Auth { NONE, BASIC, BEARER, API_KEY_HEADER, API_KEY_QUERY }
 
     /** The signature a rule computes for each request it covers. */
-    public enum Sign { NONE, AWS_SIGV4, OAUTH1, OAUTH1_SHA256 }
+    public enum Sign { NONE, AWS_SIGV4, OAUTH1, OAUTH1_SHA256, HAWK_SHA256 }
 
     public String name = "rule";
     public boolean enabled = true;
@@ -41,7 +41,7 @@ public final class SessionRule implements Serializable {
     public String signKey = "";                          // the AWS access key id or the OAuth consumer key
     public String signSecret = "";                       // the AWS secret key or the OAuth consumer secret; kept as written
     public String signRegion = "";                       // AWS: the region
-    public String signService = "";                      // AWS: the service, such as s3 or execute-api
+    public String signService = "";                      // AWS: the service, such as s3 or execute-api; Hawk: the ext data
     public String signToken = "";                        // AWS: the session token; OAuth 1.0a: the access token (both optional)
     public String signTokenSecret = "";                  // OAuth 1.0a: the token secret (optional)
 
