@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DOM XSS tracer</title>
+<link rel="stylesheet" href="panel.css">
+</head>
+<body>
+<header>
+  <label class="switch"><input type="checkbox" id="on"> <span id="state">Tracer off</span></label>
+  <button id="reload" type="button" hidden>Reload the page</button>
+  <button id="clear" type="button">Clear</button>
+  <span id="count" role="status"></span>
+</header>
+<p id="how">Put <code>xsstrace</code> into a URL parameter, the fragment or a form field (add letters or digits to tell inputs apart, such as <code>xsstrace1</code>),
+switch the tracer on and reload the page. Each place the page puts that text where it can run as markup or code is listed here with the script that did it.</p>
+<p id="empty" hidden>Nothing yet. A finding appears as soon as the page puts the marker into a place that can run it.</p>
+<table id="table" hidden>
+  <thead><tr><th scope="col">Time</th><th scope="col">Where it went</th><th scope="col">Text</th><th scope="col">Page</th></tr></thead>
+  <tbody id="rows"></tbody>
+</table>
+<script src="panel.js"></script>
+</body>
+</html>

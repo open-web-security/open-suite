@@ -52,6 +52,11 @@ public final class ToolPages {
                 OptionsPage.indent(note, 17),
                 opensuite.ui.Sections.gap(5),
                 SettingsPage.check(s, "browser.gpu", true, "Use the GPU"));
+        p.block("Browser add-ons", SettingsPage.Kind.USER,
+                "Add-ons that come with Open Suite's browser. Each is switched on from its own icon in the browser, and a change here applies the next time the browser starts.",
+                () -> { for (opensuite.proxy.BrowserAddons.Addon a : opensuite.proxy.BrowserAddons.ALL) s.setBool(a.settingsKey(), true); },
+                SettingsPage.check(s, opensuite.proxy.BrowserAddons.DOM_XSS_TRACER.settingsKey(), true,
+                        "Load the " + opensuite.proxy.BrowserAddons.DOM_XSS_TRACER.name() + " add-on (a tab in the browser's developer tools)"));
         p.block("Browser logging", SettingsPage.Kind.PROJECT,
                 "With this on, the exchanges between Open Suite and its browser are written to log files in the folder given. Each launch of the browser starts a new pair of files.",
                 () -> { s.setBool("browser.log", false); s.set("browser.logFolder", logDef); ((JTextField) log[0]).setText(logDef); },

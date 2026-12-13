@@ -1,0 +1,15 @@
+{
+  "manifest_version": 3,
+  "name": "DOM XSS tracer",
+  "version": "1.0.0",
+  "description": "Shows where text you put into a page reaches the places that run it as code or markup, with the script that did it.",
+  "minimum_chrome_version": "120",
+  "permissions": ["storage", "scripting"],
+  "host_permissions": ["<all_urls>"],
+  "background": { "service_worker": "background.js" },
+  "action": { "default_title": "DOM XSS tracer: off. Click to switch on." },
+  "devtools_page": "devtools.html",
+  "content_scripts": [
+    { "matches": ["<all_urls>"], "js": ["relay.js"], "run_at": "document_start", "all_frames": true, "match_origin_as_fallback": true }
+  ]
+}

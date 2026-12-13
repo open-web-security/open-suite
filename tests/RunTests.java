@@ -120,6 +120,7 @@ public final class RunTests {
         new opensuite.proxy.WebSocketRelayCloseTest().run();
         new opensuite.proxy.WebSocketHandshakeTimeoutTest().run();
         new opensuite.proxy.ProxyDeadlineTest().run();
+        new opensuite.proxy.BrowserAddonsTest().run();
         new opensuite.proxy.WebSocketIdleBrowserTest().run();
         new opensuite.proxy.HistoryFilterTest().run();
         new opensuite.proxy.HistoryCurlTest().run();
