@@ -54,7 +54,7 @@ public final class ApiDefinitionPanel extends JPanel {
         col.setLayout(new BoxLayout(col, BoxLayout.Y_AXIS));
         col.setOpaque(false);
 
-        add(col, Ui.note("Upload an API definition (OpenAPI or Swagger in JSON or YAML, or a SOAP WSDL) from a URL or file."));
+        add(col, Ui.note("Upload an API definition (OpenAPI or SOAP WSDL) from a URL or file."));
         add(col, Box.createVerticalStrut(14));
         add(col, Ui.bold("Upload from URL"));
         JButton addAuth = Ui.button("Add Auth", "Credentials used to fetch the definition");
