@@ -121,13 +121,13 @@ final class ListenerDialog {
         JPanel tlsTab = tab("The TLS protocols this listener offers when it negotiates TLS with the browser. If TLS negotiation is failing, ask for particular protocols here.", tlsBody);
 
         // ---- HTTP ----------------------------------------------------------
-        // Shown greyed out: the listener does not offer h2 yet.
-        JCheckBox http2 = opensuite.ui.settings.SettingsPage.notYet(Ui.check("Support HTTP/2", l.http2), opensuite.ui.Unbuilt.PROXY_H2);
+        JCheckBox http2 = Ui.check("Support HTTP/2", l.http2);
+        http2.setToolTipText("Offer h2 in the TLS handshake. Requests then arrive in the history as HTTP/1.1, with their pseudo-header fields as the request line and the Host header.");
         JPanel httpBody = new JPanel();
         httpBody.setLayout(new BoxLayout(httpBody, BoxLayout.Y_AXIS));
         httpBody.setOpaque(false);
         addLeft(httpBody, http2);
-        JPanel httpTab = tab("Lets this listener speak HTTP/2.", httpBody);
+        JPanel httpTab = tab("Lets this listener speak HTTP/2 to a browser that asks for it. With it off, every browser connection is HTTP/1.1.", httpBody);
 
         JTabbedPane tabs = new JTabbedPane();
         tabs.setFont(Ui.PLAIN);
@@ -163,6 +163,7 @@ final class ListenerDialog {
         l.certFile = certFile.getText().trim();
         l.certPassword = new String(certPass.getPassword());
         l.tlsProtocols = pickProtocols.isSelected() ? protocols.getText().trim() : "";
+        l.http2 = http2.isSelected();
         return l;
     }
 

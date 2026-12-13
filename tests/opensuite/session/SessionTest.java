@@ -265,11 +265,11 @@ public final class SessionTest {
             HttpMessage broken = new HttpMessage(Bytes.bytes("POST /r HTTP/1.1\r\nHost: example.com:8000\r\nTransfer-Encoding: chunked\r\n\r\nzz\r\nbad"));
             String said = new HawkSignature().sign(broken, svc, c, at, "n");
             Expect.isTrue(said.contains("not hashed") && !broken.header("Authorization").contains("hash="), "a chunked body that cannot be read is left out, and the trace says so");
-            Expect.isTrue(Arrays.equals(SigningSupport.dechunk(Bytes.bytes("A\r\n0123456789\r\n0\r\n\r\n")), Bytes.bytes("0123456789")), "hex sizes in upper case");
-            Expect.isNull(SigningSupport.dechunk(Bytes.bytes("5\r\nab\r\n0\r\n\r\n")), "a chunk shorter than its size");
-            Expect.isNull(SigningSupport.dechunk(Bytes.bytes("2\r\nabXX0\r\n\r\n")), "no line end after the data");
-            Expect.isNull(SigningSupport.dechunk(Bytes.bytes("FFFFFFFF\r\n")), "a size that is too big to be one");
-            Expect.isNull(SigningSupport.dechunk(new byte[0]), "nothing at all");
+            Expect.isTrue(Arrays.equals(opensuite.core.Chunked.decode(Bytes.bytes("A\r\n0123456789\r\n0\r\n\r\n")), Bytes.bytes("0123456789")), "hex sizes in upper case");
+            Expect.isNull(opensuite.core.Chunked.decode(Bytes.bytes("5\r\nab\r\n0\r\n\r\n")), "a chunk shorter than its size");
+            Expect.isNull(opensuite.core.Chunked.decode(Bytes.bytes("2\r\nabXX0\r\n\r\n")), "no line end after the data");
+            Expect.isNull(opensuite.core.Chunked.decode(Bytes.bytes("FFFFFFFF\r\n")), "a size that is too big to be one");
+            Expect.isNull(opensuite.core.Chunked.decode(new byte[0]), "nothing at all");
             HttpMessage empty = new HttpMessage(Bytes.bytes("POST /r HTTP/1.1\r\nHost: example.com:8000\r\n\r\n"));
             new HawkSignature().sign(empty, svc, c, at, "n");
             Expect.isTrue(empty.header("Authorization").contains("hash=\"" + HawkSignature.payloadHash(null, new byte[0]) + "\""), "an empty POST carries the hash of nothing");

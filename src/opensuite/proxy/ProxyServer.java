@@ -1,6 +1,7 @@
 package opensuite.proxy;
 
 import opensuite.core.*;
+import opensuite.proxy.h2.H2Session;
 
 import javax.net.ssl.SSLContext;
 import javax.net.ssl.SSLSocket;
@@ -323,6 +324,19 @@ public class ProxyServer {
         if (!wanted.isEmpty()) socket.setEnabledProtocols(wanted.toArray(new String[0]));
     }
 
+    static final String H2_PROTOCOL = "h2";
+
+    /**
+     * Tell the browser in the handshake which application protocols this listener speaks, HTTP/2 first when the
+     * listener supports it. A browser that does not ask for h2 gets HTTP/1.1 as before.
+     */
+    static void offerApplicationProtocols(SSLSocket socket, ProxyListener cfg) {
+        if (cfg == null || !cfg.http2) return;
+        javax.net.ssl.SSLParameters params = socket.getSSLParameters();
+        params.setApplicationProtocols(new String[]{H2_PROTOCOL, "http/1.1"});
+        socket.setSSLParameters(params);
+    }
+
     /**
      * Give an edited request exactly one blank line between its headers and its
      * body, and no stray new lines after it. Hand-editing a request in the
@@ -409,6 +423,23 @@ public class ProxyServer {
 
     // ---------------- per-connection handling ----------------
 
+    /** What HTTP/1.1 handling writes for a request that came over HTTP/2, handed on whole the first time it is flushed. */
+    private static final class Http1Answer extends ByteArrayOutputStream {
+        private final H2Session.Responder respond;
+        private boolean sent;
+
+        Http1Answer(H2Session.Responder respond) { this.respond = respond; }
+
+        @Override public void flush() throws IOException {
+            if (sent || size() == 0) return;
+            sent = true;
+            respond.send(toByteArray());
+        }
+    }
+
+    /** Request bytes held for HTTP/2 streams, across every browser connection: twice what one request may hold. */
+    private final H2Session.Budget h2Bodies = new H2Session.Budget(() -> 2 * HttpClient.bodyLimit());
+
     private class Connection {
         private final ProxyListener cfg;
         private final Socket client;
@@ -416,6 +447,7 @@ public class ProxyServer {
         private Socket readSide;   // the socket the browser's bytes are read from: client, or the TLS layer over it
         /** The server connections of a login the server ties to a connection (NTLM, Negotiate), one for each server: kept for this browser connection from the first request that carries one, and ended with it. */
         private HttpClient.Pin pin;
+        private boolean pinClosed;
 
         Connection(ProxyListener cfg, Socket client) {
             this.cfg = cfg; this.client = client; this.readSide = client;
@@ -465,7 +497,7 @@ public class ProxyServer {
                 // level rather than reporting every malformed request.
                 Debug.log("proxy exchange failed: " + e);
             } finally {
-                if (pin != null) pin.close();
+                closePin();
                 try { client.close(); } catch (IOException ignored) {}
             }
         }
@@ -504,6 +536,7 @@ public class ProxyServer {
                 tls = (SSLSocket) f.createSocket(client, host, port, true);
                 tls.setUseClientMode(false);
                 applyProtocols(tls, cfg);
+                offerApplicationProtocols(tls, cfg);
                 tls.setSoTimeout(120000);
                 tls.startHandshake();
             } catch (Exception e) {
@@ -522,6 +555,11 @@ public class ProxyServer {
             OutputStream tout = new BufferedOutputStream(tls.getOutputStream(), 32768);
             tls.setSoTimeout(120000);
             readSide = tls;
+            if (H2_PROTOCOL.equals(tls.getApplicationProtocol())) {
+                new H2Session(tin, tout, client, this::answerOverHttp2, HttpClient.bodyLimit(), h2Bodies, msg -> ctx.alert("proxy", msg)).run();
+                try { tls.close(); } catch (IOException ignored) {}
+                return;
+            }
             while (true) {
                 byte[] head;
                 try { head = readHead(tin); }
@@ -531,6 +569,17 @@ public class ProxyServer {
                 if (!handlePlain(m, tin, tout, true, tunnelService)) break;
             }
             try { tls.close(); } catch (IOException ignored) {}
+        }
+
+        /**
+         * One HTTP/2 request taken through the same handling as an HTTP/1.1 one inside this tunnel, which writes its answer as
+         * HTTP/1.1. The answer goes to {@code respond} when handling flushes it, before what is left to do after answering
+         * (telling the listeners, with "respond first" set) and not after. A dropped request answers nothing.
+         */
+        private void answerOverHttp2(byte[] head, byte[] body, H2Session.Responder respond) throws Exception {
+            Http1Answer answer = new Http1Answer(respond);
+            handlePlain(new HttpMessage(head), new ByteArrayInputStream(body), answer, true, tunnelService);
+            answer.flush();
         }
 
         /**
@@ -570,6 +619,18 @@ public class ProxyServer {
             } catch (IOException ignored) {
                 // Either side closing ends the relay.
             }
+        }
+
+        /** The pin for this browser connection, made at the first request that needs one; HTTP/2 requests share the connection from several threads. */
+        private synchronized void closePin() {
+            pinClosed = true;
+            if (pin != null) pin.close();
+        }
+
+        private synchronized HttpClient.Pin pinFor(HttpMessage request) {
+            // After the browser connection is gone a request still running gets no pin of its own, as none would be closed.
+            if (pin == null && !pinClosed && connectionBound(request)) pin = new HttpClient.Pin();
+            return pin;
         }
 
         /** Returns true when the connection may be reused for another request. */
@@ -700,8 +761,7 @@ public class ProxyServer {
             // next request: a page of sixty resources no longer pays sixty handshakes. Unticked, each request has its own connection.
             if (!enabled("opensuite.proxy.upstreamKeepAlive")) opt.keepAlive = false;
             // A login the server ties to a connection only works over the one connection: from the first request that offers one, this browser connection has a connection of its own to each server it sends to.
-            if (pin == null && connectionBound(request)) pin = new HttpClient.Pin();
-            opt.pin = pin;
+            opt.pin = pinFor(request);
             long t0 = System.currentTimeMillis();
             HttpClient.Result res = new HttpClient().send(svc, request, opt);
             entry.setDurationMillis(System.currentTimeMillis() - t0);
