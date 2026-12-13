@@ -3,7 +3,7 @@ package opensuite.engine;
 import opensuite.core.HttpService;
 
 /**
- * Decides when a crawl of one site should be paused because the site has stopped answering.
+ * Decides when the crawl or the audit of one site should be paused because the site has stopped answering.
  *
  * <p>The engine's add-on counts the requests the crawl has sent to the site, how many were answered and how many
  * were not answered in time (see {@link ZapApi#outcomes}). The counts run from when the engine started, so the watch
@@ -18,15 +18,18 @@ final class FailureWatch {
 
     private final ScanConfig.PauseLimits limits;
     private final String hostPort;
+    private final boolean audit;
     private ZapApi.Outcome began;
 
     /**
      * @param hostPort the site as the engine's add-on names it
-     * @param began    the counts when the crawl began
+     * @param audit    whether it is the audit's requests that are watched, and not the crawl's
+     * @param began    the counts when the crawl or the audit began
      */
-    FailureWatch(ScanConfig.PauseLimits limits, String hostPort, ZapApi.Outcome began) {
+    FailureWatch(ScanConfig.PauseLimits limits, String hostPort, boolean audit, ZapApi.Outcome began) {
         this.limits = limits;
         this.hostPort = hostPort;
+        this.audit = audit;
         this.began = began;
     }
 
@@ -36,8 +39,14 @@ final class FailureWatch {
         return s == null ? site.toLowerCase(java.util.Locale.ROOT) : s.host().toLowerCase(java.util.Locale.ROOT) + ":" + s.port();
     }
 
-    /** The counts of the crawl's requests to the site as they stand. */
-    ZapApi.Outcome read(ZapApi api) throws Exception { return api.outcomes(hostPort).crawl(); }
+    /** The counts of the requests of the crawl, or of the audit, to the site as they stand. */
+    ZapApi.Outcome read(ZapApi api) throws Exception {
+        ZapApi.SiteOutcomes both = api.outcomes(hostPort);
+        return audit ? both.audit() : both.crawl();
+    }
+
+    /** Which part of the scan this watches, as the words for it in a message: "Crawl" or "Audit". */
+    String what() { return audit ? "Audit" : "Crawl"; }
 
     /** Count from here on: used when the crawl goes on after a pause, so what caused the pause is not held against it again. */
     void restart(ZapApi.Outcome now) { began = now; }

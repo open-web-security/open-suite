@@ -126,26 +126,26 @@ public final class FailureWatchTest {
 
         // ---- the judgement
         Harness.test("a run of failures reaches the limit, and one short of it does not", () -> {
-            FailureWatch w = new FailureWatch(new ScanConfig.PauseLimits(15, 0), "a:80", out(0, 0, 0, 0));
+            FailureWatch w = new FailureWatch(new ScanConfig.PauseLimits(15, 0), "a:80", false, out(0, 0, 0, 0));
             Expect.isTrue(w.reason(out(30, 15, 14, 14)) == null, "fourteen");
             String why = w.reason(out(30, 15, 15, 15));
             Expect.isTrue(why != null && why.contains("15 requests in a row"), "fifteen: " + why);
         });
 
         Harness.test("what had failed before the crawl began is not held against it", () -> {
-            FailureWatch w = new FailureWatch(new ScanConfig.PauseLimits(3, 0), "a:80", out(10, 0, 10, 10));
+            FailureWatch w = new FailureWatch(new ScanConfig.PauseLimits(3, 0), "a:80", false, out(10, 0, 10, 10));
             Expect.isTrue(w.reason(out(12, 0, 12, 12)) == null, "two new failures after ten old ones");
             Expect.isTrue(w.reason(out(13, 0, 13, 13)) != null, "three new ones");
         });
 
         Harness.test("an answer since the crawl began ends the old run: only failures after it count", () -> {
-            FailureWatch w = new FailureWatch(new ScanConfig.PauseLimits(3, 0), "a:80", out(10, 0, 10, 10));
+            FailureWatch w = new FailureWatch(new ScanConfig.PauseLimits(3, 0), "a:80", false, out(10, 0, 10, 10));
             Expect.isTrue(w.reason(out(14, 1, 12, 2)) == null, "an answer, then two failures");
             Expect.isTrue(w.reason(out(15, 1, 13, 3)) != null, "then a third");
         });
 
         Harness.test("the share of failures is judged only once enough requests have been answered or failed", () -> {
-            FailureWatch w = new FailureWatch(new ScanConfig.PauseLimits(0, 50), "a:80", out(0, 0, 0, 0));
+            FailureWatch w = new FailureWatch(new ScanConfig.PauseLimits(0, 50), "a:80", false, out(0, 0, 0, 0));
             Expect.isTrue(w.reason(out(5, 0, 5, 0)) == null, "five of five is too few to say");
             Expect.isTrue(w.reason(out(40, 10, 9, 0)) == null, "19 judged");
             Expect.isTrue(w.reason(out(40, 10, 10, 0)) != null, "ten of twenty is half");
@@ -153,13 +153,13 @@ public final class FailureWatchTest {
         });
 
         Harness.test("the percentage text names the share, and no limit set never pauses", () -> {
-            Expect.isTrue(new FailureWatch(new ScanConfig.PauseLimits(0, 25), "a:80", out(0, 0, 0, 0)).reason(out(100, 60, 40, 0)).contains("40 of 100 requests (40%)"),
+            Expect.isTrue(new FailureWatch(new ScanConfig.PauseLimits(0, 25), "a:80", false, out(0, 0, 0, 0)).reason(out(100, 60, 40, 0)).contains("40 of 100 requests (40%)"),
                     "the words");
-            Expect.isTrue(new FailureWatch(ScanConfig.PauseLimits.OFF, "a:80", out(0, 0, 0, 0)).reason(out(100, 0, 100, 100)) == null, "none set");
+            Expect.isTrue(new FailureWatch(ScanConfig.PauseLimits.OFF, "a:80", false, out(0, 0, 0, 0)).reason(out(100, 0, 100, 100)) == null, "none set");
         });
 
         Harness.test("after a restart the crawl is judged from the counts then", () -> {
-            FailureWatch w = new FailureWatch(new ScanConfig.PauseLimits(3, 0), "a:80", out(0, 0, 0, 0));
+            FailureWatch w = new FailureWatch(new ScanConfig.PauseLimits(3, 0), "a:80", false, out(0, 0, 0, 0));
             Expect.isTrue(w.reason(out(5, 0, 5, 5)) != null, "paused for it");
             w.restart(out(5, 0, 5, 5));
             Expect.isTrue(w.reason(out(5, 0, 5, 5)) == null, "the same counts do not pause again");
@@ -173,7 +173,7 @@ public final class FailureWatchTest {
         });
 
         Harness.test("counts that start again below where the watch began mean the engine restarted, and it is judged from nothing", () -> {
-            FailureWatch w = new FailureWatch(new ScanConfig.PauseLimits(3, 0), "a:80", out(500, 400, 100, 0));
+            FailureWatch w = new FailureWatch(new ScanConfig.PauseLimits(3, 0), "a:80", false, out(500, 400, 100, 0));
             Expect.isTrue(w.reason(out(4, 0, 4, 4)) != null, "four failures in the new engine");
         });
 
@@ -196,7 +196,7 @@ public final class FailureWatchTest {
                 SuiteContext ctx = new SuiteContext();
                 ScanTask task = new ScanTask(ScanTask.Type.LIVE_ACTIVE, "crawl", "");
                 ScanConfig.Options o = new ScanConfig.Options(false, false, false, false, "", 5, -1, 0, 0, null, false, 0, false, false, false,
-                        new ScanConfig.PauseLimits(3, 0));
+                        new ScanConfig.PauseLimits(3, 0), ScanConfig.PauseLimits.OFF);
                 ScanConfig cfg = ScanConfig.crawlDefault().with(o);
                 Thread t = new Thread(() -> {
                     try {
@@ -228,6 +228,72 @@ public final class FailureWatchTest {
                     ctx.scanChecks().close();
                 }
                 Expect.isFalse(t.isAlive(), "the crawl ends when the task is deleted");
+            } catch (Exception x) { throw new RuntimeException(x); }
+        });
+
+        Harness.test("an audit whose site stops answering is paused on the audit's counts alone, and judged afresh when it is resumed", () -> {
+            try (Engine e = new Engine()) {
+                e.crawlStatus = 100;   // the crawl is over at once: the audit is what runs
+                SuiteContext ctx = new SuiteContext();
+                ScanTask task = new ScanTask(ScanTask.Type.LIVE_ACTIVE, "scan", "");
+                ScanConfig.Options o = new ScanConfig.Options(false, false, false, false, "", -1, 5, 0, 0, null, false, 0, false, false, false,
+                        ScanConfig.PauseLimits.OFF, new ScanConfig.PauseLimits(3, 0));
+                ScanConfig cfg = new ScanConfig("t", 2, 1, false, false, 0, 0, 0, "LOW", "MEDIUM", ScanConfig.INJECT_ALL, ScanConfig.RPC_ALL, 0, 0, o);
+                Thread t = new Thread(() -> {
+                    try { new ZapScanner(ctx, e.api()).crawlAndAudit(HttpService.parse("http://app.test:3000"), "http://app.test:3000/", true, cfg, task); }
+                    catch (Exception x) { /* the pause is what is looked at */ }
+                }, "audit-under-test");
+                t.setDaemon(true);
+                try {
+                    e.crawl.set(out(50, 0, 50, 50));   // the crawl's own failures are not the audit's
+                    t.start();
+                    waitFor(() -> e.outcomeCalls.get() >= 2, "the audit is watched");
+                    Expect.equal(task.state(), ScanTask.State.RUNNING, "an audit of a site that answers is not paused for the crawl's failures");
+                    e.audit.set(out(9, 5, 4, 4));
+                    waitFor(() -> task.state() == ScanTask.State.PAUSED, "the audit pauses");
+                    Expect.isTrue(task.note().startsWith("Site not answering: http://app.test:3000"), task.note());
+                    Expect.isTrue(String.join("\n", task.logLines()).contains("Audit of http://app.test:3000 paused: 4 requests in a row got no answer in time"), "the log says so");
+                    int calls = e.outcomeCalls.get();
+                    task.setState(ScanTask.State.RUNNING);
+                    waitFor(() -> task.note().isEmpty(), "the note is cleared on resume");
+                    waitFor(() -> e.outcomeCalls.get() >= calls + 3, "the audit is watched again");
+                    Expect.equal(task.state(), ScanTask.State.RUNNING, "the same counts do not pause it again");
+                } finally {
+                    task.cancel();
+                    try { t.join(15_000); } catch (InterruptedException ie) { Thread.currentThread().interrupt(); }
+                    ctx.scanChecks().close();
+                }
+                Expect.isFalse(t.isAlive(), "the scan ends when the task is deleted");
+            } catch (Exception x) { throw new RuntimeException(x); }
+        });
+
+        Harness.test("an audit that has finished is not paused for what its site does at the end", () -> {
+            try (Engine e = new Engine()) {
+                e.crawlStatus = 100;
+                e.auditStatus = 100;
+                e.audit.set(out(9, 0, 9, 9));   // the site is dead as the audit ends
+                SuiteContext ctx = new SuiteContext();
+                ScanTask task = new ScanTask(ScanTask.Type.LIVE_ACTIVE, "scan", "");
+                ScanConfig.Options o = new ScanConfig.Options(false, false, false, false, "", -1, 5, 0, 0, null, false, 0, false, false, false,
+                        ScanConfig.PauseLimits.OFF, new ScanConfig.PauseLimits(3, 0));
+                ScanConfig cfg = new ScanConfig("t", 2, 1, false, false, 0, 0, 0, "LOW", "MEDIUM", ScanConfig.INJECT_ALL, ScanConfig.RPC_ALL, 0, 0, o);
+                Thread t = new Thread(() -> {
+                    try { new ZapScanner(ctx, e.api()).crawlAndAudit(HttpService.parse("http://app.test:3000"), "http://app.test:3000/", true, cfg, task); }
+                    catch (Exception x) { /* the end of the scan is what is looked at */ }
+                }, "audit-finishing");
+                t.setDaemon(true);
+                try {
+                    t.start();
+                    t.join(30_000);
+                    Expect.isFalse(t.isAlive(), "the scan ends by itself");
+                    Expect.isTrue(task.state() != ScanTask.State.PAUSED, "it was not paused at the end: " + task.state());
+                    Expect.isTrue(task.note().isEmpty(), "no note: " + task.note());
+                } catch (InterruptedException ie) {
+                    Thread.currentThread().interrupt();
+                } finally {
+                    task.cancel();
+                    ctx.scanChecks().close();
+                }
             } catch (Exception x) { throw new RuntimeException(x); }
         });
 
@@ -263,7 +329,7 @@ public final class FailureWatchTest {
                     ScanTask task = new ScanTask(ScanTask.Type.LIVE_ACTIVE, "crawl", "");
                     // A timeout of -1 takes the general setting; none is a general setting of zero, which the test sets for the second.
                     ScanConfig.Options o = new ScanConfig.Options(false, false, false, false, "", oldAddon ? 5 : 0, -1, 0, 0, null, false, 0, false, false, false,
-                            new ScanConfig.PauseLimits(3, 0));
+                            new ScanConfig.PauseLimits(3, 0), ScanConfig.PauseLimits.OFF);
                     ScanConfig cfg = ScanConfig.crawlDefault().with(o);
                     Thread t = new Thread(() -> {
                         try { new ZapScanner(ctx, e.api()).crawlAndAudit(HttpService.parse("http://app.test:3000"), "http://app.test:3000/", false, cfg, task); }
@@ -272,7 +338,7 @@ public final class FailureWatchTest {
                     t.setDaemon(true);
                     try {
                         t.start();
-                        waitFor(() -> String.join("\n", task.logLines()).contains("Not watching for requests that get no answer at http://app.test:3000"), "said so");
+                        waitFor(() -> String.join("\n", task.logLines()).contains("Not watching the crawl for requests that get no answer at http://app.test:3000"), "said so");
                         String log = String.join("\n", task.logLines());
                         Expect.isTrue(oldAddon ? log.contains("older than version 8") : log.contains("no time limit on a request is set"), log);
                         Expect.equal(e.outcomeCalls.get(), 0, "asked");
@@ -309,7 +375,8 @@ public final class FailureWatchTest {
 
     /** Stands in for the engine: a crawl that never ends, an add-on at the version asked for, and the counts the test sets. */
     private static final class Engine implements AutoCloseable {
-        final AtomicReference<ZapApi.Outcome> crawl = new AtomicReference<>(ZapApi.Outcome.NONE);
+        final AtomicReference<ZapApi.Outcome> crawl = new AtomicReference<>(ZapApi.Outcome.NONE), audit = new AtomicReference<>(ZapApi.Outcome.NONE);
+        volatile int crawlStatus = 40, auditStatus = 40;
         final AtomicInteger outcomeCalls = new AtomicInteger(), statusCalls = new AtomicInteger();
         final AtomicReference<String> firstQuery = new AtomicReference<>(), lastQuery = new AtomicReference<>();
         volatile int gate = 8;
@@ -329,12 +396,17 @@ public final class FailureWatchTest {
                     q = q.replaceAll("apikey=[^&]*&?", "").replaceAll("&$", "");
                     firstQuery.compareAndSet(null, q);
                     lastQuery.set(q);
-                    ZapApi.Outcome c = crawl.get();
+                    ZapApi.Outcome c = crawl.get(), a = audit.get();
                     body = answerWithoutCounts ? "{\"Result\":\"OK\"}"
                             : "{\"crawl.sent\":\"" + c.sent() + "\",\"crawl.answered\":\"" + c.answered() + "\",\"crawl.failed\":\"" + c.failed()
-                            + "\",\"crawl.streak\":\"" + c.streak() + "\",\"audit.sent\":\"0\",\"audit.answered\":\"0\",\"audit.failed\":\"0\",\"audit.streak\":\"0\"}";
+                            + "\",\"crawl.streak\":\"" + c.streak() + "\",\"audit.sent\":\"" + a.sent() + "\",\"audit.answered\":\"" + a.answered() + "\",\"audit.failed\":\"" + a.failed()
+                            + "\",\"audit.streak\":\"" + a.streak() + "\"}";
                 } else if (path.contains("/spider/action/scan")) body = "{\"scan\":\"3\"}";
-                else if (path.contains("/spider/view/status")) { statusCalls.incrementAndGet(); body = "{\"status\":\"40\"}"; }
+                else if (path.contains("/spider/view/status")) { statusCalls.incrementAndGet(); body = "{\"status\":\"" + crawlStatus + "\"}"; }
+                else if (path.contains("/ascan/action/scan")) body = "{\"scan\":\"7\"}";
+                else if (path.contains("/ascan/view/status")) body = "{\"status\":\"" + auditStatus + "\"}";
+                else if (path.contains("/opensuitegate/view/ruleSteps")) body = "{\"rules\":\"\",\"steps\":\"\",\"names\":\"\",\"addresses\":\"\",\"next\":\"0\",\"more\":\"0\"}";
+                else if (path.contains("/opensuitegate/view/alertIds")) body = "{\"ids\":\"\",\"last\":\"0\",\"top\":\"0\"}";
                 else if (path.contains("/context/action/newContext")) body = "{\"contextId\":\"1\"}";
                 byte[] out = body.getBytes(StandardCharsets.UTF_8);
                 x.sendResponseHeaders(200, out.length);

@@ -254,7 +254,7 @@ public final class ScanConfigPanel extends JPanel {
                 authenticatedOnly, selfRegister, triggerFailures,
                 fetchOutOfScope, resourceTimeout, hiddenLinkCount, clickPointer, fragments,
                 skipIneffective, maintainSession, followRedirects, parallelPhases, consolidatePassive,
-                failChecks, failPoints, failItems, failPct, followUpPasses,
+                failChecks, failPoints, followUpPasses,
                 jsStatic, jsMissing, jsOutOfScope, jsDynamicSecs, jsStaticSecs,
                 ipName, nested, arrayPoints, maxPoints);
         notYet(relocate);
@@ -492,13 +492,13 @@ public final class ScanConfigPanel extends JPanel {
                 OptionsPage.fieldRow("Maximum time to establish a connection:", connectTimeout, "seconds"),
                 OptionsPage.fieldRow("Maximum time to complete the request after connecting:", requestTimeout, "seconds"));
         p.section("Handling repeated timeouts during audit",
-                Ui.note("What Open Suite does when requests keep timing out during the audit."),
+                Ui.note("What Open Suite does when requests keep going unanswered during the audit. A request gets no answer when the site has not replied within the audit's time limit above (or the general one) and two seconds more; with no limit set, none can. The percentage is judged once 20 requests have been answered or have failed, counting from the start of the audit or from when you resume it."),
                 row(Ui.label("If"), failChecks, plain("consecutive audit checks fail, skip remaining checks in the current insertion point")),
                 row(Ui.label("If"), failPoints, plain("consecutive insertion points fail, skip remaining insertion points, and flag audit item as failed")),
                 para("Pause the audit if:"),
                 Box.createVerticalStrut(3),
-                OptionsPage.indent(row(failItems, plain("consecutive audit items fail")), 13),
-                OptionsPage.indent(row(failPct, plain("% of audit items fail")), 13),
+                OptionsPage.indent(row(failItems, plain("consecutive requests get no answer")), 13),
+                OptionsPage.indent(row(failPct, plain("% of all requests get no answer")), 13),
                 Box.createVerticalStrut(4),
                 row(Ui.label("On completion of each audit phase, do"), followUpPasses, plain("follow-up passes to retry failed operations")));
         return p;
@@ -587,7 +587,7 @@ public final class ScanConfigPanel extends JPanel {
     static ScanConfig customDefaults() {
         ScanConfig b = ScanConfig.preset("Balanced");
         return new ScanConfig("Custom", 4, 150, true, true, 0, 10, 0, "MEDIUM", "MEDIUM", b.injectableMask(), b.rpcMask(), 0, 0,
-                new ScanConfig.Options(true, true, true, true, "", -1, -1, 1500, 0, null, false, 1000, true, true, true, new ScanConfig.PauseLimits(15, 0)));
+                new ScanConfig.Options(true, true, true, true, "", -1, -1, 1500, 0, null, false, 1000, true, true, true, new ScanConfig.PauseLimits(15, 0), new ScanConfig.PauseLimits(60, 0)));
     }
 
     /**
@@ -648,6 +648,8 @@ public final class ScanConfigPanel extends JPanel {
         put(maxRequests, o.maxRequests(), true);
         put(crawlTimeouts, o.crawlPause().consecutive(), true);
         put(crawlTimeoutPct, o.crawlPause().percent(), true);
+        put(failItems, o.auditPause().consecutive(), true);
+        put(failPct, o.auditPause().percent(), true);
         apiGraphqlCommon.setSelected(o.graphqlCommon());
         apiDefinitions.setSelected(o.apiDefinitions());
         apiWsdl.setSelected(o.wsdl());
@@ -679,7 +681,8 @@ public final class ScanConfigPanel extends JPanel {
                 intOf(maxLocations, 0), intOf(maxRequests, 0), skips,
                 apiGraphqlCommon.isSelected(), intOf(sitemapItems, 0),
                 apiDefinitions.isSelected(), apiWsdl.isSelected(), apiGraphql.isSelected(),
-                new ScanConfig.PauseLimits(intOf(crawlTimeouts, 0), intOf(crawlTimeoutPct, 0)));
+                new ScanConfig.PauseLimits(intOf(crawlTimeouts, 0), intOf(crawlTimeoutPct, 0)),
+                new ScanConfig.PauseLimits(intOf(failItems, 0), intOf(failPct, 0)));
     }
 
     /** The engine configuration the controls describe. */
