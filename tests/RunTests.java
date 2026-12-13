@@ -126,6 +126,7 @@ public final class RunTests {
         new opensuite.proxy.ListenerDialogTest().run();
         new opensuite.engine.YamlToJsonTest().run();
         new opensuite.dashboard.ApiDefinitionYamlTest().run();
+        new opensuite.proxy.BrowserAddonsTest().run();
         new opensuite.proxy.WebSocketIdleBrowserTest().run();
         new opensuite.proxy.HistoryFilterTest().run();
         new opensuite.proxy.HistoryCurlTest().run();
@@ -163,6 +164,7 @@ public final class RunTests {
         new opensuite.ui.AccentColourTest().run();
         new opensuite.ui.settings.AccentPickerTest().run();
         new opensuite.ui.settings.UnbuiltSettingsTest().run();
+        new opensuite.ui.settings.BrowserAddonSettingTest().run();
         new opensuite.ui.RestartOptionsTest().run();
         new opensuite.ui.RestartTest().run();
         new opensuite.ui.EditorKeysTest().run();

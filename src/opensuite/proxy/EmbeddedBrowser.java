@@ -57,7 +57,7 @@ public final class EmbeddedBrowser {
     }
 
     /** The Chromium bundled in the product's browser/ folder, or null. */
-    private static File bundledBrowser() {
+    static File bundledBrowser() {
         for (File root : productDirs()) {
             File[] cands = {
                 new File(root, "browser/chrome-linux/chrome"),      // plain Chromium snapshot
@@ -329,6 +329,7 @@ public final class EmbeddedBrowser {
         cmd.add("--disk-cache-size=1");
         cmd.addAll(BrowserFlags.forTesting(relaxSecurity));
         cmd.addAll(BrowserFlags.fromSettings(settings));
+        cmd.addAll(BrowserAddons.flags(settings));
         if (opensuite.core.Os.MAC) {
             // Its own profile asks for no Keychain access, so no password prompt appears on first start.
             cmd.add("--use-mock-keychain");
