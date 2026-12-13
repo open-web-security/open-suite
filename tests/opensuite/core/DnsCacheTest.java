@@ -171,6 +171,13 @@ public final class DnsCacheTest {
                 javax.swing.SwingUtilities.invokeAndWait(() -> page[0] = opensuite.ui.settings.NetworkPages.dns(new SuiteContext()));
                 AbstractButton button = find(page[0], AbstractButton.class, b -> "Clear DNS cache".equals(b.getText()));
                 Expect.notNull(button, "the button is on the page");
+                // In the DNS resolution block, under the IP version choices, not in a block of its own.
+                Expect.notNull(find(page[0], JLabel.class, l -> "DNS resolution".equals(l.getText())), "the block is called DNS resolution");
+                Expect.equal(find(page[0], JLabel.class, l -> "DNS cache".equals(l.getText())), null, "there is no DNS cache block");
+                AbstractButton ipv6 = find(page[0], AbstractButton.class, b -> "Prefer IPv6".equals(b.getText()));
+                Container block = common(button, ipv6);
+                Expect.isTrue(block != null && block != page[0], "the button shares a block with the IP version choices");
+                Expect.equal(find(block, JLabel.class, l -> "Hostname resolution overrides".equals(l.getText())), null, "and that block is not the whole page");
                 javax.swing.SwingUtilities.invokeAndWait(button::doClick);
                 Expect.equal(NetworkConfig.dnsCacheSize(), 0, "the cache is empty after the click");
                 Expect.notNull(find(page[0], JLabel.class, l -> "Cleared 1 name.".equals(l.getText())), "the page says what it did");
@@ -179,6 +186,13 @@ public final class DnsCacheTest {
             } catch (Exception e) { throw new RuntimeException(e); }
             finally { NetworkConfig.clearDnsCache(); NetworkConfig.bind(null); }
         });
+    }
+
+    /** The nearest container holding both. */
+    private static Container common(Component a, Component b) {
+        for (Container c = a == null ? null : a.getParent(); c != null; c = c.getParent())
+            if (b != null && javax.swing.SwingUtilities.isDescendingFrom(b, c)) return c;
+        return null;
     }
 
     private static <T extends Component> T find(Container c, Class<T> type, java.util.function.Predicate<T> test) {

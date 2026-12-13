@@ -166,7 +166,8 @@ public final class Http2Client {
             if (opt.unpackGzip) HttpClient.unpack(out);
             if (cut) r.note = "The response body was larger than " + (HttpClient.bodyLimit() >> 20) + " MB; only the first " + (HttpClient.bodyLimit() >> 20) + " MB were kept.";
             r.response = out;
-            try { r.remoteIp = InetAddress.getByName(svc.host()).getHostAddress(); } catch (Exception ignored) {}
+            // Through the suite's resolver, which keeps the address a while: Java's own cache is off (see NetworkConfig).
+            try { r.remoteIp = NetworkConfig.resolve(svc.host()).getHostAddress(); } catch (Exception ignored) {}
         } catch (Exception e) {
             r.error = e.getMessage() == null ? e.toString() : e.getMessage();
         }

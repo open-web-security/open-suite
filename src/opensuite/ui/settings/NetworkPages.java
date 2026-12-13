@@ -147,7 +147,7 @@ public final class NetworkPages {
 
     /** The button that forgets every address looked up, and a line beside it saying how many names that was. */
     private static JComponent clearDnsCache() {
-        JButton clear = Ui.button("Clear DNS cache", "Forget every address looked up so far");
+        JButton clear = Ui.button("Clear DNS cache", "Forget every address looked up, so the next request to each hostname asks the name server again");
         JLabel said = Ui.label(" ");
         clear.addActionListener(e -> {
             int n = opensuite.core.NetworkConfig.clearDnsCache();
@@ -163,17 +163,13 @@ public final class NetworkPages {
         SettingsPage p = new SettingsPage();
         JRadioButton[] r = SettingsPage.radios(s, "dns.mode", "system", new String[]{"system", "ipv4", "ipv6"},
                 "Use system's default behavior", "Prefer IPv4", "Prefer IPv6");
-        p.block("Preferred IP version for DNS resolution", SettingsPage.Kind.PROJECT,
+        p.block("DNS resolution", SettingsPage.Kind.PROJECT,
                 "Which kind of IP address Open Suite tries first when a hostname has both IPv4 and IPv6 addresses.",
-                () -> { s.set("dns.mode", "system"); r[0].setSelected(true); }, r[0], r[1], r[2]);
+                () -> { s.set("dns.mode", "system"); r[0].setSelected(true); }, r[0], r[1], r[2], clearDnsCache());
         p.block("Hostname resolution overrides", SettingsPage.Kind.PROJECT,
                 "IP addresses to use for the hostnames listed here, in place of a DNS lookup.",
                 null, new KeyedTable(s, "dns.overrides", new String[]{"Enabled", "Hostname", "IP address"}, 150)
                         .size(360, 150).widths(60, 149, 150));
-        p.block("DNS cache", SettingsPage.Kind.USER,
-                "Open Suite remembers the addresses it looks up for 30 seconds, and a failed lookup for the time set under Connections. "
-              + "Clear them to make the next request to each hostname ask the name server again, for example after changing a DNS record.",
-                null, clearDnsCache());
         return p;
     }
 
