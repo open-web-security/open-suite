@@ -1,7 +1,6 @@
 package opensuite.proxy;
 
 import opensuite.core.Debug;
-import opensuite.core.Settings;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -21,30 +20,26 @@ public final class BrowserAddons {
     private BrowserAddons() {}
 
     /** One add-on: the folder it is under in the jar, what the user calls it, and every file it is made of. */
-    public record Addon(String id, String name, String settingsKey, List<String> files) {
+    public record Addon(String id, String name, List<String> files) {
         public Addon { files = List.copyOf(files); }
     }
 
     /** Shows where text put into a page reaches the places that run it, in a tab of the browser's developer tools. */
-    public static final Addon DOM_XSS_TRACER = new Addon("dom-xss-tracer", "DOM XSS tracer", "browser.addon.domXssTracer", List.of(
+    public static final Addon DOM_XSS_TRACER = new Addon("dom-xss-tracer", "DOM XSS tracer", List.of(
             "manifest.json", "background.js", "relay.js", "hook.js", "devtools.html", "devtools.js", "panel.html", "panel.js", "panel.css"));
 
-    /** Every add-on, in the order the settings list them. */
+    /** Every add-on the browser ships with. Each stays off until it is switched on from its own icon in the browser. */
     public static final List<Addon> ALL = List.of(DOM_XSS_TRACER);
 
     /** Where the add-ons are written: beside the browser's other files, apart from its profile, which the user may place anywhere or have thrown away. */
     public static Path defaultFolder() { return Path.of(System.getProperty("user.home", "."), ".opensuite", "browser-addons"); }
 
-    /** Whether the user has this add-on loaded when the browser starts (it is until they say otherwise). */
-    public static boolean enabled(Settings s, Addon a) { return s == null || s.getBool(a.settingsKey(), true); }
+    /** The flags that load every add-on; one that cannot be written out is left out, and the reason is logged. */
+    public static List<String> flags() { return flags(defaultFolder()); }
 
-    /** The flags that load the add-ons the settings have on; one that cannot be written out is left out, and the reason is logged. */
-    public static List<String> flags(Settings s) { return flags(s, defaultFolder()); }
-
-    static List<String> flags(Settings s, Path folder) {
+    static List<String> flags(Path folder) {
         List<String> loaded = new ArrayList<>();
         for (Addon a : ALL) {
-            if (!enabled(s, a)) continue;
             try {
                 loaded.add(install(a, usable(folder)).toAbsolutePath().toString());
             } catch (IOException e) {

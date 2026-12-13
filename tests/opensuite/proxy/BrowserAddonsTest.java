@@ -1,7 +1,6 @@
 package opensuite.proxy;
 
 import com.sun.net.httpserver.HttpServer;
-import opensuite.core.Settings;
 import opensuite.spider.Cdp;
 import opensuite.spider.Cdp.JsonValue;
 import opensuite.testkit.Expect;
@@ -118,7 +117,7 @@ public final class BrowserAddonsTest {
         });
 
         test("a file the application does not have is an error that names it, not a half-written add-on", () -> {
-            BrowserAddons.Addon broken = new BrowserAddons.Addon("dom-xss-tracer", "broken", "browser.addon.broken", List.of("manifest.json", "missing.js"));
+            BrowserAddons.Addon broken = new BrowserAddons.Addon("dom-xss-tracer", "broken", List.of("manifest.json", "missing.js"));
             try {
                 BrowserAddons.install(broken, temp("opensuite-addons-missing"));
                 throw new AssertionError("installed");
@@ -127,37 +126,25 @@ public final class BrowserAddonsTest {
             }
         });
 
-        test("the browser is started with the add-on unless the setting is off", () -> {
+        test("the browser is always started with the add-on", () -> {
             Path root = temp("opensuite-addons-flags");
-            Settings on = new Settings();
-            on.remove(BrowserAddons.DOM_XSS_TRACER.settingsKey());   // settings are shared through the user's preferences: start from the default
-            List<String> flags = BrowserAddons.flags(on, root);
+            List<String> flags = BrowserAddons.flags(root);
             Expect.equal(flags, List.of("--load-extension=" + root.toAbsolutePath().resolve("dom-xss-tracer")), "one flag, naming the folder");
-            Expect.equal(BrowserAddons.flags(null, root).size(), 1, "with no settings it is on, as it is by default");
-            Settings off = new Settings();
-            off.setBool(BrowserAddons.DOM_XSS_TRACER.settingsKey(), false);
-            try {
-                Expect.isTrue(BrowserAddons.flags(off, root).isEmpty(), "off: no flag");
-            } finally {
-                off.remove(BrowserAddons.DOM_XSS_TRACER.settingsKey());
-            }
             Path file = Files.createTempFile("opensuite-addons-file", ".tmp");
             file.toFile().deleteOnExit();
-            Expect.isTrue(BrowserAddons.flags(on, file.resolve("sub")).isEmpty(), "a folder that cannot be made: left out, and the browser still starts");
+            Expect.isTrue(BrowserAddons.flags(file.resolve("sub")).isEmpty(), "a folder that cannot be made: left out, and the browser still starts");
         });
 
         test("a folder with a comma in its name is not used, since the flag would split on it", () -> {
-            Settings on = new Settings();
-            on.remove(BrowserAddons.DOM_XSS_TRACER.settingsKey());
             Path comma = temp("opensuite-addons-comma").resolve("Doe, Jane");
-            List<String> flags = BrowserAddons.flags(on, comma);
+            List<String> flags = BrowserAddons.flags(comma);
             Expect.equal(flags.size(), 1, "the add-on is still loaded, from the temporary folder");
             Expect.isFalse(flags.get(0).contains(","), "from a folder with no comma: " + flags.get(0));
             Expect.isFalse(Files.exists(comma), "and nothing was written to the one with the comma");
             String tmp = System.getProperty("java.io.tmpdir");
             System.setProperty("java.io.tmpdir", comma.toString());
             try {
-                Expect.isTrue(BrowserAddons.flags(on, comma).isEmpty(), "with no folder free of a comma to use, it is left out");
+                Expect.isTrue(BrowserAddons.flags(comma).isEmpty(), "with no folder free of a comma to use, it is left out");
             } finally {
                 System.setProperty("java.io.tmpdir", tmp);
             }
@@ -211,7 +198,7 @@ public final class BrowserAddonsTest {
             Path profile = temp("opensuite-addon-profile");
             List<String> cmd = new ArrayList<>(List.of(binary.getAbsolutePath(), "--user-data-dir=" + profile, "--headless=new", "--no-sandbox",
                     "--no-first-run", "--test-type", "--disable-gpu", "--remote-debugging-port=" + debugPort, "--remote-allow-origins=*"));
-            cmd.addAll(BrowserAddons.flags(new Settings(), temp("opensuite-addon-folder")));
+            cmd.addAll(BrowserAddons.flags(temp("opensuite-addon-folder")));
             Expect.equal(cmd.stream().filter(a -> a.startsWith("--load-extension=")).count(), 1L, "the add-on is named in the flags");
             process = new ProcessBuilder(cmd).redirectErrorStream(true).redirectOutput(ProcessBuilder.Redirect.DISCARD).start();
         }

@@ -329,7 +329,7 @@ public final class EmbeddedBrowser {
         cmd.add("--disk-cache-size=1");
         cmd.addAll(BrowserFlags.forTesting(relaxSecurity));
         cmd.addAll(BrowserFlags.fromSettings(settings));
-        cmd.addAll(BrowserAddons.flags(settings));
+        cmd.addAll(BrowserAddons.flags());
         if (opensuite.core.Os.MAC) {
             // Its own profile asks for no Keychain access, so no password prompt appears on first start.
             cmd.add("--use-mock-keychain");
