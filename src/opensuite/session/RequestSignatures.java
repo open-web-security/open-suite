@@ -8,7 +8,7 @@ final class RequestSignatures {
 
     private static final List<RequestSignature> ALL = List.of(
             new AwsSigV4Signature(), new OAuth1Signature(false), new OAuth1Signature(true),
-            new HawkSignature());
+            new HawkSignature(), new EdgeGridSignature());
 
     /** Every signature, in the order they are listed. */
     static List<RequestSignature> all() { return ALL; }
