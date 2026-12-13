@@ -125,11 +125,74 @@ public final class CompareMaskTest {
                 javax.swing.SwingUtilities.invokeAndWait(() -> { w[0].dispose(); w[1].dispose(); });
             } catch (Exception e) { throw new RuntimeException(e); }
         });
+
+        Harness.test("the Masks window paints, keeps a bad pattern from being saved, and keeps the choice", () -> {
+            if (java.awt.GraphicsEnvironment.isHeadless()) return;
+            Settings s = new Settings();
+            boolean[] saved = {false};
+            onEdt(() -> {
+                javax.swing.JDialog d = MaskDialog.dialog(null, s, saved);
+                Expect.isTrue(d.getWidth() > 300 && d.getHeight() > 200, "the window has a size: " + d.getWidth() + "x" + d.getHeight());
+                java.awt.image.BufferedImage img = new java.awt.image.BufferedImage(d.getWidth(), d.getHeight(), java.awt.image.BufferedImage.TYPE_INT_RGB);
+                java.awt.Graphics2D g = img.createGraphics();
+                d.getContentPane().paint(g);
+                g.dispose();
+
+                javax.swing.JTextArea patterns = null;
+                for (javax.swing.JTextArea a : all(d.getContentPane(), javax.swing.JTextArea.class)) if (a.isEditable()) patterns = a;
+                Expect.notNull(patterns, "the box for patterns is there");
+                patterns.setText("(unclosed");
+                button(d, "OK").doClick();
+                Expect.isTrue(d.isDisplayable(), "a pattern that is not one keeps the window open");
+                Expect.isFalse(saved[0], "and nothing is kept");
+                boolean said = false;
+                for (javax.swing.JLabel l : all(d.getContentPane(), javax.swing.JLabel.class)) said |= l.getText() != null && l.getText().startsWith("Line 1:");
+                Expect.isTrue(said, "the window says which line is wrong");
+
+                patterns.setText("id=\\d+");
+                for (javax.swing.JCheckBox b : all(d.getContentPane(), javax.swing.JCheckBox.class)) if (b.getText().startsWith("UUIDs")) b.setSelected(true);
+                button(d, "OK").doClick();
+                Expect.isTrue(saved[0], "OK keeps the answer");
+                Expect.isFalse(d.isDisplayable(), "and closes the window");
+            });
+            Expect.equal(CompareMask.fromSettings(s).describe(), "UUIDs, 1 pattern of your own", "what was kept");
+
+            boolean[] cancelled = {false};
+            onEdt(() -> {
+                javax.swing.JDialog d = MaskDialog.dialog(null, s, cancelled);
+                button(d, "Cancel").doClick();
+                Expect.isFalse(cancelled[0], "Cancel keeps nothing");
+            });
+            Expect.equal(CompareMask.fromSettings(s).describe(), "UUIDs, 1 pattern of your own", "the earlier choice stands");
+        });
     }
 
     private static JLabel label(Component c, String text) {
         if (c instanceof JLabel l && text.equals(l.getText())) return l;
         if (c instanceof Container k) for (Component child : k.getComponents()) { JLabel in = label(child, text); if (in != null) return in; }
         return null;
+    }
+
+    private static void onEdt(Runnable r) {
+        try { javax.swing.SwingUtilities.invokeAndWait(r); }
+        catch (java.lang.reflect.InvocationTargetException e) {
+            if (e.getCause() instanceof RuntimeException x) throw x;
+            if (e.getCause() instanceof Error x) throw x;
+            throw new RuntimeException(e.getCause());
+        } catch (InterruptedException e) { throw new RuntimeException(e); }
+    }
+
+    private static <T> java.util.List<T> all(java.awt.Container c, Class<T> type) {
+        java.util.List<T> out = new java.util.ArrayList<>();
+        for (java.awt.Component k : c.getComponents()) {
+            if (type.isInstance(k)) out.add(type.cast(k));
+            if (k instanceof java.awt.Container kc) out.addAll(all(kc, type));
+        }
+        return out;
+    }
+
+    private static javax.swing.JButton button(javax.swing.JDialog d, String text) {
+        for (javax.swing.JButton b : all(d.getContentPane(), javax.swing.JButton.class)) if (text.equals(b.getText())) return b;
+        throw new AssertionError("no " + text + " button");
     }
 }
