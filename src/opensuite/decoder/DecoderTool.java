@@ -11,6 +11,7 @@ import javax.swing.event.DocumentListener;
 import java.awt.*;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 
 /**
  * A vertical chain of stages. Each transform applied to a stage appends its
@@ -117,7 +118,7 @@ public class DecoderTool implements ToolModule {
             if (s.opKind == null) break;
             byte[] out;
             try {
-                out = Transforms.apply(s.opKind, s.opName, s.data);
+                out = s.crypto != null ? s.crypto.run(s.data, s.cryptoValues) : Transforms.apply(s.opKind, s.opName, s.data);
             } catch (Exception ex) {
                 out = s.data;                    // malformed input leaves the data alone
                 s.showError(describe(ex));
@@ -142,6 +143,17 @@ public class DecoderTool implements ToolModule {
     private void apply(Stage s, String kind, String name) {
         s.opKind = kind;
         s.opName = name;
+        s.crypto = null;
+        dropBelow(stages.indexOf(s));
+        rerun();
+    }
+
+    /** Apply a cryptographic operation with the settings the user gave it. */
+    private void applyCrypto(Stage s, CryptoOp op, Map<String, String> values) {
+        s.opKind = Transforms.CRYPTO;
+        s.opName = op.label().strip();
+        s.crypto = op;
+        s.cryptoValues = values;
         dropBelow(stages.indexOf(s));
         rerun();
     }
@@ -261,6 +273,9 @@ public class DecoderTool implements ToolModule {
         boolean hexView;
         String opKind;
         String opName;
+        /** The cryptographic operation applied here, with its settings; null for the other kinds. */
+        CryptoOp crypto;
+        Map<String, String> cryptoValues = Map.of();
 
         final JTextArea area = new JTextArea();
         final JRadioButton text = Ui.radio("Text", true);
@@ -268,6 +283,7 @@ public class DecoderTool implements ToolModule {
         final JComboBox<String> decode = Ui.combo(Transforms.decodeItems());
         final JComboBox<String> encode = Ui.combo(Transforms.encodeItems());
         final JComboBox<String> hash = Ui.combo(Transforms.hashItems());
+        final JComboBox<String> cryptoBox = Ui.combo(CryptoOps.items());
         final JButton smart = Ui.button("Smart decode", "Detect the encoding and decode one layer");
         final JLabel error = Ui.label(" ");
         final JPanel panel = new JPanel(new BorderLayout(10, 0));
@@ -308,6 +324,7 @@ public class DecoderTool implements ToolModule {
             decode.addActionListener(e -> chosen(decode, Transforms.DECODE, encode, hash));
             encode.addActionListener(e -> chosen(encode, Transforms.ENCODE, decode, hash));
             hash.addActionListener(e -> chosen(hash, Transforms.HASH, decode, encode));
+            cryptoBox.addActionListener(e -> chosenCrypto());
             smart.addActionListener(e -> smartDecode());
 
             JScrollPane sp = Ui.scroll(area);
@@ -335,14 +352,14 @@ public class DecoderTool implements ToolModule {
             hex.setBounds(50 + Math.round(3.5f * g), 0, 60 + 3 * g, RADIO_ROW);
             if (first) {
                 JButton help = opensuite.ui.Glyphs.button(opensuite.ui.Glyphs.help(21, opensuite.ui.Theme.TEXT), "About Decoder", () ->
-                        JOptionPane.showMessageDialog(panel, "Enter or paste data in the top pane, then select a decode, encode or hash operation.\n"
+                        JOptionPane.showMessageDialog(panel, "Enter or paste data in the top pane, then select a decode, encode, hash or crypto operation.\n"
                                 + "Each result opens in a new pane below, and the source text is highlighted in the pane above.", "Decoder", JOptionPane.INFORMATION_MESSAGE));
                 help.setBorder(null);
                 help.setBounds(123 + 8 * g, 0, RADIO_ROW, RADIO_ROW);
                 radios.add(help);
             }
             radios.setPreferredSize(new Dimension(CONTROL_WIDTH, RADIO_ROW));
-            for (JComponent c : new JComponent[] { decode, encode, hash, smart }) {
+            for (JComponent c : new JComponent[] { decode, encode, hash, cryptoBox, smart }) {
                 c.setPreferredSize(new Dimension(CONTROL_WIDTH, Ui.tall(22)));
             }
             p.add(fixed(radios));
@@ -352,6 +369,8 @@ public class DecoderTool implements ToolModule {
             p.add(fixed(encode));
             p.add(Box.createVerticalStrut(5));
             p.add(fixed(hash));
+            p.add(Box.createVerticalStrut(5));
+            p.add(fixed(cryptoBox));
             p.add(Box.createVerticalStrut(5));
             p.add(fixed(smart));
             p.add(fixed(error));
@@ -382,6 +401,22 @@ public class DecoderTool implements ToolModule {
             apply(this, kind, name);
             // The combo returns to its prompt; the colour of the pane below says what was applied.
             reset(combo);
+            showOpColour();
+        }
+
+        /** A cryptographic operation was picked: ask for its settings, starting from those it has here if it is the one already applied. */
+        private void chosenCrypto() {
+            if (updating || cryptoBox.getSelectedIndex() <= 0) return;
+            CryptoOp op = CryptoOps.find((String) cryptoBox.getSelectedItem());
+            reset(cryptoBox);
+            if (op == null) return;
+            reset(decode);
+            reset(encode);
+            reset(hash);
+            Map<String, String> start = crypto == op ? cryptoValues : CryptoOps.initial(op);
+            Map<String, String> chosen = CryptoSettingsDialog.ask(panel, op, start);
+            if (chosen == null) return;
+            applyCrypto(this, op, chosen);
             showOpColour();
         }
 

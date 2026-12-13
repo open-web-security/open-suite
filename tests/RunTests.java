@@ -59,6 +59,7 @@ public final class RunTests {
         new opensuite.engagement.EngagementToolsTest().run();
         new opensuite.engagement.ContentFinderUnclosedTest().run();
         new opensuite.decoder.DecoderTransformsTest().run();
+        new opensuite.decoder.DecoderCryptoTest().run();
         new opensuite.decoder.DecoderHtmlScanTest().run();
         new opensuite.decoder.DecoderBase64Test().run();
         new opensuite.engine.AddonStoreTest().run();

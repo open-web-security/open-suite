@@ -29,6 +29,8 @@ final class Transforms {
     static final String DECODE = "decode";
     static final String ENCODE = "encode";
     static final String HASH   = "hash";
+    /** A cryptographic operation, which has settings and is run by its {@link CryptoOp}, not by {@link #apply}. */
+    static final String CRYPTO = "crypto";
 
     /** Raised for input a decoder cannot make sense of. */
     static final class Failure extends Exception {
