@@ -80,6 +80,7 @@ public final class RunTests {
         new opensuite.comparer.DiffMemoryTest().run();
         new opensuite.comparer.SemanticDiffTest().run();
         new opensuite.locator.LocatorSearchTest().run();
+        new opensuite.locator.LocatorWatchTest().run();
         new opensuite.comparer.DiffSingleLineTest().run();
         new opensuite.sequencer.FormFieldScanTest().run();
         new opensuite.organizer.OrganizerTest().run();

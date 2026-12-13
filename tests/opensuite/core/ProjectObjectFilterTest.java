@@ -96,7 +96,7 @@ public final class ProjectObjectFilterTest {
             try { proxyState = Class.forName("opensuite.proxy.ProxyTool$ProxyState"); }
             catch (ClassNotFoundException e) { throw new RuntimeException(e); }
             Set<Class<?>> all = reachable(proxyState, Scope.class, opensuite.session.SessionManager.State.class,
-                    opensuite.organizer.OrganizerItem.class, Issue.class, ScanTask.Snapshot.class,
+                    opensuite.organizer.OrganizerItem.class, opensuite.locator.WatchState.class, Issue.class, ScanTask.Snapshot.class,
                     opensuite.proxy.HistoryFilter.class, repeaterTab);
             List<String> missing = new ArrayList<>();
             for (Class<?> c : all) if (!ProjectObjectFilter.snapshotAllows(c.getName())) missing.add(c.getName());

@@ -109,6 +109,7 @@ public final class ProjectObjectFilter {
             "opensuite.session.Extraction",
             "opensuite.session.Extraction$From",
             "opensuite.organizer.OrganizerItem",
+            "opensuite.locator.WatchState",
             "opensuite.proxy.HistoryFilter",
             "opensuite.proxy.ProxyTool$ProxyState",
             "opensuite.ui.CustomColumnState",
