@@ -2,6 +2,7 @@ package opensuite.dashboard;
 
 import opensuite.engine.OAuth2Scheme;
 import opensuite.engine.ScanAuth;
+import opensuite.engine.YamlToJson;
 import opensuite.spider.Cdp.JsonValue;
 import opensuite.ui.Theme;
 import opensuite.ui.Ui;
@@ -25,7 +26,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * API-only scan, step one: upload an API definition (OpenAPI / Swagger JSON,
+ * API-only scan, step one: upload an API definition (OpenAPI / Swagger in JSON or YAML,
  * or a SOAP WSDL) from a URL, with optional auth, or from a file (drag and
  * drop or a chooser). The definition is parsed into endpoints the API details
  * step lists and the scan seeds from.
@@ -53,7 +54,7 @@ public final class ApiDefinitionPanel extends JPanel {
         col.setLayout(new BoxLayout(col, BoxLayout.Y_AXIS));
         col.setOpaque(false);
 
-        add(col, Ui.note("Upload an API definition (OpenAPI or SOAP WSDL) from a URL or file."));
+        add(col, Ui.note("Upload an API definition (OpenAPI or Swagger in JSON or YAML, or a SOAP WSDL) from a URL or file."));
         add(col, Box.createVerticalStrut(14));
         add(col, Ui.bold("Upload from URL"));
         JButton addAuth = Ui.button("Add Auth", "Credentials used to fetch the definition");
@@ -230,47 +231,16 @@ public final class ApiDefinitionPanel extends JPanel {
         t.start();
     }
 
-    /** OpenAPI 3 / Swagger 2 JSON, or a WSDL: pull out the operations. */
+    /** OpenAPI 3 / Swagger 2 in JSON or YAML, or a WSDL: pull out the operations. */
     void parse(String text, String from) {
         endpoints.clear();
         baseUrl = "";
-        String t = text.strip();
+        String t = (text.startsWith("\uFEFF") ? text.substring(1) : text).strip();
         try {
             if (t.startsWith("{")) {
-                JsonValue root = JsonValue.parse(t);
-                JsonValue servers = root.get("servers");
-                if (servers != null && servers.isArray() && !servers.asArray().isEmpty()) {
-                    JsonValue s0 = servers.at(0).get("url");
-                    if (s0 != null && s0.isString()) baseUrl = s0.asString();
-                }
-                JsonValue host = root.get("host");
-                if (baseUrl.isEmpty() && host != null && host.isString()) {
-                    JsonValue schemes = root.get("schemes");
-                    String scheme = schemes != null && schemes.isArray() && !schemes.asArray().isEmpty() ? schemes.at(0).asString() : "https";
-                    JsonValue bp = root.get("basePath");
-                    baseUrl = scheme + "://" + host.asString() + (bp != null && bp.isString() ? bp.asString() : "");
-                }
-                JsonValue paths = root.get("paths");
-                if (paths != null && paths.isObject()) {
-                    for (String p : paths.keys()) {
-                        JsonValue item = paths.get(p);
-                        if (item == null || !item.isObject()) continue;
-                        for (String m : item.keys()) {
-                            String mu = m.toUpperCase();
-                            if (!List.of("GET", "POST", "PUT", "DELETE", "PATCH", "HEAD", "OPTIONS", "TRACE").contains(mu)) continue;
-                            JsonValue op = item.get(m);
-                            JsonValue sum = op == null ? null : op.get("summary");
-                            endpoints.add(new Endpoint(mu, p, sum != null && sum.isString() ? sum.asString() : ""));
-                        }
-                    }
-                }
-                if (baseUrl.isEmpty() && from.startsWith("http")) baseUrl = guessBase();
-                // What the definition says seeds the entry, unless the user has typed a complete one.
-                OAuth2Scheme found = OAuth2Scheme.find(root);
-                if (found != null && (oauth2 == null || !oauth2.complete())) {
-                    found = found.resolvedAgainst(baseUrl);
-                    setOAuth2(new OAuth2Dialog.Entry(found.tokenUrl(), oauth2 == null ? "" : oauth2.clientId(), "", String.join(" ", found.scopes())));
-                }
+                openApi(JsonValue.parse(t), from);
+            } else if (looksLikeYaml(t)) {
+                openApi(JsonValue.parse(YamlToJson.toJson(t)), from);
             } else if (t.contains("<definitions") || t.contains("wsdl:definitions") || t.contains("<description")) {
                 Matcher loc = Pattern.compile("location=\"([^\"]+)\"").matcher(t);
                 if (loc.find()) baseUrl = loc.group(1);
@@ -279,7 +249,7 @@ public final class ApiDefinitionPanel extends JPanel {
                 while (op.find()) seen.add(op.group(1));
                 for (String n : seen) endpoints.add(new Endpoint("POST", "", n));
             } else {
-                status.setText("Unrecognised definition: expected OpenAPI/Swagger JSON or a WSDL.");
+                status.setText("Unrecognised definition: expected OpenAPI/Swagger (JSON or YAML) or a WSDL.");
                 return;
             }
         } catch (Exception e) {
@@ -290,6 +260,48 @@ public final class ApiDefinitionPanel extends JPanel {
         status.setText(endpoints.size() + " endpoint(s) found in " + from + (baseUrl.isEmpty() ? "" : "  (base " + baseUrl + ")")
                 + (oauth2 == null || oauth2.complete() ? "" : ". This API uses OAuth2 client credentials: enter them under Authorisation for the scan."));
         if (onChange != null) onChange.run();
+    }
+
+    private static final Pattern VERSION_KEY = Pattern.compile("(?m)^[\"']?(?:openapi|swagger)[\"']?[ \\t]*:");
+
+    /** A definition in YAML has its version key, openapi or swagger, at the left edge: that is how OpenAPI 3 and Swagger 2 are told. */
+    static boolean looksLikeYaml(String text) { return VERSION_KEY.matcher(text).find(); }
+
+    /** The operations, base address and OAuth2 scheme of an OpenAPI 3 or Swagger 2 definition, read as JSON. */
+    private void openApi(JsonValue root, String from) {
+        JsonValue servers = root.get("servers");
+        if (servers != null && servers.isArray() && !servers.asArray().isEmpty()) {
+            JsonValue s0 = servers.at(0).get("url");
+            if (s0 != null && s0.isString()) baseUrl = s0.asString();
+        }
+        JsonValue host = root.get("host");
+        if (baseUrl.isEmpty() && host != null && host.isString()) {
+            JsonValue schemes = root.get("schemes");
+            String scheme = schemes != null && schemes.isArray() && !schemes.asArray().isEmpty() ? schemes.at(0).asString() : "https";
+            JsonValue bp = root.get("basePath");
+            baseUrl = scheme + "://" + host.asString() + (bp != null && bp.isString() ? bp.asString() : "");
+        }
+        JsonValue paths = root.get("paths");
+        if (paths != null && paths.isObject()) {
+            for (String p : paths.keys()) {
+                JsonValue item = paths.get(p);
+                if (item == null || !item.isObject()) continue;
+                for (String m : item.keys()) {
+                    String mu = m.toUpperCase();
+                    if (!List.of("GET", "POST", "PUT", "DELETE", "PATCH", "HEAD", "OPTIONS", "TRACE").contains(mu)) continue;
+                    JsonValue op = item.get(m);
+                    JsonValue sum = op == null ? null : op.get("summary");
+                    endpoints.add(new Endpoint(mu, p, sum != null && !sum.isObject() && !sum.isArray() && !sum.isNull() ? sum.asString() : ""));
+                }
+            }
+        }
+        if (baseUrl.isEmpty() && from.startsWith("http")) baseUrl = guessBase();
+        // What the definition says seeds the entry, unless the user has typed a complete one.
+        OAuth2Scheme found = OAuth2Scheme.find(root);
+        if (found != null && (oauth2 == null || !oauth2.complete())) {
+            found = found.resolvedAgainst(baseUrl);
+            setOAuth2(new OAuth2Dialog.Entry(found.tokenUrl(), oauth2 == null ? "" : oauth2.clientId(), "", String.join(" ", found.scopes())));
+        }
     }
 
     /** The "Add Auth" dialog: how to authenticate when fetching the definition. */

@@ -124,6 +124,8 @@ public final class RunTests {
         new opensuite.proxy.h2.H2SessionTest().run();
         new opensuite.proxy.ProxyHttp2Test().run();
         new opensuite.proxy.ListenerDialogTest().run();
+        new opensuite.engine.YamlToJsonTest().run();
+        new opensuite.dashboard.ApiDefinitionYamlTest().run();
         new opensuite.proxy.WebSocketIdleBrowserTest().run();
         new opensuite.proxy.HistoryFilterTest().run();
         new opensuite.proxy.HistoryCurlTest().run();
