@@ -60,20 +60,29 @@ public final class LocatorSearch {
     /** Search the items; the ones outside {@code allowed} are not looked at. Stops early when {@code stop} says so or at {@link #MAX_HITS}. */
     public static List<Hit> search(List<LogEntry> items, Options o, Predicate<LogEntry> allowed, BooleanSupplier stop) {
         List<Hit> out = new ArrayList<>();
-        Matcher text = o.text().isEmpty() ? null : (o.regex() ? Pattern.compile(o.text(), o.matchCase() ? 0 : Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE)
-                : Pattern.compile(Pattern.quote(o.text()), o.matchCase() ? 0 : Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE)).matcher("");
+        Matcher text = matcher(o);
         for (LogEntry e : items) {
             if (stop.getAsBoolean() || out.size() >= MAX_HITS) break;
             if (!allowed.test(e)) continue;
-            List<String> found = findings(e, o, text);
-            boolean hit = !found.isEmpty();
-            if (o.type() == Type.TEXT && o.invert()) {
-                if (!hit) out.add(new Hit(e, 0, ""));
-            } else if (hit) {
-                out.add(new Hit(e, found.size(), found.get(0)));
-            }
+            Hit hit = hit(e, o, text);
+            if (hit != null) out.add(hit);
         }
         return out;
+    }
+
+    /** The matcher for the text of the options, or null when there is none. Not for use by two threads at once; see {@link #hit}. */
+    static Matcher matcher(Options o) {
+        if (o.text().isEmpty()) return null;
+        int flags = o.matchCase() ? 0 : Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE;
+        return (o.regex() ? Pattern.compile(o.text(), flags) : Pattern.compile(Pattern.quote(o.text()), flags)).matcher("");
+    }
+
+    /** What the search finds in one item, or null when it finds nothing there (for an inverted text search, when it does find the text). {@code text} is from {@link #matcher}. */
+    static Hit hit(LogEntry e, Options o, Matcher text) {
+        List<String> found = findings(e, o, text);
+        boolean hit = !found.isEmpty();
+        if (o.type() == Type.TEXT && o.invert()) return hit ? null : new Hit(e, 0, "");
+        return hit ? new Hit(e, found.size(), found.get(0)) : null;
     }
 
     private static List<String> findings(LogEntry e, Options o, Matcher text) {
