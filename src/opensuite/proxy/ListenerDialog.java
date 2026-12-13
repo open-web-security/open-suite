@@ -17,7 +17,29 @@ final class ListenerDialog {
 
     private ListenerDialog() {}
 
+    /** The dialog's tabs, and what reads them back into a listener once the user has accepted. */
+    static final class Form {
+        final JTabbedPane tabs;
+        private final java.util.function.Supplier<ProxyListener> reader;
+
+        Form(JTabbedPane tabs, java.util.function.Supplier<ProxyListener> reader) {
+            this.tabs = tabs;
+            this.reader = reader;
+        }
+
+        /** The listener the controls now describe, or null when one of them cannot be read (and the user was told). */
+        ProxyListener read() { return reader.get(); }
+    }
+
     static ProxyListener show(Component parent, ProxyListener existing, String title) {
+        Form form = form(parent, existing, title);
+        int ok = JOptionPane.showConfirmDialog(parent, form.tabs, title,
+                JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE);
+        return ok == JOptionPane.OK_OPTION ? form.read() : null;
+    }
+
+    /** The controls for a listener, apart from the window they are shown in, so that they can be used and tested on their own. */
+    static Form form(Component parent, ProxyListener existing, String title) {
         final ProxyListener l = existing == null ? new ProxyListener() : existing.copy();
 
         // ---- Binding -------------------------------------------------------
@@ -138,33 +160,31 @@ final class ListenerDialog {
         tabs.addTab("HTTP", httpTab);
         tabs.setPreferredSize(new Dimension(700, 430));
 
-        int ok = JOptionPane.showConfirmDialog(parent, tabs, title,
-                JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE);
-        if (ok != JOptionPane.OK_OPTION) return null;
-
-        try { l.port = Integer.parseInt(port.getText().trim()); }
-        catch (NumberFormatException e) {
-            JOptionPane.showMessageDialog(parent, "The port must be a number.", title,
-                    JOptionPane.WARNING_MESSAGE);
-            return null;
-        }
-        l.bind = loopback.isSelected() ? ProxyListener.Bind.LOOPBACK
-               : all.isSelected() ? ProxyListener.Bind.ALL : ProxyListener.Bind.SPECIFIC;
-        l.bindAddress = String.valueOf(address.getSelectedItem());
-        l.redirectHost = redirectHost.getText().trim();
-        try { l.redirectPort = Integer.parseInt(redirectPort.getText().trim()); }
-        catch (NumberFormatException e) { l.redirectPort = 0; }
-        l.forceTls = forceTls.isSelected();
-        l.invisible = invisible.isSelected();
-        l.cert = selfSigned.isSelected() ? ProxyListener.Cert.SELF_SIGNED
-               : named.isSelected() ? ProxyListener.Cert.SPECIFIC_HOSTNAME
-               : custom.isSelected() ? ProxyListener.Cert.CUSTOM : ProxyListener.Cert.PER_HOST;
-        l.certHostname = certHost.getText().trim();
-        l.certFile = certFile.getText().trim();
-        l.certPassword = new String(certPass.getPassword());
-        l.tlsProtocols = pickProtocols.isSelected() ? protocols.getText().trim() : "";
-        l.http2 = http2.isSelected();
-        return l;
+        return new Form(tabs, () -> {
+            try { l.port = Integer.parseInt(port.getText().trim()); }
+            catch (NumberFormatException e) {
+                JOptionPane.showMessageDialog(parent, "The port must be a number.", title,
+                        JOptionPane.WARNING_MESSAGE);
+                return null;
+            }
+            l.bind = loopback.isSelected() ? ProxyListener.Bind.LOOPBACK
+                   : all.isSelected() ? ProxyListener.Bind.ALL : ProxyListener.Bind.SPECIFIC;
+            l.bindAddress = String.valueOf(address.getSelectedItem());
+            l.redirectHost = redirectHost.getText().trim();
+            try { l.redirectPort = Integer.parseInt(redirectPort.getText().trim()); }
+            catch (NumberFormatException e) { l.redirectPort = 0; }
+            l.forceTls = forceTls.isSelected();
+            l.invisible = invisible.isSelected();
+            l.cert = selfSigned.isSelected() ? ProxyListener.Cert.SELF_SIGNED
+                   : named.isSelected() ? ProxyListener.Cert.SPECIFIC_HOSTNAME
+                   : custom.isSelected() ? ProxyListener.Cert.CUSTOM : ProxyListener.Cert.PER_HOST;
+            l.certHostname = certHost.getText().trim();
+            l.certFile = certFile.getText().trim();
+            l.certPassword = new String(certPass.getPassword());
+            l.tlsProtocols = pickProtocols.isSelected() ? protocols.getText().trim() : "";
+            l.http2 = http2.isSelected();
+            return l;
+        });
     }
 
     /** One tab: a help mark and its sentence, then the controls. */
