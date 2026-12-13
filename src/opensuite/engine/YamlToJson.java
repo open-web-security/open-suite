@@ -51,7 +51,7 @@ public final class YamlToJson {
         private int at;
 
         Reader(String text) {
-            String t = text.startsWith("﻿") ? text.substring(1) : text;
+            String t = text.startsWith("\uFEFF") ? text.substring(1) : text;
             lines = t.split("\r\n|\r|\n", -1);
         }
 
