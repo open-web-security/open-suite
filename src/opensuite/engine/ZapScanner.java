@@ -1556,7 +1556,10 @@ public final class ZapScanner {
         ctx.store().add(e);
         if (toSiteMap) ctx.siteMapChanged(e);
         String checkedAs = checkSource(tool, task);
-        if (checkedAs != null) ctx.scanChecks().submit(e, checkedAs);
+        if (checkedAs != null) {
+            // Custom checks may send requests for a scan's messages, but not once the scan is paused or has ended.
+            ctx.scanChecks().submit(e, checkedAs, () -> task == null || task.state() == ScanTask.State.RUNNING);
+        }
         return true;
     }
 

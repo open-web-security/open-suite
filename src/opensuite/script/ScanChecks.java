@@ -19,6 +19,7 @@ import opensuite.core.HttpMessage;
 import opensuite.core.HttpService;
 import opensuite.core.LogEntry;
 import opensuite.core.MessageStore;
+import opensuite.script.api.Http;
 import opensuite.script.api.HttpRequest;
 import opensuite.script.api.HttpRequestResponse;
 import opensuite.script.api.HttpResponse;
@@ -48,6 +49,19 @@ public final class ScanChecks {
     public record Findings(Consumer<opensuite.core.Issue> add, ToIntFunction<Predicate<opensuite.core.Issue>> countWhere,
                            ToIntFunction<Predicate<opensuite.core.Issue>> removeWhere) {}
 
+    /**
+     * How a check sends during a scan. The sender is told the {@code cancel} of the check's run, which is
+     * cancelled when the run ends early, so a request still waiting for a server is cut short.
+     * {@code timeoutMillis} is the most time a check is given, over its own limit, for waiting on servers.
+     */
+    public record Sending(Sender sender, long timeoutMillis) {
+        /** Sends one request on behalf of a check. */
+        @FunctionalInterface
+        public interface Sender {
+            opensuite.core.HttpMessage send(HttpService target, opensuite.core.HttpMessage request, opensuite.core.HttpClient.Cancel cancel) throws java.io.IOException;
+        }
+    }
+
     /** What is known of one check, for the library to show. */
     public record Status(boolean switchedOff, String offReason, long offAt, long lastRunAt, String lastScope,
                          int checked, int findings, int failed, String lastError) {}
@@ -61,13 +75,47 @@ public final class ScanChecks {
     static final int FAILURES_IN_A_ROW = 5;
 
     /** A message to check. {@code checkScope}: the live audit's messages are tested against the scope on the worker, a scan's already were. */
-    private record Job(LogEntry entry, String source, boolean checkScope, int generation) {}
+    private record Job(LogEntry entry, String source, boolean checkScope, BooleanSupplier sends, int generation) {}
+
+    private static final BooleanSupplier NEVER = () -> false;
 
     private record Active(String name, String source, Compiled<CheckFn> compiled) {}
 
     /** What one message gave: how many checks ran, findings and failures, and whether the run should end here. */
     private record Counts(int checked, int findings, int failed, boolean cut) {
         static final Counts NONE = new Counts(0, 0, 0, false);
+    }
+
+    /**
+     * The time a check has spent waiting for servers while it ran on one message, which is not counted against its
+     * time limit, up to {@code cap}: a check that sends is slow because servers are, not because it is stuck.
+     */
+    private static final class Waiting {
+        /** A request that is being waited on. */
+        @FunctionalInterface
+        interface Call<T> { T run() throws java.io.IOException; }
+
+        private final long capMillis;
+        private final AtomicLong doneNanos = new AtomicLong();
+        private volatile long sinceNanos;   // when the request now waiting began; 0 when none is
+
+        Waiting(long capMillis) { this.capMillis = capMillis; }
+
+        <T> T during(Call<T> request) throws java.io.IOException {
+            sinceNanos = System.nanoTime();
+            try {
+                return request.run();
+            } finally {
+                doneNanos.addAndGet(System.nanoTime() - sinceNanos);
+                sinceNanos = 0;
+            }
+        }
+
+        long millis() {
+            long since = sinceNanos;
+            long nanos = doneNanos.get() + (since == 0 ? 0 : System.nanoTime() - since);
+            return Math.min(capMillis, nanos / 1_000_000);
+        }
     }
 
     /** What the worker, the history run and the library all read and write, so every field is atomic. */
@@ -101,6 +149,7 @@ public final class ScanChecks {
     private final MessageStore store;
     private final ScriptRunner runner;
     private final long watchMillis;
+    private final Sending sending;
 
     private final BlockingQueue<Job> queue = new ArrayBlockingQueue<>(QUEUE_SIZE);
     private final Map<String, State> states = new ConcurrentHashMap<>();
@@ -121,10 +170,11 @@ public final class ScanChecks {
      * @param timeoutMillis  what a check is given on one message
      * @param graceMillis    how long a check is given to end after it was told to
      * @param watchMillis    how seldom the library's files are looked at for a change made outside the editor
+     * @param sending        how a check sends requests during a scan; null when it cannot
      */
     public ScanChecks(ScriptCompiler compiler, ScriptLibrary library, EnabledScripts enabled, Findings findings,
                       Consumer<String> alert, BiPredicate<HttpService, String> inScope, MessageStore store,
-                      long timeoutMillis, long graceMillis, long watchMillis) {
+                      long timeoutMillis, long graceMillis, long watchMillis, Sending sending) {
         this.compiler = compiler;
         this.library = library;
         this.enabled = enabled;
@@ -134,13 +184,21 @@ public final class ScanChecks {
         this.store = store;
         this.runner = new ScriptRunner(timeoutMillis, graceMillis);
         this.watchMillis = watchMillis;
+        this.sending = sending;
     }
 
     // ---- handing messages over
 
-    /** Hand over a message of a scan, as {@code source} ("Scan 3"). Never waits; false when it was not queued. */
-    public boolean submit(LogEntry entry, String source) {
-        return offer(new Job(entry, source, false, generation.get()));
+    /** Hand over a message of a scan, as {@code source} ("Scan 3"); the checks do not send for it. Never waits; false when it was not queued. */
+    public boolean submit(LogEntry entry, String source) { return submit(entry, source, NEVER); }
+
+    /**
+     * As {@link #submit(LogEntry, String)}, and the checks may send requests for the message while
+     * {@code requestsAllowed} is true: it is asked at every request, so a scan that is paused or stopped
+     * sends nothing more, and the request that was to be sent gets no response.
+     */
+    public boolean submit(LogEntry entry, String source, BooleanSupplier requestsAllowed) {
+        return offer(new Job(entry, source, false, requestsAllowed, generation.get()));
     }
 
     private boolean offer(Job job) {
@@ -193,7 +251,7 @@ public final class ScanChecks {
             live = new MessageStore.Listener() {
                 // Runs on the proxy's thread under the store's lock: only a tool test and an offer, nothing that reads a body.
                 @Override public void entryAdded(LogEntry e) {
-                    if ("proxy".equals(e.tool())) offer(new Job(e, "Live audit", true, generation.get()));
+                    if ("proxy".equals(e.tool())) offer(new Job(e, "Live audit", true, NEVER, generation.get()));
                 }
                 @Override public void entryUpdated(LogEntry e) { }
             };
@@ -251,7 +309,7 @@ public final class ScanChecks {
                 cut = true;
                 break;
             }
-            Counts c = process(e, "Custom check: " + name, "history", true, gen, List.of(check), wasOn, false, stopped);
+            Counts c = process(e, "Custom check: " + name, "history", true, NEVER, gen, List.of(check), wasOn, false, stopped);
             checked += c.checked; found += c.findings; failed += c.failed;
             if (c.cut) { cut = true; break; }   // a script that will not stop: no more are started for it
             if (wasOn && state.switchedOff) { cut = true; break; }   // it switched itself off: nothing more to run
@@ -283,7 +341,7 @@ public final class ScanChecks {
             if (job.generation() != generation.get()) continue;
             if (paused()) { dropped.incrementAndGet(); continue; }
             try {
-                process(job.entry(), job.source(), job.source(), job.checkScope(), job.generation(), checks(), true, true, () -> false);
+                process(job.entry(), job.source(), job.source(), job.checkScope(), job.sends(), job.generation(), checks(), true, true, () -> false);
             } catch (Throwable e) {
                 // Whatever went wrong with this message, the worker goes on to the next.
                 Debug.error("a scan check could not be run on a message", e);
@@ -299,7 +357,7 @@ public final class ScanChecks {
         Thread w = worker;
         if (w != null) {
             // Woken, not interrupted: an interrupt that lands while the compiler is working can break the one it shares.
-            queue.offer(new Job(null, "", false, -1));
+            queue.offer(new Job(null, "", false, NEVER, -1));
             try { w.join(500); } catch (InterruptedException e) { Thread.currentThread().interrupt(); }
         }
     }
@@ -339,11 +397,12 @@ public final class ScanChecks {
     /**
      * Run each of {@code checks} on one message and add what they return.
      *
+     * @param sends  true while the checks may send requests: only for what a scan found, never for live traffic or the history
      * @param tally  the counts the library shows are kept as the messages go (a scan or the live audit); a run on
      *               the history keeps its own and writes them at its end
      * @param stop   ends the check that is running, for a run on the history that is stopped
      */
-    private Counts process(LogEntry entry, String source, String scope, boolean checkScope, int gen,
+    private Counts process(LogEntry entry, String source, String scope, boolean checkScope, BooleanSupplier sends, int gen,
                            List<Active> checks, boolean switchOffOnFailure, boolean tally, BooleanSupplier stop) {
         if (checks.isEmpty()) return Counts.NONE;
         HttpMessage request = entry.request();
@@ -356,6 +415,8 @@ public final class ScanChecks {
 
         int checked = 0, found = 0, failed = 0;
         boolean cut = false;
+        // One allowance of waiting for servers for the whole message, so several checks cannot each hold the lane for the cap.
+        Waiting waiting = new Waiting(sending != null && sends != NEVER ? sending.timeoutMillis() : 0);
         for (Active check : checks) {
             State st = state(check.name());
             if (st.switchedOff && switchOffOnFailure) continue;
@@ -369,14 +430,22 @@ public final class ScanChecks {
                 problem = String.join("; ", check.compiled().errors());
             } else {
                 Utilities utilities = new Utilities(s -> { });
+                opensuite.core.HttpClient.Cancel cancel = new opensuite.core.HttpClient.Cancel();
+                Http http = sending != null && sends != NEVER
+                        ? Http.to(entry.service(), (svc, msg) -> sends.getAsBoolean() ? waiting.during(() -> sending.sender().send(svc, msg, cancel)) : null)
+                        : Http.unavailable("a check can send requests only while a scan runs, not on live traffic or the history");
                 // The returned list is the script's own object: it is read inside the run, under the time limit and the catch.
                 ScriptRunner.Result<List<opensuite.script.api.Issue>> ran = runner.call(
-                        () -> copyOf(check.compiled().fn().check(rr, utilities)), () -> closed || stop.getAsBoolean());
+                        () -> copyOf(check.compiled().fn().check(rr, utilities, http)), () -> closed || stop.getAsBoolean(), waiting::millis);
+                // A request still waiting for a server when the run was ended is cut short. A run that finished left
+                // nothing waiting, and its connection may already serve someone else.
+                http.close();   // a thread the check left behind can send nothing more
+                if (ran.outcome() != ScriptRunner.Outcome.DONE) cancel.cancel();
                 abandoned = ran.abandoned();
                 cut |= abandoned;
                 switch (ran.outcome()) {
                     case STOPPED -> { return new Counts(checked, found, failed, true); }   // closing, or the user's stop
-                    case TIMEOUT -> problem = "timed out after " + runner.timeoutSeconds() + " s on " + request.path()
+                    case TIMEOUT -> problem = "timed out after " + ScriptRunner.seconds(runner.timeoutMillis() + waiting.millis()) + " s on " + request.path()
                             + (abandoned ? "; it could not be stopped" : "");
                     case DONE -> {
                         if (ran.thrown() != null) problem = ScriptEngine.describe(ran.thrown(), check.compiled().className());

@@ -1005,7 +1005,7 @@ public final class ScanConfigPanel extends JPanel {
             col.setOpaque(false);
             JLabel icon = new JLabel(Glyphs.bolt(48, Ui.ACCENT));
             JLabel h = Ui.heading("Extend the scanner with custom scan checks");
-            JTextArea t = Ui.note("Enabled custom checks read each response a scan crawls, and proxied responses while live audit is on, in scope. They never send requests. Custom checks are stored in the Script library under Extensions.");
+            JTextArea t = Ui.note("Enabled custom checks read each response a scan crawls, and proxied responses while live audit is on, in scope. During a scan a check can also send requests of its own, to the server of the message it is checking and at most " + opensuite.script.api.Http.MAX_REQUESTS + " for each message; on proxied responses and the history it sends nothing. Custom checks are stored in the Script library under Extensions.");
             Ui.sizeNote(t, 420);
             JButton learn = Ui.button("Learn more");
             learn.addActionListener(e -> opensuite.ui.Unbuilt.openProject(this));

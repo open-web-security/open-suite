@@ -93,7 +93,8 @@ public class SuiteContext {
             scripts.compiler(), new opensuite.script.ScriptLibrary(opensuite.script.ScriptKind.SCAN_CHECK.dir(opensuite.script.ScriptKind.root())),
             new opensuite.script.EnabledScripts(settings, opensuite.script.ScriptKind.SCAN_CHECK),
             new opensuite.script.ScanChecks.Findings(this::addIssue, this::countIssuesWhere, this::removeIssuesWhere),
-            m -> alert("scanner", m), (svc, path) -> scope.isEmpty() || scope.isInScope(svc, path), store, 2000, 1000, 1000);
+            m -> alert("scanner", m), (svc, path) -> scope.isEmpty() || scope.isInScope(svc, path), store, 2000, 1000, 1000,
+            new opensuite.script.ScanChecks.Sending(this::sendForCheck, CHECK_SENDING_MILLIS));
     // A project that is opened replaces the history; work queued for the old one is dropped.
     { store.addListener(new MessageStore.Listener() {
         @Override public void entryAdded(LogEntry e) { }
@@ -191,10 +192,32 @@ public class SuiteContext {
     /** Compiles and runs the script library's scripts, one run at a time. */
     public opensuite.script.ScriptEngine scripts() { return scripts; }
     public opensuite.script.ScanChecks scanChecks() { return scanChecks; }
+
     public opensuite.session.SessionManager sessions() { return sessions; }
     public UpstreamProxyManager upstreamProxies() { return upstreamProxies; }
     public opensuite.organizer.OrganizerStore organizer() { return organizer; }
     public List<ToolModule> tools(){ return tools; }
+
+    /** The most time the checks of one message are given, together, for waiting on servers. */
+    private static final long CHECK_SENDING_MILLIS = 20_000;
+
+    /**
+     * Send one request for a custom scan check: through the session handling the scanner's other traffic goes
+     * through, and listed in the history as the scanner's own. Gives null when the server did not answer.
+     */
+    private opensuite.core.HttpMessage sendForCheck(HttpService target, opensuite.core.HttpMessage request, HttpClient.Cancel cancel) {
+        HttpClient.Options options = new HttpClient.Options();
+        options.session = sessions;
+        options.sessionTool = "scanner";
+        options.cancel = cancel;
+        options.handlers = false;   // as the scan engine's own traffic: extensions' handlers have never seen it
+        HttpClient.Result result = new HttpClient().send(target, request, options);
+        if (result == null) return null;
+        LogEntry entry = new LogEntry("scanner", target, request);
+        if (result.response != null) entry.setResponse(result.response);
+        store.add(entry);
+        return result.response;
+    }
 
     public java.awt.Frame frame() { return frame; }
     public void setFrame(java.awt.Frame f) { this.frame = f; }

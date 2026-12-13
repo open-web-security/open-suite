@@ -59,6 +59,8 @@ public final class ScriptCompiler {
     /** Lines the generated class has before the script's first line; the same for every kind. */
     static final int HEADER_LINES = (int) header(ScriptKind.CUSTOM_ACTION).chars().filter(c -> c == '\n').count();
 
+    /** The parameter scan checks were given after they were first made, which an older script's own variable may clash with. */
+    private static final String HTTP_PARAMETER = "Http http";
     private static final int CACHE_SIZE = 32;
     static final String EXIT_MESSAGE = "a script may not exit Open Suite (System.exit / Runtime.halt)";
     static final String STRUCTURE_MESSAGE = "a script is the body of one method: it cannot add fields, methods or initialisers";
@@ -119,7 +121,13 @@ public final class ScriptCompiler {
             Compiled<?> hit = cache.get(key);
             if (hit != null) return hit;
         }
-        Compiled<?> c = build(kind, source, sha256(source));
+        Compiled<?> c = build(kind, source, sha256(source), false);
+        if (!c.ok() && kind.signature.contains(HTTP_PARAMETER) && c.errors().stream().anyMatch(e -> e.contains("http"))) {
+            // A script saved before checks could send may name a variable of its own "http", which the new parameter
+            // would clash with: it is given the parameter under another name, and runs as it always did.
+            Compiled<?> old = build(kind, source, sha256(source), true);
+            if (old.ok()) c = old;
+        }
         synchronized (cache) { cache.put(key, c); }
         return c;
     }
@@ -140,10 +148,12 @@ public final class ScriptCompiler {
     }
 
     @SuppressWarnings("unchecked")
-    private <T> Compiled<T> build(ScriptKind kind, String source, String hash) {
+    private <T> Compiled<T> build(ScriptKind kind, String source, String hash, boolean httpUnderOtherName) {
         if (compiler == null) return new Compiled<>(null, null, List.of(NO_COMPILER));
         String className = PACKAGE + "." + kind.prefix + hash.substring(0, 16);
-        String full = String.format(header(kind), className.substring(PACKAGE.length() + 1)) + source + "\n}}\n";
+        String head = String.format(header(kind), className.substring(PACKAGE.length() + 1));
+        if (httpUnderOtherName) head = head.replace(HTTP_PARAMETER, "Http unusedHttp");
+        String full = head + source + "\n}}\n";
         int scriptLines = Math.max(1, (int) source.lines().count());
 
         DiagnosticCollector<JavaFileObject> diagnostics = new DiagnosticCollector<>();

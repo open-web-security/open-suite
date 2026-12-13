@@ -5,6 +5,7 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.TimeUnit;
 import java.util.function.BooleanSupplier;
+import java.util.function.LongSupplier;
 
 /**
  * Runs a script on a thread of its own within a time limit. At the limit, or
@@ -42,26 +43,36 @@ final class ScriptRunner {
     }
 
     /** The time limit in whole seconds, at least one, for a message. */
-    long timeoutSeconds() { return Math.max(1, (timeoutMillis + 999) / 1000); }
+    long timeoutSeconds() { return seconds(timeoutMillis); }
+
+    long timeoutMillis() { return timeoutMillis; }
+
+    static long seconds(long millis) { return Math.max(1, (millis + 999) / 1000); }
 
     /** Scripts that were stopped, would not end, and are still running. */
     int abandoned() { return abandoned.get(); }
 
     /** Run {@code body} and wait for it, until the limit or until {@code stopped} is true. */
-    Outcome run(Runnable body, BooleanSupplier stopped) { return execute(body, stopped).outcome(); }
+    Outcome run(Runnable body, BooleanSupplier stopped) { return execute(body, stopped, () -> 0).outcome(); }
 
     /** Run {@code body}, which may throw, and give what it returned or threw with the outcome. Never throws. */
-    <R> Result<R> call(Callable<R> body, BooleanSupplier stopped) {
+    <R> Result<R> call(Callable<R> body, BooleanSupplier stopped) { return call(body, stopped, () -> 0); }
+
+    /**
+     * As {@link #call(Callable, BooleanSupplier)}, for a script that waits on servers: {@code waitedMillis} says
+     * how long it has waited so far, and that time is not counted against the limit. The caller bounds it.
+     */
+    <R> Result<R> call(Callable<R> body, BooleanSupplier stopped, LongSupplier waitedMillis) {
         Object[] box = new Object[2];
         long start = System.nanoTime();
         Ran ran = execute(() -> {
             try { box[0] = body.call(); } catch (Throwable t) { box[1] = t; }
-        }, stopped);
+        }, stopped, waitedMillis);
         @SuppressWarnings("unchecked") R value = (R) box[0];
         return new Result<>(ran.outcome(), value, (Throwable) box[1], ran.abandoned(), (System.nanoTime() - start) / 1_000_000);
     }
 
-    private Ran execute(Runnable body, BooleanSupplier stopped) {
+    private Ran execute(Runnable body, BooleanSupplier stopped, LongSupplier waitedMillis) {
         CountDownLatch done = new CountDownLatch(1);
         AtomicInteger state = new AtomicInteger(RUNNING);
         Thread t = new Thread(() -> {
@@ -76,11 +87,11 @@ final class ScriptRunner {
         t.setDaemon(true);
         t.start();
 
-        long deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(timeoutMillis);
+        long start = System.nanoTime();
         try {
             while (!done.await(25, TimeUnit.MILLISECONDS)) {
                 boolean stop = stopped.getAsBoolean();
-                if (stop || System.nanoTime() >= deadline) {
+                if (stop || System.nanoTime() - start >= TimeUnit.MILLISECONDS.toNanos(timeoutMillis + waitedMillis.getAsLong())) {
                     t.interrupt();
                     boolean left = false;
                     if (!done.await(graceMillis, TimeUnit.MILLISECONDS)) {
