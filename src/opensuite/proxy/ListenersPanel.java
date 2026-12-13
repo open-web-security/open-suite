@@ -131,7 +131,7 @@ public class ListenersPanel extends JPanel {
         @Override public Class<?> getColumnClass(int c) {
             return (c == 0 || c == 2 || c == 6) ? Boolean.class : String.class;
         }
-        // Support HTTP/2 is shown but not editable until the listener offers h2.
+        // Only Running is changed in the table; the rest is set in the listener's dialog.
         @Override public boolean isCellEditable(int r, int c) { return c == 0; }
 
         @Override public Object getValueAt(int r, int c) {

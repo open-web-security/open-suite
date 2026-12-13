@@ -55,35 +55,7 @@ final class SigningSupport {
     static byte[] payload(opensuite.core.HttpMessage req) {
         String coding = req.header("Transfer-Encoding");
         byte[] body = req.body();
-        return coding != null && coding.toLowerCase(java.util.Locale.ROOT).contains("chunked") ? dechunk(body) : body;
-    }
-
-    /** The data of a chunked body, or null when it is not well formed. Trailers after the last chunk are ignored. */
-    static byte[] dechunk(byte[] body) {
-        java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
-        int at = 0;
-        while (true) {
-            int eol = indexOf(body, (byte) '\n', at);
-            if (eol < 0) return null;
-            String line = new String(body, at, eol - at, StandardCharsets.ISO_8859_1).strip();
-            int semi = line.indexOf(';');
-            String hex = (semi < 0 ? line : line.substring(0, semi)).strip();
-            if (hex.isEmpty() || hex.length() > 7 || !hex.chars().allMatch(c -> Character.digit(c, 16) >= 0)) return null;
-            int size = Integer.parseInt(hex, 16);
-            at = eol + 1;
-            if (size == 0) return out.toByteArray();
-            if (at + size > body.length) return null;
-            out.write(body, at, size);
-            at += size;
-            if (at < body.length && body[at] == '\r') at++;
-            if (at >= body.length || body[at] != '\n') return null;
-            at++;
-        }
-    }
-
-    private static int indexOf(byte[] data, byte b, int from) {
-        for (int i = from; i < data.length; i++) if (data[i] == b) return i;
-        return -1;
+        return coding != null && coding.toLowerCase(java.util.Locale.ROOT).contains("chunked") ? opensuite.core.Chunked.decode(body) : body;
     }
 
     static byte[] sha256(byte[] data) {
