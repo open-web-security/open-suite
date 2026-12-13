@@ -134,7 +134,7 @@ public class LocatorTool implements ToolModule {
         JSplitPane withWatches = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, watchesPanel(), split);
         withWatches.setDividerSize(1);
         withWatches.setResizeWeight(0);
-        withWatches.setDividerLocation(Ui.tall(260));
+        withWatches.setDividerLocation(Ui.em(300));                 // a width that grows with the font, as the text in it does
         root.add(withWatches, BorderLayout.CENTER);
         status.setForeground(opensuite.ui.Theme.MUTED);
         root.add(status, BorderLayout.SOUTH);
@@ -283,7 +283,7 @@ public class LocatorTool implements ToolModule {
             showUnread();
         });
         Ui.styleTable(watchTable);
-        Ui.distributeWidths(watchTable, 150, 60, 50);
+        Ui.distributeWidths(watchTable, 125, 80, 125);               // room for "12 (3 new)" and "Paused: too slow"
         watchTable.getSelectionModel().addListSelectionListener(e -> {
             Watch w = e.getValueIsAdjusting() || reselecting ? null : selectedWatch();
             if (w == null) return;
@@ -302,7 +302,9 @@ public class LocatorTool implements ToolModule {
         JPanel head = new JPanel(new BorderLayout(0, 2));
         head.setOpaque(false);
         head.add(Ui.label("Watches"), BorderLayout.NORTH);
-        head.add(Ui.note("A watch keeps a search running on new traffic and keeps what it finds. Set up a search, then press Watch."), BorderLayout.CENTER);
+        JTextArea note = Ui.note("A watch keeps a search running on new traffic and keeps what it finds. Set up a search, then press Watch.");
+        Ui.sizeNote(note, Ui.em(290));                               // all its lines, at the width the panel opens at
+        head.add(note, BorderLayout.CENTER);
         p.add(head, BorderLayout.NORTH);
         p.add(Ui.scroll(watchTable), BorderLayout.CENTER);
         JPanel south = new JPanel(new BorderLayout(0, 2));

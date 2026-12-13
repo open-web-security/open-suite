@@ -354,6 +354,41 @@ public final class LocatorWatchTest {
             if (!ok[0]) Thread.sleep(10);
         }
         Expect.isTrue(ok[0], what);
+
+        Harness.test("the Watches panel shows its note whole, and Hits and State have room for what they say", () -> {
+            if (java.awt.GraphicsEnvironment.isHeadless()) return;
+            try {
+                SuiteContext ctx = new SuiteContext();
+                LocatorTool tool = new LocatorTool();
+                tool.init(ctx);
+                Container[] page = new Container[1];
+                javax.swing.SwingUtilities.invokeAndWait(() -> page[0] = (Container) tool.tabs()[0].component());
+                javax.swing.SwingUtilities.invokeAndWait(() -> {
+                    page[0].setSize(new java.awt.Dimension(1280, 640));
+                    layoutAll(page[0]);
+                    layoutAll(page[0]);
+                    javax.swing.JTextArea note = find(page[0], javax.swing.JTextArea.class, a -> a.getText().startsWith("A watch keeps"));
+                    Expect.notNull(note, "the note is there");
+                    int needs = note.getUI().getPreferredSize(note).height;
+                    Expect.isTrue(note.getHeight() >= needs, "the note has " + note.getHeight() + " of the " + needs + " it needs");
+                    JTable watches = find(page[0], JTable.class, t -> t.getColumnCount() == 3 && "Watch".equals(t.getColumnName(0)));
+                    Expect.notNull(watches, "the watches table is there");
+                    java.awt.FontMetrics fm = watches.getFontMetrics(watches.getFont());
+                    int hits = watches.getColumnModel().getColumn(1).getWidth(), state = watches.getColumnModel().getColumn(2).getWidth();
+                    Expect.isTrue(hits >= fm.stringWidth("12 (3 new)") + 6, "Hits is " + hits + " wide for " + fm.stringWidth("12 (3 new)"));
+                    Expect.isTrue(state >= fm.stringWidth("Paused: too slow") + 6, "State is " + state + " wide for " + fm.stringWidth("Paused: too slow"));
+                });
+            } catch (java.lang.reflect.InvocationTargetException e) {
+                if (e.getCause() instanceof RuntimeException x) throw x;
+                if (e.getCause() instanceof Error x) throw x;
+                throw new RuntimeException(e.getCause());
+            } catch (InterruptedException e) { throw new RuntimeException(e); }
+        });
+    }
+
+    private static void layoutAll(Container c) {
+        c.doLayout();
+        for (Component k : c.getComponents()) if (k instanceof Container kc) layoutAll(kc);
     }
 
     private static <T extends Component> T find(Container c, Class<T> type, java.util.function.Predicate<T> test) {
