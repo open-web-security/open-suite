@@ -145,6 +145,19 @@ public final class NetworkPages {
         return all;
     }
 
+    /** The button that forgets every address looked up, and a line beside it saying how many names that was. */
+    private static JComponent clearDnsCache() {
+        JButton clear = Ui.button("Clear DNS cache", "Forget every address looked up so far");
+        JLabel said = Ui.label(" ");
+        clear.addActionListener(e -> {
+            int n = opensuite.core.NetworkConfig.clearDnsCache();
+            said.setText(n == 1 ? "Cleared 1 name." : "Cleared " + n + " names.");
+        });
+        JPanel row = Ui.row(clear, said);
+        row.setOpaque(false);
+        return row;
+    }
+
     public static SettingsPage dns(SuiteContext ctx) {
         Settings s = ctx.settings();
         SettingsPage p = new SettingsPage();
@@ -157,6 +170,10 @@ public final class NetworkPages {
                 "IP addresses to use for the hostnames listed here, in place of a DNS lookup.",
                 null, new KeyedTable(s, "dns.overrides", new String[]{"Enabled", "Hostname", "IP address"}, 150)
                         .size(360, 150).widths(60, 149, 150));
+        p.block("DNS cache", SettingsPage.Kind.USER,
+                "Open Suite remembers the addresses it looks up for 30 seconds, and a failed lookup for the time set under Connections. "
+              + "Clear them to make the next request to each hostname ask the name server again, for example after changing a DNS record.",
+                null, clearDnsCache());
         return p;
     }
 
