@@ -171,7 +171,22 @@ public class SessionPanel extends SettingsPage {
 
     static final String[] AUTH_LABELS = { "None", "Basic authentication", "Bearer token", "API key in a header", "API key in the query" };
 
-    static final String[] SIGN_LABELS = { "None", "AWS Signature V4", "OAuth 1.0a (HMAC-SHA1)", "OAuth 1.0a (HMAC-SHA256)" };
+    /** "None", then each signature a rule can compute, in the order of {@link RequestSignatures#all}. */
+    static final String[] SIGN_LABELS = signLabels();
+
+    private static String[] signLabels() {
+        List<String> out = new java.util.ArrayList<>(List.of("None"));
+        for (RequestSignature s : RequestSignatures.all()) out.add(s.label());
+        return out.toArray(new String[0]);
+    }
+
+    /** The signature the list's row {@code index} stands for, or null for None. */
+    static RequestSignature signatureAt(int index) { return index <= 0 ? null : RequestSignatures.all().get(index - 1); }
+
+    private static int rowOf(SessionRule.Sign id) {
+        RequestSignature s = RequestSignatures.of(id);
+        return s == null ? 0 : RequestSignatures.all().indexOf(s) + 1;
+    }
 
     /** What is missing from the credentials a rule is to apply, or null when they are complete. */
     static String authProblem(SessionRule.Auth how, String user, String secret, String name) {
@@ -186,13 +201,19 @@ public class SessionPanel extends SettingsPage {
 
     /** What is missing from the keys a rule is to sign with, or null when they are complete. */
     static String signProblem(SessionRule.Sign how, String key, String secret, String region, String service, String token, String tokenSecret) {
-        if (how == SessionRule.Sign.NONE) return null;
-        boolean aws = how == SessionRule.Sign.AWS_SIGV4;
-        if (key.isBlank()) return "Enter the " + (aws ? "access key ID" : "consumer key") + " to sign with.";
-        if (secret.isBlank()) return "Enter the " + (aws ? "secret access key" : "consumer secret") + " to sign with.";
-        if (aws && (region.isBlank() || service.isBlank())) return "Enter the AWS region and the service to sign for.";
-        if ((key + secret + region + service + token + tokenSecret).matches("(?s).*[\\r\\n].*")) return "A credential cannot hold a line break.";
-        return null;
+        return RequestSignatures.problem(how, new RequestSignature.Credentials(key, secret, token, tokenSecret, region, service));
+    }
+
+    private static SessionRule.Sign signIdAt(int index) {
+        RequestSignature s = signatureAt(index);
+        return s == null ? SessionRule.Sign.NONE : s.id();
+    }
+
+    /** Show a field under {@code label}, or switch it off and say so when the signature has no use for it. */
+    private static void use(JLabel label, JComponent field, String text) {
+        label.setText(text == null ? "(not used)" : Character.toUpperCase(text.charAt(0)) + text.substring(1));
+        label.setEnabled(text != null);
+        field.setEnabled(text != null);
     }
 
     private boolean editRule(SessionRule r) {
@@ -228,22 +249,25 @@ public class SessionPanel extends SettingsPage {
         enable.run();
 
         JComboBox<String> sign = Ui.combo(SIGN_LABELS);
-        sign.setSelectedIndex(r.sign().ordinal());
+        sign.setSelectedIndex(rowOf(r.sign()));
         JTextField signKey = Ui.field(r.signKey == null ? "" : r.signKey);
         JPasswordField signSecret = new JPasswordField(r.signSecret == null ? "" : r.signSecret, 24);
         JTextField signRegion = Ui.field(r.signRegion == null ? "" : r.signRegion);
         JTextField signService = Ui.field(r.signService == null ? "" : r.signService);
         JPasswordField signToken = new JPasswordField(r.signToken == null ? "" : r.signToken, 24);
         JPasswordField signTokenSecret = new JPasswordField(r.signTokenSecret == null ? "" : r.signTokenSecret, 24);
+        JLabel signKeyLabel = Ui.label(""), signSecretLabel = Ui.label(""), signRegionLabel = Ui.label(""),
+                signServiceLabel = Ui.label(""), signTokenLabel = Ui.label(""), signTokenSecretLabel = Ui.label("");
+        // Each signature says what its fields are for; one that does not use a field leaves it off.
         Runnable enableSign = () -> {
-            SessionRule.Sign s = SessionRule.Sign.values()[Math.max(0, sign.getSelectedIndex())];
-            boolean aws = s == SessionRule.Sign.AWS_SIGV4, oauth = s == SessionRule.Sign.OAUTH1 || s == SessionRule.Sign.OAUTH1_SHA256;
-            signKey.setEnabled(aws || oauth);
-            signSecret.setEnabled(aws || oauth);
-            signRegion.setEnabled(aws);
-            signService.setEnabled(aws);
-            signToken.setEnabled(aws || oauth);
-            signTokenSecret.setEnabled(oauth);
+            RequestSignature how = signatureAt(sign.getSelectedIndex());
+            RequestSignature.Fields f = how == null ? new RequestSignature.Fields(null, null, null, null, null, null) : how.fields();
+            use(signKeyLabel, signKey, f.key());
+            use(signSecretLabel, signSecret, f.secret());
+            use(signRegionLabel, signRegion, f.region());
+            use(signServiceLabel, signService, f.service());
+            use(signTokenLabel, signToken, f.token());
+            use(signTokenSecretLabel, signTokenSecret, f.tokenSecret());
         };
         sign.addActionListener(e -> enableSign.run());
         enableSign.run();
@@ -260,12 +284,12 @@ public class SessionPanel extends SettingsPage {
                 "", Ui.note("Credentials replace what a request already has under that header or parameter, "
                         + "and are kept in the project file as written. They go to every host this rule covers."),
                 "Sign request", sign,
-                "Access key ID or consumer key", signKey,
-                "Secret access key or consumer secret", signSecret,
-                "AWS region", signRegion,
-                "AWS service (such as s3)", signService,
-                "Session token or access token (optional)", signToken,
-                "Token secret (OAuth, optional)", signTokenSecret,
+                signKeyLabel, signKey,
+                signSecretLabel, signSecret,
+                signRegionLabel, signRegion,
+                signServiceLabel, signService,
+                signTokenLabel, signToken,
+                signTokenSecretLabel, signTokenSecret,
                 "", Ui.note("The signature is worked out afresh for each request, after the credentials above are added, "
                         + "and takes the place of any signature the request already carries."),
                 "Macro to run", macro,
@@ -278,7 +302,7 @@ public class SessionPanel extends SettingsPage {
             if (ok != JOptionPane.OK_OPTION) return false;
             String problem = authProblem(SessionRule.Auth.values()[Math.max(0, auth.getSelectedIndex())], authUser.getText(),
                     new String(authSecret.getPassword()), authName.getText());
-            if (problem == null) problem = signProblem(SessionRule.Sign.values()[Math.max(0, sign.getSelectedIndex())], signKey.getText(),
+            if (problem == null) problem = signProblem(signIdAt(sign.getSelectedIndex()), signKey.getText(),
                     new String(signSecret.getPassword()), signRegion.getText(), signService.getText(),
                     new String(signToken.getPassword()), new String(signTokenSecret.getPassword()));
             if (problem == null) break;
@@ -288,7 +312,7 @@ public class SessionPanel extends SettingsPage {
         r.authUser = authUser.getText().strip();
         r.authSecret = new String(authSecret.getPassword());
         r.authName = authName.getText().strip();
-        r.sign = SessionRule.Sign.values()[Math.max(0, sign.getSelectedIndex())];
+        r.sign = signIdAt(sign.getSelectedIndex());
         r.signKey = signKey.getText().strip();
         r.signSecret = new String(signSecret.getPassword());
         r.signRegion = signRegion.getText().strip();

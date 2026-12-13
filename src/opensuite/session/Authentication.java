@@ -53,22 +53,13 @@ final class Authentication {
      * and puts it on, replacing an earlier one. Returns what was done, secret masked, for the tracer; null when the rule signs nothing.
      */
     static String sign(HttpMessage req, HttpService svc, SessionRule r) {
-        SessionRule.Sign how = r.sign();
-        if (how == SessionRule.Sign.NONE) return null;
-        String key = text(r.signKey).strip(), secret = text(r.signSecret), region = text(r.signRegion).strip(), service = text(r.signService).strip(),
-                token = text(r.signToken).strip(), tokenSecret = text(r.signTokenSecret).strip();
-        if (secret.isEmpty()) return "Signature not applied: no secret is set";
-        if (hasBreak(key) || hasBreak(secret) || hasBreak(region) || hasBreak(service) || hasBreak(token) || hasBreak(tokenSecret))
-            return "Signature not applied: a credential holds a line break";
-        if (how == SessionRule.Sign.AWS_SIGV4) {
-            if (key.isEmpty() || region.isEmpty() || service.isEmpty()) return "Signature not applied: the access key, region and service are all needed";
-            RequestSigner.aws(req, svc, new RequestSigner.Credentials(key, secret, token, "", region, service), Instant.now());
-            return "Signed with AWS Signature V4 for " + service + " in " + region + " as " + key;
-        }
-        if (key.isEmpty()) return "Signature not applied: the consumer key is needed";
-        RequestSigner.oauth1(req, svc, new RequestSigner.Credentials(key, secret, token, tokenSecret, "", ""),
-                how == SessionRule.Sign.OAUTH1_SHA256, Instant.now(), UUID.randomUUID().toString().replace("-", ""));
-        return "Signed with OAuth 1.0a as " + key;
+        RequestSignature how = RequestSignatures.of(r.sign());
+        if (how == null) return null;
+        RequestSignature.Credentials c = new RequestSignature.Credentials(text(r.signKey).strip(), text(r.signSecret), text(r.signToken).strip(),
+                text(r.signTokenSecret).strip(), text(r.signRegion).strip(), text(r.signService).strip());
+        String problem = RequestSignatures.problem(r.sign(), c);
+        if (problem != null) return "Signature not applied: " + problem;
+        return how.sign(req, svc, c, Instant.now(), UUID.randomUUID().toString().replace("-", ""));
     }
 
     /** The target with the parameter set to the value: one of that name already there is replaced, all other pairs stay as written. */
