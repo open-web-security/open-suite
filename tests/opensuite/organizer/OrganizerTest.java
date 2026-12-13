@@ -61,5 +61,69 @@ public final class OrganizerTest {
             Expect.isTrue(r.request != null && r.request.method().equals("POST"), "request survived");
             Expect.isTrue(r.response != null && r.response.statusCode() == 200, "response survived");
         });
+
+        Harness.test("an item keeps how long its response took, and an older item or an unknown time keeps none", () -> {
+            HttpService svc = new HttpService("t.example", 80, false);
+            HttpMessage req = new HttpMessage(Bytes.bytes("GET / HTTP/1.1\r\nHost: t.example\r\n\r\n"));
+            Expect.isNull(new OrganizerItem(svc, req, null, "c", "proxy").responseMillis, "not given: not known");
+            Expect.isNull(new OrganizerItem(svc, req, null, "c", "proxy", -1).responseMillis, "-1 is not known");
+            Expect.equal(new OrganizerItem(svc, req, null, "c", "proxy", 0).responseMillis, 0L, "0 ms is a time");
+            Expect.equal(new OrganizerItem(svc, req, null, "c", "proxy", Long.MAX_VALUE).responseMillis, Long.MAX_VALUE, "a very long one");
+            ArrayList<OrganizerItem> list = new ArrayList<>(List.of(new OrganizerItem(svc, req, null, "c", "proxy", 1234),
+                    new OrganizerItem(svc, req, null, "c", "proxy")));
+            ByteArrayOutputStream bos = new ByteArrayOutputStream();
+            try (ObjectOutputStream oos = new ObjectOutputStream(bos)) { oos.writeObject(list); } catch (Exception e) { throw new RuntimeException(e); }
+            List<OrganizerItem> back;
+            try (ObjectInputStream ois = new ObjectInputStream(new ByteArrayInputStream(bos.toByteArray()))) { back = (List<OrganizerItem>) ois.readObject(); }
+            catch (Exception e) { throw new RuntimeException(e); }
+            Expect.equal(back.get(0).responseMillis, 1234L, "the time survived saving");
+            Expect.isNull(back.get(1).responseMillis, "and an item without one stays without");
+        });
+
+        Harness.test("what a tool sends to the Organizer carries its response time into the table, in order of the number", () -> {
+            if (java.awt.GraphicsEnvironment.isHeadless()) return;
+            try {
+                opensuite.core.SuiteContext ctx = new opensuite.core.SuiteContext();
+                OrganizerTool tool = new OrganizerTool();
+                tool.init(ctx);
+                javax.swing.JTable[] table = new javax.swing.JTable[1];
+                javax.swing.SwingUtilities.invokeAndWait(() -> {
+                    for (opensuite.core.ToolModule.Tab t : tool.tabs()) table[0] = table[0] != null ? table[0] : findTable(t.component());
+                });
+                HttpService svc = new HttpService("t.example", 80, false);
+                HttpMessage req = new HttpMessage(Bytes.bytes("GET / HTTP/1.1\r\nHost: t.example\r\n\r\n"));
+                HttpMessage resp = new HttpMessage(Bytes.bytes("HTTP/1.1 200 OK\r\nContent-Length: 0\r\n\r\n"));
+                ctx.sendTo("organizer", svc, req, resp, null, 100);
+                ctx.sendTo("organizer", svc, req, resp, null, 9);
+                ctx.sendTo("organizer", svc, req, resp, null);            // no time given
+                ctx.sendTo("organizer", svc, req, resp, null, 30);
+                javax.swing.SwingUtilities.invokeAndWait(() -> { });       // the items are added on the event thread
+                javax.swing.SwingUtilities.invokeAndWait(() -> {
+                    int col = table[0].getColumnModel().getColumnIndex("Response time");
+                    Expect.equal(table[0].getRowCount(), 4, "four items");
+                    table[0].setAutoCreateRowSorter(true);
+                    table[0].getRowSorter().setSortKeys(List.of(new javax.swing.RowSorter.SortKey(col, javax.swing.SortOrder.ASCENDING)));
+                    List<String> shown = new ArrayList<>();
+                    for (int r = 0; r < table[0].getRowCount(); r++) {
+                        java.awt.Component c = table[0].prepareRenderer(table[0].getCellRenderer(r, col), r, col);
+                        shown.add(((javax.swing.JLabel) c).getText());
+                    }
+                    Expect.equal(shown, List.of("", "9 ms", "30 ms", "100 ms"), "numbers sort as numbers (9 before 30 before 100), the unknown one apart, each with its unit");
+                });
+                opensuite.core.SuiteContext other = new opensuite.core.SuiteContext();
+                List<String> got = new ArrayList<>();
+                other.registerSink("probe", (s, q, r, cap) -> got.add("received"));
+                other.sendTo("probe", svc, req, resp, "cap", 77);
+                Expect.equal(got, List.of("received"), "a tool that does not use the time still gets the send, once");
+            } catch (Exception e) { throw new RuntimeException(e); }
+        });
+    }
+
+    private static javax.swing.JTable findTable(java.awt.Container c) {
+        for (java.awt.Component k : c.getComponents()) {
+            if (k instanceof javax.swing.JTable t) return t;
+            if (k instanceof java.awt.Container kc) { javax.swing.JTable in = findTable(kc); if (in != null) return in; }
+        }
+        return null;
     }
 }

@@ -102,15 +102,19 @@ public class OrganizerTool implements ToolModule {
     @Override public void init(SuiteContext ctx) {
         this.ctx = ctx;
         this.store = ctx.organizer();
-        ctx.registerSink("organizer", (svc, req, resp, cap) -> {
-          // The tool an item came from is the one that was open when it was sent.
-          final String from = sentFrom();
-          SwingUtilities.invokeLater(() -> {
-            OrganizerItem it = new OrganizerItem(svc, req == null ? null : req.copy(),
-                    resp == null ? null : resp.copy(), cap, from);
-            it.collection = INBOX;
-            store.add(it);
-          });
+        ctx.registerSink("organizer", new SuiteContext.MessageSink() {
+            @Override public void receive(HttpService svc, HttpMessage req, HttpMessage resp, String cap) { receive(svc, req, resp, cap, -1); }
+
+            @Override public void receive(HttpService svc, HttpMessage req, HttpMessage resp, String cap, long responseMillis) {
+                // The tool an item came from is the one that was open when it was sent.
+                final String from = sentFrom();
+                SwingUtilities.invokeLater(() -> {
+                    OrganizerItem it = new OrganizerItem(svc, req == null ? null : req.copy(),
+                            resp == null ? null : resp.copy(), cap, from, responseMillis);
+                    it.collection = INBOX;
+                    store.add(it);
+                });
+            }
         });
         store.addListener(() -> SwingUtilities.invokeLater(() -> {
             syncCollections();
@@ -122,8 +126,11 @@ public class OrganizerTool implements ToolModule {
     @Override public Tab[] tabs() {
         table = new JTable(model);
         Ui.styleTable(table);
-        // #, time, status, tool, method, host, path, query, param count, status code, length, notes
-        Ui.distributeWidths(table, 40, 90, 90, 70, 60, 150, 200, 140, 50, 60, 60, 160);
+        // #, time, status, tool, method, host, path, query, param count, status code, length, response time, notes
+        Ui.distributeWidths(table, 40, 90, 90, 70, 60, 150, 200, 140, 50, 60, 60, 80, 160);
+        table.getColumnModel().getColumn(Model.RESPONSE_TIME).setCellRenderer(new javax.swing.table.DefaultTableCellRenderer() {
+            @Override protected void setValue(Object v) { setText(v instanceof Long ms ? ms + " ms" : ""); }
+        });
         Ui.newestFirst(table, 0);
         JComboBox<String> statusEditor = new JComboBox<>(OrganizerItem.STATUSES);
         statusEditor.setFont(Ui.PLAIN);
@@ -434,8 +441,9 @@ public class OrganizerTool implements ToolModule {
     }
 
     private final class Model extends AbstractTableModel {
+        static final int RESPONSE_TIME = 11, NOTES = 12;
         private final String[] cols = {"#", "Time", "Status", "Tool", "Method", "Host", "Path",
-                                       "Query", "Param count", "Status code", "Length", "Notes"};
+                                       "Query", "Param count", "Status code", "Length", "Response time", "Notes"};
         private List<OrganizerItem> rows = new ArrayList<>();
         private final DateFormat fmt = new java.text.SimpleDateFormat("HH:mm:ss d MMM yyyy");
 
@@ -471,12 +479,12 @@ public class OrganizerTool implements ToolModule {
         @Override public int getRowCount() { return rows.size(); }
         @Override public int getColumnCount() { return cols.length; }
         @Override public String getColumnName(int c) { return cols[c]; }
-        @Override public Class<?> getColumnClass(int c) { return (c == 0 || c == 8) ? Integer.class : String.class; }
-        @Override public boolean isCellEditable(int r, int c) { return c == 2 || c == 11; }
+        @Override public Class<?> getColumnClass(int c) { return (c == 0 || c == 8) ? Integer.class : c == RESPONSE_TIME ? Long.class : String.class; }
+        @Override public boolean isCellEditable(int r, int c) { return c == 2 || c == NOTES; }
         @Override public void setValueAt(Object v, int r, int c) {
             if (r < 0 || r >= rows.size()) return;
             if (c == 2)  rows.get(r).status = String.valueOf(v);
-            if (c == 11) rows.get(r).notes  = String.valueOf(v);
+            if (c == NOTES) rows.get(r).notes  = String.valueOf(v);
             fireTableRowsUpdated(r, r);
         }
         @Override public Object getValueAt(int r, int c) {
@@ -493,6 +501,7 @@ public class OrganizerTool implements ToolModule {
                 case 8 -> it.request == null ? 0 : it.request.parameters().size();
                 case 9 -> it.response == null ? "" : String.valueOf(it.response.statusCode());
                 case 10 -> it.response == null ? "" : String.valueOf(it.response.body().length);
+                case RESPONSE_TIME -> it.responseMillis;
                 default -> it.notes;
             };
         }
