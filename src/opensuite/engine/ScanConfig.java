@@ -77,6 +77,19 @@ public record ScanConfig(
     }
 
     /**
+     * When a crawl is paused because the site is not answering: after this many requests in a row that were not
+     * answered in time, or when this percentage of the requests were not. Zero turns a limit off.
+     */
+    public record PauseLimits(int consecutive, int percent) {
+        public static final PauseLimits OFF = new PauseLimits(0, 0);
+        public PauseLimits {
+            consecutive = Math.max(0, consecutive);
+            percent = Math.min(100, Math.max(0, percent));
+        }
+        public boolean any() { return consecutive > 0 || percent > 0; }
+    }
+
+    /**
      * The settings of a custom configuration beyond the tier dials.
      * A timeout of -1 leaves the engine's own; 0 turns it off. A limit of 0 is no limit.
      * An empty User-Agent leaves the engine's own. A null list of skipped parameters leaves the engine's own list.
@@ -96,9 +109,18 @@ public record ScanConfig(
             int sitemapMax,          // take at most this many addresses from a site map (0 = all of them)
             boolean apiDefinitions,  // read the API definitions a crawl finds: the two below; off turns both off
             boolean wsdl,            // read the SOAP WSDL a crawl finds, and request its operations
-            boolean graphql          // ask a GraphQL endpoint for its schema (the usual addresses, when graphqlCommon is on)
+            boolean graphql,         // ask a GraphQL endpoint for its schema (the usual addresses, when graphqlCommon is on)
+            PauseLimits crawlPause   // when to pause the crawl because requests are not answered
     ) {
-        public static final Options DEFAULT = new Options(true, true, true, false, "", -1, -1, 0, 0, null, false, 0, true, true, true);
+        /** Options without a limit on failed requests: what a configuration saved before there was one has. */
+        public Options(boolean robots, boolean sitemap, boolean hiddenLinks, boolean clickAll, String userAgent, int crawlTimeoutSecs,
+                       int auditTimeoutSecs, int maxLocations, int maxRequests, java.util.List<Skip> skips, boolean graphqlCommon,
+                       int sitemapMax, boolean apiDefinitions, boolean wsdl, boolean graphql) {
+            this(robots, sitemap, hiddenLinks, clickAll, userAgent, crawlTimeoutSecs, auditTimeoutSecs, maxLocations, maxRequests, skips,
+                    graphqlCommon, sitemapMax, apiDefinitions, wsdl, graphql, PauseLimits.OFF);
+        }
+
+        public static final Options DEFAULT = new Options(true, true, true, false, "", -1, -1, 0, 0, null, false, 0, true, true, true, PauseLimits.OFF);
 
         /** Whether a site's WSDL is read: the group and the box are both ticked. */
         public boolean readsWsdl() { return apiDefinitions && wsdl; }
@@ -109,6 +131,7 @@ public record ScanConfig(
         public Options {
             if (userAgent == null) userAgent = "";
             if (skips != null) skips = java.util.List.copyOf(skips);
+            if (crawlPause == null) crawlPause = PauseLimits.OFF;
         }
     }
 

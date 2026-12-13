@@ -43,7 +43,7 @@ All of these are on one page: Dashboard > New scan > Scan configuration, with Cu
 | Feature | Reference |
 |---|---|
 | Crawl behaviour > Crawl strategy, and Crawl speed under View advanced settings | `OT-SCAN-CRAWL-STRATEGY` |
-| Crawl behaviour > Handling repeated timeouts during crawl | `OT-SCAN-CRAWL-TIMEOUTS` |
+| Crawl behaviour > Handling repeated timeouts during crawl: consecutive authentication failures, and follow-up passes to retry requests that got no answer | `OT-SCAN-CRAWL-TIMEOUTS` |
 | Insertion points strategy > Array insertion points | `OT-SCAN-POINTS-ARRAY` |
 | Insertion points strategy > Insertion point limits | `OT-SCAN-POINTS-LIMIT` |
 | Scan checks > Applying the ticked checks to this scan only | `OT-SCAN-CHECKS` |

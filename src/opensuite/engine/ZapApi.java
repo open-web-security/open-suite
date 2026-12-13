@@ -713,6 +713,31 @@ public final class ZapApi {
                 Integer.parseInt(next.trim()), "1".equals(str(v, "more")));
     }
 
+    /** How many requests were sent, answered and failed, and how many failed since the last answer; see {@link #outcomes}. */
+    public record Outcome(long sent, long answered, long failed, long streak) {
+        public static final Outcome NONE = new Outcome(0, 0, 0, 0);
+    }
+
+    /** The crawl's and the audit's {@link Outcome} for one site. */
+    public record SiteOutcomes(Outcome crawl, Outcome audit) {}
+
+    /**
+     * Ask Open Suite's add-on how the requests the crawl and the audit sent to a site, given as host:port, have fared.
+     * A request counts as failed once it has been waiting for its answer longer than the engine's timeout when it was
+     * sent, and a little more; with no timeout, none fails. The counts run from when the engine started. Needs version {@link #OUTCOMES_NEEDS_GATE}
+     * of the add-on.
+     */
+    public SiteOutcomes outcomes(String site) throws Exception {
+        JsonValue v = call("opensuitegate", "view", "outcomes", p("site", site));
+        if (str(v, "crawl.sent") == null || str(v, "audit.sent") == null) throw new java.io.IOException("the engine did not report its requests' outcomes");
+        return new SiteOutcomes(outcome(v, "crawl"), outcome(v, "audit"));
+    }
+
+    private static Outcome outcome(JsonValue v, String what) {
+        return new Outcome(Long.parseLong(str(v, what + ".sent")), Long.parseLong(str(v, what + ".answered")),
+                Long.parseLong(str(v, what + ".failed")), Long.parseLong(str(v, what + ".streak")));
+    }
+
     /** One alert by its number, or null where there is none. */
     public JsonValue alert(int id) throws Exception {
         JsonValue v = call("core", "view", "alert", p("id", String.valueOf(id)));
@@ -733,6 +758,8 @@ public final class ZapApi {
     public static final int LAST_MESSAGE_NEEDS_GATE = 6;
     /** Version 7 takes in copies of the proxy's traffic for the passive checks. */
     public static final int RECORD_NEEDS_GATE = 7;
+    /** Version 8 tells how the requests sent to a site have fared. */
+    public static final int OUTCOMES_NEEDS_GATE = 8;
 
     /** Where the engine takes copies, and the most of a request's and of a response's body it keeps; asked once. */
     private volatile String[] copies;
