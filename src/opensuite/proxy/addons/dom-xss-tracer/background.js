@@ -3,9 +3,12 @@
 'use strict';
 
 const HOOK_ID = 'dom-xss-tracer-hook';
-const MAX_PER_TAB = 100;      // findings kept for a tab; the oldest go first
-const MAX_TABS = 20;          // tabs with findings kept; a tab not looked at for longest goes first
-const KEY = 'findings:';
+const MAX_PER_TAB = 50;       // findings kept for a tab; the oldest go first
+const MAX_TABS = 15;          // tabs with findings kept; the one not reported on for longest goes first
+const KEY = 'findings:';      // a tab's findings
+const ORDER = 'tabs';         // the tabs that have findings, the one reported on longest ago first
+// A finding is at most a few thousand characters (the page-side script cuts each text), so these keep what is stored far inside
+// the 10 MB that session storage allows, whatever a page sends.
 
 // Writes to the stored lists are made one after another, so two findings arriving together are both kept.
 let writes = Promise.resolve();
@@ -40,16 +43,18 @@ async function setOn(on) {
 }
 
 async function addFinding(tabId, finding) {
+  if (!(await isOn())) return;       // a report from a page the hook was already in when the tracer was switched off
   const key = KEY + tabId;
-  const all = await chrome.storage.session.get(null);
-  const list = Array.isArray(all[key]) ? all[key] : [];
-  const same = list.some(function (f) { return f.sink === finding.sink && f.value === finding.value && f.url === finding.url; });
-  if (same) return;
+  const stored = await chrome.storage.session.get([key, ORDER]);
+  const list = Array.isArray(stored[key]) ? stored[key] : [];
+  if (list.some(function (f) { return f.sink === finding.sink && f.value === finding.value && f.url === finding.url; })) return;
   list.push({ time: Date.now(), sink: finding.sink, value: finding.value, stack: finding.stack, url: finding.url, top: finding.top === true });
   while (list.length > MAX_PER_TAB) list.shift();
-  const keys = Object.keys(all).filter(function (k) { return k.startsWith(KEY) && k !== key; });
-  if (keys.length >= MAX_TABS) await chrome.storage.session.remove(keys.slice(0, keys.length - MAX_TABS + 1));
-  await chrome.storage.session.set({ [key]: list });
+  const order = (Array.isArray(stored[ORDER]) ? stored[ORDER] : []).filter(function (id) { return id !== tabId; });
+  order.push(tabId);
+  const dropped = order.length > MAX_TABS ? order.splice(0, order.length - MAX_TABS) : [];
+  if (dropped.length > 0) await chrome.storage.session.remove(dropped.map(function (id) { return KEY + id; }));
+  await chrome.storage.session.set({ [key]: list, [ORDER]: order });
 }
 
 chrome.runtime.onMessage.addListener(function (message, sender, respond) {
@@ -74,7 +79,12 @@ chrome.action.onClicked.addListener(function () {
 });
 
 chrome.tabs.onRemoved.addListener(function (tabId) {
-  later(function () { return chrome.storage.session.remove(KEY + tabId); });
+  later(async function () {
+    const stored = await chrome.storage.session.get(ORDER);
+    const order = (Array.isArray(stored[ORDER]) ? stored[ORDER] : []).filter(function (id) { return id !== tabId; });
+    await chrome.storage.session.remove(KEY + tabId);
+    await chrome.storage.session.set({ [ORDER]: order });
+  });
 });
 
 // The choice is the user's and outlasts the browser; what is registered with the browser is made to agree with it at each start.

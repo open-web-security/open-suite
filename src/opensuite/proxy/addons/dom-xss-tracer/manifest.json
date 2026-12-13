@@ -1,5 +1,6 @@
 {
   "manifest_version": 3,
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAv2XUHJGZyaXWZA8t5atpc6ufgsp5sNn0akIhyDpoabUuAzlSgGcJmI8hY008mK7/l9QLQC0E8QtvCimxrYAO2Vjl22fLCXZeKSOn943nQn3I/PQiFD9mLMB0I9X048dZR3enGVcXwoAjbOCr1xkBACVN0QnPuztAsSwoARv8TQdy2nloEpRawzIGGObjX6i6mjA4ptjuT2Z3IRa+lWbGWwYTJhXdN/Nd98TXJ7RMayLHAk4Rmo4s/CS+R6FVZThhg/vlXeW0ITIGGaW55ZvKvlJgl+10FPG8rMvSOei3SlTQN7N9xeQXXGZWzZYDqkV2+vICl94TEMdB4EKnu1JQLQIDAQAB",
   "name": "DOM XSS tracer",
   "version": "1.0.0",
   "description": "Shows where text you put into a page reaches the places that run it as code or markup, with the script that did it.",

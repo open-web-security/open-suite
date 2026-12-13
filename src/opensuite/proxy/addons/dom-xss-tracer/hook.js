@@ -9,7 +9,8 @@
 
   // The functions used below are taken now, before any script of the page has run, so a page that changes them later cannot change this.
   var indexOf = String.prototype.indexOf, slice = String.prototype.slice, split = String.prototype.split, join = Array.prototype.join, arraySlice = Array.prototype.slice,
-      toStr = String, objectToString = Object.prototype.toString, now = Date.now, post = window.postMessage.bind(window);
+      toStr = String, objectToString = Object.prototype.toString, now = Date.now, stringify = JSON.stringify,
+      Event = CustomEvent, dispatch = window.dispatchEvent.bind(window);
 
   var sent = 0, seen = Object.create(null), since = now();
   // At most MAX_REPORTS in WINDOW_MS, so a page that stays open for hours goes on being watched.
@@ -44,17 +45,19 @@
       sent++;
       var stack = '';   // from the page's own call: not the Error line, nor this function, nor the wrapper that called it
       try { stack = join.call(arraySlice.call(split.call(toStr(new Error().stack), '\n'), 3, 3 + STACK_LINES), '\n'); } catch (e) { }
-      post({ channel: 'dom-xss-tracer', finding: { sink: sink, value: slice.call(text, 0, MAX_VALUE), stack: stack, url: toStr(location.href), top: window === window.top } }, '*');
+      // An event of its own, which only a page that listens for this name sees: a message to the window would reach every message handler of the page.
+      dispatch(new Event('dom-xss-tracer', { detail: stringify({ sink: sink, value: slice.call(text, 0, MAX_VALUE), stack: stack }) }));
     } catch (e) { /* a page can break the things used above; the page is not to be broken in turn */ }
   }
 
-  function setter(proto, prop, sink) {
+  /** @param only when given, a test of the element the property is set on: the property is on a base type, and only some elements make it a sink */
+  function setter(proto, prop, sink, only) {
     try {
       var d = Object.getOwnPropertyDescriptor(proto, prop);
       if (!d || !d.set || !d.configurable) return;
       var original = d.set;
       // Said after the page's own assignment has gone through: one that a policy refuses is not a sink the text reached.
-      d.set = function (v) { var result = original.call(this, v); if (holds(v)) say(sink, v); return result; };
+      d.set = function (v) { var result = original.call(this, v); if (holds(v) && (!only || only(this))) say(sink, v); return result; };
       Object.defineProperty(proto, prop, d);
     } catch (e) { }
   }
@@ -75,7 +78,12 @@
     } catch (e) { }
   }
 
-  function joined(args) { return join.call(args, ''); }
+  // The text of the arguments that are text. An object is left out rather than turned into text here: that would run its own toString a second time.
+  function joined(args) {
+    var parts = [];
+    for (var i = 0; i < args.length; i++) if (typeof args[i] === 'string') parts.push(args[i]);
+    return join.call(parts, '');
+  }
 
   setter(Element.prototype, 'innerHTML', 'innerHTML');
   setter(Element.prototype, 'outerHTML', 'outerHTML');
@@ -83,11 +91,18 @@
   setter(HTMLIFrameElement.prototype, 'src', 'iframe.src');
   setter(HTMLScriptElement.prototype, 'src', 'script.src');
   setter(HTMLScriptElement.prototype, 'text', 'script.text');
+  // Chromium gives a script element accessors of its own for these (for Trusted Types); another engine has textContent on Node only, and there it is a sink only on a script.
   setter(HTMLScriptElement.prototype, 'textContent', 'script.textContent');
+  setter(HTMLScriptElement.prototype, 'innerText', 'script.innerText');
+  setter(Node.prototype, 'textContent', 'script.textContent', function (node) { return node instanceof HTMLScriptElement; });
+  if (window.ShadowRoot) setter(ShadowRoot.prototype, 'innerHTML', 'shadowRoot.innerHTML');
   setter(HTMLAnchorElement.prototype, 'href', 'a.href');
   setter(HTMLFormElement.prototype, 'action', 'form.action');
+  method(Element.prototype, 'setHTMLUnsafe', 'setHTMLUnsafe', function (a) { return a[0]; });
+  if (window.ShadowRoot) method(ShadowRoot.prototype, 'setHTMLUnsafe', 'setHTMLUnsafe', function (a) { return a[0]; });
+  method(Document, 'parseHTMLUnsafe', 'Document.parseHTMLUnsafe', function (a) { return a[0]; });
   method(Element.prototype, 'insertAdjacentHTML', 'insertAdjacentHTML', function (a) { return a[1]; });
-  method(Element.prototype, 'setAttribute', 'setAttribute', function (a) { return /^(on|src$|href$|srcdoc$|action$|formaction$|data$)/i.test(String(a[0])) ? a[1] : ''; });
+  method(Element.prototype, 'setAttribute', 'setAttribute', function (a) { return typeof a[0] === 'string' && /^(on|src$|href$|srcdoc$|action$|formaction$|data$)/i.test(a[0]) ? a[1] : ''; });
   method(Document.prototype, 'write', 'document.write', joined);
   method(Document.prototype, 'writeln', 'document.writeln', joined);
   method(Range.prototype, 'createContextualFragment', 'createContextualFragment', function (a) { return a[0]; });

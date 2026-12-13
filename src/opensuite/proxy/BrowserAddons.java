@@ -8,18 +8,13 @@ import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
-import java.util.HexFormat;
 import java.util.List;
-import java.util.Map;
-import java.util.TreeMap;
 
 /**
  * The add-ons that ship with Open Suite's browser. They are files in the jar; the browser loads an add-on from a folder, so each is
- * written out to one (a folder named for its content, so an older version is never used and a changed file is put right) and the
- * browser is started with a flag naming it. Only the browser the tester drives by hand loads them, not the one that crawls.
+ * written out to one (a folder of the add-on's own name, so its identity in the browser does not change from one version to the next,
+ * and a changed file is put right) and the browser is started with a flag naming it. Only the browser the tester drives by hand loads them, not the one that crawls.
  */
 public final class BrowserAddons {
 
@@ -51,10 +46,7 @@ public final class BrowserAddons {
         for (Addon a : ALL) {
             if (!enabled(s, a)) continue;
             try {
-                String path = install(a, folder).toAbsolutePath().toString();
-                // The flag takes a comma-separated list: a comma in the path would split it.
-                if (path.indexOf(',') >= 0) throw new IOException("the folder " + path + " has a comma in its name");
-                loaded.add(path);
+                loaded.add(install(a, usable(folder)).toAbsolutePath().toString());
             } catch (IOException e) {
                 Debug.log("browser add-on " + a.name() + " not loaded: " + e);
             }
@@ -63,29 +55,48 @@ public final class BrowserAddons {
     }
 
     /**
-     * Write the add-on's files under {@code root}, in a folder named for its content, and return that folder. Files already there
-     * and identical are left; one that differs, or is missing, is written again, so a folder that was altered is put right. Folders of
-     * earlier versions of the add-on are removed.
+     * The folder to write add-ons to. The browser's flag takes a comma-separated list, so a path with a comma in it would be
+     * split: a home folder named that way has the add-ons written under the temporary folder instead.
+     */
+    private static Path usable(Path folder) throws IOException {
+        if (folder.toAbsolutePath().toString().indexOf(',') < 0) return folder;
+        Path fallback = Path.of(System.getProperty("java.io.tmpdir", "."), "opensuite-browser-addons");
+        if (fallback.toAbsolutePath().toString().indexOf(',') >= 0) throw new IOException("no folder without a comma in its name to write to");
+        return fallback;
+    }
+
+    /**
+     * Write the add-on's files to its folder under {@code root} and return that folder. The folder has the add-on's own name and no
+     * more, so the browser sees one add-on with one identity from one version of Open Suite to the next, and keeps what the add-on
+     * stored (whether it is on). Files already there and identical are left; one that differs or is missing is written again, so a
+     * folder that was altered is put right; a file that is not the add-on's is removed.
      */
     public static Path install(Addon a, Path root) throws IOException {
-        Map<String, byte[]> content = new TreeMap<>();
-        for (String name : a.files()) content.put(name, read(a, name));
-        Path folder = root.resolve(a.id() + "-" + fingerprint(content));
+        Path folder = root.resolve(a.id());
         Files.createDirectories(folder);
-        for (Map.Entry<String, byte[]> e : content.entrySet()) {
-            Path file = folder.resolve(e.getKey());
+        for (String name : a.files()) {
+            byte[] content = read(a, name);
+            Path file = folder.resolve(name);
             // A link put where a file belongs would send the write somewhere else.
             if (Files.exists(file, LinkOption.NOFOLLOW_LINKS) && !Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS)) Files.delete(file);
-            if (Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS) && java.util.Arrays.equals(Files.readAllBytes(file), e.getValue())) continue;
+            if (Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS) && java.util.Arrays.equals(Files.readAllBytes(file), content)) continue;
+            // Written whole beside it and moved into place, so a browser starting at the same moment never reads half a file.
             Path temp = Files.createTempFile(folder, ".addon", ".tmp");
             try {
-                Files.write(temp, e.getValue());
+                Files.write(temp, content);
                 Files.move(temp, file, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
             } finally {
                 Files.deleteIfExists(temp);
             }
         }
-        removeOlder(a, root, folder);
+        try (var children = Files.newDirectoryStream(folder)) {
+            for (Path p : children) {
+                if (!a.files().contains(p.getFileName().toString()) && !p.getFileName().toString().startsWith(".addon")) {
+                    if (Files.isDirectory(p, LinkOption.NOFOLLOW_LINKS)) continue;   // never reached into
+                    Files.delete(p);
+                }
+            }
+        }
         return folder;
     }
 
@@ -93,35 +104,6 @@ public final class BrowserAddons {
         try (InputStream in = BrowserAddons.class.getResourceAsStream("addons/" + a.id() + "/" + name)) {
             if (in == null) throw new IOException("the add-on's file " + name + " is not in the application");
             return in.readAllBytes();
-        }
-    }
-
-    /** A short name for the whole content: the same files always give the same one. */
-    private static String fingerprint(Map<String, byte[]> content) {
-        try {
-            MessageDigest sha = MessageDigest.getInstance("SHA-256");
-            for (Map.Entry<String, byte[]> e : content.entrySet()) {
-                sha.update(e.getKey().getBytes(java.nio.charset.StandardCharsets.UTF_8));
-                sha.update((byte) 0);
-                sha.update(e.getValue());
-                sha.update((byte) 0);
-            }
-            return HexFormat.of().formatHex(sha.digest()).substring(0, 12);
-        } catch (NoSuchAlgorithmException e) {
-            throw new IllegalStateException(e);   // every JDK has SHA-256
-        }
-    }
-
-    private static void removeOlder(Addon a, Path root, Path keep) {
-        try (var children = Files.newDirectoryStream(root, a.id() + "-*")) {
-            for (Path p : children) {
-                if (p.equals(keep) || Files.isSymbolicLink(p)) continue;
-                try (var walk = Files.walk(p)) {
-                    walk.sorted(java.util.Comparator.reverseOrder()).forEach(f -> f.toFile().delete());
-                }
-            }
-        } catch (IOException e) {
-            Debug.log("old versions of browser add-on " + a.name() + " not removed: " + e);   // harmless: they are not loaded
         }
     }
 }

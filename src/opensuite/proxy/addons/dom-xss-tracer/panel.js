@@ -62,7 +62,12 @@
     showState(answer && answer.on === true);
   });
   reload.addEventListener('click', function () { chrome.devtools.inspectedWindow.reload({}); reload.hidden = true; });
-  clear.addEventListener('click', async function () { await chrome.storage.session.remove(KEY); await refresh(); });
+  clear.addEventListener('click', async function () {
+    const order = (await chrome.storage.session.get('tabs')).tabs;
+    await chrome.storage.session.remove(KEY);
+    await chrome.storage.session.set({ tabs: (Array.isArray(order) ? order : []).filter(function (id) { return id !== tabId; }) });
+    await refresh();
+  });
   chrome.storage.onChanged.addListener(function (changes, area) {
     if (area === 'session' && changes[KEY]) refresh();
     if (area === 'local' && changes.enabled) showState(changes.enabled.newValue === true);
