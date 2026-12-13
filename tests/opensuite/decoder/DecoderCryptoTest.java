@@ -335,6 +335,39 @@ public final class DecoderCryptoTest {
                 });
             } catch (Exception e) { throw new RuntimeException(e); }
         });
+
+        Harness.test("the settings window paints, gives what was entered on OK, and nothing on Cancel", () -> {
+            if (java.awt.GraphicsEnvironment.isHeadless()) return;
+            CryptoOp sign = new JwtSignOp();
+            java.util.List<Map<String, String>> chosen = new java.util.ArrayList<>();
+            edt(() -> {
+                javax.swing.JDialog d = CryptoSettingsDialog.dialog(null, sign, CryptoOps.initial(sign), chosen);
+                Expect.isTrue(d.getWidth() > 300 && d.getHeight() > 150, "the window has a size: " + d.getWidth() + "x" + d.getHeight());
+                java.awt.image.BufferedImage img = new java.awt.image.BufferedImage(d.getWidth(), d.getHeight(), java.awt.image.BufferedImage.TYPE_INT_RGB);
+                java.awt.Graphics2D g = img.createGraphics();
+                d.getContentPane().paint(g);
+                g.dispose();
+                java.util.List<javax.swing.JTextArea> areas = found(d.getContentPane(), javax.swing.JTextArea.class);
+                Expect.equal(areas.size(), 1, "the key is a box of several lines");
+                areas.get(0).setText("secret");
+                java.util.List<javax.swing.JTextField> fields = found(d.getContentPane(), javax.swing.JTextField.class);
+                fields.get(fields.size() - 1).setText("key-1");
+                pushButton(d, "OK");
+                Expect.isFalse(d.isDisplayable(), "OK closes the window");
+            });
+            Expect.equal(chosen.size(), 1, "OK gives the settings");
+            Expect.equal(chosen.get(0).get("key"), "secret", "with the key as entered");
+            Expect.equal(chosen.get(0).get("kid"), "key-1", "and the kid");
+            Expect.equal(chosen.get(0).get("typ"), "JWT", "and an untouched setting as it began");
+
+            java.util.List<Map<String, String>> none = new java.util.ArrayList<>();
+            edt(() -> {
+                javax.swing.JDialog d = CryptoSettingsDialog.dialog(null, sign, CryptoOps.initial(sign), none);
+                pushButton(d, "Cancel");
+                Expect.isFalse(d.isDisplayable(), "Cancel closes the window");
+            });
+            Expect.isTrue(none.isEmpty(), "Cancel gives nothing");
+        });
     }
 
     private static javax.swing.JTextArea firstArea(java.awt.Container c) {
@@ -352,5 +385,28 @@ public final class DecoderCryptoTest {
     /** Base64 as the test needs it, without depending on what is under test. */
     private static final class Base64Helper {
         static String of(byte[] b) { return java.util.Base64.getEncoder().encodeToString(b); }
+    }
+
+    private static void edt(Runnable r) {
+        try { javax.swing.SwingUtilities.invokeAndWait(r); }
+        catch (java.lang.reflect.InvocationTargetException e) {
+            if (e.getCause() instanceof RuntimeException x) throw x;
+            if (e.getCause() instanceof Error x) throw x;
+            throw new RuntimeException(e.getCause());
+        } catch (InterruptedException e) { throw new RuntimeException(e); }
+    }
+
+    private static <T> java.util.List<T> found(java.awt.Container c, Class<T> type) {
+        java.util.List<T> out = new java.util.ArrayList<>();
+        for (java.awt.Component k : c.getComponents()) {
+            if (type.isInstance(k)) out.add(type.cast(k));
+            if (k instanceof java.awt.Container kc) out.addAll(found(kc, type));
+        }
+        return out;
+    }
+
+    private static void pushButton(javax.swing.JDialog d, String text) {
+        for (javax.swing.JButton b : found(d.getContentPane(), javax.swing.JButton.class)) if (text.equals(b.getText())) { b.doClick(); return; }
+        throw new AssertionError("no " + text + " button");
     }
 }

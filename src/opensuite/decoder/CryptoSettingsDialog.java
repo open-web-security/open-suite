@@ -3,7 +3,7 @@ package opensuite.decoder;
 import opensuite.ui.Ui;
 
 import javax.swing.*;
-import java.awt.Component;
+import java.awt.*;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -19,6 +19,15 @@ final class CryptoSettingsDialog {
      * Returns what the user entered, a value for every setting, or null when they cancelled.
      */
     static Map<String, String> ask(Component parent, CryptoOp op, Map<String, String> current) {
+        List<Map<String, String>> chosen = new ArrayList<>(1);
+        dialog(parent, op, current, chosen).setVisible(true);
+        return chosen.isEmpty() ? null : chosen.get(0);
+    }
+
+    /** The window, laid out and placed but not shown; OK puts what was entered into {@code chosen}. */
+    static JDialog dialog(Component parent, CryptoOp op, Map<String, String> current, List<Map<String, String>> chosen) {
+        Window owner = parent == null ? null : SwingUtilities.getWindowAncestor(parent);
+        final JDialog d = new JDialog(owner, op.label().strip(), Dialog.ModalityType.APPLICATION_MODAL);
         Map<String, Supplier<String>> read = new LinkedHashMap<>();
         List<Object> form = new ArrayList<>();
         for (CryptoOp.Setting s : op.settings()) {
@@ -47,10 +56,34 @@ final class CryptoSettingsDialog {
             form.add(s.label());
             form.add(field);
         }
-        int ok = JOptionPane.showConfirmDialog(parent, Ui.form(form.toArray()), op.label().strip(), JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE);
-        if (ok != JOptionPane.OK_OPTION) return null;
-        Map<String, String> out = new LinkedHashMap<>();
-        read.forEach((id, value) -> out.put(id, value.get()));
-        return out;
+        JPanel body = Ui.form(form.toArray());
+        body.setBorder(Ui.pad(14, 18, 8, 18));
+
+        JButton ok = Ui.primaryButton("OK", "Apply the operation with these settings");
+        JButton cancel = Ui.button("Cancel");
+        ok.addActionListener(e -> {
+            Map<String, String> out = new LinkedHashMap<>();
+            read.forEach((id, value) -> out.put(id, value.get()));
+            chosen.clear();
+            chosen.add(out);
+            d.dispose();
+        });
+        cancel.addActionListener(e -> d.dispose());
+        JPanel okc = new JPanel(new FlowLayout(FlowLayout.RIGHT, 6, 0));
+        okc.add(ok); okc.add(cancel);
+        JPanel bar = new JPanel(new BorderLayout());
+        bar.setBorder(Ui.pad(4, 18, 10, 18));
+        bar.add(okc, BorderLayout.EAST);
+
+        JPanel root = new JPanel(new BorderLayout());
+        root.add(body, BorderLayout.CENTER);
+        root.add(bar, BorderLayout.SOUTH);
+        d.setContentPane(root);
+        d.getRootPane().setDefaultButton(ok);
+        d.getRootPane().registerKeyboardAction(e -> d.dispose(), KeyStroke.getKeyStroke(java.awt.event.KeyEvent.VK_ESCAPE, 0),
+                JComponent.WHEN_IN_FOCUSED_WINDOW);
+        d.pack();
+        d.setLocationRelativeTo(parent);
+        return d;
     }
 }
