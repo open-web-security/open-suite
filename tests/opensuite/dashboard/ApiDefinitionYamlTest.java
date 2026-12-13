@@ -47,7 +47,7 @@ public final class ApiDefinitionYamlTest {
             Expect.equal(y.endpoints(), j.endpoints(), "the same endpoints");
             Expect.equal(y.endpoints().size(), 3, "three of them");
             Expect.equal(y.endpoints().get(0), new ApiDefinitionPanel.Endpoint("GET", "/pets", "List pets"), "the first, with its summary");
-            Expect.equal(status(y), status(j).replace("api.yaml", "api.yaml"), "and the same message");
+            Expect.equal(status(y), status(j), "and the same message");
             Expect.isTrue(status(y).contains("(base https://api.example.test/v1)"), "the base address from servers: " + status(y));
         });
 
@@ -62,6 +62,30 @@ public final class ApiDefinitionYamlTest {
             if (java.awt.GraphicsEnvironment.isHeadless()) return;
             Expect.equal(parsed("# my API\n---\n" + YAML).endpoints().size(), 3, "comment and marker");
             Expect.equal(parsed("\"openapi\": \"3.0.0\"\npaths:\n  /a:\n    get: {}\n").endpoints().size(), 1, "a quoted version key");
+        });
+
+        test("a definition is told to be YAML by a version key at the left edge, quoted or not, wherever in the file it is", () -> {
+            Expect.isTrue(ApiDefinitionPanel.looksLikeYaml("openapi: 3.0.0\n"), "openapi");
+            Expect.isTrue(ApiDefinitionPanel.looksLikeYaml("swagger: '2.0'\n"), "swagger");
+            Expect.isTrue(ApiDefinitionPanel.looksLikeYaml("\"swagger\": \"2.0\"\n"), "a quoted swagger");
+            Expect.isTrue(ApiDefinitionPanel.looksLikeYaml("'openapi' : 3.0.0\n"), "a quoted openapi with a space");
+            Expect.isTrue(ApiDefinitionPanel.looksLikeYaml("info:\n" + "  description: x\n".repeat(500) + "openapi: 3.1.0\n"), "after hundreds of lines");
+            Expect.isFalse(ApiDefinitionPanel.looksLikeYaml("info:\n  openapi: 3.0.0\n"), "an indented one is not the document's");
+            Expect.isFalse(ApiDefinitionPanel.looksLikeYaml("title: openapi: nope\n"), "nor is one inside text");
+            Expect.isFalse(ApiDefinitionPanel.looksLikeYaml(""), "empty");
+        });
+
+        test("a byte order mark and Windows line ends do not hide a definition, YAML or JSON", () -> {
+            if (java.awt.GraphicsEnvironment.isHeadless()) return;
+            Expect.equal(parsed("\uFEFF" + YAML.replace("\n", "\r\n")).endpoints().size(), 3, "YAML");
+            Expect.equal(parsed("\uFEFF" + JSON).endpoints().size(), 3, "JSON");
+        });
+
+        test("a summary or host that YAML reads as a number or boolean is kept as written", () -> {
+            if (java.awt.GraphicsEnvironment.isHeadless()) return;
+            ApiDefinitionPanel p = parsed("openapi: 3.0.0\npaths:\n  /a:\n    get:\n      summary: 404\n    post:\n      summary: true\n");
+            Expect.equal(p.endpoints().get(0).summary(), "404", "a number");
+            Expect.equal(p.endpoints().get(1).summary(), "true", "a boolean");
         });
 
         test("a YAML definition that cannot be read says where, and leaves no half-read endpoints", () -> {

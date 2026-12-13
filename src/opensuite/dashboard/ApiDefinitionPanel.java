@@ -2,6 +2,7 @@ package opensuite.dashboard;
 
 import opensuite.engine.OAuth2Scheme;
 import opensuite.engine.ScanAuth;
+import opensuite.engine.YamlToJson;
 import opensuite.spider.Cdp.JsonValue;
 import opensuite.ui.Theme;
 import opensuite.ui.Ui;
@@ -234,12 +235,12 @@ public final class ApiDefinitionPanel extends JPanel {
     void parse(String text, String from) {
         endpoints.clear();
         baseUrl = "";
-        String t = text.strip();
+        String t = (text.startsWith("\uFEFF") ? text.substring(1) : text).strip();
         try {
             if (t.startsWith("{")) {
                 openApi(JsonValue.parse(t), from);
             } else if (looksLikeYaml(t)) {
-                openApi(JsonValue.parse(opensuite.engine.YamlToJson.toJson(t)), from);
+                openApi(JsonValue.parse(YamlToJson.toJson(t)), from);
             } else if (t.contains("<definitions") || t.contains("wsdl:definitions") || t.contains("<description")) {
                 Matcher loc = Pattern.compile("location=\"([^\"]+)\"").matcher(t);
                 if (loc.find()) baseUrl = loc.group(1);
@@ -261,51 +262,46 @@ public final class ApiDefinitionPanel extends JPanel {
         if (onChange != null) onChange.run();
     }
 
-    /** A definition in YAML starts with its version key, which the format puts at the top: OpenAPI 3 and Swagger 2 both do. */
-    static boolean looksLikeYaml(String text) {
-        for (String line : text.split("\\R", 40)) {
-            String l = line.strip();
-            if (l.isEmpty() || l.startsWith("#") || l.equals("---")) continue;
-            if (l.startsWith("openapi:") || l.startsWith("swagger:") || l.startsWith("\"openapi\":") || l.startsWith("'openapi':")) return true;
-        }
-        return false;
-    }
+    private static final Pattern VERSION_KEY = Pattern.compile("(?m)^[\"']?(?:openapi|swagger)[\"']?[ \\t]*:");
+
+    /** A definition in YAML has its version key, openapi or swagger, at the left edge: that is how OpenAPI 3 and Swagger 2 are told. */
+    static boolean looksLikeYaml(String text) { return VERSION_KEY.matcher(text).find(); }
 
     /** The operations, base address and OAuth2 scheme of an OpenAPI 3 or Swagger 2 definition, read as JSON. */
     private void openApi(JsonValue root, String from) {
-            JsonValue servers = root.get("servers");
-            if (servers != null && servers.isArray() && !servers.asArray().isEmpty()) {
-                JsonValue s0 = servers.at(0).get("url");
-                if (s0 != null && s0.isString()) baseUrl = s0.asString();
-            }
-            JsonValue host = root.get("host");
-            if (baseUrl.isEmpty() && host != null && host.isString()) {
-                JsonValue schemes = root.get("schemes");
-                String scheme = schemes != null && schemes.isArray() && !schemes.asArray().isEmpty() ? schemes.at(0).asString() : "https";
-                JsonValue bp = root.get("basePath");
-                baseUrl = scheme + "://" + host.asString() + (bp != null && bp.isString() ? bp.asString() : "");
-            }
-            JsonValue paths = root.get("paths");
-            if (paths != null && paths.isObject()) {
-                for (String p : paths.keys()) {
-                    JsonValue item = paths.get(p);
-                    if (item == null || !item.isObject()) continue;
-                    for (String m : item.keys()) {
-                        String mu = m.toUpperCase();
-                        if (!List.of("GET", "POST", "PUT", "DELETE", "PATCH", "HEAD", "OPTIONS", "TRACE").contains(mu)) continue;
-                        JsonValue op = item.get(m);
-                        JsonValue sum = op == null ? null : op.get("summary");
-                        endpoints.add(new Endpoint(mu, p, sum != null && sum.isString() ? sum.asString() : ""));
-                    }
+        JsonValue servers = root.get("servers");
+        if (servers != null && servers.isArray() && !servers.asArray().isEmpty()) {
+            JsonValue s0 = servers.at(0).get("url");
+            if (s0 != null && s0.isString()) baseUrl = s0.asString();
+        }
+        JsonValue host = root.get("host");
+        if (baseUrl.isEmpty() && host != null && host.isString()) {
+            JsonValue schemes = root.get("schemes");
+            String scheme = schemes != null && schemes.isArray() && !schemes.asArray().isEmpty() ? schemes.at(0).asString() : "https";
+            JsonValue bp = root.get("basePath");
+            baseUrl = scheme + "://" + host.asString() + (bp != null && bp.isString() ? bp.asString() : "");
+        }
+        JsonValue paths = root.get("paths");
+        if (paths != null && paths.isObject()) {
+            for (String p : paths.keys()) {
+                JsonValue item = paths.get(p);
+                if (item == null || !item.isObject()) continue;
+                for (String m : item.keys()) {
+                    String mu = m.toUpperCase();
+                    if (!List.of("GET", "POST", "PUT", "DELETE", "PATCH", "HEAD", "OPTIONS", "TRACE").contains(mu)) continue;
+                    JsonValue op = item.get(m);
+                    JsonValue sum = op == null ? null : op.get("summary");
+                    endpoints.add(new Endpoint(mu, p, sum != null && !sum.isObject() && !sum.isArray() && !sum.isNull() ? sum.asString() : ""));
                 }
             }
-            if (baseUrl.isEmpty() && from.startsWith("http")) baseUrl = guessBase();
-            // What the definition says seeds the entry, unless the user has typed a complete one.
-            OAuth2Scheme found = OAuth2Scheme.find(root);
-            if (found != null && (oauth2 == null || !oauth2.complete())) {
-                found = found.resolvedAgainst(baseUrl);
-                setOAuth2(new OAuth2Dialog.Entry(found.tokenUrl(), oauth2 == null ? "" : oauth2.clientId(), "", String.join(" ", found.scopes())));
-            }
+        }
+        if (baseUrl.isEmpty() && from.startsWith("http")) baseUrl = guessBase();
+        // What the definition says seeds the entry, unless the user has typed a complete one.
+        OAuth2Scheme found = OAuth2Scheme.find(root);
+        if (found != null && (oauth2 == null || !oauth2.complete())) {
+            found = found.resolvedAgainst(baseUrl);
+            setOAuth2(new OAuth2Dialog.Entry(found.tokenUrl(), oauth2 == null ? "" : oauth2.clientId(), "", String.join(" ", found.scopes())));
+        }
     }
 
     /** The "Add Auth" dialog: how to authenticate when fetching the definition. */

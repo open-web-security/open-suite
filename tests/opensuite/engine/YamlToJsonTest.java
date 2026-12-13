@@ -120,6 +120,31 @@ public final class YamlToJsonTest {
             Expect.isTrue(json(ok.toString()).endsWith("{\"v\":1}" + "}".repeat(40)), "forty levels are fine");
         });
 
+        test("a quoted scalar over lines folds as YAML folds it, and the same escapes work in flow collections", () -> {
+            Expect.equal(json("a: \"x\n\n  y\"\n"), "{\"a\":\"x\\ny\"}", "a blank line is a line feed");
+            Expect.equal(json("a: \"x\\\n  y\"\n"), "{\"a\":\"xy\"}", "an escaped line break joins with nothing");
+            Expect.equal(json("a: \"say # hi\n  there # still\" # a comment\n"), "{\"a\":\"say # hi there # still\"}", "a # inside quotes is text, over lines too");
+            Expect.equal(json("a: [\"caf\\u00e9\", 'x # y', \"a\\0b\"]\n"), "{\"a\":[\"caf\u00e9\",\"x # y\",\"a\\u0000b\"]}", "unicode and NUL escapes in a flow sequence");
+            Expect.equal(json("a: [\"foo\n  bar # baz\"]\n"), "{\"a\":[\"foo bar # baz\"]}", "a comment mark inside a quote that spans lines of a flow sequence");
+            Expect.equal(json("a: say 'hi # note\nb: 1\n"), "{\"a\":\"say 'hi\",\"b\":1}", "a stray quote in a plain scalar does not hide its comment");
+            Expect.equal(json("\"<<\": 1\n"), "{\"<<\":1}", "a quoted << is an ordinary key");
+        });
+
+        test("an unclosed bracket or quote costs the length of the document, not its square", () -> {
+            StringBuilder flow = new StringBuilder("a: [\n");
+            for (int i = 0; i < 200_000; i++) flow.append("  1,\n");
+            StringBuilder quote = new StringBuilder("a: \"\n");
+            for (int i = 0; i < 200_000; i++) quote.append("  text\n");
+            long t0 = System.nanoTime();
+            refused(flow.toString(), "never closed");
+            refused(quote.toString(), "never closed");
+            Expect.isTrue((System.nanoTime() - t0) / 1_000_000 < 5_000, "both refused within five seconds");
+            StringBuilder closed = new StringBuilder("a: [\n");
+            for (int i = 0; i < 100_000; i++) closed.append("  1,\n");
+            closed.append("  2]\nb: x\n");
+            Expect.isTrue(json(closed.toString()).endsWith(",2],\"b\":\"x\"}"), "and a long one that does close is read");
+        });
+
         test("damaged documents are read or refused by line, never failing any other way, and what is read is valid JSON", () -> {
             String[] pieces = {"a: 1\n", "  b: [1, {c: 'x'}]\n", "- x\n", "  - y: z\n", "k: |\n  text\n", "\"q\": \"s\\\"\n", "&", "*", "!", "{", "}", "[", "]", ": ", "- ", "#", "'", "\"", "\t", "---\n", "\n", "  ", "? ", "<<", "\\", "|", ">"};
             java.util.Random random = new java.util.Random(20261213L);

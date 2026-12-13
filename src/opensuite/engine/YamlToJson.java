@@ -165,7 +165,7 @@ public final class YamlToJson {
                 if (end < 0) throw new YamlException(c + 1, "expected a key and a colon");
                 String key = key(text.substring(0, end), c + 1);
                 String rest = stripComment(text.substring(end + 1)).strip();
-                if (key.equals("<<")) throw new YamlException(c + 1, "merge keys are not supported");
+                if (text.substring(0, end).strip().equals("<<")) throw new YamlException(c + 1, "merge keys are not supported");
                 int ln = at;
                 at++;
                 Object v = rest.isEmpty() ? nested(n, depth) : value(rest, n, ln, depth + 1);
@@ -227,62 +227,11 @@ public final class YamlToJson {
         }
 
         private Object quoted(String first, int line) {
-            // A quoted scalar may run over lines: lines are added, folded with a space, until the quote closes.
-            StringBuilder s = new StringBuilder(first);
-            while (true) {
-                int[] close = {0};
-                String v = unquote(s.toString(), line, close);
-                if (v != null) {
-                    String after = stripComment(s.substring(close[0])).strip();
-                    if (!after.isEmpty()) throw new YamlException(line + 1, "text after a quoted value");
-                    return v;
-                }
-                if (at >= lines.length) throw new YamlException(line + 1, "a quote that is never closed");
-                s.append(' ').append(lines[at].strip());
-                at++;
-            }
-        }
-
-        /** The string a quoted scalar spells, or null when its closing quote is not yet there; {@code end[0]} is where it ended. */
-        private String unquote(String t, int line, int[] end) {
-            char q = t.charAt(0);
-            StringBuilder out = new StringBuilder();
-            for (int i = 1; i < t.length(); i++) {
-                char ch = t.charAt(i);
-                if (q == '\'') {
-                    if (ch == '\'') {
-                        if (i + 1 < t.length() && t.charAt(i + 1) == '\'') { out.append('\''); i++; continue; }
-                        end[0] = i + 1;
-                        return out.toString();
-                    }
-                    out.append(ch);
-                } else {
-                    if (ch == '"') { end[0] = i + 1; return out.toString(); }
-                    if (ch != '\\') { out.append(ch); continue; }
-                    if (++i >= t.length()) return null;
-                    char e = t.charAt(i);
-                    switch (e) {
-                        case 'n' -> out.append('\n');
-                        case 't' -> out.append('\t');
-                        case 'r' -> out.append('\r');
-                        case 'b' -> out.append('\b');
-                        case 'f' -> out.append('\f');
-                        case '0' -> out.append('\0');
-                        case '/' -> out.append('/');
-                        case ' ' -> out.append(' ');
-                        case '"', '\\' -> out.append(e);
-                        case 'x', 'u', 'U' -> {
-                            int len = e == 'x' ? 2 : e == 'u' ? 4 : 8;
-                            if (i + len >= t.length()) return null;   // the digits are not all here yet
-                            try { out.appendCodePoint(Integer.parseInt(t.substring(i + 1, i + 1 + len), 16)); }
-                            catch (RuntimeException bad) { throw new YamlException(line + 1, "a bad escape in a quoted value"); }
-                            i += len;
-                        }
-                        default -> throw new YamlException(line + 1, "the escape \\" + e + " is not supported");
-                    }
-                }
-            }
-            return null;
+            Gathered g = gather(first, line);
+            String v = unquote(g.text, 0, line, new int[1]);
+            if (v == null) throw new YamlException(line + 1, "a quote that is never closed");
+            if (!stripComment(g.rest).strip().isEmpty()) throw new YamlException(line + 1, "text after a quoted value");
+            return v;
         }
 
         private Object blockScalar(String header, int parent, int line) {
@@ -340,19 +289,71 @@ public final class YamlToJson {
 
         /** A flow collection that starts on line {@code line} and may run over more, until its brackets close. */
         private Object flow(String first, int line) {
-            StringBuilder s = new StringBuilder(first);
+            Gathered g = gather(first, line);
+            int[] pos = {0};
+            Object v;
+            try { v = new Flow(g.text, line).value(pos, 0); }
+            catch (Flow.Unfinished incomplete) { throw new YamlException(line + 1, "a flow collection that is not complete"); }
+            if (!stripComment(g.rest).strip().isEmpty()) throw new YamlException(line + 1, "text after a flow collection");
+            return v;
+        }
+
+        /** What was read of a flow collection or quoted scalar: its text, and what follows it on the line it ended on. */
+        private record Gathered(String text, String rest) {}
+
+        /**
+         * The text of the flow collection or quoted scalar that begins {@code first}, taking lines as it needs them until its
+         * brackets or quote close. One pass over the text, so a long unclosed one costs its length and no more. Comments are
+         * dropped, a line break inside a quoted scalar is folded as YAML folds it (to a space, a blank line to a line feed, an
+         * escaped one to nothing), and a line break inside a flow collection is a space.
+         */
+        private Gathered gather(String first, int line) {
+            boolean flow = first.charAt(0) == '[' || first.charAt(0) == '{';
+            StringBuilder out = new StringBuilder();
+            String cur = first;
+            int depth = 0, blank = 0;
+            char quote = 0;
+            boolean escaped = false, atStart = true, joinTight = false;
             while (true) {
-                int[] pos = {0};
-                try {
-                    Object v = new Flow(s.toString(), line).value(pos, 0);
-                    String after = stripComment(s.substring(pos[0])).strip();
-                    if (!after.isEmpty()) throw new YamlException(line + 1, "text after a flow collection");
-                    return v;
-                } catch (Flow.Unfinished more) {
-                    if (at >= lines.length) throw new YamlException(line + 1, "a bracket that is never closed");
-                    s.append(' ').append(stripComment(lines[at]).strip());
-                    at++;
+                int i = 0;
+                if (!flow && quote == 0) { quote = cur.charAt(0); out.append(quote); i = 1; }
+                for (; i < cur.length(); i++) {
+                    char c = cur.charAt(i);
+                    if (quote != 0) {
+                        out.append(c);
+                        if (quote == '"' && escaped) { escaped = false; continue; }
+                        if (quote == '"' && c == '\\') { escaped = true; continue; }
+                        if (c != quote) continue;
+                        if (quote == '\'' && i + 1 < cur.length() && cur.charAt(i + 1) == '\'') { out.append('\''); i++; continue; }
+                        quote = 0;
+                        if (!flow) return new Gathered(out.toString(), cur.substring(i + 1));
+                        atStart = false;
+                        continue;
+                    }
+                    if (c == '#' && (i == 0 || cur.charAt(i - 1) == ' ' || cur.charAt(i - 1) == '\t')) break;
+                    if (c == ' ' || c == '\t') { out.append(c); continue; }
+                    if ((c == '"' || c == '\'') && atStart) { quote = c; out.append(c); continue; }
+                    out.append(c);
+                    atStart = c == '[' || c == '{' || c == ',' || c == ':';
+                    if (c == '[' || c == '{') depth++;
+                    else if ((c == ']' || c == '}') && --depth == 0) return new Gathered(out.toString(), cur.substring(i + 1));
                 }
+                // The line ended with the text still open: take the next one.
+                if (quote != 0 && escaped) { out.setLength(out.length() - 1); escaped = false; joinTight = true; }
+                String next;
+                while (true) {
+                    if (at >= lines.length) throw new YamlException(line + 1, flow ? "a bracket that is never closed" : "a quote that is never closed");
+                    next = lines[at++].strip();
+                    if (quote != 0 && next.isEmpty()) { blank++; continue; }
+                    break;
+                }
+                if (quote != 0) {
+                    if (blank > 0) out.append("\n".repeat(blank));
+                    else if (!joinTight) out.append(' ');
+                } else out.append(' ');
+                blank = 0;
+                joinTight = false;
+                cur = next;
             }
         }
 
@@ -400,29 +401,74 @@ public final class YamlToJson {
             String k = raw.strip();
             if (k.isEmpty()) throw new YamlException(line, "an empty key");
             if (k.charAt(0) == '"' || k.charAt(0) == '\'') {
-                String v = unquote(k, line - 1, new int[1]);
+                String v = unquote(k, 0, line - 1, new int[1]);
                 if (v == null) throw new YamlException(line, "a quote that is never closed");
                 return v;
             }
             return k;
         }
 
-        /** The text without a comment at its end: a # after a space, outside quotes. */
+        /** The text without a comment at its end: a # after a space, outside quotes. A quote opens a string only where a value starts. */
         static String stripComment(String s) {
             char quote = 0;
+            boolean atStart = true;
             for (int i = 0; i < s.length(); i++) {
                 char c = s.charAt(i);
                 if (quote != 0) {
                     if (quote == '"' && c == '\\') i++;
-                    else if (c == quote) quote = 0;
-                } else if ((c == '"' || c == '\'') && (i == 0 || " [{,:".indexOf(s.charAt(i - 1)) >= 0)) {
+                    else if (c == quote) { quote = 0; atStart = false; }
+                } else if ((c == '"' || c == '\'') && atStart) {
                     quote = c;
                 } else if (c == '#' && (i == 0 || s.charAt(i - 1) == ' ' || s.charAt(i - 1) == '\t')) {
                     return s.substring(0, i);
+                } else if (c != ' ' && c != '\t') {
+                    atStart = c == '[' || c == '{' || c == ',' || c == ':';
                 }
             }
             return s;
         }
+    }
+
+    /** The string the quoted scalar that starts at {@code from} in {@code t} spells, or null when its closing quote is not there; {@code end[0]} is the index after it. */
+    private static String unquote(String t, int from, int line, int[] end) {
+        char q = t.charAt(from);
+        StringBuilder out = new StringBuilder();
+    for (int i = from + 1; i < t.length(); i++) {
+            char ch = t.charAt(i);
+            if (q == '\'') {
+                if (ch == '\'') {
+                    if (i + 1 < t.length() && t.charAt(i + 1) == '\'') { out.append('\''); i++; continue; }
+                    end[0] = i + 1;
+                    return out.toString();
+                }
+                out.append(ch);
+            } else {
+                if (ch == '"') { end[0] = i + 1; return out.toString(); }
+                if (ch != '\\') { out.append(ch); continue; }
+                if (++i >= t.length()) return null;
+                char e = t.charAt(i);
+                switch (e) {
+                    case 'n' -> out.append('\n');
+                    case 't' -> out.append('\t');
+                    case 'r' -> out.append('\r');
+                    case 'b' -> out.append('\b');
+                    case 'f' -> out.append('\f');
+                    case '0' -> out.append('\0');
+                    case '/' -> out.append('/');
+                    case ' ' -> out.append(' ');
+                    case '"', '\\' -> out.append(e);
+                    case 'x', 'u', 'U' -> {
+                        int len = e == 'x' ? 2 : e == 'u' ? 4 : 8;
+                        if (i + len >= t.length()) return null;   // the digits are not all here yet
+                        try { out.appendCodePoint(Integer.parseInt(t.substring(i + 1, i + 1 + len), 16)); }
+                        catch (RuntimeException bad) { throw new YamlException(line + 1, "a bad escape in a quoted value"); }
+                        i += len;
+                    }
+                    default -> throw new YamlException(line + 1, "the escape \\" + e + " is not supported");
+                }
+            }
+        }
+        return null;
     }
 
     private static Literal literal(String json) { return new Literal(json); }
@@ -495,30 +541,11 @@ public final class YamlToJson {
         }
 
         private String quoted(int[] p) {
-            StringBuilder s = new StringBuilder();
-            char q = t.charAt(p[0]);
-            int i = p[0] + 1;
-            for (; i < t.length(); i++) {
-                char c = t.charAt(i);
-                if (q == '\'' && c == '\'') {
-                    if (i + 1 < t.length() && t.charAt(i + 1) == '\'') { s.append('\''); i++; continue; }
-                    p[0] = i + 1;
-                    return s.toString();
-                }
-                if (q == '"' && c == '"') { p[0] = i + 1; return s.toString(); }
-                if (q == '"' && c == '\\') {
-                    if (++i >= t.length()) throw new Unfinished();
-                    char e = t.charAt(i);
-                    switch (e) {
-                        case 'n' -> s.append('\n');
-                        case 't' -> s.append('\t');
-                        case 'r' -> s.append('\r');
-                        case '"', '\\', '/' -> s.append(e);
-                        default -> throw new YamlException(line + 1, "the escape \\" + e + " is not supported in a flow collection");
-                    }
-                } else s.append(c);
-            }
-            throw new Unfinished();
+            int[] end = new int[1];
+            String v = unquote(t, p[0], line, end);
+            if (v == null) throw new Unfinished();
+            p[0] = end[0];
+            return v;
         }
 
         private void skip(int[] p) {
