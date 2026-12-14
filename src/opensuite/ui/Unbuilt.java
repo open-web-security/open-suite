@@ -51,16 +51,6 @@ public final class Unbuilt {
 
     public static final Unbuilt EXT_SCRIPTS = of("OT-EXT-SCRIPTS", "Extensions > Script library > Running saved scripts from the tools");
 
-    // A built-in Android device: planned, and not in the interface yet. It is driven by the standard
-    // Android Emulator with its free rootable images, fetched on first use.
-    private static final String ANDROID = "Android device > ";
-    public static final Unbuilt ANDROID_CT = of("OT-ANDROID-CT", ANDROID + "Proxy certificates that Android 17 accepts (Certificate Transparency, issue 46)");
-    public static final Unbuilt ANDROID_TAB = of("OT-ANDROID-TAB", ANDROID + "A tab showing the device's screen, used with the mouse and keyboard");
-    public static final Unbuilt ANDROID_LIBRARY = of("OT-ANDROID-LIBRARY", ANDROID + "A library of Android versions, fetched on first use, with saved states to roll back to");
-    public static final Unbuilt ANDROID_PROXY = of("OT-ANDROID-PROXY", ANDROID + "The device started with the proxy set and the CA in its system store");
-    public static final Unbuilt ANDROID_FRIDA = of("OT-ANDROID-FRIDA", ANDROID + "Frida on the device, with a script that skips emulator and root checks");
-    public static final Unbuilt ANDROID_SHELL = of("OT-ANDROID-SHELL", ANDROID + "A root shell on the device in a tab, and installing an APK by dropping it");
-
     // Settings pages that lay out a control nothing reads: the value saves and
     // restores, but no code consults it. Each control is disabled on its page by
     // SettingsPage.notYet, with its reference as the tooltip.
@@ -96,9 +86,6 @@ public final class Unbuilt {
                 ? "All of these are on one page: Dashboard > New scan > Scan configuration, with Custom chosen in the list. "
                   + "Each entry names the page in the list on the left, then the section. The controls are there but greyed out. "
                   + "In the code the page is `src/opensuite/dashboard/ScanConfigPanel.java`, and its `notYet(...)` call lists the greyed controls."
-                : "Android device".equals(group)
-                ? "Planned, and not in the interface yet: an Android device inside Open Suite, for testing mobile apps without a phone. "
-                  + "It runs the standard Android Emulator with its free rootable images, and comes up already set to send its traffic through the proxy."
                 : "Settings".equals(group)
                 ? "These save their value and nothing reads it, so the control is disabled on its page by "
                   + "`SettingsPage.notYet` with this reference as its tooltip. The pages are "
