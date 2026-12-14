@@ -23,10 +23,11 @@ Open Suite is a shell that hosts independent tools around one shared context. Tr
 | **Repeater** | Edit and reissue a request in numbered tabs; group tabs and send a group in sequence or in parallel to test race conditions. |
 | **Collaborator** | Out-of-band interaction capture for blind vulnerabilities. |
 | **Organizer** | Stash and annotate interesting requests for later. |
+| **Locator** | Search the project's traffic for text, or for the comments, scripts, references and parameters in it. |
 | **Sequencer** | Token randomness analysis with entropy tests. |
 | **Decoder** | Chained encode, decode and hash transforms. |
 | **Comparer** | Word and byte diffs between requests, responses or arbitrary items. |
-| **Extensions** | Load a Java extension from a jar and run it as a tool, browse the engine's add-on catalogue, read the module API, and keep a library of scripts and custom scan checks. Running saved scripts and custom scan checks is on the roadmap, not yet built. |
+| **Extensions** | Load a Java extension from a jar and run it as a tool, browse the engine's add-on catalogue, read the module API, and keep a library of scripts and custom scan checks. Running saved scripts from the tools is on the roadmap. |
 | **Discover** | A getting-started guide and the live roadmap. |
 
 Right-click any request or response to send it between tools. Settings for every tool live in one Settings dialog (the gear in the top bar), including session handling rules, the testing browser and the scan configuration library.

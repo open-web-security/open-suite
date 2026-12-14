@@ -10,7 +10,7 @@ lead: A proxy-first workspace for web application testing, ready to run from one
 
 Open Suite captures, inspects, replays and edits the traffic between a browser and a web application. It also crawls and audits a target for real vulnerabilities, with findings from the ZAP engine shown in a clear issue view. Everything sits in one window, with the whole toolset one click away.
 
-It is built for penetration testers, bug bounty hunters, AppSec engineers and students who want a professional intercepting-proxy workflow without a commercial licence.
+It is built for penetration testers, bug bounty hunters, AppSec engineers and students.
 
 ## Supported platforms
 

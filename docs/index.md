@@ -58,7 +58,7 @@ description: Free and open-source web security testing - an intercepting proxy a
         <li>{% include check.html %}<div><strong>Newest first, everywhere.</strong><span>History, logger, intruder results and collaborator interactions show what just happened at the top.</span></div></li>
         <li>{% include check.html %}<div><strong>One self-contained file.</strong><span>Every release carries its own Java runtime, scan engine and testing browser.</span></div></li>
         <li>{% include check.html %}<div><strong>Open and hackable.</strong><span>AGPL v3.0, with a documented tool contract and Java extensions loaded from a jar.</span></div></li>
-        <li>{% include check.html %}<div><strong>Built in the open.</strong><span>A public <a href="https://github.com/open-web-security/open-suite/blob/main/ROADMAP.md">roadmap</a> and contributions credited in the repository. No AI features, by design.</span></div></li>
+        <li>{% include check.html %}<div><strong>Built in the open.</strong><span>The code, the issues, every release and a public <a href="https://github.com/open-web-security/open-suite/blob/main/ROADMAP.md">roadmap</a> are on GitHub.</span></div></li>
       </ul>
     </div>
   </div>
