@@ -250,7 +250,7 @@ public final class ScanConfigPanel extends JPanel {
         custom.add(pages, BorderLayout.CENTER);
         add(custom, BorderLayout.CENTER);
         // What the scan engine cannot do yet stays on the page, greyed, so the page keeps its shape.
-        notYet(crawlStrategy, crawlSpeed, crawlTimeouts, crawlTimeoutPct, crawlAuthFailures, crawlRetries,
+        notYet(crawlStrategy, crawlSpeed, crawlAuthFailures, crawlRetries,
                 authenticatedOnly, selfRegister, triggerFailures,
                 fetchOutOfScope, resourceTimeout, hiddenLinkCount, clickPointer, fragments,
                 skipIneffective, maintainSession, followRedirects, parallelPhases, consolidatePassive,
@@ -377,11 +377,11 @@ public final class ScanConfigPanel extends JPanel {
                 OptionsPage.fieldRow("Maximum wait to establish a connection:", crawlConnectSecs, "seconds"),
                 OptionsPage.fieldRow("Maximum wait to complete the request after connecting:", crawlRequestSecs, "seconds"));
         p.section("Handling repeated timeouts during crawl",
-                Ui.note("What Open Suite does when requests keep timing out during the crawl."),
+                Ui.note("What Open Suite does when requests keep going unanswered during the crawl. A request gets no answer when the site has not replied within the crawl's time limit above (or the general one) and two seconds more; with no limit set, none can. The percentage is judged once 20 requests have been answered or have failed, counting from the start of the crawl or from when you resume it."),
                 para("Pause the crawl if:"),
                 Box.createVerticalStrut(3),
-                OptionsPage.indent(row(crawlTimeouts, plain("consecutive requests time out")), 5),
-                OptionsPage.indent(row(crawlTimeoutPct, plain("% of all requests time out")), 5),
+                OptionsPage.indent(row(crawlTimeouts, plain("consecutive requests get no answer")), 5),
+                OptionsPage.indent(row(crawlTimeoutPct, plain("% of all requests get no answer")), 5),
                 OptionsPage.indent(row(crawlAuthFailures, plain("consecutive authentication failures")), 5),
                 Box.createVerticalStrut(4),
                 row(Ui.label("After the crawl, do"), crawlRetries, plain("follow-up passes to retry requests that timed out.")));
@@ -587,7 +587,7 @@ public final class ScanConfigPanel extends JPanel {
     static ScanConfig customDefaults() {
         ScanConfig b = ScanConfig.preset("Balanced");
         return new ScanConfig("Custom", 4, 150, true, true, 0, 10, 0, "MEDIUM", "MEDIUM", b.injectableMask(), b.rpcMask(), 0, 0,
-                new ScanConfig.Options(true, true, true, true, "", -1, -1, 1500, 0, null, false, 1000, true, true, true));
+                new ScanConfig.Options(true, true, true, true, "", -1, -1, 1500, 0, null, false, 1000, true, true, true, new ScanConfig.PauseLimits(15, 0)));
     }
 
     /**
@@ -646,6 +646,8 @@ public final class ScanConfigPanel extends JPanel {
         requestTimeout.setText(o.auditTimeoutSecs() < 0 ? "" : String.valueOf(o.auditTimeoutSecs()));
         put(maxLocations, o.maxLocations(), true);
         put(maxRequests, o.maxRequests(), true);
+        put(crawlTimeouts, o.crawlPause().consecutive(), true);
+        put(crawlTimeoutPct, o.crawlPause().percent(), true);
         apiGraphqlCommon.setSelected(o.graphqlCommon());
         apiDefinitions.setSelected(o.apiDefinitions());
         apiWsdl.setSelected(o.wsdl());
@@ -676,7 +678,8 @@ public final class ScanConfigPanel extends JPanel {
                 timeoutOf(crawlConnectSecs, crawlRequestSecs), timeoutOf(connectTimeout, requestTimeout),
                 intOf(maxLocations, 0), intOf(maxRequests, 0), skips,
                 apiGraphqlCommon.isSelected(), intOf(sitemapItems, 0),
-                apiDefinitions.isSelected(), apiWsdl.isSelected(), apiGraphql.isSelected());
+                apiDefinitions.isSelected(), apiWsdl.isSelected(), apiGraphql.isSelected(),
+                new ScanConfig.PauseLimits(intOf(crawlTimeouts, 0), intOf(crawlTimeoutPct, 0)));
     }
 
     /** The engine configuration the controls describe. */

@@ -155,6 +155,23 @@ public final class ScanWizardTest {
             Expect.isTrue(!back.readsWsdl() && !back.asksGraphql(), "and neither step runs");
         });
 
+        check("the limits on unanswered requests in a crawl are live boxes that reach the configuration and read back from it", () -> {
+            ScanConfigPanel panel = new ScanConfigPanel(ScanConfigPanel.Mode.CRAWL_AND_AUDIT);
+            panel.apply(ScanConfigPanel.customDefaults());
+            Expect.equal(panel.config().more().crawlPause(), new opensuite.engine.ScanConfig.PauseLimits(15, 0), "Custom pauses after fifteen in a row, as the box says");
+            opensuite.engine.ScanConfig base = panel.config();
+            panel.apply(base.with(new opensuite.engine.ScanConfig.Options(true, true, true, true, "", -1, -1, 0, 0, null, false, 0, true, true, true,
+                    new opensuite.engine.ScanConfig.PauseLimits(77, 33))));
+            Expect.equal(panel.config().more().crawlPause(), new opensuite.engine.ScanConfig.PauseLimits(77, 33), "both limits read back");
+            for (String shown : new String[]{"77", "33"}) {
+                javax.swing.JTextField box = fieldHolding(panel, shown);
+                Expect.isTrue(box != null, "a box shows " + shown);
+                Expect.isTrue(box.isEnabled() && !ScanConfigPanel.NOT_YET.equals(box.getToolTipText()), shown + " is a live box, not a greyed one");
+            }
+            panel.apply(base.with(new opensuite.engine.ScanConfig.Options(true, true, true, true, "", -1, -1, 0, 0, null, false, 0, true, true, true)));
+            Expect.equal(panel.config().more().crawlPause(), opensuite.engine.ScanConfig.PauseLimits.OFF, "a configuration with none leaves both boxes empty");
+        });
+
         check("the options of a custom configuration reach the engine's settings and survive saving", () -> {
             ScanConfigPanel panel = new ScanConfigPanel(ScanConfigPanel.Mode.CRAWL_AND_AUDIT);
             panel.apply(ScanConfigPanel.customDefaults());
@@ -220,5 +237,17 @@ public final class ScanWizardTest {
         if (c instanceof java.awt.Container k) {
             for (java.awt.Component ch : k.getComponents()) collect(ch, out);
         }
+    }
+
+    /** The first text box under a component that holds exactly this text. */
+    private static javax.swing.JTextField fieldHolding(java.awt.Container in, String text) {
+        for (java.awt.Component c : in.getComponents()) {
+            if (c instanceof javax.swing.JTextField f && text.equals(f.getText())) return f;
+            if (c instanceof java.awt.Container sub) {
+                javax.swing.JTextField found = fieldHolding(sub, text);
+                if (found != null) return found;
+            }
+        }
+        return null;
     }
 }

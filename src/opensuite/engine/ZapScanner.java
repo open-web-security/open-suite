@@ -397,6 +397,7 @@ public final class ZapScanner {
             if (crawlTask.cancelled()) break;
             String site = seed.service().url();
             Crawl c = new Crawl(seed);
+            c.watch = watchFor(site, cfg.more(), crawlTask);
             crawls.add(c);
             sites.set(site, opensuite.core.SiteProgress.Status.CRAWLING, "");
             if (!several) {
@@ -434,6 +435,8 @@ public final class ZapScanner {
         ScanGate.running(crawlTask.number, crawls.size() == 1 && crawls.get(0).sid != null ? "S" + crawls.get(0).sid : null);
         long crawlLimit = cfg.crawlDurationMin() > 0 ? cfg.crawlDurationMin() * 60_000L : Long.MAX_VALUE;
         boolean zapPaused = false;
+        boolean notAnswering = false;   // paused here because a site stopped answering
+        long pausedAt = 0;
         int lastLoc = -1;
         while (true) {
             // A crawl still being started is neither running nor over. One that could not be started has failed.
@@ -467,6 +470,7 @@ public final class ZapScanner {
                     ScanGate.hold(api, crawlTask.number, held);   // a pause sends nothing more
                     for (Crawl c : active) { final String id = c.sid; stopQuietly(() -> api.spiderPause(id)); }
                     zapPaused = true;
+                    pausedAt = System.currentTimeMillis();
                 }
                 Thread.sleep(500);
                 continue;
@@ -475,6 +479,16 @@ public final class ZapScanner {
                 for (Crawl c : active) { final String id = c.sid; stopQuietly(() -> api.spiderResume(id)); }
                 ScanGate.release(api, crawlTask.number);
                 zapPaused = false;
+                // A pause is not crawling time: the crawl's time limit does not run while the scan waits.
+                long waited = System.currentTimeMillis() - pausedAt;
+                for (Crawl c : active) c.heldFor(waited);
+            }
+            if (notAnswering) {
+                // Paused for a site that was not answering and resumed by the user, whether or not the engine was held in between:
+                // judge the site from here on.
+                notAnswering = false;
+                if (crawlTask.note().startsWith(NOT_ANSWERING)) crawlTask.setNote("");   // another note is another's
+                for (Crawl c : active) restartWatch(c, crawlTask);
             }
             long now = System.currentTimeMillis();
             for (Crawl c : active) {
@@ -495,6 +509,7 @@ public final class ZapScanner {
                     sites.set(site, opensuite.core.SiteProgress.Status.FAILED, "The engine lost the crawl");
                     continue;
                 }
+                if (c.watch != null && now - c.watchedAt >= FAILURE_POLL_MS && pauseIfNotAnswering(crawlTask, c, now)) { notAnswering = true; break; }
                 int own = locations(site);
                 if (own >= 0) {
                     sites.locations(site, own);
@@ -999,7 +1014,7 @@ public final class ZapScanner {
     }
 
     /** One site's crawl as the engine runs it. */
-    private static final class Crawl {
+    static final class Crawl {
         final Seed seed;
         volatile String sid;        // the engine's number for it, once it has started
         volatile String error;      // why it could not be started, if it could not
@@ -1008,7 +1023,91 @@ public final class ZapScanner {
         int lastLoc = -1;
         int lost;   // unreadable status readings in a row
         boolean over;
+        /** Judges whether the site has stopped answering; null when the configuration sets no limit or it cannot be judged. */
+        FailureWatch watch;
+        long watchedAt;
         Crawl(Seed seed) { this.seed = seed; }
+
+        /** The crawl was held for this long: its clocks, for the time limit and for a stalled crawl, do not count it. */
+        void heldFor(long millis) {
+            began += millis;
+            lastNew += millis;
+        }
+    }
+
+    /** How often a crawl's unanswered requests are looked at, in milliseconds. */
+    static final long FAILURE_POLL_MS = 2_000;
+    /** What a task's note says while its crawl is paused because a site stopped answering; the site follows. */
+    static final String NOT_ANSWERING = "Site not answering";
+
+    /**
+     * The watch for a site's crawl, or null when the configuration sets no limit on unanswered requests, or one cannot
+     * be kept: the engine's add-on is too old, the engine has no timeout so no request can be late, or the add-on
+     * could not be asked. In those cases the task's card, its log and the alerts say so, so a limit that is set is
+     * never quietly absent.
+     */
+    private FailureWatch watchFor(String site, ScanConfig.Options o, ScanTask task) {
+        if (!o.crawlPause().any()) return null;
+        String why;
+        try {
+            if (api.gateVersion() < ZapApi.OUTCOMES_NEEDS_GATE)
+                why = "the engine's Open Suite add-on is older than version " + ZapApi.OUTCOMES_NEEDS_GATE;
+            else if (timeoutFor(o.crawlTimeoutSecs()) <= 0)
+                why = "no time limit on a request is set, so none can go unanswered for too long";
+            else {
+                String at = FailureWatch.hostPort(site);
+                return new FailureWatch(o.crawlPause(), at, api.outcomes(at).crawl());
+            }
+        } catch (Exception e) {
+            why = String.valueOf(e.getMessage());
+        }
+        String what = "Not watching for requests that get no answer at " + site + ": " + why + ". The crawl will not pause if the site stops answering.";
+        task.log(what);
+        task.setCaution("not watching for a site that stops answering", what);
+        ctx.alert("scanner", "Scan " + task.number + ": " + what);
+        return null;
+    }
+
+    /**
+     * Look at how a site's crawl is faring and, when the site has stopped answering, pause the crawl and say so on the
+     * task and in the alerts. The crawl loop then holds the engine as it does for any pause. A watch that cannot ask the
+     * engine is dropped, once, with a line in the task's log. Returns whether it paused.
+     */
+    private boolean pauseIfNotAnswering(ScanTask task, Crawl c, long nowMs) {
+        c.watchedAt = nowMs;
+        String reason;
+        try {
+            reason = c.watch.reason(c.watch.read(api));
+        } catch (Exception e) {
+            dropWatch(c, task, e);
+            return false;
+        }
+        if (reason == null || task.state() != ScanTask.State.RUNNING) return false;
+        String site = c.seed.service().url();
+        String what = "Crawl of " + site + " paused: " + reason + ". The whole scan is paused: resume it from the Dashboard when the site is back. "
+                + "The count starts again when you resume.";
+        task.setNote(NOT_ANSWERING + ": " + site);
+        task.log(what);
+        ctx.alert("scanner", "Scan " + task.number + ": " + what);
+        task.setState(ScanTask.State.PAUSED);   // last: whoever sees the pause finds the note and the log already there
+        ctx.taskChanged(task);
+        return true;
+    }
+
+    /** Judge a site from now on, after the crawl was paused for it and resumed. */
+    private void restartWatch(Crawl c, ScanTask task) {
+        if (c.watch == null) return;
+        try {
+            c.watch.restart(c.watch.read(api));
+        } catch (Exception e) {
+            dropWatch(c, task, e);
+        }
+    }
+
+    /** The engine cannot be asked how a site's requests fare: stop watching it, and say so once. */
+    private static void dropWatch(Crawl c, ScanTask task, Exception why) {
+        c.watch = null;
+        task.log("Stopped watching for requests that get no answer at " + c.seed.service().url() + ": " + why.getMessage());
     }
 
     /** Whether the user asked for this site to be left out; if so it is marked and said, once. */

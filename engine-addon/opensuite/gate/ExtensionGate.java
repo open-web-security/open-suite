@@ -85,7 +85,7 @@ public class ExtensionGate extends ExtensionAdaptor implements HttpSenderListene
             org.apache.commons.httpclient.URI u = msg.getRequestHeader().getURI();
             int port = u.getPort();
             if (port < 0) port = "https".equalsIgnoreCase(u.getScheme()) ? 443 : 80;
-            site = u.getHost() + ":" + port;
+            site = u.getHost().toLowerCase(java.util.Locale.ROOT) + ":" + port;
             url = u.toString();
         } catch (Exception e) {
             return;
@@ -101,10 +101,31 @@ public class ExtensionGate extends ExtensionAdaptor implements HttpSenderListene
         } catch (RuntimeException e) {
             // A request is never lost to a fault here: it goes out as it was.
         }
+        if (initiator != HttpSender.AJAX_SPIDER_INITIATOR)
+            OUTCOMES.sent(outcomeKey(initiator, site), msg, System.nanoTime(), allowedNanos());
     }
 
     @Override
-    public void onHttpResponseReceive(HttpMessage msg, int initiator, HttpSender sender) { }
+    public void onHttpResponseReceive(HttpMessage msg, int initiator, HttpSender sender) {
+        if (initiator == HttpSender.ACTIVE_SCANNER_INITIATOR || initiator == HttpSender.SPIDER_INITIATOR) OUTCOMES.answered(msg);
+    }
+
+    /** How long past the engine's own timeout an answer is waited for before it counts as failed: the engine reads a body after its timeout has been met. */
+    static final long GRACE_NANOS = 2_000_000_000L;
+
+    /** How long a request sent now may take: the engine's timeout and a grace, or zero when the engine has no timeout. */
+    static long allowedNanos() {
+        int secs = org.parosproxy.paros.model.Model.getSingleton().getOptionsParam().getConnectionParam().getTimeoutInSecs();
+        return secs <= 0 ? 0 : secs * 1_000_000_000L + GRACE_NANOS;
+    }
+
+    /** How the crawl's and the audit's requests have fared, by {@link #outcomeKey}; asked for by {@link GateApi}. */
+    static final Outcomes OUTCOMES = new Outcomes();
+
+    /** The key a request is counted under: what sent it, "crawl" or "audit", and the site as host:port. */
+    static String outcomeKey(int initiator, String site) {
+        return (initiator == HttpSender.ACTIVE_SCANNER_INITIATOR ? "audit " : "crawl ") + site;
+    }
 
     /** The login senders already told to keep no cookies. */
     private static final java.util.Set<HttpSender> NO_COOKIES = java.util.Collections.synchronizedSet(

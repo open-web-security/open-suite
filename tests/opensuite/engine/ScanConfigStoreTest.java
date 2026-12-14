@@ -40,6 +40,20 @@ public final class ScanConfigStoreTest {
                 Expect.equal(load("Plain").more(), ScanConfig.Options.DEFAULT, "a configuration without them keeps the engine's own");
             });
 
+            Harness.test("the limits on unanswered requests are saved, and a configuration saved without them has none", () -> {
+                ScanConfig.Options o = new ScanConfig.Options(true, true, true, false, "", -1, -1, 0, 0, null, false, 0, true, true, true,
+                        new ScanConfig.PauseLimits(12, 40));
+                save("Patient", ScanConfig.preset("Fast").with(o));
+                Expect.equal(load("Patient").more().crawlPause(), new ScanConfig.PauseLimits(12, 40), "both limits come back");
+                Expect.equal(load("Plain").more().crawlPause(), ScanConfig.PauseLimits.OFF, "none for one saved before there were limits");
+            });
+
+            Harness.test("a damaged limit on unanswered requests is none, and one out of range is brought into it", () -> {
+                Expect.equal(new ScanConfig.PauseLimits(-5, 250), new ScanConfig.PauseLimits(0, 100), "negative is off, over a hundred percent is a hundred");
+                Expect.isFalse(new ScanConfig.PauseLimits(0, 0).any(), "two zeros set nothing");
+                Expect.isTrue(new ScanConfig.PauseLimits(0, 1).any(), "a share alone is a limit");
+            });
+
             Harness.test("a saved configuration loads back with every value intact", () -> {
                 ScanConfig c = new ScanConfig("mine", 7, 15, false, true, 20, 4, 300,
                         "HIGH", "LOW", ScanConfig.INJECT_QUERY | ScanConfig.INJECT_COOKIE,

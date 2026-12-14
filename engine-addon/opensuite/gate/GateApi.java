@@ -17,7 +17,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Three views. One lists the alerts raised since a given one; one tells
+ * Four views. One tells how a site's requests have fared (see {@link Outcomes}); one lists the alerts raised since a given one; one tells
  * which rules an audit has started on which addresses ({@link RuleSteps});
  * one gives the requests recorded since a given one.
  *
@@ -45,6 +45,7 @@ public class GateApi extends ApiImplementor {
     private static final String VIEW_MESSAGES = "messages";
     private static final String VIEW_LAST_MESSAGE = "lastMessage";
     private static final String VIEW_COPIES = "copies";
+    private static final String VIEW_OUTCOMES = "outcomes";
     private static final String ACTION_RECORD = "recordFile";
     private static final int MOST = 2000;
     /** The most steps given in one answer; the caller asks again for the rest. */
@@ -56,6 +57,7 @@ public class GateApi extends ApiImplementor {
         addApiView(new ApiView(VIEW_MESSAGES, new String[]{"after"}, new String[]{"count"}));
         addApiView(new ApiView(VIEW_LAST_MESSAGE));
         addApiView(new ApiView(VIEW_COPIES));
+        addApiView(new ApiView(VIEW_OUTCOMES, new String[]{"site"}));
         addApiAction(new ApiAction(ACTION_RECORD, new String[]{"file"}));
     }
 
@@ -81,6 +83,7 @@ public class GateApi extends ApiImplementor {
     public ApiResponse handleApiView(String name, JSONObject params) throws ApiException {
         if (VIEW_RULE_STEPS.equals(name)) return ruleSteps(params);
         if (VIEW_MESSAGES.equals(name)) return messages(params);
+        if (VIEW_OUTCOMES.equals(name)) return outcomes(params);
         if (VIEW_COPIES.equals(name)) {
             // Where Open Suite puts the copies of its traffic, and the most of a body the engine keeps.
             Map<String, String> out = new LinkedHashMap<>();
@@ -125,6 +128,27 @@ public class GateApi extends ApiImplementor {
         } catch (Exception e) {
             throw new ApiException(ApiException.Type.INTERNAL_ERROR, e.getMessage());
         }
+    }
+
+    /**
+     * How the requests the crawl and the audit sent to one site, given as host:port, have fared: how many went out,
+     * how many were answered, how many failed, and how many failed in a row (see {@link Outcomes}). A request is
+     * failed when it was still waiting for its answer after the engine's timeout and a grace.
+     */
+    private ApiResponse outcomes(JSONObject params) throws ApiException {
+        String site = params.containsKey("site") ? params.getString("site").trim() : "";
+        if (site.isEmpty()) throw new ApiException(ApiException.Type.MISSING_PARAMETER, "site");
+        site = site.toLowerCase(java.util.Locale.ROOT);
+        long now = System.nanoTime();
+        Map<String, String> out = new LinkedHashMap<>();
+        for (String what : new String[]{"crawl", "audit"}) {
+            Outcomes.Count c = ExtensionGate.OUTCOMES.of(what + " " + site, now);
+            out.put(what + ".sent", String.valueOf(c.sent()));
+            out.put(what + ".answered", String.valueOf(c.answered()));
+            out.put(what + ".failed", String.valueOf(c.failed()));
+            out.put(what + ".streak", String.valueOf(c.streak()));
+        }
+        return new ApiResponseSet<>(VIEW_OUTCOMES, out);
     }
 
     private static int number(JSONObject params, String key) throws ApiException {
