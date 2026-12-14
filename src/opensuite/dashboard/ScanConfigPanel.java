@@ -377,11 +377,11 @@ public final class ScanConfigPanel extends JPanel {
                 OptionsPage.fieldRow("Maximum wait to establish a connection:", crawlConnectSecs, "seconds"),
                 OptionsPage.fieldRow("Maximum wait to complete the request after connecting:", crawlRequestSecs, "seconds"));
         p.section("Handling repeated timeouts during crawl",
-                Ui.note("What Open Suite does when requests keep going unanswered during the crawl. A request gets no answer when the site has not replied within the crawl's time limit above (or the general one) and two seconds more; with no limit set, none can. The percentage is judged once 20 requests have been answered or have failed, counting from the start of the crawl or from when you resume it."),
+                Ui.note("What Open Suite does when requests keep timing out during the crawl."),
                 para("Pause the crawl if:"),
                 Box.createVerticalStrut(3),
-                OptionsPage.indent(row(crawlTimeouts, plain("consecutive requests get no answer")), 5),
-                OptionsPage.indent(row(crawlTimeoutPct, plain("% of all requests get no answer")), 5),
+                OptionsPage.indent(row(crawlTimeouts, plain("consecutive requests time out")), 5),
+                OptionsPage.indent(row(crawlTimeoutPct, plain("% of all requests time out")), 5),
                 OptionsPage.indent(row(crawlAuthFailures, plain("consecutive authentication failures")), 5),
                 Box.createVerticalStrut(4),
                 row(Ui.label("After the crawl, do"), crawlRetries, plain("follow-up passes to retry requests that timed out.")));
@@ -1008,7 +1008,7 @@ public final class ScanConfigPanel extends JPanel {
             col.setOpaque(false);
             JLabel icon = new JLabel(Glyphs.bolt(48, Ui.ACCENT));
             JLabel h = Ui.heading("Extend the scanner with custom scan checks");
-            JTextArea t = Ui.note("Enabled custom checks read each response a scan crawls, and proxied responses while live audit is on, in scope. During a scan a check can also send requests of its own, to the server of the message it is checking and at most " + opensuite.script.api.Http.MAX_REQUESTS + " for each message; on proxied responses and the history it sends nothing. Custom checks are stored in the Script library under Extensions.");
+            JTextArea t = Ui.note("Enabled custom checks read each response a scan crawls, and proxied responses while live audit is on, in scope. Scans let them send requests. Custom checks are stored in the Script library under Extensions.");
             Ui.sizeNote(t, 420);
             JButton learn = Ui.button("Learn more");
             learn.addActionListener(e -> opensuite.ui.Unbuilt.openProject(this));

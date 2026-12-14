@@ -55,7 +55,7 @@ public class ExtensionsTool implements ToolModule {
                 opensuite.script.ScriptKind.SCAN_CHECK,
                 "Custom scan checks",
                 "Extend the scanner with your own checks. A custom scan check is a script that inspects a request "
-              + "and its response and reports issues. Enabled checks read each response a scan crawls, and proxied responses while live audit is on, in scope. During a scan a check can also send requests of its own, to the server of the message it is checking and at most " + opensuite.script.api.Http.MAX_REQUESTS + " for each message; on proxied responses and the history it sends nothing.",
+              + "and its response and reports issues. Enabled checks read each response a scan crawls, and proxied responses while live audit is on, in scope. Scans let them send requests.",
                 "Extend the scanner with custom scan checks",
                 "Write a check once and the scanner applies it to each response it sees. To get started, add the sample, create a new check or import one.",
                 checker(ctx), ctx == null ? null : new ScanCheckControls(ctx.scanChecks()));
