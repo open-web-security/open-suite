@@ -42,9 +42,3 @@ their respective owners.
   CC BY 2.5.
 - The **Free Software Foundation Europe** logo is from Wikimedia Commons, by
   FSFE, licensed CC BY-SA 3.0.
-
-# Contributors
-
-Open Suite is built by its community, and every contribution is credited. The
-list of contributors and issue reporters lives in
-[CONTRIBUTORS.md](CONTRIBUTORS.md), which is the single place it is kept.
