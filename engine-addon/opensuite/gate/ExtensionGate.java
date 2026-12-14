@@ -65,6 +65,18 @@ public class ExtensionGate extends ExtensionAdaptor implements HttpSenderListene
         hook.addApiImplementor(new GateApi());
     }
 
+    @Override
+    public void postInit() {
+        super.postInit();
+        ParamNames.register();
+    }
+
+    @Override
+    public void unload() {
+        ParamNames.unregister();
+        super.unload();
+    }
+
     @Override public boolean canUnload() { return true; }
     @Override public String getAuthor() { return "Open Suite"; }
     @Override public String getDescription() { return "Holds scanner requests while a scan's session is being restored or the scan is paused, applies the scan's session, reports which rules an audit has run on which addresses, and takes in copies of Open Suite's proxy traffic for the passive checks."; }

@@ -47,6 +47,7 @@ public class GateApi extends ApiImplementor {
     private static final String VIEW_COPIES = "copies";
     private static final String VIEW_OUTCOMES = "outcomes";
     private static final String ACTION_RECORD = "recordFile";
+    private static final String ACTION_POINT_KINDS = "pointKinds";
     private static final int MOST = 2000;
     /** The most steps given in one answer; the caller asks again for the rest. */
     private static final int STEPS = 50_000;
@@ -59,6 +60,7 @@ public class GateApi extends ApiImplementor {
         addApiView(new ApiView(VIEW_COPIES));
         addApiView(new ApiView(VIEW_OUTCOMES, new String[]{"site"}));
         addApiAction(new ApiAction(ACTION_RECORD, new String[]{"file"}));
+        addApiAction(new ApiAction(ACTION_POINT_KINDS, new String[]{"query", "form"}));
     }
 
     @Override public String getPrefix() { return PREFIX; }
@@ -69,6 +71,7 @@ public class GateApi extends ApiImplementor {
      */
     @Override
     public ApiResponse handleApiAction(String name, JSONObject params) throws ApiException {
+        if (ACTION_POINT_KINDS.equals(name)) return pointKinds(params);
         if (!ACTION_RECORD.equals(name)) throw new ApiException(ApiException.Type.BAD_ACTION);
         try {
             return new ApiResponseElement("recorded", String.valueOf(Copies.recordFile(params.getString("file"))));
@@ -77,6 +80,22 @@ public class GateApi extends ApiImplementor {
         } catch (Exception e) {
             throw new ApiException(ApiException.Type.INTERNAL_ERROR, String.valueOf(e));
         }
+    }
+
+    /**
+     * Ask for the kinds of insertion point beyond the engine's own: for now the names of query parameters and of form
+     * parameters ({@link ParamNames}), each {@code true} or {@code false}. The answer says what is now asked for.
+     */
+    private static ApiResponse pointKinds(JSONObject params) throws ApiException {
+        boolean query = flag(params, "query"), form = flag(params, "form");
+        ParamNames.use(query, form);
+        return new ApiResponseElement("names", "query=" + query + ",form=" + form);
+    }
+
+    private static boolean flag(JSONObject params, String name) throws ApiException {
+        String v = params.containsKey(name) ? params.getString(name).trim() : "";
+        if (!v.equals("true") && !v.equals("false")) throw new ApiException(ApiException.Type.ILLEGAL_PARAMETER, name);
+        return v.equals("true");
     }
 
     @Override

@@ -38,7 +38,6 @@ All of these are on one page: Dashboard > New scan > Scan configuration, with Cu
 | Insertion points strategy > Nested insertion points | `OT-SCAN-POINTS-NESTED` |
 | Login behaviour > Authenticated crawl only, and Testing login functions | `OT-SCAN-LOGIN` |
 | Discovery logic > Maximum hidden links to follow | `OT-SCAN-DISCOVERY-LIMITS` |
-| Insertion points strategy > Set insertion point types > Parameter name | `OT-SCAN-POINTS-NAME` |
 | Audit behaviour > Audit strategy (the four tick boxes), and Issue noise reduction | `OT-SCAN-AUDIT-STRATEGY` |
 | Insertion points strategy > Handling frequent insertion points | `OT-SCAN-POINTS-FREQUENT` |
 | Insertion points strategy > Payload relocation rules | `OT-SCAN-POINTS-RELOCATE` |
@@ -46,4 +45,4 @@ All of these are on one page: Dashboard > New scan > Scan configuration, with Cu
 | Discovery logic > Click all pointer clickable elements, and Application uses fragments for routing | `OT-SCAN-CLICKS` |
 | JavaScript analysis > Static analysis, missing site resources and the two time limits | `OT-SCAN-JAVASCRIPT` |
 
-21 open items.
+20 open items.
