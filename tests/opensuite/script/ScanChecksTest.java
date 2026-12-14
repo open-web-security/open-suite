@@ -45,6 +45,12 @@ public final class ScanChecksTest {
         final List<String> alerts = Collections.synchronizedList(new ArrayList<>());
         final MessageStore store;
         final ScanChecks checks;
+        /** The requests checks sent, and what the server answers to one (null: it does not answer). */
+        final List<HttpMessage> sent = Collections.synchronizedList(new ArrayList<>());
+        final java.util.concurrent.atomic.AtomicBoolean cutShort = new java.util.concurrent.atomic.AtomicBoolean();
+        volatile boolean hang;
+        volatile java.util.function.Function<HttpMessage, HttpMessage> server = req ->
+                new HttpMessage(Bytes.bytes("HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\n\r\nvulnerable"));
 
         Rig() { this(null, 0); }
 
@@ -56,7 +62,10 @@ public final class ScanChecksTest {
         Rig(SuiteContext ctx, long watch) { this(ctx, watch, 200); }
 
         /** @param timeout what a check is given on one message, in milliseconds */
-        Rig(SuiteContext ctx, long watch, long timeout) {
+        Rig(SuiteContext ctx, long watch, long timeout) { this(ctx, watch, timeout, 5000); }
+
+        /** @param sendingTimeout what a check that sends is given on one message, in milliseconds */
+        Rig(SuiteContext ctx, long watch, long timeout, long sendingTimeout) {
             try { dir = Files.createTempDirectory("scan-checks-"); } catch (IOException e) { throw new AssertionError(e); }
             Settings settings = new Settings();
             settings.remove(EnabledScripts.key(ScriptKind.SCAN_CHECK));
@@ -67,7 +76,17 @@ public final class ScanChecksTest {
                     : new ScanChecks.Findings(found::add, p -> { synchronized (found) { return (int) found.stream().filter(p).count(); } },
                             p -> { synchronized (found) { int n = 0; for (Issue i : new ArrayList<>(found)) if (p.test(i)) { found.remove(i); n++; } return n; } });
             checks = new ScanChecks(COMPILER, new ScriptLibrary(dir), enabled, findings, alerts::add,
-                    (svc, path) -> svc.host().equals("example.test"), store, timeout, 100, watch);
+                    (svc, path) -> svc.host().equals("example.test"), store, timeout, 100, watch,
+                    new ScanChecks.Sending((svc, request, cancel) -> {
+                        sent.add(request);
+                        if (hang) {
+                            // A server that never answers: held until the check's run is cut short.
+                            while (!cancel.cancelled()) Thread.onSpinWait();
+                            cutShort.set(true);
+                            throw new IOException("cancelled");
+                        }
+                        return server.apply(request);
+                    }, sendingTimeout));
         }
 
         void write(String name, String body) {
@@ -154,6 +173,126 @@ public final class ScanChecksTest {
                 pause(200);
                 Expect.equal(r.found.size(), 1, "nothing else");
                 Expect.equal(r.checks.status("a-null").failed(), 0, "null is not a failure");
+            }
+        });
+
+        Harness.test("a check in a scan sends a request to its own server and reports what the answer shows", () -> {
+            try (Rig r = new Rig()) {
+                r.script("probe", "HttpRequestResponse got = http.send(base.request().withHeader(\"X-Probe\", \"1\"));\n"
+                        + "if (!got.hasResponse() || !got.response().bodyText().contains(\"vulnerable\")) return List.of();\n"
+                        + "return List.of(Issue.of(\"Probe answered\", Issue.Severity.LOW));", true);
+                r.checks.submit(entry("crawl", "/page"), "Scan 1", () -> true);
+                Expect.isTrue(await(() -> r.count("Probe answered") == 1, 5000), "the finding that rests on the answer");
+                Expect.equal(r.sent.size(), 1, "one request sent");
+                Expect.equal(r.sent.get(0).header("X-Probe"), "1", "it is the changed request");
+                Expect.equal(r.sent.get(0).path(), "/page", "to the message's own path");
+            }
+        });
+
+        Harness.test("live traffic and a run on the history never send: the check fails with the reason", () -> {
+            try (Rig r = new Rig()) {
+                r.script("probe", "http.send(base.request()); return List.of();", true);
+                r.checks.live(true);
+                r.store.add(entry("proxy", "/live"));
+                Expect.isTrue(await(() -> r.checks.status("probe").failed() == 1, 5000), "the live run failed");
+                Expect.isTrue(r.checks.status("probe").lastError().contains("only while a scan runs"), "says why: " + r.checks.status("probe").lastError());
+                r.checks.live(false);
+                ScanChecks.Run run = r.checks.runOnHistory("probe", () -> false);
+                Expect.equal(run.failed(), 1, "the history run failed too");
+                Expect.equal(r.sent.size(), 0, "and nothing was sent");
+            }
+        });
+
+        Harness.test("a check cannot send to another server, and not more than the limit for one message", () -> {
+            try (Rig r = new Rig()) {
+                r.script("other", "return List.of(Issue.of(\"x\", Issue.Severity.LOW));", false);
+                r.script("elsewhere", "http.send(HttpRequest.of(new opensuite.core.HttpService(\"other.test\", 80, false), base.request().message()));"
+                        + "return List.of(Issue.of(\"left\", Issue.Severity.LOW));", true);
+                r.script("many", "for (int i = 0; i < 25; i++) http.send(base.request());\nreturn List.of(Issue.of(\"flood\", Issue.Severity.LOW));", true);
+                r.checks.submit(entry("crawl", "/p"), "Scan 1", () -> true);
+                Expect.isTrue(await(() -> r.checks.status("elsewhere").failed() == 1 && r.checks.status("many").failed() == 1, 5000), "both failed");
+                Expect.isTrue(r.checks.status("elsewhere").lastError().contains("the server it was run for"), r.checks.status("elsewhere").lastError());
+                Expect.isTrue(r.checks.status("many").lastError().contains("at most " + opensuite.script.api.Http.MAX_REQUESTS), r.checks.status("many").lastError());
+                Expect.equal(r.sent.size(), opensuite.script.api.Http.MAX_REQUESTS, "the allowed requests were sent, no more");
+                Expect.equal(r.found.size(), 0, "a failed check reports nothing");
+            }
+        });
+
+        Harness.test("a server that does not answer is a missing response, not a failure of the check", () -> {
+            try (Rig r = new Rig()) {
+                r.server = req -> null;
+                r.script("quiet", "return http.send(base.request()).hasResponse() ? List.of() : List.of(Issue.of(\"no answer\", Issue.Severity.LOW));", true);
+                r.checks.submit(entry("crawl", "/p"), "Scan 1", () -> true);
+                Expect.isTrue(await(() -> r.count("no answer") == 1, 5000), "the check saw that there was no response");
+                Expect.equal(r.checks.status("quiet").failed(), 0, "and did not fail");
+            }
+        });
+
+        Harness.test("a check that waits on a server for longer than its time is cut short, and the waiting request ends", () -> {
+            try (Rig r = new Rig(null, 0, 200, 300)) {
+                r.hang = true;
+                r.script("slow", "http.send(base.request()); return List.of();", true);
+                r.checks.submit(entry("crawl", "/p"), "Scan 1", () -> true);
+                Expect.isTrue(await(() -> r.cutShort.get(), 5000), "the request waiting for the server was cancelled");
+                Expect.isTrue(await(() -> r.checks.status("slow").failed() == 1, 5000), "the check timed out");
+                Expect.isTrue(r.checks.status("slow").lastError().contains("timed out"), r.checks.status("slow").lastError());
+            }
+        });
+
+        Harness.test("time spent waiting for the server is not counted against a check's own time limit", () -> {
+            try (Rig r = new Rig()) {   // a check's own limit is 200 ms; the server keeps this one waiting for longer
+                java.util.concurrent.CountDownLatch release = new java.util.concurrent.CountDownLatch(1);
+                r.server = req -> {
+                    try { release.await(); } catch (InterruptedException e) { Thread.currentThread().interrupt(); }
+                    return new HttpMessage(Bytes.bytes("HTTP/1.1 200 OK\r\n\r\nslow answer"));
+                };
+                r.script("patient", "return List.of(Issue.of(\"answered\", Issue.Severity.LOW).detail(http.send(base.request()).response().bodyText()));", true);
+                r.checks.submit(entry("crawl", "/p"), "Scan 1", () -> true);
+                pause(500);
+                release.countDown();
+                Expect.isTrue(await(() -> r.count("answered") == 1, 5000), "it was given the time the server took");
+                Expect.equal(r.checks.status("patient").failed(), 0, "and did not time out");
+            }
+        });
+
+        Harness.test("a scan that is no longer running sends nothing more: the request gets no response", () -> {
+            try (Rig r = new Rig()) {
+                java.util.concurrent.atomic.AtomicBoolean running = new java.util.concurrent.atomic.AtomicBoolean(true);
+                r.script("probe", "return List.of(Issue.of(http.send(base.request()).hasResponse() ? \"answered\" : \"silent\", Issue.Severity.LOW));", true);
+                r.checks.submit(entry("crawl", "/a"), "Scan 1", running::get);
+                Expect.isTrue(await(() -> r.count("answered") == 1, 5000), "answered while running");
+                running.set(false);
+                r.checks.submit(entry("crawl", "/b"), "Scan 1", running::get);
+                Expect.isTrue(await(() -> r.count("silent") == 1, 5000), "silent once it stopped");
+                Expect.equal(r.sent.size(), 1, "only the first request was sent");
+            }
+        });
+
+        Harness.test("a message handed over without permission to send behaves as live traffic does", () -> {
+            try (Rig r = new Rig()) {
+                r.script("probe", "http.send(base.request()); return List.of();", true);
+                r.checks.submit(entry("crawl", "/a"), "Scan 1");
+                Expect.isTrue(await(() -> r.checks.status("probe").failed() == 1, 5000), "failed");
+                Expect.equal(r.sent.size(), 0, "nothing sent");
+            }
+        });
+
+        Harness.test("a thread a check leaves behind cannot send once the check has returned", () -> {
+            try (Rig r = new Rig()) {
+                r.script("late", "Thread t = new Thread(() -> { try { Thread.sleep(300); http.send(base.request()); } catch (Exception e) { } });\n"
+                        + "t.setDaemon(true); t.start();\nreturn List.of();", true);
+                r.checks.submit(entry("crawl", "/p"), "Scan 1", () -> true);
+                Expect.isTrue(await(() -> r.checks.status("late").checked() == 1, 5000), "the check returned");
+                pause(600);
+                Expect.equal(r.sent.size(), 0, "the late request was refused");
+            }
+        });
+
+        Harness.test("a saved check that has a variable named http of its own still compiles and runs", () -> {
+            try (Rig r = new Rig()) {
+                r.script("old", "String http = \"http://\"; return List.of(Issue.of(http, Issue.Severity.LOW));", true);
+                r.checks.submit(entry("crawl", "/p"), "Scan 1");
+                Expect.isTrue(await(() -> r.count("http://") == 1, 5000), "it ran");
             }
         });
 

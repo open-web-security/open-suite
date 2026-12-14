@@ -41,16 +41,35 @@ public final class Samples {
         CUSTOM_ACTIONS = Collections.unmodifiableMap(m);
     }
 
-    private static final String CHECK_SIGNATURE = "// List<Issue> check(HttpRequestResponse base, Utilities utilities)\n";
+    private static final String CHECK_SIGNATURE = "// List<Issue> check(HttpRequestResponse base, Utilities utilities, Http http)\n";
 
-    /** The sample scan checks, by name. */
-    public static final Map<String, String> SCAN_CHECKS = Map.of("Leaked AWS access key", CHECK_SIGNATURE
-            + "// Reports a response that holds what looks like an AWS access key id.\n"
-            + "if (!base.hasResponse()) return List.of();\n"
-            + "String key = utilities.find(\"AKIA[0-9A-Z]{16}\", base.response().bodyText());\n"
-            + "if (key == null) return List.of();\n"
-            + "return List.of(Issue.of(\"AWS access key in a response\", Issue.Severity.HIGH)\n"
-            + "        .detail(\"The response holds what looks like an AWS access key id.\")\n"
-            + "        .remediation(\"Remove the key from the response, and rotate it.\")\n"
-            + "        .evidence(key));\n");
+    /** The sample scan checks, by name; the first is the one a new check starts from. */
+    public static final Map<String, String> SCAN_CHECKS;
+    static {
+        Map<String, String> m = new java.util.LinkedHashMap<>();
+        m.put("Leaked AWS access key", CHECK_SIGNATURE
+                + "// Reports a response that holds what looks like an AWS access key id.\n"
+                + "if (!base.hasResponse()) return List.of();\n"
+                + "String key = utilities.find(\"AKIA[0-9A-Z]{16}\", base.response().bodyText());\n"
+                + "if (key == null) return List.of();\n"
+                + "return List.of(Issue.of(\"AWS access key in a response\", Issue.Severity.HIGH)\n"
+                + "        .detail(\"The response holds what looks like an AWS access key id.\")\n"
+                + "        .remediation(\"Remove the key from the response, and rotate it.\")\n"
+                + "        .evidence(key));\n");
+        m.put("Backup copy of a page", CHECK_SIGNATURE
+                + "// Sends one request during a scan, to the same server: asks for the page with \".bak\" added to its path,\n"
+                + "// and reports it when the server hands over something other than the page itself.\n"
+                + "if (!http.available()) return List.of();   // live traffic and the history: nothing can be sent\n"
+                + "if (!base.hasResponse() || base.response().statusCode() != 200 || !base.request().method().equals(\"GET\")\n"
+                + "        || base.request().path().endsWith(\"/\") || !\"HTML\".equals(base.response().mimeType())) return List.of();\n"
+                + "String path = base.request().path() + \".bak\";\n"
+                + "HttpRequestResponse copy = http.send(base.request().withPath(path));\n"
+                + "if (!copy.hasResponse() || copy.response().statusCode() != 200) return List.of();\n"
+                + "if (copy.response().bodyText().equals(base.response().bodyText())) return List.of();   // the server answers the same to anything\n"
+                + "return List.of(Issue.of(\"Backup copy of a page\", Issue.Severity.MEDIUM)\n"
+                + "        .detail(\"The server answered 200 for \" + path + \", a backup copy of a page it serves.\")\n"
+                + "        .remediation(\"Remove backup copies from the web root.\")\n"
+                + "        .evidence(path));\n");
+        SCAN_CHECKS = Collections.unmodifiableMap(m);
+    }
 }

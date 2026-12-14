@@ -1,6 +1,7 @@
 package opensuite.script;
 
 import opensuite.core.HttpMessage;
+import opensuite.script.api.Http;
 import opensuite.script.api.HttpRequest;
 import opensuite.script.api.HttpRequestResponse;
 import opensuite.script.api.Issue;
@@ -103,7 +104,7 @@ public final class ScriptCompilerTest {
             Compiled<CheckFn> c = compiler().compileCheck("return List.of(Issue.of(\"t\", Issue.Severity.LOW));");
             Expect.isTrue(c.ok(), "compiled: " + c.errors());
             try {
-                List<Issue> found = c.fn().check(empty(), new Utilities(s -> { }));
+                List<Issue> found = c.fn().check(empty(), new Utilities(s -> { }), Http.unavailable("test"));
                 Expect.equal(found.size(), 1, "one finding");
                 Expect.equal(found.get(0).title(), "t", "title");
             } catch (Exception e) { throw new AssertionError(e); }

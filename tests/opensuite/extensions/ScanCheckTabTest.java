@@ -262,7 +262,7 @@ public final class ScanCheckTabTest {
             // Short limits, so that the lane is held up within a moment.
             ScanChecks fast = new ScanChecks(ctx.scripts().compiler(), new opensuite.script.ScriptLibrary(dir), ctx.scanChecks().enabled(),
                     new ScanChecks.Findings(ctx::addIssue, ctx::countIssuesWhere, ctx::removeIssuesWhere),
-                    m -> { }, (svc, path) -> true, ctx.store(), 200, 100, 0);
+                    m -> { }, (svc, path) -> true, ctx.store(), 200, 100, 0, null);
             try {
                 fast.submit(entry("/a"), "Scan 1");
                 Expect.isTrue(await(fast::paused, 8000), "held up");

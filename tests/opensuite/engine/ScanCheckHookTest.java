@@ -89,6 +89,51 @@ public final class ScanCheckHookTest {
             });
         });
 
+        Harness.test("a check sends for a running scan to the message's server and is logged, and a paused scan sends nothing", () -> {
+            try (java.net.ServerSocket server = new java.net.ServerSocket(0, 50, java.net.InetAddress.getLoopbackAddress())) {
+                java.util.concurrent.atomic.AtomicInteger requests = new java.util.concurrent.atomic.AtomicInteger();
+                Thread t = new Thread(() -> {
+                    try {
+                        while (true) {
+                            try (java.net.Socket c = server.accept()) {
+                                c.getInputStream().read(new byte[4096]);
+                                requests.incrementAndGet();
+                                c.getOutputStream().write(Bytes.bytes("HTTP/1.1 200 OK\r\nContent-Length: 4\r\nConnection: close\r\n\r\npong"));
+                            }
+                        }
+                    } catch (IOException closed) { /* the test is over */ }
+                }, "ping-server");
+                t.setDaemon(true);
+                t.start();
+                String probing = "HttpRequestResponse got = http.send(base.request());\n"
+                        + "return List.of(Issue.of(got.hasResponse() ? \"answered \" + got.response().bodyText() : \"no response\", Issue.Severity.LOW));";
+                withCheck(ctx -> {
+                    ctx.scanChecks().enabled().enable("found", GOOD);
+                    try { Files.writeString(Path.of(System.getProperty("user.home"), ".opensuite", "scripts", "scan-check", "found.java"), probing); }
+                    catch (IOException e) { throw new AssertionError(e); }
+                    ctx.scanChecks().enabled().enable("found", probing);
+                    ctx.scanChecks().libraryChanged("found");
+                    ZapScanner scanner = new ZapScanner(ctx, (ZapApi) null);
+                    String host = "127.0.0.1:" + server.getLocalPort();
+                    JsonValue message = JsonValue.parse("{\"requestHeader\":\"GET http://" + host + "/page HTTP/1.1\\r\\nHost: " + host + "\\r\\n\\r\\n\","
+                            + "\"requestBody\":\"\",\"responseHeader\":\"HTTP/1.1 200 OK\\r\\nContent-Type: text/plain\\r\\n\\r\\n\",\"responseBody\":\"hello\"}");
+                    ScanTask paused = new ScanTask(ScanTask.Type.AUDIT, "paused", "");
+                    paused.setState(ScanTask.State.PAUSED);
+                    scanner.importMessage(message, "crawl", false, paused);
+                    Expect.isTrue(await(() -> ctx.issues().size() == 1, 5000), "the check ran");
+                    Expect.equal(ctx.issues().get(0).title(), "no response", "a paused scan's request gets no response");
+                    Expect.equal(requests.get(), 0, "and nothing reached the server");
+                    ScanTask running = new ScanTask(ScanTask.Type.AUDIT, "running", "");
+                    scanner.importMessage(message, "crawl", false, running);
+                    Expect.isTrue(await(() -> ctx.issues().stream().anyMatch(i -> i.title().equals("answered pong")), 5000), "a running scan's request is answered");
+                    Expect.equal(requests.get(), 1, "one request reached the server");
+                    Expect.isTrue(ctx.store().all().stream().anyMatch(e -> "scanner".equals(e.tool()) && e.response() != null), "and it is in the history as the scanner's");
+                });
+            } catch (IOException e) {
+                throw new AssertionError(e);
+            }
+        });
+
         Harness.test("live audit hands over the proxy's traffic, with or without the engine, and stops when off", () -> {
             ZapEngine ze = ZapEngine.shared();
             if (ze != null && ze.available()) return;   // a real engine would be started: left to the manual test
