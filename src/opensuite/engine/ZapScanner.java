@@ -202,6 +202,7 @@ public final class ZapScanner {
                     api.setActiveMaxScanDuration(cfg.scanDurationMin());
                     applyAuditOptions(cfg);
                 } catch (Exception ignore) { /* use the engine defaults */ }
+                applyPointLimits(cfg, task);
             }
             Map<String, Issue.Severity> seen = new HashMap<>();
             int done = 0;
@@ -724,6 +725,7 @@ public final class ZapScanner {
                 if (several && crawlThreads > 0)
                     api.setActiveThreadPerHost(Math.max(2, crawlThreads / Math.min(total, AUDITS_AT_ONCE)));
             } } catch (Exception ignore) { /* use the engine defaults */ }
+            applyPointLimits(cfg, task);
             task.log("Auditing with the ZAP active rules (" + cfg.name()
                     + ": strength " + cfg.attackStrength() + ", threshold " + cfg.alertThreshold() + ")...");
             ctx.taskChanged(task);
@@ -861,7 +863,44 @@ public final class ZapScanner {
         }
     }
 
-    /** A site as a line of the log names it: its host, with its port when that is not the usual one. */
+    /**
+     * Tell the engine how many of a request's insertion points the audit may use, and which frequent ones to leave out after
+     * a few requests; with no limit, lift any an earlier scan set. The limit belongs to the engine, not to a task: when scans
+     * run together the one that starts last sets it. Where it cannot be applied (the engine's add-on is too old, or could not
+     * take its place), the task's log, its card and the alerts say so, and the audit uses every point.
+     */
+    void applyPointLimits(ScanConfig cfg, ScanTask task) {
+        ScanConfig.PointLimits limits = cfg.more().points();
+        String why;
+        try {
+            if (api.gateVersion() < ZapApi.POINT_LIMITS_NEEDS_GATE) {
+                if (!limits.any()) return;   // an add-on that cannot limit has no limit to lift
+                why = "the engine's Open Suite add-on is older than version " + ZapApi.POINT_LIMITS_NEEDS_GATE;
+            } else if (api.setPointLimits(limits)) {
+                if (limits.any()) task.log(describe(limits));
+                return;
+            } else
+                why = "the add-on could not take its place in front of the engine's insertion points";
+        } catch (Exception e) {
+            why = String.valueOf(e.getMessage());
+        }
+        if (!limits.any()) { task.log("Insertion point limits could not be lifted: " + why); return; }
+        String what = "Not limiting the insertion points: " + why + ". The audit will use all of them.";
+        task.log(what);
+        task.setCaution("not limiting the insertion points", what);
+        ctx.alert("scanner", "Scan " + task.number + ": " + what);
+    }
+
+    /** The limits on insertion points as a line for the log. */
+    static String describe(ScanConfig.PointLimits l) {
+        StringBuilder b = new StringBuilder("Insertion points:");
+        if (l.maxPerRequest() > 0) b.append(" at most ").append(l.maxPerRequest()).append(" in a request");
+        if (l.maxPerRequest() > 0 && l.frequentKinds() != 0) b.append(";");
+        if (l.frequentKinds() != 0)
+            b.append(" a point that keeps coming back is audited in the first ").append(ScanConfig.PointLimits.FREQUENT_AFTER).append(" requests it is in");
+        return b.append('.').toString();
+    }
+
     /** The audit's own timeout, User-Agent and list of parameters to leave alone. */
     private void applyAuditOptions(ScanConfig cfg) throws Exception {
         ScanConfig.Options o = cfg.more();

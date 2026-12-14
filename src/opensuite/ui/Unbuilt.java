@@ -66,7 +66,6 @@ public final class Unbuilt {
     public static final Unbuilt SCAN_CRAWL_STRATEGY = of("OT-SCAN-CRAWL-STRATEGY", SCAN + "Crawl behaviour > Crawl strategy, and Crawl speed under View advanced settings");
     public static final Unbuilt SCAN_CRAWL_TIMEOUTS = of("OT-SCAN-CRAWL-TIMEOUTS", SCAN + "Crawl behaviour > Handling repeated timeouts during crawl: consecutive authentication failures, and follow-up passes to retry requests that got no answer");
     public static final Unbuilt SCAN_POINTS_ARRAY = of("OT-SCAN-POINTS-ARRAY", SCAN + "Insertion points strategy > Array insertion points");
-    public static final Unbuilt SCAN_POINTS_LIMIT = of("OT-SCAN-POINTS-LIMIT", SCAN + "Insertion points strategy > Insertion point limits");
     public static final Unbuilt SCAN_CHECKS = of("OT-SCAN-CHECKS", SCAN + "Scan checks > Applying the ticked checks to this scan only");
     public static final Unbuilt SCAN_AUDIT_TIMEOUTS = of("OT-SCAN-AUDIT-TIMEOUTS", SCAN + "Audit behaviour > Handling repeated timeouts during audit");
     public static final Unbuilt SCAN_POINTS_NESTED = of("OT-SCAN-POINTS-NESTED", SCAN + "Insertion points strategy > Nested insertion points");
@@ -74,7 +73,7 @@ public final class Unbuilt {
     public static final Unbuilt SCAN_DISCOVERY_LIMITS = of("OT-SCAN-DISCOVERY-LIMITS", SCAN + "Discovery logic > Maximum hidden links to follow");
     public static final Unbuilt SCAN_POINTS_NAME = of("OT-SCAN-POINTS-NAME", SCAN + "Insertion points strategy > Set insertion point types > Parameter name");
     public static final Unbuilt SCAN_AUDIT_STRATEGY = of("OT-SCAN-AUDIT-STRATEGY", SCAN + "Audit behaviour > Audit strategy (the four tick boxes), and Issue noise reduction");
-    public static final Unbuilt SCAN_POINTS_FREQUENT = of("OT-SCAN-POINTS-FREQUENT", SCAN + "Insertion points strategy > Handling frequent insertion points");
+    public static final Unbuilt SCAN_POINTS_FREQUENT = of("OT-SCAN-POINTS-FREQUENT", SCAN + "Insertion points strategy > Handling frequent insertion points, for a parameter name and for an entire body");
     public static final Unbuilt SCAN_POINTS_RELOCATE = of("OT-SCAN-POINTS-RELOCATE", SCAN + "Insertion points strategy > Payload relocation rules");
     public static final Unbuilt SCAN_BROWSER = of("OT-SCAN-BROWSER", SCAN + "Browser behaviour > Out-of-scope resources, and Read timeout for site resources");
     public static final Unbuilt SCAN_CLICKS = of("OT-SCAN-CLICKS", SCAN + "Discovery logic > Click all pointer clickable elements, and Application uses fragments for routing");

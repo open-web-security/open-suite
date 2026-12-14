@@ -90,6 +90,28 @@ public record ScanConfig(
     }
 
     /**
+     * How many of the insertion points of a request an audit uses.
+     *
+     * @param maxPerRequest the most points used in one request; the engine lists a request's points in its own order, and those
+     *                      beyond the limit are left out. 0 is no limit.
+     * @param frequentKinds the kinds of point treated as frequent, as the sum of the {@code INJECT_*} bits of the kinds: a
+     *                      point of one of these kinds that is found in many requests is audited in the first
+     *                      {@link #FREQUENT_AFTER} of them only. 0 is none.
+     */
+    public record PointLimits(int maxPerRequest, int frequentKinds) {
+        public static final PointLimits OFF = new PointLimits(0, 0);
+        /** The number of requests a frequent point is audited in. */
+        public static final int FREQUENT_AFTER = 10;
+        /** The kinds of point the engine tells apart, which are the ones that can be called frequent. */
+        public static final int FREQUENT_KINDS = INJECT_ALL;
+        public PointLimits {
+            maxPerRequest = Math.max(0, maxPerRequest);
+            frequentKinds &= FREQUENT_KINDS;
+        }
+        public boolean any() { return maxPerRequest > 0 || frequentKinds != 0; }
+    }
+
+    /**
      * The settings of a custom configuration beyond the tier dials.
      * A timeout of -1 leaves the engine's own; 0 turns it off. A limit of 0 is no limit.
      * An empty User-Agent leaves the engine's own. A null list of skipped parameters leaves the engine's own list.
@@ -110,9 +132,10 @@ public record ScanConfig(
             boolean apiDefinitions,  // read the API definitions a crawl finds: the two below; off turns both off
             boolean wsdl,            // read the SOAP WSDL a crawl finds, and request its operations
             boolean graphql,         // ask a GraphQL endpoint for its schema (the usual addresses, when graphqlCommon is on)
-            PauseLimits crawlPause   // when to pause the crawl because requests are not answered
+            PauseLimits crawlPause,  // when to pause the crawl because requests are not answered
+            PointLimits points       // how many of a request's insertion points the audit uses
     ) {
-        /** Options without a limit on failed requests: what a configuration saved before there was one has. */
+        /** Options without a limit on failed requests or on insertion points: what a configuration saved before there was one has. */
         public Options(boolean robots, boolean sitemap, boolean hiddenLinks, boolean clickAll, String userAgent, int crawlTimeoutSecs,
                        int auditTimeoutSecs, int maxLocations, int maxRequests, java.util.List<Skip> skips, boolean graphqlCommon,
                        int sitemapMax, boolean apiDefinitions, boolean wsdl, boolean graphql) {
@@ -120,7 +143,15 @@ public record ScanConfig(
                     graphqlCommon, sitemapMax, apiDefinitions, wsdl, graphql, PauseLimits.OFF);
         }
 
-        public static final Options DEFAULT = new Options(true, true, true, false, "", -1, -1, 0, 0, null, false, 0, true, true, true, PauseLimits.OFF);
+        /** Options without a limit on insertion points. */
+        public Options(boolean robots, boolean sitemap, boolean hiddenLinks, boolean clickAll, String userAgent, int crawlTimeoutSecs,
+                       int auditTimeoutSecs, int maxLocations, int maxRequests, java.util.List<Skip> skips, boolean graphqlCommon,
+                       int sitemapMax, boolean apiDefinitions, boolean wsdl, boolean graphql, PauseLimits crawlPause) {
+            this(robots, sitemap, hiddenLinks, clickAll, userAgent, crawlTimeoutSecs, auditTimeoutSecs, maxLocations, maxRequests, skips,
+                    graphqlCommon, sitemapMax, apiDefinitions, wsdl, graphql, crawlPause, PointLimits.OFF);
+        }
+
+        public static final Options DEFAULT = new Options(true, true, true, false, "", -1, -1, 0, 0, null, false, 0, true, true, true, PauseLimits.OFF, PointLimits.OFF);
 
         /** Whether a site's WSDL is read: the group and the box are both ticked. */
         public boolean readsWsdl() { return apiDefinitions && wsdl; }
@@ -132,10 +163,12 @@ public record ScanConfig(
             if (userAgent == null) userAgent = "";
             if (skips != null) skips = java.util.List.copyOf(skips);
             if (crawlPause == null) crawlPause = PauseLimits.OFF;
+            if (points == null) points = PointLimits.OFF;
         }
     }
 
-    // Injection points (ZAP ScannerParam injectable bitmask).
+    // Injection points. These are Open Suite's own bits, as saved in a configuration; they are not the engine's, which has the
+    // cookies and the URL path the other way round (see ZapApi#engineKinds), so every mask goes through that on its way to the engine.
     public static final int INJECT_QUERY   = 1;
     public static final int INJECT_BODY    = 2;
     public static final int INJECT_PATH    = 4;

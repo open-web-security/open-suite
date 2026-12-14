@@ -54,6 +54,15 @@ public final class ScanConfigStoreTest {
                 Expect.isTrue(new ScanConfig.PauseLimits(0, 1).any(), "a share alone is a limit");
             });
 
+            Harness.test("the limits on insertion points are saved, and a configuration saved without them has none", () -> {
+                ScanConfig.Options o = new ScanConfig.Options(true, true, true, false, "", -1, -1, 0, 0, null, false, 0, true, true, true,
+                        ScanConfig.PauseLimits.OFF, new ScanConfig.PointLimits(25, ScanConfig.INJECT_COOKIE | ScanConfig.INJECT_HEADERS));
+                save("Narrow", ScanConfig.preset("Fast").with(o));
+                Expect.equal(load("Narrow").more().points(), new ScanConfig.PointLimits(25, ScanConfig.INJECT_COOKIE | ScanConfig.INJECT_HEADERS),
+                        "the number and the kinds come back");
+                Expect.equal(load("Plain").more().points(), ScanConfig.PointLimits.OFF, "none for one saved before there were limits");
+            });
+
             Harness.test("a saved configuration loads back with every value intact", () -> {
                 ScanConfig c = new ScanConfig("mine", 7, 15, false, true, 20, 4, 300,
                         "HIGH", "LOW", ScanConfig.INJECT_QUERY | ScanConfig.INJECT_COOKIE,

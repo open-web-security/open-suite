@@ -760,6 +760,22 @@ public final class ZapApi {
     public static final int RECORD_NEEDS_GATE = 7;
     /** Version 8 tells how the requests sent to a site have fared. */
     public static final int OUTCOMES_NEEDS_GATE = 8;
+    /** Version 9 limits the insertion points an audit uses. */
+    public static final int POINT_LIMITS_NEEDS_GATE = 9;
+
+    /**
+     * Limit the insertion points the audit uses from now on, or lift the limit with {@link ScanConfig.PointLimits#OFF}. The
+     * engine itself has no such setting, so this is Open Suite's add-on's: it needs version {@link #POINT_LIMITS_NEEDS_GATE}.
+     * What the engine learnt of frequent points in an earlier scan is forgotten.
+     *
+     * @return whether the engine can apply the limits; false when the add-on could not put itself in front of the engine's points
+     */
+    public boolean setPointLimits(ScanConfig.PointLimits limits) throws Exception {
+        JsonValue v = checked(call("opensuitegate", "action", "pointLimits", p("max", String.valueOf(limits.maxPerRequest()),
+                "frequentKinds", String.valueOf(engineKinds(limits.frequentKinds())),
+                "frequentAfter", String.valueOf(limits.frequentKinds() == 0 ? 0 : ScanConfig.PointLimits.FREQUENT_AFTER))));
+        return "true".equals(str(v, "applicable"));
+    }
 
     /** Where the engine takes copies, and the most of a request's and of a response's body it keeps; asked once. */
     private volatile String[] copies;
@@ -935,8 +951,22 @@ public final class ZapApi {
      * {@link ScanConfig}). More locations means broader coverage and more requests.
      */
     public void setInjectableParams(int mask) throws Exception {
-        call("ascan", "action", "setOptionTargetParamsInjectable", p("Integer", String.valueOf(mask)));
+        call("ascan", "action", "setOptionTargetParamsInjectable", p("Integer", String.valueOf(engineKinds(mask))));
     }
+
+    /**
+     * The kinds of insertion point of a mask of Open Suite's {@code INJECT_*} bits, as the engine's own bits name them. The two
+     * differ in the cookies and the URL path, which each has the other's bit for: the engine's cookies are 4 and its path is 16.
+     * Everything else is the same.
+     */
+    static int engineKinds(int mask) {
+        int engine = mask & (ScanConfig.INJECT_QUERY | ScanConfig.INJECT_BODY | ScanConfig.INJECT_HEADERS);
+        if ((mask & ScanConfig.INJECT_COOKIE) != 0) engine |= ENGINE_COOKIE;
+        if ((mask & ScanConfig.INJECT_PATH) != 0) engine |= ENGINE_PATH;
+        return engine;
+    }
+
+    private static final int ENGINE_COOKIE = 4, ENGINE_PATH = 16;
 
     /**
      * Which request-body content types the active scan tests (JSON, XML, multipart
