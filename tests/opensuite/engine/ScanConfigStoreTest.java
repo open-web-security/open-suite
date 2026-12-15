@@ -48,6 +48,18 @@ public final class ScanConfigStoreTest {
                 Expect.equal(load("Plain").more().crawlPause(), ScanConfig.PauseLimits.OFF, "none for one saved before there were limits");
             });
 
+            Harness.test("the follow-up passes of a crawl are saved, none for a configuration saved without them, and the number is kept in range", () -> {
+                ScanConfig.Options o = new ScanConfig.Options(true, true, true, false, "", -1, -1, 0, 0, null, false, 0, true, true, true,
+                        ScanConfig.PauseLimits.OFF, 3);
+                save("Persistent", ScanConfig.preset("Fast").with(o));
+                Expect.equal(load("Persistent").more().crawlRetries(), 3, "the passes come back");
+                Expect.equal(load("Plain").more().crawlRetries(), 0, "none for one saved before there were any");
+                Expect.equal(new ScanConfig.Options(true, true, true, false, "", -1, -1, 0, 0, null, false, 0, true, true, true,
+                        ScanConfig.PauseLimits.OFF, -4).crawlRetries(), 0, "a negative number is none");
+                Expect.equal(new ScanConfig.Options(true, true, true, false, "", -1, -1, 0, 0, null, false, 0, true, true, true,
+                        ScanConfig.PauseLimits.OFF, 5000).crawlRetries(), ScanConfig.Options.MOST_RETRIES, "a number past the most is the most");
+            });
+
             Harness.test("a damaged limit on unanswered requests is none, and one out of range is brought into it", () -> {
                 Expect.equal(new ScanConfig.PauseLimits(-5, 250), new ScanConfig.PauseLimits(0, 100), "negative is off, over a hundred percent is a hundred");
                 Expect.isFalse(new ScanConfig.PauseLimits(0, 0).any(), "two zeros set nothing");

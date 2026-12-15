@@ -250,7 +250,7 @@ public final class ScanConfigPanel extends JPanel {
         custom.add(pages, BorderLayout.CENTER);
         add(custom, BorderLayout.CENTER);
         // What the scan engine cannot do yet stays on the page, greyed, so the page keeps its shape.
-        notYet(crawlStrategy, crawlSpeed, crawlAuthFailures, crawlRetries,
+        notYet(crawlStrategy, crawlSpeed, crawlAuthFailures,
                 authenticatedOnly, selfRegister, triggerFailures,
                 fetchOutOfScope, resourceTimeout, hiddenLinkCount, clickPointer, fragments,
                 skipIneffective, maintainSession, followRedirects, parallelPhases, consolidatePassive,
@@ -384,7 +384,8 @@ public final class ScanConfigPanel extends JPanel {
                 OptionsPage.indent(row(crawlTimeoutPct, plain("% of all requests time out")), 5),
                 OptionsPage.indent(row(crawlAuthFailures, plain("consecutive authentication failures")), 5),
                 Box.createVerticalStrut(4),
-                row(Ui.label("After the crawl, do"), crawlRetries, plain("follow-up passes to retry requests that timed out.")));
+                row(Ui.label("After the crawl, do"), crawlRetries, plain("follow-up passes (up to " + ScanConfig.Options.MOST_RETRIES + ") to retry requests that got no answer.")),
+                para("Each pass asks again for up to " + opensuite.engine.ZapScanner.MOST_RETRIED_PER_PASS + " pages that got no answer in time and crawls on from them. It needs a request timeout, set above or under Settings > Network."));
         return p;
     }
 
@@ -587,7 +588,7 @@ public final class ScanConfigPanel extends JPanel {
     static ScanConfig customDefaults() {
         ScanConfig b = ScanConfig.preset("Balanced");
         return new ScanConfig("Custom", 4, 150, true, true, 0, 10, 0, "MEDIUM", "MEDIUM", b.injectableMask(), b.rpcMask(), 0, 0,
-                new ScanConfig.Options(true, true, true, true, "", -1, -1, 1500, 0, null, false, 1000, true, true, true, new ScanConfig.PauseLimits(15, 0)));
+                new ScanConfig.Options(true, true, true, true, "", -1, -1, 1500, 0, null, false, 1000, true, true, true, new ScanConfig.PauseLimits(15, 0), 1));
     }
 
     /**
@@ -648,6 +649,7 @@ public final class ScanConfigPanel extends JPanel {
         put(maxRequests, o.maxRequests(), true);
         put(crawlTimeouts, o.crawlPause().consecutive(), true);
         put(crawlTimeoutPct, o.crawlPause().percent(), true);
+        put(crawlRetries, o.crawlRetries(), true);
         apiGraphqlCommon.setSelected(o.graphqlCommon());
         apiDefinitions.setSelected(o.apiDefinitions());
         apiWsdl.setSelected(o.wsdl());
@@ -679,7 +681,8 @@ public final class ScanConfigPanel extends JPanel {
                 intOf(maxLocations, 0), intOf(maxRequests, 0), skips,
                 apiGraphqlCommon.isSelected(), intOf(sitemapItems, 0),
                 apiDefinitions.isSelected(), apiWsdl.isSelected(), apiGraphql.isSelected(),
-                new ScanConfig.PauseLimits(intOf(crawlTimeouts, 0), intOf(crawlTimeoutPct, 0)));
+                new ScanConfig.PauseLimits(intOf(crawlTimeouts, 0), intOf(crawlTimeoutPct, 0)),
+                intOf(crawlRetries, 0));
     }
 
     /** The engine configuration the controls describe. */

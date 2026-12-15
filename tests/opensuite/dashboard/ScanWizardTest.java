@@ -172,6 +172,20 @@ public final class ScanWizardTest {
             Expect.equal(panel.config().more().crawlPause(), opensuite.engine.ScanConfig.PauseLimits.OFF, "a configuration with none leaves both boxes empty");
         });
 
+        check("the follow-up passes of a crawl are a live box that reaches the configuration and reads back from it", () -> {
+            ScanConfigPanel panel = new ScanConfigPanel(ScanConfigPanel.Mode.CRAWL_AND_AUDIT);
+            panel.apply(ScanConfigPanel.customDefaults());
+            Expect.equal(panel.config().more().crawlRetries(), 1, "Custom makes one follow-up pass, as the box says");
+            opensuite.engine.ScanConfig base = panel.config();
+            panel.apply(base.with(new opensuite.engine.ScanConfig.Options(true, true, true, true, "", -1, -1, 0, 0, null, false, 0, true, true, true,
+                    opensuite.engine.ScanConfig.PauseLimits.OFF, 6)));
+            Expect.equal(panel.config().more().crawlRetries(), 6, "the number reads back");
+            javax.swing.JTextField box = fieldHolding(panel, "6");
+            Expect.isTrue(box != null && box.isEnabled() && !ScanConfigPanel.NOT_YET.equals(box.getToolTipText()), "a live box, not a greyed one");
+            panel.apply(base.with(new opensuite.engine.ScanConfig.Options(true, true, true, true, "", -1, -1, 0, 0, null, false, 0, true, true, true)));
+            Expect.equal(panel.config().more().crawlRetries(), 0, "a configuration with none leaves the box empty");
+        });
+
         check("the options of a custom configuration reach the engine's settings and survive saving", () -> {
             ScanConfigPanel panel = new ScanConfigPanel(ScanConfigPanel.Mode.CRAWL_AND_AUDIT);
             panel.apply(ScanConfigPanel.customDefaults());

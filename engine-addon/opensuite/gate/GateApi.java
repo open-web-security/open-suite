@@ -47,6 +47,9 @@ public class GateApi extends ApiImplementor {
     private static final String VIEW_COPIES = "copies";
     private static final String VIEW_OUTCOMES = "outcomes";
     private static final String ACTION_RECORD = "recordFile";
+    private static final String ACTION_TAKE_FAILED = "takeFailed";
+    /** The most addresses given in one answer; the caller asks again for the rest. */
+    private static final int MOST_ADDRESSES = 500;
     private static final int MOST = 2000;
     /** The most steps given in one answer; the caller asks again for the rest. */
     private static final int STEPS = 50_000;
@@ -59,6 +62,7 @@ public class GateApi extends ApiImplementor {
         addApiView(new ApiView(VIEW_COPIES));
         addApiView(new ApiView(VIEW_OUTCOMES, new String[]{"site"}));
         addApiAction(new ApiAction(ACTION_RECORD, new String[]{"file"}));
+        addApiAction(new ApiAction(ACTION_TAKE_FAILED, new String[]{"site"}, new String[]{"count"}));
     }
 
     @Override public String getPrefix() { return PREFIX; }
@@ -69,6 +73,7 @@ public class GateApi extends ApiImplementor {
      */
     @Override
     public ApiResponse handleApiAction(String name, JSONObject params) throws ApiException {
+        if (ACTION_TAKE_FAILED.equals(name)) return takeFailed(params);
         if (!ACTION_RECORD.equals(name)) throw new ApiException(ApiException.Type.BAD_ACTION);
         try {
             return new ApiResponseElement("recorded", String.valueOf(Copies.recordFile(params.getString("file"))));
@@ -77,6 +82,26 @@ public class GateApi extends ApiImplementor {
         } catch (Exception e) {
             throw new ApiException(ApiException.Type.INTERNAL_ERROR, String.valueOf(e));
         }
+    }
+
+    /**
+     * The addresses of the crawl's requests to a site, given as host:port, that failed (see {@link #outcomes}) since they
+     * were last taken, one to a line, in the order their answers were due: at most {@code count}, and never more than the add-on keeps. They are
+     * given once, so that the caller can ask for them again and be told of those that fail the next time. The answer also
+     * says how many requests to the site are still waiting, as one of those may yet fail: a request counts as failed only
+     * some time after the engine's own timeout.
+     */
+    private ApiResponse takeFailed(JSONObject params) throws ApiException {
+        String site = params.containsKey("site") ? params.getString("site").trim() : "";
+        if (site.isEmpty()) throw new ApiException(ApiException.Type.MISSING_PARAMETER, "site");
+        int most = number(params, "count");
+        if (most <= 0 || most > MOST_ADDRESSES) most = MOST_ADDRESSES;   // never more than this in one answer: the caller asks again for the rest
+        String key = ExtensionGate.outcomeKey(org.parosproxy.paros.network.HttpSender.SPIDER_INITIATOR, site.toLowerCase(java.util.Locale.ROOT));
+        List<String> taken = ExtensionGate.OUTCOMES.takeFailed(key, System.nanoTime(), most);
+        Map<String, String> out = new LinkedHashMap<>();
+        out.put("addresses", String.join("\n", taken));
+        out.put("waiting", String.valueOf(ExtensionGate.OUTCOMES.waiting(key)));
+        return new ApiResponseSet<>(ACTION_TAKE_FAILED, out);
     }
 
     @Override

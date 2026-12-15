@@ -733,6 +733,24 @@ public final class ZapApi {
         return new SiteOutcomes(outcome(v, "crawl"), outcome(v, "audit"));
     }
 
+    /** Addresses of requests that were not answered in time, and how many requests are still waiting and may yet fail; see {@link #takeFailedRequests}. */
+    public record Failed(List<String> addresses, int waiting) {}
+
+    /**
+     * The addresses of the crawl's requests to a site, given as host:port, that were not answered in time, since the last
+     * call: at most {@code most}, in the order their answers were due. Each is given once. Only plain GET requests are kept,
+     * as those can be asked for again. It also says how many requests to the site are still waiting, which may yet fail: a
+     * request counts as failed some time after the engine's own timeout. Needs version {@link #FAILED_NEEDS_GATE} of the add-on.
+     */
+    public Failed takeFailedRequests(String site, int most) throws Exception {
+        JsonValue v = call("opensuitegate", "action", "takeFailed", p("site", site, "count", String.valueOf(most)));
+        String addresses = str(v, "addresses"), waiting = str(v, "waiting");
+        if (addresses == null || waiting == null) throw new java.io.IOException("the engine did not give the requests that failed");
+        List<String> out = new java.util.ArrayList<>();
+        for (String line : addresses.split("\n")) if (!line.isBlank()) out.add(line.strip());
+        return new Failed(out, Integer.parseInt(waiting.trim()));
+    }
+
     private static Outcome outcome(JsonValue v, String what) {
         return new Outcome(Long.parseLong(str(v, what + ".sent")), Long.parseLong(str(v, what + ".answered")),
                 Long.parseLong(str(v, what + ".failed")), Long.parseLong(str(v, what + ".streak")));
@@ -760,6 +778,8 @@ public final class ZapApi {
     public static final int RECORD_NEEDS_GATE = 7;
     /** Version 8 tells how the requests sent to a site have fared. */
     public static final int OUTCOMES_NEEDS_GATE = 8;
+    /** Version 9 gives the addresses of the crawl's requests that failed. */
+    public static final int FAILED_NEEDS_GATE = 9;
 
     /** Where the engine takes copies, and the most of a request's and of a response's body it keeps; asked once. */
     private volatile String[] copies;

@@ -102,7 +102,7 @@ public class ExtensionGate extends ExtensionAdaptor implements HttpSenderListene
             // A request is never lost to a fault here: it goes out as it was.
         }
         if (initiator != HttpSender.AJAX_SPIDER_INITIATOR)
-            OUTCOMES.sent(outcomeKey(initiator, site), msg, System.nanoTime(), allowedNanos());
+            OUTCOMES.sent(outcomeKey(initiator, site), msg, retryable(msg, url), System.nanoTime(), allowedNanos());
     }
 
     @Override
@@ -117,6 +117,11 @@ public class ExtensionGate extends ExtensionAdaptor implements HttpSenderListene
     static long allowedNanos() {
         int secs = org.parosproxy.paros.model.Model.getSingleton().getOptionsParam().getConnectionParam().getTimeoutInSecs();
         return secs <= 0 ? 0 : secs * 1_000_000_000L + GRACE_NANOS;
+    }
+
+    /** The address to ask for again if this request fails: that of a plain GET, which asking again repeats; null for any other request. */
+    static String retryable(HttpMessage msg, String url) {
+        return "GET".equalsIgnoreCase(msg.getRequestHeader().getMethod()) ? url : null;
     }
 
     /** How the crawl's and the audit's requests have fared, by {@link #outcomeKey}; asked for by {@link GateApi}. */

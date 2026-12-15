@@ -391,6 +391,7 @@ public final class ZapScanner {
         // ---- crawl every site together ------------------------------------
         // The engine's crawler takes several sites at once, so each is found in the
         // first moments of the scan. What it finds is audited one site at a time.
+        forgetEarlierFailures(seeds, cfg);
         java.util.List<Crawl> crawls = new ArrayList<>();
         java.util.List<Seed> ready = new ArrayList<>();   // seeds whose crawl is over, in the order they got there
         for (Seed seed : seeds) {
@@ -434,11 +435,14 @@ public final class ZapScanner {
         // One crawl can be held by itself. Several are held by their sites.
         ScanGate.running(crawlTask.number, crawls.size() == 1 && crawls.get(0).sid != null ? "S" + crawls.get(0).sid : null);
         long crawlLimit = cfg.crawlDurationMin() > 0 ? cfg.crawlDurationMin() * 60_000L : Long.MAX_VALUE;
+        final FollowUps followUps = new FollowUps();
         boolean zapPaused = false;
         boolean notAnswering = false;   // paused here because a site stopped answering
         long pausedAt = 0;
         int lastLoc = -1;
         while (true) {
+            final boolean paused = crawlTask.state() == ScanTask.State.PAUSED;
+            if (!paused && !crawlTask.cancelled()) startFollowUps(followUps, crawls, scopeContext, crawlTask);
             // A crawl still being started is neither running nor over. One that could not be started has failed.
             java.util.List<Crawl> active = new ArrayList<>();
             boolean starting = false;
@@ -453,7 +457,13 @@ public final class ZapScanner {
                     sites.set(site, opensuite.core.SiteProgress.Status.FAILED, c.error);
                 }
             }
-            if (active.isEmpty() && !starting) break;
+            if (active.isEmpty() && !starting && followUps.pending.isEmpty()) {
+                if (crawlTask.cancelled()) break;
+                // A pass is not made while the scan is paused: nothing more is sent until it is resumed.
+                if (paused && followUps.due(cfg)) { Thread.sleep(500); continue; }
+                if (!planFollowUpPass(followUps, crawls, sites, cfg, crawlTask)) break;
+                continue;
+            }
             if (active.isEmpty()) {
                 if (crawlTask.cancelled()) break;
                 ctx.taskChanged(crawlTask);
@@ -482,6 +492,7 @@ public final class ZapScanner {
                 // A pause is not crawling time: the crawl's time limit does not run while the scan waits.
                 long waited = System.currentTimeMillis() - pausedAt;
                 for (Crawl c : active) c.heldFor(waited);
+                for (Crawl c : followUps.pending) c.heldFor(waited);
             }
             if (notAnswering) {
                 // Paused for a site that was not answering and resumed by the user, whether or not the engine was held in between:
@@ -506,7 +517,8 @@ public final class ZapScanner {
                     // The engine answers an error for a crawl it no longer holds (restarted, or removed): it will never end.
                     c.over = true;
                     crawlTask.log("The engine no longer knows the crawl of " + c.seed.url());
-                    sites.set(site, opensuite.core.SiteProgress.Status.FAILED, "The engine lost the crawl");
+                    // A follow-up crawl is lost without the site being: its own crawl was over and is kept as it was.
+                    if (!c.followUp) sites.set(site, opensuite.core.SiteProgress.Status.FAILED, "The engine lost the crawl");
                     continue;
                 }
                 if (c.watch != null && now - c.watchedAt >= FAILURE_POLL_MS && pauseIfNotAnswering(crawlTask, c, now)) { notAnswering = true; break; }
@@ -528,8 +540,13 @@ public final class ZapScanner {
                     capped = crawlCap(cfg.more(), own, cfg.more().maxRequests() > 0 ? requestsTo(site) : 0);
                     if (capped != null) stopQuietly(() -> api.spiderStop(id));
                 }
+                if ((st >= 100 || atLimit || capped != null) && c.followUp) {
+                    c.over = true;   // the site's crawl was over before; only what the pass found is added to it
+                    continue;
+                }
                 if (st >= 100 || atLimit || capped != null) {
                     c.over = true;
+                    c.retryable = st >= 100 && !atLimit && capped == null;   // one cut short by a limit is not crawled again
                     String cut = capped != null ? capped : timeLimitNote("Crawl", cfg.crawlDurationMin(), atLimit, now - c.lastNew);
                     if (cut != null) crawlTask.log(several ? label(c.seed) + ": " + cut : cut);
                     try { for (String u : api.spiderOutOfScope(id)) noteSkipped(u); } catch (Exception ignore) { /* the list is then shorter */ }
@@ -1013,6 +1030,141 @@ public final class ZapScanner {
         return i < 0 ? url : url.substring(i + 3);
     }
 
+    /** The most addresses asked for again in one follow-up pass, for all sites; the rest stay for the next pass. */
+    public static final int MOST_RETRIED_PER_PASS = 50;
+    /** The most follow-up crawls running together: a site that has just failed to answer is not met with all of them at once. */
+    static final int FOLLOW_UPS_AT_ONCE = 5;
+    /** How long requests still waiting are given to be counted failed once the crawl has ended (the engine's timeout is over; the add-on adds a grace of two seconds), and how often they are looked at. */
+    static final long SETTLE_MS = 5_000, SETTLE_POLL_MS = 500;
+
+    /** Where the follow-up passes of a crawl have got to. */
+    private static final class FollowUps {
+        int passes;
+        boolean saidOldAddon;
+        /** Crawls of a pass that have not been started yet, in order: only {@link #FOLLOW_UPS_AT_ONCE} run together. */
+        final java.util.ArrayDeque<Crawl> pending = new java.util.ArrayDeque<>();
+
+        /** Whether the configuration allows another pass. */
+        boolean due(ScanConfig cfg) { return passes < cfg.more().crawlRetries(); }
+    }
+
+    /**
+     * Find the requests of the crawl that were not answered, as the configuration says, and line up a crawl from each
+     * address for {@link #startFollowUps}, so that what lies behind a page that failed is found too. A site's follow-up
+     * crawls are cut by the same limits as its own crawl, and share its time limit: they count from when it began. Only
+     * sites whose crawl ended on its own, and were not skipped, are asked again. Nothing is done when the configuration
+     * asks for no passes, the passes are used, nothing failed, or the engine's add-on cannot say what failed.
+     *
+     * @return whether crawls were lined up
+     */
+    private boolean planFollowUpPass(FollowUps f, List<Crawl> crawls, opensuite.core.SiteProgress sites, ScanConfig cfg, ScanTask task) {
+        if (!f.due(cfg)) return false;
+        if (api.gateVersion() < ZapApi.FAILED_NEEDS_GATE) {
+            if (!f.saidOldAddon) {
+                f.saidOldAddon = true;
+                task.log("Not asking again for requests that got no answer: the engine's add-on is older than version " + ZapApi.FAILED_NEEDS_GATE
+                        + ". Update it from Settings to use follow-up passes.");
+            }
+            return false;
+        }
+        java.util.Map<String, Crawl> origins = new java.util.LinkedHashMap<>();
+        for (Crawl c : crawls) {
+            opensuite.core.SiteProgress.Site mine = sites.get(c.seed.service().url());
+            if (!c.followUp && c.retryable && (mine == null || !mine.skipAsked())) origins.putIfAbsent(c.seed.service().url(), c);
+        }
+        java.util.Map<String, List<String>> failed = failedAfterSettling(new ArrayList<>(origins.keySet()), task);
+        int count = 0;
+        for (java.util.Map.Entry<String, List<String>> site : failed.entrySet()) {
+            Crawl origin = origins.get(site.getKey());
+            for (String address : site.getValue()) {
+                Crawl c = new Crawl(new Seed(origin.seed.service(), address));
+                c.followUp = true;
+                c.began = c.lastNew = origin.began;
+                f.pending.add(c);
+                count++;
+            }
+        }
+        if (count == 0) {
+            task.log(f.passes == 0 ? "No request to ask again: every request the crawl sent was answered in time"
+                    : "Follow-up passes ended: no request is left without an answer");
+            return false;
+        }
+        f.passes++;
+        // The follow-up crawls are not those the engine was told to hold singly: hold the whole site when the scan is paused.
+        ScanGate.running(task.number, null);
+        task.log("Follow-up pass " + f.passes + " (up to " + cfg.more().crawlRetries() + "): asking again for " + count + " request"
+                + (count == 1 ? "" : "s") + " that got no answer, " + FOLLOW_UPS_AT_ONCE + " crawls at a time");
+        ctx.taskChanged(task);
+        return true;
+    }
+
+    /** Start the lined-up follow-up crawls, as many as may run together with those running. */
+    private void startFollowUps(FollowUps f, List<Crawl> crawls, String scopeContext, ScanTask task) {
+        int running = 0;
+        for (Crawl c : crawls) if (c.followUp && !c.over) running++;
+        while (running < FOLLOW_UPS_AT_ONCE && !f.pending.isEmpty()) {
+            Crawl c = f.pending.poll();
+            try {
+                c.sid = api.spiderScan(c.seed.url(), 0, scopeContext);
+                if (c.sid == null || c.sid.isBlank()) { c.sid = null; c.error = "The engine did not start the crawl"; }
+            } catch (Exception e) {
+                c.error = String.valueOf(e.getMessage());
+            }
+            if (c.error != null) {
+                // Not added to the crawls: the loop would take it for its site's own crawl failing.
+                task.log("The engine did not ask again for " + c.seed.url() + ": " + c.error);
+                continue;
+            }
+            crawls.add(c);
+            running++;
+        }
+    }
+
+    /**
+     * Sites' crawl requests that failed (see {@link ZapApi#takeFailedRequests}), at most {@link #MOST_RETRIED_PER_PASS} in
+     * all. A request the crawl gave up on is not counted failed at once, so while some are still waiting the add-on is asked
+     * again, for a few seconds, and what fails meanwhile is taken too.
+     */
+    private java.util.Map<String, List<String>> failedAfterSettling(List<String> sites, ScanTask task) {
+        java.util.Map<String, List<String>> got = new java.util.LinkedHashMap<>();
+        java.util.Set<String> unasked = new java.util.HashSet<>();
+        long end = System.currentTimeMillis() + SETTLE_MS;
+        int taken = 0;
+        try {
+            while (true) {
+                boolean waiting = false;
+                for (String site : sites) {
+                    if (taken >= MOST_RETRIED_PER_PASS || unasked.contains(site)) continue;
+                    try {
+                        ZapApi.Failed failed = api.takeFailedRequests(FailureWatch.hostPort(site), MOST_RETRIED_PER_PASS - taken);
+                        if (!failed.addresses().isEmpty()) got.computeIfAbsent(site, k -> new ArrayList<>()).addAll(failed.addresses());
+                        taken += failed.addresses().size();
+                        waiting |= failed.waiting() > 0;
+                    } catch (Exception e) {
+                        unasked.add(site);
+                        task.log("Could not ask the engine which requests to " + site + " got no answer: " + e.getMessage());
+                    }
+                }
+                if (!waiting || taken >= MOST_RETRIED_PER_PASS || task.cancelled() || System.currentTimeMillis() >= end) return got;
+                Thread.sleep(SETTLE_POLL_MS);
+            }
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            return got;
+        }
+    }
+
+    /**
+     * The failures an earlier scan of these sites left in the engine's add-on are not this scan's: they are taken and
+     * dropped before its crawl starts. Nothing is done when the configuration asks for no passes or the add-on is older.
+     */
+    private void forgetEarlierFailures(List<Seed> seeds, ScanConfig cfg) {
+        if (cfg.more().crawlRetries() <= 0 || api.gateVersion() < ZapApi.FAILED_NEEDS_GATE) return;
+        for (Seed seed : seeds) {
+            try { api.takeFailedRequests(FailureWatch.hostPort(seed.service().url()), Integer.MAX_VALUE); } catch (Exception ignore) { /* then they may be asked for again */ }
+        }
+    }
+
     /** One site's crawl as the engine runs it. */
     static final class Crawl {
         final Seed seed;
@@ -1023,6 +1175,10 @@ public final class ZapScanner {
         int lastLoc = -1;
         int lost;   // unreadable status readings in a row
         boolean over;
+        /** This crawl asks again for an address that was not answered, in a follow-up pass; its site's crawl is already over. */
+        boolean followUp;
+        /** The crawl ended on its own, not at a limit: requests of it that got no answer may be asked for again. */
+        boolean retryable;
         /** Judges whether the site has stopped answering; null when the configuration sets no limit or it cannot be judged. */
         FailureWatch watch;
         long watchedAt;
