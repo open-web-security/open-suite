@@ -189,6 +189,8 @@ public final class ZapScanner {
         for (Item i : items) held.add(i.service().url());
         gateSites = held;
         try {
+            // A scan made paused sends nothing until it is resumed.
+            if (!task.awaitRunning()) return;
             if (active) {
                 try {
                     int rules = 0;
@@ -364,6 +366,8 @@ public final class ZapScanner {
         for (Seed s : seeds) at.add(s.service().url());
         gateSites = at;
         // ---- crawl each seed into the one task ---------------------------
+        // A scan made paused sends nothing until it is resumed.
+        if (!crawlTask.awaitRunning()) { crawlTask.setState(ScanTask.State.FINISHED); ctx.taskChanged(crawlTask); return; }
         try {
             api.setSpiderMaxDepth(cfg.crawlDepth());
             api.setSpiderMaxDuration(cfg.crawlDurationMin());

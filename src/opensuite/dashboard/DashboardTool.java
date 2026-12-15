@@ -3222,7 +3222,7 @@ public class DashboardTool implements ToolModule {
                 opensuite.core.ScanTask.Type.AUDIT, title, what + " - " + (active ? cfg.name() : "selected items"));
         task.setScope(items.size() == 1 ? items.get(0).service().url() + items.get(0).request().requestTarget()
                 : items.size() + " requests");
-        ctx.addTask(task);
+        ctx.addScan(task);
         taskConfigs.put(task, cfg);
         task.log("Starting scan engine (first run can take ~30s)...");
         ctx.taskChanged(task);
@@ -3325,7 +3325,7 @@ public class DashboardTool implements ToolModule {
         opensuite.core.ScanTask task = new opensuite.core.ScanTask(
                 opensuite.core.ScanTask.Type.LIVE_ACTIVE, title, what + " - " + cfg.name());
         task.setScope(distinct.size() == 1 ? seeds.get(0).service().url() : distinct.size() + " sites");
-        ctx.addTask(task);
+        ctx.addScan(task);
         taskConfigs.put(task, cfg);
         for (opensuite.engine.ZapScanner.Seed sd : seeds) task.sites().add(sd.service().url(), sd.url());
         if (repeats > 0) task.log("Removed " + repeats + " duplicate URL" + (repeats == 1 ? "" : "s") + ": each address is scanned once");
@@ -3351,6 +3351,8 @@ public class DashboardTool implements ToolModule {
             opensuite.engine.SessionGuard guard = null;
             try {
                 ze.start();
+                // A scan made paused sends nothing, not even its login, until it is resumed.
+                if (!task.awaitRunning()) return;
                 // Threads are set once here, not per target.
                 try { ze.api().setSpiderThreads(threads); ze.api().setActiveThreadPerHost(threads); }
                 catch (Exception ignored) {}

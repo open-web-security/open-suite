@@ -10,6 +10,9 @@ public class ScanTask {
     public enum Type { LIVE_PASSIVE, LIVE_ACTIVE, AUDIT }
     public enum State { RUNNING, PAUSED, FINISHED }
 
+    /** How long a task that is created paused waits between looks to see whether it has been resumed, in milliseconds. */
+    private static final long RESUME_POLL_MS = 250;
+
     private static final AtomicInteger SEQ = new AtomicInteger(0);
 
     public final int number;
@@ -264,5 +267,20 @@ public class ScanTask {
 
     public String stateLabel() {
         return switch (state) { case RUNNING -> "Running"; case PAUSED -> "Paused"; case FINISHED -> "Finished"; };
+    }
+
+    /**
+     * Wait for the task to be running: it returns at once for one that is, and holds a paused one, as one created paused under
+     * Settings > Tasks is, until it is resumed. False when the task is deleted or the thread interrupted meanwhile, which is
+     * then not to start.
+     */
+    public boolean awaitRunning() {
+        try {
+            while (state() == State.PAUSED && !cancelled()) Thread.sleep(RESUME_POLL_MS);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            return false;
+        }
+        return !cancelled();
     }
 }
