@@ -102,6 +102,30 @@ public final class EngineMappingTest {
             Expect.isTrue(one.response() == two.response(), "both findings hold the same response");
         });
 
+        Harness.test("a passive finding on many addresses is one issue for the host, or one for each address as the scan says", () -> {
+            JsonValue one = JsonValue.parse("{\"name\":\"Missing header\",\"risk\":\"Low\",\"confidence\":\"High\",\"url\":\"http://t.example/a\",\"param\":\"\"}");
+            JsonValue two = JsonValue.parse("{\"name\":\"Missing header\",\"risk\":\"Low\",\"confidence\":\"High\",\"url\":\"http://t.example/b\",\"param\":\"\"}");
+            Map<String, ZapScanner.Evidence> evidence = new HashMap<>();
+            Expect.equal(ZapScanner.mapAlert(null, one, evidence, true).dedupeScope(), Issue.Dedupe.SITE, "consolidated: one for the host");
+            Expect.equal(ZapScanner.mapAlert(null, one, evidence, false).dedupeScope(), Issue.Dedupe.PATH, "not: one for the address");
+            Expect.equal(ZapScanner.mapAlert(null, one, evidence).dedupeScope(), Issue.Dedupe.SITE, "and consolidated when nothing is said, as before");
+            for (boolean consolidate : new boolean[]{true, false}) {
+                opensuite.core.SuiteContext ctx = new opensuite.core.SuiteContext();
+                try {
+                    ctx.addIssue(ZapScanner.mapAlert(null, one, evidence, consolidate));
+                    ctx.addIssue(ZapScanner.mapAlert(null, two, evidence, consolidate));
+                    Expect.equal(ctx.issues().size(), consolidate ? 1 : 2, consolidate ? "two addresses, one issue" : "two addresses, two issues");
+                } finally { ctx.scanChecks().close(); }
+            }
+        });
+
+        Harness.test("a finding of an active check is one for each address and parameter whatever the scan says", () -> {
+            JsonValue attack = JsonValue.parse("{\"name\":\"SQL Injection\",\"risk\":\"High\",\"confidence\":\"Medium\",\"url\":\"http://t.example/a?id=1\",\"param\":\"id\",\"attack\":\"' OR 1=1--\"}");
+            Map<String, ZapScanner.Evidence> evidence = new HashMap<>();
+            Expect.equal(ZapScanner.mapAlert(null, attack, evidence, true).dedupeScope(), Issue.Dedupe.PARAM, "consolidating");
+            Expect.equal(ZapScanner.mapAlert(null, attack, evidence, false).dedupeScope(), Issue.Dedupe.PARAM, "not consolidating");
+        });
+
         Harness.test("a message that cannot be fetched is not cached", () -> {
             int[] fetches = {0};
             ZapScanner.MessageSource src = id -> { fetches[0]++; return null; };

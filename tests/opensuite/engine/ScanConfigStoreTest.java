@@ -67,6 +67,14 @@ public final class ScanConfigStoreTest {
                 Expect.equal(new ScanConfig.Options(true, true, true, false, "", -1, -1, 0, 0, null, false, 0, true, true, true).withCrawlPause(ScanConfig.PauseLimits.OFF).withAuthFailures(99).authFailures(), ScanConfig.Options.MOST_AUTH_FAILURES, "too many is the most");
             });
 
+            Harness.test("whether passive findings are consolidated is saved, and is on for a configuration saved without it", () -> {
+                ScanConfig.Options o = new ScanConfig.Options(true, true, true, false, "", -1, -1, 0, 0, null, false, 0, true, true, true).withCrawlPause(ScanConfig.PauseLimits.OFF).withConsolidatePassive(false);
+                save("Spread", ScanConfig.preset("Fast").with(o));
+                Expect.isFalse(load("Spread").more().consolidatePassive(), "off comes back off");
+                Expect.isTrue(load("Plain").more().consolidatePassive(), "on for one saved before there was a choice");
+                Expect.isTrue(ScanConfig.Options.DEFAULT.consolidatePassive(), "and for the default");
+            });
+
             Harness.test("a damaged limit on unanswered requests is none, and one out of range is brought into it", () -> {
                 Expect.equal(new ScanConfig.PauseLimits(-5, 250), new ScanConfig.PauseLimits(0, 100), "negative is off, over a hundred percent is a hundred");
                 Expect.isFalse(new ScanConfig.PauseLimits(0, 0).any(), "two zeros set nothing");
