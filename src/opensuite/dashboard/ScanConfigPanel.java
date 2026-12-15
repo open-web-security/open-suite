@@ -250,7 +250,7 @@ public final class ScanConfigPanel extends JPanel {
         custom.add(pages, BorderLayout.CENTER);
         add(custom, BorderLayout.CENTER);
         // What the scan engine cannot do yet stays on the page, greyed, so the page keeps its shape.
-        notYet(crawlStrategy, crawlSpeed, crawlAuthFailures,
+        notYet(crawlStrategy, crawlSpeed,
                 authenticatedOnly, selfRegister, triggerFailures,
                 fetchOutOfScope, resourceTimeout, hiddenLinkCount, clickPointer, fragments,
                 skipIneffective, maintainSession, followRedirects, parallelPhases, consolidatePassive,
@@ -382,7 +382,11 @@ public final class ScanConfigPanel extends JPanel {
                 Box.createVerticalStrut(3),
                 OptionsPage.indent(row(crawlTimeouts, plain("consecutive requests time out")), 5),
                 OptionsPage.indent(row(crawlTimeoutPct, plain("% of all requests time out")), 5),
-                OptionsPage.indent(row(crawlAuthFailures, plain("consecutive authentication failures")), 5),
+                OptionsPage.indent(row(crawlAuthFailures, plain("consecutive authentication failures (1 to " + ScanConfig.Options.MOST_AUTH_FAILURES + ")")), 5),
+                para("An authentication failure is a session check, set under Application login, that finds the application logged out; "
+                        + "without a session check this number does nothing. After that many in a row the scan logs in again, or pauses, "
+                        + "or carries on logged out if Application login says so. It applies to the whole scan, crawl and audit. "
+                        + "1 acts on the first answer with no second look, so a slip is acted on too; an empty box is " + ScanConfig.Options.DEFAULT_AUTH_FAILURES + "."),
                 Box.createVerticalStrut(4),
                 row(Ui.label("After the crawl, do"), crawlRetries, plain("follow-up passes (up to " + ScanConfig.Options.MOST_RETRIES + ") to retry requests that got no answer.")),
                 para("Each pass asks again for up to " + opensuite.engine.ZapScanner.MOST_RETRIED_PER_PASS + " pages that got no answer in time and crawls on from them. It needs a request timeout, set above or under Settings > Network."));
@@ -588,7 +592,7 @@ public final class ScanConfigPanel extends JPanel {
     static ScanConfig customDefaults() {
         ScanConfig b = ScanConfig.preset("Balanced");
         return new ScanConfig("Custom", 4, 150, true, true, 0, 10, 0, "MEDIUM", "MEDIUM", b.injectableMask(), b.rpcMask(), 0, 0,
-                new ScanConfig.Options(true, true, true, true, "", -1, -1, 1500, 0, null, false, 1000, true, true, true).withCrawlPause(new ScanConfig.PauseLimits(15, 0)).withAuditPause(new ScanConfig.PauseLimits(60, 0)).withCrawlRetries(1));
+                new ScanConfig.Options(true, true, true, true, "", -1, -1, 1500, 0, null, false, 1000, true, true, true).withCrawlPause(new ScanConfig.PauseLimits(15, 0)).withAuditPause(new ScanConfig.PauseLimits(60, 0)).withCrawlRetries(1).withAuthFailures(ScanConfig.Options.DEFAULT_AUTH_FAILURES));
     }
 
     /**
@@ -652,6 +656,7 @@ public final class ScanConfigPanel extends JPanel {
         put(failItems, o.auditPause().consecutive(), true);
         put(failPct, o.auditPause().percent(), true);
         put(crawlRetries, o.crawlRetries(), true);
+        put(crawlAuthFailures, o.authFailures(), false);
         apiGraphqlCommon.setSelected(o.graphqlCommon());
         apiDefinitions.setSelected(o.apiDefinitions());
         apiWsdl.setSelected(o.wsdl());
@@ -676,7 +681,7 @@ public final class ScanConfigPanel extends JPanel {
         List<ScanConfig.Skip> skips = new ArrayList<>();
         for (SkipRule r : skipInjection.rules()) if (r.enabled()) skips.add(new ScanConfig.Skip(r.parameter(), r.matchType(), r.expression(), false));
         for (SkipRule r : skipAll.rules()) if (r.enabled()) skips.add(new ScanConfig.Skip(r.parameter(), r.matchType(), r.expression(), true));
-        return new ScanConfig.Options(requestRobots.isSelected(), requestSitemap.isSelected(), hiddenLinks.isSelected(), clickAll.isSelected(), customAgent.isSelected() ? userAgent.getText().strip() : "", timeoutOf(crawlConnectSecs, crawlRequestSecs), timeoutOf(connectTimeout, requestTimeout), intOf(maxLocations, 0), intOf(maxRequests, 0), skips, apiGraphqlCommon.isSelected(), intOf(sitemapItems, 0), apiDefinitions.isSelected(), apiWsdl.isSelected(), apiGraphql.isSelected()).withCrawlPause(new ScanConfig.PauseLimits(intOf(crawlTimeouts, 0), intOf(crawlTimeoutPct, 0))).withAuditPause(new ScanConfig.PauseLimits(intOf(failItems, 0), intOf(failPct, 0))).withCrawlRetries(intOf(crawlRetries, 0));
+        return new ScanConfig.Options(requestRobots.isSelected(), requestSitemap.isSelected(), hiddenLinks.isSelected(), clickAll.isSelected(), customAgent.isSelected() ? userAgent.getText().strip() : "", timeoutOf(crawlConnectSecs, crawlRequestSecs), timeoutOf(connectTimeout, requestTimeout), intOf(maxLocations, 0), intOf(maxRequests, 0), skips, apiGraphqlCommon.isSelected(), intOf(sitemapItems, 0), apiDefinitions.isSelected(), apiWsdl.isSelected(), apiGraphql.isSelected()).withCrawlPause(new ScanConfig.PauseLimits(intOf(crawlTimeouts, 0), intOf(crawlTimeoutPct, 0))).withAuditPause(new ScanConfig.PauseLimits(intOf(failItems, 0), intOf(failPct, 0))).withCrawlRetries(intOf(crawlRetries, 0)).withAuthFailures(intOf(crawlAuthFailures, ScanConfig.Options.DEFAULT_AUTH_FAILURES));
     }
 
     /** The engine configuration the controls describe. */

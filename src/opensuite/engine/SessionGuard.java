@@ -50,6 +50,8 @@ public final class SessionGuard {
     private volatile boolean ended;
     private int lastSeen;
     private int failures, logins;
+    /** How many logged-out answers in a row the guard takes for the session having ended. */
+    private final int failuresInARow;
     /** When a session the scan carried on without was seen to end, or 0. */
     private long lostAt;
     private boolean saidUnknown;
@@ -59,6 +61,16 @@ public final class SessionGuard {
     private boolean tokenUnapplied;
 
     public SessionGuard(SuiteContext ctx, ZapApi api, ScanAuth auth, List<ZapScanner.Seed> seeds, ScanTask task) {
+        this(ctx, api, auth, seeds, task, ScanConfig.Options.DEFAULT_AUTH_FAILURES);
+    }
+
+    /**
+     * @param failuresInARow how many session checks in a row must find the application logged out before the guard acts: logs in
+     *                       again, or pauses the scan. One acts at once, with no hold to ask again. A number outside
+     *                       {@link ScanConfig.Options#MIN_AUTH_FAILURES} to {@link ScanConfig.Options#MOST_AUTH_FAILURES} is brought into it.
+     */
+    public SessionGuard(SuiteContext ctx, ZapApi api, ScanAuth auth, List<ZapScanner.Seed> seeds, ScanTask task, int failuresInARow) {
+        this.failuresInARow = ScanConfig.Options.clampAuthFailures(failuresInARow);
         this.ctx = ctx;
         this.api = api;
         this.auth = auth == null ? new ScanAuth() : auth;
@@ -68,6 +80,9 @@ public final class SessionGuard {
         // A session header for a site other than a seed (an API on its own host) brings that site in.
         for (ScanAuth.Header h : this.auth.headers) if (!h.site().isEmpty()) sites.add(h.site());
     }
+
+    /** The number of logged-out answers in a row the guard acts on. */
+    int failuresInARow() { return failuresInARow; }
 
     /** True when the scan was paused by the guard, not by the user. */
     public boolean waitingForLogin() { return pausedHere; }
@@ -556,7 +571,10 @@ public final class SessionGuard {
         if (checks.isEmpty()) return;
         // Resumed by hand while waiting: the user has taken over, so start counting afresh.
         if (pausedHere && task.state() == ScanTask.State.RUNNING) { pausedHere = false; failures = 0; task.setNote(""); }
-        if (holding && task.state() == ScanTask.State.RUNNING) holding = false;   // resumed by hand
+        if (holding && task.state() == ScanTask.State.RUNNING) {   // resumed by hand: the hold is let go with it
+            holding = false;
+            ScanGate.release(api, task.number);
+        }
         ScanAuth.Verdict v = verdict(live);
         if (v.state() == ScanAuth.State.IN) {
             task.setSession("Logged in, checked at " + clock());
@@ -594,7 +612,7 @@ public final class SessionGuard {
         }
         if (pausedHere || lostAt != 0) return;        // already known to be lost
         if (task.state() == ScanTask.State.PAUSED && !holding) return;   // paused by the user: say nothing
-        if (++failures < 2) {
+        if (++failures < failuresInARow) {
             // One bad answer may be a slip: ask again straight away, and send nothing meanwhile.
             hold();
             return;

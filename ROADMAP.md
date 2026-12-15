@@ -29,8 +29,8 @@ All of these are on one page: Dashboard > New scan > Scan configuration, with Cu
 
 | Feature | Reference |
 |---|---|
+| Crawl behaviour > Handling repeated timeouts during crawl: follow-up passes to retry requests that got no answer | `OT-SCAN-CRAWL-TIMEOUTS` |
 | Crawl behaviour > Crawl strategy, and Crawl speed under View advanced settings | `OT-SCAN-CRAWL-STRATEGY` |
-| Crawl behaviour > Handling repeated timeouts during crawl: consecutive authentication failures | `OT-SCAN-CRAWL-TIMEOUTS` |
 | Insertion points strategy > Array insertion points | `OT-SCAN-POINTS-ARRAY` |
 | Insertion points strategy > Insertion point limits | `OT-SCAN-POINTS-LIMIT` |
 | Scan checks > Applying the ticked checks to this scan only | `OT-SCAN-CHECKS` |
