@@ -63,6 +63,13 @@ public final class ScanConfigPanel extends JPanel {
     private final JTextField crawlRetries = num("1", 82);
     // Advanced crawl settings, behind the button.
     private final JComboBox<String> crawlSpeed = Ui.combo(new String[]{"Fast", "Normal", "Slow"});
+
+    /** The crawl speed box, which is in the advanced settings dialog and not on the page, for a test. */
+    JComboBox<String> crawlSpeedBox() { return crawlSpeed; }
+
+    /** The crawl strategy box, for a test. */
+    JComboBox<String> crawlStrategyBox() { return crawlStrategy; }
+
     private final JSpinner ajaxDepth = spin(10, 0, 100, 1);
     private final JSpinner ajaxStates = spin(0, 0, 10000, 10);
     // ---- Login behaviour
@@ -250,7 +257,7 @@ public final class ScanConfigPanel extends JPanel {
         custom.add(pages, BorderLayout.CENTER);
         add(custom, BorderLayout.CENTER);
         // What the scan engine cannot do yet stays on the page, greyed, so the page keeps its shape.
-        notYet(crawlStrategy, crawlSpeed, crawlAuthFailures, crawlRetries,
+        notYet(crawlAuthFailures, crawlRetries,
                 authenticatedOnly, selfRegister, triggerFailures,
                 fetchOutOfScope, resourceTimeout, hiddenLinkCount, clickPointer, fragments,
                 skipIneffective, maintainSession, followRedirects, parallelPhases, consolidatePassive,
@@ -333,12 +340,13 @@ public final class ScanConfigPanel extends JPanel {
 
     // ---- pages ----
 
+    /** What each strategy does, in what the browser crawl is made to do (see {@link opensuite.engine.CrawlPace.Strategy}); the plain crawl is not changed by it. */
     private static final Map<String, String> STRATEGY_NOTES = Map.of(
-            "Fastest", "This strategy is the quickest. It suits applications whose pages are reached by plain links and hold no state.",
-            "Faster", "This strategy puts speed before coverage. It suits simple applications.",
-            "Normal", "This strategy is a middle course between coverage and speed, right for most applications.",
-            "More complete", "This strategy puts coverage before speed. It suits applications with more state or more involved navigation.",
-            "Most complete", "This strategy gives the fullest coverage and takes the longest. It suits applications where the same address can show different content.");
+            "Fastest", "The browser crawl waits half a second after each click or reload, clicks each element once, and fills in no forms: a form that needs input is not submitted.",
+            "Faster", "The browser crawl waits three quarters of a second after each click or reload, clicks each element once, and fills in no forms.",
+            "Normal", "The engine's own settings: a second's wait, each element clicked once, random text in inputs.",
+            "More complete", "The browser crawl waits a second and a half, clicks an element again in each new state of the page, and fills inputs with random text. Set a time or page-state limit.",
+            "Most complete", "The browser crawl waits two and a half seconds, clicks an element again in each new state of the page, and fills inputs with random text. It takes the longest: set a time or page-state limit.");
 
     private JComponent crawlBehaviourPage() {
         OptionsPage p = new OptionsPage();
@@ -346,16 +354,18 @@ public final class ScanConfigPanel extends JPanel {
         crawlSpeed.setSelectedItem("Normal");
         Ui.sized(crawlStrategy, 126);
         Runnable note = () -> strategyNote.setText(STRATEGY_NOTES.getOrDefault(String.valueOf(crawlStrategy.getSelectedItem()), ""));
+        crawlStrategy.setToolTipText("For the browser crawl only: it has no effect when the browser is not used");
+        crawlSpeed.setToolTipText("How many pages and browsers the crawl uses at once; the audit is not slowed. Slow: two page-fetching threads for a site, one each for several");
         crawlStrategy.addActionListener(e -> note.run());
         note.run();
-        JButton advanced = Ui.button("View advanced settings", "Crawl speed and the limits of the browser's exploring");
+        JButton advanced = Ui.button("View advanced settings", "Crawl speed (how many pages and browsers at once) and the limits of the browser's exploring");
         advanced.addActionListener(e -> JOptionPane.showMessageDialog(this,
                 Ui.form("Crawl speed:", Ui.natural(crawlSpeed), "Maximum click depth:", Ui.natural(ajaxDepth), "Maximum page states explored (0 for no limit):", Ui.natural(ajaxStates)),
                 "Advanced crawl settings", JOptionPane.PLAIN_MESSAGE));
         JLabel depthLabel = Ui.label("Maximum crawl depth:"), strategyLabel = Ui.label("Crawl strategy:");
         strategyLabel.setPreferredSize(depthLabel.getPreferredSize());
         p.section("Crawl strategy",
-                Ui.note("Pick a strategy and a crawl depth that suit how your application is built, weighing coverage against speed."),
+                Ui.note("Pick a strategy and a crawl depth that suit how your application is built, weighing coverage against speed. The strategy is for the browser crawl: how long it waits for a page to settle after a click or a reload, whether it clicks an element again in each state of the page, and whether it fills inputs with random text. Normal is the engine's own settings."),
                 row(depthLabel, maxDepth, plain("steps from start URL")),
                 row(strategyLabel, crawlStrategy),
                 strategyNote,
@@ -648,6 +658,8 @@ public final class ScanConfigPanel extends JPanel {
         put(maxRequests, o.maxRequests(), true);
         put(crawlTimeouts, o.crawlPause().consecutive(), true);
         put(crawlTimeoutPct, o.crawlPause().percent(), true);
+        crawlStrategy.setSelectedItem(o.pace().strategy().label());
+        crawlSpeed.setSelectedItem(o.pace().speed().label());
         apiGraphqlCommon.setSelected(o.graphqlCommon());
         apiDefinitions.setSelected(o.apiDefinitions());
         apiWsdl.setSelected(o.wsdl());
@@ -679,7 +691,9 @@ public final class ScanConfigPanel extends JPanel {
                 intOf(maxLocations, 0), intOf(maxRequests, 0), skips,
                 apiGraphqlCommon.isSelected(), intOf(sitemapItems, 0),
                 apiDefinitions.isSelected(), apiWsdl.isSelected(), apiGraphql.isSelected(),
-                new ScanConfig.PauseLimits(intOf(crawlTimeouts, 0), intOf(crawlTimeoutPct, 0)));
+                new ScanConfig.PauseLimits(intOf(crawlTimeouts, 0), intOf(crawlTimeoutPct, 0)),
+                new opensuite.engine.CrawlPace(opensuite.engine.CrawlPace.strategyLabelled(String.valueOf(crawlStrategy.getSelectedItem())),
+                        opensuite.engine.CrawlPace.speedLabelled(String.valueOf(crawlSpeed.getSelectedItem()))));
     }
 
     /** The engine configuration the controls describe. */

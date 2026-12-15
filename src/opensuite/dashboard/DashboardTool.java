@@ -3352,7 +3352,7 @@ public class DashboardTool implements ToolModule {
             try {
                 ze.start();
                 // Threads are set once here, not per target.
-                try { ze.api().setSpiderThreads(threads); ze.api().setActiveThreadPerHost(threads); }
+                try { ze.api().setSpiderThreads(againCfg.more().pace().speed().threads(threads)); ze.api().setActiveThreadPerHost(threads); }
                 catch (Exception ignored) {}
                 task.log("Engine ready. Crawling " + fseeds.size() + (fseeds.size() == 1 ? " site" : " sites"));
                 ctx.taskChanged(task);

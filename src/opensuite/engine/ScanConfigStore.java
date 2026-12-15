@@ -83,6 +83,8 @@ public final class ScanConfigStore {
         p.setProperty("graphql", String.valueOf(o.graphql()));
         p.setProperty("crawlPauseConsecutive", String.valueOf(o.crawlPause().consecutive()));
         p.setProperty("crawlPausePercent", String.valueOf(o.crawlPause().percent()));
+        p.setProperty("crawlStrategy", o.pace().strategy().name());
+        p.setProperty("crawlSpeed", o.pace().speed().name());
         if (o.skips() != null) {
             p.setProperty("skips", String.valueOf(o.skips().size()));
             for (int i = 0; i < o.skips().size(); i++) {
@@ -124,7 +126,7 @@ public final class ScanConfigStore {
                 options(p));
     }
 
-    private static ScanConfig.Options options(Properties p) {
+    static ScanConfig.Options options(Properties p) {
         ScanConfig.Options d = ScanConfig.Options.DEFAULT;
         List<ScanConfig.Skip> skips = null;
         if (p.getProperty("skips") != null) {
@@ -144,7 +146,8 @@ public final class ScanConfigStore {
                 num(p, "maxLocations", d.maxLocations()), num(p, "maxRequests", d.maxRequests()), skips,
                 bool(p, "graphqlCommon", d.graphqlCommon()), num(p, "sitemapMax", d.sitemapMax()),
                 bool(p, "apiDefinitions", d.apiDefinitions()), bool(p, "wsdl", d.wsdl()), bool(p, "graphql", d.graphql()),
-                new ScanConfig.PauseLimits(num(p, "crawlPauseConsecutive", 0), num(p, "crawlPausePercent", 0)));
+                new ScanConfig.PauseLimits(num(p, "crawlPauseConsecutive", 0), num(p, "crawlPausePercent", 0)),
+                new CrawlPace(CrawlPace.strategyNamed(p.getProperty("crawlStrategy", "")), CrawlPace.speedNamed(p.getProperty("crawlSpeed", ""))));
     }
 
     public static boolean delete(String name) {

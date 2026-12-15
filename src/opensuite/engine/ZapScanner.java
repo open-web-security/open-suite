@@ -385,7 +385,7 @@ public final class ZapScanner {
         final boolean several = seeds.size() > 1;
         // The thread setting is the scan's, not each site's: sites crawled together share it.
         if (several && crawlThreads > 0) {
-            try { api.setSpiderThreads(Math.max(1, crawlThreads / seeds.size())); } catch (Exception ignore) { /* the setting as it was */ }
+            try { api.setSpiderThreads(spiderThreadsPerSite(cfg, crawlThreads, seeds.size())); } catch (Exception ignore) { /* the setting as it was */ }
         }
 
         // ---- crawl every site together ------------------------------------
@@ -1124,6 +1124,15 @@ public final class ZapScanner {
 
     private final java.util.Set<String> saidSkipped = new java.util.HashSet<>();
     private int crawlThreads;
+
+    /**
+     * How many pages each site's plain crawl fetches at once when several sites are crawled together: the scan's threads, as the
+     * configuration's speed allows, shared between the sites and at least one each. A slow crawl of one site has two threads; of several,
+     * one each.
+     */
+    static int spiderThreadsPerSite(ScanConfig cfg, int threads, int sites) {
+        return Math.max(1, cfg.more().pace().speed().threads(threads) / Math.max(1, sites));
+    }
     /** The scan's thread setting, which sites crawled together share between them. */
     public void setCrawlThreads(int n) { crawlThreads = n; }
 
@@ -1173,6 +1182,17 @@ public final class ZapScanner {
     static final long AJAX_IDLE_MS = 10 * 60_000L;
 
     /**
+     * Give the browser crawl its pool of browsers and its way of waiting and clicking, as the configuration's pace says. They are set
+     * every time, whatever they are, so that what an earlier scan asked of the engine does not stay.
+     */
+    void applyBrowserPace(ScanConfig cfg) throws Exception {
+        CrawlPace pace = cfg.more().pace();
+        api.setAjaxBrowsers(pace.speed().browsers());   // bound the headless-browser pool
+        api.setAjaxWaits(pace.strategy().eventWaitMs(), pace.strategy().reloadWaitMs());
+        api.setAjaxClicking(pace.strategy().clickElementsOnce(), pace.strategy().randomInputs());
+    }
+
+    /**
      * Run ZAP's AJAX spider (a real headless Chromium) over the seed, so that
      * JavaScript-rendered links and routes are discovered and fed to the audit.
      * Bounded by a time budget; absence of the add-on or a browser is not fatal.
@@ -1219,7 +1239,14 @@ public final class ZapScanner {
         }
         try {
             api.setAjaxBrowser("chrome-headless");
-            api.setAjaxBrowsers(2);   // bound the headless-browser pool
+            try {
+                applyBrowserPace(cfg);
+            } catch (Exception e) {
+                // The crawl goes on with what the engine has, and says so: its strategy is not the one asked for.
+                String what = "The crawl strategy and speed could not be applied to the browser crawl: " + e.getMessage();
+                crawlTask.log(what);
+                crawlTask.setCaution("crawl strategy not applied", what);
+            }
             try {
                 // The engine's own limit is set a minute later than the scan's: Open
                 // Suite ends the crawl at the limit itself, and so knows that it did.
