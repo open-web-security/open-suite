@@ -267,12 +267,6 @@ public record ScanConfig(
     public static final int RPC_ALL =
             RPC_MULTIPART | RPC_XML | RPC_JSON | RPC_GWT | RPC_ODATA;
 
-    /**
-     * The configuration for a named tier. Coverage (every vector, every rule) and
-     * the reporting threshold are held constant across all tiers; only crawl
-     * depth, the AJAX discovery budget and the per-rule attack strength vary.
-     * An unknown name falls back to "Balanced".
-     */
     /** The names {@link #preset} has a configuration for. */
     public static final java.util.List<String> PRESET_NAMES = java.util.List.of("Lightweight", "Fast", "Balanced", "Deep");
 
@@ -293,6 +287,11 @@ public record ScanConfig(
                 .withCrawlRetries(1).withPoints(POINTS_USUAL);
     }
 
+    /**
+     * The configuration of a scan type. Every type runs every rule and reports from the same threshold. The types differ in how far
+     * they crawl, how hard each rule attacks, where payloads are placed (the two quick types use {@link #INJECT_QUICK}, the fuller
+     * ones {@link #INJECT_FULL}) and when a crawl or an audit that gets no answers pauses. An unknown name is "Balanced".
+     */
     public static ScanConfig preset(String name) {
         return switch (name == null ? "" : name) {
             case "Lightweight" -> new ScanConfig(
