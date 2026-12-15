@@ -40,7 +40,10 @@ public final class AutostartTest {
                 ScanTask odd = new ScanTask(ScanTask.Type.AUDIT, "odd", "");
                 ctx.addScan(odd);
                 Expect.equal(odd.state(), ScanTask.State.RUNNING, "a value that is not one runs it too");
-            } finally { ctx.scanChecks().close(); }
+            } finally {
+                ctx.settings().remove("tasks.autostart");   // the test settings are one store for the whole run: nothing is left for the next test
+                ctx.scanChecks().close();
+            }
         });
 
         Harness.test("a paused task waits to be resumed, and a task that is deleted while it waits is not to start", () -> {
