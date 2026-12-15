@@ -214,6 +214,20 @@ public final class ScanWizardTest {
             Expect.isTrue(box.isSelected(), "a preset consolidates");
         });
 
+        check("the box that maintains the session is live, ticked in Custom, and reads and writes the option", () -> {
+            ScanConfigPanel panel = new ScanConfigPanel(ScanConfigPanel.Mode.CRAWL_AND_AUDIT);
+            panel.apply(ScanConfigPanel.customDefaults());
+            javax.swing.JCheckBox box = checkBoxNamed(panel, "Automatically maintain session (doesn't apply to audit-only scans)");
+            Expect.isTrue(box != null && box.isEnabled() && !ScanConfigPanel.NOT_YET.equals(box.getToolTipText()), "a live box");
+            Expect.isTrue(box.isSelected() && panel.config().more().maintainSession(), "ticked: the session is maintained, as it always was");
+            box.setSelected(false);
+            Expect.isFalse(panel.config().more().maintainSession(), "unticked is read");
+            panel.apply(panel.config());
+            Expect.isFalse(box.isSelected(), "and read back");
+            panel.apply(opensuite.engine.ScanConfig.preset("Balanced"));
+            Expect.isTrue(box.isSelected(), "a preset maintains it");
+        });
+
         check("the options of a custom configuration reach the engine's settings and survive saving", () -> {
             ScanConfigPanel panel = new ScanConfigPanel(ScanConfigPanel.Mode.CRAWL_AND_AUDIT);
             panel.apply(ScanConfigPanel.customDefaults());

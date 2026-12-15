@@ -83,6 +83,13 @@ public final class SessionGuard {
 
     /** The number of logged-out answers in a row the guard acts on. */
     int failuresInARow() { return failuresInARow; }
+    /**
+     * The guard of a scan run with this configuration: one that watches the session as the login says, unless the configuration is for
+     * a scan that is not to maintain its session ({@link ScanConfig.Options#maintainSession}), which sends the session and never checks it.
+     */
+    public static SessionGuard forScan(SuiteContext ctx, ZapApi api, ScanAuth auth, ScanConfig cfg, List<ZapScanner.Seed> seeds, ScanTask task) {
+        return new SessionGuard(ctx, api, auth == null ? null : auth.maintaining(cfg.more().maintainSession()), seeds, task, cfg.more().authFailures());
+    }
 
     /** True when the scan was paused by the guard, not by the user. */
     public boolean waitingForLogin() { return pausedHere; }

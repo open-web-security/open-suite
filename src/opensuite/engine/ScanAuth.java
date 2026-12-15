@@ -172,6 +172,17 @@ public final class ScanAuth {
     /** Where the bearer token comes from in {@link Mode#TOKEN}, or null. */
     public TokenSource tokenSource;
 
+    /**
+     * This login for a scan that is not to maintain its session: the session is still sent, but never checked, so the scan does not log
+     * in again or pause when it ends. For a scan that is to, this login itself.
+     */
+    public ScanAuth maintaining(boolean maintain) {
+        if (maintain || !monitor) return this;
+        ScanAuth quiet = copy();
+        quiet.monitor = false;
+        return quiet;
+    }
+
     /** True when the scan sends nothing of its own: no session and no extra headers. */
     public boolean isEmpty() {
         return mode == Mode.NONE && extra.isEmpty();

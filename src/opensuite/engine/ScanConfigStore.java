@@ -88,6 +88,7 @@ public final class ScanConfigStore {
         p.setProperty("crawlRetries", String.valueOf(o.crawlRetries()));
         p.setProperty("authFailures", String.valueOf(o.authFailures()));
         p.setProperty("consolidatePassive", String.valueOf(o.consolidatePassive()));
+        p.setProperty("maintainSession", String.valueOf(o.maintainSession()));
         if (o.skips() != null) {
             p.setProperty("skips", String.valueOf(o.skips().size()));
             for (int i = 0; i < o.skips().size(); i++) {
@@ -142,7 +143,7 @@ public final class ScanConfigStore {
                 if (f.length == 4) skips.add(new ScanConfig.Skip(f[1], f[2], f[3], Boolean.parseBoolean(f[0])));
             }
         }
-        return new ScanConfig.Options(bool(p, "robots", d.robots()), bool(p, "sitemap", d.sitemap()), bool(p, "hiddenLinks", d.hiddenLinks()), bool(p, "clickAll", d.clickAll()), p.getProperty("userAgent", d.userAgent()), num(p, "crawlTimeoutSecs", d.crawlTimeoutSecs()), num(p, "auditTimeoutSecs", d.auditTimeoutSecs()), num(p, "maxLocations", d.maxLocations()), num(p, "maxRequests", d.maxRequests()), skips, bool(p, "graphqlCommon", d.graphqlCommon()), num(p, "sitemapMax", d.sitemapMax()), bool(p, "apiDefinitions", d.apiDefinitions()), bool(p, "wsdl", d.wsdl()), bool(p, "graphql", d.graphql())).withCrawlPause(new ScanConfig.PauseLimits(num(p, "crawlPauseConsecutive", 0), num(p, "crawlPausePercent", 0))).withAuditPause(new ScanConfig.PauseLimits(num(p, "auditPauseConsecutive", 0), num(p, "auditPausePercent", 0))).withCrawlRetries(num(p, "crawlRetries", d.crawlRetries())).withAuthFailures(num(p, "authFailures", d.authFailures())).withConsolidatePassive(bool(p, "consolidatePassive", d.consolidatePassive()));
+        return new ScanConfig.Options(bool(p, "robots", d.robots()), bool(p, "sitemap", d.sitemap()), bool(p, "hiddenLinks", d.hiddenLinks()), bool(p, "clickAll", d.clickAll()), p.getProperty("userAgent", d.userAgent()), num(p, "crawlTimeoutSecs", d.crawlTimeoutSecs()), num(p, "auditTimeoutSecs", d.auditTimeoutSecs()), num(p, "maxLocations", d.maxLocations()), num(p, "maxRequests", d.maxRequests()), skips, bool(p, "graphqlCommon", d.graphqlCommon()), num(p, "sitemapMax", d.sitemapMax()), bool(p, "apiDefinitions", d.apiDefinitions()), bool(p, "wsdl", d.wsdl()), bool(p, "graphql", d.graphql())).withCrawlPause(new ScanConfig.PauseLimits(num(p, "crawlPauseConsecutive", 0), num(p, "crawlPausePercent", 0))).withAuditPause(new ScanConfig.PauseLimits(num(p, "auditPauseConsecutive", 0), num(p, "auditPausePercent", 0))).withCrawlRetries(num(p, "crawlRetries", d.crawlRetries())).withAuthFailures(num(p, "authFailures", d.authFailures())).withConsolidatePassive(bool(p, "consolidatePassive", d.consolidatePassive())).withMaintainSession(bool(p, "maintainSession", d.maintainSession()));
     }
 
     public static boolean delete(String name) {

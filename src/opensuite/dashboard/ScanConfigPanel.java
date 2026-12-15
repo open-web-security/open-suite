@@ -253,7 +253,7 @@ public final class ScanConfigPanel extends JPanel {
         notYet(crawlStrategy, crawlSpeed,
                 authenticatedOnly, selfRegister, triggerFailures,
                 fetchOutOfScope, resourceTimeout, hiddenLinkCount, clickPointer, fragments,
-                skipIneffective, maintainSession, followRedirects, parallelPhases,
+                skipIneffective, followRedirects, parallelPhases,
                 failChecks, failPoints, followUpPasses,
                 jsStatic, jsMissing, jsOutOfScope, jsDynamicSecs, jsStaticSecs,
                 ipName, nested, arrayPoints, maxPoints);
@@ -658,6 +658,7 @@ public final class ScanConfigPanel extends JPanel {
         put(crawlRetries, o.crawlRetries(), true);
         put(crawlAuthFailures, o.authFailures(), false);
         consolidatePassive.setSelected(o.consolidatePassive());
+        maintainSession.setSelected(o.maintainSession());
         apiGraphqlCommon.setSelected(o.graphqlCommon());
         apiDefinitions.setSelected(o.apiDefinitions());
         apiWsdl.setSelected(o.wsdl());
@@ -682,7 +683,7 @@ public final class ScanConfigPanel extends JPanel {
         List<ScanConfig.Skip> skips = new ArrayList<>();
         for (SkipRule r : skipInjection.rules()) if (r.enabled()) skips.add(new ScanConfig.Skip(r.parameter(), r.matchType(), r.expression(), false));
         for (SkipRule r : skipAll.rules()) if (r.enabled()) skips.add(new ScanConfig.Skip(r.parameter(), r.matchType(), r.expression(), true));
-        return new ScanConfig.Options(requestRobots.isSelected(), requestSitemap.isSelected(), hiddenLinks.isSelected(), clickAll.isSelected(), customAgent.isSelected() ? userAgent.getText().strip() : "", timeoutOf(crawlConnectSecs, crawlRequestSecs), timeoutOf(connectTimeout, requestTimeout), intOf(maxLocations, 0), intOf(maxRequests, 0), skips, apiGraphqlCommon.isSelected(), intOf(sitemapItems, 0), apiDefinitions.isSelected(), apiWsdl.isSelected(), apiGraphql.isSelected()).withCrawlPause(new ScanConfig.PauseLimits(intOf(crawlTimeouts, 0), intOf(crawlTimeoutPct, 0))).withAuditPause(new ScanConfig.PauseLimits(intOf(failItems, 0), intOf(failPct, 0))).withCrawlRetries(intOf(crawlRetries, 0)).withAuthFailures(intOf(crawlAuthFailures, ScanConfig.Options.DEFAULT_AUTH_FAILURES)).withConsolidatePassive(consolidatePassive.isSelected());
+        return new ScanConfig.Options(requestRobots.isSelected(), requestSitemap.isSelected(), hiddenLinks.isSelected(), clickAll.isSelected(), customAgent.isSelected() ? userAgent.getText().strip() : "", timeoutOf(crawlConnectSecs, crawlRequestSecs), timeoutOf(connectTimeout, requestTimeout), intOf(maxLocations, 0), intOf(maxRequests, 0), skips, apiGraphqlCommon.isSelected(), intOf(sitemapItems, 0), apiDefinitions.isSelected(), apiWsdl.isSelected(), apiGraphql.isSelected()).withCrawlPause(new ScanConfig.PauseLimits(intOf(crawlTimeouts, 0), intOf(crawlTimeoutPct, 0))).withAuditPause(new ScanConfig.PauseLimits(intOf(failItems, 0), intOf(failPct, 0))).withCrawlRetries(intOf(crawlRetries, 0)).withAuthFailures(intOf(crawlAuthFailures, ScanConfig.Options.DEFAULT_AUTH_FAILURES)).withConsolidatePassive(consolidatePassive.isSelected()).withMaintainSession(maintainSession.isSelected());
     }
 
     /** The engine configuration the controls describe. */
