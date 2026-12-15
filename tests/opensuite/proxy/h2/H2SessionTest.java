@@ -568,6 +568,10 @@ public final class H2SessionTest {
                 Expect.equal(a.peer.await(1).status, 200, "the first finishes");
                 b.peer.open(3, H2Peer.request("POST", "/b2", "example.test"), filled(12, 'y'), 12, 0);
                 Expect.equal(b.peer.await(3).status, 200, "and what it held is there for the second to use");
+                // The session gives a stream's bytes back just after it writes the answer, so the peer can read the
+                // answer first: wait for the release instead of reading the count in that gap.
+                long limit = System.nanoTime() + SECONDS * 1_000_000_000L;
+                while (shared.held() != 0L && System.nanoTime() < limit) Thread.sleep(10);
                 Expect.equal(shared.held(), 0L, "everything is given back");
             }
         });
