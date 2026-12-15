@@ -73,7 +73,6 @@ public final class Unbuilt {
     public static final Unbuilt SCAN_DISCOVERY_LIMITS = of("OT-SCAN-DISCOVERY-LIMITS", SCAN + "Discovery logic > Maximum hidden links to follow");
     public static final Unbuilt SCAN_AUDIT_STRATEGY = of("OT-SCAN-AUDIT-STRATEGY", SCAN + "Audit behaviour > Audit strategy (the four tick boxes), and Issue noise reduction");
     public static final Unbuilt SCAN_POINTS_FREQUENT = of("OT-SCAN-POINTS-FREQUENT", SCAN + "Insertion points strategy > Handling frequent insertion points");
-    public static final Unbuilt SCAN_POINTS_RELOCATE = of("OT-SCAN-POINTS-RELOCATE", SCAN + "Insertion points strategy > Payload relocation rules");
     public static final Unbuilt SCAN_BROWSER = of("OT-SCAN-BROWSER", SCAN + "Browser behaviour > Out-of-scope resources, and Read timeout for site resources");
     public static final Unbuilt SCAN_CLICKS = of("OT-SCAN-CLICKS", SCAN + "Discovery logic > Click all pointer clickable elements, and Application uses fragments for routing");
     public static final Unbuilt SCAN_JAVASCRIPT = of("OT-SCAN-JAVASCRIPT", SCAN + "JavaScript analysis > Static analysis, missing site resources and the two time limits");

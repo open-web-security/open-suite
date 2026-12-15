@@ -39,9 +39,8 @@ All of these are on one page: Dashboard > New scan > Scan configuration, with Cu
 | Discovery logic > Maximum hidden links to follow | `OT-SCAN-DISCOVERY-LIMITS` |
 | Audit behaviour > Audit strategy (the four tick boxes), and Issue noise reduction | `OT-SCAN-AUDIT-STRATEGY` |
 | Insertion points strategy > Handling frequent insertion points | `OT-SCAN-POINTS-FREQUENT` |
-| Insertion points strategy > Payload relocation rules | `OT-SCAN-POINTS-RELOCATE` |
 | Browser behaviour > Out-of-scope resources, and Read timeout for site resources | `OT-SCAN-BROWSER` |
 | Discovery logic > Click all pointer clickable elements, and Application uses fragments for routing | `OT-SCAN-CLICKS` |
 | JavaScript analysis > Static analysis, missing site resources and the two time limits | `OT-SCAN-JAVASCRIPT` |
 
-19 open items.
+18 open items.

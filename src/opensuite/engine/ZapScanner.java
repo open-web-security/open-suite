@@ -204,6 +204,7 @@ public final class ZapScanner {
                 } catch (Exception ignore) { /* use the engine defaults */ }
                 applyNameInsertionPoints(cfg, task);
                 applyNestedInsertionPoints(cfg, task);
+                applyRelocations(cfg, task);
             }
             Map<String, Issue.Severity> seen = new HashMap<>();
             int done = 0;
@@ -728,6 +729,7 @@ public final class ZapScanner {
             } } catch (Exception ignore) { /* use the engine defaults */ }
             applyNameInsertionPoints(cfg, task);
             applyNestedInsertionPoints(cfg, task);
+            applyRelocations(cfg, task);
             task.log("Auditing with the ZAP active rules (" + cfg.name()
                     + ": strength " + cfg.attackStrength() + ", threshold " + cfg.alertThreshold() + ")...");
             ctx.taskChanged(task);
@@ -932,6 +934,38 @@ public final class ZapScanner {
         String what = "Not using the leaves of JSON in parameters as insertion points: " + why + ". The audit will use the whole values only.";
         task.log(what);
         task.setCaution("not using nested values", what);
+        ctx.alert("scanner", "Scan " + task.number + ": " + what);
+    }
+
+    /**
+     * Have the audit also move parameters from one place of a request to another, as the configuration says, or not where it does
+     * not (an earlier scan may have asked). Where that cannot be done (the engine's add-on is too old, or fails), the task's log, its card
+     * and the alerts say so, and the audit goes on with the parameters where they are.
+     */
+    void applyRelocations(ScanConfig cfg, ScanTask task) {
+        int ways = (cfg.injectableMask() & ScanConfig.RELOCATE_ALL) >> ScanConfig.RELOCATION_SHIFT;
+        String why;
+        try {
+            if (api.gateVersion() < ZapApi.RELOCATION_NEEDS_GATE) {
+                if (ways == 0) return;   // an add-on that cannot move them is not moving them
+                why = "the engine's Open Suite add-on is older than version " + ZapApi.RELOCATION_NEEDS_GATE;
+            } else {
+                api.setRelocations(ways);
+                if (ways != 0) task.log("Insertion points: parameters are also moved to another place (" + Integer.bitCount(ways) + " rule" + (Integer.bitCount(ways) == 1 ? "" : "s") + ").");
+                return;
+            }
+        } catch (Exception e) {
+            why = String.valueOf(e.getMessage());
+        }
+        if (ways == 0) {
+            String what = "The payload relocation rules could not be turned off: " + why + ". The audit may move parameters.";
+            task.log(what);
+            task.setCaution("relocation may be in use", what);
+            return;
+        }
+        String what = "Not moving parameters to other places: " + why + ". The audit will put payloads where the parameters are.";
+        task.log(what);
+        task.setCaution("not relocating payloads", what);
         ctx.alert("scanner", "Scan " + task.number + ": " + what);
     }
 

@@ -49,6 +49,7 @@ public class GateApi extends ApiImplementor {
     private static final String ACTION_RECORD = "recordFile";
     private static final String ACTION_POINT_KINDS = "pointKinds";
     private static final String ACTION_NESTED = "nestedPoints";
+    private static final String ACTION_RELOCATE = "relocations";
     private static final int MOST = 2000;
     /** The most steps given in one answer; the caller asks again for the rest. */
     private static final int STEPS = 50_000;
@@ -63,6 +64,7 @@ public class GateApi extends ApiImplementor {
         addApiAction(new ApiAction(ACTION_RECORD, new String[]{"file"}));
         addApiAction(new ApiAction(ACTION_POINT_KINDS, new String[]{"query", "form"}));
         addApiAction(new ApiAction(ACTION_NESTED, new String[]{"query", "form"}));
+        addApiAction(new ApiAction(ACTION_RELOCATE, new String[]{"ways"}));
     }
 
     @Override public String getPrefix() { return PREFIX; }
@@ -75,6 +77,7 @@ public class GateApi extends ApiImplementor {
     public ApiResponse handleApiAction(String name, JSONObject params) throws ApiException {
         if (ACTION_POINT_KINDS.equals(name)) return pointKinds(params);
         if (ACTION_NESTED.equals(name)) return nestedPoints(params);
+        if (ACTION_RELOCATE.equals(name)) return relocations(params);
         if (!ACTION_RECORD.equals(name)) throw new ApiException(ApiException.Type.BAD_ACTION);
         try {
             return new ApiResponseElement("recorded", String.valueOf(Copies.recordFile(params.getString("file"))));
@@ -103,6 +106,17 @@ public class GateApi extends ApiImplementor {
         boolean query = flag(params, "query"), form = flag(params, "form");
         NestedPoints.use(query, form);
         return new ApiResponseElement("nested", "query=" + query + ",form=" + form);
+    }
+
+    /**
+     * Ask for the places a parameter is moved to as insertion points ({@link Relocated}): a sum of its bits, 0 for none. The answer says
+     * what is now asked for.
+     */
+    private static ApiResponse relocations(JSONObject params) throws ApiException {
+        int ways = number(params, "ways");
+        if (ways < 0 || (ways & ~Relocated.ALL) != 0) throw new ApiException(ApiException.Type.ILLEGAL_PARAMETER, "ways");
+        Relocated.use(ways);
+        return new ApiResponseElement("ways", String.valueOf(ways));
     }
 
     private static boolean flag(JSONObject params, String name) throws ApiException {

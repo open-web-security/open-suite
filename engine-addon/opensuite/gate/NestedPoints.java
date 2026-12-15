@@ -79,22 +79,6 @@ public abstract class NestedPoints implements Variant {
         @Override boolean wanted() { return inForm; }
     }
 
-    /**
-     * Whether the parameter is one the audit is told to leave alone. The leaves are named after their place, so a name in the list
-     * would not match them: the whole parameter is left out. A list that cannot be read leaves every parameter out: the user's word
-     * that one is to be left alone is not to be lost to a fault.
-     */
-    private boolean excluded(NameValuePair p) {
-        try {
-            org.parosproxy.paros.core.scanner.ScannerParam options = org.parosproxy.paros.model.Model.getSingleton().getOptionsParam()
-                    .getParamSet(org.parosproxy.paros.core.scanner.ScannerParam.class);
-            for (org.parosproxy.paros.core.scanner.ScannerParamFilter f : options.getExcludedParamList()) if (f.isToExclude(message, p)) return true;
-            return false;
-        } catch (RuntimeException e) {
-            return true;
-        }
-    }
-
     @Override
     public synchronized void setMessage(HttpMessage message) {
         this.message = message;
@@ -111,7 +95,7 @@ public abstract class NestedPoints implements Variant {
         int position = 0;
         for (NameValuePair p : engine.getParamList()) {
             String name = p.getName(), text = p.getValue();
-            if (name == null || name.isEmpty() || text == null || excluded(p)) continue;
+            if (name == null || name.isEmpty() || text == null || Excluded.of(message, p)) continue;
             for (NestedJson.Leaf leaf : NestedJson.leaves(text)) {
                 // A path that starts with a bracket follows the name as the engine writes its own array points: filter[0].
                 NameValuePair point = new NameValuePair(p.getType(), name + (leaf.path().startsWith("[") ? "" : ".") + leaf.path(), leaf.value(), position++);

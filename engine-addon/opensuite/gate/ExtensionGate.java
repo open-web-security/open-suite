@@ -70,12 +70,14 @@ public class ExtensionGate extends ExtensionAdaptor implements HttpSenderListene
         super.postInit();
         ParamNames.register();
         NestedPoints.register();
+        Relocated.register();
     }
 
     @Override
     public void unload() {
         ParamNames.unregister();
         NestedPoints.unregister();
+        Relocated.unregister();
         super.unload();
     }
 

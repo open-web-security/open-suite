@@ -205,6 +205,31 @@ public final class ScanWizardTest {
             Expect.isFalse(box.isSelected(), "a preset does not use nested values: nothing is added unasked");
         });
 
+        check("the relocation boxes are live, unticked, each one its own bit, and read back from the mask", () -> {
+            ScanConfigPanel panel = new ScanConfigPanel(ScanConfigPanel.Mode.CRAWL_AND_AUDIT);
+            panel.apply(ScanConfigPanel.customDefaults());
+            String[] labels = {"URL to body", "URL to cookie", "Body to URL", "Body to cookie", "Cookie to URL", "Cookie to body"};
+            javax.swing.JCheckBox[] boxes = new javax.swing.JCheckBox[labels.length];
+            for (int i = 0; i < labels.length; i++) {
+                final String label = labels[i];
+                boxes[i] = checkBoxes(panel).stream().filter(c -> c.getText().equals(label)).findFirst().orElse(null);
+                Expect.isTrue(boxes[i] != null && boxes[i].isEnabled() && !ScanConfigPanel.NOT_YET.equals(boxes[i].getToolTipText()), label + ": a live box");
+                Expect.isFalse(boxes[i].isSelected(), label + ": unticked: relocation sends many more requests, so it is asked for");
+            }
+            Expect.equal(panel.config().injectableMask() & opensuite.engine.ScanConfig.RELOCATE_ALL, 0, "nothing is moved unasked");
+            for (int i = 0; i < boxes.length; i++) {
+                boxes[i].setSelected(true);
+                Expect.equal(panel.config().injectableMask() & opensuite.engine.ScanConfig.RELOCATE_ALL, opensuite.engine.ScanConfig.RELOCATE_FIRST << i, labels[i] + " is its own bit");
+                boxes[i].setSelected(false);
+            }
+            opensuite.engine.ScanConfig base = panel.config();
+            int ticked = opensuite.engine.ScanConfig.RELOCATE_FIRST | (opensuite.engine.ScanConfig.RELOCATE_FIRST << 4);
+            panel.apply(new opensuite.engine.ScanConfig(base.name(), base.crawlDepth(), base.crawlDurationMin(), base.submitForms(), base.ajaxSpider(),
+                    base.ajaxMaxDurationMin(), base.ajaxMaxDepth(), base.ajaxMaxStates(), base.attackStrength(), base.alertThreshold(),
+                    base.injectableMask() | ticked, base.rpcMask(), base.delayMs(), base.scanDurationMin(), base.more()));
+            Expect.isTrue(boxes[0].isSelected() && boxes[4].isSelected() && !boxes[1].isSelected(), "the ticks of the mask read back");
+        });
+
         check("the options of a custom configuration reach the engine's settings and survive saving", () -> {
             ScanConfigPanel panel = new ScanConfigPanel(ScanConfigPanel.Mode.CRAWL_AND_AUDIT);
             panel.apply(ScanConfigPanel.customDefaults());
