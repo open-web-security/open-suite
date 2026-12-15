@@ -93,6 +93,22 @@ public final class ScanConfigStoreTest {
                 Expect.equal(ScanConfigStore.options(p).pace(), CrawlPace.NORMAL, "and for damaged values");
             });
 
+            Harness.test("the checks chosen for a scan are saved, and a configuration saved without them has none", () -> {
+                ScanConfig.Options o = new ScanConfig.Options(true, true, true, false, "", -1, -1, 0, 0, null, false, 0, true, true, true).withCrawlPause(ScanConfig.PauseLimits.OFF).withChecks(new ScanConfig.CheckChoice(java.util.Set.of("40012", "6"), java.util.Set.of("90020")));
+                save("Chosen", ScanConfig.preset("Fast").with(o));
+                Expect.equal(load("Chosen").more().checks(), o.checks(), "the numbers come back");
+                Expect.equal(load("Plain").more().checks(), ScanConfig.CheckChoice.NONE, "none for one saved before there was a choice");
+            });
+
+            Harness.test("a saved list of checks that is damaged gives the numbers that can be used and no more", () -> {
+                java.util.Properties p = new java.util.Properties();
+                p.setProperty("checksEnable", " 6 ,, ;drop table,40012,6");
+                p.setProperty("checksDisable", "x".repeat(40) + ",90020");
+                ScanConfig.Options o = ScanConfigStore.options(p);
+                Expect.equal(o.checks().enable().toString(), "[40012, 6]", "enable");
+                Expect.equal(o.checks().disable().toString(), "[90020]", "disable");
+            });
+
             Harness.test("a damaged limit on unanswered requests is none, and one out of range is brought into it", () -> {
                 Expect.equal(new ScanConfig.PauseLimits(-5, 250), new ScanConfig.PauseLimits(0, 100), "negative is off, over a hundred percent is a hundred");
                 Expect.isFalse(new ScanConfig.PauseLimits(0, 0).any(), "two zeros set nothing");

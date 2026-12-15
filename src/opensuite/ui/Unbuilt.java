@@ -65,7 +65,6 @@ public final class Unbuilt {
     private static final String SCAN = "Scan configuration > ";
     public static final Unbuilt SCAN_POINTS_ARRAY = of("OT-SCAN-POINTS-ARRAY", SCAN + "Insertion points strategy > Array insertion points");
     public static final Unbuilt SCAN_POINTS_LIMIT = of("OT-SCAN-POINTS-LIMIT", SCAN + "Insertion points strategy > Insertion point limits");
-    public static final Unbuilt SCAN_CHECKS = of("OT-SCAN-CHECKS", SCAN + "Scan checks > Applying the ticked checks to this scan only");
     public static final Unbuilt SCAN_AUDIT_TIMEOUTS = of("OT-SCAN-AUDIT-TIMEOUTS", SCAN + "Audit behaviour > Handling repeated timeouts during audit: skipping checks and insertion points that keep failing, and follow-up passes");
     public static final Unbuilt SCAN_POINTS_NESTED = of("OT-SCAN-POINTS-NESTED", SCAN + "Insertion points strategy > Nested insertion points");
     public static final Unbuilt SCAN_LOGIN = of("OT-SCAN-LOGIN", SCAN + "Login behaviour > Authenticated crawl only, and Testing login functions");

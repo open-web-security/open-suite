@@ -198,10 +198,14 @@ public final class ZapApi {
      * returns the scan id. Fails with the engine's own message when there is
      * nothing under the URL or it lies outside the context.
      */
-    public String ascanScan(String url, String contextId) throws Exception {
+    public String ascanScan(String url, String contextId) throws Exception { return ascanScan(url, contextId, null); }
+
+    /** As {@link #ascanScan(String, String)}, under the scan policy of that name (see {@link #addScanPolicy}), or the engine's own when null. */
+    public String ascanScan(String url, String contextId, String policy) throws Exception {
         Map<String, String> q = p("url", url, "recurse", "true",
                 "inScopeOnly", String.valueOf(contextId != null));
         if (contextId != null) q.put("contextId", contextId);
+        if (policy != null) q.put("scanPolicyName", policy);
         return str(checked(call("ascan", "action", "scan", q)), "scan");
     }
 
@@ -210,8 +214,12 @@ public final class ZapApi {
      * nothing under it; returns the scan id. The method and body pick out the
      * exact request when the URL has been seen with more than one.
      */
-    public String ascanScanOne(String url, String method, String postData) throws Exception {
+    public String ascanScanOne(String url, String method, String postData) throws Exception { return ascanScanOne(url, method, postData, null); }
+
+    /** As {@link #ascanScanOne(String, String, String)}, under the scan policy of that name, or the engine's own when null. */
+    public String ascanScanOne(String url, String method, String postData, String policy) throws Exception {
         Map<String, String> q = p("url", url, "recurse", "false", "inScopeOnly", "false");
+        if (policy != null) q.put("scanPolicyName", policy);
         if (method != null && !method.isEmpty()) q.put("method", method);
         if (postData != null && !postData.isEmpty()) q.put("postData", postData);
         return str(checked(call("ascan", "action", "scan", q)), "scan");
@@ -945,6 +953,37 @@ public final class ZapApi {
             if (id != null) try { setActiveThreshold(id, threshold); }
             catch (Exception e) { Debug.log("threshold for active rule " + id + ": " + e); }
         }
+    }
+
+    // ------------------------------------------------------- scan policies
+
+    /**
+     * Make a scan policy of its own, which a scan can be started under, so that what it runs is chosen for that scan and the engine's own
+     * policy is left as it was. The policy starts with every rule on at the engine's defaults; {@link ScanPolicy} sets it as wanted.
+     */
+    public void addScanPolicy(String name, String strength, String threshold) throws Exception {
+        checked(call("ascan", "action", "addScanPolicy", p("scanPolicyName", name, "attackStrength", strength, "alertThreshold", threshold)));
+    }
+
+    /** Take a scan policy away. A policy a scan is running under is not taken away until it is over. */
+    public void removeScanPolicy(String name) throws Exception {
+        call("ascan", "action", "removeScanPolicy", p("scanPolicyName", name));
+    }
+
+    /** Turn the rules with these numbers on or off in a scan policy. */
+    public void setPolicyEnabled(String policy, java.util.Collection<String> ids, boolean enabled) throws Exception {
+        if (ids.isEmpty()) return;
+        checked(call("ascan", "action", enabled ? "enableScanners" : "disableScanners", p("ids", String.join(",", ids), "scanPolicyName", policy)));
+    }
+
+    /** The strength of a rule in a scan policy (LOW, MEDIUM, HIGH, INSANE, DEFAULT). */
+    public void setPolicyStrength(String policy, String id, String strength) throws Exception {
+        checked(call("ascan", "action", "setScannerAttackStrength", p("id", id, "attackStrength", strength, "scanPolicyName", policy)));
+    }
+
+    /** The alert threshold of a rule in a scan policy (OFF, DEFAULT, LOW, MEDIUM, HIGH). */
+    public void setPolicyThreshold(String policy, String id, String threshold) throws Exception {
+        checked(call("ascan", "action", "setScannerAlertThreshold", p("id", id, "alertThreshold", threshold, "scanPolicyName", policy)));
     }
 
     // ----------------------------------------------- active scan engine options

@@ -194,12 +194,10 @@ public final class ZapScanner {
         for (Item i : items) held.add(i.service().url());
         gateSites = held;
         consolidatePassive = cfg.more().consolidatePassive();
+        ScanPolicy.Made policy = null;
         try {
             if (active) {
                 try {
-                    int rules = 0;
-                    for (JsonValue s : api.activeScanners()) if ("true".equals(ZapApi.str(s, "enabled"))) rules++;
-                    task.setAuditItemsTotal(rules);
                     api.setAllAttackStrength(cfg.attackStrength());
                     api.setAllAlertThreshold(cfg.alertThreshold());
                     api.setInjectableParams(cfg.injectableMask());
@@ -208,6 +206,23 @@ public final class ZapScanner {
                     api.setActiveMaxScanDuration(cfg.scanDurationMin());
                     applyAuditOptions(cfg);
                 } catch (Exception ignore) { /* use the engine defaults */ }
+                try {
+                    policy = ScanPolicy.create(api, task.number, cfg);
+                } catch (Exception e) {
+                    // A scan told to leave a check out does not run it: without the policy that says so, it does not run.
+                    String what = "The audit was not started: the checks chosen for it could not be applied: " + e.getMessage();
+                    task.log(what);
+                    task.setFailure(what);
+                    ctx.alert("scanner", "Scan " + task.number + ": " + what);
+                    return;
+                }
+                if (policy != null) task.log("Auditing with the checks chosen for this scan: " + policy.rules() + " checks, " + cfg.more().checks().enable().size()
+                        + " turned on and " + cfg.more().checks().disable().size() + " turned off from the engine's own choice, which is not changed.");
+                try {
+                    int rules = policy != null ? policy.rules() : 0;
+                    if (policy == null) for (JsonValue s : api.activeScanners()) if ("true".equals(ZapApi.str(s, "enabled"))) rules++;
+                    task.setAuditItemsTotal(rules);
+                } catch (Exception ignore) { /* leave at 0 if ZAP cannot report it */ }
             }
             Map<String, Issue.Severity> seen = new HashMap<>();
             int done = 0;
@@ -235,7 +250,7 @@ public final class ZapScanner {
                 if (active) {
                     final String aid;
                     try {
-                        aid = api.ascanScanOne(url, req.method(), req.bodyText());
+                        aid = api.ascanScanOne(url, req.method(), req.bodyText(), policy == null ? null : policy.name());
                     } catch (Exception e) {
                         task.log("The engine did not audit the request: " + e.getMessage());
                         done++;
@@ -292,6 +307,7 @@ public final class ZapScanner {
             // A scan stopped or interrupted while paused leaves its hold behind, and the renewer would keep it for ever.
             ScanGate.release(api, task.number);
             ScanGate.running(task.number, null);
+            ScanPolicy.end(api, policy);
             task.setState(ScanTask.State.FINISHED);
             ctx.taskChanged(task);
         }
@@ -366,6 +382,31 @@ public final class ZapScanner {
      */
     public void crawlAndAudit(java.util.List<Seed> seeds, boolean thenAudit,
                               ScanConfig cfg, ScanTask crawlTask) throws Exception {
+        // The checks chosen for the scan are made into a policy before anything is sent: a scan told to leave a check out that cannot be
+        // made to does not crawl for hours to say so.
+        ScanPolicy.Made policy = null;
+        if (thenAudit) {
+            try {
+                policy = ScanPolicy.create(api, crawlTask.number, cfg);
+            } catch (Exception e) {
+                String what = "The scan was not started: the checks chosen for it could not be applied: " + e.getMessage();
+                crawlTask.log(what);
+                crawlTask.setFailure(what);
+                ctx.alert("scanner", "Scan " + crawlTask.number + ": " + what);
+                crawlTask.setState(ScanTask.State.FINISHED);
+                ctx.taskChanged(crawlTask);
+                return;
+            }
+        }
+        try {
+            crawlAndAudit(seeds, thenAudit, cfg, crawlTask, policy);
+        } finally {
+            ScanPolicy.end(api, policy);
+        }
+    }
+
+    private void crawlAndAudit(java.util.List<Seed> seeds, boolean thenAudit,
+                               ScanConfig cfg, ScanTask crawlTask, ScanPolicy.Made policy) throws Exception {
         java.util.List<String> at = new java.util.ArrayList<>();
         for (Seed s : seeds) at.add(s.service().url());
         gateSites = at;
@@ -590,7 +631,7 @@ public final class ZapScanner {
         // its own crawling is over and runs beside the others': the scan does not
         // wait for one site to be audited before it starts on the next.
         final ScanTask auditTask = crawlTask;
-        final Audits audits = new Audits(seeds.size(), several, cfg, contextId, auditTask);
+        final Audits audits = new Audits(seeds.size(), several, cfg, contextId, auditTask, policy);
         try {
             for (int turn = 0; turn < ready.size(); turn++) {
                 Seed seed = ready.get(turn);
@@ -690,6 +731,8 @@ public final class ZapScanner {
         private final java.util.ArrayDeque<Seed> waiting = new java.util.ArrayDeque<>();
         private final Map<String, Issue.Severity> seen = new HashMap<>();
         boolean setUp;
+        /** The policy this scan's audits run under, when it chose its checks; null when they run under the engine's own. */
+        private final ScanPolicy.Made policy;
         private int done;            // sites with nothing more to audit: audited, skipped, failed, or never to be
         private boolean held;
         private boolean notAnswering;   // paused here because a site stopped answering
@@ -701,7 +744,8 @@ public final class ZapScanner {
         private long lastProgressLog;
         private int lastLoggedReq = -1, lastLoggedFind = -1;
 
-        Audits(int total, boolean several, ScanConfig cfg, String contextId, ScanTask task) {
+        Audits(int total, boolean several, ScanConfig cfg, String contextId, ScanTask task, ScanPolicy.Made policy) {
+            this.policy = policy;
             this.total = Math.max(1, total);
             this.several = several;
             this.cfg = cfg;
@@ -729,9 +773,8 @@ public final class ZapScanner {
             // crawling now says it is auditing and carries the issue counts.
             task.setType(ScanTask.Type.AUDIT);
             try {
-                int rules = 0;
-                for (JsonValue s : api.activeScanners())
-                    if ("true".equals(ZapApi.str(s, "enabled"))) rules++;
+                int rules = policy != null ? policy.rules() : 0;
+                if (policy == null) for (JsonValue s : api.activeScanners()) if ("true".equals(ZapApi.str(s, "enabled"))) rules++;
                 task.setAuditItemsTotal(rules);
             } catch (Exception ignore) { /* leave at 0 if ZAP cannot report it */ }
             // Apply the tier's audit settings once before starting. One scan at a time: two scans
@@ -749,7 +792,9 @@ public final class ZapScanner {
                     api.setActiveThreadPerHost(Math.max(2, crawlThreads / Math.min(total, AUDITS_AT_ONCE)));
             } } catch (Exception ignore) { /* use the engine defaults */ }
             task.log("Auditing with the ZAP active rules (" + cfg.name()
-                    + ": strength " + cfg.attackStrength() + ", threshold " + cfg.alertThreshold() + ")...");
+                    + ": strength " + cfg.attackStrength() + ", threshold " + cfg.alertThreshold() + ")"
+                    + (policy == null ? "" : "; " + policy.rules() + " checks chosen for this scan, " + cfg.more().checks().enable().size() + " turned on and "
+                    + cfg.more().checks().disable().size() + " turned off from the engine's own choice, which is not changed") + "...");
             ctx.taskChanged(task);
         }
 
@@ -763,7 +808,7 @@ public final class ZapScanner {
             // rather than driving the loop with an id the engine rejected.
             String aid;
             try {
-                aid = api.ascanScan(seed.url(), contextId);
+                aid = api.ascanScan(seed.url(), contextId, policy == null ? null : policy.name());
             } catch (Exception e) {
                 task.log("Nothing to audit for " + label(seed) + ": " + e.getMessage());
                 sites.set(site, opensuite.core.SiteProgress.Status.FINISHED, "Nothing to audit");

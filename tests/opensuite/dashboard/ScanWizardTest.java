@@ -244,6 +244,37 @@ public final class ScanWizardTest {
             Expect.equal(strategy.getSelectedItem() + "/" + speed.getSelectedItem(), "Normal/Normal", "a preset is normal");
         });
 
+        check("the scan checks: ticks are kept as the difference from the engine's, read back, and only the audit checks can be chosen", () -> {
+            ScanConfigPanel panel = new ScanConfigPanel(ScanConfigPanel.Mode.CRAWL_AND_AUDIT);
+            panel.apply(ScanConfigPanel.customDefaults());
+            Expect.equal(panel.config().more().checks(), opensuite.engine.ScanConfig.CheckChoice.NONE, "Custom has the engine's own choice");
+            ScanConfigPanel.ChecksTable table = panel.checksTable();
+            // A choice made before the engine's checks are read is kept, and ticked once they are.
+            panel.apply(panel.config().with(withChecks(panel.config(), new opensuite.engine.ScanConfig.CheckChoice(java.util.Set.of("2"), java.util.Set.of("3")))));
+            Expect.equal(panel.config().more().checks().enable().toString(), "[2]", "kept before the checks are read");
+            table.loaded(java.util.List.of(
+                    new ScanConfigPanel.Check("1", "One", "Medium", false, "", "Active", true),
+                    new ScanConfigPanel.Check("2", "Two", "Medium", false, "", "Active", false),
+                    new ScanConfigPanel.Check("3", "Three", "Medium", false, "", "Active", true),
+                    new ScanConfigPanel.Check("10001", "Passive one", "Passive", false, "", "Passive", true)), "read");
+            java.util.Map<String, Boolean> on = new java.util.HashMap<>();
+            for (ScanConfigPanel.Check c : table.shownChecks()) on.put(c.id(), c.enabled());
+            Expect.equal(on, java.util.Map.of("1", true, "2", true, "3", false, "10001", true), "the choice is ticked over the engine's own");
+            Expect.isTrue(table.tick("1", false), "an audit check can be unticked");
+            Expect.isFalse(table.tick("10001", false), "a passive check cannot: it reads all traffic");
+            Expect.equal(panel.config().more().checks().disable().toString(), "[1, 3]", "unticked: those the engine has on");
+            Expect.equal(panel.config().more().checks().enable().toString(), "[2]", "ticked: the one the engine has off");
+            table.tick("1", true);
+            table.tick("2", false);
+            Expect.equal(panel.config().more().checks().enable().toString(), "[]", "back to the engine's own is no difference");
+            Expect.equal(panel.config().more().checks().disable().toString(), "[3]", "and what is left");
+            panel.apply(opensuite.engine.ScanConfig.preset("Balanced"));
+            java.util.Map<String, Boolean> back = new java.util.HashMap<>();
+            for (ScanConfigPanel.Check c : table.shownChecks()) back.put(c.id(), c.enabled());
+            Expect.equal(back, java.util.Map.of("1", true, "2", false, "3", true, "10001", true), "a preset puts every check as the engine has it");
+            Expect.equal(panel.config().more().checks(), opensuite.engine.ScanConfig.CheckChoice.NONE, "and chooses none");
+        });
+
         check("the options of a custom configuration reach the engine's settings and survive saving", () -> {
             ScanConfigPanel panel = new ScanConfigPanel(ScanConfigPanel.Mode.CRAWL_AND_AUDIT);
             panel.apply(ScanConfigPanel.customDefaults());
@@ -321,6 +352,10 @@ public final class ScanWizardTest {
             }
         }
         return null;
+    }
+
+    private static opensuite.engine.ScanConfig.Options withChecks(opensuite.engine.ScanConfig c, opensuite.engine.ScanConfig.CheckChoice choice) {
+        return c.more().withChecks(choice);
     }
 
     private static javax.swing.JTextField fieldHolding(java.awt.Container in, String text) {
