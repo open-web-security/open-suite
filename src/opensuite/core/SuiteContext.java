@@ -650,6 +650,22 @@ public class SuiteContext {
         taskChanged(t);
     }
 
+    /** What Settings > Tasks > New task auto-start holds when tasks are made paused. */
+    public static final String AUTOSTART_PAUSED = "pause";
+
+    /**
+     * Add a scan the user has asked for. As Settings > Tasks > New task auto-start says, it starts at once or is made paused, to be
+     * resumed from the Dashboard: a scan made paused sends nothing until then ({@link ScanTask#awaitRunning}).
+     */
+    public void addScan(ScanTask t) {
+        boolean paused = AUTOSTART_PAUSED.equals(settings.get("tasks.autostart", "start"));
+        if (paused) {
+            t.setState(ScanTask.State.PAUSED);
+            t.log("Created paused, as set under Settings > Tasks. Resume it from the Dashboard to start it.");
+        }
+        addTask(t);
+    }
+
     public void removeTask(ScanTask t) {
         synchronized (tasks) { tasks.remove(t); }
         taskChanged(t);

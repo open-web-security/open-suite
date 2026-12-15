@@ -21,7 +21,6 @@ These save their value and nothing reads it, so the control is disabled on its p
 | Interface > Character sets | `OT-SETTINGS-CHARSET` |
 | Interface > Hide request headers, and Hide response headers | `OT-SETTINGS-HIDE-HEADERS` |
 | Interface > Message editor font | `OT-SETTINGS-EDITOR-FONT` |
-| Project > New task auto-start | `OT-SETTINGS-AUTOSTART` |
 
 ## Scan configuration
 

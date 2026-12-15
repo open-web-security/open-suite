@@ -196,6 +196,8 @@ public final class ZapScanner {
         consolidatePassive = cfg.more().consolidatePassive();
         ScanPolicy.Made policy = null;
         try {
+            // A scan made paused sends nothing until it is resumed.
+            if (!task.awaitRunning()) return;
             if (active) {
                 try {
                     api.setAllAttackStrength(cfg.attackStrength());
@@ -416,6 +418,8 @@ public final class ZapScanner {
         gateSites = at;
         consolidatePassive = cfg.more().consolidatePassive();
         // ---- crawl each seed into the one task ---------------------------
+        // A scan made paused sends nothing until it is resumed.
+        if (!crawlTask.awaitRunning()) { crawlTask.setState(ScanTask.State.FINISHED); ctx.taskChanged(crawlTask); return; }
         try {
             api.setSpiderMaxDepth(cfg.crawlDepth());
             api.setSpiderMaxDuration(cfg.crawlDurationMin());
