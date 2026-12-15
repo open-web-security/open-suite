@@ -31,7 +31,7 @@ public final class UnbuiltSettingsTest {
     public void run() {
         Harness.suite("unbuilt settings");
 
-        Harness.test("a setting marked not yet implemented is disabled, and the four are marked", () -> {
+        Harness.test("a setting marked not yet implemented is disabled, and those not built are marked", () -> {
             SuiteContext ctx = new SuiteContext();
             List<JComponent> marked = new ArrayList<>();
             collect(InterfacePages.messageEditor(ctx), marked);
@@ -49,10 +49,10 @@ public final class UnbuiltSettingsTest {
 
             Expect.equal(String.join("; ", enabled), "",
                     "controls marked not yet implemented that are still enabled");
+            Expect.isFalse(codes.contains("OT-SETTINGS-EDITOR-FONT"), "the editor font is built, so not marked");
             for (opensuite.ui.Unbuilt f : new opensuite.ui.Unbuilt[]{
                     opensuite.ui.Unbuilt.SETTINGS_CHARSET,
                     opensuite.ui.Unbuilt.SETTINGS_HIDE_HEADERS,
-                    opensuite.ui.Unbuilt.SETTINGS_EDITOR_FONT,
                     opensuite.ui.Unbuilt.SETTINGS_AUTOSTART}) {
                 Expect.isTrue(codes.contains(f.code()), "marked on the page: " + f.code());
             }

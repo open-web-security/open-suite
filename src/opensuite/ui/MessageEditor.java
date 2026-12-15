@@ -260,6 +260,7 @@ public class MessageEditor extends JPanel {
         rawArea.setMargin(new Insets(2, 5, 2, 4));
 
         rawArea.setFont(Ui.MONO);
+        applyFont();
         rawArea.setEditable(editable);
         rawArea.setLineWrap(true);
         rawArea.setWrapStyleWord(false);
@@ -1393,6 +1394,32 @@ public class MessageEditor extends JPanel {
     private final java.util.Map<String, PartsView> partsViews = new java.util.HashMap<>();
 
     private Settings settings() { return ctx == null ? null : ctx.settings(); }
+
+    /** Told of a setting that changed: the font of the text, when that is the one. */
+    private final java.util.function.Consumer<String> fontWatch = key -> {
+        if (EditorFont.KEY.equals(key)) javax.swing.SwingUtilities.invokeLater(this::applyFont);
+    };
+
+    /** Show the text in the font Settings > Interface > Message editor font gives, or the usual one. */
+    private void applyFont() {
+        java.awt.Font f = EditorFont.of(settings());
+        prettyPane.setFont(f);
+        rawArea.setFont(f);
+    }
+
+    /** The font the text of this editor is shown in. */
+    public java.awt.Font textFont() { return rawArea.getFont(); }
+
+    /** The font of the text follows the setting for as long as the editor is shown; one that is not is not kept by the settings. */
+    @Override public void addNotify() {
+        super.addNotify();
+        if (settings() != null) { settings().addListener(fontWatch); applyFont(); }
+    }
+
+    @Override public void removeNotify() {
+        if (settings() != null) settings().removeListener(fontWatch);
+        super.removeNotify();
+    }
 
     /** The settings prefix of this editor's views: a response editor's or a request editor's. */
     private String viewPrefix() { return (flags & RESPONSE) != 0 ? "editor.response." : "editor.request."; }

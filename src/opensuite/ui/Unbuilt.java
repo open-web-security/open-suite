@@ -57,7 +57,6 @@ public final class Unbuilt {
     private static final String SETTINGS = "Settings > ";
     public static final Unbuilt SETTINGS_CHARSET = of("OT-SETTINGS-CHARSET", SETTINGS + "Interface > Character sets");
     public static final Unbuilt SETTINGS_HIDE_HEADERS = of("OT-SETTINGS-HIDE-HEADERS", SETTINGS + "Interface > Hide request headers, and Hide response headers");
-    public static final Unbuilt SETTINGS_EDITOR_FONT = of("OT-SETTINGS-EDITOR-FONT", SETTINGS + "Interface > Message editor font");
     public static final Unbuilt SETTINGS_AUTOSTART = of("OT-SETTINGS-AUTOSTART", SETTINGS + "Project > New task auto-start");
 
     // The custom scan configuration: every entry is a greyed control on that one page. Each names
