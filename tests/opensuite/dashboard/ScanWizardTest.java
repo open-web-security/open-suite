@@ -316,6 +316,21 @@ public final class ScanWizardTest {
             Expect.isFalse(box.isSelected(), "one that audits the first only unticks it");
         });
 
+        check("the box for parameter names is live, off in a new custom scan, and reaches the configuration and reads back from it", () -> {
+            ScanConfigPanel panel = new ScanConfigPanel(ScanConfigPanel.Mode.CRAWL_AND_AUDIT);
+            panel.apply(ScanConfigPanel.customDefaults());
+            Expect.equal(panel.config().injectableMask() & opensuite.engine.ScanConfig.INJECT_NAME, 0, "off, so a scan sends no more requests unasked");
+            opensuite.engine.ScanConfig base = panel.config();
+            panel.apply(new opensuite.engine.ScanConfig("t", 1, 1, true, true, 0, 10, 0, "MEDIUM", "MEDIUM",
+                    opensuite.engine.ScanConfig.INJECT_QUERY | opensuite.engine.ScanConfig.INJECT_NAME, base.rpcMask(), 0, 0));
+            int mask = panel.config().injectableMask();
+            Expect.equal(mask, opensuite.engine.ScanConfig.INJECT_QUERY | opensuite.engine.ScanConfig.INJECT_NAME, "the names, and only the query, read back");
+            Expect.equal(checkBoxes(panel).stream().filter(c -> c.getText().equals("Parameter name") && c.isEnabled() && c.isSelected()).count(), 1L,
+                    "the box under the types of insertion point is live and ticked");
+            panel.apply(base);
+            Expect.equal(panel.config().injectableMask() & opensuite.engine.ScanConfig.INJECT_NAME, 0, "unticked again");
+        });
+
         check("the options of a custom configuration reach the engine's settings and survive saving", () -> {
             ScanConfigPanel panel = new ScanConfigPanel(ScanConfigPanel.Mode.CRAWL_AND_AUDIT);
             panel.apply(ScanConfigPanel.customDefaults());

@@ -126,7 +126,7 @@ public final class ScanConfigPanel extends JPanel {
     private final JCheckBox ipQuery = Ui.check(POINT_TYPES[0], true);
     private final JCheckBox ipBody = Ui.check(POINT_TYPES[1], true);
     private final JCheckBox ipCookie = Ui.check(POINT_TYPES[2], true);
-    private final JCheckBox ipName = Ui.check(POINT_TYPES[3], true);
+    private final JCheckBox ipName = Ui.check(POINT_TYPES[3], false);
     private final JCheckBox ipHeaders = Ui.check(POINT_TYPES[4], true);
     private final JCheckBox ipEntireBody = Ui.check(POINT_TYPES[5], true);
     private final JCheckBox ipFilename = Ui.check(POINT_TYPES[6], true);
@@ -274,7 +274,7 @@ public final class ScanConfigPanel extends JPanel {
                 skipIneffective, followRedirects, parallelPhases,
                 failChecks, failPoints, followUpPasses,
                 jsStatic, jsMissing, jsOutOfScope, jsDynamicSecs, jsStaticSecs,
-                ipName, nested);
+                nested);
         notYet(relocate);
         // The engine does not tell a parameter's name or an entire body apart as kinds of point.
         notYet(frequent[FREQUENT_NAME], frequent[FREQUENT_ENTIRE_BODY]);
@@ -547,7 +547,7 @@ public final class ScanConfigPanel extends JPanel {
     private JComponent insertionPointsPage() {
         OptionsPage p = new OptionsPage();
         p.section("Set insertion point types",
-                Ui.note("The parts of a request that payloads are placed in:"),
+                Ui.note("The parts of a request that payloads are placed in. \"Parameter name\" replaces the name of a parameter of the query string or of a form body, and leaves its value; it adds requests, and applies to the places ticked here: the query and the body."),
                 ipQuery, ipBody, ipCookie, ipName, ipHeaders, ipEntireBody, ipFilename, ipFolders);
         p.section("Ignore specific insertion points",
                 Ui.note("Skip server-side injection tests for these parameters:"),
@@ -655,6 +655,7 @@ public final class ScanConfigPanel extends JPanel {
         ipFolders.setSelected((inj & ScanConfig.INJECT_PATH) != 0);
         ipHeaders.setSelected((inj & ScanConfig.INJECT_HEADERS) != 0);
         ipCookie.setSelected((inj & ScanConfig.INJECT_COOKIE) != 0);
+        ipName.setSelected((inj & ScanConfig.INJECT_NAME) != 0);
         // The structured body formats are kept as the configuration gave them; the tick box covers them all.
         rpcFormats = c.rpcMask();
         ipEntireBody.setSelected(rpcFormats != 0);
@@ -743,6 +744,7 @@ public final class ScanConfigPanel extends JPanel {
         if (ipFilename.isSelected() || ipFolders.isSelected()) inj |= ScanConfig.INJECT_PATH;
         if (ipHeaders.isSelected()) inj |= ScanConfig.INJECT_HEADERS;
         if (ipCookie.isSelected()) inj |= ScanConfig.INJECT_COOKIE;
+        if (ipName.isSelected()) inj |= ScanConfig.INJECT_NAME;
         int all = ScanConfig.RPC_MULTIPART | ScanConfig.RPC_XML | ScanConfig.RPC_JSON | ScanConfig.RPC_GWT | ScanConfig.RPC_ODATA;
         int rpc = !ipEntireBody.isSelected() ? 0 : rpcFormats != 0 ? rpcFormats : all;
         String strength = switch (String.valueOf(auditSpeed.getSelectedItem())) { case "Fast" -> "LOW"; case "Thorough" -> "HIGH"; default -> "MEDIUM"; };

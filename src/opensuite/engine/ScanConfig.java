@@ -229,7 +229,12 @@ public record ScanConfig(
     public static final int INJECT_PATH    = 4;
     public static final int INJECT_HEADERS = 8;
     public static final int INJECT_COOKIE  = 16;
-    /** Every injection point: query, body, URL path, headers and cookies. */
+    /**
+     * The names of parameters, as places for a payload (in the query and in a form body). It is not one of the engine's own kinds and
+     * is not in {@link #INJECT_ALL}: Open Suite's add-on adds it, and only when it is asked for.
+     */
+    public static final int INJECT_NAME    = 64;
+    /** Every injection point of the engine's own: query, body, URL path, headers and cookies. */
     public static final int INJECT_ALL =
             INJECT_QUERY | INJECT_BODY | INJECT_PATH | INJECT_HEADERS | INJECT_COOKIE;
 

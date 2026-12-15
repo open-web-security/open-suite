@@ -1018,7 +1018,20 @@ public final class ZapApi {
      * {@link ScanConfig}). More locations means broader coverage and more requests.
      */
     public void setInjectableParams(int mask) throws Exception {
+        // The names of parameters are not the engine's kind of insertion point: see setNameInsertionPoints.
         call("ascan", "action", "setOptionTargetParamsInjectable", p("Integer", String.valueOf(engineKinds(mask))));
+    }
+
+    /** Version 9 can use the names of parameters as insertion points. */
+    public static final int NAMES_NEED_GATE = 9;
+
+    /**
+     * Have audits use the names of query parameters and of form parameters as insertion points, or stop, each on its own. The engine has no such kind,
+     * so this is Open Suite's add-on's, which needs version {@link #NAMES_NEED_GATE}. It stays as set for every scan.
+     */
+    public void setNameInsertionPoints(boolean inQuery, boolean inForm) throws Exception {
+        JsonValue v = checked(call("opensuitegate", "action", "pointKinds", p("query", String.valueOf(inQuery), "form", String.valueOf(inForm))));
+        if (!("query=" + inQuery + ",form=" + inForm).equals(str(v, "names"))) throw new java.io.IOException("the engine did not take the setting");
     }
 
     /**

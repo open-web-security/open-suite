@@ -224,6 +224,7 @@ public final class ZapScanner {
                     task.setAuditItemsTotal(rules);
                 } catch (Exception ignore) { /* leave at 0 if ZAP cannot report it */ }
                 applyPointLimits(cfg, task);
+                applyNameInsertionPoints(cfg, task);
             }
             Map<String, Issue.Severity> seen = new HashMap<>();
             int done = 0;
@@ -793,6 +794,7 @@ public final class ZapScanner {
                     api.setActiveThreadPerHost(Math.max(2, crawlThreads / Math.min(total, AUDITS_AT_ONCE)));
             } } catch (Exception ignore) { /* use the engine defaults */ }
             applyPointLimits(cfg, task);
+            applyNameInsertionPoints(cfg, task);
             task.log("Auditing with the ZAP active rules (" + cfg.name()
                     + ": strength " + cfg.attackStrength() + ", threshold " + cfg.alertThreshold() + ")"
                     + (policy == null ? "" : "; " + policy.rules() + " checks chosen for this scan, " + cfg.more().checks().enable().size() + " turned on and "
@@ -996,6 +998,41 @@ public final class ZapScanner {
         if (l.firstArrayElementOnly())
             b.append(l.maxPerRequest() > 0 || l.frequentKinds() != 0 ? ";" : "").append(" only the first element of an array of values");
         return b.append('.').toString();
+    }
+
+    /**
+     * Have the engine use the names of parameters as insertion points when the configuration asks for them, and not when it
+     * does not (an earlier scan may have asked). Where that cannot be done (the engine's add-on is too old, or fails), the
+     * task's log, its card and the alerts say so, and the audit goes on with the parameters' values only.
+     */
+    void applyNameInsertionPoints(ScanConfig cfg, ScanTask task) {
+        // The names follow the ticks of the places they are in: names of query parameters need the query, of form parameters the body.
+        boolean named = (cfg.injectableMask() & ScanConfig.INJECT_NAME) != 0;
+        boolean inQuery = named && (cfg.injectableMask() & ScanConfig.INJECT_QUERY) != 0, inForm = named && (cfg.injectableMask() & ScanConfig.INJECT_BODY) != 0;
+        boolean on = inQuery || inForm;
+        String why;
+        try {
+            if (api.gateVersion() < ZapApi.NAMES_NEED_GATE) {
+                if (!on) return;   // an add-on that cannot use them is not using them
+                why = "the engine's Open Suite add-on is older than version " + ZapApi.NAMES_NEED_GATE;
+            } else {
+                api.setNameInsertionPoints(inQuery, inForm);
+                if (on) task.log("Insertion points: the names of parameters are used too.");
+                return;
+            }
+        } catch (Exception e) {
+            why = String.valueOf(e.getMessage());
+        }
+        if (!on) {
+            String what = "The names of parameters could not be taken out of the insertion points: " + why + ". The audit may use them.";
+            task.log(what);
+            task.setCaution("parameter names may be in use", what);
+            return;
+        }
+        String what = "Not using the names of parameters as insertion points: " + why + ". The audit will use their values only.";
+        task.log(what);
+        task.setCaution("not using parameter names", what);
+        ctx.alert("scanner", "Scan " + task.number + ": " + what);
     }
 
     /** The audit's own timeout, User-Agent and list of parameters to leave alone. */
