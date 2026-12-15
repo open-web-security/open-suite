@@ -253,7 +253,7 @@ public final class ScanConfigPanel extends JPanel {
         notYet(crawlStrategy, crawlSpeed, crawlAuthFailures, crawlRetries,
                 authenticatedOnly, selfRegister, triggerFailures,
                 fetchOutOfScope, resourceTimeout, hiddenLinkCount, clickPointer, fragments,
-                skipIneffective, maintainSession, followRedirects, parallelPhases, consolidatePassive,
+                skipIneffective, followRedirects, parallelPhases, consolidatePassive,
                 failChecks, failPoints, failItems, failPct, followUpPasses,
                 jsStatic, jsMissing, jsOutOfScope, jsDynamicSecs, jsStaticSecs,
                 ipName, nested, arrayPoints, maxPoints);
@@ -648,6 +648,7 @@ public final class ScanConfigPanel extends JPanel {
         put(maxRequests, o.maxRequests(), true);
         put(crawlTimeouts, o.crawlPause().consecutive(), true);
         put(crawlTimeoutPct, o.crawlPause().percent(), true);
+        maintainSession.setSelected(o.maintainSession());
         apiGraphqlCommon.setSelected(o.graphqlCommon());
         apiDefinitions.setSelected(o.apiDefinitions());
         apiWsdl.setSelected(o.wsdl());
@@ -679,7 +680,8 @@ public final class ScanConfigPanel extends JPanel {
                 intOf(maxLocations, 0), intOf(maxRequests, 0), skips,
                 apiGraphqlCommon.isSelected(), intOf(sitemapItems, 0),
                 apiDefinitions.isSelected(), apiWsdl.isSelected(), apiGraphql.isSelected(),
-                new ScanConfig.PauseLimits(intOf(crawlTimeouts, 0), intOf(crawlTimeoutPct, 0)));
+                new ScanConfig.PauseLimits(intOf(crawlTimeouts, 0), intOf(crawlTimeoutPct, 0)),
+                maintainSession.isSelected());
     }
 
     /** The engine configuration the controls describe. */

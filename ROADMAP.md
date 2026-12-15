@@ -39,7 +39,7 @@ All of these are on one page: Dashboard > New scan > Scan configuration, with Cu
 | Login behaviour > Authenticated crawl only, and Testing login functions | `OT-SCAN-LOGIN` |
 | Discovery logic > Maximum hidden links to follow | `OT-SCAN-DISCOVERY-LIMITS` |
 | Insertion points strategy > Set insertion point types > Parameter name | `OT-SCAN-POINTS-NAME` |
-| Audit behaviour > Audit strategy (the four tick boxes), and Issue noise reduction | `OT-SCAN-AUDIT-STRATEGY` |
+| Audit behaviour > Audit strategy (skip checks unlikely to be effective, follow redirections when necessary, run crawl and audit in parallel), and Issue noise reduction | `OT-SCAN-AUDIT-STRATEGY` |
 | Insertion points strategy > Handling frequent insertion points | `OT-SCAN-POINTS-FREQUENT` |
 | Insertion points strategy > Payload relocation rules | `OT-SCAN-POINTS-RELOCATE` |
 | Browser behaviour > Out-of-scope resources, and Read timeout for site resources | `OT-SCAN-BROWSER` |

@@ -3357,7 +3357,7 @@ public class DashboardTool implements ToolModule {
                 task.log("Engine ready. Crawling " + fseeds.size() + (fseeds.size() == 1 ? " site" : " sites"));
                 ctx.taskChanged(task);
                 // The scan's login: its headers go on the scanner's requests for as long as it runs.
-                guard = new opensuite.engine.SessionGuard(ctx, ze.api(), auth, fseeds, task);
+                guard = opensuite.engine.SessionGuard.forScan(ctx, ze.api(), auth, againCfg, fseeds, task);
                 try {
                     guard.begin();
                 } catch (Exception ex) {
