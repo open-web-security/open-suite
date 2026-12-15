@@ -35,6 +35,8 @@ public final class ZapScanner {
 
     private final SuiteContext ctx;
     private final ZapApi api;
+    /** The time the crawl's clocks are read from: the system's, except in tests that must move time without waiting for it. */
+    private java.util.function.LongSupplier clock = System::currentTimeMillis;
     private final java.util.concurrent.atomic.AtomicInteger imported;
 
     /** Drive the shared engine; the message-history cursor is the engine's. */
@@ -45,6 +47,9 @@ public final class ZapScanner {
     public ZapScanner(SuiteContext ctx, ZapApi api) {
         this(ctx, api, new java.util.concurrent.atomic.AtomicInteger());
     }
+
+    /** For tests: read the crawl's time limit from this clock. */
+    void useClock(java.util.function.LongSupplier clock) { this.clock = clock; }
 
     private ZapScanner(SuiteContext ctx, ZapApi api, java.util.concurrent.atomic.AtomicInteger imported) {
         this.ctx = ctx;
@@ -407,7 +412,7 @@ public final class ZapScanner {
                 // 0 = no per-node child limit: crawl every in-scope link within the
                 // depth budget, instead of stopping after 20 links per page.
                 c.sid = api.spiderScan(seed.url(), 0, scopeContext);
-                c.began = c.lastNew = System.currentTimeMillis();
+                c.began = c.lastNew = clock.getAsLong();
                 if (c.sid == null || c.sid.isBlank()) { c.sid = null; c.error = "The engine did not start the crawl"; }
                 continue;
             }
@@ -421,7 +426,7 @@ public final class ZapScanner {
                     readSitemap(site, cfg.more(), crawlTask);
                     String sid = api.spiderScan(seed.url(), 0, scopeContext);
                     if (sid == null || sid.isBlank()) { c.error = "The engine did not start the crawl"; return; }
-                    c.began = c.lastNew = System.currentTimeMillis();
+                    c.began = c.lastNew = clock.getAsLong();
                     c.sid = sid;
                 } catch (Exception e) {
                     c.error = String.valueOf(e.getMessage());
@@ -470,7 +475,7 @@ public final class ZapScanner {
                     ScanGate.hold(api, crawlTask.number, held);   // a pause sends nothing more
                     for (Crawl c : active) { final String id = c.sid; stopQuietly(() -> api.spiderPause(id)); }
                     zapPaused = true;
-                    pausedAt = System.currentTimeMillis();
+                    pausedAt = clock.getAsLong();
                 }
                 Thread.sleep(500);
                 continue;
@@ -480,7 +485,7 @@ public final class ZapScanner {
                 ScanGate.release(api, crawlTask.number);
                 zapPaused = false;
                 // A pause is not crawling time: the crawl's time limit does not run while the scan waits.
-                long waited = System.currentTimeMillis() - pausedAt;
+                long waited = clock.getAsLong() - pausedAt;
                 for (Crawl c : active) c.heldFor(waited);
             }
             if (notAnswering) {
@@ -490,7 +495,7 @@ public final class ZapScanner {
                 if (crawlTask.note().startsWith(NOT_ANSWERING)) crawlTask.setNote("");   // another note is another's
                 for (Crawl c : active) restartWatch(c, crawlTask);
             }
-            long now = System.currentTimeMillis();
+            long now = clock.getAsLong();
             for (Crawl c : active) {
                 final String id = c.sid;
                 String site = c.seed.service().url();

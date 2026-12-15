@@ -287,6 +287,48 @@ public final class FailureWatchTest {
             }
         });
 
+        Harness.test("the time a crawl is paused does not count toward its time limit", () -> {
+            try (Engine e = new Engine()) {
+                SuiteContext ctx = new SuiteContext();
+                ScanTask task = new ScanTask(ScanTask.Type.LIVE_ACTIVE, "crawl", "");
+                // A limit of one minute, on a clock the test moves: no waiting for real minutes.
+                ScanConfig base = ScanConfig.crawlDefault();
+                ScanConfig cfg = new ScanConfig("limited", base.crawlDepth(), 1, base.submitForms(), false, 0, 0, 0, base.attackStrength(),
+                        base.alertThreshold(), base.injectableMask(), base.rpcMask(), base.delayMs(), base.scanDurationMin());
+                java.util.concurrent.atomic.AtomicLong now = new java.util.concurrent.atomic.AtomicLong(1_000_000);
+                ZapScanner scanner = new ZapScanner(ctx, e.api());
+                scanner.useClock(now::get);
+                Thread t = new Thread(() -> {
+                    try { scanner.crawlAndAudit(HttpService.parse("http://app.test:3000"), "http://app.test:3000/", false, cfg, task); }
+                    catch (Exception x) { /* looked at below */ }
+                }, "crawl-pause-limit");
+                t.setDaemon(true);
+                try {
+                    t.start();
+                    waitFor(() -> e.statusCalls.get() >= 2, "the crawl is running");
+                    now.addAndGet(40_000);                       // 40 s of crawling
+                    task.setState(ScanTask.State.PAUSED);
+                    waitFor(() -> e.pauseCalls.get() > 0, "the engine is told to pause");
+                    now.addAndGet(600_000);                      // ten minutes paused
+                    task.setState(ScanTask.State.RUNNING);
+                    waitFor(() -> e.resumeCalls.get() > 0, "the engine is told to resume");
+                    int afterResume = e.statusCalls.get();
+                    waitFor(() -> e.statusCalls.get() >= afterResume + 3, "the crawl is looked at again: it is stopped at once if the ten minutes paused are counted");
+                    Expect.equal(e.stopCalls.get(), 0, "the ten minutes paused are not crawling time: 40 s of 60 are used");
+                    now.addAndGet(15_000);                       // 55 s of crawling
+                    int before = e.statusCalls.get();
+                    waitFor(() -> e.statusCalls.get() >= before + 3, "the crawl is looked at once more");
+                    Expect.equal(e.stopCalls.get(), 0, "still within the minute");
+                    now.addAndGet(10_000);                       // 65 s of crawling
+                    waitFor(() -> e.stopCalls.get() > 0, "the crawl is stopped at its limit");
+                } finally {
+                    task.cancel();
+                    try { t.join(15_000); } catch (InterruptedException ie) { Thread.currentThread().interrupt(); }
+                    ctx.scanChecks().close();
+                }
+            } catch (Exception x) { throw new RuntimeException(x); }
+        });
+
         Harness.test("the time a crawl was held does not count against its clocks", () -> {
             ZapScanner.Crawl c = new ZapScanner.Crawl(new ZapScanner.Seed(HttpService.parse("http://a:80"), "http://a:80/"));
             long began = c.began, lastNew = c.lastNew;
@@ -310,7 +352,8 @@ public final class FailureWatchTest {
     /** Stands in for the engine: a crawl that never ends, an add-on at the version asked for, and the counts the test sets. */
     private static final class Engine implements AutoCloseable {
         final AtomicReference<ZapApi.Outcome> crawl = new AtomicReference<>(ZapApi.Outcome.NONE);
-        final AtomicInteger outcomeCalls = new AtomicInteger(), statusCalls = new AtomicInteger();
+        final AtomicInteger outcomeCalls = new AtomicInteger(), statusCalls = new AtomicInteger(), stopCalls = new AtomicInteger(),
+                pauseCalls = new AtomicInteger(), resumeCalls = new AtomicInteger();
         final AtomicReference<String> firstQuery = new AtomicReference<>(), lastQuery = new AtomicReference<>();
         volatile int gate = 8;
         volatile boolean answerWithoutCounts;
@@ -334,6 +377,9 @@ public final class FailureWatchTest {
                             : "{\"crawl.sent\":\"" + c.sent() + "\",\"crawl.answered\":\"" + c.answered() + "\",\"crawl.failed\":\"" + c.failed()
                             + "\",\"crawl.streak\":\"" + c.streak() + "\",\"audit.sent\":\"0\",\"audit.answered\":\"0\",\"audit.failed\":\"0\",\"audit.streak\":\"0\"}";
                 } else if (path.contains("/spider/action/scan")) body = "{\"scan\":\"3\"}";
+                else if (path.contains("/spider/action/stop")) stopCalls.incrementAndGet();
+                else if (path.contains("/spider/action/pause")) pauseCalls.incrementAndGet();
+                else if (path.contains("/spider/action/resume")) resumeCalls.incrementAndGet();
                 else if (path.contains("/spider/view/status")) { statusCalls.incrementAndGet(); body = "{\"status\":\"40\"}"; }
                 else if (path.contains("/context/action/newContext")) body = "{\"contextId\":\"1\"}";
                 byte[] out = body.getBytes(StandardCharsets.UTF_8);
