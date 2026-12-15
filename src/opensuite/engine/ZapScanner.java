@@ -188,6 +188,7 @@ public final class ZapScanner {
         java.util.List<String> held = new java.util.ArrayList<>();
         for (Item i : items) held.add(i.service().url());
         gateSites = held;
+        consolidatePassive = cfg.more().consolidatePassive();
         try {
             if (active) {
                 try {
@@ -363,6 +364,7 @@ public final class ZapScanner {
         java.util.List<String> at = new java.util.ArrayList<>();
         for (Seed s : seeds) at.add(s.service().url());
         gateSites = at;
+        consolidatePassive = cfg.more().consolidatePassive();
         // ---- crawl each seed into the one task ---------------------------
         try {
             api.setSpiderMaxDepth(cfg.crawlDepth());
@@ -1361,7 +1363,7 @@ public final class ZapScanner {
             for (JsonValue a : feed.next()) {
                 String id = ZapApi.str(a, "id");
                 if (id == null || seen.containsKey(id)) continue;
-                Issue is = mapAlert(api, a, evidence);
+                Issue is = mapAlert(api, a, evidence, consolidatePassive);
                 if (is == null) continue;
                 seen.put(id, is.severity());
                 is.setSource(source);
@@ -1407,13 +1409,28 @@ public final class ZapScanner {
      * engine reuses them for different messages.
      */
     public static Issue mapAlert(ZapApi api, JsonValue a, java.util.Map<String, Evidence> evidence) {
-        return mapAlert(a, evidence, api == null ? null : api::message);
+        // Always consolidates: a scan passes its own setting (see the overload below), and what is not a scan has none.
+        return mapAlert(api, a, evidence, true);
+    }
+
+    /**
+     * As {@link #mapAlert(ZapApi, JsonValue, java.util.Map)}, saying whether a passive finding, a site-wide condition found on many
+     * addresses, is one issue for the host with the addresses gathered into it ({@code consolidatePassive}) or one issue for each
+     * address, query string included. A finding that comes with an attack payload (told by that, not by which check raised it) is one
+     * for each address and parameter whatever is said.
+     */
+    public static Issue mapAlert(ZapApi api, JsonValue a, java.util.Map<String, Evidence> evidence, boolean consolidatePassive) {
+        return mapAlert(a, evidence, api == null ? null : api::message, consolidatePassive);
     }
 
     /** The engine's message records, so the mapping can be driven without an engine. */
     interface MessageSource { JsonValue message(String id) throws Exception; }
 
     static Issue mapAlert(JsonValue a, java.util.Map<String, Evidence> evidence, MessageSource messages) {
+        return mapAlert(a, evidence, messages, true);
+    }
+
+    static Issue mapAlert(JsonValue a, java.util.Map<String, Evidence> evidence, MessageSource messages, boolean consolidatePassive) {
         String name = ZapApi.str(a, "name");
         if (name == null || name.isEmpty()) name = ZapApi.str(a, "alert");
         if (name == null || name.isEmpty()) return null;
@@ -1443,7 +1460,7 @@ public final class ZapScanner {
                 // cookie flag, a disclosed value), so keep one per host and gather
                 // the affected paths into it, grouping a repeated
                 // finding rather than listing it once per URL.
-                .dedupe(nz(ZapApi.str(a, "attack")).isEmpty() ? Issue.Dedupe.SITE : Issue.Dedupe.PARAM);
+                .dedupe(!nz(ZapApi.str(a, "attack")).isEmpty() ? Issue.Dedupe.PARAM : consolidatePassive ? Issue.Dedupe.SITE : Issue.Dedupe.PATH);
 
         JsonValue tags = a.get("tags");
         if (tags != null && tags.isObject() && !tags.keys().isEmpty()) {
@@ -1529,6 +1546,8 @@ public final class ZapScanner {
      *              no type, and the one whose entries count as this task's requests
      */
     private volatile java.util.List<String> gateSites = java.util.List.of();
+    /** Whether a passive finding on many addresses is one issue for the host (the default), or one for each address; the scan's setting. */
+    private volatile boolean consolidatePassive = true;
     private int waitingOn;
 
     /**

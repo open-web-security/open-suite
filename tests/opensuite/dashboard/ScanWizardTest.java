@@ -172,6 +172,21 @@ public final class ScanWizardTest {
             Expect.equal(panel.config().more().crawlPause(), opensuite.engine.ScanConfig.PauseLimits.OFF, "a configuration with none leaves both boxes empty");
         });
 
+        check("the box that consolidates passive findings is live, ticked in Custom, and reads and writes the option", () -> {
+            ScanConfigPanel panel = new ScanConfigPanel(ScanConfigPanel.Mode.CRAWL_AND_AUDIT);
+            panel.apply(ScanConfigPanel.customDefaults());
+            String label = "Consolidate frequently occurring passive issues";
+            javax.swing.JCheckBox box = checkBoxNamed(panel, label);
+            Expect.isTrue(box != null && box.isEnabled() && !ScanConfigPanel.NOT_YET.equals(box.getToolTipText()), "a live box");
+            Expect.isTrue(box.isSelected() && panel.config().more().consolidatePassive(), "ticked: findings are consolidated, as they always were");
+            box.setSelected(false);
+            Expect.isFalse(panel.config().more().consolidatePassive(), "unticked is read");
+            panel.apply(panel.config());
+            Expect.isFalse(box.isSelected(), "and read back");
+            panel.apply(opensuite.engine.ScanConfig.preset("Balanced"));
+            Expect.isTrue(box.isSelected(), "a preset consolidates");
+        });
+
         check("the options of a custom configuration reach the engine's settings and survive saving", () -> {
             ScanConfigPanel panel = new ScanConfigPanel(ScanConfigPanel.Mode.CRAWL_AND_AUDIT);
             panel.apply(ScanConfigPanel.customDefaults());
@@ -240,6 +255,17 @@ public final class ScanWizardTest {
     }
 
     /** The first text box under a component that holds exactly this text. */
+    private static javax.swing.JCheckBox checkBoxNamed(java.awt.Container in, String text) {
+        for (java.awt.Component c : in.getComponents()) {
+            if (c instanceof javax.swing.JCheckBox b && text.equals(b.getText())) return b;
+            if (c instanceof java.awt.Container sub) {
+                javax.swing.JCheckBox found = checkBoxNamed(sub, text);
+                if (found != null) return found;
+            }
+        }
+        return null;
+    }
+
     private static javax.swing.JTextField fieldHolding(java.awt.Container in, String text) {
         for (java.awt.Component c : in.getComponents()) {
             if (c instanceof javax.swing.JTextField f && text.equals(f.getText())) return f;

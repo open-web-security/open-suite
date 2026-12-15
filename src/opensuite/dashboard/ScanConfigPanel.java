@@ -253,7 +253,7 @@ public final class ScanConfigPanel extends JPanel {
         notYet(crawlStrategy, crawlSpeed, crawlAuthFailures, crawlRetries,
                 authenticatedOnly, selfRegister, triggerFailures,
                 fetchOutOfScope, resourceTimeout, hiddenLinkCount, clickPointer, fragments,
-                skipIneffective, maintainSession, followRedirects, parallelPhases, consolidatePassive,
+                skipIneffective, maintainSession, followRedirects, parallelPhases,
                 failChecks, failPoints, failItems, failPct, followUpPasses,
                 jsStatic, jsMissing, jsOutOfScope, jsDynamicSecs, jsStaticSecs,
                 ipName, nested, arrayPoints, maxPoints);
@@ -483,7 +483,7 @@ public final class ScanConfigPanel extends JPanel {
                 Box.createVerticalStrut(3),
                 OptionsPage.fieldRow("Maximum scan time:", maxScanMin, "minutes"));
         p.section("Issue noise reduction",
-                Ui.note("Reduce noise by grouping repeated passive issues in the scan results."),
+                Ui.note("Reduce noise by grouping repeated passive issues in the scan results: a condition found on many addresses (a missing header, a cookie flag) is one issue for the host, with the addresses gathered into it. Unticked, each address has an issue of its own, its query string included, which can be many more issues. Findings that come with an attack payload are always one for each address and parameter. This is for scans: the proxy's live passive scanning always consolidates."),
                 consolidatePassive);
         p.section("Audit network timeouts",
                 Ui.note("Time limits for network tasks during the audit. They take the place of the general ones under Settings > Network > Connections > Timeouts."),
@@ -648,6 +648,7 @@ public final class ScanConfigPanel extends JPanel {
         put(maxRequests, o.maxRequests(), true);
         put(crawlTimeouts, o.crawlPause().consecutive(), true);
         put(crawlTimeoutPct, o.crawlPause().percent(), true);
+        consolidatePassive.setSelected(o.consolidatePassive());
         apiGraphqlCommon.setSelected(o.graphqlCommon());
         apiDefinitions.setSelected(o.apiDefinitions());
         apiWsdl.setSelected(o.wsdl());
@@ -679,7 +680,8 @@ public final class ScanConfigPanel extends JPanel {
                 intOf(maxLocations, 0), intOf(maxRequests, 0), skips,
                 apiGraphqlCommon.isSelected(), intOf(sitemapItems, 0),
                 apiDefinitions.isSelected(), apiWsdl.isSelected(), apiGraphql.isSelected(),
-                new ScanConfig.PauseLimits(intOf(crawlTimeouts, 0), intOf(crawlTimeoutPct, 0)));
+                new ScanConfig.PauseLimits(intOf(crawlTimeouts, 0), intOf(crawlTimeoutPct, 0)),
+                consolidatePassive.isSelected());
     }
 
     /** The engine configuration the controls describe. */
