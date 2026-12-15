@@ -171,27 +171,16 @@ public final class InterfacePages {
                 Ui.row(SettingsPage.check(s, "editor.search.caseSensitive", false, "Case sensitive"),
                        SettingsPage.check(s, "editor.search.regex", false, "Regex"),
                        SettingsPage.check(s, "editor.search.autoScroll", false, "Auto-scroll to match when text changes")));
-        JCheckBox hideRequest = SettingsPage.notYet(
-                SettingsPage.check(s, "editor.hideRequestHeaders", false, "Hide the following headers by default:"),
-                opensuite.ui.Unbuilt.SETTINGS_HIDE_HEADERS);
-        ListBox hideRequestList = SettingsPage.notYet(new ListBox(s, "editor.hideRequestHeaders.list",
-                List.of("accept", "accept-encoding", "accept-language", "if-modified-since", "if-none-match",
-                        "priority", "sec-ch-ua", "sec-ch-ua-mobile", "sec-ch-ua-platform", "sec-fetch-dest", "sec-fetch-mode", "sec-fetch-site", "sec-fetch-user", "upgrade-insecure-requests"), "Enter a new header"),
-                opensuite.ui.Unbuilt.SETTINGS_HIDE_HEADERS);
+        JCheckBox hideRequest = SettingsPage.check(s, "editor.hideRequestHeaders", false, "Hide the following headers by default:");
+        ListBox hideRequestList = new ListBox(s, "editor.hideRequestHeaders.list", opensuite.ui.HeaderHiding.DEFAULT_REQUEST, "Enter a new header");
         p.block("Hide request headers", SettingsPage.Kind.USER,
-                "Headers that the Pretty view collapses by default, so that the relevant part of a request is immediately visible.",
+                "Headers that the Pretty view leaves out of a request that is only read, so that the relevant part is in view. A request being edited is shown whole, and the Raw view always is. A line in their place names them.",
                 () -> { s.setBool("editor.hideRequestHeaders", false); s.set("editor.hideRequestHeaders.list", ""); },
                 hideRequest, hideRequestList);
-        JCheckBox hideResponse = SettingsPage.notYet(
-                SettingsPage.check(s, "editor.hideResponseHeaders", false, "Hide the following headers by default:"),
-                opensuite.ui.Unbuilt.SETTINGS_HIDE_HEADERS);
-        ListBox hideResponseList = SettingsPage.notYet(new ListBox(s, "editor.hideResponseHeaders.list",
-                List.of("accept-ranges", "alt-svc", "cache-control", "cf-ray", "connection", "content-security-policy",
-                        "cross-origin-embedder-policy", "cross-origin-opener-policy", "cross-origin-resource-policy", "date", "etag", "expires", "last-modified", "nel",
-                        "report-to", "server", "strict-transport-security", "vary", "via", "x-content-type-options", "x-frame-options", "x-xss-protection"), "Enter a new header"),
-                opensuite.ui.Unbuilt.SETTINGS_HIDE_HEADERS);
+        JCheckBox hideResponse = SettingsPage.check(s, "editor.hideResponseHeaders", false, "Hide the following headers by default:");
+        ListBox hideResponseList = new ListBox(s, "editor.hideResponseHeaders.list", opensuite.ui.HeaderHiding.DEFAULT_RESPONSE, "Enter a new header");
         p.block("Hide response headers", SettingsPage.Kind.USER,
-                "Headers that the Pretty view collapses by default in responses.",
+                "Headers that the Pretty view leaves out of a response, which is read and not edited. A line in their place names them, and the Raw view shows them.",
                 () -> { s.setBool("editor.hideResponseHeaders", false); s.set("editor.hideResponseHeaders.list", ""); },
                 hideResponse, hideResponseList);
         return p;

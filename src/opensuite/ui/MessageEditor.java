@@ -1157,6 +1157,8 @@ public class MessageEditor extends JPanel {
             try { shown = PrettyPrint.message(text, m.contentType()); }
             catch (RuntimeException | StackOverflowError e) { shown = text; }   // formatting is decoration only
         }
+        // Headers the settings say to hide are left out here; Raw shows the message whole, and nothing in the message changes.
+        shown = HeaderHiding.collapse(shown, HeaderHiding.namesFor(ctx == null ? null : ctx.settings(), m.isRequest()));
         return PrettyPrint.wrapLongLines(shown, MAX_DISPLAY_LINE_CHARS);
     }
 
