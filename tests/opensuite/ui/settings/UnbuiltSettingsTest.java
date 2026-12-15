@@ -49,8 +49,8 @@ public final class UnbuiltSettingsTest {
 
             Expect.equal(String.join("; ", enabled), "",
                     "controls marked not yet implemented that are still enabled");
+            Expect.isFalse(codes.contains("OT-SETTINGS-CHARSET"), "the character sets are built, so not marked");
             for (opensuite.ui.Unbuilt f : new opensuite.ui.Unbuilt[]{
-                    opensuite.ui.Unbuilt.SETTINGS_CHARSET,
                     opensuite.ui.Unbuilt.SETTINGS_HIDE_HEADERS,
                     opensuite.ui.Unbuilt.SETTINGS_EDITOR_FONT,
                     opensuite.ui.Unbuilt.SETTINGS_AUTOSTART}) {
