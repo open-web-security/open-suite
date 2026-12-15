@@ -278,14 +278,14 @@ public final class ScanWizardTest {
         check("the insertion point limits are live controls that reach the configuration and read back from it", () -> {
             ScanConfigPanel panel = new ScanConfigPanel(ScanConfigPanel.Mode.CRAWL_AND_AUDIT);
             panel.apply(ScanConfigPanel.customDefaults());
-            Expect.equal(panel.config().more().points(), opensuite.engine.ScanConfig.PointLimits.OFF, "Custom limits nothing, so a scan loses no coverage unasked");
+            Expect.equal(panel.config().more().points(), opensuite.engine.ScanConfig.POINTS_USUAL, "Custom starts with 30 in a request, the frequent kinds and the first element of an array");
             opensuite.engine.ScanConfig base = panel.config();
             int kinds = opensuite.engine.ScanConfig.INJECT_QUERY | opensuite.engine.ScanConfig.INJECT_COOKIE | opensuite.engine.ScanConfig.INJECT_PATH;
             panel.apply(base.with(new opensuite.engine.ScanConfig.Options(true, true, true, true, "", -1, -1, 0, 0, null, false, 0, true, true, true).withCrawlPause(opensuite.engine.ScanConfig.PauseLimits.OFF).withPoints(new opensuite.engine.ScanConfig.PointLimits(42, kinds))));
             Expect.equal(panel.config().more().points(), new opensuite.engine.ScanConfig.PointLimits(42, kinds), "the number and the kinds read back");
             javax.swing.JTextField box = fieldHolding(panel, "42");
             Expect.isTrue(box != null && box.isEnabled() && !ScanConfigPanel.NOT_YET.equals(box.getToolTipText()), "the box for the most points is a live one");
-            panel.apply(base);
+            panel.apply(base.with(base.more().withPoints(opensuite.engine.ScanConfig.PointLimits.OFF)));
             Expect.equal(panel.config().more().points(), opensuite.engine.ScanConfig.PointLimits.OFF, "an empty box and no ticks are no limit");
             Expect.isTrue(box.getText().isEmpty(), "the box is empty, not showing a number it does not apply");
             // Each kind of point has a box under "Set insertion point types" and one under "Handling frequent insertion points".
@@ -294,21 +294,22 @@ public final class ScanWizardTest {
                 Expect.equal(live, 2L, kind + " can be ticked in both places");
             }
             // The engine does not tell a parameter's name or an entire body apart as kinds of point, so they cannot be called frequent.
-            Expect.equal(checkBoxes(panel).stream().filter(c -> c.getText().equals("Parameter name") && c.isEnabled()).count(), 0L, "Parameter name: both greyed");
+            Expect.equal(checkBoxes(panel).stream().filter(c -> c.getText().equals("Parameter name") && c.isEnabled()).count(), 1L,
+                    "Parameter name: its place among the types is live, and its place among the frequent ones is greyed");
             Expect.equal(checkBoxes(panel).stream().filter(c -> c.getText().startsWith("Entire body") && c.isEnabled()).count(), 1L,
                     "Entire body: its place among the types is live, and its place among the frequent ones is greyed");
         });
 
-        check("the array box is live, ticked as the engine audits, and unticking it asks for the first element only", () -> {
+        check("the array box is live, unticked in Custom, and ticking it asks for every element", () -> {
             ScanConfigPanel panel = new ScanConfigPanel(ScanConfigPanel.Mode.CRAWL_AND_AUDIT);
             panel.apply(ScanConfigPanel.customDefaults());
             String label = "Create insertion points for all array elements";
             javax.swing.JCheckBox box = checkBoxes(panel).stream().filter(c -> c.getText().equals(label)).findFirst().orElse(null);
             Expect.isTrue(box != null && box.isEnabled() && !ScanConfigPanel.NOT_YET.equals(box.getToolTipText()), "a live box");
-            Expect.isTrue(box.isSelected(), "ticked: every element is audited, as before");
-            Expect.isFalse(panel.config().more().points().firstArrayElementOnly(), "so nothing is left out");
-            box.setSelected(false);
-            Expect.isTrue(panel.config().more().points().firstArrayElementOnly(), "unticked asks for the first element only");
+            Expect.isFalse(box.isSelected(), "unticked in Custom");
+            Expect.isTrue(panel.config().more().points().firstArrayElementOnly(), "so the first element of an array is the one audited");
+            box.setSelected(true);
+            Expect.isFalse(panel.config().more().points().firstArrayElementOnly(), "ticked asks for every element");
             opensuite.engine.ScanConfig base = panel.config();
             panel.apply(base.with(new opensuite.engine.ScanConfig.Options(true, true, true, true, "", -1, -1, 0, 0, null, false, 0, true, true, true).withCrawlPause(opensuite.engine.ScanConfig.PauseLimits.OFF).withPoints(new opensuite.engine.ScanConfig.PointLimits(0, 0, false))));
             Expect.isTrue(box.isSelected(), "a configuration that audits every element ticks it");
@@ -316,10 +317,10 @@ public final class ScanWizardTest {
             Expect.isFalse(box.isSelected(), "one that audits the first only unticks it");
         });
 
-        check("the box for parameter names is live, off in a new custom scan, and reaches the configuration and reads back from it", () -> {
+        check("the box for parameter names is live, ticked in a new custom scan, and reaches the configuration and reads back from it", () -> {
             ScanConfigPanel panel = new ScanConfigPanel(ScanConfigPanel.Mode.CRAWL_AND_AUDIT);
             panel.apply(ScanConfigPanel.customDefaults());
-            Expect.equal(panel.config().injectableMask() & opensuite.engine.ScanConfig.INJECT_NAME, 0, "off, so a scan sends no more requests unasked");
+            Expect.isTrue((panel.config().injectableMask() & opensuite.engine.ScanConfig.INJECT_NAME) != 0, "ticked in Custom, with every other place a payload can go");
             opensuite.engine.ScanConfig base = panel.config();
             panel.apply(new opensuite.engine.ScanConfig("t", 1, 1, true, true, 0, 10, 0, "MEDIUM", "MEDIUM",
                     opensuite.engine.ScanConfig.INJECT_QUERY | opensuite.engine.ScanConfig.INJECT_NAME, base.rpcMask(), 0, 0));
@@ -327,8 +328,8 @@ public final class ScanWizardTest {
             Expect.equal(mask, opensuite.engine.ScanConfig.INJECT_QUERY | opensuite.engine.ScanConfig.INJECT_NAME, "the names, and only the query, read back");
             Expect.equal(checkBoxes(panel).stream().filter(c -> c.getText().equals("Parameter name") && c.isEnabled() && c.isSelected()).count(), 1L,
                     "the box under the types of insertion point is live and ticked");
-            panel.apply(base);
-            Expect.equal(panel.config().injectableMask() & opensuite.engine.ScanConfig.INJECT_NAME, 0, "unticked again");
+            panel.apply(new opensuite.engine.ScanConfig("t", 1, 1, true, true, 0, 10, 0, "MEDIUM", "MEDIUM", opensuite.engine.ScanConfig.INJECT_QUERY, base.rpcMask(), 0, 0));
+            Expect.equal(panel.config().injectableMask() & opensuite.engine.ScanConfig.INJECT_NAME, 0, "unticked by a configuration without them");
         });
 
         check("the nested values box is live, ticked in Custom, and reads and writes the mask without touching the engine's kinds", () -> {
@@ -340,13 +341,13 @@ public final class ScanWizardTest {
             Expect.isTrue(box.isSelected(), "Custom ticks it, as the page showed");
             int inj = panel.config().injectableMask();
             Expect.isTrue((inj & opensuite.engine.ScanConfig.INJECT_NESTED) != 0, "so the mask says so");
-            Expect.equal(inj & ~opensuite.engine.ScanConfig.INJECT_NESTED, opensuite.engine.ScanConfig.preset("Balanced").injectableMask(), "and nothing else changed");
+            Expect.equal(inj, opensuite.engine.ScanConfig.preset("Balanced").injectableMask(), "the same places as Balanced");
             box.setSelected(false);
             Expect.equal(panel.config().injectableMask() & opensuite.engine.ScanConfig.INJECT_NESTED, 0, "unticked, the bit goes");
             panel.apply(panel.config());
             Expect.isFalse(box.isSelected(), "and a configuration without it unticks the box");
             panel.apply(opensuite.engine.ScanConfig.preset("Balanced"));
-            Expect.isFalse(box.isSelected(), "a preset does not use nested values: nothing is added unasked");
+            Expect.isTrue(box.isSelected(), "every scan type uses nested values");
         });
 
         check("the relocation boxes are live, unticked, each one its own bit, and read back from the mask", () -> {

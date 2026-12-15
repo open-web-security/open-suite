@@ -25,12 +25,12 @@ public final class NameInsertionPointsTest {
     public void run() {
         Harness.suite("parameter names as insertion points");
 
-        Harness.test("the names are not one of the engine's kinds, are in no preset, and are left out of what the engine is told", () -> {
+        Harness.test("the names are not one of the engine's kinds, are in the fuller scan types only, and are left out of what the engine is told", () -> {
             Expect.equal(ScanConfig.INJECT_NAME & ScanConfig.INJECT_ALL, 0, "not among the engine's own kinds");
-            for (String preset : new String[]{"Fast", "Balanced", "Deep", "Thorough"}) {
-                try { Expect.equal(ScanConfig.preset(preset).injectableMask() & ScanConfig.INJECT_NAME, 0, preset + " does not use them"); }
-                catch (RuntimeException e) { /* a preset this build does not have */ }
-            }
+            for (String preset : new String[]{"Lightweight", "Fast"})
+                Expect.equal(ScanConfig.preset(preset).injectableMask() & ScanConfig.INJECT_NAME, 0, preset + " does not use them");
+            for (String preset : new String[]{"Balanced", "Deep"})
+                Expect.isTrue((ScanConfig.preset(preset).injectableMask() & ScanConfig.INJECT_NAME) != 0, preset + " uses them");
             try (Engine e = new Engine()) {
                 e.api().setInjectableParams(ScanConfig.INJECT_ALL | ScanConfig.INJECT_NAME);
                 Expect.equal(e.injectable.get(), "Integer=" + ScanConfig.INJECT_ALL, "the engine is not given a bit it does not know");

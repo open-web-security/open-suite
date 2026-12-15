@@ -36,7 +36,7 @@ public final class ScanConfigStoreTest {
                                 new ScanConfig.Skip("XML attribute", "Matches regex", "xmlns.*", true)), true, 250, false, true, false);
                 save("With options", ScanConfig.preset("Fast").with(o));
                 Expect.equal(load("With options").more(), o, "every option, and both lists of parameters");
-                save("Plain", ScanConfig.preset("Fast"));
+                save("Plain", ScanConfig.preset("Fast").with(ScanConfig.Options.DEFAULT));   // a scan type has options of its own: this one has none
                 Expect.equal(load("Plain").more(), ScanConfig.Options.DEFAULT, "a configuration without them keeps the engine's own");
             });
 
