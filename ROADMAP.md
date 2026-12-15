@@ -28,15 +28,13 @@ All of these are on one page: Dashboard > New scan > Scan configuration, with Cu
 
 | Feature | Reference |
 |---|---|
-| Crawl behaviour > Handling repeated timeouts during crawl: consecutive authentication failures, and follow-up passes to retry requests that got no answer | `OT-SCAN-CRAWL-TIMEOUTS` |
-| Scan checks > Applying the ticked checks to this scan only | `OT-SCAN-CHECKS` |
-| Audit behaviour > Handling repeated timeouts during audit | `OT-SCAN-AUDIT-TIMEOUTS` |
+| Audit behaviour > Handling repeated timeouts during audit: skipping checks and insertion points that keep failing, and follow-up passes | `OT-SCAN-AUDIT-TIMEOUTS` |
 | Login behaviour > Authenticated crawl only, and Testing login functions | `OT-SCAN-LOGIN` |
 | Discovery logic > Maximum hidden links to follow | `OT-SCAN-DISCOVERY-LIMITS` |
-| Audit behaviour > Audit strategy (the four tick boxes), and Issue noise reduction | `OT-SCAN-AUDIT-STRATEGY` |
-| Insertion points strategy > Handling frequent insertion points | `OT-SCAN-POINTS-FREQUENT` |
+| Audit behaviour > Audit strategy (skip checks unlikely to be effective, follow redirections when necessary, run crawl and audit in parallel) | `OT-SCAN-AUDIT-STRATEGY` |
+| Insertion points strategy > Handling frequent insertion points, for a parameter name and for an entire body | `OT-SCAN-POINTS-FREQUENT` |
 | Browser behaviour > Out-of-scope resources, and Read timeout for site resources | `OT-SCAN-BROWSER` |
 | Discovery logic > Click all pointer clickable elements, and Application uses fragments for routing | `OT-SCAN-CLICKS` |
 | JavaScript analysis > Static analysis, missing site resources and the two time limits | `OT-SCAN-JAVASCRIPT` |
 
-18 open items.
+12 open items.
