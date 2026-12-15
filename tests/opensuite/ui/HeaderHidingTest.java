@@ -46,6 +46,7 @@ public final class HeaderHidingTest {
 
         Harness.test("the names come from the settings: none when off, the usual list for one never edited, and the saved list in any case", () -> {
             Settings s = new Settings();
+            try {
             Expect.equal(HeaderHiding.namesFor(s, true).size(), 0, "off: none");
             s.setBool(HeaderHiding.REQUEST_KEY, true);
             Expect.equal(HeaderHiding.namesFor(s, true), new java.util.LinkedHashSet<>(HeaderHiding.DEFAULT_REQUEST), "on, never edited: the usual ones");
@@ -55,6 +56,7 @@ public final class HeaderHidingTest {
             s.setBool(HeaderHiding.RESPONSE_KEY, true);
             Expect.isTrue(HeaderHiding.namesFor(s, false).contains("server"), "the usual list for responses");
             Expect.equal(HeaderHiding.namesFor(null, true).size(), 0, "no settings: none");
+            } finally { clear(s); }
         });
 
         Harness.test("a message that is only read shows its Pretty view without the hidden headers, and Raw whole; one being edited is shown whole", () -> {
@@ -78,7 +80,13 @@ public final class HeaderHidingTest {
                 MessageEditor off = new MessageEditor(ctx, MessageEditor.RESPONSE, false);
                 off.setMessage(svc, response);
                 Expect.isTrue(off.prettyPane().getText().contains("Server: x"), "with the setting off it is whole");
-            } finally { ctx.scanChecks().close(); }
+            } finally { clear(ctx.settings()); ctx.scanChecks().close(); }
         });
+    }
+
+    /** The test settings are one store for the whole run: nothing is left in it for the next test. */
+    private static void clear(Settings s) {
+        for (String key : new String[]{HeaderHiding.REQUEST_KEY, HeaderHiding.RESPONSE_KEY, HeaderHiding.REQUEST_KEY + HeaderHiding.LIST, HeaderHiding.RESPONSE_KEY + HeaderHiding.LIST})
+            s.remove(key);
     }
 }
