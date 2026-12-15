@@ -83,6 +83,8 @@ public final class ScanConfigStore {
         p.setProperty("graphql", String.valueOf(o.graphql()));
         p.setProperty("crawlPauseConsecutive", String.valueOf(o.crawlPause().consecutive()));
         p.setProperty("crawlPausePercent", String.valueOf(o.crawlPause().percent()));
+        p.setProperty("checksEnable", String.join(",", o.checks().enable()));
+        p.setProperty("checksDisable", String.join(",", o.checks().disable()));
         if (o.skips() != null) {
             p.setProperty("skips", String.valueOf(o.skips().size()));
             for (int i = 0; i < o.skips().size(); i++) {
@@ -124,7 +126,7 @@ public final class ScanConfigStore {
                 options(p));
     }
 
-    private static ScanConfig.Options options(Properties p) {
+    static ScanConfig.Options options(Properties p) {
         ScanConfig.Options d = ScanConfig.Options.DEFAULT;
         List<ScanConfig.Skip> skips = null;
         if (p.getProperty("skips") != null) {
@@ -144,7 +146,8 @@ public final class ScanConfigStore {
                 num(p, "maxLocations", d.maxLocations()), num(p, "maxRequests", d.maxRequests()), skips,
                 bool(p, "graphqlCommon", d.graphqlCommon()), num(p, "sitemapMax", d.sitemapMax()),
                 bool(p, "apiDefinitions", d.apiDefinitions()), bool(p, "wsdl", d.wsdl()), bool(p, "graphql", d.graphql()),
-                new ScanConfig.PauseLimits(num(p, "crawlPauseConsecutive", 0), num(p, "crawlPausePercent", 0)));
+                new ScanConfig.PauseLimits(num(p, "crawlPauseConsecutive", 0), num(p, "crawlPausePercent", 0)),
+                new ScanConfig.CheckChoice(ids(p, "checksEnable"), ids(p, "checksDisable")));
     }
 
     public static boolean delete(String name) {
@@ -155,6 +158,14 @@ public final class ScanConfigStore {
     private static int num(Properties p, String k, int def) {
         try { return Integer.parseInt(p.getProperty(k, String.valueOf(def)).trim()); }
         catch (NumberFormatException e) { return def; }
+    }
+
+    /** The numbers in a saved list, in a set: a number that is not one the engine gives is left out by the choice itself. */
+    private static java.util.Set<String> ids(Properties p, String key) {
+        java.util.Set<String> out = new java.util.LinkedHashSet<>();
+        String text = p.getProperty(key, "");
+        for (String id : text.split(",", ScanConfig.CheckChoice.MOST + 1)) if (!id.isBlank()) out.add(id.strip());
+        return out;
     }
 
     private static boolean bool(Properties p, String k, boolean def) {

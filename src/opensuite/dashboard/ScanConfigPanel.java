@@ -137,6 +137,9 @@ public final class ScanConfigPanel extends JPanel {
     private final SkipTable skipAll = new SkipTable(defaultSkipAll());
     // ---- Scan checks
     private final ChecksTable checks = new ChecksTable();
+
+    /** The table of scan checks, for a test. */
+    ChecksTable checksTable() { return checks; }
     // ---- Live passive crawl
     private final JCheckBox pcLinks = Ui.check("Links", true);
     private final JCheckBox pcForms = Ui.check("Form submissions", false);
@@ -648,6 +651,7 @@ public final class ScanConfigPanel extends JPanel {
         put(maxRequests, o.maxRequests(), true);
         put(crawlTimeouts, o.crawlPause().consecutive(), true);
         put(crawlTimeoutPct, o.crawlPause().percent(), true);
+        checks.setChoice(o.checks());
         apiGraphqlCommon.setSelected(o.graphqlCommon());
         apiDefinitions.setSelected(o.apiDefinitions());
         apiWsdl.setSelected(o.wsdl());
@@ -679,7 +683,8 @@ public final class ScanConfigPanel extends JPanel {
                 intOf(maxLocations, 0), intOf(maxRequests, 0), skips,
                 apiGraphqlCommon.isSelected(), intOf(sitemapItems, 0),
                 apiDefinitions.isSelected(), apiWsdl.isSelected(), apiGraphql.isSelected(),
-                new ScanConfig.PauseLimits(intOf(crawlTimeouts, 0), intOf(crawlTimeoutPct, 0)));
+                new ScanConfig.PauseLimits(intOf(crawlTimeouts, 0), intOf(crawlTimeoutPct, 0)),
+                checks.choice());
     }
 
     /** The engine configuration the controls describe. */
@@ -881,9 +886,12 @@ public final class ScanConfigPanel extends JPanel {
 
     record Check(String id, String name, String type, boolean javascript, String severity, String methods, boolean enabled) {}
 
-    private static final class ChecksTable extends JPanel {
+    static final class ChecksTable extends JPanel {
         private final List<Check> all = new ArrayList<>();
         private final List<Check> shown = new ArrayList<>();
+        /** What the engine had each audit check at when they were read: the choice is what differs from it. */
+        private final java.util.Map<String, Boolean> baseline = new java.util.HashMap<>();
+        private final java.util.Set<String> turnedOn = new java.util.TreeSet<>(), turnedOff = new java.util.TreeSet<>();
         private final java.util.Set<String> typeFilter = new java.util.HashSet<>(List.of("Passive", "Light", "Medium", "Intrusive", "JavaScript"));
         private String query = "";
         private boolean loaded;
@@ -894,7 +902,8 @@ public final class ScanConfigPanel extends JPanel {
             @Override public int getColumnCount() { return cols.length; }
             @Override public String getColumnName(int c) { return cols[c]; }
             @Override public Class<?> getColumnClass(int c) { return c == 0 ? Boolean.class : String.class; }
-            @Override public boolean isCellEditable(int r, int c) { return c == 0; }
+            // A passive check reads all traffic, whatever scan is running: it is set under Scanner, not chosen for a scan.
+            @Override public boolean isCellEditable(int r, int c) { return c == 0 && isActive(shown.get(r)); }
             @Override public Object getValueAt(int r, int c) {
                 Check x = shown.get(r);
                 return switch (c) { case 0 -> x.enabled(); case 1 -> x.name(); case 2 -> x.type(); case 3 -> x.javascript();
@@ -906,9 +915,39 @@ public final class ScanConfigPanel extends JPanel {
                 Check y = new Check(x.id(), x.name(), x.type(), x.javascript(), x.severity(), x.methods(), Boolean.TRUE.equals(v));
                 shown.set(r, y);
                 int i = all.indexOf(x); if (i >= 0) all.set(i, y);
+                record(y);
             }
         };
         private final JTable table = new JTable(model);
+
+        private static boolean isActive(Check c) { return "Active".equals(c.methods()); }
+
+        /** Note that an audit check now differs, or no longer differs, from what the engine has. */
+        private void record(Check c) {
+            Boolean base = baseline.get(c.id());
+            if (base == null || !isActive(c)) return;
+            turnedOn.remove(c.id());
+            turnedOff.remove(c.id());
+            if (c.enabled() && !base) turnedOn.add(c.id());
+            if (!c.enabled() && base) turnedOff.add(c.id());
+        }
+
+        /** The audit checks this scan runs that differ from the engine's own choice. */
+        ScanConfig.CheckChoice choice() { return new ScanConfig.CheckChoice(turnedOn, turnedOff); }
+
+        /** Show a choice: those it turns on and off are ticked and unticked, and every other check is as the engine has it. */
+        void setChoice(ScanConfig.CheckChoice c) {
+            turnedOn.clear(); turnedOn.addAll(c.enable());
+            turnedOff.clear(); turnedOff.addAll(c.disable());
+            for (int i = 0; i < all.size(); i++) {
+                Check x = all.get(i);
+                Boolean base = baseline.get(x.id());
+                if (base == null || !isActive(x)) continue;
+                boolean now = turnedOff.contains(x.id()) ? false : turnedOn.contains(x.id()) ? true : base;
+                if (now != x.enabled()) all.set(i, new Check(x.id(), x.name(), x.type(), x.javascript(), x.severity(), x.methods(), now));
+            }
+            refilter();
+        }
 
         ChecksTable() {
             super(new BorderLayout());
@@ -975,7 +1014,10 @@ public final class ScanConfigPanel extends JPanel {
                 JMenuItem on = new JMenuItem("Enable all shown"), off = new JMenuItem("Disable all shown");
                 on.setFont(Ui.PLAIN); off.setFont(Ui.PLAIN);
                 on.addActionListener(e -> setAll(true)); off.addActionListener(e -> setAll(false));
-                m.add(on); m.add(off);
+                JMenuItem reset = new JMenuItem("Back to the engine's choice");
+                reset.setFont(Ui.PLAIN);
+                reset.addActionListener(e -> setChoice(ScanConfig.CheckChoice.NONE));
+                m.add(on); m.add(off); m.addSeparator(); m.add(reset);
                 return m;
             }));
             JPanel bar = new JPanel(new BorderLayout());
@@ -984,7 +1026,9 @@ public final class ScanConfigPanel extends JPanel {
             bar.add(right, BorderLayout.EAST);
             JPanel north = new JPanel(new BorderLayout(0, 8));
             north.setOpaque(false);
-            north.add(Ui.label("These are scan checks that are included with the scanner."), BorderLayout.NORTH);
+            JTextArea intro = Ui.note("These are scan checks that are included with the scanner. The ticks of the audit (Active) checks are kept with this configuration and apply to the scans run with it, which run under a policy of their own: the engine's own choice, under Scanner, is not changed, and a check you leave as it is follows it. Passive checks read all traffic and are set under Scanner. Enable all and Disable all change the audit checks shown.");
+            Ui.sizeNote(intro, 640);
+            north.add(intro, BorderLayout.NORTH);
             north.add(bar, BorderLayout.CENTER);
             p.add(north, BorderLayout.NORTH);
             Ui.styleTable(table);
@@ -998,7 +1042,8 @@ public final class ScanConfigPanel extends JPanel {
         }
 
         private void setAll(boolean on) {
-            for (int i = 0; i < shown.size(); i++) model.setValueAt(on, i, 0);
+            // Only the audit checks can be chosen: a passive check reads all traffic and stays as the engine has it.
+            for (int i = 0; i < shown.size(); i++) if (model.isCellEditable(i, 0)) model.setValueAt(on, i, 0);
             model.fireTableDataChanged();
         }
 
@@ -1055,6 +1100,29 @@ public final class ScanConfigPanel extends JPanel {
             model.fireTableDataChanged();
         }
 
+        /** The engine's checks have been read: they are the baseline, and what was chosen before they were read is ticked as chosen. */
+        void loaded(List<Check> out, String note) {
+            baseline.clear();
+            for (Check c : out) if (isActive(c)) baseline.put(c.id(), c.enabled());
+            all.clear(); all.addAll(out);
+            setChoice(choice());
+            status.setText(note);
+        }
+
+        /** The checks shown, for a test: each with whether it is ticked. */
+        List<Check> shownChecks() { return new ArrayList<>(shown); }
+
+        /** Tick or untick a check as the user does, for a test; false when it is not shown or cannot be changed. */
+        boolean tick(String id, boolean on) {
+            for (int r = 0; r < shown.size(); r++)
+                if (shown.get(r).id().equals(id)) {
+                    if (!model.isCellEditable(r, 0)) return false;
+                    model.setValueAt(on, r, 0);
+                    return true;
+                }
+            return false;
+        }
+
         /** Read the engine's policy off the EDT; the engine starts on first use. */
         private void load() {
             status.setText("Loading the scanner's checks from the engine...");
@@ -1076,13 +1144,13 @@ public final class ScanConfigPanel extends JPanel {
                             out.add(new Check(opensuite.engine.ZapApi.str(s, "id"), opensuite.engine.ZapApi.str(s, "name"), type, false,
                                     "", "Active", "true".equalsIgnoreCase(opensuite.engine.ZapApi.str(s, "enabled"))));
                         }
-                        note = out.size() + " checks from the engine's policy. Enable or disable them under Scanner.";
+                        note = out.size() + " checks from the engine's policy. Ticks are for this scan; the engine's own choice is under Scanner.";
                     }
                 } catch (Exception e) {
                     note = "Could not read the engine's checks: " + e.getMessage();
                 }
                 final String fnote = note;
-                SwingUtilities.invokeLater(() -> { all.clear(); all.addAll(out); refilter(); status.setText(fnote); });
+                SwingUtilities.invokeLater(() -> loaded(out, fnote));
             }, "scan-checks-load").start();
         }
     }

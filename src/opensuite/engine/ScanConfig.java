@@ -90,6 +90,31 @@ public record ScanConfig(
     }
 
     /**
+     * The audit checks a scan runs that differ from the engine's own choice: those ticked that the engine has off ({@code enable}), and
+     * those unticked that it has on ({@code disable}), by the number the engine gives each. Every other check is as the engine has it. A
+     * scan with a choice runs under a policy of its own, so the engine's choice is not changed for anything else.
+     */
+    public record CheckChoice(java.util.Set<String> enable, java.util.Set<String> disable) {
+        public static final CheckChoice NONE = new CheckChoice(java.util.Set.of(), java.util.Set.of());
+        /** The most numbers kept in each list: more than the engine has rules. */
+        public static final int MOST = 1000;
+        public CheckChoice {
+            enable = clean(enable);
+            disable = clean(disable);
+            disable.forEach(enable::remove);   // a check cannot be both: off wins, the safer
+            enable = java.util.Collections.unmodifiableSet(enable);
+            disable = java.util.Collections.unmodifiableSet(disable);
+        }
+        private static java.util.Set<String> clean(java.util.Set<String> ids) {
+            java.util.Set<String> out = new java.util.TreeSet<>();
+            if (ids != null) for (String id : ids)
+                if (id != null && id.matches("[0-9A-Za-z_-]{1,20}") && out.size() < MOST) out.add(id);
+            return out;
+        }
+        public boolean any() { return !enable.isEmpty() || !disable.isEmpty(); }
+    }
+
+    /**
      * The settings of a custom configuration beyond the tier dials.
      * A timeout of -1 leaves the engine's own; 0 turns it off. A limit of 0 is no limit.
      * An empty User-Agent leaves the engine's own. A null list of skipped parameters leaves the engine's own list.
@@ -110,17 +135,26 @@ public record ScanConfig(
             boolean apiDefinitions,  // read the API definitions a crawl finds: the two below; off turns both off
             boolean wsdl,            // read the SOAP WSDL a crawl finds, and request its operations
             boolean graphql,         // ask a GraphQL endpoint for its schema (the usual addresses, when graphqlCommon is on)
-            PauseLimits crawlPause   // when to pause the crawl because requests are not answered
+            PauseLimits crawlPause,  // when to pause the crawl because requests are not answered
+            CheckChoice checks       // the audit checks this scan runs that differ from the engine's own choice
     ) {
+        /** Options with the engine's own choice of checks: what a configuration saved before there was a choice has. */
+        public Options(boolean robots, boolean sitemap, boolean hiddenLinks, boolean clickAll, String userAgent, int crawlTimeoutSecs,
+                       int auditTimeoutSecs, int maxLocations, int maxRequests, java.util.List<Skip> skips, boolean graphqlCommon,
+                       int sitemapMax, boolean apiDefinitions, boolean wsdl, boolean graphql, PauseLimits crawlPause) {
+            this(robots, sitemap, hiddenLinks, clickAll, userAgent, crawlTimeoutSecs, auditTimeoutSecs, maxLocations, maxRequests, skips,
+                    graphqlCommon, sitemapMax, apiDefinitions, wsdl, graphql, crawlPause, CheckChoice.NONE);
+        }
+
         /** Options without a limit on failed requests: what a configuration saved before there was one has. */
         public Options(boolean robots, boolean sitemap, boolean hiddenLinks, boolean clickAll, String userAgent, int crawlTimeoutSecs,
                        int auditTimeoutSecs, int maxLocations, int maxRequests, java.util.List<Skip> skips, boolean graphqlCommon,
                        int sitemapMax, boolean apiDefinitions, boolean wsdl, boolean graphql) {
             this(robots, sitemap, hiddenLinks, clickAll, userAgent, crawlTimeoutSecs, auditTimeoutSecs, maxLocations, maxRequests, skips,
-                    graphqlCommon, sitemapMax, apiDefinitions, wsdl, graphql, PauseLimits.OFF);
+                    graphqlCommon, sitemapMax, apiDefinitions, wsdl, graphql, PauseLimits.OFF, CheckChoice.NONE);
         }
 
-        public static final Options DEFAULT = new Options(true, true, true, false, "", -1, -1, 0, 0, null, false, 0, true, true, true, PauseLimits.OFF);
+        public static final Options DEFAULT = new Options(true, true, true, false, "", -1, -1, 0, 0, null, false, 0, true, true, true, PauseLimits.OFF, CheckChoice.NONE);
 
         /** Whether a site's WSDL is read: the group and the box are both ticked. */
         public boolean readsWsdl() { return apiDefinitions && wsdl; }
@@ -132,6 +166,7 @@ public record ScanConfig(
             if (userAgent == null) userAgent = "";
             if (skips != null) skips = java.util.List.copyOf(skips);
             if (crawlPause == null) crawlPause = PauseLimits.OFF;
+            if (checks == null) checks = CheckChoice.NONE;
         }
     }
 
