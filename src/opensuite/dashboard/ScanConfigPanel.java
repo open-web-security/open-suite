@@ -587,7 +587,7 @@ public final class ScanConfigPanel extends JPanel {
     static ScanConfig customDefaults() {
         ScanConfig b = ScanConfig.preset("Balanced");
         return new ScanConfig("Custom", 4, 150, true, true, 0, 10, 0, "MEDIUM", "MEDIUM", b.injectableMask(), b.rpcMask(), 0, 0,
-                new ScanConfig.Options(true, true, true, true, "", -1, -1, 1500, 0, null, false, 1000, true, true, true, new ScanConfig.PauseLimits(15, 0), new ScanConfig.PauseLimits(60, 0)));
+                new ScanConfig.Options(true, true, true, true, "", -1, -1, 1500, 0, null, false, 1000, true, true, true).withCrawlPause(new ScanConfig.PauseLimits(15, 0)).withAuditPause(new ScanConfig.PauseLimits(60, 0)));
     }
 
     /**
@@ -674,15 +674,7 @@ public final class ScanConfigPanel extends JPanel {
         List<ScanConfig.Skip> skips = new ArrayList<>();
         for (SkipRule r : skipInjection.rules()) if (r.enabled()) skips.add(new ScanConfig.Skip(r.parameter(), r.matchType(), r.expression(), false));
         for (SkipRule r : skipAll.rules()) if (r.enabled()) skips.add(new ScanConfig.Skip(r.parameter(), r.matchType(), r.expression(), true));
-        return new ScanConfig.Options(
-                requestRobots.isSelected(), requestSitemap.isSelected(), hiddenLinks.isSelected(), clickAll.isSelected(),
-                customAgent.isSelected() ? userAgent.getText().strip() : "",
-                timeoutOf(crawlConnectSecs, crawlRequestSecs), timeoutOf(connectTimeout, requestTimeout),
-                intOf(maxLocations, 0), intOf(maxRequests, 0), skips,
-                apiGraphqlCommon.isSelected(), intOf(sitemapItems, 0),
-                apiDefinitions.isSelected(), apiWsdl.isSelected(), apiGraphql.isSelected(),
-                new ScanConfig.PauseLimits(intOf(crawlTimeouts, 0), intOf(crawlTimeoutPct, 0)),
-                new ScanConfig.PauseLimits(intOf(failItems, 0), intOf(failPct, 0)));
+        return new ScanConfig.Options(requestRobots.isSelected(), requestSitemap.isSelected(), hiddenLinks.isSelected(), clickAll.isSelected(), customAgent.isSelected() ? userAgent.getText().strip() : "", timeoutOf(crawlConnectSecs, crawlRequestSecs), timeoutOf(connectTimeout, requestTimeout), intOf(maxLocations, 0), intOf(maxRequests, 0), skips, apiGraphqlCommon.isSelected(), intOf(sitemapItems, 0), apiDefinitions.isSelected(), apiWsdl.isSelected(), apiGraphql.isSelected()).withCrawlPause(new ScanConfig.PauseLimits(intOf(crawlTimeouts, 0), intOf(crawlTimeoutPct, 0))).withAuditPause(new ScanConfig.PauseLimits(intOf(failItems, 0), intOf(failPct, 0)));
     }
 
     /** The engine configuration the controls describe. */

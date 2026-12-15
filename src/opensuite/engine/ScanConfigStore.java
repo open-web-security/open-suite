@@ -139,15 +139,7 @@ public final class ScanConfigStore {
                 if (f.length == 4) skips.add(new ScanConfig.Skip(f[1], f[2], f[3], Boolean.parseBoolean(f[0])));
             }
         }
-        return new ScanConfig.Options(
-                bool(p, "robots", d.robots()), bool(p, "sitemap", d.sitemap()), bool(p, "hiddenLinks", d.hiddenLinks()),
-                bool(p, "clickAll", d.clickAll()), p.getProperty("userAgent", d.userAgent()),
-                num(p, "crawlTimeoutSecs", d.crawlTimeoutSecs()), num(p, "auditTimeoutSecs", d.auditTimeoutSecs()),
-                num(p, "maxLocations", d.maxLocations()), num(p, "maxRequests", d.maxRequests()), skips,
-                bool(p, "graphqlCommon", d.graphqlCommon()), num(p, "sitemapMax", d.sitemapMax()),
-                bool(p, "apiDefinitions", d.apiDefinitions()), bool(p, "wsdl", d.wsdl()), bool(p, "graphql", d.graphql()),
-                new ScanConfig.PauseLimits(num(p, "crawlPauseConsecutive", 0), num(p, "crawlPausePercent", 0)),
-                new ScanConfig.PauseLimits(num(p, "auditPauseConsecutive", 0), num(p, "auditPausePercent", 0)));
+        return new ScanConfig.Options(bool(p, "robots", d.robots()), bool(p, "sitemap", d.sitemap()), bool(p, "hiddenLinks", d.hiddenLinks()), bool(p, "clickAll", d.clickAll()), p.getProperty("userAgent", d.userAgent()), num(p, "crawlTimeoutSecs", d.crawlTimeoutSecs()), num(p, "auditTimeoutSecs", d.auditTimeoutSecs()), num(p, "maxLocations", d.maxLocations()), num(p, "maxRequests", d.maxRequests()), skips, bool(p, "graphqlCommon", d.graphqlCommon()), num(p, "sitemapMax", d.sitemapMax()), bool(p, "apiDefinitions", d.apiDefinitions()), bool(p, "wsdl", d.wsdl()), bool(p, "graphql", d.graphql())).withCrawlPause(new ScanConfig.PauseLimits(num(p, "crawlPauseConsecutive", 0), num(p, "crawlPausePercent", 0))).withAuditPause(new ScanConfig.PauseLimits(num(p, "auditPauseConsecutive", 0), num(p, "auditPausePercent", 0)));
     }
 
     public static boolean delete(String name) {

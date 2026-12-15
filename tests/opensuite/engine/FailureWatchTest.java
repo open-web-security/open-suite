@@ -195,8 +195,7 @@ public final class FailureWatchTest {
             try (Engine e = new Engine()) {
                 SuiteContext ctx = new SuiteContext();
                 ScanTask task = new ScanTask(ScanTask.Type.LIVE_ACTIVE, "crawl", "");
-                ScanConfig.Options o = new ScanConfig.Options(false, false, false, false, "", 5, -1, 0, 0, null, false, 0, false, false, false,
-                        new ScanConfig.PauseLimits(3, 0), ScanConfig.PauseLimits.OFF);
+                ScanConfig.Options o = new ScanConfig.Options(false, false, false, false, "", 5, -1, 0, 0, null, false, 0, false, false, false).withCrawlPause(new ScanConfig.PauseLimits(3, 0)).withAuditPause(ScanConfig.PauseLimits.OFF);
                 ScanConfig cfg = ScanConfig.crawlDefault().with(o);
                 Thread t = new Thread(() -> {
                     try {
@@ -236,8 +235,7 @@ public final class FailureWatchTest {
                 e.crawlStatus = 100;   // the crawl is over at once: the audit is what runs
                 SuiteContext ctx = new SuiteContext();
                 ScanTask task = new ScanTask(ScanTask.Type.LIVE_ACTIVE, "scan", "");
-                ScanConfig.Options o = new ScanConfig.Options(false, false, false, false, "", -1, 5, 0, 0, null, false, 0, false, false, false,
-                        ScanConfig.PauseLimits.OFF, new ScanConfig.PauseLimits(3, 0));
+                ScanConfig.Options o = new ScanConfig.Options(false, false, false, false, "", -1, 5, 0, 0, null, false, 0, false, false, false).withCrawlPause(ScanConfig.PauseLimits.OFF).withAuditPause(new ScanConfig.PauseLimits(3, 0));
                 ScanConfig cfg = new ScanConfig("t", 2, 1, false, false, 0, 0, 0, "LOW", "MEDIUM", ScanConfig.INJECT_ALL, ScanConfig.RPC_ALL, 0, 0, o);
                 Thread t = new Thread(() -> {
                     try { new ZapScanner(ctx, e.api()).crawlAndAudit(HttpService.parse("http://app.test:3000"), "http://app.test:3000/", true, cfg, task); }
@@ -274,8 +272,7 @@ public final class FailureWatchTest {
                 e.audit.set(out(9, 0, 9, 9));   // the site is dead as the audit ends
                 SuiteContext ctx = new SuiteContext();
                 ScanTask task = new ScanTask(ScanTask.Type.LIVE_ACTIVE, "scan", "");
-                ScanConfig.Options o = new ScanConfig.Options(false, false, false, false, "", -1, 5, 0, 0, null, false, 0, false, false, false,
-                        ScanConfig.PauseLimits.OFF, new ScanConfig.PauseLimits(3, 0));
+                ScanConfig.Options o = new ScanConfig.Options(false, false, false, false, "", -1, 5, 0, 0, null, false, 0, false, false, false).withCrawlPause(ScanConfig.PauseLimits.OFF).withAuditPause(new ScanConfig.PauseLimits(3, 0));
                 ScanConfig cfg = new ScanConfig("t", 2, 1, false, false, 0, 0, 0, "LOW", "MEDIUM", ScanConfig.INJECT_ALL, ScanConfig.RPC_ALL, 0, 0, o);
                 Thread t = new Thread(() -> {
                     try { new ZapScanner(ctx, e.api()).crawlAndAudit(HttpService.parse("http://app.test:3000"), "http://app.test:3000/", true, cfg, task); }
@@ -328,8 +325,7 @@ public final class FailureWatchTest {
                     SuiteContext ctx = new SuiteContext();
                     ScanTask task = new ScanTask(ScanTask.Type.LIVE_ACTIVE, "crawl", "");
                     // A timeout of -1 takes the general setting; none is a general setting of zero, which the test sets for the second.
-                    ScanConfig.Options o = new ScanConfig.Options(false, false, false, false, "", oldAddon ? 5 : 0, -1, 0, 0, null, false, 0, false, false, false,
-                            new ScanConfig.PauseLimits(3, 0), ScanConfig.PauseLimits.OFF);
+                    ScanConfig.Options o = new ScanConfig.Options(false, false, false, false, "", oldAddon ? 5 : 0, -1, 0, 0, null, false, 0, false, false, false).withCrawlPause(new ScanConfig.PauseLimits(3, 0)).withAuditPause(ScanConfig.PauseLimits.OFF);
                     ScanConfig cfg = ScanConfig.crawlDefault().with(o);
                     Thread t = new Thread(() -> {
                         try { new ZapScanner(ctx, e.api()).crawlAndAudit(HttpService.parse("http://app.test:3000"), "http://app.test:3000/", false, cfg, task); }

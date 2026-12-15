@@ -41,8 +41,7 @@ public final class ScanConfigStoreTest {
             });
 
             Harness.test("the limits on unanswered requests are saved, and a configuration saved without them has none", () -> {
-                ScanConfig.Options o = new ScanConfig.Options(true, true, true, false, "", -1, -1, 0, 0, null, false, 0, true, true, true,
-                        new ScanConfig.PauseLimits(12, 40), new ScanConfig.PauseLimits(7, 3));
+                ScanConfig.Options o = new ScanConfig.Options(true, true, true, false, "", -1, -1, 0, 0, null, false, 0, true, true, true).withCrawlPause(new ScanConfig.PauseLimits(12, 40)).withAuditPause(new ScanConfig.PauseLimits(7, 3));
                 save("Patient", ScanConfig.preset("Fast").with(o));
                 Expect.equal(load("Patient").more().crawlPause(), new ScanConfig.PauseLimits(12, 40), "both limits come back");
                 Expect.equal(load("Patient").more().auditPause(), new ScanConfig.PauseLimits(7, 3), "and the audit's");

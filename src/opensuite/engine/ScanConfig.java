@@ -111,9 +111,9 @@ public record ScanConfig(
             boolean wsdl,            // read the SOAP WSDL a crawl finds, and request its operations
             boolean graphql,         // ask a GraphQL endpoint for its schema (the usual addresses, when graphqlCommon is on)
             PauseLimits crawlPause,  // when to pause the crawl because requests are not answered
-            PauseLimits auditPause   // when to pause the audit for the same reason
+            PauseLimits auditPause  // when to pause the audit for the same reason
     ) {
-        /** Options without a limit on failed requests: what a configuration saved before there was one has. */
+        /** Options with every later setting as it was before there was one: what a configuration saved long ago has. */
         public Options(boolean robots, boolean sitemap, boolean hiddenLinks, boolean clickAll, String userAgent, int crawlTimeoutSecs,
                        int auditTimeoutSecs, int maxLocations, int maxRequests, java.util.List<Skip> skips, boolean graphqlCommon,
                        int sitemapMax, boolean apiDefinitions, boolean wsdl, boolean graphql) {
@@ -121,7 +121,7 @@ public record ScanConfig(
                     graphqlCommon, sitemapMax, apiDefinitions, wsdl, graphql, PauseLimits.OFF, PauseLimits.OFF);
         }
 
-        public static final Options DEFAULT = new Options(true, true, true, false, "", -1, -1, 0, 0, null, false, 0, true, true, true, PauseLimits.OFF, PauseLimits.OFF);
+        public static final Options DEFAULT = new Options(true, true, true, false, "", -1, -1, 0, 0, null, false, 0, true, true, true);
 
         /** Whether a site's WSDL is read: the group and the box are both ticked. */
         public boolean readsWsdl() { return apiDefinitions && wsdl; }
@@ -135,6 +135,10 @@ public record ScanConfig(
             if (crawlPause == null) crawlPause = PauseLimits.OFF;
             if (auditPause == null) auditPause = PauseLimits.OFF;
         }
+
+        // Each later setting is given by name, so that a new one changes no call that does not set it.
+        public Options withCrawlPause(PauseLimits v) { return new Options(robots, sitemap, hiddenLinks, clickAll, userAgent, crawlTimeoutSecs, auditTimeoutSecs, maxLocations, maxRequests, skips, graphqlCommon, sitemapMax, apiDefinitions, wsdl, graphql, v, auditPause); }
+        public Options withAuditPause(PauseLimits v) { return new Options(robots, sitemap, hiddenLinks, clickAll, userAgent, crawlTimeoutSecs, auditTimeoutSecs, maxLocations, maxRequests, skips, graphqlCommon, sitemapMax, apiDefinitions, wsdl, graphql, crawlPause, v); }
     }
 
     // Injection points (ZAP ScannerParam injectable bitmask).
