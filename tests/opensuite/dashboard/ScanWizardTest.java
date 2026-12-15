@@ -275,6 +275,30 @@ public final class ScanWizardTest {
             Expect.equal(panel.config().more().checks(), opensuite.engine.ScanConfig.CheckChoice.NONE, "and chooses none");
         });
 
+        check("the insertion point limits are live controls that reach the configuration and read back from it", () -> {
+            ScanConfigPanel panel = new ScanConfigPanel(ScanConfigPanel.Mode.CRAWL_AND_AUDIT);
+            panel.apply(ScanConfigPanel.customDefaults());
+            Expect.equal(panel.config().more().points(), opensuite.engine.ScanConfig.PointLimits.OFF, "Custom limits nothing, so a scan loses no coverage unasked");
+            opensuite.engine.ScanConfig base = panel.config();
+            int kinds = opensuite.engine.ScanConfig.INJECT_QUERY | opensuite.engine.ScanConfig.INJECT_COOKIE | opensuite.engine.ScanConfig.INJECT_PATH;
+            panel.apply(base.with(new opensuite.engine.ScanConfig.Options(true, true, true, true, "", -1, -1, 0, 0, null, false, 0, true, true, true).withCrawlPause(opensuite.engine.ScanConfig.PauseLimits.OFF).withPoints(new opensuite.engine.ScanConfig.PointLimits(42, kinds))));
+            Expect.equal(panel.config().more().points(), new opensuite.engine.ScanConfig.PointLimits(42, kinds), "the number and the kinds read back");
+            javax.swing.JTextField box = fieldHolding(panel, "42");
+            Expect.isTrue(box != null && box.isEnabled() && !ScanConfigPanel.NOT_YET.equals(box.getToolTipText()), "the box for the most points is a live one");
+            panel.apply(base);
+            Expect.equal(panel.config().more().points(), opensuite.engine.ScanConfig.PointLimits.OFF, "an empty box and no ticks are no limit");
+            Expect.isTrue(box.getText().isEmpty(), "the box is empty, not showing a number it does not apply");
+            // Each kind of point has a box under "Set insertion point types" and one under "Handling frequent insertion points".
+            for (String kind : new String[]{"HTTP headers", "Cookie parameter values", "URL parameter values", "Body parameter values"}) {
+                long live = checkBoxes(panel).stream().filter(c -> c.getText().equals(kind) && c.isEnabled()).count();
+                Expect.equal(live, 2L, kind + " can be ticked in both places");
+            }
+            // The engine does not tell a parameter's name or an entire body apart as kinds of point, so they cannot be called frequent.
+            Expect.equal(checkBoxes(panel).stream().filter(c -> c.getText().equals("Parameter name") && c.isEnabled()).count(), 0L, "Parameter name: both greyed");
+            Expect.equal(checkBoxes(panel).stream().filter(c -> c.getText().startsWith("Entire body") && c.isEnabled()).count(), 1L,
+                    "Entire body: its place among the types is live, and its place among the frequent ones is greyed");
+        });
+
         check("the options of a custom configuration reach the engine's settings and survive saving", () -> {
             ScanConfigPanel panel = new ScanConfigPanel(ScanConfigPanel.Mode.CRAWL_AND_AUDIT);
             panel.apply(ScanConfigPanel.customDefaults());
@@ -340,6 +364,15 @@ public final class ScanWizardTest {
         if (c instanceof java.awt.Container k) {
             for (java.awt.Component ch : k.getComponents()) collect(ch, out);
         }
+    }
+
+    private static java.util.List<javax.swing.JCheckBox> checkBoxes(java.awt.Container in) {
+        java.util.List<javax.swing.JCheckBox> out = new java.util.ArrayList<>();
+        for (java.awt.Component c : in.getComponents()) {
+            if (c instanceof javax.swing.JCheckBox b) out.add(b);
+            if (c instanceof java.awt.Container sub) out.addAll(checkBoxes(sub));
+        }
+        return out;
     }
 
     /** The first text box under a component that holds exactly this text. */

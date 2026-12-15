@@ -115,6 +115,28 @@ public record ScanConfig(
     }
 
     /**
+     * How many of the insertion points of a request an audit uses.
+     *
+     * @param maxPerRequest the most points used in one request; the engine lists a request's points in its own order, and those
+     *                      beyond the limit are left out. 0 is no limit.
+     * @param frequentKinds the kinds of point treated as frequent, as the sum of the {@code INJECT_*} bits of the kinds: a
+     *                      point of one of these kinds that is found in many requests is audited in the first
+     *                      {@link #FREQUENT_AFTER} of them only. 0 is none.
+     */
+    public record PointLimits(int maxPerRequest, int frequentKinds) {
+        public static final PointLimits OFF = new PointLimits(0, 0);
+        /** The number of requests a frequent point is audited in. */
+        public static final int FREQUENT_AFTER = 10;
+        /** The kinds of point the engine tells apart, which are the ones that can be called frequent. */
+        public static final int FREQUENT_KINDS = INJECT_ALL;
+        public PointLimits {
+            maxPerRequest = Math.max(0, maxPerRequest);
+            frequentKinds &= FREQUENT_KINDS;
+        }
+        public boolean any() { return maxPerRequest > 0 || frequentKinds != 0; }
+    }
+
+    /**
      * The settings of a custom configuration beyond the tier dials.
      * A timeout of -1 leaves the engine's own; 0 turns it off. A limit of 0 is no limit.
      * An empty User-Agent leaves the engine's own. A null list of skipped parameters leaves the engine's own list.
@@ -142,7 +164,8 @@ public record ScanConfig(
             boolean consolidatePassive,  // a passive finding on many addresses is one issue for the host, not one for each address
             boolean maintainSession,  // keep the scan's session: check it while the scan runs, log in again or pause when it ends
             CrawlPace pace,  // the crawl's strategy and speed
-            CheckChoice checks  // the audit checks this scan runs that differ from the engine's own choice
+            CheckChoice checks,  // the audit checks this scan runs that differ from the engine's own choice
+            PointLimits points  // how many of a request's insertion points the audit uses
     ) {
         /** The most follow-up passes a crawl makes; a pass that finds nothing to ask again ends them sooner. */
         public static final int MOST_RETRIES = 10;
@@ -159,7 +182,7 @@ public record ScanConfig(
                        int auditTimeoutSecs, int maxLocations, int maxRequests, java.util.List<Skip> skips, boolean graphqlCommon,
                        int sitemapMax, boolean apiDefinitions, boolean wsdl, boolean graphql) {
             this(robots, sitemap, hiddenLinks, clickAll, userAgent, crawlTimeoutSecs, auditTimeoutSecs, maxLocations, maxRequests, skips,
-                    graphqlCommon, sitemapMax, apiDefinitions, wsdl, graphql, PauseLimits.OFF, PauseLimits.OFF, 0, DEFAULT_AUTH_FAILURES, true, true, CrawlPace.NORMAL, CheckChoice.NONE);
+                    graphqlCommon, sitemapMax, apiDefinitions, wsdl, graphql, PauseLimits.OFF, PauseLimits.OFF, 0, DEFAULT_AUTH_FAILURES, true, true, CrawlPace.NORMAL, CheckChoice.NONE, PointLimits.OFF);
         }
 
         public static final Options DEFAULT = new Options(true, true, true, false, "", -1, -1, 0, 0, null, false, 0, true, true, true);
@@ -179,20 +202,23 @@ public record ScanConfig(
             authFailures = clampAuthFailures(authFailures);
             if (pace == null) pace = CrawlPace.NORMAL;
             if (checks == null) checks = CheckChoice.NONE;
+            if (points == null) points = PointLimits.OFF;
         }
 
         // Each later setting is given by name, so that a new one changes no call that does not set it.
-        public Options withCrawlPause(PauseLimits v) { return new Options(robots, sitemap, hiddenLinks, clickAll, userAgent, crawlTimeoutSecs, auditTimeoutSecs, maxLocations, maxRequests, skips, graphqlCommon, sitemapMax, apiDefinitions, wsdl, graphql, v, auditPause, crawlRetries, authFailures, consolidatePassive, maintainSession, pace, checks); }
-        public Options withAuditPause(PauseLimits v) { return new Options(robots, sitemap, hiddenLinks, clickAll, userAgent, crawlTimeoutSecs, auditTimeoutSecs, maxLocations, maxRequests, skips, graphqlCommon, sitemapMax, apiDefinitions, wsdl, graphql, crawlPause, v, crawlRetries, authFailures, consolidatePassive, maintainSession, pace, checks); }
-        public Options withCrawlRetries(int v) { return new Options(robots, sitemap, hiddenLinks, clickAll, userAgent, crawlTimeoutSecs, auditTimeoutSecs, maxLocations, maxRequests, skips, graphqlCommon, sitemapMax, apiDefinitions, wsdl, graphql, crawlPause, auditPause, v, authFailures, consolidatePassive, maintainSession, pace, checks); }
-        public Options withAuthFailures(int v) { return new Options(robots, sitemap, hiddenLinks, clickAll, userAgent, crawlTimeoutSecs, auditTimeoutSecs, maxLocations, maxRequests, skips, graphqlCommon, sitemapMax, apiDefinitions, wsdl, graphql, crawlPause, auditPause, crawlRetries, v, consolidatePassive, maintainSession, pace, checks); }
-        public Options withConsolidatePassive(boolean v) { return new Options(robots, sitemap, hiddenLinks, clickAll, userAgent, crawlTimeoutSecs, auditTimeoutSecs, maxLocations, maxRequests, skips, graphqlCommon, sitemapMax, apiDefinitions, wsdl, graphql, crawlPause, auditPause, crawlRetries, authFailures, v, maintainSession, pace, checks); }
-        public Options withMaintainSession(boolean v) { return new Options(robots, sitemap, hiddenLinks, clickAll, userAgent, crawlTimeoutSecs, auditTimeoutSecs, maxLocations, maxRequests, skips, graphqlCommon, sitemapMax, apiDefinitions, wsdl, graphql, crawlPause, auditPause, crawlRetries, authFailures, consolidatePassive, v, pace, checks); }
-        public Options withPace(CrawlPace v) { return new Options(robots, sitemap, hiddenLinks, clickAll, userAgent, crawlTimeoutSecs, auditTimeoutSecs, maxLocations, maxRequests, skips, graphqlCommon, sitemapMax, apiDefinitions, wsdl, graphql, crawlPause, auditPause, crawlRetries, authFailures, consolidatePassive, maintainSession, v, checks); }
-        public Options withChecks(CheckChoice v) { return new Options(robots, sitemap, hiddenLinks, clickAll, userAgent, crawlTimeoutSecs, auditTimeoutSecs, maxLocations, maxRequests, skips, graphqlCommon, sitemapMax, apiDefinitions, wsdl, graphql, crawlPause, auditPause, crawlRetries, authFailures, consolidatePassive, maintainSession, pace, v); }
+        public Options withCrawlPause(PauseLimits v) { return new Options(robots, sitemap, hiddenLinks, clickAll, userAgent, crawlTimeoutSecs, auditTimeoutSecs, maxLocations, maxRequests, skips, graphqlCommon, sitemapMax, apiDefinitions, wsdl, graphql, v, auditPause, crawlRetries, authFailures, consolidatePassive, maintainSession, pace, checks, points); }
+        public Options withAuditPause(PauseLimits v) { return new Options(robots, sitemap, hiddenLinks, clickAll, userAgent, crawlTimeoutSecs, auditTimeoutSecs, maxLocations, maxRequests, skips, graphqlCommon, sitemapMax, apiDefinitions, wsdl, graphql, crawlPause, v, crawlRetries, authFailures, consolidatePassive, maintainSession, pace, checks, points); }
+        public Options withCrawlRetries(int v) { return new Options(robots, sitemap, hiddenLinks, clickAll, userAgent, crawlTimeoutSecs, auditTimeoutSecs, maxLocations, maxRequests, skips, graphqlCommon, sitemapMax, apiDefinitions, wsdl, graphql, crawlPause, auditPause, v, authFailures, consolidatePassive, maintainSession, pace, checks, points); }
+        public Options withAuthFailures(int v) { return new Options(robots, sitemap, hiddenLinks, clickAll, userAgent, crawlTimeoutSecs, auditTimeoutSecs, maxLocations, maxRequests, skips, graphqlCommon, sitemapMax, apiDefinitions, wsdl, graphql, crawlPause, auditPause, crawlRetries, v, consolidatePassive, maintainSession, pace, checks, points); }
+        public Options withConsolidatePassive(boolean v) { return new Options(robots, sitemap, hiddenLinks, clickAll, userAgent, crawlTimeoutSecs, auditTimeoutSecs, maxLocations, maxRequests, skips, graphqlCommon, sitemapMax, apiDefinitions, wsdl, graphql, crawlPause, auditPause, crawlRetries, authFailures, v, maintainSession, pace, checks, points); }
+        public Options withMaintainSession(boolean v) { return new Options(robots, sitemap, hiddenLinks, clickAll, userAgent, crawlTimeoutSecs, auditTimeoutSecs, maxLocations, maxRequests, skips, graphqlCommon, sitemapMax, apiDefinitions, wsdl, graphql, crawlPause, auditPause, crawlRetries, authFailures, consolidatePassive, v, pace, checks, points); }
+        public Options withPace(CrawlPace v) { return new Options(robots, sitemap, hiddenLinks, clickAll, userAgent, crawlTimeoutSecs, auditTimeoutSecs, maxLocations, maxRequests, skips, graphqlCommon, sitemapMax, apiDefinitions, wsdl, graphql, crawlPause, auditPause, crawlRetries, authFailures, consolidatePassive, maintainSession, v, checks, points); }
+        public Options withChecks(CheckChoice v) { return new Options(robots, sitemap, hiddenLinks, clickAll, userAgent, crawlTimeoutSecs, auditTimeoutSecs, maxLocations, maxRequests, skips, graphqlCommon, sitemapMax, apiDefinitions, wsdl, graphql, crawlPause, auditPause, crawlRetries, authFailures, consolidatePassive, maintainSession, pace, v, points); }
+        public Options withPoints(PointLimits v) { return new Options(robots, sitemap, hiddenLinks, clickAll, userAgent, crawlTimeoutSecs, auditTimeoutSecs, maxLocations, maxRequests, skips, graphqlCommon, sitemapMax, apiDefinitions, wsdl, graphql, crawlPause, auditPause, crawlRetries, authFailures, consolidatePassive, maintainSession, pace, checks, v); }
     }
 
-    // Injection points (ZAP ScannerParam injectable bitmask).
+    // Injection points. These are Open Suite's own bits, as saved in a configuration; they are not the engine's, which has the
+    // cookies and the URL path the other way round (see ZapApi#engineKinds), so every mask goes through that on its way to the engine.
     public static final int INJECT_QUERY   = 1;
     public static final int INJECT_BODY    = 2;
     public static final int INJECT_PATH    = 4;

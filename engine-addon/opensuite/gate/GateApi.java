@@ -50,6 +50,7 @@ public class GateApi extends ApiImplementor {
     private static final String ACTION_TAKE_FAILED = "takeFailed";
     /** The most addresses given in one answer; the caller asks again for the rest. */
     private static final int MOST_ADDRESSES = 500;
+    private static final String ACTION_POINT_LIMITS = "pointLimits";
     private static final int MOST = 2000;
     /** The most steps given in one answer; the caller asks again for the rest. */
     private static final int STEPS = 50_000;
@@ -63,6 +64,7 @@ public class GateApi extends ApiImplementor {
         addApiView(new ApiView(VIEW_OUTCOMES, new String[]{"site"}));
         addApiAction(new ApiAction(ACTION_RECORD, new String[]{"file"}));
         addApiAction(new ApiAction(ACTION_TAKE_FAILED, new String[]{"site"}, new String[]{"count"}));
+        addApiAction(new ApiAction(ACTION_POINT_LIMITS, new String[]{"max", "frequentKinds", "frequentAfter"}));
     }
 
     @Override public String getPrefix() { return PREFIX; }
@@ -74,6 +76,7 @@ public class GateApi extends ApiImplementor {
     @Override
     public ApiResponse handleApiAction(String name, JSONObject params) throws ApiException {
         if (ACTION_TAKE_FAILED.equals(name)) return takeFailed(params);
+        if (ACTION_POINT_LIMITS.equals(name)) return pointLimits(params);
         if (!ACTION_RECORD.equals(name)) throw new ApiException(ApiException.Type.BAD_ACTION);
         try {
             return new ApiResponseElement("recorded", String.valueOf(Copies.recordFile(params.getString("file"))));
@@ -102,6 +105,21 @@ public class GateApi extends ApiImplementor {
         out.put("addresses", String.join("\n", taken));
         out.put("waiting", String.valueOf(ExtensionGate.OUTCOMES.waiting(key)));
         return new ApiResponseSet<>(ACTION_TAKE_FAILED, out);
+    }
+
+    /**
+     * Ask for the limits on the insertion points an audit uses (see {@link PointPolicy}); all of them zero ends any limit. What was
+     * learnt of the points met so far is forgotten, so ask once as a scan starts. The answer says whether the limits can be applied.
+     */
+    private static ApiResponse pointLimits(JSONObject params) throws ApiException {
+        PointPolicy.Setting s;
+        try {
+            s = PointPolicy.Setting.checked(number(params, "max"), number(params, "frequentKinds"), number(params, "frequentAfter"));
+        } catch (IllegalArgumentException e) {
+            throw new ApiException(ApiException.Type.ILLEGAL_PARAMETER, e.getMessage());
+        }
+        ExtensionGate.POINTS.set(s);
+        return new ApiResponseElement("applicable", String.valueOf(!s.limits() || PointLimiter.installed()));
     }
 
     @Override
