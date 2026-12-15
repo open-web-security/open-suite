@@ -985,6 +985,18 @@ public final class ZapApi {
 
     // ------------------------------------------------- AJAX spider budget options
 
+    /** How long the browser crawl waits after a click, and after a reload, for the page to settle, in milliseconds. */
+    public void setAjaxWaits(int eventMs, int reloadMs) throws Exception {
+        call("ajaxSpider", "action", "setOptionEventWait", p("Integer", String.valueOf(Math.max(0, eventMs))));
+        call("ajaxSpider", "action", "setOptionReloadWait", p("Integer", String.valueOf(Math.max(0, reloadMs))));
+    }
+
+    /** Whether the browser crawl clicks each element once, and whether it fills inputs with random text. */
+    public void setAjaxClicking(boolean elementsOnce, boolean randomInputs) throws Exception {
+        call("ajaxSpider", "action", "setOptionClickElemsOnce", p("Boolean", String.valueOf(elementsOnce)));
+        call("ajaxSpider", "action", "setOptionRandomInputs", p("Boolean", String.valueOf(randomInputs)));
+    }
+
     /** AJAX crawl time budget in minutes (0 = no limit). */
     public void setAjaxMaxDuration(int minutes) throws Exception {
         call("ajaxSpider", "action", "setOptionMaxDuration", p("Integer", String.valueOf(Math.max(0, minutes))));

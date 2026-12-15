@@ -82,6 +82,17 @@ public final class ScanConfigStoreTest {
                 Expect.isTrue(load("Plain").more().maintainSession(), "on for one saved before there was a choice");
             });
 
+            Harness.test("the crawl's strategy and speed are saved, normal for a configuration saved without them or with damaged ones", () -> {
+                ScanConfig.Options o = new ScanConfig.Options(true, true, true, false, "", -1, -1, 0, 0, null, false, 0, true, true, true).withCrawlPause(ScanConfig.PauseLimits.OFF).withPace(new CrawlPace(CrawlPace.Strategy.FASTER, CrawlPace.Speed.SLOW));
+                save("Gentle", ScanConfig.preset("Fast").with(o));
+                Expect.equal(load("Gentle").more().pace(), new CrawlPace(CrawlPace.Strategy.FASTER, CrawlPace.Speed.SLOW), "both come back");
+                Expect.equal(load("Plain").more().pace(), CrawlPace.NORMAL, "normal for one saved before there was a choice");
+                java.util.Properties p = new java.util.Properties();
+                p.setProperty("crawlStrategy", "Quickest");
+                p.setProperty("crawlSpeed", "");
+                Expect.equal(ScanConfigStore.options(p).pace(), CrawlPace.NORMAL, "and for damaged values");
+            });
+
             Harness.test("a damaged limit on unanswered requests is none, and one out of range is brought into it", () -> {
                 Expect.equal(new ScanConfig.PauseLimits(-5, 250), new ScanConfig.PauseLimits(0, 100), "negative is off, over a hundred percent is a hundred");
                 Expect.isFalse(new ScanConfig.PauseLimits(0, 0).any(), "two zeros set nothing");

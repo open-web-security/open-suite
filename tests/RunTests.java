@@ -138,6 +138,7 @@ public final class RunTests {
         new opensuite.engine.ScanGateTest().run();
         new opensuite.engine.AuditHoldTest().run();
         new opensuite.engine.PassiveConsolidationTest().run();
+        new opensuite.engine.CrawlPaceTest().run();
         new opensuite.engine.LoopCheckTest().run();
         new opensuite.core.MemoryUseTest().run();
         new opensuite.core.SiteProgressTest().run();

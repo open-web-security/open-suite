@@ -115,7 +115,8 @@ public record ScanConfig(
             int crawlRetries,  // follow-up passes after the crawl that ask again for the requests that were not answered (0 = none)
             int authFailures,  // session checks in a row that find the application logged out before the scan acts on it (1 to MOST_AUTH_FAILURES)
             boolean consolidatePassive,  // a passive finding on many addresses is one issue for the host, not one for each address
-            boolean maintainSession  // keep the scan's session: check it while the scan runs, log in again or pause when it ends
+            boolean maintainSession,  // keep the scan's session: check it while the scan runs, log in again or pause when it ends
+            CrawlPace pace  // the crawl's strategy and speed
     ) {
         /** The most follow-up passes a crawl makes; a pass that finds nothing to ask again ends them sooner. */
         public static final int MOST_RETRIES = 10;
@@ -132,7 +133,7 @@ public record ScanConfig(
                        int auditTimeoutSecs, int maxLocations, int maxRequests, java.util.List<Skip> skips, boolean graphqlCommon,
                        int sitemapMax, boolean apiDefinitions, boolean wsdl, boolean graphql) {
             this(robots, sitemap, hiddenLinks, clickAll, userAgent, crawlTimeoutSecs, auditTimeoutSecs, maxLocations, maxRequests, skips,
-                    graphqlCommon, sitemapMax, apiDefinitions, wsdl, graphql, PauseLimits.OFF, PauseLimits.OFF, 0, DEFAULT_AUTH_FAILURES, true, true);
+                    graphqlCommon, sitemapMax, apiDefinitions, wsdl, graphql, PauseLimits.OFF, PauseLimits.OFF, 0, DEFAULT_AUTH_FAILURES, true, true, CrawlPace.NORMAL);
         }
 
         public static final Options DEFAULT = new Options(true, true, true, false, "", -1, -1, 0, 0, null, false, 0, true, true, true);
@@ -150,15 +151,17 @@ public record ScanConfig(
             if (auditPause == null) auditPause = PauseLimits.OFF;
             crawlRetries = Math.min(MOST_RETRIES, Math.max(0, crawlRetries));
             authFailures = clampAuthFailures(authFailures);
+            if (pace == null) pace = CrawlPace.NORMAL;
         }
 
         // Each later setting is given by name, so that a new one changes no call that does not set it.
-        public Options withCrawlPause(PauseLimits v) { return new Options(robots, sitemap, hiddenLinks, clickAll, userAgent, crawlTimeoutSecs, auditTimeoutSecs, maxLocations, maxRequests, skips, graphqlCommon, sitemapMax, apiDefinitions, wsdl, graphql, v, auditPause, crawlRetries, authFailures, consolidatePassive, maintainSession); }
-        public Options withAuditPause(PauseLimits v) { return new Options(robots, sitemap, hiddenLinks, clickAll, userAgent, crawlTimeoutSecs, auditTimeoutSecs, maxLocations, maxRequests, skips, graphqlCommon, sitemapMax, apiDefinitions, wsdl, graphql, crawlPause, v, crawlRetries, authFailures, consolidatePassive, maintainSession); }
-        public Options withCrawlRetries(int v) { return new Options(robots, sitemap, hiddenLinks, clickAll, userAgent, crawlTimeoutSecs, auditTimeoutSecs, maxLocations, maxRequests, skips, graphqlCommon, sitemapMax, apiDefinitions, wsdl, graphql, crawlPause, auditPause, v, authFailures, consolidatePassive, maintainSession); }
-        public Options withAuthFailures(int v) { return new Options(robots, sitemap, hiddenLinks, clickAll, userAgent, crawlTimeoutSecs, auditTimeoutSecs, maxLocations, maxRequests, skips, graphqlCommon, sitemapMax, apiDefinitions, wsdl, graphql, crawlPause, auditPause, crawlRetries, v, consolidatePassive, maintainSession); }
-        public Options withConsolidatePassive(boolean v) { return new Options(robots, sitemap, hiddenLinks, clickAll, userAgent, crawlTimeoutSecs, auditTimeoutSecs, maxLocations, maxRequests, skips, graphqlCommon, sitemapMax, apiDefinitions, wsdl, graphql, crawlPause, auditPause, crawlRetries, authFailures, v, maintainSession); }
-        public Options withMaintainSession(boolean v) { return new Options(robots, sitemap, hiddenLinks, clickAll, userAgent, crawlTimeoutSecs, auditTimeoutSecs, maxLocations, maxRequests, skips, graphqlCommon, sitemapMax, apiDefinitions, wsdl, graphql, crawlPause, auditPause, crawlRetries, authFailures, consolidatePassive, v); }
+        public Options withCrawlPause(PauseLimits v) { return new Options(robots, sitemap, hiddenLinks, clickAll, userAgent, crawlTimeoutSecs, auditTimeoutSecs, maxLocations, maxRequests, skips, graphqlCommon, sitemapMax, apiDefinitions, wsdl, graphql, v, auditPause, crawlRetries, authFailures, consolidatePassive, maintainSession, pace); }
+        public Options withAuditPause(PauseLimits v) { return new Options(robots, sitemap, hiddenLinks, clickAll, userAgent, crawlTimeoutSecs, auditTimeoutSecs, maxLocations, maxRequests, skips, graphqlCommon, sitemapMax, apiDefinitions, wsdl, graphql, crawlPause, v, crawlRetries, authFailures, consolidatePassive, maintainSession, pace); }
+        public Options withCrawlRetries(int v) { return new Options(robots, sitemap, hiddenLinks, clickAll, userAgent, crawlTimeoutSecs, auditTimeoutSecs, maxLocations, maxRequests, skips, graphqlCommon, sitemapMax, apiDefinitions, wsdl, graphql, crawlPause, auditPause, v, authFailures, consolidatePassive, maintainSession, pace); }
+        public Options withAuthFailures(int v) { return new Options(robots, sitemap, hiddenLinks, clickAll, userAgent, crawlTimeoutSecs, auditTimeoutSecs, maxLocations, maxRequests, skips, graphqlCommon, sitemapMax, apiDefinitions, wsdl, graphql, crawlPause, auditPause, crawlRetries, v, consolidatePassive, maintainSession, pace); }
+        public Options withConsolidatePassive(boolean v) { return new Options(robots, sitemap, hiddenLinks, clickAll, userAgent, crawlTimeoutSecs, auditTimeoutSecs, maxLocations, maxRequests, skips, graphqlCommon, sitemapMax, apiDefinitions, wsdl, graphql, crawlPause, auditPause, crawlRetries, authFailures, v, maintainSession, pace); }
+        public Options withMaintainSession(boolean v) { return new Options(robots, sitemap, hiddenLinks, clickAll, userAgent, crawlTimeoutSecs, auditTimeoutSecs, maxLocations, maxRequests, skips, graphqlCommon, sitemapMax, apiDefinitions, wsdl, graphql, crawlPause, auditPause, crawlRetries, authFailures, consolidatePassive, v, pace); }
+        public Options withPace(CrawlPace v) { return new Options(robots, sitemap, hiddenLinks, clickAll, userAgent, crawlTimeoutSecs, auditTimeoutSecs, maxLocations, maxRequests, skips, graphqlCommon, sitemapMax, apiDefinitions, wsdl, graphql, crawlPause, auditPause, crawlRetries, authFailures, consolidatePassive, maintainSession, v); }
     }
 
     // Injection points (ZAP ScannerParam injectable bitmask).

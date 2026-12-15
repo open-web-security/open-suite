@@ -228,6 +228,22 @@ public final class ScanWizardTest {
             Expect.isTrue(box.isSelected(), "a preset maintains it");
         });
 
+        check("the crawl strategy and speed are live boxes, normal in Custom, that reach the configuration and read back from it", () -> {
+            ScanConfigPanel panel = new ScanConfigPanel(ScanConfigPanel.Mode.CRAWL_AND_AUDIT);
+            panel.apply(ScanConfigPanel.customDefaults());
+            Expect.equal(panel.config().more().pace(), opensuite.engine.CrawlPace.NORMAL, "Custom is normal, as the boxes show");
+            javax.swing.JComboBox<?> strategy = panel.crawlStrategyBox(), speed = panel.crawlSpeedBox();
+            Expect.isTrue(strategy != null && strategy.isEnabled() && !ScanConfigPanel.NOT_YET.equals(strategy.getToolTipText()), "the strategy box is live");
+            Expect.isTrue(speed != null && speed.isEnabled() && !ScanConfigPanel.NOT_YET.equals(speed.getToolTipText()), "the speed box is live");
+            strategy.setSelectedItem("Most complete");
+            speed.setSelectedItem("Slow");
+            Expect.equal(panel.config().more().pace(), new opensuite.engine.CrawlPace(opensuite.engine.CrawlPace.Strategy.MOST_COMPLETE, opensuite.engine.CrawlPace.Speed.SLOW), "read");
+            panel.apply(panel.config());
+            Expect.equal(strategy.getSelectedItem(), "Most complete", "and read back");
+            panel.apply(opensuite.engine.ScanConfig.preset("Balanced"));
+            Expect.equal(strategy.getSelectedItem() + "/" + speed.getSelectedItem(), "Normal/Normal", "a preset is normal");
+        });
+
         check("the options of a custom configuration reach the engine's settings and survive saving", () -> {
             ScanConfigPanel panel = new ScanConfigPanel(ScanConfigPanel.Mode.CRAWL_AND_AUDIT);
             panel.apply(ScanConfigPanel.customDefaults());
