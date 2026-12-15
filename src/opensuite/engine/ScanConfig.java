@@ -110,17 +110,33 @@ public record ScanConfig(
             boolean apiDefinitions,  // read the API definitions a crawl finds: the two below; off turns both off
             boolean wsdl,            // read the SOAP WSDL a crawl finds, and request its operations
             boolean graphql,         // ask a GraphQL endpoint for its schema (the usual addresses, when graphqlCommon is on)
-            PauseLimits crawlPause   // when to pause the crawl because requests are not answered
+            PauseLimits crawlPause,  // when to pause the crawl because requests are not answered
+            int authFailures         // session checks in a row that find the application logged out before the scan acts on it (1 to MOST_AUTH_FAILURES)
     ) {
+        /** What a scan counted before the number was a setting: it acts on the second logged-out answer in a row. */
+        public static final int DEFAULT_AUTH_FAILURES = 2;
+        public static final int MIN_AUTH_FAILURES = 1, MOST_AUTH_FAILURES = 10;
+
+        /** A number of authentication failures brought into {@link #MIN_AUTH_FAILURES} to {@link #MOST_AUTH_FAILURES}. */
+        public static int clampAuthFailures(int n) { return Math.min(MOST_AUTH_FAILURES, Math.max(MIN_AUTH_FAILURES, n)); }
+
+        /** Options that keep the default number of authentication failures: what a configuration saved before there was a setting has. */
+        public Options(boolean robots, boolean sitemap, boolean hiddenLinks, boolean clickAll, String userAgent, int crawlTimeoutSecs,
+                       int auditTimeoutSecs, int maxLocations, int maxRequests, java.util.List<Skip> skips, boolean graphqlCommon,
+                       int sitemapMax, boolean apiDefinitions, boolean wsdl, boolean graphql, PauseLimits crawlPause) {
+            this(robots, sitemap, hiddenLinks, clickAll, userAgent, crawlTimeoutSecs, auditTimeoutSecs, maxLocations, maxRequests, skips,
+                    graphqlCommon, sitemapMax, apiDefinitions, wsdl, graphql, crawlPause, DEFAULT_AUTH_FAILURES);
+        }
+
         /** Options without a limit on failed requests: what a configuration saved before there was one has. */
         public Options(boolean robots, boolean sitemap, boolean hiddenLinks, boolean clickAll, String userAgent, int crawlTimeoutSecs,
                        int auditTimeoutSecs, int maxLocations, int maxRequests, java.util.List<Skip> skips, boolean graphqlCommon,
                        int sitemapMax, boolean apiDefinitions, boolean wsdl, boolean graphql) {
             this(robots, sitemap, hiddenLinks, clickAll, userAgent, crawlTimeoutSecs, auditTimeoutSecs, maxLocations, maxRequests, skips,
-                    graphqlCommon, sitemapMax, apiDefinitions, wsdl, graphql, PauseLimits.OFF);
+                    graphqlCommon, sitemapMax, apiDefinitions, wsdl, graphql, PauseLimits.OFF, DEFAULT_AUTH_FAILURES);
         }
 
-        public static final Options DEFAULT = new Options(true, true, true, false, "", -1, -1, 0, 0, null, false, 0, true, true, true, PauseLimits.OFF);
+        public static final Options DEFAULT = new Options(true, true, true, false, "", -1, -1, 0, 0, null, false, 0, true, true, true, PauseLimits.OFF, DEFAULT_AUTH_FAILURES);
 
         /** Whether a site's WSDL is read: the group and the box are both ticked. */
         public boolean readsWsdl() { return apiDefinitions && wsdl; }
@@ -132,6 +148,7 @@ public record ScanConfig(
             if (userAgent == null) userAgent = "";
             if (skips != null) skips = java.util.List.copyOf(skips);
             if (crawlPause == null) crawlPause = PauseLimits.OFF;
+            authFailures = clampAuthFailures(authFailures);
         }
     }
 
