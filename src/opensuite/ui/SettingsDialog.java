@@ -702,14 +702,15 @@ public final class SettingsDialog {
     /**
      * The settings of one kind, kept apart: a user
      * settings file holds user settings only, a project settings file project
-     * settings only. This installation's mark and the key that signs it are in
-     * neither.
+     * settings only. What decides trust or what code runs on this computer, and
+     * what names a place on it, is in neither ({@link StateIO#fromAFile}): it is
+     * neither saved to a file nor taken from one.
      */
     static Map<String, String> settingsOfKind(Map<String, String> all, String kind) {
         Map<String, String> out = new java.util.LinkedHashMap<>();
         for (Map.Entry<String, String> e : all.entrySet()) {
             String k = e.getKey();
-            if (k == null || e.getValue() == null || k.equals(StateIO.INSTALL_ID) || k.equals(StateIO.INSTALL_SECRET)) continue;
+            if (k == null || e.getValue() == null || !StateIO.fromAFile(k)) continue;
             if (StateIO.staysHere(k) == "user".equals(kind)) out.put(k, e.getValue());
         }
         return out;
@@ -726,9 +727,13 @@ public final class SettingsDialog {
         for (String k : p.stringPropertyNames()) read.put(k, p.getProperty(k));
         Map<String, String> taken = settingsOfKind(read, kind);
         for (Map.Entry<String, String> e : taken.entrySet()) ctx.settings().set(e.getKey(), e.getValue());
-        int skipped = read.size() - taken.size();
+        int held = 0;
+        for (String k : read.keySet()) if (!StateIO.fromAFile(k)) held++;
+        int skipped = read.size() - taken.size() - held;
         JOptionPane.showMessageDialog(d, "Loaded " + taken.size() + " " + kind + " setting(s). Reopen Settings to see them."
-                + (skipped == 0 ? "" : "\n" + skipped + " setting(s) in the file are not " + kind + " settings and were left out."),
+                + (skipped == 0 ? "" : "\n" + skipped + " setting(s) in the file are not " + kind + " settings and were left out.")
+                + (held == 0 ? "" : "\n" + held + " setting(s) in the file decide what is trusted or run on this computer, or name a place on it. "
+                        + "A file cannot set those: they were left out, and can be set here in Settings."),
                 "Load settings", JOptionPane.INFORMATION_MESSAGE);
     }
 

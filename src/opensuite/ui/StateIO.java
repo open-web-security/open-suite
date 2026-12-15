@@ -578,6 +578,38 @@ public final class StateIO {
     static final String[] STAYS_HERE = {
             "tls.ca.", "tls.java.", "proxy.intercept.", "repeater.introHidden", "browser.logFolder" };
 
+    /**
+     * Settings no settings file carries, in or out, whichever kind of file it is. They are this user's own decisions about what is
+     * trusted and what code may run here: which scripts are switched on, the programs and libraries extensions run with, the REST
+     * API and its keys, the certificate authorities trusted, whether project files are trusted, the browser's protections, whether
+     * a shown page may fetch. A user makes them in the application, where what they allow is in view; a file from someone else
+     * cannot make them instead.
+     */
+    static final String[] NOT_FROM_A_FILE = {
+            "ext.", "rest.", "logging.", "tls.ca.", "tls.java.", "suite.install",
+            "startup.trustProjects", "browser.noSandbox", "browser.relaxSecurity", "render.allowHttp" };
+
+    /**
+     * Whether a settings file may carry this setting. Besides {@link #NOT_FROM_A_FILE}, a setting that names a place on this
+     * computer (a folder, a directory, a file, a path) may not: where things are read from and written to here is not for a file
+     * from elsewhere to say.
+     */
+    static boolean fromAFile(String key) {
+        if (key == null) return false;
+        for (String prefix : NOT_FROM_A_FILE) if (key.startsWith(prefix)) return false;
+        return !namesAPlace(key);
+    }
+
+    /** Whether the last word of a setting's name is folder, dir, file or path ("browser.dataFolder", "temp.dir"); "ui.profile" is not one. */
+    static boolean namesAPlace(String key) {
+        String last = key.substring(key.lastIndexOf('.') + 1);
+        for (String word : new String[]{"folder", "dir", "file", "path"}) {
+            if (last.equals(word)) return true;
+            if (last.endsWith(Character.toUpperCase(word.charAt(0)) + word.substring(1))) return true;
+        }
+        return false;
+    }
+
     /** The settings a project file carries: the project's own, less the overridable blocks whose switch is off. */
     static java.util.Map<String, String> projectSettings(java.util.Map<String, String> all) {
         java.util.Map<String, String> out = new java.util.LinkedHashMap<>();

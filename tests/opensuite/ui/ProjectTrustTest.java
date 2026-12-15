@@ -119,7 +119,49 @@ public final class ProjectTrustTest {
             Map<String, String> user = SettingsDialog.settingsOfKind(file, "user");
             Expect.isFalse(user.containsKey("timeout.connect") || user.containsKey(StateIO.INSTALL_ID) || user.containsKey(StateIO.INSTALL_SECRET),
                     "a user settings file brings no project settings, mark or secret: " + user.keySet());
-            Expect.isTrue(user.containsKey("rest.running"), "a user settings file does bring user settings");
+            Expect.equal(String.join(",", user.keySet()), "", "and none of these: each decides what is trusted or run here");
+        });
+
+        Harness.test("a settings file of either kind carries ordinary settings, and nothing that decides trust, runs code or names a place on this computer", () -> {
+            Map<String, String> file = new LinkedHashMap<>();
+            String pin = opensuite.script.EnabledScripts.key(opensuite.script.ScriptKind.FILTER);
+            String[] held = {pin, opensuite.script.EnabledScripts.key(opensuite.script.ScriptKind.SCAN_CHECK), "ext.jython", "ext.jruby", "ext.javaLibs", "ext.pythonModules",
+                    "rest.running", "rest.noKey", "rest.url", "rest.keys", "startup.trustProjects", "browser.noSandbox", "browser.relaxSecurity", "render.allowHttp",
+                    "tls.ca.rows", "tls.java.disableSni", "logging.proxy.file", "browser.dataFolder", "browser.logFolder", "perf.logDir", "temp.dir",
+                    StateIO.INSTALL_ID, StateIO.INSTALL_SECRET};
+            for (String k : held) file.put(k, "x");
+            file.put("editor.fontSize", "14");
+            file.put("ui.theme", "dark");
+            file.put("scope.include", "http://a.test/");
+            for (String k : held) Expect.isFalse(StateIO.fromAFile(k), k + " is not for a file to set");
+            for (String k : new String[]{"intruder.lists.dir", "a.logFile", "a.b.path", "a.someFolder"}) Expect.isFalse(StateIO.fromAFile(k), k + " names a place");
+            for (String k : new String[]{"ui.profile", "http.followRedir", "editor.font", "a.filePattern", "a.pathStyle"}) Expect.isTrue(StateIO.fromAFile(k), k + " only looks like one");
+            Expect.equal(String.join(",", SettingsDialog.settingsOfKind(file, "user").keySet()), "editor.fontSize,ui.theme", "a user settings file: ordinary user settings only");
+            Expect.equal(String.join(",", SettingsDialog.settingsOfKind(file, "project").keySet()), "scope.include", "a project settings file: project settings only");
+        });
+
+        Harness.test("a script a project carries stays off whatever a settings file says about it", () -> {
+            String script = "System.setProperty(\"opensuite.test.settingsFilePin\", \"ran\");\nreturn true;";
+            String sha = opensuite.script.ScriptCompiler.sha256(script);
+            String key = opensuite.script.EnabledScripts.key(opensuite.script.ScriptKind.FILTER);
+            Map<String, String> file = new LinkedHashMap<>();
+            file.put(key, "Applied filter " + sha.substring(0, 16) + "\t" + sha.substring(0, 32));   // the pin this installation would write for that very script
+            Settings settings = new Settings();
+            settings.remove(key);
+            try {
+                for (Map.Entry<String, String> e : SettingsDialog.settingsOfKind(file, "user").entrySet()) settings.set(e.getKey(), e.getValue());   // what Load user settings does
+                opensuite.proxy.HistoryFilter shipped = new opensuite.proxy.HistoryFilter();
+                shipped.scriptMode = true;
+                shipped.script = script;
+                opensuite.proxy.HistoryFilter opened = new opensuite.proxy.HistoryFilter();
+                Expect.isFalse(opened.copyFromProject(shipped, settings), "the project's script is not allowed");
+                opened.test(new opensuite.core.LogEntry("proxy", new opensuite.core.HttpService("example.test", 80, false),
+                        new opensuite.core.HttpMessage(opensuite.core.Bytes.bytes("GET / HTTP/1.1\r\nHost: example.test\r\n\r\n"))));
+                Expect.equal(System.getProperty("opensuite.test.settingsFilePin", "no"), "no", "and it did not run");
+            } finally {
+                settings.remove(key);
+                System.clearProperty("opensuite.test.settingsFilePin");
+            }
         });
 
         Harness.test("closing a project takes its settings out of the user's store and puts the user's own back", () -> {
