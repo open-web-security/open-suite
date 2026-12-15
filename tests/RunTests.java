@@ -146,6 +146,8 @@ public final class RunTests {
         new opensuite.engine.RuleProgressTest().run();
         new opensuite.engine.FailureWatchTest().run();
         new opensuite.engine.NameInsertionPointsTest().run();
+        new opensuite.engine.NestedJsonTest().run();
+        new opensuite.engine.NestedInsertionPointsTest().run();
         new opensuite.core.FreezeWatchTest().run();
         new opensuite.oast.CollaboratorServersTest().run();
         new opensuite.oast.CollaboratorRestartTest().run();

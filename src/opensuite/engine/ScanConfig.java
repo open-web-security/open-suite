@@ -146,6 +146,13 @@ public record ScanConfig(
      * is not in {@link #INJECT_ALL}: Open Suite's add-on adds it, and only when it is asked for.
      */
     public static final int INJECT_NAME    = 64;
+    /**
+     * The leaves of the JSON that a query or form parameter carries, as places for a payload. Like {@link #INJECT_NAME} it is not one
+     * of the engine's own kinds and is not in {@link #INJECT_ALL}. A configuration saved before it existed has it off, as it was.
+     */
+    public static final int INJECT_NESTED  = 128;
+    /** The most leaves of one parameter's JSON that are audited: the first ones. The add-on's {@code NestedJson.MAX_LEAVES} says the same. */
+    public static final int MOST_NESTED_LEAVES = 50;
     /** Every injection point of the engine's own: query, body, URL path, headers and cookies. */
     public static final int INJECT_ALL =
             INJECT_QUERY | INJECT_BODY | INJECT_PATH | INJECT_HEADERS | INJECT_COOKIE;
