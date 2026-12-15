@@ -274,7 +274,6 @@ public final class ScanConfigPanel extends JPanel {
                 skipIneffective, followRedirects, parallelPhases,
                 failChecks, failPoints, followUpPasses,
                 jsStatic, jsMissing, jsOutOfScope, jsDynamicSecs, jsStaticSecs);
-        notYet(relocate);
         // The engine does not tell a parameter's name or an entire body apart as kinds of point.
         notYet(frequent[FREQUENT_NAME], frequent[FREQUENT_ENTIRE_BODY]);
         // Select the first leaf.
@@ -575,7 +574,7 @@ public final class ScanConfigPanel extends JPanel {
         grid.setOpaque(false);
         for (JCheckBox b : relocate) grid.add(b);
         p.section("Payload relocation rules",
-                Ui.note("Also place the payloads meant for one type of insertion point into the other types. This can get past some filters, at the cost of many more requests."),
+                Ui.note("Also place the payloads meant for one type of insertion point into the other types: the parameter is taken out of its place and put in the other with the payload as its value, as id=7 in the query becomes a form field id=<payload> and is no longer in the query. A parameter already there with the same name is replaced. Each parameter, each rule and each payload is a request of its own, so every rule ticked is up to twice the requests of the places read, which can be many. The places read do not follow the ticks above, but the parameters to leave alone are not moved. A form body is the destination only for a request with a form body, or no body and a POST, PUT or PATCH; a place with more than " + ScanConfig.MOST_RELOCATED_PARAMETERS + " parameters is not used. Findings name the parameter with where its payload went. Like the other settings of this page it applies to every scan running on the engine: the one that starts last sets it."),
                 para("Select new payload destinations:"),
                 Box.createVerticalStrut(3),
                 row(grid));
@@ -656,6 +655,7 @@ public final class ScanConfigPanel extends JPanel {
         ipCookie.setSelected((inj & ScanConfig.INJECT_COOKIE) != 0);
         ipName.setSelected((inj & ScanConfig.INJECT_NAME) != 0);
         nested.setSelected((inj & ScanConfig.INJECT_NESTED) != 0);
+        for (int i = 0; i < relocate.length; i++) relocate[i].setSelected((inj & (ScanConfig.RELOCATE_FIRST << i)) != 0);
         // The structured body formats are kept as the configuration gave them; the tick box covers them all.
         rpcFormats = c.rpcMask();
         ipEntireBody.setSelected(rpcFormats != 0);
@@ -746,6 +746,7 @@ public final class ScanConfigPanel extends JPanel {
         if (ipCookie.isSelected()) inj |= ScanConfig.INJECT_COOKIE;
         if (ipName.isSelected()) inj |= ScanConfig.INJECT_NAME;
         if (nested.isSelected()) inj |= ScanConfig.INJECT_NESTED;
+        for (int i = 0; i < relocate.length; i++) if (relocate[i].isSelected()) inj |= ScanConfig.RELOCATE_FIRST << i;
         int all = ScanConfig.RPC_MULTIPART | ScanConfig.RPC_XML | ScanConfig.RPC_JSON | ScanConfig.RPC_GWT | ScanConfig.RPC_ODATA;
         int rpc = !ipEntireBody.isSelected() ? 0 : rpcFormats != 0 ? rpcFormats : all;
         String strength = switch (String.valueOf(auditSpeed.getSelectedItem())) { case "Fast" -> "LOW"; case "Thorough" -> "HIGH"; default -> "MEDIUM"; };

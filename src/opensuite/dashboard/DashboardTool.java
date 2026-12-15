@@ -1096,8 +1096,11 @@ public class DashboardTool implements ToolModule {
                     new int[]{opensuite.engine.ScanConfig.INJECT_QUERY, opensuite.engine.ScanConfig.INJECT_BODY,
                             opensuite.engine.ScanConfig.INJECT_PATH, opensuite.engine.ScanConfig.INJECT_HEADERS,
                             opensuite.engine.ScanConfig.INJECT_COOKIE, opensuite.engine.ScanConfig.INJECT_NAME,
-                            opensuite.engine.ScanConfig.INJECT_NESTED},
-                    new String[]{"query string", "body", "path", "headers", "cookies", "parameter names", "nested values"})));
+                            opensuite.engine.ScanConfig.INJECT_NESTED, opensuite.engine.ScanConfig.RELOCATE_FIRST, opensuite.engine.ScanConfig.RELOCATE_FIRST << 1,
+                            opensuite.engine.ScanConfig.RELOCATE_FIRST << 2, opensuite.engine.ScanConfig.RELOCATE_FIRST << 3,
+                            opensuite.engine.ScanConfig.RELOCATE_FIRST << 4, opensuite.engine.ScanConfig.RELOCATE_FIRST << 5},
+                    new String[]{"query string", "body", "path", "headers", "cookies", "parameter names", "nested values", "URL to body", "URL to cookie", "body to URL", "body to cookie",
+                            "cookie to URL", "cookie to body"})));
             addKv(g, row++, "Body types:", Ui.label(mask(c.rpcMask(),
                     new int[]{opensuite.engine.ScanConfig.RPC_MULTIPART, opensuite.engine.ScanConfig.RPC_XML,
                             opensuite.engine.ScanConfig.RPC_JSON, opensuite.engine.ScanConfig.RPC_GWT,

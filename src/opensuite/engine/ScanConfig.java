@@ -239,6 +239,15 @@ public record ScanConfig(
      * of the engine's own kinds and is not in {@link #INJECT_ALL}. A configuration saved before it existed has it off, as it was.
      */
     public static final int INJECT_NESTED  = 128;
+    /**
+     * The payload relocation rules, one bit each, from {@link #RELOCATE_FIRST} up to {@link #RELOCATE_ALL}: a parameter of one place (the
+     * URL query, the body, the cookies) is taken out of it and put in another with each payload as its value. In the order of the panel:
+     * URL to body, URL to cookie, body to URL, body to cookie, cookie to URL, cookie to body. Not in {@link #INJECT_ALL}, as the others
+     * above; {@link #RELOCATION_SHIFT} brings them down to the add-on's bits. The bits above them are not used.
+     */
+    public static final int RELOCATE_FIRST = 256, RELOCATE_ALL = 63 << 8, RELOCATION_SHIFT = 8;
+    /** The most parameters a place may have for any of them to be moved. The add-on's {@code Relocation.MOST_PAIRS} says the same. */
+    public static final int MOST_RELOCATED_PARAMETERS = 200;
     /** The most leaves of one parameter's JSON that are audited: the first ones. The add-on's {@code NestedJson.MAX_LEAVES} says the same. */
     public static final int MOST_NESTED_LEAVES = 50;
     /** Every injection point of the engine's own: query, body, URL path, headers and cookies. */

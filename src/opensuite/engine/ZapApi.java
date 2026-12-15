@@ -1026,6 +1026,19 @@ public final class ZapApi {
     public static final int NAMES_NEED_GATE = 9;
     /** Version 10 can use the leaves of JSON inside a parameter's value as insertion points. */
     public static final int NESTED_NEEDS_GATE = 10;
+    /** Version 11 can move a parameter from one place of a request to another as an insertion point. */
+    public static final int RELOCATION_NEEDS_GATE = 11;
+
+    /**
+     * Have audits also move a parameter from one place of a request (the URL query, the body, the cookies) to another, with each
+     * payload as its value, as the bits of {@code ways} say (the configuration's {@link ScanConfig#RELOCATE_ALL} bits brought down
+     * by {@link ScanConfig#RELOCATION_SHIFT}); 0 for none. The engine has no such kind, so this is Open Suite's add-on's, which needs
+     * version {@link #RELOCATION_NEEDS_GATE}. It stays as set for every scan.
+     */
+    public void setRelocations(int ways) throws Exception {
+        JsonValue v = checked(call("opensuitegate", "action", "relocations", p("ways", String.valueOf(ways))));
+        if (!String.valueOf(ways).equals(str(v, "ways"))) throw new java.io.IOException("the engine did not take the setting");
+    }
 
     /**
      * Have audits use the leaves of the JSON that query parameters and form parameters carry, each on its own, as insertion points, or stop. The engine has no such
