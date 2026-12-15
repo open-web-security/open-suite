@@ -61,7 +61,10 @@ public final class EditorFontTest {
                     Expect.equal(editor.textFont().getSize(), Ui.MONO.getSize(), "a removed editor is no longer told");
                 } finally { frame.dispose(); }
             } catch (Exception x) { throw new RuntimeException(x); }
-            finally { ctx.scanChecks().close(); }
+            finally {
+                ctx.settings().remove(EditorFont.KEY);   // the test settings are one store for the whole run: nothing is left for the next test
+                ctx.scanChecks().close();
+            }
         });
     }
 }
