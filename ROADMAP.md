@@ -34,7 +34,7 @@ All of these are on one page: Dashboard > New scan > Scan configuration, with Cu
 | Insertion points strategy > Array insertion points | `OT-SCAN-POINTS-ARRAY` |
 | Insertion points strategy > Insertion point limits | `OT-SCAN-POINTS-LIMIT` |
 | Scan checks > Applying the ticked checks to this scan only | `OT-SCAN-CHECKS` |
-| Audit behaviour > Handling repeated timeouts during audit | `OT-SCAN-AUDIT-TIMEOUTS` |
+| Audit behaviour > Handling repeated timeouts during audit: skipping checks and insertion points that keep failing, and follow-up passes | `OT-SCAN-AUDIT-TIMEOUTS` |
 | Insertion points strategy > Nested insertion points | `OT-SCAN-POINTS-NESTED` |
 | Login behaviour > Authenticated crawl only, and Testing login functions | `OT-SCAN-LOGIN` |
 | Discovery logic > Maximum hidden links to follow | `OT-SCAN-DISCOVERY-LIMITS` |

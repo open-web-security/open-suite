@@ -161,9 +161,11 @@ public final class ScanWizardTest {
             Expect.equal(panel.config().more().crawlPause(), new opensuite.engine.ScanConfig.PauseLimits(15, 0), "Custom pauses after fifteen in a row, as the box says");
             opensuite.engine.ScanConfig base = panel.config();
             panel.apply(base.with(new opensuite.engine.ScanConfig.Options(true, true, true, true, "", -1, -1, 0, 0, null, false, 0, true, true, true,
-                    new opensuite.engine.ScanConfig.PauseLimits(77, 33))));
+                    new opensuite.engine.ScanConfig.PauseLimits(77, 33), new opensuite.engine.ScanConfig.PauseLimits(5, 9))));
             Expect.equal(panel.config().more().crawlPause(), new opensuite.engine.ScanConfig.PauseLimits(77, 33), "both limits read back");
-            for (String shown : new String[]{"77", "33"}) {
+            Expect.equal(panel.config().more().auditPause(), new opensuite.engine.ScanConfig.PauseLimits(5, 9), "and the audit's");
+            Expect.equal(opensuite.dashboard.ScanConfigPanel.customDefaults().more().auditPause(), new opensuite.engine.ScanConfig.PauseLimits(60, 0), "Custom pauses an audit after sixty in a row");
+            for (String shown : new String[]{"77", "33", "5", "9"}) {
                 javax.swing.JTextField box = fieldHolding(panel, shown);
                 Expect.isTrue(box != null, "a box shows " + shown);
                 Expect.isTrue(box.isEnabled() && !ScanConfigPanel.NOT_YET.equals(box.getToolTipText()), shown + " is a live box, not a greyed one");

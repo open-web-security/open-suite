@@ -77,7 +77,7 @@ public record ScanConfig(
     }
 
     /**
-     * When a crawl is paused because the site is not answering: after this many requests in a row that were not
+     * When a crawl or an audit is paused because the site is not answering: after this many requests in a row that were not
      * answered in time, or when this percentage of the requests were not. Zero turns a limit off.
      */
     public record PauseLimits(int consecutive, int percent) {
@@ -110,17 +110,18 @@ public record ScanConfig(
             boolean apiDefinitions,  // read the API definitions a crawl finds: the two below; off turns both off
             boolean wsdl,            // read the SOAP WSDL a crawl finds, and request its operations
             boolean graphql,         // ask a GraphQL endpoint for its schema (the usual addresses, when graphqlCommon is on)
-            PauseLimits crawlPause   // when to pause the crawl because requests are not answered
+            PauseLimits crawlPause,  // when to pause the crawl because requests are not answered
+            PauseLimits auditPause   // when to pause the audit for the same reason
     ) {
         /** Options without a limit on failed requests: what a configuration saved before there was one has. */
         public Options(boolean robots, boolean sitemap, boolean hiddenLinks, boolean clickAll, String userAgent, int crawlTimeoutSecs,
                        int auditTimeoutSecs, int maxLocations, int maxRequests, java.util.List<Skip> skips, boolean graphqlCommon,
                        int sitemapMax, boolean apiDefinitions, boolean wsdl, boolean graphql) {
             this(robots, sitemap, hiddenLinks, clickAll, userAgent, crawlTimeoutSecs, auditTimeoutSecs, maxLocations, maxRequests, skips,
-                    graphqlCommon, sitemapMax, apiDefinitions, wsdl, graphql, PauseLimits.OFF);
+                    graphqlCommon, sitemapMax, apiDefinitions, wsdl, graphql, PauseLimits.OFF, PauseLimits.OFF);
         }
 
-        public static final Options DEFAULT = new Options(true, true, true, false, "", -1, -1, 0, 0, null, false, 0, true, true, true, PauseLimits.OFF);
+        public static final Options DEFAULT = new Options(true, true, true, false, "", -1, -1, 0, 0, null, false, 0, true, true, true, PauseLimits.OFF, PauseLimits.OFF);
 
         /** Whether a site's WSDL is read: the group and the box are both ticked. */
         public boolean readsWsdl() { return apiDefinitions && wsdl; }
@@ -132,6 +133,7 @@ public record ScanConfig(
             if (userAgent == null) userAgent = "";
             if (skips != null) skips = java.util.List.copyOf(skips);
             if (crawlPause == null) crawlPause = PauseLimits.OFF;
+            if (auditPause == null) auditPause = PauseLimits.OFF;
         }
     }
 
