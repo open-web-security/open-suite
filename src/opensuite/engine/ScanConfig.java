@@ -276,6 +276,23 @@ public record ScanConfig(
     /** The names {@link #preset} has a configuration for. */
     public static final java.util.List<String> PRESET_NAMES = java.util.List.of("Lightweight", "Fast", "Balanced", "Deep");
 
+    /** The places the two quick scan types put payloads in: the values of URL, body and cookie parameters, and what is nested in them. */
+    static final int INJECT_QUICK = INJECT_QUERY | INJECT_BODY | INJECT_COOKIE | INJECT_NESTED;
+    /** Every place a payload can go: what the fuller scan types and Custom use. */
+    static final int INJECT_FULL = INJECT_ALL | INJECT_NAME | INJECT_NESTED;
+
+    /** The insertion points every scan type starts with: at most 30 in a request, frequent ones audited the first few times, the first element of an array. */
+    public static final PointLimits POINTS_USUAL = new PointLimits(30, PointLimits.FREQUENT_KINDS, true);
+
+    /**
+     * The later options of a scan type: it pauses its crawl and its audit after this many requests in a row that time out (0 = never),
+     * makes one follow-up pass after the crawl, and starts with {@link #POINTS_USUAL}.
+     */
+    private static Options typed(int crawlPause, int auditPause) {
+        return Options.DEFAULT.withCrawlPause(new PauseLimits(crawlPause, 0)).withAuditPause(new PauseLimits(auditPause, 0))
+                .withCrawlRetries(1).withPoints(POINTS_USUAL);
+    }
+
     public static ScanConfig preset(String name) {
         return switch (name == null ? "" : name) {
             case "Lightweight" -> new ScanConfig(
@@ -283,20 +300,20 @@ public record ScanConfig(
                     2, 1, true,
                     true, 2, 5, 20,
                     "LOW", "MEDIUM",
-                    INJECT_ALL, RPC_ALL, 0, 0);
+                    INJECT_QUICK, RPC_ALL, 0, 0).with(typed(0, 0));
             case "Fast" -> new ScanConfig(
                     "Fast",
                     5, 3, true,
                     true, 5, 10, 40,
                     "MEDIUM", "MEDIUM",
-                    INJECT_ALL, RPC_ALL, 0, 0);
+                    INJECT_QUICK, RPC_ALL, 0, 0).with(typed(50, 60));
             // No time limit on either crawl: Deep ends when it runs out of pages.
             case "Deep" -> new ScanConfig(
                     "Deep",
                     0, 0, true,
                     true, 0, 0, 0,
                     "INSANE", "MEDIUM",
-                    INJECT_ALL, RPC_ALL, 0, 0);
+                    INJECT_FULL, RPC_ALL, 0, 0).with(typed(30, 0));
             case "Balanced" -> balanced();
             default -> balanced();
         };
@@ -308,7 +325,7 @@ public record ScanConfig(
                 10, 5, true,
                 true, 10, 10, 0,
                 "HIGH", "MEDIUM",
-                INJECT_ALL, RPC_ALL, 0, 0);
+                INJECT_FULL, RPC_ALL, 0, 0).with(typed(15, 60));
     }
 
     /**

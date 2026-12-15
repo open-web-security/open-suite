@@ -126,7 +126,7 @@ public final class ScanConfigPanel extends JPanel {
     private final JCheckBox ipQuery = Ui.check(POINT_TYPES[0], true);
     private final JCheckBox ipBody = Ui.check(POINT_TYPES[1], true);
     private final JCheckBox ipCookie = Ui.check(POINT_TYPES[2], true);
-    private final JCheckBox ipName = Ui.check(POINT_TYPES[3], false);
+    private final JCheckBox ipName = Ui.check(POINT_TYPES[3], true);
     private final JCheckBox ipHeaders = Ui.check(POINT_TYPES[4], true);
     private final JCheckBox ipEntireBody = Ui.check(POINT_TYPES[5], true);
     private final JCheckBox ipFilename = Ui.check(POINT_TYPES[6], true);
@@ -135,7 +135,7 @@ public final class ScanConfigPanel extends JPanel {
     /** One unticked box for each kind of point: frequent points are left out only when asked. */
     private static JCheckBox[] frequentBoxes() {
         JCheckBox[] boxes = new JCheckBox[POINT_TYPES.length];
-        for (int i = 0; i < boxes.length; i++) boxes[i] = Ui.check(POINT_TYPES[i], false);
+        for (int i = 0; i < boxes.length; i++) boxes[i] = Ui.check(POINT_TYPES[i], true);
         return boxes;
     }
     /** Where in {@link #POINT_TYPES} the kinds are that the engine cannot tell apart, so cannot call frequent. */
@@ -143,8 +143,8 @@ public final class ScanConfigPanel extends JPanel {
     /** The structured body formats the entire-body insertion point covers; a loaded configuration can narrow them. */
     private int rpcFormats = ScanConfig.RPC_MULTIPART | ScanConfig.RPC_XML | ScanConfig.RPC_JSON | ScanConfig.RPC_GWT | ScanConfig.RPC_ODATA;
     private final JCheckBox nested = Ui.check("Use nested insertion points", true);
-    private final JCheckBox arrayPoints = Ui.check("Create insertion points for all array elements", true);
-    private final JTextField maxPoints = num("", 74);
+    private final JCheckBox arrayPoints = Ui.check("Create insertion points for all array elements", false);
+    private final JTextField maxPoints = num("30", 74);
     private final JCheckBox[] relocate = {
             Ui.check("URL to body", false), Ui.check("URL to cookie", false), Ui.check("Body to URL", false),
             Ui.check("Body to cookie", false), Ui.check("Cookie to URL", false), Ui.check("Cookie to body", false)};
@@ -352,11 +352,11 @@ public final class ScanConfigPanel extends JPanel {
 
     /** What each strategy does, in what the browser crawl is made to do (see {@link opensuite.engine.CrawlPace.Strategy}); the plain crawl is not changed by it. */
     private static final Map<String, String> STRATEGY_NOTES = Map.of(
-            "Fastest", "The browser crawl waits half a second after each click or reload, clicks each element once, and fills in no forms: a form that needs input is not submitted.",
-            "Faster", "The browser crawl waits three quarters of a second after each click or reload, clicks each element once, and fills in no forms.",
-            "Normal", "The engine's own settings: a second's wait, each element clicked once, random text in inputs.",
-            "More complete", "The browser crawl waits a second and a half, clicks an element again in each new state of the page, and fills inputs with random text. Set a time or page-state limit.",
-            "Most complete", "The browser crawl waits two and a half seconds, clicks an element again in each new state of the page, and fills inputs with random text. It takes the longest: set a time or page-state limit.");
+            "Fastest", "This strategy is the quickest. It suits applications whose pages are reached by plain links and hold no state.",
+            "Faster", "This strategy puts speed before coverage. It suits simple applications.",
+            "Normal", "This strategy is a middle course between coverage and speed, right for most applications.",
+            "More complete", "This strategy puts coverage before speed. It suits applications with more state or more involved navigation.",
+            "Most complete", "This strategy gives the fullest coverage and takes the longest. It suits applications where the same address can show different content.");
 
     private JComponent crawlBehaviourPage() {
         OptionsPage p = new OptionsPage();
@@ -375,7 +375,7 @@ public final class ScanConfigPanel extends JPanel {
         JLabel depthLabel = Ui.label("Maximum crawl depth:"), strategyLabel = Ui.label("Crawl strategy:");
         strategyLabel.setPreferredSize(depthLabel.getPreferredSize());
         p.section("Crawl strategy",
-                Ui.note("Pick a strategy and a crawl depth that suit how your application is built, weighing coverage against speed. The strategy is for the browser crawl: how long it waits for a page to settle after a click or a reload, whether it clicks an element again in each state of the page, and whether it fills inputs with random text. Normal is the engine's own settings."),
+                Ui.note("Pick a strategy and a crawl depth that suit how your application is built, weighing coverage against speed."),
                 row(depthLabel, maxDepth, plain("steps from start URL")),
                 row(strategyLabel, crawlStrategy),
                 strategyNote,
@@ -402,14 +402,9 @@ public final class ScanConfigPanel extends JPanel {
                 Box.createVerticalStrut(3),
                 OptionsPage.indent(row(crawlTimeouts, plain("consecutive requests time out")), 5),
                 OptionsPage.indent(row(crawlTimeoutPct, plain("% of all requests time out")), 5),
-                OptionsPage.indent(row(crawlAuthFailures, plain("consecutive authentication failures (1 to " + ScanConfig.Options.MOST_AUTH_FAILURES + ")")), 5),
-                para("An authentication failure is a session check, set under Application login, that finds the application logged out; "
-                        + "without a session check this number does nothing. After that many in a row the scan logs in again, or pauses, "
-                        + "or carries on logged out if Application login says so. It applies to the whole scan, crawl and audit. "
-                        + "1 acts on the first answer with no second look, so a slip is acted on too; an empty box is " + ScanConfig.Options.DEFAULT_AUTH_FAILURES + "."),
+                OptionsPage.indent(row(crawlAuthFailures, plain("consecutive authentication failures")), 5),
                 Box.createVerticalStrut(4),
-                row(Ui.label("After the crawl, do"), crawlRetries, plain("follow-up passes (up to " + ScanConfig.Options.MOST_RETRIES + ") to retry requests that got no answer.")),
-                para("Each pass asks again for up to " + opensuite.engine.ZapScanner.MOST_RETRIED_PER_PASS + " pages that got no answer in time and crawls on from them. It needs a request timeout, set above or under Settings > Network."));
+                row(Ui.label("After the crawl, do"), crawlRetries, plain("follow-up passes to retry requests that timed out.")));
         return p;
     }
 
@@ -508,7 +503,7 @@ public final class ScanConfigPanel extends JPanel {
                 Box.createVerticalStrut(3),
                 OptionsPage.fieldRow("Maximum scan time:", maxScanMin, "minutes"));
         p.section("Issue noise reduction",
-                Ui.note("Reduce noise by grouping repeated passive issues in the scan results: a condition found on many addresses (a missing header, a cookie flag) is one issue for the host, with the addresses gathered into it. Unticked, each address has an issue of its own, its query string included, which can be many more issues. Findings that come with an attack payload are always one for each address and parameter. This is for scans: the proxy's live passive scanning always consolidates."),
+                Ui.note("Reduce noise by grouping repeated passive issues in the scan results."),
                 consolidatePassive);
         p.section("Audit network timeouts",
                 Ui.note("Time limits for network tasks during the audit. They take the place of the general ones under Settings > Network > Connections > Timeouts."),
@@ -517,13 +512,13 @@ public final class ScanConfigPanel extends JPanel {
                 OptionsPage.fieldRow("Maximum time to establish a connection:", connectTimeout, "seconds"),
                 OptionsPage.fieldRow("Maximum time to complete the request after connecting:", requestTimeout, "seconds"));
         p.section("Handling repeated timeouts during audit",
-                Ui.note("What Open Suite does when requests keep going unanswered during the audit. A request gets no answer when the site has not replied within the audit's time limit above (or the general one) and two seconds more; with no limit set, none can. The percentage is judged once 20 requests have been answered or have failed, counting from the start of the audit or from when you resume it."),
+                Ui.note("What Open Suite does when requests keep timing out during the audit."),
                 row(Ui.label("If"), failChecks, plain("consecutive audit checks fail, skip remaining checks in the current insertion point")),
                 row(Ui.label("If"), failPoints, plain("consecutive insertion points fail, skip remaining insertion points, and flag audit item as failed")),
                 para("Pause the audit if:"),
                 Box.createVerticalStrut(3),
-                OptionsPage.indent(row(failItems, plain("consecutive requests get no answer")), 13),
-                OptionsPage.indent(row(failPct, plain("% of all requests get no answer")), 13),
+                OptionsPage.indent(row(failItems, plain("consecutive audit items fail")), 13),
+                OptionsPage.indent(row(failPct, plain("% of audit items fail")), 13),
                 Box.createVerticalStrut(4),
                 row(Ui.label("On completion of each audit phase, do"), followUpPasses, plain("follow-up passes to retry failed operations")));
         return p;
@@ -545,7 +540,7 @@ public final class ScanConfigPanel extends JPanel {
     private JComponent insertionPointsPage() {
         OptionsPage p = new OptionsPage();
         p.section("Set insertion point types",
-                Ui.note("The parts of a request that payloads are placed in. \"Parameter name\" replaces the name of a parameter of the query string or of a form body, and leaves its value; it adds requests, and applies to the places ticked here: the query and the body."),
+                Ui.note("The parts of a request that payloads are placed in:"),
                 ipQuery, ipBody, ipCookie, ipName, ipHeaders, ipEntireBody, ipFilename, ipFolders);
         p.section("Ignore specific insertion points",
                 Ui.note("Skip server-side injection tests for these parameters:"),
@@ -555,26 +550,26 @@ public final class ScanConfigPanel extends JPanel {
                 Box.createVerticalStrut(3),
                 opensuite.ui.Sections.fill(skipAll));
         List<Component> often = new ArrayList<>();
-        often.add(Ui.note("When an insertion point keeps coming back, such as a cookie or a header found in every request, it is audited in the first "
-                + ScanConfig.PointLimits.FREQUENT_AFTER + " requests it is in and left out of the others, to save time. A request is told by its address, so the same page with other values is another one, and a point by its name, with its capitals. These settings apply to every scan running on the engine: the one that starts last sets them."));
+        often.add(Ui.note("When an insertion point keeps coming back, such as a cookie found in every request, it is audited in the first "
+                + ScanConfig.PointLimits.FREQUENT_AFTER + " requests it is in and left out of the rest, to save time."));
         often.add(para("Select the insertion point types this applies to:"));
         often.addAll(List.of(frequent));
         p.section("Handling frequent insertion points", often.toArray(new Component[0]));
         p.section("Nested insertion points",
-                Ui.note("Whether payloads are also placed inside data nested within a value: the strings, numbers and flags of a JSON object or array carried in a URL or form parameter, as in filter={\"user\":{\"id\":7}}. Cookies, headers, XML and other encodings are not covered. It follows the ticks for the query string and the body above, and the parameters to leave alone are left alone whole. A payload goes in as a JSON string, so a number is tested as text. Each leaf (the first " + ScanConfig.MOST_NESTED_LEAVES + " of a parameter) is audited by every rule with every payload, which can be many requests. Like the other settings of this page it applies to every scan running on the engine: the one that starts last sets it."),
+                Ui.note("Whether payloads are also placed inside data nested within a value, such as JSON carried in a URL parameter."),
                 nested);
         p.section("Array insertion points",
-                Ui.note("Whether payloads go into every element of an array or into the first only. Arrays of objects are not covered: the fields of every object in one are still audited. This covers JSON arrays of values (a[0], a[1]) and repeated or array-style URL, body and multipart parameters (a[]=1&a[]=2, a=1&a=2); XML is not covered. Unticked, the audit sends fewer requests; the engine audits every element otherwise. Like the limits above, it applies to every scan running on the engine: the one that starts last sets it."),
+                Ui.note("Whether payloads go into every element of an array or into one value only. This covers JSON arrays and repeated or array-style URL, body and multipart parameters."),
                 arrayPoints);
         p.section("Insertion point limits",
-                Ui.note("The most insertion points used in one base request, in the order the engine lists them. A limit shortens the audit of requests with many parameters. The engine lists the points of the query and the body first, then the headers, the URL path and the cookies, so a low limit can leave the last ones out altogether. Leave it empty to use them all."),
+                Ui.note("The most insertion points used in one base request. A limit shortens the audit of requests with many parameters."),
                 OptionsPage.fieldRow("Maximum insertion points per base request:", maxPoints, ""));
         // Two columns: where a payload starts, then each place it can be moved to.
         JPanel grid = new JPanel(new GridLayout(3, 2, 12, opensuite.ui.Sections.ROW_GAP));
         grid.setOpaque(false);
         for (JCheckBox b : relocate) grid.add(b);
         p.section("Payload relocation rules",
-                Ui.note("Also place the payloads meant for one type of insertion point into the other types: the parameter is taken out of its place and put in the other with the payload as its value, as id=7 in the query becomes a form field id=<payload> and is no longer in the query. A parameter already there with the same name is replaced. Each parameter, each rule and each payload is a request of its own, so every rule ticked is up to twice the requests of the places read, which can be many. The places read do not follow the ticks above, but the parameters to leave alone are not moved. A form body is the destination only for a request with a form body, or no body and a POST, PUT or PATCH; a place with more than " + ScanConfig.MOST_RELOCATED_PARAMETERS + " parameters is not used. Findings name the parameter with where its payload went. Like the other settings of this page it applies to every scan running on the engine: the one that starts last sets it."),
+                Ui.note("Also place the payloads meant for one type of insertion point into the other types. This can get past some filters, at the cost of many more requests."),
                 para("Select new payload destinations:"),
                 Box.createVerticalStrut(3),
                 row(grid));
@@ -611,8 +606,8 @@ public final class ScanConfigPanel extends JPanel {
     /** The settings Custom opens with: four steps deep, 150 minutes of crawling, normal speed and accuracy. */
     static ScanConfig customDefaults() {
         ScanConfig b = ScanConfig.preset("Balanced");
-        return new ScanConfig("Custom", 4, 150, true, true, 0, 10, 0, "MEDIUM", "MEDIUM", b.injectableMask() | ScanConfig.INJECT_NESTED, b.rpcMask(), 0, 0,
-                new ScanConfig.Options(true, true, true, true, "", -1, -1, 1500, 0, null, false, 1000, true, true, true).withCrawlPause(new ScanConfig.PauseLimits(15, 0)).withAuditPause(new ScanConfig.PauseLimits(60, 0)).withCrawlRetries(1).withAuthFailures(ScanConfig.Options.DEFAULT_AUTH_FAILURES).withPoints(ScanConfig.PointLimits.OFF));
+        return new ScanConfig("Custom", 4, 150, true, true, 0, 10, 0, "MEDIUM", "MEDIUM", b.injectableMask(), b.rpcMask(), 0, 0,
+                new ScanConfig.Options(true, true, true, true, "", -1, -1, 1500, 0, null, false, 1000, true, true, true).withCrawlPause(new ScanConfig.PauseLimits(15, 0)).withAuditPause(new ScanConfig.PauseLimits(60, 0)).withCrawlRetries(1).withAuthFailures(ScanConfig.Options.DEFAULT_AUTH_FAILURES).withPoints(ScanConfig.POINTS_USUAL));
     }
 
     /**
@@ -1065,10 +1060,7 @@ public final class ScanConfigPanel extends JPanel {
                 JMenuItem on = new JMenuItem("Enable all shown"), off = new JMenuItem("Disable all shown");
                 on.setFont(Ui.PLAIN); off.setFont(Ui.PLAIN);
                 on.addActionListener(e -> setAll(true)); off.addActionListener(e -> setAll(false));
-                JMenuItem reset = new JMenuItem("Back to the engine's choice");
-                reset.setFont(Ui.PLAIN);
-                reset.addActionListener(e -> setChoice(ScanConfig.CheckChoice.NONE));
-                m.add(on); m.add(off); m.addSeparator(); m.add(reset);
+                m.add(on); m.add(off);
                 return m;
             }));
             JPanel bar = new JPanel(new BorderLayout());
@@ -1077,9 +1069,7 @@ public final class ScanConfigPanel extends JPanel {
             bar.add(right, BorderLayout.EAST);
             JPanel north = new JPanel(new BorderLayout(0, 8));
             north.setOpaque(false);
-            JTextArea intro = Ui.note("These are scan checks that are included with the scanner. The ticks of the audit (Active) checks are kept with this configuration and apply to the scans run with it, which run under a policy of their own: the engine's own choice, under Scanner, is not changed, and a check you leave as it is follows it. Passive checks read all traffic and are set under Scanner. Enable all and Disable all change the audit checks shown.");
-            Ui.sizeNote(intro, 640);
-            north.add(intro, BorderLayout.NORTH);
+            north.add(Ui.label("These are scan checks that are included with the scanner."), BorderLayout.NORTH);
             north.add(bar, BorderLayout.CENTER);
             p.add(north, BorderLayout.NORTH);
             Ui.styleTable(table);
