@@ -1095,8 +1095,9 @@ public class DashboardTool implements ToolModule {
             addKv(g, row++, "Injection points:", Ui.label(mask(c.injectableMask(),
                     new int[]{opensuite.engine.ScanConfig.INJECT_QUERY, opensuite.engine.ScanConfig.INJECT_BODY,
                             opensuite.engine.ScanConfig.INJECT_PATH, opensuite.engine.ScanConfig.INJECT_HEADERS,
-                            opensuite.engine.ScanConfig.INJECT_COOKIE, opensuite.engine.ScanConfig.INJECT_NAME},
-                    new String[]{"query string", "body", "path", "headers", "cookies", "parameter names"})));
+                            opensuite.engine.ScanConfig.INJECT_COOKIE, opensuite.engine.ScanConfig.INJECT_NAME,
+                            opensuite.engine.ScanConfig.INJECT_NESTED},
+                    new String[]{"query string", "body", "path", "headers", "cookies", "parameter names", "nested values"})));
             addKv(g, row++, "Body types:", Ui.label(mask(c.rpcMask(),
                     new int[]{opensuite.engine.ScanConfig.RPC_MULTIPART, opensuite.engine.ScanConfig.RPC_XML,
                             opensuite.engine.ScanConfig.RPC_JSON, opensuite.engine.ScanConfig.RPC_GWT,

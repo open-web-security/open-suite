@@ -273,8 +273,7 @@ public final class ScanConfigPanel extends JPanel {
                 fetchOutOfScope, resourceTimeout, hiddenLinkCount, clickPointer, fragments,
                 skipIneffective, followRedirects, parallelPhases,
                 failChecks, failPoints, followUpPasses,
-                jsStatic, jsMissing, jsOutOfScope, jsDynamicSecs, jsStaticSecs,
-                nested);
+                jsStatic, jsMissing, jsOutOfScope, jsDynamicSecs, jsStaticSecs);
         notYet(relocate);
         // The engine does not tell a parameter's name or an entire body apart as kinds of point.
         notYet(frequent[FREQUENT_NAME], frequent[FREQUENT_ENTIRE_BODY]);
@@ -563,7 +562,7 @@ public final class ScanConfigPanel extends JPanel {
         often.addAll(List.of(frequent));
         p.section("Handling frequent insertion points", often.toArray(new Component[0]));
         p.section("Nested insertion points",
-                Ui.note("Whether payloads are also placed inside data nested within a value, such as JSON carried in a URL parameter."),
+                Ui.note("Whether payloads are also placed inside data nested within a value: the strings, numbers and flags of a JSON object or array carried in a URL or form parameter, as in filter={\"user\":{\"id\":7}}. Cookies, headers, XML and other encodings are not covered. It follows the ticks for the query string and the body above, and the parameters to leave alone are left alone whole. A payload goes in as a JSON string, so a number is tested as text. Each leaf (the first " + ScanConfig.MOST_NESTED_LEAVES + " of a parameter) is audited by every rule with every payload, which can be many requests. Like the other settings of this page it applies to every scan running on the engine: the one that starts last sets it."),
                 nested);
         p.section("Array insertion points",
                 Ui.note("Whether payloads go into every element of an array or into the first only. Arrays of objects are not covered: the fields of every object in one are still audited. This covers JSON arrays of values (a[0], a[1]) and repeated or array-style URL, body and multipart parameters (a[]=1&a[]=2, a=1&a=2); XML is not covered. Unticked, the audit sends fewer requests; the engine audits every element otherwise. Like the limits above, it applies to every scan running on the engine: the one that starts last sets it."),
@@ -613,7 +612,7 @@ public final class ScanConfigPanel extends JPanel {
     /** The settings Custom opens with: four steps deep, 150 minutes of crawling, normal speed and accuracy. */
     static ScanConfig customDefaults() {
         ScanConfig b = ScanConfig.preset("Balanced");
-        return new ScanConfig("Custom", 4, 150, true, true, 0, 10, 0, "MEDIUM", "MEDIUM", b.injectableMask(), b.rpcMask(), 0, 0,
+        return new ScanConfig("Custom", 4, 150, true, true, 0, 10, 0, "MEDIUM", "MEDIUM", b.injectableMask() | ScanConfig.INJECT_NESTED, b.rpcMask(), 0, 0,
                 new ScanConfig.Options(true, true, true, true, "", -1, -1, 1500, 0, null, false, 1000, true, true, true).withCrawlPause(new ScanConfig.PauseLimits(15, 0)).withAuditPause(new ScanConfig.PauseLimits(60, 0)).withCrawlRetries(1).withAuthFailures(ScanConfig.Options.DEFAULT_AUTH_FAILURES).withPoints(ScanConfig.PointLimits.OFF));
     }
 
@@ -656,6 +655,7 @@ public final class ScanConfigPanel extends JPanel {
         ipHeaders.setSelected((inj & ScanConfig.INJECT_HEADERS) != 0);
         ipCookie.setSelected((inj & ScanConfig.INJECT_COOKIE) != 0);
         ipName.setSelected((inj & ScanConfig.INJECT_NAME) != 0);
+        nested.setSelected((inj & ScanConfig.INJECT_NESTED) != 0);
         // The structured body formats are kept as the configuration gave them; the tick box covers them all.
         rpcFormats = c.rpcMask();
         ipEntireBody.setSelected(rpcFormats != 0);
@@ -745,6 +745,7 @@ public final class ScanConfigPanel extends JPanel {
         if (ipHeaders.isSelected()) inj |= ScanConfig.INJECT_HEADERS;
         if (ipCookie.isSelected()) inj |= ScanConfig.INJECT_COOKIE;
         if (ipName.isSelected()) inj |= ScanConfig.INJECT_NAME;
+        if (nested.isSelected()) inj |= ScanConfig.INJECT_NESTED;
         int all = ScanConfig.RPC_MULTIPART | ScanConfig.RPC_XML | ScanConfig.RPC_JSON | ScanConfig.RPC_GWT | ScanConfig.RPC_ODATA;
         int rpc = !ipEntireBody.isSelected() ? 0 : rpcFormats != 0 ? rpcFormats : all;
         String strength = switch (String.valueOf(auditSpeed.getSelectedItem())) { case "Fast" -> "LOW"; case "Thorough" -> "HIGH"; default -> "MEDIUM"; };

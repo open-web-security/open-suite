@@ -225,6 +225,7 @@ public final class ZapScanner {
                 } catch (Exception ignore) { /* leave at 0 if ZAP cannot report it */ }
                 applyPointLimits(cfg, task);
                 applyNameInsertionPoints(cfg, task);
+                applyNestedInsertionPoints(cfg, task);
             }
             Map<String, Issue.Severity> seen = new HashMap<>();
             int done = 0;
@@ -795,6 +796,7 @@ public final class ZapScanner {
             } } catch (Exception ignore) { /* use the engine defaults */ }
             applyPointLimits(cfg, task);
             applyNameInsertionPoints(cfg, task);
+            applyNestedInsertionPoints(cfg, task);
             task.log("Auditing with the ZAP active rules (" + cfg.name()
                     + ": strength " + cfg.attackStrength() + ", threshold " + cfg.alertThreshold() + ")"
                     + (policy == null ? "" : "; " + policy.rules() + " checks chosen for this scan, " + cfg.more().checks().enable().size() + " turned on and "
@@ -1032,6 +1034,41 @@ public final class ZapScanner {
         String what = "Not using the names of parameters as insertion points: " + why + ". The audit will use their values only.";
         task.log(what);
         task.setCaution("not using parameter names", what);
+        ctx.alert("scanner", "Scan " + task.number + ": " + what);
+    }
+
+    /**
+     * Have the audit use the leaves of JSON carried in query and form parameters, as the configuration says, or not use them where it
+     * does not (an earlier scan may have asked). They follow the ticks of the places they are in, as the names of parameters do.
+     * Where that cannot be done (the engine's add-on is too old, or fails), the task's log, its card and the alerts say so, and the
+     * audit goes on with the parameters' values as whole strings.
+     */
+    void applyNestedInsertionPoints(ScanConfig cfg, ScanTask task) {
+        boolean nested = (cfg.injectableMask() & ScanConfig.INJECT_NESTED) != 0;
+        boolean inQuery = nested && (cfg.injectableMask() & ScanConfig.INJECT_QUERY) != 0, inForm = nested && (cfg.injectableMask() & ScanConfig.INJECT_BODY) != 0;
+        boolean on = inQuery || inForm;
+        String why;
+        try {
+            if (api.gateVersion() < ZapApi.NESTED_NEEDS_GATE) {
+                if (!on) return;   // an add-on that cannot use them is not using them
+                why = "the engine's Open Suite add-on is older than version " + ZapApi.NESTED_NEEDS_GATE;
+            } else {
+                api.setNestedInsertionPoints(inQuery, inForm);
+                if (on) task.log("Insertion points: the leaves of JSON in " + (inQuery && inForm ? "query and form" : inQuery ? "query" : "form") + " parameters are used too.");
+                return;
+            }
+        } catch (Exception e) {
+            why = String.valueOf(e.getMessage());
+        }
+        if (!on) {
+            String what = "The leaves of JSON in parameters could not be taken out of the insertion points: " + why + ". The audit may use them.";
+            task.log(what);
+            task.setCaution("nested values may be in use", what);
+            return;
+        }
+        String what = "Not using the leaves of JSON in parameters as insertion points: " + why + ". The audit will use the whole values only.";
+        task.log(what);
+        task.setCaution("not using nested values", what);
         ctx.alert("scanner", "Scan " + task.number + ": " + what);
     }
 

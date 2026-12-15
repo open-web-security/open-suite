@@ -331,6 +331,24 @@ public final class ScanWizardTest {
             Expect.equal(panel.config().injectableMask() & opensuite.engine.ScanConfig.INJECT_NAME, 0, "unticked again");
         });
 
+        check("the nested values box is live, ticked in Custom, and reads and writes the mask without touching the engine's kinds", () -> {
+            ScanConfigPanel panel = new ScanConfigPanel(ScanConfigPanel.Mode.CRAWL_AND_AUDIT);
+            panel.apply(ScanConfigPanel.customDefaults());
+            String label = "Use nested insertion points";
+            javax.swing.JCheckBox box = checkBoxes(panel).stream().filter(c -> c.getText().equals(label)).findFirst().orElse(null);
+            Expect.isTrue(box != null && box.isEnabled() && !ScanConfigPanel.NOT_YET.equals(box.getToolTipText()), "a live box");
+            Expect.isTrue(box.isSelected(), "Custom ticks it, as the page showed");
+            int inj = panel.config().injectableMask();
+            Expect.isTrue((inj & opensuite.engine.ScanConfig.INJECT_NESTED) != 0, "so the mask says so");
+            Expect.equal(inj & ~opensuite.engine.ScanConfig.INJECT_NESTED, opensuite.engine.ScanConfig.preset("Balanced").injectableMask(), "and nothing else changed");
+            box.setSelected(false);
+            Expect.equal(panel.config().injectableMask() & opensuite.engine.ScanConfig.INJECT_NESTED, 0, "unticked, the bit goes");
+            panel.apply(panel.config());
+            Expect.isFalse(box.isSelected(), "and a configuration without it unticks the box");
+            panel.apply(opensuite.engine.ScanConfig.preset("Balanced"));
+            Expect.isFalse(box.isSelected(), "a preset does not use nested values: nothing is added unasked");
+        });
+
         check("the options of a custom configuration reach the engine's settings and survive saving", () -> {
             ScanConfigPanel panel = new ScanConfigPanel(ScanConfigPanel.Mode.CRAWL_AND_AUDIT);
             panel.apply(ScanConfigPanel.customDefaults());

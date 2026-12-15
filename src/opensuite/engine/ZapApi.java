@@ -1024,6 +1024,17 @@ public final class ZapApi {
 
     /** Version 9 can use the names of parameters as insertion points. */
     public static final int NAMES_NEED_GATE = 9;
+    /** Version 10 can use the leaves of JSON inside a parameter's value as insertion points. */
+    public static final int NESTED_NEEDS_GATE = 10;
+
+    /**
+     * Have audits use the leaves of the JSON that query parameters and form parameters carry, each on its own, as insertion points, or stop. The engine has no such
+     * kind, so this is Open Suite's add-on's, which needs version {@link #NESTED_NEEDS_GATE}. It stays as set for every scan.
+     */
+    public void setNestedInsertionPoints(boolean inQuery, boolean inForm) throws Exception {
+        JsonValue v = checked(call("opensuitegate", "action", "nestedPoints", p("query", String.valueOf(inQuery), "form", String.valueOf(inForm))));
+        if (!("query=" + inQuery + ",form=" + inForm).equals(str(v, "nested"))) throw new java.io.IOException("the engine did not take the setting");
+    }
 
     /**
      * Have audits use the names of query parameters and of form parameters as insertion points, or stop, each on its own. The engine has no such kind,

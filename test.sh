@@ -37,7 +37,7 @@ echo "Compiling tests..."
 rm -rf build-tests && mkdir -p build-tests
 TEST_SRCS=(); while IFS= read -r f; do TEST_SRCS+=("$f"); done < <(find tests -name '*.java')
 # The engine add-on's own rules have no engine in them, so they are tested here against what Open Suite writes for them.
-TEST_SRCS+=("engine-addon/opensuite/gate/GateRules.java" "engine-addon/opensuite/gate/RuleSteps.java" "engine-addon/opensuite/gate/Outcomes.java" "engine-addon/opensuite/gate/PointPolicy.java" "engine-addon/opensuite/gate/ArrayPoints.java")
+TEST_SRCS+=("engine-addon/opensuite/gate/GateRules.java" "engine-addon/opensuite/gate/RuleSteps.java" "engine-addon/opensuite/gate/Outcomes.java" "engine-addon/opensuite/gate/PointPolicy.java" "engine-addon/opensuite/gate/ArrayPoints.java" "engine-addon/opensuite/gate/NestedJson.java")
 javac -nowarn -d build-tests -cp "lib/*${S}build" "${TEST_SRCS[@]}"
 
 echo "Running tests..."

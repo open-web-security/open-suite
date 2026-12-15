@@ -52,6 +52,7 @@ public class GateApi extends ApiImplementor {
     private static final int MOST_ADDRESSES = 500;
     private static final String ACTION_POINT_LIMITS = "pointLimits";
     private static final String ACTION_POINT_KINDS = "pointKinds";
+    private static final String ACTION_NESTED = "nestedPoints";
     private static final int MOST = 2000;
     /** The most steps given in one answer; the caller asks again for the rest. */
     private static final int STEPS = 50_000;
@@ -67,6 +68,7 @@ public class GateApi extends ApiImplementor {
         addApiAction(new ApiAction(ACTION_TAKE_FAILED, new String[]{"site"}, new String[]{"count"}));
         addApiAction(new ApiAction(ACTION_POINT_LIMITS, new String[]{"max", "frequentKinds", "frequentAfter"}, new String[]{"firstArrayElement"}));
         addApiAction(new ApiAction(ACTION_POINT_KINDS, new String[]{"query", "form"}));
+        addApiAction(new ApiAction(ACTION_NESTED, new String[]{"query", "form"}));
     }
 
     @Override public String getPrefix() { return PREFIX; }
@@ -80,6 +82,7 @@ public class GateApi extends ApiImplementor {
         if (ACTION_TAKE_FAILED.equals(name)) return takeFailed(params);
         if (ACTION_POINT_LIMITS.equals(name)) return pointLimits(params);
         if (ACTION_POINT_KINDS.equals(name)) return pointKinds(params);
+        if (ACTION_NESTED.equals(name)) return nestedPoints(params);
         if (!ACTION_RECORD.equals(name)) throw new ApiException(ApiException.Type.BAD_ACTION);
         try {
             return new ApiResponseElement("recorded", String.valueOf(Copies.recordFile(params.getString("file"))));
@@ -135,6 +138,16 @@ public class GateApi extends ApiImplementor {
         boolean query = flag(params, "query"), form = flag(params, "form");
         ParamNames.use(query, form);
         return new ApiResponseElement("names", "query=" + query + ",form=" + form);
+    }
+
+    /**
+     * Ask for the leaves of the JSON that query parameters and form parameters carry as insertion points ({@link NestedPoints}), each
+     * {@code true} or {@code false}. The answer says what is now asked for.
+     */
+    private static ApiResponse nestedPoints(JSONObject params) throws ApiException {
+        boolean query = flag(params, "query"), form = flag(params, "form");
+        NestedPoints.use(query, form);
+        return new ApiResponseElement("nested", "query=" + query + ",form=" + form);
     }
 
     private static boolean flag(JSONObject params, String name) throws ApiException {
