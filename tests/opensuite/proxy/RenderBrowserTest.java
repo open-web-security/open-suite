@@ -666,9 +666,12 @@ public final class RenderBrowserTest {
 
             Harness.test("a page that is watched is drawn again as it changes, until it is let go", () -> {
                 server.seen.clear();
+                // The page changes some time after it loads. The first picture must be of the page before that: on a slow machine drawing
+                // the first takes longer, so the change is put well past it, and the wait for a later picture is as long again.
+                final int CHANGE_AFTER_MS = 5_000;
                 String changing = "<body style='margin:0;background:#fff'><script>"
                         + "document.addEventListener('visibilitychange',function(){fetch('/became-'+document.visibilityState).catch(function(){})});"
-                        + "setTimeout(function(){document.body.style.background='rgb(0,128,0)';fetch('/changed').catch(function(){})},1500);"
+                        + "setTimeout(function(){document.body.style.background='rgb(0,128,0)';fetch('/changed').catch(function(){})}," + CHANGE_AFTER_MS + ");"
                         + "setInterval(function(){fetch('/tick').catch(function(){})},100);</script>";
                 List<RenderBrowser.Shot> later = Collections.synchronizedList(new ArrayList<>());
                 RenderBrowser.Page watched = new RenderBrowser.Page(url, html(changing), 400, 1, true).watch(later::add);
@@ -677,7 +680,7 @@ public final class RenderBrowserTest {
                 RenderBrowser.Shot first = render(watched, settings);
                 Expect.equal(colour(first, 20, 20), WHITE, "its first picture is of the page as it loaded");
                 boolean green = false;
-                for (long until = System.currentTimeMillis() + 8_000; !green && System.currentTimeMillis() < until; pause(100))
+                for (long until = System.currentTimeMillis() + CHANGE_AFTER_MS + 10_000; !green && System.currentTimeMillis() < until; pause(100))
                     synchronized (later) { for (RenderBrowser.Shot shot : later) green |= colour(shot, 20, 20).equals(GREEN); }
                 Expect.isTrue(green, "a later picture shows what its script did since: " + later.size() + " pictures, the page "
                         + (server.seen.contains("/changed") ? "had changed" : "had not yet changed") + " and "
