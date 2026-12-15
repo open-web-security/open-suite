@@ -111,14 +111,18 @@ public record ScanConfig(
             boolean wsdl,            // read the SOAP WSDL a crawl finds, and request its operations
             boolean graphql,         // ask a GraphQL endpoint for its schema (the usual addresses, when graphqlCommon is on)
             PauseLimits crawlPause,  // when to pause the crawl because requests are not answered
-            PauseLimits auditPause  // when to pause the audit for the same reason
+            PauseLimits auditPause,  // when to pause the audit for the same reason
+            int crawlRetries  // follow-up passes after the crawl that ask again for the requests that were not answered (0 = none)
     ) {
+        /** The most follow-up passes a crawl makes; a pass that finds nothing to ask again ends them sooner. */
+        public static final int MOST_RETRIES = 10;
+
         /** Options with every later setting as it was before there was one: what a configuration saved long ago has. */
         public Options(boolean robots, boolean sitemap, boolean hiddenLinks, boolean clickAll, String userAgent, int crawlTimeoutSecs,
                        int auditTimeoutSecs, int maxLocations, int maxRequests, java.util.List<Skip> skips, boolean graphqlCommon,
                        int sitemapMax, boolean apiDefinitions, boolean wsdl, boolean graphql) {
             this(robots, sitemap, hiddenLinks, clickAll, userAgent, crawlTimeoutSecs, auditTimeoutSecs, maxLocations, maxRequests, skips,
-                    graphqlCommon, sitemapMax, apiDefinitions, wsdl, graphql, PauseLimits.OFF, PauseLimits.OFF);
+                    graphqlCommon, sitemapMax, apiDefinitions, wsdl, graphql, PauseLimits.OFF, PauseLimits.OFF, 0);
         }
 
         public static final Options DEFAULT = new Options(true, true, true, false, "", -1, -1, 0, 0, null, false, 0, true, true, true);
@@ -134,11 +138,13 @@ public record ScanConfig(
             if (skips != null) skips = java.util.List.copyOf(skips);
             if (crawlPause == null) crawlPause = PauseLimits.OFF;
             if (auditPause == null) auditPause = PauseLimits.OFF;
+            crawlRetries = Math.min(MOST_RETRIES, Math.max(0, crawlRetries));
         }
 
         // Each later setting is given by name, so that a new one changes no call that does not set it.
-        public Options withCrawlPause(PauseLimits v) { return new Options(robots, sitemap, hiddenLinks, clickAll, userAgent, crawlTimeoutSecs, auditTimeoutSecs, maxLocations, maxRequests, skips, graphqlCommon, sitemapMax, apiDefinitions, wsdl, graphql, v, auditPause); }
-        public Options withAuditPause(PauseLimits v) { return new Options(robots, sitemap, hiddenLinks, clickAll, userAgent, crawlTimeoutSecs, auditTimeoutSecs, maxLocations, maxRequests, skips, graphqlCommon, sitemapMax, apiDefinitions, wsdl, graphql, crawlPause, v); }
+        public Options withCrawlPause(PauseLimits v) { return new Options(robots, sitemap, hiddenLinks, clickAll, userAgent, crawlTimeoutSecs, auditTimeoutSecs, maxLocations, maxRequests, skips, graphqlCommon, sitemapMax, apiDefinitions, wsdl, graphql, v, auditPause, crawlRetries); }
+        public Options withAuditPause(PauseLimits v) { return new Options(robots, sitemap, hiddenLinks, clickAll, userAgent, crawlTimeoutSecs, auditTimeoutSecs, maxLocations, maxRequests, skips, graphqlCommon, sitemapMax, apiDefinitions, wsdl, graphql, crawlPause, v, crawlRetries); }
+        public Options withCrawlRetries(int v) { return new Options(robots, sitemap, hiddenLinks, clickAll, userAgent, crawlTimeoutSecs, auditTimeoutSecs, maxLocations, maxRequests, skips, graphqlCommon, sitemapMax, apiDefinitions, wsdl, graphql, crawlPause, auditPause, v); }
     }
 
     // Injection points (ZAP ScannerParam injectable bitmask).

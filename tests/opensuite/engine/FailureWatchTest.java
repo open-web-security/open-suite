@@ -391,6 +391,266 @@ public final class FailureWatchTest {
             } catch (Exception x) { throw new RuntimeException(x); }
         });
 
+        // ---- the addresses of the requests that failed
+        Harness.test("the addresses of requests that failed are given once, in the order they were due, and only of those sent with one", () -> {
+            Outcomes o = new Outcomes();
+            o.sent("crawl a:80", new Object(), "http://a/1", 0, 5 * SECOND);
+            o.sent("crawl a:80", new Object(), null, SECOND, 5 * SECOND);          // sent without an address: counted, not kept
+            o.sent("crawl a:80", new Object(), "http://a/2", 2 * SECOND, 5 * SECOND);
+            Expect.equal(o.takeFailed("crawl a:80", 3 * SECOND, 10), java.util.List.of(), "none is late yet");
+            Expect.equal(o.takeFailed("crawl a:80", 20 * SECOND, 10), java.util.List.of("http://a/1", "http://a/2"), "the two with an address, in the order sent");
+            Expect.equal(o.of("crawl a:80", 20 * SECOND).failed(), 3L, "all three are counted failed");
+            Expect.equal(o.takeFailed("crawl a:80", 20 * SECOND, 10), java.util.List.of(), "given once");
+        });
+
+        Harness.test("the requests still waiting under a key are counted, answered and failed ones are not, and other keys are left out", () -> {
+            Outcomes o = new Outcomes();
+            Object done = new Object();
+            o.sent("crawl a:80", done, "http://a/done", 0, 5 * SECOND);
+            o.answered(done);
+            o.sent("crawl a:80", new Object(), "http://a/1", 0, 5 * SECOND);
+            o.sent("crawl a:80", new Object(), "http://a/2", 0, 50 * SECOND);
+            o.sent("audit a:80", new Object(), "http://a/x", 0, 5 * SECOND);
+            Expect.equal(o.waiting("crawl a:80"), 2, "two wait");
+            o.of("crawl a:80", 10 * SECOND);   // the first is overdue now
+            Expect.equal(o.waiting("crawl a:80"), 1, "one is failed, one waits");
+            Expect.equal(o.waiting("crawl c:80"), 0, "a key never used");
+        });
+
+        Harness.test("an answered request leaves no address, a late answer does not take one back, and keys are kept apart", () -> {
+            Outcomes o = new Outcomes();
+            Object answered = new Object(), late = new Object();
+            o.sent("crawl a:80", answered, "http://a/ok", 0, 5 * SECOND);
+            o.answered(answered);
+            o.sent("crawl a:80", late, "http://a/late", 0, 5 * SECOND);
+            o.sent("crawl b:80", new Object(), "http://b/1", 0, 5 * SECOND);
+            o.sent("audit a:80", new Object(), "http://a/audit", 0, 5 * SECOND);
+            Expect.equal(o.takeFailed("crawl a:80", 20 * SECOND, 10), java.util.List.of("http://a/late"), "only the unanswered one of the crawl of a");
+            o.answered(late);   // too slow: already failed
+            Expect.equal(o.takeFailed("crawl b:80", 20 * SECOND, 10), java.util.List.of("http://b/1"), "b has its own");
+            Expect.equal(o.takeFailed("crawl c:80", 20 * SECOND, 10), java.util.List.of(), "a key never used");
+        });
+
+        Harness.test("at most the number asked for is given, the rest wait, and an address that failed twice is kept once", () -> {
+            Outcomes o = new Outcomes();
+            for (int i = 0; i < 5; i++) o.sent("crawl a:80", new Object(), "http://a/" + i, i, SECOND);
+            o.sent("crawl a:80", new Object(), "http://a/0", 5, SECOND);
+            Expect.equal(o.takeFailed("crawl a:80", 10 * SECOND, 2), java.util.List.of("http://a/0", "http://a/1"), "two");
+            Expect.equal(o.takeFailed("crawl a:80", 10 * SECOND, 10), java.util.List.of("http://a/2", "http://a/3", "http://a/4"), "the rest, with no repeat");
+        });
+
+        Harness.test("the addresses kept are bounded however many requests fail", () -> {
+            Outcomes o = new Outcomes();
+            int n = Outcomes.MOST_FAILED_ADDRESSES + 50;
+            for (int i = 0; i < n; i++) o.sent("crawl a:80", new Object(), "http://a/" + i, i, SECOND);
+            java.util.List<String> got = o.takeFailed("crawl a:80", 10 * SECOND, n);
+            Expect.equal(got.size(), Outcomes.MOST_FAILED_ADDRESSES, "no more are kept");
+            Expect.equal(got.get(0), "http://a/0", "the oldest are the ones kept");
+            Expect.equal(o.of("crawl a:80", 10 * SECOND).failed(), (long) n, "the count is not bounded");
+        });
+
+        Harness.test("the engine's answer with the failed addresses is read, one to a line, with the requests still waiting", () -> {
+            try (Engine e = new Engine()) {
+                e.stale.add("http://app.test:3000/a");
+                e.stale.add("http://app.test:3000/b?x=1");
+                e.waiting.set(3);
+                ZapApi.Failed got = e.api().takeFailedRequests("app.test:3000", 10);
+                Expect.equal(got.addresses(), java.util.List.of("http://app.test:3000/a", "http://app.test:3000/b?x=1"), "both");
+                Expect.equal(got.waiting(), 3, "and how many wait");
+                Expect.equal(e.api().takeFailedRequests("app.test:3000", 10).addresses(), java.util.List.of(), "none left");
+            } catch (Exception x) { throw new RuntimeException(x); }
+        });
+
+        // ---- follow-up passes
+        Harness.test("a follow-up pass crawls again from each address that got no answer, once, and says so", () -> {
+            try (Engine e = new Engine()) {
+                e.statusOf = id -> 100;
+                e.failed.add("http://app.test:3000/slow");
+                e.failed.add("http://app.test:3000/slower?a=1");
+                ScanTask task = followUps(e, 1);
+                Expect.equal(e.scans, java.util.List.of("http://app.test:3000/", "http://app.test:3000/slow", "http://app.test:3000/slower?a=1"),
+                        "the crawl, then the two addresses");
+                String log = String.join("\n", task.logLines());
+                Expect.isTrue(log.contains("Follow-up pass 1 (up to 1): asking again for 2 requests that got no answer"), log);
+                Expect.equal(e.failedAsked.get(), 2, "the add-on is asked to drop old ones, then once for the pass: the passes are used");
+                Expect.isFalse(log.contains("did not crawl"), "the site's own crawl is not taken as failed: " + log);
+            } catch (Exception x) { throw new RuntimeException(x); }
+        });
+
+        Harness.test("a second pass asks for what failed in the first, and no pass is made when nothing failed", () -> {
+            try (Engine e = new Engine()) {
+                java.util.concurrent.atomic.AtomicBoolean release = new java.util.concurrent.atomic.AtomicBoolean();
+                e.statusOf = id -> id == 4 && !release.get() ? 40 : 100;   // the first address's crawl is held until the test lets it end
+                e.failed.add("http://app.test:3000/a");
+                ScanTask[] task = new ScanTask[1];
+                Thread t = crawl(e, 2, task);
+                try {
+                    waitFor(() -> e.scans.size() >= 2, "the first pass starts");
+                    e.failed.add("http://app.test:3000/b");   // fails while the first pass runs
+                    release.set(true);
+                    t.join(30_000);
+                    Expect.isFalse(t.isAlive(), "the crawl ends");
+                } finally { stop(t, task[0]); }
+                Expect.equal(e.scans, java.util.List.of("http://app.test:3000/", "http://app.test:3000/a", "http://app.test:3000/b"), "second pass");
+                Expect.equal(e.failedAsked.get(), 3, "the old ones dropped, then each pass, and not again once the passes are used");
+            } catch (Exception x) { throw new RuntimeException(x); }
+            try (Engine e = new Engine()) {
+                e.statusOf = id -> 100;
+                ScanTask task = followUps(e, 3);
+                Expect.equal(e.scans, java.util.List.of("http://app.test:3000/"), "nothing to ask again: no crawl is started");
+                Expect.equal(e.failedAsked.get(), 2, "the old ones dropped, and the passes end at the first that finds nothing");
+                Expect.isTrue(String.join("\n", task.logLines()).contains("No request to ask again"), "and it says so");
+                Expect.isFalse(String.join("\n", task.logLines()).contains("Follow-up pass"), "no pass is made");
+            } catch (Exception x) { throw new RuntimeException(x); }
+        });
+
+        Harness.test("a request the crawl gave up on is given a few seconds to be counted failed before the pass is judged to have nothing", () -> {
+            try (Engine e = new Engine()) {
+                e.statusOf = id -> 100;
+                e.waiting.set(1);   // still within its grace when first asked
+                ScanTask[] task = new ScanTask[1];
+                Thread t = crawl(e, 1, task);
+                try {
+                    waitFor(() -> e.failedAsked.get() >= 2, "it is asked again while one waits");
+                    e.failed.add("http://app.test:3000/late");
+                    e.waiting.set(0);
+                    t.join(30_000);
+                    Expect.isFalse(t.isAlive(), "the crawl ends");
+                } finally { stop(t, task[0]); }
+                Expect.equal(e.scans, java.util.List.of("http://app.test:3000/", "http://app.test:3000/late"), "the address that failed meanwhile is asked for again");
+            } catch (Exception x) { throw new RuntimeException(x); }
+        });
+
+        Harness.test("a request that stays unanswered does not hold the end of the crawl for longer than the few seconds given", () -> {
+            try (Engine e = new Engine()) {
+                e.statusOf = id -> 100;
+                e.waiting.set(1);   // never fails
+                long began = System.currentTimeMillis();
+                followUps(e, 1);
+                long took = System.currentTimeMillis() - began;
+                Expect.isTrue(took < ZapScanner.SETTLE_MS + 10_000, "it ended after " + took + " ms");
+                Expect.equal(e.scans.size(), 1, "and no pass was made");
+            } catch (Exception x) { throw new RuntimeException(x); }
+        });
+
+        Harness.test("what an earlier scan left in the add-on is not asked for again by this one", () -> {
+            try (Engine e = new Engine()) {
+                e.statusOf = id -> 100;
+                e.stale.add("http://app.test:3000/from-before");
+                followUps(e, 2);
+                Expect.equal(e.scans, java.util.List.of("http://app.test:3000/"), "no crawl is started on it");
+                Expect.isTrue(e.stale.isEmpty(), "it was taken and dropped");
+            } catch (Exception x) { throw new RuntimeException(x); }
+        });
+
+        Harness.test("no more follow-up crawls run together than the limit, and the rest start as those end", () -> {
+            try (Engine e = new Engine()) {
+                java.util.concurrent.atomic.AtomicBoolean release = new java.util.concurrent.atomic.AtomicBoolean();
+                e.statusOf = id -> id == 3 || release.get() ? 100 : 40;
+                for (int i = 0; i < 12; i++) e.failed.add("http://app.test:3000/q" + i);
+                ScanTask[] task = new ScanTask[1];
+                Thread t = crawl(e, 1, task);
+                try {
+                    waitFor(() -> e.scans.size() >= 1 + ZapScanner.FOLLOW_UPS_AT_ONCE, "the first crawls start");
+                    Thread.sleep(2500);   // the loop has gone round more than once
+                    Expect.equal(e.scans.size(), 1 + ZapScanner.FOLLOW_UPS_AT_ONCE, "no more than the limit while none has ended");
+                    release.set(true);
+                    t.join(30_000);
+                    Expect.isFalse(t.isAlive(), "the crawl ends");
+                    Expect.equal(e.scans.size(), 13, "all twelve were crawled in the end");
+                } catch (InterruptedException ie) {
+                    Thread.currentThread().interrupt();
+                } finally { stop(t, task[0]); }
+            } catch (Exception x) { throw new RuntimeException(x); }
+        });
+
+        Harness.test("a follow-up crawl the engine loses is not a lost site: the site keeps the status its own crawl gave it", () -> {
+            try (Engine e = new Engine()) {
+                e.statusOf = id -> id == 3 ? 100 : -1;   // the follow-up crawl is unknown to the engine
+                e.failed.add("http://app.test:3000/gone");
+                ScanTask[] task = new ScanTask[1];
+                Thread t = crawl(e, 1, task);
+                try {
+                    t.join(60_000);
+                    Expect.isFalse(t.isAlive(), "the crawl ends");
+                } catch (InterruptedException ie) {
+                    Thread.currentThread().interrupt();
+                } finally { stop(t, task[0]); }
+                String log = String.join("\n", task[0].logLines());
+                Expect.isTrue(log.contains("The engine no longer knows the crawl of http://app.test:3000/gone"), log);
+                opensuite.core.SiteProgress.Site site = task[0].sites().get("http://app.test:3000");
+                Expect.isFalse(site != null && site.status() == opensuite.core.SiteProgress.Status.FAILED, "the site is not marked failed");
+            } catch (Exception x) { throw new RuntimeException(x); }
+        });
+
+        Harness.test("a site the user skipped is not asked again for", () -> {
+            try (Engine e = new Engine()) {
+                e.statusOf = id -> 40;
+                e.failed.add("http://app.test:3000/x");
+                ScanTask[] task = new ScanTask[1];
+                Thread t = crawl(e, 1, task);
+                try {
+                    waitFor(() -> e.statusCalls.get() >= 2, "the crawl runs");
+                    task[0].sites().skip("http://app.test:3000");
+                    t.join(30_000);
+                    Expect.isFalse(t.isAlive(), "the crawl ends");
+                } catch (InterruptedException ie) {
+                    Thread.currentThread().interrupt();
+                } finally { stop(t, task[0]); }
+                Expect.equal(e.scans.size(), 1, "no crawl was started again");
+                Expect.equal(e.failedAsked.get(), 1, "the add-on was asked only to drop the old ones when the crawl began");
+            } catch (Exception x) { throw new RuntimeException(x); }
+        });
+
+        Harness.test("with no passes configured the engine is not asked what failed", () -> {
+            try (Engine e = new Engine()) {
+                e.statusOf = id -> 100;
+                e.failed.add("http://app.test:3000/slow");
+                followUps(e, 0);
+                Expect.equal(e.scans, java.util.List.of("http://app.test:3000/"), "only the crawl");
+                Expect.equal(e.failedAsked.get(), 0, "asked");
+            } catch (Exception x) { throw new RuntimeException(x); }
+        });
+
+        Harness.test("an add-on too old to say what failed is said in the log, once, and the crawl is not asked again", () -> {
+            try (Engine e = new Engine()) {
+                e.gate = ZapApi.FAILED_NEEDS_GATE - 1;
+                e.statusOf = id -> 100;
+                e.failed.add("http://app.test:3000/slow");
+                ScanTask task = followUps(e, 2);
+                String log = String.join("\n", task.logLines());
+                Expect.isTrue(log.contains("Not asking again for requests that got no answer: the engine's add-on is older than version " + ZapApi.FAILED_NEEDS_GATE), log);
+                Expect.equal(e.failedAsked.get(), 0, "asked");
+                Expect.equal(e.scans.size(), 1, "crawls");
+            } catch (Exception x) { throw new RuntimeException(x); }
+        });
+
+        Harness.test("a pass asks again for no more addresses than the limit, and the rest are left for the next", () -> {
+            try (Engine e = new Engine()) {
+                e.statusOf = id -> 100;
+                for (int i = 0; i < ZapScanner.MOST_RETRIED_PER_PASS + 5; i++) e.failed.add("http://app.test:3000/p" + i);
+                followUps(e, 1);
+                Expect.equal(e.scans.size(), 1 + ZapScanner.MOST_RETRIED_PER_PASS, "the crawl and the most a pass asks again");
+                Expect.equal(e.failed.size(), 5, "the others stay with the add-on");
+            } catch (Exception x) { throw new RuntimeException(x); }
+        });
+
+        Harness.test("a follow-up crawl does not keep the scan from ending: it is stopped with the task like the others", () -> {
+            try (Engine e = new Engine()) {
+                e.statusOf = id -> id == 3 ? 100 : 40;   // the follow-up crawl never ends
+                e.failed.add("http://app.test:3000/hang");
+                ScanTask[] task = new ScanTask[1];
+                Thread t = crawl(e, 1, task);
+                try {
+                    waitFor(() -> e.scans.size() >= 2 && e.statusCalls.get() >= 4, "the follow-up crawl is running");
+                    Expect.isTrue(t.isAlive(), "the scan waits for it");
+                    task[0].cancel();
+                    t.join(15_000);
+                    Expect.isFalse(t.isAlive(), "and ends when the task is deleted");
+                } finally { stop(t, task[0]); }
+            } catch (Exception x) { throw new RuntimeException(x); }
+        });
+
         Harness.test("the time a crawl was held does not count against its clocks", () -> {
             ZapScanner.Crawl c = new ZapScanner.Crawl(new ZapScanner.Seed(HttpService.parse("http://a:80"), "http://a:80/"));
             long began = c.began, lastNew = c.lastNew;
@@ -398,6 +658,43 @@ public final class FailureWatchTest {
             Expect.equal(c.began, began + 90_000, "its start moves on");
             Expect.equal(c.lastNew, lastNew + 90_000, "so does the last new page");
         });
+    }
+
+    /** Run a crawl of one site with this many follow-up passes to its end, and give its task. */
+    private static ScanTask followUps(Engine e, int passes) {
+        ScanTask[] task = new ScanTask[1];
+        Thread t = crawl(e, passes, task);
+        try {
+            t.join(30_000);
+            Expect.isFalse(t.isAlive(), "the crawl ends");
+        } catch (InterruptedException ie) {
+            Thread.currentThread().interrupt();
+        } finally {
+            stop(t, task[0]);
+        }
+        return task[0];
+    }
+
+    /** Start a crawl of one site, with this many follow-up passes, against the stand-in engine. */
+    private static Thread crawl(Engine e, int passes, ScanTask[] taskOut) {
+        SuiteContext ctx = new SuiteContext();
+        ScanTask task = new ScanTask(ScanTask.Type.LIVE_ACTIVE, "crawl", "");
+        taskOut[0] = task;
+        ScanConfig.Options o = new ScanConfig.Options(false, false, false, false, "", 5, -1, 0, 0, null, false, 0, false, false, false).withCrawlPause(ScanConfig.PauseLimits.OFF).withCrawlRetries(passes);
+        ScanConfig cfg = ScanConfig.crawlDefault().with(o);
+        Thread t = new Thread(() -> {
+            try { new ZapScanner(ctx, e.api()).crawlAndAudit(HttpService.parse("http://app.test:3000"), "http://app.test:3000/", false, cfg, task); }
+            catch (Exception x) { /* looked at by the test */ }
+            finally { ctx.scanChecks().close(); }
+        }, "crawl-follow-up");
+        t.setDaemon(true);
+        t.start();
+        return t;
+    }
+
+    private static void stop(Thread t, ScanTask task) {
+        task.cancel();
+        try { t.join(15_000); } catch (InterruptedException ie) { Thread.currentThread().interrupt(); }
     }
 
     /** Wait for a condition the code under test brings about, giving up after a generous time so a failure is reported rather than hanging. */
@@ -418,8 +715,17 @@ public final class FailureWatchTest {
         final AtomicInteger outcomeCalls = new AtomicInteger(), statusCalls = new AtomicInteger(), stopCalls = new AtomicInteger(),
                 pauseCalls = new AtomicInteger(), resumeCalls = new AtomicInteger();
         final AtomicReference<String> firstQuery = new AtomicReference<>(), lastQuery = new AtomicReference<>();
-        volatile int gate = 8;
+        volatile int gate = 9;
         volatile boolean answerWithoutCounts;
+        /** The addresses the crawl started on, in order; scan numbers are 3, 4, 5, ... in that order. */
+        final java.util.List<String> scans = new java.util.concurrent.CopyOnWriteArrayList<>();
+        /** What a started crawl's status is, by its number: a crawl that never ends unless the test says. */
+        volatile java.util.function.IntUnaryOperator statusOf = id -> crawlStatus;
+        /** The addresses the add-on has to give as failed, given once; the number of times it was asked. */
+        final java.util.concurrent.ConcurrentLinkedQueue<String> failed = new java.util.concurrent.ConcurrentLinkedQueue<>();
+        /** What the add-on holds from an earlier scan, given while no crawl has started; {@link #failed} is what fails during this one. */
+        final java.util.concurrent.ConcurrentLinkedQueue<String> stale = new java.util.concurrent.ConcurrentLinkedQueue<>();
+        final AtomicInteger failedAsked = new AtomicInteger(), waiting = new AtomicInteger();
         final HttpServer server;
 
         Engine() throws Exception {
@@ -440,11 +746,27 @@ public final class FailureWatchTest {
                             : "{\"crawl.sent\":\"" + c.sent() + "\",\"crawl.answered\":\"" + c.answered() + "\",\"crawl.failed\":\"" + c.failed()
                             + "\",\"crawl.streak\":\"" + c.streak() + "\",\"audit.sent\":\"" + a.sent() + "\",\"audit.answered\":\"" + a.answered() + "\",\"audit.failed\":\"" + a.failed()
                             + "\",\"audit.streak\":\"" + a.streak() + "\"}";
-                } else if (path.contains("/spider/action/scan")) body = "{\"scan\":\"3\"}";
+                } else if (path.contains("/opensuitegate/action/takeFailed")) {
+                    failedAsked.incrementAndGet();
+                    String q = x.getRequestURI().getRawQuery();
+                    int most = Integer.parseInt(q.replaceAll(".*count=(\\d+).*", "$1"));
+                    StringBuilder out = new StringBuilder();
+                    java.util.concurrent.ConcurrentLinkedQueue<String> from = scans.isEmpty() ? stale : failed;
+                    for (int i = 0; i < most && from.peek() != null; i++) out.append(i == 0 ? "" : "\\n").append(from.poll());
+                    body = "{\"addresses\":\"" + out + "\",\"waiting\":\"" + waiting.get() + "\"}";
+                } else if (path.contains("/spider/action/scan")) {
+                    String u = java.net.URLDecoder.decode(x.getRequestURI().getRawQuery().replaceAll(".*url=([^&]*).*", "$1"), StandardCharsets.UTF_8);
+                    scans.add(u);
+                    body = "{\"scan\":\"" + (2 + scans.size()) + "\"}";
+                }
                 else if (path.contains("/spider/action/stop")) stopCalls.incrementAndGet();
                 else if (path.contains("/spider/action/pause")) pauseCalls.incrementAndGet();
                 else if (path.contains("/spider/action/resume")) resumeCalls.incrementAndGet();
-                else if (path.contains("/spider/view/status")) { statusCalls.incrementAndGet(); body = "{\"status\":\"" + crawlStatus + "\"}"; }
+                else if (path.contains("/spider/view/status")) {
+                    statusCalls.incrementAndGet();
+                    int id = Integer.parseInt(x.getRequestURI().getRawQuery().replaceAll(".*scanId=(\\d+).*", "$1"));
+                    body = "{\"status\":\"" + statusOf.applyAsInt(id) + "\"}";
+                }
                 else if (path.contains("/ascan/action/scan")) body = "{\"scan\":\"7\"}";
                 else if (path.contains("/ascan/view/status")) body = "{\"status\":\"" + auditStatus + "\"}";
                 else if (path.contains("/opensuitegate/view/ruleSteps")) body = "{\"rules\":\"\",\"steps\":\"\",\"names\":\"\",\"addresses\":\"\",\"next\":\"0\",\"more\":\"0\"}";
