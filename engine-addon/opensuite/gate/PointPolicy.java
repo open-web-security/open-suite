@@ -33,9 +33,14 @@ public final class PointPolicy {
      * @param maxPerRequest the most points used in one request; 0 or less for no limit
      * @param frequentKinds the kinds of point that are treated as frequent, as a sum of the bits above; 0 for none
      * @param frequentAfter a frequent point is audited in this many requests; the requests after are left without it
+     * @param firstArrayElementOnly only the first element of each array is used (see {@link ArrayPoints})
      */
-    public record Setting(int maxPerRequest, int frequentKinds, int frequentAfter) {
-        public static final Setting OFF = new Setting(0, 0, 0);
+    public record Setting(int maxPerRequest, int frequentKinds, int frequentAfter, boolean firstArrayElementOnly) {
+        public static final Setting OFF = new Setting(0, 0, 0, false);
+
+        /** A setting that uses every element of an array (for callers and tests that do not set it). */
+        public Setting(int maxPerRequest, int frequentKinds, int frequentAfter) { this(maxPerRequest, frequentKinds, frequentAfter, false); }
+
         /** The largest number accepted for a limit; more would only make the memory kept for frequent points unbounded in practice. */
         public static final int MOST = 10_000;
         public static final int ALL_KINDS = QUERY | BODY | COOKIE | HEADERS | PATH;
@@ -45,15 +50,18 @@ public final class PointPolicy {
          * from 0 to {@link #MOST}, kinds that are some of the known ones, and a number of requests whenever there are kinds, and none
          * when there are not.
          */
-        public static Setting checked(int max, int kinds, int after) {
+        public static Setting checked(int max, int kinds, int after) { return checked(max, kinds, after, false); }
+
+        /** As {@link #checked(int, int, int)}, with whether only the first element of an array is used. */
+        public static Setting checked(int max, int kinds, int after, boolean firstArrayElementOnly) {
             if (max < 0 || max > MOST) throw new IllegalArgumentException("max");
             if (kinds < 0 || (kinds & ~ALL_KINDS) != 0) throw new IllegalArgumentException("frequentKinds");
             if (after < 0 || after > MOST || (kinds != 0) != (after != 0)) throw new IllegalArgumentException("frequentAfter");
-            return new Setting(max, kinds, after);
+            return new Setting(max, kinds, after, firstArrayElementOnly);
         }
 
         /** Whether this setting leaves out anything at all. */
-        public boolean limits() { return maxPerRequest > 0 || (frequentKinds != 0 && frequentAfter > 0); }
+        public boolean limits() { return maxPerRequest > 0 || (frequentKinds != 0 && frequentAfter > 0) || firstArrayElementOnly; }
     }
 
     private volatile Setting setting = Setting.OFF;
@@ -102,6 +110,9 @@ public final class PointPolicy {
             }
             return kept;
         }
+
+        /** Whether only the first element of each array is used. */
+        public boolean firstArrayElementOnly() { return s.firstArrayElementOnly(); }
 
         /** The points were asked for again, as one request's points are when the engine starts over: give back what was taken for them. */
         public synchronized void giveBack(int count) {

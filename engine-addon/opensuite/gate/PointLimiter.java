@@ -128,6 +128,20 @@ public final class PointLimiter extends VariantFactory {
         return 0;
     }
 
+    /** Whether the names of this way's points tell the elements of an array: a JSON body, a query, a form or a multipart body. */
+    static boolean namesTellArrays(Variant v) {
+        return v instanceof VariantJSONQuery || repeatedNames(v);
+    }
+
+    /**
+     * Whether a name that comes again in this way's points is another element of one array: it is in a query, a form or a
+     * multipart body, where a name given twice is an array to most applications, and not in a structured body, where
+     * the leaves of different objects share the names of their keys.
+     */
+    static boolean repeatedNames(Variant v) {
+        return v instanceof VariantURLQuery || v instanceof VariantFormQuery || v instanceof VariantMultipartFormParameters;
+    }
+
     /** One way of taking a request apart, with only the points the policy allows; everything else is the engine's own. */
     private static final class Limited implements Variant {
         private final Variant inner;
@@ -155,6 +169,13 @@ public final class PointLimiter extends VariantFactory {
         public synchronized List<NameValuePair> getParamList() {
             if (points != null) return points;
             List<NameValuePair> all = inner.getParamList();
+            if (budget.firstArrayElementOnly()) {
+                List<String> everyName = new ArrayList<>(all.size());
+                for (NameValuePair p : all) everyName.add(p.getName());
+                List<NameValuePair> firsts = new ArrayList<>();
+                for (int i : ArrayPoints.use(true, namesTellArrays(inner), repeatedNames(inner), everyName)) firsts.add(all.get(i));
+                all = firsts;
+            }
             List<String> names = new ArrayList<>(all.size());
             for (NameValuePair p : all) names.add(p.getName());
             List<NameValuePair> kept = new ArrayList<>();

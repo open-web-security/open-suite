@@ -790,10 +790,17 @@ public final class ZapApi {
     public static final int FAILED_NEEDS_GATE = 9;
     /** Version 9 limits the insertion points an audit uses. */
     public static final int POINT_LIMITS_NEEDS_GATE = 9;
+    /** Version 10 can leave out all but the first element of an array. */
+    public static final int ARRAY_POINTS_NEEDS_GATE = 10;
+
+    /** The version of the add-on these limits need. */
+    public static int gateNeededFor(ScanConfig.PointLimits limits) {
+        return limits.firstArrayElementOnly() ? ARRAY_POINTS_NEEDS_GATE : POINT_LIMITS_NEEDS_GATE;
+    }
 
     /**
      * Limit the insertion points the audit uses from now on, or lift the limit with {@link ScanConfig.PointLimits#OFF}. The
-     * engine itself has no such setting, so this is Open Suite's add-on's: it needs version {@link #POINT_LIMITS_NEEDS_GATE}.
+     * engine itself has no such setting, so this is Open Suite's add-on's: it needs the version {@link #gateNeededFor} gives.
      * What the engine learnt of frequent points in an earlier scan is forgotten.
      *
      * @return whether the engine can apply the limits; false when the add-on could not put itself in front of the engine's points
@@ -801,7 +808,8 @@ public final class ZapApi {
     public boolean setPointLimits(ScanConfig.PointLimits limits) throws Exception {
         JsonValue v = checked(call("opensuitegate", "action", "pointLimits", p("max", String.valueOf(limits.maxPerRequest()),
                 "frequentKinds", String.valueOf(engineKinds(limits.frequentKinds())),
-                "frequentAfter", String.valueOf(limits.frequentKinds() == 0 ? 0 : ScanConfig.PointLimits.FREQUENT_AFTER))));
+                "frequentAfter", String.valueOf(limits.frequentKinds() == 0 ? 0 : ScanConfig.PointLimits.FREQUENT_AFTER),
+                "firstArrayElement", limits.firstArrayElementOnly() ? "1" : "0")));
         return "true".equals(str(v, "applicable"));
     }
 
