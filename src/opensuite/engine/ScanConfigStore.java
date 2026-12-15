@@ -85,6 +85,7 @@ public final class ScanConfigStore {
         p.setProperty("crawlPausePercent", String.valueOf(o.crawlPause().percent()));
         p.setProperty("pointsMax", String.valueOf(o.points().maxPerRequest()));
         p.setProperty("pointsFrequent", String.valueOf(o.points().frequentKinds()));
+        p.setProperty("pointsFirstArrayOnly", String.valueOf(o.points().firstArrayElementOnly()));
         if (o.skips() != null) {
             p.setProperty("skips", String.valueOf(o.skips().size()));
             for (int i = 0; i < o.skips().size(); i++) {
@@ -147,7 +148,7 @@ public final class ScanConfigStore {
                 bool(p, "graphqlCommon", d.graphqlCommon()), num(p, "sitemapMax", d.sitemapMax()),
                 bool(p, "apiDefinitions", d.apiDefinitions()), bool(p, "wsdl", d.wsdl()), bool(p, "graphql", d.graphql()),
                 new ScanConfig.PauseLimits(num(p, "crawlPauseConsecutive", 0), num(p, "crawlPausePercent", 0)),
-                new ScanConfig.PointLimits(num(p, "pointsMax", 0), num(p, "pointsFrequent", 0)));
+                new ScanConfig.PointLimits(num(p, "pointsMax", 0), num(p, "pointsFrequent", 0), bool(p, "pointsFirstArrayOnly", false)));
     }
 
     public static boolean delete(String name) {

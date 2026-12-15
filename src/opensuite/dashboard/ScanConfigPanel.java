@@ -136,7 +136,7 @@ public final class ScanConfigPanel extends JPanel {
     /** The structured body formats the entire-body insertion point covers; a loaded configuration can narrow them. */
     private int rpcFormats = ScanConfig.RPC_MULTIPART | ScanConfig.RPC_XML | ScanConfig.RPC_JSON | ScanConfig.RPC_GWT | ScanConfig.RPC_ODATA;
     private final JCheckBox nested = Ui.check("Use nested insertion points", true);
-    private final JCheckBox arrayPoints = Ui.check("Create insertion points for all array elements", false);
+    private final JCheckBox arrayPoints = Ui.check("Create insertion points for all array elements", true);
     private final JTextField maxPoints = num("", 74);
     private final JCheckBox[] relocate = {
             Ui.check("URL to body", false), Ui.check("URL to cookie", false), Ui.check("Body to URL", false),
@@ -264,7 +264,7 @@ public final class ScanConfigPanel extends JPanel {
                 skipIneffective, maintainSession, followRedirects, parallelPhases, consolidatePassive,
                 failChecks, failPoints, failItems, failPct, followUpPasses,
                 jsStatic, jsMissing, jsOutOfScope, jsDynamicSecs, jsStaticSecs,
-                ipName, nested, arrayPoints);
+                ipName, nested);
         notYet(relocate);
         // The engine does not tell a parameter's name or an entire body apart as kinds of point.
         notYet(frequent[FREQUENT_NAME], frequent[FREQUENT_ENTIRE_BODY]);
@@ -548,7 +548,7 @@ public final class ScanConfigPanel extends JPanel {
                 Ui.note("Whether payloads are also placed inside data nested within a value, such as JSON carried in a URL parameter."),
                 nested);
         p.section("Array insertion points",
-                Ui.note("Whether payloads go into every element of an array or into one value only. This covers JSON arrays and repeated or array-style URL, body and multipart parameters."),
+                Ui.note("Whether payloads go into every element of an array or into the first only. Arrays of objects are not covered: the fields of every object in one are still audited. This covers JSON arrays of values (a[0], a[1]) and repeated or array-style URL, body and multipart parameters (a[]=1&a[]=2, a=1&a=2); XML is not covered. Unticked, the audit sends fewer requests; the engine audits every element otherwise. Like the limits above, it applies to every scan running on the engine: the one that starts last sets it."),
                 arrayPoints);
         p.section("Insertion point limits",
                 Ui.note("The most insertion points used in one base request, in the order the engine lists them. A limit shortens the audit of requests with many parameters. The engine lists the points of the query and the body first, then the headers, the URL path and the cookies, so a low limit can leave the last ones out altogether. Leave it empty to use them all."),
@@ -658,6 +658,7 @@ public final class ScanConfigPanel extends JPanel {
         put(crawlTimeouts, o.crawlPause().consecutive(), true);
         put(crawlTimeoutPct, o.crawlPause().percent(), true);
         put(maxPoints, o.points().maxPerRequest(), true);
+        arrayPoints.setSelected(!o.points().firstArrayElementOnly());
         applyFrequent(o.points().frequentKinds());
         apiGraphqlCommon.setSelected(o.graphqlCommon());
         apiDefinitions.setSelected(o.apiDefinitions());
@@ -691,7 +692,7 @@ public final class ScanConfigPanel extends JPanel {
                 apiGraphqlCommon.isSelected(), intOf(sitemapItems, 0),
                 apiDefinitions.isSelected(), apiWsdl.isSelected(), apiGraphql.isSelected(),
                 new ScanConfig.PauseLimits(intOf(crawlTimeouts, 0), intOf(crawlTimeoutPct, 0)),
-                new ScanConfig.PointLimits(intOf(maxPoints, 0), frequentKinds()));
+                new ScanConfig.PointLimits(intOf(maxPoints, 0), frequentKinds(), !arrayPoints.isSelected()));
     }
 
     /** The kinds of point ticked as frequent, as the sum of their {@code INJECT_*} bits; the URL path has two boxes and either stands for it. */

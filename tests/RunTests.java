@@ -146,6 +146,7 @@ public final class RunTests {
         new opensuite.engine.RuleProgressTest().run();
         new opensuite.engine.FailureWatchTest().run();
         new opensuite.engine.PointLimitsTest().run();
+        new opensuite.engine.ArrayPointsTest().run();
         new opensuite.core.FreezeWatchTest().run();
         new opensuite.oast.CollaboratorServersTest().run();
         new opensuite.oast.CollaboratorRestartTest().run();

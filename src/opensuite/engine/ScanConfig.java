@@ -97,9 +97,14 @@ public record ScanConfig(
      * @param frequentKinds the kinds of point treated as frequent, as the sum of the {@code INJECT_*} bits of the kinds: a
      *                      point of one of these kinds that is found in many requests is audited in the first
      *                      {@link #FREQUENT_AFTER} of them only. 0 is none.
+     * @param firstArrayElementOnly only the first element of an array is audited, not each of them; the engine audits each
+     *                      by default. An element is told by its name, so the leaves of the objects inside an array are not.
      */
-    public record PointLimits(int maxPerRequest, int frequentKinds) {
-        public static final PointLimits OFF = new PointLimits(0, 0);
+    public record PointLimits(int maxPerRequest, int frequentKinds, boolean firstArrayElementOnly) {
+        public static final PointLimits OFF = new PointLimits(0, 0, false);
+
+        /** Limits that audit every element of an array. */
+        public PointLimits(int maxPerRequest, int frequentKinds) { this(maxPerRequest, frequentKinds, false); }
         /** The number of requests a frequent point is audited in. */
         public static final int FREQUENT_AFTER = 10;
         /** The kinds of point the engine tells apart, which are the ones that can be called frequent. */
@@ -108,7 +113,7 @@ public record ScanConfig(
             maxPerRequest = Math.max(0, maxPerRequest);
             frequentKinds &= FREQUENT_KINDS;
         }
-        public boolean any() { return maxPerRequest > 0 || frequentKinds != 0; }
+        public boolean any() { return maxPerRequest > 0 || frequentKinds != 0 || firstArrayElementOnly; }
     }
 
     /**

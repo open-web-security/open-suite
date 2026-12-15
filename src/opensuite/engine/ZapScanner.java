@@ -870,12 +870,25 @@ public final class ZapScanner {
      * take its place), the task's log, its card and the alerts say so, and the audit uses every point.
      */
     void applyPointLimits(ScanConfig cfg, ScanTask task) {
-        ScanConfig.PointLimits limits = cfg.more().points();
+        ScanConfig.PointLimits asked = cfg.more().points();
         String why;
         try {
-            if (api.gateVersion() < ZapApi.POINT_LIMITS_NEEDS_GATE) {
+            int gate = api.gateVersion();
+            // An add-on that can limit but cannot leave out array elements still applies the rest, and says what it leaves.
+            ScanConfig.PointLimits limits = asked;
+            if (asked.firstArrayElementOnly() && gate < ZapApi.ARRAY_POINTS_NEEDS_GATE) {
+                limits = new ScanConfig.PointLimits(asked.maxPerRequest(), asked.frequentKinds(), false);
+                String what = "Not limiting the elements of arrays: the engine's Open Suite add-on is older than version " + ZapApi.ARRAY_POINTS_NEEDS_GATE
+                        + ". The audit will use every element.";
+                task.log(what);
+                task.setCaution("not limiting array elements", what);
+                ctx.alert("scanner", "Scan " + task.number + ": " + what);
+            }
+            if (gate < ZapApi.POINT_LIMITS_NEEDS_GATE) {
                 if (!limits.any()) return;   // an add-on that cannot limit has no limit to lift
                 why = "the engine's Open Suite add-on is older than version " + ZapApi.POINT_LIMITS_NEEDS_GATE;
+            } else if (asked.firstArrayElementOnly() && gate < ZapApi.ARRAY_POINTS_NEEDS_GATE && !limits.any()) {
+                return;   // the array setting was the only limit, and has been said; there is none to apply or to lift
             } else if (api.setPointLimits(limits)) {
                 if (limits.any()) task.log(describe(limits));
                 return;
@@ -884,7 +897,7 @@ public final class ZapScanner {
         } catch (Exception e) {
             why = String.valueOf(e.getMessage());
         }
-        if (!limits.any()) { task.log("Insertion point limits could not be lifted: " + why); return; }
+        if (!asked.any()) { task.log("Insertion point limits could not be lifted: " + why); return; }
         String what = "Not limiting the insertion points: " + why + ". The audit will use all of them.";
         task.log(what);
         task.setCaution("not limiting the insertion points", what);
@@ -898,6 +911,8 @@ public final class ZapScanner {
         if (l.maxPerRequest() > 0 && l.frequentKinds() != 0) b.append(";");
         if (l.frequentKinds() != 0)
             b.append(" a point that keeps coming back is audited in the first ").append(ScanConfig.PointLimits.FREQUENT_AFTER).append(" requests it is in");
+        if (l.firstArrayElementOnly())
+            b.append(l.maxPerRequest() > 0 || l.frequentKinds() != 0 ? ";" : "").append(" only the first element of an array of values");
         return b.append('.').toString();
     }
 

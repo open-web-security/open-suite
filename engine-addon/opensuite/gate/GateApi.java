@@ -60,7 +60,7 @@ public class GateApi extends ApiImplementor {
         addApiView(new ApiView(VIEW_COPIES));
         addApiView(new ApiView(VIEW_OUTCOMES, new String[]{"site"}));
         addApiAction(new ApiAction(ACTION_RECORD, new String[]{"file"}));
-        addApiAction(new ApiAction(ACTION_POINT_LIMITS, new String[]{"max", "frequentKinds", "frequentAfter"}));
+        addApiAction(new ApiAction(ACTION_POINT_LIMITS, new String[]{"max", "frequentKinds", "frequentAfter"}, new String[]{"firstArrayElement"}));
     }
 
     @Override public String getPrefix() { return PREFIX; }
@@ -89,7 +89,9 @@ public class GateApi extends ApiImplementor {
     private static ApiResponse pointLimits(JSONObject params) throws ApiException {
         PointPolicy.Setting s;
         try {
-            s = PointPolicy.Setting.checked(number(params, "max"), number(params, "frequentKinds"), number(params, "frequentAfter"));
+            int first = number(params, "firstArrayElement");
+            if (first != 0 && first != 1) throw new IllegalArgumentException("firstArrayElement");
+            s = PointPolicy.Setting.checked(number(params, "max"), number(params, "frequentKinds"), number(params, "frequentAfter"), first == 1);
         } catch (IllegalArgumentException e) {
             throw new ApiException(ApiException.Type.ILLEGAL_PARAMETER, e.getMessage());
         }

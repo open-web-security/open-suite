@@ -197,6 +197,25 @@ public final class ScanWizardTest {
                     "Entire body: its place among the types is live, and its place among the frequent ones is greyed");
         });
 
+        check("the array box is live, ticked as the engine audits, and unticking it asks for the first element only", () -> {
+            ScanConfigPanel panel = new ScanConfigPanel(ScanConfigPanel.Mode.CRAWL_AND_AUDIT);
+            panel.apply(ScanConfigPanel.customDefaults());
+            String label = "Create insertion points for all array elements";
+            javax.swing.JCheckBox box = checkBoxes(panel).stream().filter(c -> c.getText().equals(label)).findFirst().orElse(null);
+            Expect.isTrue(box != null && box.isEnabled() && !ScanConfigPanel.NOT_YET.equals(box.getToolTipText()), "a live box");
+            Expect.isTrue(box.isSelected(), "ticked: every element is audited, as before");
+            Expect.isFalse(panel.config().more().points().firstArrayElementOnly(), "so nothing is left out");
+            box.setSelected(false);
+            Expect.isTrue(panel.config().more().points().firstArrayElementOnly(), "unticked asks for the first element only");
+            opensuite.engine.ScanConfig base = panel.config();
+            panel.apply(base.with(new opensuite.engine.ScanConfig.Options(true, true, true, true, "", -1, -1, 0, 0, null, false, 0, true, true, true,
+                    opensuite.engine.ScanConfig.PauseLimits.OFF, new opensuite.engine.ScanConfig.PointLimits(0, 0, false))));
+            Expect.isTrue(box.isSelected(), "a configuration that audits every element ticks it");
+            panel.apply(base.with(new opensuite.engine.ScanConfig.Options(true, true, true, true, "", -1, -1, 0, 0, null, false, 0, true, true, true,
+                    opensuite.engine.ScanConfig.PauseLimits.OFF, new opensuite.engine.ScanConfig.PointLimits(0, 0, true))));
+            Expect.isFalse(box.isSelected(), "one that audits the first only unticks it");
+        });
+
         check("the options of a custom configuration reach the engine's settings and survive saving", () -> {
             ScanConfigPanel panel = new ScanConfigPanel(ScanConfigPanel.Mode.CRAWL_AND_AUDIT);
             panel.apply(ScanConfigPanel.customDefaults());

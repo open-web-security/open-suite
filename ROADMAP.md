@@ -31,7 +31,6 @@ All of these are on one page: Dashboard > New scan > Scan configuration, with Cu
 |---|---|
 | Crawl behaviour > Crawl strategy, and Crawl speed under View advanced settings | `OT-SCAN-CRAWL-STRATEGY` |
 | Crawl behaviour > Handling repeated timeouts during crawl: consecutive authentication failures, and follow-up passes to retry requests that got no answer | `OT-SCAN-CRAWL-TIMEOUTS` |
-| Insertion points strategy > Array insertion points | `OT-SCAN-POINTS-ARRAY` |
 | Scan checks > Applying the ticked checks to this scan only | `OT-SCAN-CHECKS` |
 | Audit behaviour > Handling repeated timeouts during audit | `OT-SCAN-AUDIT-TIMEOUTS` |
 | Insertion points strategy > Nested insertion points | `OT-SCAN-POINTS-NESTED` |
@@ -45,4 +44,4 @@ All of these are on one page: Dashboard > New scan > Scan configuration, with Cu
 | Discovery logic > Click all pointer clickable elements, and Application uses fragments for routing | `OT-SCAN-CLICKS` |
 | JavaScript analysis > Static analysis, missing site resources and the two time limits | `OT-SCAN-JAVASCRIPT` |
 
-20 open items.
+19 open items.
