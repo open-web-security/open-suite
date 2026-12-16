@@ -103,14 +103,24 @@ public final class RestApi {
     /** The number of requests being served just now. */
     int serving() { return MOST_AT_ONCE - serving.availablePermits(); }
 
-    /** Say, in a few bytes that cannot wait on the client, that the service is full, and close. */
+    /** The answer to a client that comes when the service is full. */
+    static String busyAnswer() {
+        byte[] out = "{\"error\":\"The service is serving as many requests as it takes at once. Try again shortly.\"}".getBytes(StandardCharsets.UTF_8);
+        return "HTTP/1.1 503 Service Unavailable\r\nRetry-After: 1\r\nContent-Type: application/json; charset=utf-8\r\n"
+                + "Content-Length: " + out.length + "\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n" + new String(out, StandardCharsets.UTF_8);
+    }
+
+    /** How long the accept loop waits for what a client sent before it was turned away, so closing does not reset the answer away. */
+    private static final int TURN_AWAY_DRAIN_MS = 20;
+
+    /** Say that the service is full, in a few bytes that cannot wait on the client, and close. */
     private static void turnAway(Socket c) {
         try (c) {
             c.setSoTimeout(1_000);
-            byte[] out = "{\"error\":\"The service is serving as many requests as it takes at once. Try again shortly.\"}".getBytes(StandardCharsets.UTF_8);
-            c.getOutputStream().write(("HTTP/1.1 503 Service Unavailable\r\nRetry-After: 1\r\nContent-Type: application/json; charset=utf-8\r\n"
-                    + "Content-Length: " + out.length + "\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n").getBytes(StandardCharsets.ISO_8859_1));
-            c.getOutputStream().write(out);
+            c.getOutputStream().write(busyAnswer().getBytes(StandardCharsets.UTF_8));
+            c.shutdownOutput();
+            c.setSoTimeout(TURN_AWAY_DRAIN_MS);
+            c.getInputStream().read(new byte[8192]);
         } catch (IOException ignored) { }
     }
 

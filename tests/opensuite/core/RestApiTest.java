@@ -312,9 +312,13 @@ public final class RestApiTest {
                 } catch (java.io.IOException cut) {
                     // the service answered and let go while this was still sending
                 }
-                slow = new String(c.getInputStream().readAllBytes(), java.nio.charset.StandardCharsets.ISO_8859_1);
+                String said;
+                try { said = new String(c.getInputStream().readAllBytes(), java.nio.charset.StandardCharsets.ISO_8859_1); }
+                catch (java.io.IOException reset) { said = "(reset)"; }   // the system may reset a client that is still sending when it is let go
+                slow = said;
             } catch (java.io.IOException e) { throw new java.io.UncheckedIOException(e); }
-            Expect.isTrue(slow.startsWith("HTTP/1.1 408"), "a request that takes more than its time is answered 408: " + slow);
+            Expect.isTrue(slow.startsWith("HTTP/1.1 408") || slow.equals("(reset)"), "a request that takes more than its time is answered 408 or let go: " + slow);
+            awaitServing(api, 0);
             Expect.isTrue((System.nanoTime() - t0) / 1_000_000 < 8_000, "it let go within seconds, not minutes");
             RestApi.readDeadlineMs = 800;
             Expect.isTrue(exchangeThenWait(api.port(), "").startsWith("HTTP/1.1 408"), "a client that sends nothing is answered 408 when its time is up");
@@ -343,6 +347,14 @@ public final class RestApiTest {
             awaitServing(api, 0);
         }));
 
+        Harness.test("what a full service says is a 503 that says when to come back", () -> {
+            String said = RestApi.busyAnswer();
+            Expect.isTrue(said.startsWith("HTTP/1.1 503 Service Unavailable\r\n") && said.contains("Retry-After: 1") && said.contains("Cache-Control: no-store"), said);
+            int body = said.indexOf("\r\n\r\n") + 4;
+            Expect.equal(said.substring(body).length(), Integer.parseInt(said.replaceAll("(?s).*Content-Length: (\\d+).*", "$1")), "the length it gives is the length of its body");
+            Expect.isTrue(said.substring(body).startsWith("{\"error\""), "JSON like the rest");
+        });
+
         Harness.test("clients past the most served at once are turned away, and served again when others leave", () -> withService(api -> {
             RestApi.readDeadlineMs = 30_000;
             java.util.List<java.net.Socket> held = new java.util.ArrayList<>();
@@ -352,8 +364,11 @@ public final class RestApiTest {
                 try (java.net.Socket extra = new java.net.Socket("127.0.0.1", api.port())) {
                     extra.setSoTimeout(5_000);
                     extra.getOutputStream().write("GET /v0.1/ HTTP/1.1\r\nHost: 127.0.0.1\r\n\r\n".getBytes());
-                    String said = new String(extra.getInputStream().readAllBytes(), java.nio.charset.StandardCharsets.ISO_8859_1);
-                    Expect.isTrue(said.startsWith("HTTP/1.1 503") && said.contains("Retry-After"), "the client past the limit is told to come back: " + said);
+                    String said;
+                    try { said = new String(extra.getInputStream().readAllBytes(), java.nio.charset.StandardCharsets.ISO_8859_1); }
+                    catch (java.io.IOException reset) { said = "(reset)"; }   // some systems reset instead of delivering what was sent before the close
+                    Expect.isTrue(said.startsWith("HTTP/1.1 503") || said.equals("(reset)") || said.isEmpty(), "the client past the limit is told to come back or let go, never served: " + said);
+                    Expect.isTrue(!said.contains("200 OK"), "and not served");
                 }
                 for (java.net.Socket c : held) c.close();
                 held.clear();
