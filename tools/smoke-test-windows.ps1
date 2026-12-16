@@ -4,8 +4,10 @@
 # in a small local target, and when the app is killed the engine and every
 # browser it started go with it.
 #
-# It turns on the REST API (loopback, no key) in this user's settings, so it is
-# meant for a throwaway machine such as a CI runner. Usage:
+# It turns on the REST API (loopback, no key) in this user's settings for as long
+# as it runs, and puts the two settings back as they were when it ends. While it
+# runs the API is open on this machine, so it is still meant for a throwaway
+# machine such as a CI runner. Usage:
 #   powershell -ExecutionPolicy Bypass -File tools\smoke-test-windows.ps1 [path\to\OpenSuite]
 param([string]$App = (Join-Path (Split-Path -Parent $PSScriptRoot) 'build\windows\OpenSuite'))
 $ErrorActionPreference = 'Stop'
@@ -15,6 +17,8 @@ $Java = Join-Path $App 'runtime\bin\java.exe'
 $Work = Join-Path ([IO.Path]::GetTempPath()) ("opensuite-smoke-" + [Guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Force $Work | Out-Null
 $target = $null
+# What the two REST settings held before the test, or - for nothing; nothing until the test has changed them.
+$RestWas = $null
 
 function Ok($what) { Write-Host "ok   $what" }
 # Everything running from the app's folder, apart from this test's own target (it borrows the app's Java).
@@ -23,6 +27,8 @@ function Cleanup {
     Ours | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
     if ($target -and -not $target.HasExited) { Stop-Process -Id $target.Id -Force -ErrorAction SilentlyContinue }
     Start-Sleep -Seconds 1
+    # The two REST settings go back as they were: a real user's machine is not left with the API open.
+    if ($RestWas -and $RestWas.Count -eq 2 -and (Test-Path "$Work\Prefs.java")) { try { & $Java "$Work\Prefs.java" back $RestWas[0] $RestWas[1] | Out-Null } catch { } }
     Remove-Item -Recurse -Force $Work -ErrorAction SilentlyContinue
 }
 function Fail($what) {
@@ -91,9 +97,17 @@ if (-not $up) { Fail 'the test target did not start' }
 Set-Content -Encoding ascii "$Work\Prefs.java" @'
 public class Prefs { public static void main(String[] a) throws Exception {
     var p = java.util.prefs.Preferences.userRoot().node("opensuite.v1");
-    p.put("rest.running", "true"); p.put("rest.noKey", "true"); p.flush(); } }
+    String[] keys = { "rest.running", "rest.noKey" };
+    if (a.length == 3 && a[0].equals("back")) {
+        // What each held before the test, or - for nothing.
+        for (int i = 0; i < 2; i++) { if (a[i + 1].equals("-")) p.remove(keys[i]); else p.put(keys[i], a[i + 1]); }
+    } else {
+        System.out.println(p.get(keys[0], "-") + " " + p.get(keys[1], "-"));
+        for (String k : keys) p.put(k, "true");
+    }
+    p.flush(); } }
 '@
-& $Java "$Work\Prefs.java"
+$RestWas = @(([string](& $Java "$Work\Prefs.java" | Select-Object -Last 1)).Trim() -split ' ')
 
 # A project on the command line skips the startup dialog.
 Start-Process "$App\OpenSuite.exe" -ArgumentList "`"$Work\smoke.osuite`"" -RedirectStandardOutput "$Work\app.log" -RedirectStandardError "$Work\app.err"
@@ -119,7 +133,7 @@ if (-not ((& curl.exe -fs "$Rest/history?limit=50") -match 'https://example.com/
 Ok 'history holds the requests'
 
 Set-Content -Encoding ascii "$Work\scan.json" '{"urls":["http://127.0.0.1:8765/"],"audit":true}'
-& curl.exe -fs -X POST "$Rest/scan" -d "@$Work\scan.json" -o NUL
+& curl.exe -fs -X POST "$Rest/scan" -H 'Content-Type: application/json' -d "@$Work\scan.json" -o NUL
 $status = ''
 foreach ($i in 1..120) {
     $status = [string](& curl.exe -fs "$Rest/scan/1")
@@ -139,7 +153,7 @@ $again = ''
 if (-not (Select-String -Quiet -Path "$Work\target.log" -Pattern '^/js-only-page')) {
     Write-Host 'the browser crawl missed the script-only page; crawling once more'
     Set-Content -Encoding ascii "$Work\crawl.json" '{"urls":["http://127.0.0.1:8765/"],"audit":false}'
-    $made = [string](& curl.exe -fs -X POST "$Rest/scan" -d "@$Work\crawl.json")
+    $made = [string](& curl.exe -fs -X POST "$Rest/scan" -H 'Content-Type: application/json' -d "@$Work\crawl.json")
     if ($made -match '"task_id":(\d+)') {
         $id = $Matches[1]
         foreach ($i in 1..60) {

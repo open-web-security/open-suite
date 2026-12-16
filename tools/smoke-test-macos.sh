@@ -5,8 +5,10 @@
 # in a small local target, and when the app is killed the engine and every
 # browser it started go with it.
 #
-# It turns on the REST API (loopback, no key) in this user's settings, so it is
-# meant for a throwaway machine such as a CI runner. Usage:
+# It turns on the REST API (loopback, no key) in this user's settings for as long
+# as it runs, and puts the two settings back as they were when it ends, however
+# it ends. While it runs the API is open on this machine, so it is still meant
+# for a throwaway machine such as a CI runner. Usage:
 #   tools/smoke-test-macos.sh [path/to/OpenSuite.app]
 set -euo pipefail
 DIR="$(cd "$(dirname "$0")/.." && pwd)"
@@ -14,9 +16,13 @@ APP="${1:-$DIR/build/mac/OpenSuite.app}"
 JAVA="$APP/Contents/runtime/Contents/Home/bin/java"
 WORK="$(mktemp -d)"
 APP_PID=""; TARGET_PID=""
+# What the two REST settings held before the test, or - for nothing; empty until the test has changed them.
+REST_WAS=""
 cleanup() {
     [ -n "$APP_PID" ] && kill -9 "$APP_PID" 2>/dev/null || true
     [ -n "$TARGET_PID" ] && kill "$TARGET_PID" 2>/dev/null || true
+    # The two REST settings go back as they were: a real user's machine is not left with the API open.
+    [ -n "$REST_WAS" ] && "$JAVA" "$WORK/Prefs.java" back $REST_WAS >/dev/null 2>&1 || true
     rm -rf "$WORK"
 }
 trap cleanup EXIT
@@ -69,9 +75,17 @@ curl -fs -o /dev/null http://127.0.0.1:8765/ || fail "the test target did not st
 cat > "$WORK/Prefs.java" <<'EOF'
 public class Prefs { public static void main(String[] a) throws Exception {
     var p = java.util.prefs.Preferences.userRoot().node("opensuite.v1");
-    p.put("rest.running", "true"); p.put("rest.noKey", "true"); p.flush(); } }
+    String[] keys = { "rest.running", "rest.noKey" };
+    if (a.length == 3 && a[0].equals("back")) {
+        // What each held before the test, or - for nothing.
+        for (int i = 0; i < 2; i++) { if (a[i + 1].equals("-")) p.remove(keys[i]); else p.put(keys[i], a[i + 1]); }
+    } else {
+        System.out.println(p.get(keys[0], "-") + " " + p.get(keys[1], "-"));
+        for (String k : keys) p.put(k, "true");
+    }
+    p.flush(); } }
 EOF
-"$JAVA" "$WORK/Prefs.java"
+REST_WAS="$("$JAVA" "$WORK/Prefs.java" | tail -1)"
 
 # A project on the command line skips the startup dialog.
 "$APP/Contents/MacOS/OpenSuite" "$WORK/smoke.osuite" >"$WORK/app.log" 2>&1 &
@@ -103,7 +117,7 @@ ok "HTTPS through the proxy, trusting its CA"
 curl -fs "$REST/history?limit=50" | grep -q 'https://example.com/' || fail "history holds the HTTPS request"
 ok "history holds the requests"
 
-curl -fs -X POST "$REST/scan" -d '{"urls":["http://127.0.0.1:8765/"],"audit":true}' -o /dev/null
+curl -fs -X POST "$REST/scan" -H 'Content-Type: application/json' -d '{"urls":["http://127.0.0.1:8765/"],"audit":true}' -o /dev/null
 status=""
 for _ in $(seq 1 120); do
     status="$(curl -fs "$REST/scan/1" || true)"
