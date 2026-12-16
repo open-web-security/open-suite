@@ -16,6 +16,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.Semaphore;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -27,7 +28,9 @@ import java.util.regex.Pattern;
  * Paths are {@code /v0.1/...}, or {@code /<api key>/v0.1/...} when keys are
  * required. The service only ever listens on the address in the service URL,
  * which is the loopback address unless changed, and it has no access beyond
- * what the endpoints below give.
+ * what the endpoints below give. A request from a web page (it carries an Origin),
+ * one whose Host is a name other than an address or localhost, and a POST that is
+ * not {@code application/json} are refused, see {@link #refusal}.
  *
  * <pre>
  * GET  /v0.1/                                   this list of endpoints
@@ -50,6 +53,9 @@ public final class RestApi {
     private volatile ServerSocket server;
     private volatile String boundTo = "";
     private volatile String problem = "";
+    /** The most requests served at once; a client past that is turned away, so a flood cannot take every thread. */
+    static final int MOST_AT_ONCE = 64;
+    private final Semaphore serving = new Semaphore(MOST_AT_ONCE);
 
     /** The scans started here: task id to the URLs asked for and the first task number that belongs to it. */
     private record Started(List<String> urls, int afterTask, long at) {}
@@ -98,7 +104,8 @@ public final class RestApi {
         while (!s.isClosed()) {
             try {
                 Socket c = s.accept();
-                Thread t = new Thread(() -> serve(c), "rest-api-request");
+                if (!serving.tryAcquire()) { try { c.close(); } catch (IOException ignored) { } continue; }
+                Thread t = new Thread(() -> { try { serve(c); } finally { serving.release(); } }, "rest-api-request");
                 t.setDaemon(true);
                 t.start();
             } catch (IOException e) {
@@ -123,7 +130,8 @@ public final class RestApi {
             try { length = Integer.parseInt(String.valueOf(req.header("Content-Length")).trim()); } catch (NumberFormatException ignored) { }
             length = Math.max(0, Math.min(length, 1024 * 1024));
             byte[] body = in.readNBytes(length);
-            String[] answer = handle(req.method(), req.requestTarget(), new String(body, StandardCharsets.UTF_8));
+            String[] refused = refusal(req, boundTo);
+            String[] answer = refused != null ? refused : handle(req.method(), req.requestTarget(), new String(body, StandardCharsets.UTF_8));
             byte[] out = answer[1].getBytes(StandardCharsets.UTF_8);
             StringBuilder h = new StringBuilder("HTTP/1.1 ").append(answer[0]).append("\r\n")
                     .append("Content-Type: application/json; charset=utf-8\r\n")
@@ -138,6 +146,55 @@ public final class RestApi {
         } catch (Exception e) {
             Debug.error("rest api request failed", e);
         }
+    }
+
+    /**
+     * Why a request is turned away before its path is looked at, or null. The service listens on the
+     * loopback address, which a web page open in the user's own browser can reach too: a page may post
+     * to it from any site, and a name that the page's server moves to 127.0.0.1 afterwards (DNS
+     * rebinding) lets it read the answers. So a request must name an address or {@code localhost} as its
+     * host (or the host the service was told to listen on), must come from no web page (which would send
+     * an Origin), and a POST must be JSON, which a page can only send after a check the service never passes.
+     */
+    static String[] refusal(HttpMessage req, String boundTo) {
+        String host = hostOf(req.header("Host"));
+        if (host != null && !host.isEmpty() && !loopbackName(host) && !host.equalsIgnoreCase(hostOf(boundTo)))
+            return error("403 Forbidden", "The Host of the request is not an address of this service.");
+        if (req.header("Origin") != null)
+            return error("403 Forbidden", "A request made by a web page is refused.");
+        if ("POST".equalsIgnoreCase(req.method())) {
+            String type = String.valueOf(req.header("Content-Type")).toLowerCase(Locale.ROOT);
+            int semi = type.indexOf(';');
+            if (!(semi < 0 ? type : type.substring(0, semi)).trim().equals("application/json"))
+                return error("415 Unsupported Media Type", "Send the request as application/json.");
+        }
+        return null;
+    }
+
+    /** The host of a Host header or a URL, without port or brackets, or null. */
+    private static String hostOf(String hostOrUrl) {
+        if (hostOrUrl == null) return null;
+        String h = hostOrUrl.trim();
+        int scheme = h.indexOf("://");
+        if (scheme >= 0) {
+            h = h.substring(scheme + 3);
+            int slash = h.indexOf('/');
+            if (slash >= 0) h = h.substring(0, slash);
+        }
+        if (h.startsWith("[")) {
+            int close = h.indexOf(']');
+            return close < 0 ? h : h.substring(1, close);
+        }
+        int colon = h.lastIndexOf(':');
+        return colon >= 0 && h.indexOf(':') == colon ? h.substring(0, colon) : h;
+    }
+
+    private static final Pattern IPV6 = Pattern.compile("(?=.*:)[0-9a-fA-F:.]+");
+    private static final Pattern IPV4 = Pattern.compile("\\d{1,3}(?:\\.\\d{1,3}){3}");
+
+    /** An address written out, or localhost: a name the page's own server cannot move to this machine. */
+    private static boolean loopbackName(String host) {
+        return host.equalsIgnoreCase("localhost") || IPV4.matcher(host).matches() || IPV6.matcher(host).matches();
     }
 
     /** One request: the status line's code and text, the JSON body, and for a new scan its Location. */

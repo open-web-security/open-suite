@@ -12,6 +12,43 @@ public final class RestApiTest {
     public void run() {
         Harness.suite("rest api");
 
+        Harness.test("a request made by a web page, or to a name that is not this machine's, is refused", () -> {
+            String bound = "http://127.0.0.1:1337";
+            Expect.isTrue(RestApi.refusal(request("GET", "127.0.0.1:1337", null, null), bound) == null, "the address");
+            Expect.isTrue(RestApi.refusal(request("GET", "localhost:1337", null, null), bound) == null, "localhost");
+            Expect.isTrue(RestApi.refusal(request("GET", "[::1]:1337", null, null), bound) == null, "an IPv6 address");
+            Expect.isTrue(RestApi.refusal(request("GET", null, null, null), bound) == null, "a client that sends no Host");
+            Expect.isTrue(RestApi.refusal(request("GET", "evil.example:1337", null, null), bound)[0].startsWith("403"), "a rebound name");
+            Expect.isTrue(RestApi.refusal(request("GET", "127.0.0.1.evil.example", null, null), bound)[0].startsWith("403"), "an address inside a name");
+            Expect.isTrue(RestApi.refusal(request("GET", "127.0.0.1:1337", "http://evil.example", null), bound)[0].startsWith("403"), "an Origin");
+            Expect.isTrue(RestApi.refusal(request("GET", "scanner.lan:1337", null, null), "http://scanner.lan:1337") == null, "the host it was told to listen on");
+        });
+
+        Harness.test("a POST must be JSON", () -> {
+            String bound = "http://127.0.0.1:1337";
+            Expect.isTrue(RestApi.refusal(request("POST", "127.0.0.1", null, "application/json"), bound) == null, "json");
+            Expect.isTrue(RestApi.refusal(request("POST", "127.0.0.1", null, "Application/JSON; charset=utf-8"), bound) == null, "json with a charset");
+            Expect.isTrue(RestApi.refusal(request("POST", "127.0.0.1", null, "text/plain"), bound)[0].startsWith("415"), "text, which a form can send");
+            Expect.isTrue(RestApi.refusal(request("POST", "127.0.0.1", null, "application/x-www-form-urlencoded"), bound)[0].startsWith("415"), "a form");
+            Expect.isTrue(RestApi.refusal(request("POST", "127.0.0.1", null, null), bound)[0].startsWith("415"), "no type");
+            Expect.isTrue(RestApi.refusal(request("GET", "127.0.0.1", null, "text/plain"), bound) == null, "a GET has no body to type");
+        });
+
+        Harness.test("the service turns a web page's request away and answers a client's", () -> {
+            SuiteContext ctx = new SuiteContext();
+            Settings s = ctx.settings();
+            try {
+                s.set(RestApi.NO_KEY, "true");
+                s.set(RestApi.URL, "http://127.0.0.1:0");
+                s.set(RestApi.RUNNING, "true");
+                RestApi api = ctx.restApi();
+                Expect.isTrue(api.running() && api.port() > 0, "listening");
+                Expect.isTrue(exchange(api.port(), "GET /v0.1/ HTTP/1.1\r\nHost: 127.0.0.1\r\n\r\n").startsWith("HTTP/1.1 200"), "a client");
+                Expect.isTrue(exchange(api.port(), "GET /v0.1/history HTTP/1.1\r\nHost: rebound.example\r\n\r\n").startsWith("HTTP/1.1 403"), "a rebound name");
+                Expect.isTrue(exchange(api.port(), "POST /v0.1/scan HTTP/1.1\r\nHost: 127.0.0.1\r\nContent-Type: text/plain\r\nContent-Length: 2\r\n\r\n{}").startsWith("HTTP/1.1 415"), "a form post");
+            } finally { s.set(RestApi.RUNNING, "false"); s.remove(RestApi.RUNNING); s.remove(RestApi.URL); s.remove(RestApi.NO_KEY); }
+        });
+
         Harness.test("a request needs an enabled key unless keys are switched off", () -> {
             SuiteContext ctx = new SuiteContext();
             Settings s = ctx.settings();
@@ -147,5 +184,22 @@ public final class RestApiTest {
         Harness.test("text is escaped in the JSON it answers with", () -> {
             Expect.isTrue("\"a\\\"b\\\\c\\nd\\u0001\"".equals(RestApi.str("a\"b\\c\nd\u0001")), RestApi.str("a\"b\\c\nd\u0001"));
         });
+    }
+
+    private static HttpMessage request(String method, String host, String origin, String type) {
+        StringBuilder sb = new StringBuilder(method).append(" /v0.1/ HTTP/1.1\r\n");
+        if (host != null) sb.append("Host: ").append(host).append("\r\n");
+        if (origin != null) sb.append("Origin: ").append(origin).append("\r\n");
+        if (type != null) sb.append("Content-Type: ").append(type).append("\r\n");
+        return new HttpMessage(sb.append("\r\n").toString().getBytes(java.nio.charset.StandardCharsets.ISO_8859_1));
+    }
+
+    /** Send raw text to the service and read what it answers. */
+    private static String exchange(int port, String text) {
+        try (java.net.Socket c = new java.net.Socket("127.0.0.1", port)) {
+            c.setSoTimeout(10_000);
+            c.getOutputStream().write(text.getBytes(java.nio.charset.StandardCharsets.ISO_8859_1));
+            return new String(c.getInputStream().readAllBytes(), java.nio.charset.StandardCharsets.ISO_8859_1);
+        } catch (java.io.IOException e) { throw new java.io.UncheckedIOException(e); }
     }
 }
