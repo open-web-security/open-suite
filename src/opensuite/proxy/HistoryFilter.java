@@ -75,9 +75,6 @@ public class HistoryFilter implements Serializable {
     public static final String DEFAULT_SCRIPT = "return true;";
 
     // Cached compiled regex, rebuilt when the term or its flags change.
-    private transient Pattern compiled;
-    private transient String compiledFor;
-    private transient boolean compiledCase;
 
     /** A filter that hides nothing: the Logger's starting point. */
     public static HistoryFilter everything() { return new HistoryFilter(); }
@@ -152,30 +149,18 @@ public class HistoryFilter implements Serializable {
         String hay = (e.request() == null ? "" : Bytes.str(e.request().raw()))
                    + "\n" + (e.response() == null ? "" : Bytes.str(e.response().raw()));
         if (searchRegex) {
-            Pattern p = pattern();
-            // A term like (.|\n)* recurses once per character in
-            // java.util.regex and overflows the stack on a large item. The
-            // filter runs on the event thread for every row, so that is no
-            // match rather than an error escaping the table refresh.
-            try { return p != null && p.matcher(hay).find(); }
-            catch (StackOverflowError ex) { return false; }
+            // A term like (.|\n)* overflows the stack on a large item, and others backtrack
+            // for ever. The filter runs on the event thread for every row: such a term
+            // counts as matching nothing, after one wait, not as an error or a freeze.
+            opensuite.core.GuardedPattern p = pattern();
+            return p != null && p.find(hay);
         }
         if (searchCaseSensitive) return hay.contains(searchTerm);
         return hay.toLowerCase(Locale.ROOT).contains(searchTerm.toLowerCase(Locale.ROOT));
     }
 
-    private Pattern pattern() {
-        if (compiled == null || !searchTerm.equals(compiledFor) || compiledCase != searchCaseSensitive) {
-            try {
-                compiled = Pattern.compile(searchTerm,
-                        searchCaseSensitive ? 0 : Pattern.CASE_INSENSITIVE);
-            } catch (Exception ex) {
-                compiled = null;
-            }
-            compiledFor = searchTerm;
-            compiledCase = searchCaseSensitive;
-        }
-        return compiled;
+    private opensuite.core.GuardedPattern pattern() {
+        return opensuite.core.GuardedPattern.forTerm(searchTerm, searchCaseSensitive);
     }
 
     private static boolean extListContains(String list, String ext) {

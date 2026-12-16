@@ -209,16 +209,16 @@ public class ScanTask {
     public java.util.Set<String> sessionHeaders() { return sessionHeaders; }
     public void setSessionHeaders(java.util.Set<String> names) { sessionHeaders = names == null ? java.util.Set.of() : java.util.Set.copyOf(names); }
 
-    private volatile java.util.List<java.util.regex.Pattern> reach = java.util.List.of();
-    private final java.util.List<java.util.regex.Pattern> barred = new java.util.concurrent.CopyOnWriteArrayList<>();
+    private volatile java.util.List<GuardedPattern> reach = java.util.List.of();
+    private final java.util.List<GuardedPattern> barred = new java.util.concurrent.CopyOnWriteArrayList<>();
 
     /**
      * The limits this scan was given, as the patterns handed to the engine:
      * the addresses it may request, and those among them it must not.
      */
     public void setReach(java.util.Collection<String> include, java.util.Collection<String> exclude) {
-        java.util.List<java.util.regex.Pattern> in = new java.util.ArrayList<>();
-        for (String re : include) try { in.add(java.util.regex.Pattern.compile(re)); } catch (RuntimeException ignored) { }
+        java.util.List<GuardedPattern> in = new java.util.ArrayList<>();
+        for (String re : include) try { in.add(GuardedPattern.compile(re, 0)); } catch (RuntimeException ignored) { }
         reach = java.util.List.copyOf(in);
         barred.clear();
         for (String re : exclude) bar(re);
@@ -226,7 +226,7 @@ public class ScanTask {
 
     /** One more pattern the scan must not request, added while it runs. */
     public void bar(String regex) {
-        try { barred.add(java.util.regex.Pattern.compile(regex)); } catch (RuntimeException ignored) { }
+        try { barred.add(GuardedPattern.compile(regex, 0)); } catch (RuntimeException ignored) { }
     }
 
     /**
@@ -238,16 +238,18 @@ public class ScanTask {
      * known.
      */
     public boolean refuses(String url) {
-        java.util.List<java.util.regex.Pattern> in = reach;
+        java.util.List<GuardedPattern> in = reach;
         if (url == null || in.isEmpty() || !url.regionMatches(true, 0, "http", 0, 4)) return false;
         int hash = url.indexOf('#');
         String whole = hash < 0 ? url : url.substring(0, hash);
         int q = whole.indexOf('?');
         String bare = q < 0 ? whole : whole.substring(0, q);
         boolean allowed = false;
-        for (java.util.regex.Pattern p : in) if (p.matcher(bare).matches() || p.matcher(whole).matches()) { allowed = true; break; }
+        for (GuardedPattern p : in) if (p.matches(bare) || p.matches(whole)) { allowed = true; break; }
         if (!allowed) return true;
-        for (java.util.regex.Pattern p : barred) if (p.matcher(bare).matches() || p.matcher(whole).matches()) return true;
+        // An exclusion that cannot be applied to an address, or has been given up on, is taken as met: an
+        // address is left alone when it cannot be told that it is not excluded.
+        for (GuardedPattern p : barred) if (p.matchesOrUnsure(bare) || p.matchesOrUnsure(whole)) return true;
         return false;
     }
 

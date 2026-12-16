@@ -1,7 +1,6 @@
 package opensuite.proxy;
 
 import opensuite.core.Bytes;
-import opensuite.core.DeadlineText;
 import opensuite.core.HttpMessage;
 
 import java.io.Serializable;
@@ -125,11 +124,8 @@ public class MatchReplaceRule implements Serializable {
     private static String regexReplace(String input, String pattern, String replacement, boolean multiline) {
         try {
             int flags = Pattern.CASE_INSENSITIVE | (multiline ? Pattern.MULTILINE : 0);
-            return Pattern.compile(pattern, flags).matcher(DeadlineText.within(input, REPLACE_LIMIT_MS))
-                    .replaceAll(Matcher.quoteReplacement(replacement));
-        } catch (DeadlineText.TimeUp e) {
-            // A pattern that backtracks without end on this message would hold the connection for good.
-            return input;
+            // A pattern that backtracks without end on a message leaves it as it was, and is not tried again.
+            return opensuite.core.GuardedPattern.shared(pattern, flags, REPLACE_LIMIT_MS).replaceAll(input, replacement);
         } catch (StackOverflowError e) {
             // A regex like (.|\n)* recurses once per character and overflows
             // on a body of tens of kilobytes. Uncaught, that kills the proxy

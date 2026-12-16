@@ -97,10 +97,10 @@ public class SearchWindow extends JFrame {
         results.clear();
         String t = term.getText();
         if (!t.isEmpty()) {
-            Pattern p = null;
+            opensuite.core.GuardedPattern p = null;
             if (regex.isSelected()) {
-                try { p = Pattern.compile(t, caseSensitive.isSelected() ? 0 : Pattern.CASE_INSENSITIVE); }
-                catch (Exception e) {
+                p = opensuite.core.GuardedPattern.forTerm(t, caseSensitive.isSelected());
+                if (p == null) {
                     JOptionPane.showMessageDialog(this, "Invalid regex: " + t, "Search", JOptionPane.ERROR_MESSAGE);
                     return;
                 }
@@ -122,36 +122,21 @@ public class SearchWindow extends JFrame {
     /** A negative search keeps the items the term is not in. */
     static boolean wanted(boolean found, boolean negative) { return found != negative; }
 
-    private boolean matches(LogEntry e, String t, Pattern p) {
+    private boolean matches(LogEntry e, String t, opensuite.core.GuardedPattern p) {
         return hit(e.request() == null ? null : e.request().headerText(), reqHeaders.isSelected(), t, p)
             || hit(e.request() == null ? null : e.request().bodyText(), reqBody.isSelected(), t, p)
             || hit(e.response() == null ? null : e.response().headerText(), respHeaders.isSelected(), t, p)
             || hit(e.response() == null ? null : e.response().bodyText(), respBody.isSelected(), t, p);
     }
 
-    private boolean hit(String hay, boolean enabled, String t, Pattern p) {
+    private boolean hit(String hay, boolean enabled, String t, opensuite.core.GuardedPattern p) {
         if (!enabled || hay == null) return false;
-        if (p != null) return found(p, hay);
+        if (p != null) return p.find(hay);
         return caseSensitive.isSelected() ? hay.contains(t)
                 : hay.toLowerCase().contains(t.toLowerCase());
     }
 
-    /**
-     * Whether the regex is in the text. java.util.regex recurses once per
-     * repetition of a group with alternatives, so a term like (.|\n)* over a
-     * large message overflows the stack, and other patterns backtrack for
-     * a very long time on a hostile body. The search runs on the event
-     * thread, so both count as not found rather than escaping, stopping
-     * the search, or freezing the window: the match reads the text
-     * through a deadline-bound sequence.
-     */
-    static boolean found(Pattern p, String hay) {
-        try { return p.matcher(opensuite.core.DeadlineText.within(hay, FIND_LIMIT_MS)).find(); }
-        catch (StackOverflowError | opensuite.core.DeadlineText.TimeUp e) { return false; }
-    }
 
-    /** How long one regex may take on one item's text before it counts as not found. */
-    static final long FIND_LIMIT_MS = 250;
 
     private void showSelected() {
         int i = table.getSelectedRow();

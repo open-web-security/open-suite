@@ -16,10 +16,104 @@ public final class RuleBacktrackingTest {
 
     /** Takes exponential time on a run of a's that ends in anything but b. */
     private static final String HUNGRY = "(.*a){20}b";
+    /** An expression no other test has used, so what is shared between tests does not decide the outcome. */
+    private static String unique(String regex) { return "(?:" + regex + ")|nope" + System.nanoTime(); }
     private static final String RUN = "a".repeat(40) + "!";
+
+    private static long ms(Runnable r) {
+        long t0 = System.nanoTime();
+        r.run();
+        return (System.nanoTime() - t0) / 1_000_000;
+    }
+
+    private static opensuite.core.LogEntry entry(String body) {
+        HttpService svc = new HttpService("t.test", 80, false);
+        opensuite.core.LogEntry e = new opensuite.core.LogEntry("proxy", svc, new HttpMessage(Bytes.bytes("GET /x HTTP/1.1\r\nHost: t.test\r\n\r\n")));
+        e.setResponse(new HttpMessage(Bytes.bytes("HTTP/1.1 200 OK\r\nContent-Length: " + body.length() + "\r\n\r\n" + body)));
+        return e;
+    }
 
     public void run() {
         Harness.suite("proxy rules on hostile messages");
+
+        Harness.test("a pattern that backtracks without end costs one wait for a hundred messages, not a hundred", () -> {
+            MatchReplaceRule rule = new MatchReplaceRule(true, MatchReplaceRule.RESP_BODY, unique(HUNGRY + "x"), "X", "");
+            long took = ms(() -> {
+                for (int i = 0; i < 100; i++) {
+                    HttpMessage response = new HttpMessage(Bytes.bytes("HTTP/1.1 200 OK\r\nContent-Length: " + RUN.length() + "\r\n\r\n" + RUN));
+                    MatchReplaceRule.applyAll(List.of(rule), response, false);
+                    Expect.equal(response.bodyText(), RUN, "message " + i + " is as it was");
+                }
+            });
+            Expect.isTrue(took < MatchReplaceRule.REPLACE_LIMIT_MS * (opensuite.core.GuardedPattern.STRIKES + 2), "a hundred messages took " + took + " ms");
+            Expect.isTrue(took >= MatchReplaceRule.REPLACE_LIMIT_MS, "and the rule did spend its time before it was given up on: " + took + " ms");
+        });
+
+        Harness.test("a rule that works goes on working beside one that was given up on", () -> {
+            MatchReplaceRule bad = new MatchReplaceRule(true, MatchReplaceRule.RESP_BODY, unique(HUNGRY + "y"), "X", "");
+            MatchReplaceRule good = new MatchReplaceRule(true, MatchReplaceRule.RESP_BODY, "a{3}", "-", "");
+            HttpMessage response = new HttpMessage(Bytes.bytes("HTTP/1.1 200 OK\r\nContent-Length: 41\r\n\r\n" + RUN));
+            MatchReplaceRule.applyAll(List.of(bad, good), response, false);
+            Expect.isTrue(response.bodyText().startsWith("-") && response.bodyText().endsWith("!"), "the good rule applied: " + response.bodyText());
+        });
+
+        Harness.test("a header rule and a rule with a replacement that holds a dollar sign or a backslash keep their meaning", () -> {
+            HttpMessage m = new HttpMessage(Bytes.bytes("GET / HTTP/1.1\r\nHost: t.test\r\nX-A: one\r\n\r\n"));
+            MatchReplaceRule.applyAll(List.of(new MatchReplaceRule(true, MatchReplaceRule.REQ_HEADER, "^X-A: one$", "X-A: $1\\two", "")), m, true);
+            Expect.equal(m.header("X-A"), "$1\\two", "the replacement is as written");
+        });
+
+        Harness.test("a condition that backtracks without end costs one wait for a hundred messages", () -> {
+            ProxyRule rule = new ProxyRule(true, "or", "URL", "matches", unique(HUNGRY + "z"));
+            HttpMessage request = new HttpMessage(Bytes.bytes("GET /" + RUN + " HTTP/1.1\r\nHost: t.test\r\n\r\n"));
+            long took = ms(() -> { for (int i = 0; i < 100; i++) Expect.isTrue(!rule.test(new HttpService("t.test", 80, false), request, null, "", false, false, null), "no match " + i); });
+            Expect.isTrue(took < ProxyRule.MATCH_LIMIT_MS * (opensuite.core.GuardedPattern.STRIKES + 2), "a hundred messages took " + took + " ms");
+            Expect.isTrue(took >= ProxyRule.MATCH_LIMIT_MS, "and the rule did spend its time before it was given up on: " + took + " ms");
+            ProxyRule fine = new ProxyRule(true, "or", "URL", "matches", "a{5}");
+            Expect.isTrue(fine.test(new HttpService("t.test", 80, false), request, null, "", false, false, null), "a condition that works still matches");
+            ProxyRule broken = new ProxyRule(true, "or", "URL", "matches", "(");
+            Expect.isTrue(!broken.test(new HttpService("t.test", 80, false), request, null, "", false, false, null), "one that does not compile is read as plain text");
+        });
+
+        Harness.test("the history search on a hundred rows costs one wait, and rows that do not match stay out", () -> {
+            HistoryFilter f = new HistoryFilter();
+            f.searchTerm = unique(HUNGRY + "q"); f.searchRegex = true;
+            long took = ms(() -> { for (int i = 0; i < 100; i++) Expect.isTrue(!f.test(entry(RUN)), "row " + i + " is out"); });
+            Expect.isTrue(took < opensuite.core.GuardedPattern.LIMIT_MS * (opensuite.core.GuardedPattern.STRIKES + 2), "a hundred rows took " + took + " ms");
+            HistoryFilter ok = new HistoryFilter();
+            ok.searchTerm = "a{3}!"; ok.searchRegex = true;
+            Expect.isTrue(ok.test(entry(RUN)), "a search that works finds the row");
+            ok.searchTerm = "("; 
+            Expect.isTrue(!ok.test(entry(RUN)), "a search that does not compile finds nothing");
+            ok.searchTerm = "A{3}!"; ok.searchCaseSensitive = true;
+            Expect.isTrue(!ok.test(entry(RUN)), "and the case rule is kept");
+            Expect.isTrue(!f.copy().test(entry(RUN)) && f.copy().test(entry(RUN)) == false, "a copy of the filter has the same search");
+        });
+
+        Harness.test("the WebSocket search on a hundred messages costs one wait", () -> {
+            opensuite.websocket.WsHistoryFilter f = new opensuite.websocket.WsHistoryFilter();
+            f.searchTerm = unique(HUNGRY + "q"); f.searchRegex = true;
+            opensuite.core.WebSocketMessage m = new opensuite.core.WebSocketMessage(1, "t.test", opensuite.core.WebSocketMessage.Direction.S2C,
+                    opensuite.core.WebSocketMessage.Op.TEXT, Bytes.bytes(RUN), false);
+            long took = ms(() -> { for (int i = 0; i < 100; i++) Expect.isTrue(!f.test(m), "message " + i + " is out"); });
+            Expect.isTrue(took < opensuite.core.GuardedPattern.LIMIT_MS * (opensuite.core.GuardedPattern.STRIKES + 2), "a hundred messages took " + took + " ms");
+            f.searchTerm = "a{3}!";
+            Expect.isTrue(f.test(m), "a search that works finds the message");
+        });
+
+        Harness.test("a scan refuses an address when its limit cannot be applied, and applies a limit that works", () -> {
+            opensuite.core.ScanTask t = new opensuite.core.ScanTask(opensuite.core.ScanTask.Type.AUDIT, "t", "c");
+            t.setReach(List.of("http://t\\.test/.*"), List.of(unique(HUNGRY + "z")));
+            String trap = "http://t.test/" + RUN;
+            long took = ms(() -> { for (int i = 0; i < 20; i++) Expect.isTrue(t.refuses(trap), "an address an exclusion cannot be applied to is left alone, request " + i); });
+            Expect.isTrue(took < 20_000, "within seconds: " + took + " ms");
+            opensuite.core.ScanTask works = new opensuite.core.ScanTask(opensuite.core.ScanTask.Type.AUDIT, "t", "c");
+            works.setReach(List.of("http://t\\.test/.*"), List.of("http://t\\.test/private.*"));
+            Expect.isTrue(!works.refuses("http://t.test/public"), "an address in reach");
+            Expect.isTrue(!works.refuses("http://t.test/public?q=1"), "and with a query");
+            Expect.isTrue(works.refuses("http://t.test/private/x"), "an address barred");
+            Expect.isTrue(works.refuses("http://other.test/"), "an address out of reach");
+        });
 
         Harness.test("a match and replace rule that backtracks without end leaves the message alone", () -> {
             HttpMessage response = new HttpMessage(Bytes.bytes("HTTP/1.1 200 OK\r\nContent-Length: " + RUN.length() + "\r\n\r\n" + RUN));

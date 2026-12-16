@@ -36,6 +36,36 @@ public final class ResponseGrepTest {
             Expect.isTrue(ms < 10_000, "gave up within seconds, took " + ms + " ms");
         });
 
+        Harness.test("a pattern given up on costs one wait over a whole attack, and the other columns are still filled in", () -> {
+            HttpMessage hostile = new HttpMessage(Bytes.bytes("HTTP/1.1 200 OK\r\n\r\n" + "a".repeat(40) + "!"));
+            ResponseGrep g = new ResponseGrep(new ResponseGrep.Match(List.of("(.*a){20}b", "a{3}"), true, true, true),
+                    List.of(new ResponseGrep.Extract("", "", "", "(.*a){20}c", true, true, 100), delim("aaa", "!", true, true, 100)), null);
+            long t0 = System.nanoTime();
+            for (int i = 0; i < 100; i++) {
+                Object[] v = g.evaluate(hostile, null);
+                Expect.equal(v[0], false, "the endless pattern matches nothing, response " + i);
+                Expect.equal(v[1], true, "the other pattern still matches");
+                Expect.equal(v[2], "", "the endless extract finds nothing");
+                Expect.equal(((String) v[3]).length() > 30, true, "the delimiter extract still works");
+            }
+            long ms = (System.nanoTime() - t0) / 1_000_000;
+            Expect.isTrue(ms < 8_000, "a hundred responses took " + ms + " ms, not a hundred waits");
+        });
+
+        Harness.test("a regular expression with groups extracts group one, or the whole match when it has none", () -> {
+            ResponseGrep g = new ResponseGrep(null, List.of(
+                    new ResponseGrep.Extract("", "", "", "TOK(\\d+)", false, true, 100),
+                    new ResponseGrep.Extract("", "", "", "TOK\\d+", false, true, 100),
+                    new ResponseGrep.Extract("", "", "", "TOK(\\d)(\\d)?", false, true, 100),
+                    new ResponseGrep.Extract("", "", "", "(", false, true, 100)), null);
+            HttpMessage r = new HttpMessage(Bytes.bytes("HTTP/1.1 200 OK\r\n\r\nxx tok99 yy"));
+            Object[] v = g.evaluate(r, null);
+            Expect.equal(v[0], "99", "group one");
+            Expect.equal(v[1], "tok99", "the whole match");
+            Expect.equal(v[2], "9", "group one when group two is not set");
+            Expect.equal(v[3], "", "a bad expression gives nothing");
+        });
+
         Harness.test("simple grep-match is case insensitive by default and literal", () -> {
             ResponseGrep g = new ResponseGrep(ResponseGrep.Match.simple(List.of("sql error", "missing", "a.c")), null, null);
             Object[] v = g.evaluate(RESP, null);

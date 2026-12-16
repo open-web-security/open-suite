@@ -42,9 +42,8 @@ public final class Extraction implements Serializable {
                     // rather than holding the send forever. Scope's matching
                     // is bounded the same way, at a shorter limit for its
                     // much smaller strings.
-                    Matcher m = Pattern.compile(pattern).matcher(
-                            opensuite.core.DeadlineText.within(resp.bodyText(), FIND_LIMIT_MS));
-                    if (!m.find()) return null;
+                    java.util.regex.MatchResult m = opensuite.core.GuardedPattern.shared(pattern, 0, FIND_LIMIT_MS).first(resp.bodyText());
+                    if (m == null) return null;
                     return m.groupCount() >= 1 ? m.group(1) : m.group(0);
             }
         } catch (Exception | StackOverflowError e) {   // a deep user regex on a big body must not kill the sender

@@ -143,10 +143,8 @@ public class ProxyRule implements Serializable {
         if (condition == null || condition.isBlank()) return true;
         if (value == null) value = "";
         try {
-            return Pattern.compile(condition, Pattern.CASE_INSENSITIVE)
-                    .matcher(opensuite.core.DeadlineText.within(value, MATCH_LIMIT_MS)).find();
-        } catch (opensuite.core.DeadlineText.TimeUp e) {
-            return false;   // a condition that backtracks without end on this message does not hold it
+            // One that takes too long, on a message from the network, matches nothing from then on.
+            return opensuite.core.GuardedPattern.shared(condition, Pattern.CASE_INSENSITIVE, MATCH_LIMIT_MS).find(value);
         } catch (Exception e) {
             return value.toLowerCase(Locale.ROOT).contains(condition.toLowerCase(Locale.ROOT));
         }

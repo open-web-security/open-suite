@@ -7,6 +7,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.regex.Matcher;
+import opensuite.core.GuardedPattern;
 import java.util.regex.Pattern;
 
 /**
@@ -63,8 +64,8 @@ public final class ResponseGrep {
     private final Match match;
     private final List<Extract> extracts;
     private final Payloads payloads;
-    private final Pattern[] matchPatterns;     // null entry = expression that did not compile
-    private final Pattern[] extractPatterns;   // null entry = delimiter rule, or a bad regex
+    private final GuardedPattern[] matchPatterns;     // null entry = expression that did not compile
+    private final GuardedPattern[] extractPatterns;   // null entry = delimiter rule, or a bad regex
 
     public ResponseGrep(Match match, List<Extract> extracts, Payloads payloads) {
         this.match = match == null ? Match.simple(List.of()) : match;
@@ -72,12 +73,12 @@ public final class ResponseGrep {
         this.payloads = payloads == null ? Payloads.OFF : payloads;
 
         List<String> exprs = this.match.expressions();
-        matchPatterns = new Pattern[exprs.size()];
+        matchPatterns = new GuardedPattern[exprs.size()];
         for (int i = 0; i < exprs.size(); i++) {
             String e = exprs.get(i);
             matchPatterns[i] = compile(this.match.regex() ? e : Pattern.quote(e), this.match.caseSensitive());
         }
-        extractPatterns = new Pattern[this.extracts.size()];
+        extractPatterns = new GuardedPattern[this.extracts.size()];
         for (int i = 0; i < this.extracts.size(); i++) {
             Extract x = this.extracts.get(i);
             if (x.usesRegex()) extractPatterns[i] = compile(x.regex(), x.caseSensitive());
@@ -89,9 +90,9 @@ public final class ResponseGrep {
         return new ResponseGrep(null, null, null);
     }
 
-    private static Pattern compile(String regex, boolean caseSensitive) {
+    private static GuardedPattern compile(String regex, boolean caseSensitive) {
         try {
-            return Pattern.compile(regex, caseSensitive ? Pattern.DOTALL : Pattern.DOTALL | Pattern.CASE_INSENSITIVE);
+            return GuardedPattern.compile(regex, caseSensitive ? Pattern.DOTALL : Pattern.DOTALL | Pattern.CASE_INSENSITIVE);
         } catch (Exception e) {
             return null;   // a bad expression never matches rather than stopping the attack
         }
@@ -130,9 +131,9 @@ public final class ResponseGrep {
         String whole = resp == null ? null : Bytes.str(resp.raw());
         String body = resp == null ? null : Bytes.str(resp.body());
 
-        for (Pattern p : matchPatterns) {
+        for (GuardedPattern p : matchPatterns) {
             String text = match.excludeHeaders() ? body : whole;
-            out[i++] = text != null && p != null && find(p, text);
+            out[i++] = text != null && p != null && p.find(text);
         }
         for (int x = 0; x < extracts.size(); x++) {
             Extract rule = extracts.get(x);
@@ -146,32 +147,14 @@ public final class ResponseGrep {
         return out;
     }
 
-    /**
-     * java.util.regex recurses once per repetition of a group with
-     * alternatives, so an expression like (.|\n)* over a large response
-     * overflows the stack. That counts as no match: the error would otherwise
-     * escape the attack worker, which catches only exceptions, and the
-     * result row and its logged request would be lost.
-     */
-    private static boolean find(Matcher m) {
-        try { return m.find(); }
-        catch (StackOverflowError | opensuite.core.DeadlineText.TimeUp e) { return false; }
-    }
-
-    /**
-     * The longest a pattern is given on one response, in milliseconds. The pattern is the user's and
-     * the response the target's: one that backtracks without end must not hold the attack's worker.
-     */
-    static final long FIND_LIMIT_MS = 1000;
-
-    private static boolean find(Pattern p, String text) { return find(p.matcher(opensuite.core.DeadlineText.within(text, FIND_LIMIT_MS))); }
-
-    private static String extract(Extract rule, Pattern regex, String text) {
+    private static String extract(Extract rule, GuardedPattern regex, String text) {
         String found;
         if (rule.usesRegex()) {
             if (regex == null) return "";
-            Matcher m = regex.matcher(opensuite.core.DeadlineText.within(text, FIND_LIMIT_MS));
-            if (!find(m)) return "";
+            // The expression is the user's and the text a target's: one that takes too long, or overflows
+            // the stack as (.|\n)* does on a large response, finds nothing and is left alone for a while.
+            java.util.regex.MatchResult m = regex.first(text);
+            if (m == null) return "";
             found = m.groupCount() >= 1 && m.group(1) != null ? m.group(1) : m.group();
         } else {
             String start = rule.startAfter() == null ? "" : rule.startAfter();

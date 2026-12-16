@@ -17,6 +17,22 @@ public final class EditorSearchTest {
     public void run() {
         Harness.suite("editor search and hover decode");
 
+        Harness.test("a term that backtracks without end keeps what it found, then costs nothing on the event thread", () -> {
+            String hostile = "aaa " + "a".repeat(40) + "!";
+            String term = "aaa|(.*a){20}b|nope" + System.nanoTime();
+            long t0 = System.nanoTime();
+            List<int[]> found = MessageEditor.findAll(hostile, term, false, true);
+            Expect.isTrue((System.nanoTime() - t0) / 1_000_000 < 15_000, "it gave up within seconds");
+            Expect.equal(found.size(), 1, "what was found before it gave out is kept: " + spans(found));
+            Expect.equal(spans(found), "0-3", "and where");
+            for (int i = 0; i < 5; i++) MessageEditor.findAll(hostile, term, false, true);
+            long again = System.nanoTime();
+            for (int i = 0; i < 200; i++) MessageEditor.findAll(hostile, term, false, true);
+            Expect.isTrue((System.nanoTime() - again) / 1_000_000 < 3_000, "typing on with the same term no longer waits");
+            Expect.equal(spans(MessageEditor.findAll("abcabc", "b+", false, true)), "1-2 4-5", "a term that behaves is unaffected");
+            Expect.isTrue(MessageEditor.findAll("abc", "(", false, true).isEmpty(), "a term that does not compile finds nothing");
+        });
+
         Harness.test("a plain term is found with or without regard to case", () -> {
             Expect.equal(spans(MessageEditor.findAll("Host: host HOST", "host", false, false)), "0-4 6-10 11-15", "any case");
             Expect.equal(spans(MessageEditor.findAll("Host: host HOST", "host", true, false)), "6-10", "exact case");

@@ -211,14 +211,14 @@ public final class LocatorSearch {
             for (Matcher m = LINK.matcher(body); m.find(); ) links.add(first(m.group(1), m.group(2), m.group(3)).strip());
             for (Matcher m = ABSOLUTE.matcher(body); m.find(); ) links.add(m.group());
         } catch (StackOverflowError | DeadlineText.TimeUp ex) { /* a page built to be slow: the links found so far */ }
-        Matcher want = o.regex() && !o.text().isBlank()
-                ? Pattern.compile(o.text(), o.matchCase() ? 0 : Pattern.CASE_INSENSITIVE).matcher("") : null;
+        opensuite.core.GuardedPattern want = o.regex() && !o.text().isBlank()
+                ? opensuite.core.GuardedPattern.compile(o.text(), o.matchCase() ? 0 : Pattern.CASE_INSENSITIVE, REGEX_LIMIT_MS) : null;
         String prefix = o.regex() || o.text().isBlank() ? "" : (o.matchCase() ? o.text().strip() : o.text().strip().toLowerCase(Locale.ROOT));
         for (String link : new java.util.LinkedHashSet<>(links)) {
             if (link.isEmpty() || link.startsWith("#") || link.toLowerCase(Locale.ROOT).startsWith("javascript:")) continue;
             String url = link;
             try { if (base != null && !link.matches("(?i)[a-z][a-z0-9+.-]*:.*")) url = base.resolve(link).toString(); } catch (RuntimeException ignored) { }
-            boolean wanted = want != null ? want.reset(url).find()
+            boolean wanted = want != null ? want.find(url)
                     : prefix.isEmpty() || (o.matchCase() ? url : url.toLowerCase(Locale.ROOT)).startsWith(prefix);
             if (wanted) out.add(url);
         }

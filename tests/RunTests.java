@@ -18,6 +18,8 @@ public final class RunTests {
         new opensuite.core.MessageFramingRegressionTest().run();
         new opensuite.core.InterimAndTrailerTest().run();
         new opensuite.core.SettingsTest().run();
+        new opensuite.core.GuardedPatternTest().run();
+        new opensuite.intruder.AttackFilterRegexTest().run();
         new opensuite.proxy.RuleBacktrackingTest().run();
         new opensuite.core.UnpackBudgetTest().run();
         new opensuite.core.RawTargetTest().run();
