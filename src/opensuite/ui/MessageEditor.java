@@ -1081,6 +1081,7 @@ public class MessageEditor extends JPanel {
     public HttpService service()  { return service; }
     public byte[] bytes()         { return message.raw(); }
 
+
     /** The context this editor was given; null for a viewer not yet given one. */
     SuiteContext context() { return ctx; }
 
@@ -1112,6 +1113,13 @@ public class MessageEditor extends JPanel {
         t.setCaretPosition(0);
         message = m.copy();
         messageChanged();
+    }
+
+    /** Replace an editable message from an explicitly confirmed local automation action. */
+    public boolean replaceMessageText(String text) {
+        if (!editable || text == null) return false;
+        replaceMessageUndoably(new HttpMessage(text.getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+        return true;
     }
 
     /**

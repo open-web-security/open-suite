@@ -1,0 +1,554 @@
+package opensuite.mcp;
+
+import opensuite.core.HttpMessage;
+import opensuite.core.HttpService;
+import opensuite.core.LogEntry;
+import opensuite.core.SuiteContext;
+import opensuite.core.WebSocketMessage;
+import opensuite.spider.Cdp.JsonValue;
+
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.time.Duration;
+
+public final class McpServerTest {
+    private McpServerTest() {}
+
+    public static void run() {
+        SuiteContext context = new SuiteContext();
+        context.settings().setInt(opensuite.core.ProjectOptions.BODY_CAP_KB, 8);
+        context.settings().set("editor.font", "Monospaced 15pt");
+        context.settings().set("updates.channel", "Stable");
+        context.settings().set("rest.key", "fixture-secret");
+        var request = new HttpMessage("GET /demo?secret=value HTTP/1.1\r\nHost: example.test\r\n\r\n".getBytes());
+        var entry = new LogEntry("proxy", new HttpService("example.test", 443, true), request);
+        String longText = "abcdefghij".repeat(700);
+        entry.setResponse(new HttpMessage(("HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\n\r\n" + longText)
+                .getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+        context.store().add(entry);
+        context.organizer().add(new opensuite.organizer.OrganizerItem(
+                entry.service(), request, entry.response(), "Example", "proxy"));
+        context.scope().include().add(opensuite.core.Scope.Rule.prefix("https://scope.fixture.test/app", true));
+        context.scope().exclude().add(new opensuite.core.Scope.Rule("https", "private\\.fixture\\.test", "443", ".*"));
+        var compressedEntry = new LogEntry("proxy", entry.service(),
+                new HttpMessage("GET /compressed HTTP/1.1\r\nHost: example.test\r\n\r\n".getBytes()));
+        String compressedLongText = "compressed-only-" + "xyz".repeat(3000);
+        byte[] compressedText = gzip(compressedLongText);
+        compressedEntry.setResponse(new HttpMessage(opensuite.core.Bytes.concat(
+                "HTTP/1.1 200 OK\r\nContent-Type: text/plain; charset=UTF-8\r\nContent-Encoding: gzip\r\n\r\n"
+                        .getBytes(java.nio.charset.StandardCharsets.ISO_8859_1), compressedText)));
+        context.store().add(compressedEntry);
+        context.wsStore().add(new WebSocketMessage(7, "example.test", WebSocketMessage.Direction.S2C,
+                WebSocketMessage.Op.BINARY, new byte[]{1, 2}, false));
+        context.wsStore().add(new WebSocketMessage(7, "example.test", WebSocketMessage.Direction.S2C,
+                WebSocketMessage.Op.TEXT, longText.getBytes(java.nio.charset.StandardCharsets.UTF_8), false));
+        var draft = new java.util.concurrent.atomic.AtomicReference<HttpMessage>();
+        var draftService = new java.util.concurrent.atomic.AtomicReference<HttpService>();
+        var draftCaption = new java.util.concurrent.atomic.AtomicReference<String>();
+        var draftMode = new java.util.concurrent.atomic.AtomicReference<opensuite.core.HttpMode>();
+        var lastToolCall = new java.util.concurrent.atomic.AtomicReference<String>();
+        var lastToolAllowed = new java.util.concurrent.atomic.AtomicReference<Boolean>();
+        var taskPaused = new java.util.concurrent.atomic.AtomicBoolean();
+        context.setPauseAll(() -> taskPaused.set(true));
+        context.setResumeAll(() -> taskPaused.set(false));
+        context.registerSink("repeater", new SuiteContext.MessageSink() {
+            private void capture(HttpService service, HttpMessage message, String caption, opensuite.core.HttpMode mode) {
+                draftService.set(service);
+                draftCaption.set(caption);
+                draftMode.set(mode);
+                draft.set(message);
+            }
+            @Override public void receive(HttpService service, HttpMessage message, HttpMessage response, String caption) {
+                capture(service, message, caption, null);
+            }
+            @Override public void receive(HttpService service, HttpMessage message, HttpMessage response, String caption,
+                                          opensuite.core.HttpMode mode) {
+                capture(service, message, caption, mode);
+            }
+        });
+        try (var server = new McpServer(context, 0); var client = HttpClient.newHttpClient()) {
+            server.setToolCallListener((name, allowed) -> {
+                lastToolCall.set(name);
+                lastToolAllowed.set(allowed);
+            });
+            String init = """
+                    {"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25"}}
+                    """;
+            check(send(client, request(server).POST(HttpRequest.BodyPublishers.ofString(init))).statusCode() == 401,
+                    "missing token");
+            check(send(client, authenticated(server).header("Origin", "https://example.test")
+                    .POST(HttpRequest.BodyPublishers.ofString(init))).statusCode() == 403, "foreign origin");
+            check(send(client, authenticated(server).GET()).statusCode() == 405, "GET without SSE");
+            check("2025-11-25".equals(post(client, server, init).get("result").get("protocolVersion").asString()),
+                    "version negotiation");
+            checkStdio(server, init);
+            checkModern(client, server);
+            check(send(client, authenticated(server).POST(HttpRequest.BodyPublishers.ofString(
+                    "{\"jsonrpc\":\"2.0\",\"method\":\"notifications/initialized\"}"))).statusCode() == 202,
+                    "initialization notification");
+            check(post(client, server, "{\"jsonrpc\":\"2.0\",\"id\":2,\"method\":\"tools/list\"}")
+                    .get("result").get("tools").asArray().size() == 30, "tool discovery");
+            check(McpServer.toolSummaries().size() == 30
+                    && McpServer.toolSummaries().stream().anyMatch(s -> s.equals("create_repeater — changes local state"))
+                    && McpServer.toolSummaries().stream().anyMatch(s -> s.equals("create_repeater_tab — changes local state"))
+                    && McpServer.toolSummaries().stream().anyMatch(s -> s.equals("create_repeater_tab_http2 — changes local state"))
+                    && McpServer.toolSummaries().stream().anyMatch(s -> s.equals("set_active_editor_contents — changes local state"))
+                    && McpServer.toolSummaries().stream().anyMatch(s -> s.equals("set_task_execution_engine_state — changes local state")),
+                    "UI tool inventory labels local changes");
+            JsonValue page = call(client, server, "get_http_traffics", "{\"limit\":1}").get("structuredContent");
+            check("get_http_traffics".equals(lastToolCall.get()) && Boolean.TRUE.equals(lastToolAllowed.get()),
+                    "valid tool calls are reported to the UI");
+            check(page.get("total").asInt() == 2 && page.get("nextOffset").asInt() == 1, "HTTP pagination");
+            JsonValue row = page.get("items").at(0);
+            check(row.get("id").asInt() == entry.number() && "/demo".equals(row.get("path").asString()),
+                    "HTTP metadata and history ID");
+            check(!row.raw().contains("secret"), "query string omitted");
+            check(call(client, server, "get_http_traffics", "{\"offset\":1}").get("structuredContent")
+                    .get("items").asArray().size() == 1, "HTTP second page");
+            JsonValue frame = call(client, server, "get_websocket_traffics", "{}").get("structuredContent")
+                    .get("items").at(0);
+            check(frame.get("connectionId").asInt() == 7 && frame.get("payloadBytes").asInt() == 2,
+                    "WebSocket frame metadata");
+            var exchange = call(client, server, "get_http_traffic", "{\"id\":" + entry.number() + "}")
+                    .get("structuredContent");
+            check(longText.equals(exchange.get("response").get("body").get("text").asString()),
+                    "HTTP text stays intact above 5000 characters");
+            var compressedExchange = call(client, server, "get_http_traffic", "{\"id\":" + compressedEntry.number() + "}")
+                    .get("structuredContent").get("response");
+            check(compressedLongText.equals(compressedExchange.get("body").get("text").asString())
+                    && java.util.Base64.getEncoder().encodeToString(compressedText)
+                    .equals(compressedExchange.get("wireBodyBase64").asString()),
+                    "compressed text is readable while wire bytes are preserved");
+            long previousUnpackLimit = opensuite.core.HttpClient.unpackLimitBytes;
+            JsonValue oversizedEncoded;
+            try {
+                opensuite.core.HttpClient.unpackLimitBytes = 8;
+                byte[] largerThanLimit = gzip("oversized compressed body");
+                oversizedEncoded = JsonValue.parse(McpContent.message(new HttpMessage(opensuite.core.Bytes.concat(
+                        "HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Encoding: gzip\r\n\r\n"
+                                .getBytes(java.nio.charset.StandardCharsets.ISO_8859_1), largerThanLimit))));
+                check(java.util.Base64.getEncoder().encodeToString(largerThanLimit)
+                        .equals(oversizedEncoded.get("body").get("base64").asString()),
+                        "oversize compressed text falls back to original bytes");
+            } finally {
+                opensuite.core.HttpClient.unpackLimitBytes = previousUnpackLimit;
+            }
+            String stackedText = "stacked-content-" + "deflate".repeat(1200);
+            byte[] stackedWire = gzip(deflate(stackedText));
+            var stacked = JsonValue.parse(McpContent.message(new HttpMessage(opensuite.core.Bytes.concat(
+                    "HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Encoding: deflate, gzip\r\n\r\n"
+                            .getBytes(java.nio.charset.StandardCharsets.ISO_8859_1), stackedWire))));
+            check(stackedText.equals(stacked.get("body").get("text").asString()), "stacked deflate and gzip decode");
+            byte[] brotliHello = {0x0b, 0x02, (byte) 0x80, 'h', 'e', 'l', 'l', 'o', 0x03};
+            var brotli = JsonValue.parse(McpContent.message(new HttpMessage(opensuite.core.Bytes.concat(
+                    "HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Encoding: br\r\n\r\n"
+                            .getBytes(java.nio.charset.StandardCharsets.ISO_8859_1), brotliHello))));
+            check("hello".equals(brotli.get("body").get("text").asString()), "Brotli text decodes");
+            var genericText = JsonValue.parse(McpContent.message(new HttpMessage(opensuite.core.Bytes.concat(
+                    "HTTP/1.1 200 OK\r\nContent-Type: application/octet-stream\r\n\r\n"
+                            .getBytes(java.nio.charset.StandardCharsets.ISO_8859_1),
+                    "plain UTF-8 response".getBytes(java.nio.charset.StandardCharsets.UTF_8)))));
+            check("plain UTF-8 response".equals(genericText.get("body").get("text").asString()),
+                    "UTF-8 text in a generic binary MIME type is readable");
+            var binaryHttp = JsonValue.parse(McpContent.message(new HttpMessage(opensuite.core.Bytes.concat(
+                    "HTTP/1.1 200 OK\r\nContent-Type: application/octet-stream\r\n\r\n"
+                            .getBytes(java.nio.charset.StandardCharsets.ISO_8859_1), new byte[]{0, 1, 2}))));
+            check("AAEC".equals(binaryHttp.get("body").get("base64").asString()),
+                    "control bytes in a generic binary MIME type stay Base64");
+            check("AQI=".equals(call(client, server, "get_websocket_traffic", "{\"index\":0}")
+                    .get("structuredContent").get("payload").get("base64").asString()), "binary WebSocket payload");
+            check(call(client, server, "get_websocket_traffics",
+                    "{\"search\":\"AQI=\",\"searchContent\":true}")
+                    .get("structuredContent").get("total").asInt() == 1,
+                    "WebSocket content search matches returned Base64 for binary frames");
+            check(call(client, server, "get_proxy_websocket_history_regex",
+                    "{\"count\":10,\"offset\":0,\"regex\":\"AQI=\"}")
+                    .get("structuredContent").get("total").asInt() == 1,
+                    "WebSocket regex search matches binary payload output");
+            check(longText.equals(call(client, server, "get_websocket_traffic", "{\"index\":1}")
+                    .get("structuredContent").get("payload").get("text").asString()), "untruncated WebSocket text");
+            check("a+b".equals(call(client, server, "url_encode", "{\"text\":\"a b\"}")
+                    .get("structuredContent").get("text").asString()), "URL encoding");
+            check("a+b".equals(call(client, server, "url_encode", "{\"content\":\"a b\"}")
+                    .get("structuredContent").get("text").asString()), "content argument accepted as well as text");
+            check("abc".equals(call(client, server, "base64_decode", "{\"text\":\"YWJj\"}")
+                    .get("structuredContent").get("text").asString()), "Base64 decoding");
+            check("YWJj".equals(call(client, server, "base64_encode", "{\"content\":\"abc\"}")
+                    .get("structuredContent").get("text").asString()), "content argument accepted for Base64");
+            String largeUtilityInput = "utility-".repeat(900);
+            check(largeUtilityInput.equals(call(client, server, "url_encode",
+                    "{\"content\":" + McpServer.quote(largeUtilityInput) + "}")
+                    .get("structuredContent").get("text").asString()), "URL utility has no 5000-character cap");
+            String largeBase64 = call(client, server, "base64_encode",
+                    "{\"content\":" + McpServer.quote(largeUtilityInput) + "}")
+                    .get("structuredContent").get("text").asString();
+            check(java.util.Base64.getEncoder().encodeToString(largeUtilityInput.getBytes(java.nio.charset.StandardCharsets.UTF_8))
+                    .equals(largeBase64), "Base64 encode has no 5000-character cap");
+            check(largeUtilityInput.equals(call(client, server, "base64_decode",
+                    "{\"content\":" + McpServer.quote(largeBase64) + "}")
+                    .get("structuredContent").get("text").asString()), "Base64 decode has no 5000-character cap");
+            var random = call(client, server, "generate_random_string",
+                    "{\"length\":7000,\"characterSet\":\"ab\"}").get("structuredContent").get("text").asString();
+            check(random.length() == 7000 && random.matches("[ab]{7000}"), "random string exceeds 5000 characters");
+            check(call(client, server, "get_organizer_items", "{}").get("structuredContent")
+                    .get("items").at(0).get("index").asInt() == 0, "Organizer list index");
+            var filtered = call(client, server, "get_websocket_traffics", "{\"search\":\"text\",\"limit\":1}")
+                    .get("structuredContent");
+            check(filtered.get("total").asInt() == 1 && filtered.get("items").at(0).get("index").asInt() == 1,
+                    "search preserves the original history index");
+            check(call(client, server, "get_websocket_traffics", "{\"search\":\"b.nary\",\"regex\":true}")
+                    .get("structuredContent").get("total").asInt() == 1, "regex on listed metadata");
+            check(call(client, server, "get_organizer_items", "{\"search\":\"[\",\"regex\":true}")
+                    .get("isError").asBoolean(), "invalid regex produces a tool error");
+            for (String tool : java.util.List.of("get_http_traffics", "get_websocket_traffics", "get_organizer_items")) {
+                check(call(client, server, tool, "{\"search\":\"abcdefg.ij\",\"regex\":true}")
+                        .get("structuredContent").get("total").asInt() == 0, "metadata search for " + tool);
+                check(call(client, server, tool, "{\"search\":\"abcdefg.ij\",\"regex\":true,\"searchContent\":true}")
+                        .get("structuredContent").get("total").asInt() == 1, "content search for " + tool);
+            }
+            check(call(client, server, "get_http_traffics",
+                    "{\"search\":\"compressed-only\",\"searchContent\":true}")
+                    .get("structuredContent").get("total").asInt() == 1,
+                    "content search also reads decoded compressed text");
+            String compatibleSearch = "{\"count\":1,\"offset\":0,\"regex\":\"abcdefg.ij\"}";
+            var compatibleHttp = call(client, server, "get_proxy_http_history_regex", compatibleSearch)
+                    .get("structuredContent").get("items").at(0);
+            check(longText.equals(compatibleHttp.get("response").get("body").get("text").asString()),
+                    "compatible HTTP regex tool returns complete matched message");
+            var compatibleWs = call(client, server, "get_proxy_websocket_history",
+                    "{\"count\":1,\"offset\":1}").get("structuredContent").get("items").at(0);
+            check(longText.equals(compatibleWs.get("payload").get("text").asString()),
+                    "compatible WebSocket history tool returns complete payload");
+            var compatibleOrganizer = call(client, server, "get_organizer_items_regex", compatibleSearch)
+                    .get("structuredContent").get("items").at(0);
+            check(longText.equals(compatibleOrganizer.get("response").get("body").get("text").asString()),
+                    "compatible Organizer regex returns complete matched message");
+            String compatiblePage = "{\"count\":1,\"offset\":0}";
+            check(longText.equals(call(client, server, "get_organizer_items", compatiblePage)
+                    .get("structuredContent").get("items").at(0).get("response").get("body").get("text").asString()),
+                    "count pagination returns saved Organizer messages");
+            check(call(client, server, "get_scanner_issues", "{}").get("structuredContent")
+                    .get("total").asInt() == 0, "empty scanner findings");
+            context.addIssue(opensuite.core.Issue.builder("Missing cache policy").service(entry.service())
+                    .path("/demo").detail(longText).remediation("Set an explicit cache policy.")
+                    .tags("cache").build());
+            check(call(client, server, "get_scanner_issues", "{\"search\":\"cache\"}").get("structuredContent")
+                    .get("items").at(0).get("index").asInt() == 0, "scanner finding list index");
+            var finding = call(client, server, "get_scanner_issue", "{\"index\":0}").get("structuredContent");
+            check(longText.equals(finding.get("detail").asString())
+                    && "Set an explicit cache policy.".equals(finding.get("remediation").asString()),
+                    "complete scanner finding and remediation");
+            check(longText.equals(call(client, server, "get_scanner_issues", compatiblePage)
+                    .get("structuredContent").get("items").at(0).get("detail").asString()),
+                    "count pagination returns complete finding descriptions");
+            check(call(client, server, "get_collaborator_interactions", "{}").get("structuredContent")
+                    .get("total").asInt() == 0 && !context.collaborator().isRunning(), "reads the local callback cache");
+            check(call(client, server, "generate_collaborator_payload", "{}").get("isError").asBoolean(),
+                    "requires an already running Collaborator session");
+            var fakeInteractsh = new opensuite.oast.Interactsh("https://collab.fixture.test", "");
+            var registeredField = opensuite.oast.Interactsh.class.getDeclaredField("registered");
+            registeredField.setAccessible(true);
+            registeredField.setBoolean(fakeInteractsh, true);
+            var collaborator = context.collaborator();
+            var clientField = opensuite.oast.Collaborator.class.getDeclaredField("client");
+            clientField.setAccessible(true);
+            clientField.set(collaborator, fakeInteractsh);
+            var runningField = opensuite.oast.Collaborator.class.getDeclaredField("running");
+            runningField.setAccessible(true);
+            runningField.setBoolean(collaborator, true);
+            var generatedPayload = call(client, server, "generate_collaborator_payload", "{\"customData\":\"fixture-42\"}")
+                    .get("structuredContent");
+            String payloadId = generatedPayload.get("payloadId").asString();
+            String payloadHost = generatedPayload.get("payload").asString().substring("http://".length());
+            payloadHost = payloadHost.substring(0, payloadHost.indexOf('/'));
+            String callbackRequest = "GET /" + "q".repeat(6000);
+            var cachedInteraction = new opensuite.oast.Interaction("http", payloadHost, "192.0.2.44",
+                    "2026-12-10T00:00:00Z", callbackRequest, "response-" + "r".repeat(6000), "");
+            var interactionsField = opensuite.oast.Collaborator.class.getDeclaredField("interactions");
+            interactionsField.setAccessible(true);
+            cacheInteraction(interactionsField, collaborator, cachedInteraction);
+            var filteredCallbacks = call(client, server, "get_collaborator_interactions",
+                    "{\"payloadId\":" + quoteJson(payloadId) + ",\"count\":1}").get("structuredContent");
+            check(payloadHost.endsWith(".collab.fixture.test")
+                    && "fixture-42".equals(payloadId.substring(payloadId.indexOf('-') + 1))
+                    && filteredCallbacks.get("total").asInt() == 1
+                    && callbackRequest.equals(filteredCallbacks.get("items").at(0).get("rawRequest").asString())
+                    && ("response-" + "r".repeat(6000)).equals(filteredCallbacks.get("items").at(0).get("rawResponse").asString()),
+                    "payload correlation returns complete cached Collaborator messages without a 5000-character cap");
+            check(call(client, server, "generate_collaborator_payload", "{\"customData\":\"" + "x".repeat(30) + "\"}")
+                    .get("isError").asBoolean(), "custom Collaborator data respects DNS label length");
+            collaborator.stop();
+            var callback = JsonValue.parse(McpServer.interactionRow(new opensuite.oast.Interaction(
+                    "dns", "private.fixture.test", "192.0.2.1", "2026-01-01T00:00:00Z", "fixture-request", "", "AAAA")));
+            check("AAAA".equals(callback.get("queryType").asString()) && !callback.raw().contains("fixture"),
+                    "callback metadata excludes raw messages and payload identifiers");
+            var project = call(client, server, "output_project_options", "{}").get("structuredContent");
+            check(project.get("project_options").get("bodyCapBytes").asInt() == 8192
+                    && !project.raw().contains("fixture-secret"), "allowlisted project options");
+            var targetScope = project.get("project_options").get("targetScope");
+            check("https://scope.fixture.test/app".equals(targetScope.get("include").at(0).get("prefix").asString())
+                    && "private\\.fixture\\.test".equals(targetScope.get("exclude").at(0).get("host").asString()),
+                    "project options include target scope rules");
+            var user = call(client, server, "output_user_options", "{}").get("structuredContent");
+            check("Monospaced 15pt".equals(user.get("user_options").get("editorFont").asString())
+                    && !user.raw().contains("fixture-secret"), "allowlisted user options");
+            server.setToolCallAuthorizer(tool -> false);
+            check(call(client, server, "set_project_options", "{\"advancedScopeEditor\":true}").get("isError").asBoolean()
+                    && !context.settings().getBool(opensuite.core.ProjectOptions.SCOPE_ADVANCED, false)
+                    && Boolean.FALSE.equals(lastToolAllowed.get()), "denied local change is not applied");
+            check(call(client, server, "set_task_execution_engine_state", "{\"running\":false}").get("isError").asBoolean()
+                    && !taskPaused.get() && Boolean.FALSE.equals(lastToolAllowed.get()),
+                    "denied task state change does not pause running work");
+            check(call(client, server, "create_repeater_tab_http2",
+                    "{\"pseudoHeaders\":{\":method\":\"GET\",\":path\":\"/\"},\"headers\":{},\"requestBody\":\"\",\"targetHostname\":\"h2.fixture.test\",\"targetPort\":443,\"usesHttps\":true}")
+                    .get("isError").asBoolean() && draft.get() == null && Boolean.FALSE.equals(lastToolAllowed.get()),
+                    "denied HTTP/2 Repeater draft does not reach the local tool sink");
+            server.setToolCallAuthorizer(tool -> true);
+            check(!call(client, server, "set_task_execution_engine_state", "{\"running\":false}")
+                    .get("structuredContent").get("running").asBoolean() && taskPaused.get(),
+                    "confirmed task state change pauses running work");
+            check(call(client, server, "set_task_execution_engine_state", "{\"running\":true}")
+                    .get("structuredContent").get("running").asBoolean() && !taskPaused.get(),
+                    "confirmed task state change resumes paused work");
+            try {
+                check(call(client, server, "set_project_options", "{\"advancedScopeEditor\":true}")
+                        .get("structuredContent").get("project_options").get("advancedScopeEditor").asBoolean()
+                        && context.scope().include().size() == 1 && context.scope().exclude().size() == 1,
+                        "project display mode preserves scope rules");
+                var savedProjectOptions = call(client, server, "set_project_options",
+                        "{\"keepAuditBodies\":true,\"bodyCapBytes\":16384,\"auditMemoryBytes\":2097152,"
+                                + "\"webSocketMemoryBytes\":3145728,\"logOutOfScope\":false}")
+                        .get("structuredContent").get("project_options");
+                check(savedProjectOptions.get("keepAuditBodies").asBoolean()
+                        && savedProjectOptions.get("bodyCapBytes").asInt() == 16384
+                        && savedProjectOptions.get("auditMemoryBytes").asLong() == 2097152L
+                        && savedProjectOptions.get("webSocketMemoryBytes").asLong() == 3145728L
+                        && !savedProjectOptions.get("logOutOfScope").asBoolean(),
+                        "save allowlisted project storage and logging options");
+                check(call(client, server, "set_project_options",
+                        "{\"logOutOfScope\":true,\"bodyCapBytes\":1001}").get("isError").asBoolean()
+                        && !context.settings().getBool(opensuite.core.ProjectOptions.LOG_OUT_OF_SCOPE, true)
+                        && opensuite.core.ProjectOptions.bodyCapBytes(context.settings()) == 16384,
+                        "invalid project option is rejected without partial changes");
+                check("Monospaced 16pt".equals(call(client, server, "set_user_options",
+                        "{\"editorFontFamily\":\"Monospaced\",\"editorFontSize\":16}")
+                        .get("structuredContent").get("user_options").get("editorFont").asString()), "set editor font");
+                var updatedChannel = call(client, server, "set_user_options", "{\"releaseChannel\":\"Early Adopter\"}")
+                        .get("structuredContent").get("user_options");
+                check("Early Adopter".equals(updatedChannel.get("releaseChannel").asString())
+                        && "Monospaced 16pt".equals(updatedChannel.get("editorFont").asString()),
+                        "set allowlisted release channel without changing other user options");
+                check(call(client, server, "set_user_options", "{\"releaseChannel\":\"Preview\"}")
+                        .get("isError").asBoolean()
+                        && "Early Adopter".equals(context.settings().get("updates.channel", "")),
+                        "reject unlisted release channels");
+                check(call(client, server, "set_user_options", "{\"rest.key\":\"changed\"}").get("isError").asBoolean()
+                        && "fixture-secret".equals(context.settings().get("rest.key", "")), "other settings are rejected");
+            } finally {
+                context.settings().remove(opensuite.core.ProjectOptions.SCOPE_ADVANCED);
+                context.settings().remove(opensuite.core.ProjectOptions.KEEP_AUDIT_BODIES);
+                context.settings().remove("editor.font");
+                context.settings().remove("updates.channel");
+                context.settings().remove(opensuite.core.ProjectOptions.BODY_CAP_KB);
+                context.settings().remove(opensuite.core.ProjectOptions.AUDIT_MEMORY_MB);
+                context.settings().remove(opensuite.core.ProjectOptions.WS_MEMORY_MB);
+                context.settings().remove(opensuite.core.ProjectOptions.LOG_OUT_OF_SCOPE);
+                context.settings().remove("rest.key");
+            }
+            check(call(client, server, "get_active_editor_contents", "{}").get("isError").asBoolean(),
+                    "missing active editor");
+            var editorFrame = new java.util.concurrent.FutureTask<java.awt.Frame>(() -> {
+                var editor = new opensuite.ui.MessageEditor(context, opensuite.ui.MessageEditor.RESPONSE, true);
+                editor.setMessage(entry.service(), entry.response());
+                return new javax.swing.JFrame() {
+                    @Override public java.awt.Component getMostRecentFocusOwner() { return editor; }
+                };
+            });
+            javax.swing.SwingUtilities.invokeAndWait(editorFrame);
+            context.setFrame(editorFrame.get());
+            try {
+                check(longText.equals(call(client, server, "get_active_editor_contents", "{}")
+                        .get("structuredContent").get("message").get("body").get("text").asString()),
+                        "active editor text");
+                String replacement = "HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\n\r\n" + "z".repeat(7000);
+                var edited = call(client, server, "set_active_editor_contents", "{\"text\":" + quoteJson(replacement) + "}");
+                var editedRead = call(client, server, "get_active_editor_contents", "{}");
+                check(edited.get("structuredContent").get("updated").asBoolean()
+                        && edited.get("structuredContent").get("length").asInt() == replacement.length()
+                        && ("z".repeat(7000).equals(editedRead.get("structuredContent").get("message").get("body").get("text").asString())),
+                        "active editable message editor accepts complete replacement text beyond 5000 characters");
+            } finally {
+                context.setFrame(null);
+                var fixtureFrame = editorFrame.get();
+                javax.swing.SwingUtilities.invokeAndWait(fixtureFrame::dispose);
+            }
+            check(longText.equals(call(client, server, "get_organizer_item", "{\"index\":0}")
+                    .get("structuredContent").get("response").get("body").get("text").asString()), "Organizer text");
+            check(call(client, server, "create_repeater", "{\"id\":0}").get("isError").asBoolean()
+                    && draft.get() == null, "invalid history ID");
+            check("queued".equals(call(client, server, "create_repeater", "{\"id\":" + entry.number() + "}")
+                    .get("structuredContent").get("status").asString()) && draft.get() == request,
+                    "existing history request sent to Repeater draft sink");
+            String customRequest = "POST /draft HTTP/1.1\r\nHost: draft.fixture.test\r\nContent-Length: 6000\r\n\r\n" + "x".repeat(6000);
+            String customArgs = "{\"content\":" + quoteJson(customRequest)
+                    + ",\"targetHostname\":\"draft.fixture.test\",\"targetPort\":8443,\"usesHttps\":true,\"tabName\":\"MCP draft\"}";
+            var customDraftResult = call(client, server, "create_repeater_tab", customArgs);
+            check("queued".equals(customDraftResult.get("structuredContent").get("status").asString())
+                    && customDraftResult.get("structuredContent").get("target").asString().equals("https://draft.fixture.test:8443")
+                    && java.util.Arrays.equals(customRequest.getBytes(java.nio.charset.StandardCharsets.UTF_8), draft.get().raw())
+                    && draftService.get().equals(new HttpService("draft.fixture.test", 8443, true))
+                    && "MCP draft".equals(draftCaption.get()),
+                    "custom HTTP request opens as an exact unsent Repeater draft beyond 5000 characters");
+            String http2Body = "h".repeat(6000);
+            String http2Args = "{\"pseudoHeaders\":{\":method\":\"POST\",\":path\":\"/h2\",\":scheme\":\"https\",\":authority\":\"h2.fixture.test:9443\"},"
+                    + "\"headers\":{\"content-type\":\"text/plain\"},\"requestBody\":" + quoteJson(http2Body)
+                    + ",\"targetHostname\":\"h2.fixture.test\",\"targetPort\":9443,\"usesHttps\":true,\"tabName\":\"H2 draft\"}";
+            var http2DraftResult = call(client, server, "create_repeater_tab_http2", http2Args);
+            String expectedHttp2Draft = "POST /h2 HTTP/1.1\r\nHost: h2.fixture.test:9443\r\ncontent-type: text/plain\r\n\r\n" + http2Body;
+            check("HTTP/2".equals(http2DraftResult.get("structuredContent").get("mode").asString())
+                    && expectedHttp2Draft.equals(new String(draft.get().raw(), java.nio.charset.StandardCharsets.UTF_8))
+                    && draftMode.get() == opensuite.core.HttpMode.HTTP_2
+                    && "H2 draft".equals(draftCaption.get()),
+                    "HTTP/2 pseudo-headers and full body open in an HTTP/2 Repeater draft");
+            var lastDraft = draft.get();
+            check(call(client, server, "create_repeater_tab", "{\"content\":\"GET / HTTP/1.1\",\"targetHostname\":\"bad/host\",\"targetPort\":80,\"usesHttps\":false}")
+                    .get("isError").asBoolean() && draft.get() == lastDraft,
+                    "invalid custom Repeater target is rejected without opening a draft");
+            check(call(client, server, "create_repeater_tab_http2", "{\"pseudoHeaders\":{\":method\":\"GET\",\":path\":\"/\",\":authority\":\"other.test\"},\"headers\":{},\"requestBody\":\"\",\"targetHostname\":\"h2.fixture.test\",\"targetPort\":443,\"usesHttps\":true}")
+                    .get("isError").asBoolean() && draft.get() == lastDraft,
+                    "mismatched HTTP/2 authority is rejected without opening a draft");
+            var invalid = send(client, authenticated(server).POST(HttpRequest.BodyPublishers.ofString("{\"method\":\"ping\"}")));
+            check(invalid.statusCode() == 400 && JsonValue.parse(invalid.body()).get("error").get("code").asInt() == -32600,
+                    "malformed request");
+        } catch (Exception e) {
+            throw new AssertionError("MCP HTTP integration", e);
+        }
+    }
+
+    private static void checkModern(HttpClient client, McpServer server) throws Exception {
+        var discovery = modern(client, server, "server/discover", "server/discover", "2026-07-28", null, "");
+        var result = JsonValue.parse(discovery.body()).get("result");
+        check(discovery.statusCode() == 200 && "complete".equals(result.get("resultType").asString())
+                && "2026-07-28".equals(result.get("supportedVersions").at(0).asString()), "2026 discovery");
+        var calls = modern(client, server, "tools/list", "tools/list", "2026-07-28", null, "");
+        check(calls.statusCode() == 200 && JsonValue.parse(calls.body()).get("result").get("ttlMs").asInt() == 0,
+                "2026 tool list cache metadata");
+        String args = ",\"name\":\"url_encode\",\"arguments\":{\"text\":\"a b\"}";
+        var call = modern(client, server, "tools/call", "tools/call", "2026-07-28", "=?base64?dXJsX2VuY29kZQ==?=", args);
+        check(call.statusCode() == 200 && "a+b".equals(JsonValue.parse(call.body()).get("result")
+                .get("structuredContent").get("text").asString()), "2026 call with encoded routing name");
+        var mismatch = modern(client, server, "tools/call", "tools/call", "2026-07-28", "url_decode", args);
+        check(mismatch.statusCode() == 400 && JsonValue.parse(mismatch.body()).get("error").get("code").asInt() == -32020,
+                "2026 mismatched routing header");
+        var unsupported = modern(client, server, "server/discover", "server/discover", "2099-01-01", null, "");
+        check(unsupported.statusCode() == 400 && JsonValue.parse(unsupported.body()).get("error").get("code").asInt() == -32022,
+                "unsupported protocol version");
+    }
+
+    private static HttpResponse<String> modern(HttpClient client, McpServer server, String method,
+                                                String methodHeader, String version, String name, String args) throws Exception {
+        var builder = authenticated(server).header("MCP-Protocol-Version", version).header("Mcp-Method", methodHeader);
+        if (name != null) builder.header("Mcp-Name", name);
+        String request = """
+                {"jsonrpc":"2.0","id":5,"method":"%s","params":{
+                "_meta":{"io.modelcontextprotocol/protocolVersion":"%s","io.modelcontextprotocol/clientCapabilities":{}}%s}}
+                """.formatted(method, version, args);
+        return send(client, builder.POST(HttpRequest.BodyPublishers.ofString(request)));
+    }
+
+    private static void checkStdio(McpServer server, String init) throws Exception {
+        var executable = java.nio.file.Path.of(System.getProperty("java.home"), "bin",
+                opensuite.core.Os.WINDOWS ? "java.exe" : "java");
+        var command = new ProcessBuilder(executable.toString(), "-cp", System.getProperty("java.class.path"),
+                McpStdio.class.getName(), server.endpoint());
+        command.environment().put("OPENSUITE_MCP_TOKEN", server.token());
+        command.redirectError(ProcessBuilder.Redirect.INHERIT);
+        var process = command.start();
+        try {
+            try (var stdin = process.getOutputStream()) {
+                String messages = init.strip() + "\n{\"jsonrpc\":\"2.0\",\"method\":\"notifications/initialized\"}\n";
+                stdin.write(messages.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            }
+            check(process.waitFor(10, java.util.concurrent.TimeUnit.SECONDS) && process.exitValue() == 0,
+                    "stdio bridge exits cleanly");
+            var replies = new String(process.getInputStream().readAllBytes(), java.nio.charset.StandardCharsets.UTF_8)
+                    .lines().toList();
+            check(replies.size() == 1 && JsonValue.parse(replies.getFirst()).get("id").asInt() == 1,
+                    "stdio emits one line per response and skips notifications");
+        } finally {
+            process.destroyForcibly();
+        }
+    }
+
+    private static JsonValue call(HttpClient client, McpServer server, String name, String arguments) throws Exception {
+        String request = """
+                {"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"%s","arguments":%s}}
+                """.formatted(name, arguments);
+        return post(client, server, request).get("result");
+    }
+
+    private static HttpRequest.Builder request(McpServer server) {
+        return HttpRequest.newBuilder(URI.create(server.endpoint())).timeout(Duration.ofSeconds(5))
+                .header("Content-Type", "application/json")
+                .header("Accept", "application/json, text/event-stream");
+    }
+
+    private static HttpRequest.Builder authenticated(McpServer server) {
+        return request(server).header("Authorization", "Bearer " + server.token());
+    }
+
+    private static HttpResponse<String> send(HttpClient client, HttpRequest.Builder request) throws Exception {
+        return client.send(request.build(), HttpResponse.BodyHandlers.ofString());
+    }
+
+    private static JsonValue post(HttpClient client, McpServer server, String body) throws Exception {
+        var response = send(client, authenticated(server).POST(HttpRequest.BodyPublishers.ofString(body)));
+        check(response.statusCode() == 200, "HTTP response to " + body);
+        return JsonValue.parse(response.body());
+    }
+
+    private static void check(boolean condition, String step) {
+        if (!condition) throw new AssertionError("MCP HTTP integration: " + step);
+    }
+
+    private static String quoteJson(String value) {
+        return "\"" + value.replace("\\", "\\\\").replace("\"", "\\\"")
+                .replace("\r", "\\r").replace("\n", "\\n") + "\"";
+    }
+
+    @SuppressWarnings("unchecked")
+    private static void cacheInteraction(java.lang.reflect.Field field, opensuite.oast.Collaborator collaborator,
+                                         opensuite.oast.Interaction interaction) throws IllegalAccessException {
+        ((java.util.List<opensuite.oast.Interaction>) field.get(collaborator)).add(interaction);
+    }
+
+    private static byte[] gzip(String text) {
+        return gzip(text.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+    }
+
+    private static byte[] gzip(byte[] input) {
+        try {
+            var bytes = new java.io.ByteArrayOutputStream();
+            try (var gzip = new java.util.zip.GZIPOutputStream(bytes)) {
+                gzip.write(input);
+            }
+            return bytes.toByteArray();
+        } catch (java.io.IOException e) {
+            throw new AssertionError("Could not create compressed MCP fixture", e);
+        }
+    }
+
+    private static byte[] deflate(String text) {
+        try {
+            var bytes = new java.io.ByteArrayOutputStream();
+            try (var deflate = new java.util.zip.DeflaterOutputStream(bytes)) {
+                deflate.write(text.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            }
+            return bytes.toByteArray();
+        } catch (java.io.IOException e) {
+            throw new AssertionError("Could not create deflate MCP fixture", e);
+        }
+    }
+}
