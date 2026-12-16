@@ -121,7 +121,7 @@ public final class ScanConfigPanel extends JPanel {
     private final JTextField jsDynamicSecs = num("30", 110);
     private final JTextField jsStaticSecs = num("30", 110);
     // ---- Insertion points
-    private static final String[] POINT_TYPES = {"URL parameter values", "Body parameter values", "Cookie parameter values",
+    static final String[] POINT_TYPES = {"URL parameter values", "Body parameter values", "Cookie parameter values",
             "Parameter name", "HTTP headers", "Entire body (for relevant content types)", "URL path filename", "URL path folders"};
     private final JCheckBox ipQuery = Ui.check(POINT_TYPES[0], true);
     private final JCheckBox ipBody = Ui.check(POINT_TYPES[1], true);
@@ -132,14 +132,12 @@ public final class ScanConfigPanel extends JPanel {
     private final JCheckBox ipFilename = Ui.check(POINT_TYPES[6], true);
     private final JCheckBox ipFolders = Ui.check(POINT_TYPES[7], true);
     private final JCheckBox[] frequent = frequentBoxes();
-    /** One unticked box for each kind of point: frequent points are left out only when asked. */
+    /** One box for each kind of point, ticked and greyed out: a point that keeps coming back is not audited more lightly yet. */
     private static JCheckBox[] frequentBoxes() {
         JCheckBox[] boxes = new JCheckBox[POINT_TYPES.length];
         for (int i = 0; i < boxes.length; i++) boxes[i] = Ui.check(POINT_TYPES[i], true);
         return boxes;
     }
-    /** Where in {@link #POINT_TYPES} the kinds are that the engine cannot tell apart, so cannot call frequent. */
-    private static final int FREQUENT_NAME = 3, FREQUENT_ENTIRE_BODY = 5;
     /** The structured body formats the entire-body insertion point covers; a loaded configuration can narrow them. */
     private int rpcFormats = ScanConfig.RPC_MULTIPART | ScanConfig.RPC_XML | ScanConfig.RPC_JSON | ScanConfig.RPC_GWT | ScanConfig.RPC_ODATA;
     private final JCheckBox nested = Ui.check("Use nested insertion points", true);
@@ -274,8 +272,8 @@ public final class ScanConfigPanel extends JPanel {
                 skipIneffective, followRedirects, parallelPhases,
                 failChecks, failPoints, followUpPasses,
                 jsStatic, jsMissing, jsOutOfScope, jsDynamicSecs, jsStaticSecs);
-        // The engine does not tell a parameter's name or an entire body apart as kinds of point.
-        notYet(frequent[FREQUENT_NAME], frequent[FREQUENT_ENTIRE_BODY]);
+        // A point that keeps coming back is audited like any other, wherever it is: auditing it more lightly is not built.
+        notYet(frequent);
         // Select the first leaf.
         for (int i = 0; i < tree.getRowCount(); i++) {
             Object o = tree.getPathForRow(i).getLastPathComponent();
@@ -550,8 +548,7 @@ public final class ScanConfigPanel extends JPanel {
                 Box.createVerticalStrut(3),
                 opensuite.ui.Sections.fill(skipAll));
         List<Component> often = new ArrayList<>();
-        often.add(Ui.note("When an insertion point keeps coming back, such as a cookie found in every request, it is audited in the first "
-                + ScanConfig.PointLimits.FREQUENT_AFTER + " requests it is in and left out of the rest, to save time."));
+        often.add(Ui.note("When an insertion point keeps recurring and its results do not change, Open Suite audits it more lightly to save time."));
         often.add(para("Select the insertion point types this applies to:"));
         often.addAll(List.of(frequent));
         p.section("Handling frequent insertion points", often.toArray(new Component[0]));
@@ -682,7 +679,6 @@ public final class ScanConfigPanel extends JPanel {
         checks.setChoice(o.checks());
         put(maxPoints, o.points().maxPerRequest(), true);
         arrayPoints.setSelected(!o.points().firstArrayElementOnly());
-        applyFrequent(o.points().frequentKinds());
         apiGraphqlCommon.setSelected(o.graphqlCommon());
         apiDefinitions.setSelected(o.apiDefinitions());
         apiWsdl.setSelected(o.wsdl());
@@ -707,27 +703,7 @@ public final class ScanConfigPanel extends JPanel {
         List<ScanConfig.Skip> skips = new ArrayList<>();
         for (SkipRule r : skipInjection.rules()) if (r.enabled()) skips.add(new ScanConfig.Skip(r.parameter(), r.matchType(), r.expression(), false));
         for (SkipRule r : skipAll.rules()) if (r.enabled()) skips.add(new ScanConfig.Skip(r.parameter(), r.matchType(), r.expression(), true));
-        return new ScanConfig.Options(requestRobots.isSelected(), requestSitemap.isSelected(), hiddenLinks.isSelected(), clickAll.isSelected(), customAgent.isSelected() ? userAgent.getText().strip() : "", timeoutOf(crawlConnectSecs, crawlRequestSecs), timeoutOf(connectTimeout, requestTimeout), intOf(maxLocations, 0), intOf(maxRequests, 0), skips, apiGraphqlCommon.isSelected(), intOf(sitemapItems, 0), apiDefinitions.isSelected(), apiWsdl.isSelected(), apiGraphql.isSelected()).withCrawlPause(new ScanConfig.PauseLimits(intOf(crawlTimeouts, 0), intOf(crawlTimeoutPct, 0))).withAuditPause(new ScanConfig.PauseLimits(intOf(failItems, 0), intOf(failPct, 0))).withCrawlRetries(intOf(crawlRetries, 0)).withAuthFailures(intOf(crawlAuthFailures, ScanConfig.Options.DEFAULT_AUTH_FAILURES)).withConsolidatePassive(consolidatePassive.isSelected()).withMaintainSession(maintainSession.isSelected()).withPace(new opensuite.engine.CrawlPace(opensuite.engine.CrawlPace.strategyLabelled(String.valueOf(crawlStrategy.getSelectedItem())), opensuite.engine.CrawlPace.speedLabelled(String.valueOf(crawlSpeed.getSelectedItem())))).withChecks(checks.choice()).withPoints(new ScanConfig.PointLimits(intOf(maxPoints, 0), frequentKinds(), !arrayPoints.isSelected()));
-    }
-
-    /** The kinds of point ticked as frequent, as the sum of their {@code INJECT_*} bits; the URL path has two boxes and either stands for it. */
-    private int frequentKinds() {
-        int kinds = 0;
-        if (frequent[0].isSelected()) kinds |= ScanConfig.INJECT_QUERY;
-        if (frequent[1].isSelected()) kinds |= ScanConfig.INJECT_BODY;
-        if (frequent[2].isSelected()) kinds |= ScanConfig.INJECT_COOKIE;
-        if (frequent[4].isSelected()) kinds |= ScanConfig.INJECT_HEADERS;
-        if (frequent[6].isSelected() || frequent[7].isSelected()) kinds |= ScanConfig.INJECT_PATH;
-        return kinds;
-    }
-
-    private void applyFrequent(int kinds) {
-        frequent[0].setSelected((kinds & ScanConfig.INJECT_QUERY) != 0);
-        frequent[1].setSelected((kinds & ScanConfig.INJECT_BODY) != 0);
-        frequent[2].setSelected((kinds & ScanConfig.INJECT_COOKIE) != 0);
-        frequent[4].setSelected((kinds & ScanConfig.INJECT_HEADERS) != 0);
-        frequent[6].setSelected((kinds & ScanConfig.INJECT_PATH) != 0);
-        frequent[7].setSelected((kinds & ScanConfig.INJECT_PATH) != 0);
+        return new ScanConfig.Options(requestRobots.isSelected(), requestSitemap.isSelected(), hiddenLinks.isSelected(), clickAll.isSelected(), customAgent.isSelected() ? userAgent.getText().strip() : "", timeoutOf(crawlConnectSecs, crawlRequestSecs), timeoutOf(connectTimeout, requestTimeout), intOf(maxLocations, 0), intOf(maxRequests, 0), skips, apiGraphqlCommon.isSelected(), intOf(sitemapItems, 0), apiDefinitions.isSelected(), apiWsdl.isSelected(), apiGraphql.isSelected()).withCrawlPause(new ScanConfig.PauseLimits(intOf(crawlTimeouts, 0), intOf(crawlTimeoutPct, 0))).withAuditPause(new ScanConfig.PauseLimits(intOf(failItems, 0), intOf(failPct, 0))).withCrawlRetries(intOf(crawlRetries, 0)).withAuthFailures(intOf(crawlAuthFailures, ScanConfig.Options.DEFAULT_AUTH_FAILURES)).withConsolidatePassive(consolidatePassive.isSelected()).withMaintainSession(maintainSession.isSelected()).withPace(new opensuite.engine.CrawlPace(opensuite.engine.CrawlPace.strategyLabelled(String.valueOf(crawlStrategy.getSelectedItem())), opensuite.engine.CrawlPace.speedLabelled(String.valueOf(crawlSpeed.getSelectedItem())))).withChecks(checks.choice()).withPoints(new ScanConfig.PointLimits(intOf(maxPoints, 0), 0, !arrayPoints.isSelected()));
     }
 
     /** The engine configuration the controls describe. */
