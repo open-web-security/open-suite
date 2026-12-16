@@ -709,6 +709,9 @@ public class SuiteContext {
 
     // ---- alerts ----
 
+    // An expression the suite gave up on is among the alerts: what it was to find or change goes undone meanwhile.
+    { GuardedPattern.setNotice(message -> alert("expressions", message)); }
+
     public synchronized void alert(String tool, String message) {
         if (!alerts.isEmpty()) {
             Alert last = alerts.get(alerts.size() - 1);

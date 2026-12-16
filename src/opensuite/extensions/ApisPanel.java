@@ -161,13 +161,17 @@ public final class ApisPanel extends JPanel {
             String q = find.getText();
             if (!q.isEmpty()) {
                 boolean cs = option("editor.search.caseSensitive"), rx = option("editor.search.regex");
-                try {
-                    java.util.regex.Matcher m = java.util.regex.Pattern.compile(rx ? q : java.util.regex.Pattern.quote(q),
+                if (rx) {
+                    // A term typed into the box is the user's, the text a target's, and this is the event thread.
+                    opensuite.core.GuardedPattern p = opensuite.core.GuardedPattern.forTerm(q, cs);
+                    if (p != null) for (int[] h : p.spans(view.getText())) { if (hits.size() >= 5000) break; hits.add(h); }
+                } else {
+                    java.util.regex.Matcher m = java.util.regex.Pattern.compile(java.util.regex.Pattern.quote(q),
                             cs ? 0 : java.util.regex.Pattern.CASE_INSENSITIVE).matcher(view.getText());
                     while (m.find() && hits.size() < 5000) {
                         if (m.end() > m.start()) hits.add(new int[]{m.start(), m.end()});
                     }
-                } catch (java.util.regex.PatternSyntaxException bad) { /* an unfinished pattern matches nothing */ }
+                }
                 if (!hits.isEmpty()) at[0] = 0;
             }
             show.run();

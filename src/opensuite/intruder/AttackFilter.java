@@ -51,8 +51,9 @@ final class AttackFilter {
         if (r.request() != null) all.append(new String(r.request().raw(), StandardCharsets.ISO_8859_1)).append('\n');
         if (r.response() != null) all.append(new String(r.response().raw(), StandardCharsets.ISO_8859_1));
         if (regex) {
-            try { return Pattern.compile(term, caseSensitive ? 0 : Pattern.CASE_INSENSITIVE).matcher(all).find(); }
-            catch (Exception bad) { return false; }   // an expression that does not compile matches nothing
+            // An expression that does not compile matches nothing; one that takes too long is given up on.
+            opensuite.core.GuardedPattern p = opensuite.core.GuardedPattern.forTerm(term, caseSensitive);
+            return p != null && p.find(all);
         }
         return caseSensitive ? all.indexOf(term) >= 0 : all.toString().toLowerCase().contains(term.toLowerCase());
     }

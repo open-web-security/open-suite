@@ -72,13 +72,10 @@ public final class WsHistoryFilter {
 
     private static boolean holds(String text, String term, boolean regex, boolean caseSensitive) {
         if (regex) {
-            try {
-                return Pattern.compile(term, caseSensitive ? 0 : Pattern.CASE_INSENSITIVE).matcher(text).find();
-            } catch (Exception | StackOverflowError e) {
-                // A regex like (.|\n)* overflows the stack on a long message;
-                // on the event thread that counts as no match, not a crash.
-                return false;
-            }
+            // An expression that does not compile, overflows the stack on a long message or
+            // takes too long counts as no match; on the event thread that is no crash and no freeze.
+            opensuite.core.GuardedPattern p = opensuite.core.GuardedPattern.forTerm(term, caseSensitive);
+            return p != null && p.find(text);
         }
         return caseSensitive ? text.contains(term) : text.toLowerCase(Locale.ROOT).contains(term.toLowerCase(Locale.ROOT));
     }

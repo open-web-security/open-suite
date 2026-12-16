@@ -19,23 +19,23 @@ public final class SearchWindowTest {
         Harness.test("a regex that recurses too deep counts as not found instead of throwing", () -> {
             // (.|\n)* recurses once per character in java.util.regex; the
             // search runs on the event thread over every history item.
-            java.util.regex.Pattern p = java.util.regex.Pattern.compile("(.|\\n)*z");
-            Expect.isFalse(SearchWindow.found(p, "a".repeat(200_000)), "no match, no throw");
-            Expect.isTrue(SearchWindow.found(p, "aaz"), "an ordinary match still found");
+            opensuite.core.GuardedPattern p = opensuite.core.GuardedPattern.compile("(.|\\n)*z", 0);
+            Expect.isFalse(p.find("a".repeat(200_000)), "no match, no throw");
+            Expect.isTrue(p.find("aaz"), "an ordinary match still found, one text that overflowed does not end the pattern");
         });
 
         Harness.test("a backtracking regex is cut off instead of holding the search", () -> {
-            java.util.regex.Pattern p = java.util.regex.Pattern.compile("(.*)*b");
+            opensuite.core.GuardedPattern p = opensuite.core.GuardedPattern.compile("(.*)*b", 0, 200);
             boolean[] finished = new boolean[1];
             boolean[] result = new boolean[1];
             Thread t = new Thread(() -> {
-                result[0] = SearchWindow.found(p, "a".repeat(50_000));
+                result[0] = p.find("a".repeat(50_000));
                 finished[0] = true;
             });
             t.setDaemon(true);
             t.start();
             try { t.join(5000); } catch (InterruptedException e) { throw new RuntimeException(e); }
-            Expect.isTrue(finished[0], "found() returned within 5 s");
+            Expect.isTrue(finished[0], "find() returned within 5 s");
             Expect.isFalse(result[0], "a timed-out match counts as not found");
         });
     }

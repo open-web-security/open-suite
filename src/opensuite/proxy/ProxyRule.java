@@ -136,11 +136,15 @@ public class ProxyRule implements Serializable {
         return sb.toString();
     }
 
+    /** The longest a condition's pattern is given on one message, in milliseconds. */
+    static final long MATCH_LIMIT_MS = 1000;
+
     private boolean rx(String value) {
         if (condition == null || condition.isBlank()) return true;
         if (value == null) value = "";
         try {
-            return Pattern.compile(condition, Pattern.CASE_INSENSITIVE).matcher(value).find();
+            // One that takes too long, on a message from the network, matches nothing from then on.
+            return opensuite.core.GuardedPattern.shared(condition, Pattern.CASE_INSENSITIVE, MATCH_LIMIT_MS).find(value);
         } catch (Exception e) {
             return value.toLowerCase(Locale.ROOT).contains(condition.toLowerCase(Locale.ROOT));
         }

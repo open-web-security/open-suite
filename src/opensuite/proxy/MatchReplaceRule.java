@@ -118,11 +118,14 @@ public class MatchReplaceRule implements Serializable {
         }
     }
 
+    /** The longest a rule's pattern is given on one message, in milliseconds. */
+    static final long REPLACE_LIMIT_MS = 2000;
+
     private static String regexReplace(String input, String pattern, String replacement, boolean multiline) {
         try {
             int flags = Pattern.CASE_INSENSITIVE | (multiline ? Pattern.MULTILINE : 0);
-            return Pattern.compile(pattern, flags).matcher(input)
-                    .replaceAll(Matcher.quoteReplacement(replacement));
+            // A pattern that backtracks without end on a message leaves it as it was, and is not tried again.
+            return opensuite.core.GuardedPattern.shared(pattern, flags, REPLACE_LIMIT_MS).replaceAll(input, replacement);
         } catch (StackOverflowError e) {
             // A regex like (.|\n)* recurses once per character and overflows
             // on a body of tens of kilobytes. Uncaught, that kills the proxy

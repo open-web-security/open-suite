@@ -2215,23 +2215,10 @@ public class MessageEditor extends JPanel {
         List<int[]> out = new ArrayList<>();
         if (text == null || term == null || term.isEmpty()) return out;
         if (regex) {
-            try {
-                java.util.regex.Matcher m = java.util.regex.Pattern.compile(term, caseSensitive ? 0 : java.util.regex.Pattern.CASE_INSENSITIVE).matcher(text);
-                while (m.find()) {
-                    if (m.end() > m.start()) out.add(new int[]{ m.start(), m.end() });
-                    else if (m.end() >= text.length()) break;
-                    else m.region(m.end() + 1, text.length());
-                }
-            } catch (java.util.regex.PatternSyntaxException e) {
-                return out;
-            } catch (StackOverflowError e) {
-                // java.util.regex recurses once per repetition of a group with
-                // alternatives, so a term like "(.|\n)*" over a long body runs
-                // out of stack. This runs on the event thread as the term is
-                // typed: keep what was found before it gave out.
-                return out;
-            }
-            return out;
+            // A term that backtracks without end, or overflows the stack on a long text, runs on the event
+            // thread as it is typed: it keeps what it found and is left alone for a while.
+            opensuite.core.GuardedPattern p = opensuite.core.GuardedPattern.forTerm(term, caseSensitive);
+            return p == null ? out : p.spans(text);
         }
         String hay = caseSensitive ? text : text.toLowerCase(Locale.ROOT);
         String want = caseSensitive ? term : term.toLowerCase(Locale.ROOT);
