@@ -121,7 +121,7 @@ public final class EmptyState {
 
     /** Open the project's documentation in the system browser. */
     public static void openDocs() {
-        try { Desktop.getDesktop().browse(java.net.URI.create(Unbuilt.PROJECT_URL)); } catch (Exception ignore) { }
+        WebLinks.open(Unbuilt.PROJECT_URL);
     }
 
     private static String escape(String s) {

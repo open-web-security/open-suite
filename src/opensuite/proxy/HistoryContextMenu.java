@@ -248,8 +248,7 @@ public class HistoryContextMenu {
     }
 
     private void openInBrowser(LogEntry e) {
-        try { java.awt.Desktop.getDesktop().browse(java.net.URI.create(e.url())); }
-        catch (Exception ex) { clip(e.url()); JOptionPane.showMessageDialog(table, "Could not open a browser. The URL has been copied to the clipboard.", "Open in browser", JOptionPane.INFORMATION_MESSAGE); }
+        if (!opensuite.ui.WebLinks.launch(e.url())) { clip(e.url()); JOptionPane.showMessageDialog(table, "Could not open a browser. The URL has been copied to the clipboard.", "Open in browser", JOptionPane.INFORMATION_MESSAGE); }
     }
 
     private void newHistoryWindow() {

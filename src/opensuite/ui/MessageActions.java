@@ -183,9 +183,7 @@ public final class MessageActions {
         }
         try {
             String url = (svc == null ? "" : svc.url()) + req.requestTarget();
-            if (Desktop.isDesktopSupported() && Desktop.getDesktop().isSupported(Desktop.Action.BROWSE)) {
-                Desktop.getDesktop().browse(java.net.URI.create(url));
-            }
+            WebLinks.open(url);
         } catch (Exception ignored) {}
     }
 

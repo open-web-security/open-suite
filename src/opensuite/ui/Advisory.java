@@ -182,7 +182,7 @@ public final class Advisory {
 
     /** Text shown as a link when it leads somewhere on the web, and plainly otherwise. */
     private static String linked(String text, String to) {
-        if (to == null || !(to.startsWith("http://") || to.startsWith("https://"))) return esc(text);
+        if (to == null || !WebLinks.isWebAddress(to)) return esc(text);
         return "<a href='" + esc(to) + "'>" + esc(text) + "</a>";
     }
 
