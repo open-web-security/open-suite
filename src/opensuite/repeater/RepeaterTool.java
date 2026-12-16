@@ -1843,6 +1843,15 @@ public class RepeaterTool implements ToolModule {
             if (req.raw().length == 0) reqEditor.selectView("Raw");
             respEditor.setCustomActionsVisible(true);
             respEditor.setReflectionsOffered(true);
+            // Text selected in the request is looked for in the response as well, each time the selection changes.
+            respEditor.setReflectionSelection(reqEditor::selectedText);
+            String[] lastSelected = { null };
+            reqEditor.addSelectionListener(() -> {
+                String now = reqEditor.selectedText();
+                if (java.util.Objects.equals(now, lastSelected[0])) return;
+                lastSelected[0] = now;
+                respEditor.refreshReflections();
+            });
             add(pair, BorderLayout.CENTER);
 
             JPanel south = new JPanel(new BorderLayout());

@@ -560,6 +560,37 @@ public class MessageEditor extends JPanel {
 
     private JToggleButton wrapToggle;
     private boolean showNewlines;
+    /** Reflections, in a Repeater response: on while the request's values are marked where the response prints them. */
+    private JToggleButton reflectToggle;
+    static final String REFLECT_TIP = "Show where the request's parameters and selected text are reflected";
+
+    /** A toolbar toggle that stands in a filled box of the control colour while on, its mark drawn in white. */
+    private static JToggleButton markIconToggle(java.util.function.Function<Color, Icon> mark, String tip) {
+        JToggleButton t = new JToggleButton((Icon) null, false) {
+            @Override protected void paintComponent(Graphics g) {
+                Graphics2D g2 = (Graphics2D) g.create();
+                g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                int box = 18 + Ui.fontGrowth();
+                int x = (getWidth() - box) / 2, y = (getHeight() - box) / 2;
+                if (isSelected()) {
+                    g2.setColor(Theme.CONTROL);
+                    g2.fillRoundRect(x, y, box, box, 7, 7);
+                }
+                Icon icon = Glyphs.scaled(mark.apply(isSelected() ? Color.WHITE : Theme.TEXT));
+                icon.paintIcon(this, g2, x + (box - icon.getIconWidth()) / 2, y + (box - icon.getIconHeight()) / 2);
+                g2.dispose();
+            }
+        };
+        t.setPreferredSize(new Dimension(28 + Ui.fontGrowth(), Ui.tall(22)));
+        t.setToolTipText(tip);
+        t.getAccessibleContext().setAccessibleName(tip);
+        t.setFocusable(false);
+        t.setBorder(BorderFactory.createEmptyBorder());
+        t.setContentAreaFilled(false);
+        t.setOpaque(false);
+        t.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        return t;
+    }
 
     /**
      * The view marks at the right end of the tab row: hide non-printing
@@ -570,6 +601,12 @@ public class MessageEditor extends JPanel {
     private JComponent buildToolbar() {
         JPanel bar = new JPanel(new FlowLayout(FlowLayout.RIGHT, 0, 0));
         bar.setOpaque(false);
+        reflectToggle = markIconToggle(s -> Glyphs.reflect(14, s), REFLECT_TIP);
+        reflectToggle.setVisible(false);
+        reflectToggle.addActionListener(e -> {
+            if (ctx != null) ctx.settings().setBool(REFLECTIONS_SETTING, reflectToggle.isSelected());
+            refreshReflections();
+        });
         JButton hide = cell(hideIcon(false), 28, HIDE_TIP, this::toggleHideHeaders);
         hideHeaders = hide;
         syncHideButton();
@@ -607,6 +644,7 @@ public class MessageEditor extends JPanel {
         JButton nl = cell(boxed(textGlyph("\\n", false, false)), 28, "Show line endings", () -> { showNewlines = !showNewlines; refreshViews(); });
         JButton menu = cell(Glyphs.hamburger(14, Theme.TEXT), 26, "Actions", null);
         menu.addActionListener(e -> buildMenu().show(menu, 0, menu.getHeight()));
+        bar.add(reflectToggle);
         bar.add(hide);
         bar.add(wrapToggle);
         bar.add(nl);
@@ -1021,8 +1059,7 @@ public class MessageEditor extends JPanel {
         this.message = m == null ? new HttpMessage(new byte[0]) : m;
         this.relatedRequest = related;
         this.marks = List.of();   // marks belong to the message they were set on
-        this.reflected = reflectionsOn() && !this.message.isRequest() && related != null
-                ? opensuite.core.Reflections.of(related, this.message, charsetOf(this.message)) : List.of();
+        this.reflected = reflectionsFound();
         binaryNote = binaryNoteOf(this.message);
         showNote();
         loadActiveFromMessage();
@@ -1257,19 +1294,26 @@ public class MessageEditor extends JPanel {
     private static final Color MARK = new Color(0xEC, 0x67, 0x3A, 120);
 
     // ---- reflections: the values of the request that come back in this response ----
-    private static final Color REFLECTED = new Color(0x2E, 0x9E, 0x6E, 110);
     private static final String REFLECTIONS_SETTING = "editor.showReflections";
     private boolean reflectionsOffered;
     private List<String> reflected = List.of();
 
+    /** Where the request's selected text comes from, for reflections; null for none. */
+    private java.util.function.Supplier<String> reflectionSelection;
+
     /**
-     * Offer "Show reflections" in this editor's menu: the values of the request the response was an answer to, wherever the
-     * response prints them, in their own colour. Meant for a response shown with the request it answers (Repeater).
+     * Offer reflections in this editor's toolbar: the values of the request the response answered, and the text selected in
+     * that request, marked wherever the response prints them. Meant for a response shown with its request (Repeater).
      */
     public void setReflectionsOffered(boolean offered) {
         this.reflectionsOffered = offered;
+        if (reflectToggle != null) reflectToggle.setVisible(offered && (flags & REQUEST) == 0);
         refreshReflections();
     }
+
+    /** The request's selected text, looked for in the response too while reflections are on. */
+    public void setReflectionSelection(java.util.function.Supplier<String> selection) { this.reflectionSelection = selection; }
+
 
     private boolean reflectionsOn() {
         return reflectionsOffered && ctx != null && ctx.settings().getBool(REFLECTIONS_SETTING, false);
@@ -1284,10 +1328,20 @@ public class MessageEditor extends JPanel {
     /** How many places the reflected values are marked in the view now on show. */
     int reflectionMarkCount() { return spansOf(activeText(), reflected).size(); }
 
-    private void refreshReflections() {
-        reflected = reflectionsOn() && message != null && !message.isRequest() && relatedRequest != null
-                ? opensuite.core.Reflections.of(relatedRequest, message, charsetOf(message)) : List.of();
+    /** Look again for the request's values and its selected text in the response; called when either changes. */
+    public void refreshReflections() {
+        reflected = reflectionsFound();
+        if (reflectToggle != null && reflectToggle.isSelected() != reflectionsOn()) reflectToggle.setSelected(reflectionsOn());
         if (message != null && views != null) highlightMatches(0);
+    }
+
+    private List<String> reflectionsFound() {
+        if (!reflectionsOn() || message == null || message.isRequest() || relatedRequest == null) return List.of();
+        List<String> found = new ArrayList<>(opensuite.core.Reflections.of(relatedRequest, message, charsetOf(message)));
+        String selected = reflectionSelection == null ? null : reflectionSelection.get();
+        if (selected != null) for (String form : opensuite.core.Reflections.textFound(selected, message, charsetOf(message)))
+            if (!found.contains(form)) found.add(form);
+        return found;
     }
 
     /**
@@ -1361,7 +1415,7 @@ public class MessageEditor extends JPanel {
 
     private void paintMarks(JTextComponent a, Highlighter h) {
         for (int[] span : spansOf(a, reflected)) {
-            try { h.addHighlight(span[0], span[1], new DefaultHighlighter.DefaultHighlightPainter(REFLECTED)); }
+            try { h.addHighlight(span[0], span[1], new DefaultHighlighter.DefaultHighlightPainter(Theme.REFLECTED)); }
             catch (BadLocationException ignored) { }
         }
         for (int[] span : markSpans(a)) {
@@ -1412,7 +1466,8 @@ public class MessageEditor extends JPanel {
         return !paired.ownSelectedText().isEmpty() ? paired : this;
     }
 
-    private String selectedText() { return selectionOwner().ownSelectedText(); }
+    /** The text selected in this editor, or null. */
+    public String selectedText() { return selectionOwner().ownSelectedText(); }
 
     /** Replace the current selection in this editor, when it may be edited, keeping its replacement selected. */
     private void replaceSelection(String text) {
@@ -2220,9 +2275,7 @@ public class MessageEditor extends JPanel {
         String term = searchField.getText();
         if (term.isEmpty()) {
             int places = reflectionsOn() ? spansOf(a, reflected).size() : 0;
-            matchLabel.setText(!reflectionsOn() ? "0 highlights"
-                    : places == 0 ? "no reflections (values under " + opensuite.core.Reflections.MIN_LENGTH + " characters are ignored)"
-                    : places + (places == 1 ? " reflection" : " reflections"));
+            matchLabel.setText(places + (places == 1 ? " highlight" : " highlights"));
             return;
         }
 
@@ -3236,17 +3289,6 @@ public class MessageEditor extends JPanel {
             menu.add(encoding);
         }
         menu.addSeparator();
-
-        if (reflectionsOffered && ctx != null && haveMessage && !isRequest) {
-            JCheckBoxMenuItem show = new JCheckBoxMenuItem("Show reflections", reflectionsOn());
-            show.setToolTipText("Mark where this response prints a value the request sent (query, cookies, body), as sent, URL-decoded or HTML-escaped. Values under three characters are ignored; a compressed body is not read");
-            show.addActionListener(e -> {
-                ctx.settings().setBool(REFLECTIONS_SETTING, show.isSelected());
-                refreshReflections();
-            });
-            menu.add(show);
-            menu.addSeparator();
-        }
 
         // Saving and copying the item.
         if (historySaver != null) addItem(menu, "Save entire history", null, e -> historySaver.run());

@@ -38,9 +38,11 @@ public final class EditorReflectionsTest {
         return c;
     }
 
-    private static JCheckBoxMenuItem item(MessageEditor ed) {
-        for (java.awt.Component c : ed.buildMenu().getComponents())
-            if (c instanceof JCheckBoxMenuItem m && m.getText().equals("Show reflections")) return m;
+    private static JToggleButton toggle(java.awt.Container c) {
+        for (java.awt.Component k : c.getComponents()) {
+            if (k instanceof JToggleButton t && MessageEditor.REFLECT_TIP.equals(t.getToolTipText())) return t;
+            if (k instanceof java.awt.Container cc) { JToggleButton t = toggle(cc); if (t != null) return t; }
+        }
         return null;
     }
 
@@ -74,12 +76,12 @@ public final class EditorReflectionsTest {
                 MessageEditor plain = new MessageEditor(ctx(true), MessageEditor.RESPONSE, false);
                 plain.setMessage(SVC, RESP, REQ);
                 Expect.equal(plain.reflectionMarkCount(), 0, "a response editor that was not offered it");
-                Expect.isTrue(item(plain) == null, "and has no menu item");
+                Expect.isTrue(toggle(plain) == null || !toggle(plain).isVisible(), "and shows no reflections button");
                 MessageEditor req = new MessageEditor(ctx(true), MessageEditor.REQUEST, true);
                 req.setReflectionsOffered(true);
                 req.setMessage(SVC, REQ, RESP);
                 Expect.equal(req.reflectionMarkCount(), 0, "a request is not marked");
-                Expect.isTrue(item(req) == null, "and has no menu item");
+                Expect.isTrue(toggle(req) == null || !toggle(req).isVisible(), "and shows no reflections button");
                 return null;
             });
         });
@@ -100,19 +102,19 @@ public final class EditorReflectionsTest {
             });
         });
 
-        Harness.test("the menu item shows the setting, and choosing it marks at once and is kept", () -> {
+        Harness.test("the toolbar button shows the setting, and pressing it marks at once and is kept", () -> {
             SuiteContext c = ctx(false);
             edt(() -> {
                 MessageEditor ed = new MessageEditor(c, MessageEditor.RESPONSE, false);
                 ed.setReflectionsOffered(true);
                 ed.setMessage(SVC, RESP, REQ);
-                JCheckBoxMenuItem it = item(ed);
-                Expect.isTrue(it != null && !it.isSelected(), "offered, unticked");
+                JToggleButton it = toggle(ed);
+                Expect.isTrue(it != null && it.isVisible() && !it.isSelected(), "offered, off");
                 it.doClick();
                 Expect.isTrue(c.settings().getBool("editor.showReflections", false), "the choice is kept");
                 Expect.equal(ed.reflectionMarkCount(), 2, "marked as soon as chosen");
-                Expect.isTrue(item(ed).isSelected(), "the menu shows it ticked");
-                item(ed).doClick();
+                Expect.isTrue(it.isSelected(), "the button shows it on");
+                it.doClick();
                 Expect.equal(ed.reflectionMarkCount(), 0, "and clears when unticked");
                 MessageEditor other = new MessageEditor(c, MessageEditor.RESPONSE, false);
                 other.setReflectionsOffered(true);
@@ -123,14 +125,32 @@ public final class EditorReflectionsTest {
             });
         });
 
-        Harness.test("the label under the search counts the reflections when nothing is searched", () -> {
+        Harness.test("text selected in the request is marked where the response prints it", () -> {
+            edt(() -> {
+                MessageEditor ed = new MessageEditor(ctx(true), MessageEditor.RESPONSE, false);
+                ed.setReflectionsOffered(true);
+                String[] selected = { null };
+                ed.setReflectionSelection(() -> selected[0]);
+                ed.setMessage(SVC, RESP, REQ);
+                Expect.equal(ed.reflectionMarkCount(), 2, "the parameter alone at first");
+                selected[0] = "more";
+                ed.refreshReflections();
+                Expect.equal(ed.reflectionMarkCount(), 3, "and the selected text once chosen");
+                selected[0] = "zz";
+                ed.refreshReflections();
+                Expect.equal(ed.reflectionMarkCount(), 2, "a selection under three characters is not looked for");
+                return null;
+            });
+        });
+
+        Harness.test("the count beside the search counts the reflections as highlights when nothing is searched", () -> {
             edt(() -> {
                 MessageEditor ed = new MessageEditor(ctx(true), MessageEditor.RESPONSE, false);
                 ed.setReflectionsOffered(true);
                 ed.setMessage(SVC, RESP, REQ);
-                Expect.equal(ed.matchText(), "2 reflections", "two places it is printed");
+                Expect.equal(ed.matchText(), "2 highlights", "two places it is printed");
                 ed.setMessage(SVC, new HttpMessage(Bytes.bytes("HTTP/1.1 200 OK\r\nContent-Length: 4\r\n\r\nnone")), REQ);
-                Expect.isTrue(ed.matchText().startsWith("no reflections"), "none: " + ed.matchText());
+                Expect.equal(ed.matchText(), "0 highlights", "none");
                 return null;
             });
         });

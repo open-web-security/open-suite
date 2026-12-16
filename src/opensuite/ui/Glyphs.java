@@ -648,6 +648,18 @@ public final class Glyphs {
         });
     }
 
+    /** Reflections: an arrow that rises and turns back to the left. */
+    public static Icon reflect(int size, Color c) {
+        return make(size, c, (g, s) -> {
+            g.draw(new Path2D.Double() {{
+                moveTo(s * 0.74, s * 0.86); lineTo(s * 0.74, s * 0.38); lineTo(s * 0.2, s * 0.38);
+            }});
+            g.draw(new Path2D.Double() {{
+                moveTo(s * 0.4, s * 0.18); lineTo(s * 0.2, s * 0.38); lineTo(s * 0.4, s * 0.58);
+            }});
+        });
+    }
+
     /** A flat icon-only button, the style used for every toolbar glyph. */
     /** A tray: the mark on the Organizer's Inbox collection. */
     public static Icon inbox(int size, Color c) {

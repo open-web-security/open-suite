@@ -111,6 +111,8 @@ public final class Theme {
     public static Color DIFF_DELETED  = new Color(0xF7, 0xC9, 0xC9);
     public static Color DIFF_ADDED    = new Color(0xCB, 0xE8, 0xCB);
     public static Color DIFF_MODIFIED = new Color(0xC7, 0xDC, 0xF5);
+    /** Repeater: where a response prints back a value the request sent. */
+    public static Color REFLECTED = new Color(0xC9, 0xE9, 0xED);
 
     /**
      * The colours an item can be highlighted with, as {hex, name}, in the order the Highlight menus list them;
@@ -189,6 +191,7 @@ public final class Theme {
             DIFF_DELETED       = new Color(0x6B, 0x2B, 0x2B);
             DIFF_ADDED         = new Color(0x2B, 0x5B, 0x2B);
             DIFF_MODIFIED      = new Color(0x2B, 0x45, 0x66);
+            REFLECTED          = new Color(0x23, 0x4E, 0x54);
             CONTROL            = new Color(0x26, 0x64, 0x9D);
             CONTROL_TINT       = new Color(0x32, 0x39, 0x45);
             SEGMENT_OFF        = new Color(0x52, 0x52, 0x55);
@@ -226,6 +229,7 @@ public final class Theme {
             DIFF_DELETED  = new Color(0xF7, 0xC9, 0xC9);
             DIFF_ADDED    = new Color(0xCB, 0xE8, 0xCB);
             DIFF_MODIFIED = new Color(0xC7, 0xDC, 0xF5);
+            REFLECTED     = new Color(0xC9, 0xE9, 0xED);
             CONTROL       = new Color(0x26, 0x63, 0x9C);
             CONTROL_TINT  = new Color(0xEA, 0xEF, 0xF5);
             SEGMENT_OFF   = new Color(0xDF, 0xDF, 0xDF);

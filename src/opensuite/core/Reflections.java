@@ -56,6 +56,22 @@ public final class Reflections {
         return new ArrayList<>(found);
     }
 
+    /**
+     * The forms of a piece of text (such as text selected in the request) that the response holds: as it is, URL-decoded, and
+     * HTML-escaped. Empty when the text is shorter than {@value #MIN_LENGTH} characters or longer than {@value #MOST_VALUE_LENGTH}.
+     */
+    public static List<String> textFound(String value, HttpMessage response, java.nio.charset.Charset shownIn) {
+        if (value == null || response == null || response.raw().length == 0) return List.of();
+        String text = new String(response.raw(), shownIn == null ? StandardCharsets.UTF_8 : shownIn);
+        Set<String> found = new LinkedHashSet<>();
+        String decoded = value;
+        try { decoded = URLDecoder.decode(value.replace("+", "%2B"), StandardCharsets.UTF_8); }
+        catch (IllegalArgumentException badEscape) { decoded = value; }
+        for (String form : List.of(value, decoded, escape(decoded)))
+            if (form.length() >= MIN_LENGTH && form.length() <= MOST_VALUE_LENGTH && text.contains(form)) found.add(form);
+        return new ArrayList<>(found);
+    }
+
     /** The ways a page may print a parameter's value: as sent, decoded, and the decoded value HTML-escaped. */
     private static List<String> forms(Param p) {
         String sent = utf8(p.value());
