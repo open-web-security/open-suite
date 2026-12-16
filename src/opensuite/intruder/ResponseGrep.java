@@ -92,7 +92,8 @@ public final class ResponseGrep {
 
     private static GuardedPattern compile(String regex, boolean caseSensitive) {
         try {
-            return GuardedPattern.compile(regex, caseSensitive ? Pattern.DOTALL : Pattern.DOTALL | Pattern.CASE_INSENSITIVE);
+            // A grep is what finds: a response the expression cannot get through is not matched, and the next response is tried all the same.
+            return GuardedPattern.steady(regex, caseSensitive ? Pattern.DOTALL : Pattern.DOTALL | Pattern.CASE_INSENSITIVE, GuardedPattern.LIMIT_MS);
         } catch (Exception e) {
             return null;   // a bad expression never matches rather than stopping the attack
         }

@@ -42,7 +42,7 @@ public final class Extraction implements Serializable {
                     // rather than holding the send forever. Scope's matching
                     // is bounded the same way, at a shorter limit for its
                     // much smaller strings.
-                    java.util.regex.MatchResult m = opensuite.core.GuardedPattern.shared(pattern, 0, FIND_LIMIT_MS).first(resp.bodyText());
+                    java.util.regex.MatchResult m = opensuite.core.GuardedPattern.sharedSteady(pattern, 0, FIND_LIMIT_MS).first(resp.bodyText());
                     if (m == null) return null;
                     return m.groupCount() >= 1 ? m.group(1) : m.group(0);
             }

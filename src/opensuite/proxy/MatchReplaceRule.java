@@ -124,8 +124,8 @@ public class MatchReplaceRule implements Serializable {
     private static String regexReplace(String input, String pattern, String replacement, boolean multiline) {
         try {
             int flags = Pattern.CASE_INSENSITIVE | (multiline ? Pattern.MULTILINE : 0);
-            // A pattern that backtracks without end on a message leaves it as it was, and is not tried again.
-            return opensuite.core.GuardedPattern.shared(pattern, flags, REPLACE_LIMIT_MS).replaceAll(input, replacement);
+            // A pattern that backtracks without end on a message leaves that message as it was; the rule is applied to the next one all the same.
+            return opensuite.core.GuardedPattern.sharedSteady(pattern, flags, REPLACE_LIMIT_MS).replaceAll(input, replacement);
         } catch (StackOverflowError e) {
             // A regex like (.|\n)* recurses once per character and overflows
             // on a body of tens of kilobytes. Uncaught, that kills the proxy

@@ -218,7 +218,7 @@ public class ScanTask {
      */
     public void setReach(java.util.Collection<String> include, java.util.Collection<String> exclude) {
         java.util.List<GuardedPattern> in = new java.util.ArrayList<>();
-        for (String re : include) try { in.add(GuardedPattern.compile(re, 0)); } catch (RuntimeException ignored) { }
+        for (String re : include) try { in.add(GuardedPattern.steady(re, 0, GuardedPattern.LIMIT_MS)); } catch (RuntimeException ignored) { }
         reach = java.util.List.copyOf(in);
         barred.clear();
         for (String re : exclude) bar(re);
@@ -226,7 +226,7 @@ public class ScanTask {
 
     /** One more pattern the scan must not request, added while it runs. */
     public void bar(String regex) {
-        try { barred.add(GuardedPattern.compile(regex, 0)); } catch (RuntimeException ignored) { }
+        try { barred.add(GuardedPattern.steady(regex, 0, GuardedPattern.LIMIT_MS)); } catch (RuntimeException ignored) { }
     }
 
     /**
@@ -247,8 +247,8 @@ public class ScanTask {
         boolean allowed = false;
         for (GuardedPattern p : in) if (p.matches(bare) || p.matches(whole)) { allowed = true; break; }
         if (!allowed) return true;
-        // An exclusion that cannot be applied to an address, or has been given up on, is taken as met: an
-        // address is left alone when it cannot be told that it is not excluded.
+        // An exclusion that cannot be applied to an address is taken as met for that address: it is left
+        // alone when it cannot be told that it is not excluded. The next address is judged all the same.
         for (GuardedPattern p : barred) if (p.matchesOrUnsure(bare) || p.matchesOrUnsure(whole)) return true;
         return false;
     }

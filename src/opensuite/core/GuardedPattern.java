@@ -18,8 +18,15 @@ import java.util.regex.Pattern;
  * time, in case the time it took was the machine's and not the pattern's.
  *
  * <p>A pattern that overflows the stack, as {@code (.|\n)*} does on a long text, counts as a strike
- * the same way. Giving up is told to {@link #setNotice}, because what a rule was to change or find is
- * not changed or found meanwhile and a user should know it. Safe to share between threads.
+ * the same way. Giving up is told to {@link #setNotice}, because what a filter was to find is not
+ * found meanwhile and a user should know it. Safe to share between threads.
+ *
+ * <p>Giving up is for what only shows: a filter, a search, a find. Where the pattern finds or changes
+ * something for the user (a grep of results, a rule that rewrites messages, a condition that holds
+ * them, a value taken from a response, the reach of a scan), a pattern left alone for a minute is
+ * findings missed and messages sent unchanged, and a target could bring that about with three slow
+ * texts. Those are made {@link #steady}: each text still gets no more than its time, the text that
+ * uses it up counts as not matched and is told, and the next text is tried like any other.
  */
 public final class GuardedPattern {
     /** The longest one match may take, in milliseconds. */
@@ -36,6 +43,11 @@ public final class GuardedPattern {
 
     private final Pattern pattern;
     private final long limitMs, retryAfterMs;
+    /** Whether the pattern is given up on after its strikes; a steady one never is. */
+    private final boolean givesUp;
+    /** For a steady pattern: whether a text that used up its time has been told, and when, in nanoseconds of {@link System#nanoTime}. */
+    private boolean told;
+    private long toldAt;
     private int strikes;
     /** When the strikes being counted began, in nanoseconds of {@link System#nanoTime}. */
     private long strikesSince;
@@ -43,10 +55,11 @@ public final class GuardedPattern {
     private volatile long gaveUpAt;
     private volatile boolean givenUp;
 
-    private GuardedPattern(Pattern pattern, long limitMs, long retryAfterMs) {
+    private GuardedPattern(Pattern pattern, long limitMs, long retryAfterMs, boolean givesUp) {
         this.pattern = pattern;
         this.limitMs = limitMs;
         this.retryAfterMs = retryAfterMs;
+        this.givesUp = givesUp;
     }
 
     /** @throws java.util.regex.PatternSyntaxException when the expression does not compile */
@@ -57,7 +70,32 @@ public final class GuardedPattern {
 
     /** As {@link #compile(String, int, long)}, trying the pattern again {@code retryAfterMs} after it was given up on. */
     public static GuardedPattern compile(String regex, int flags, long limitMs, long retryAfterMs) {
-        return new GuardedPattern(Pattern.compile(regex, flags), limitMs, retryAfterMs);
+        return new GuardedPattern(Pattern.compile(regex, flags), limitMs, retryAfterMs, true);
+    }
+
+    /**
+     * A pattern that is never given up on, for what finds or changes something for the user: each text
+     * gets {@code limitMs} and no more, a text that uses it up counts as not matched, and the pattern is
+     * tried on the next text all the same. A text it could not get through is told, once a minute at most.
+     *
+     * @throws java.util.regex.PatternSyntaxException when the expression does not compile
+     */
+    public static GuardedPattern steady(String regex, int flags, long limitMs) {
+        return new GuardedPattern(Pattern.compile(regex, flags), limitMs, RETRY_AFTER_MS, false);
+    }
+
+    /**
+     * {@link #steady} for an expression a rule applies again and again, made once and kept as {@link #shared} keeps its own.
+     *
+     * @throws java.util.regex.PatternSyntaxException when the expression does not compile
+     */
+    public static GuardedPattern sharedSteady(String regex, int flags, long limitMs) {
+        String key = "steady:" + flags + ":" + limitMs + ":" + regex;
+        synchronized (SHARED) {
+            GuardedPattern held = SHARED.get(key);
+            if (held == null) { held = steady(regex, flags, limitMs); SHARED.put(key, held); }
+            return held;
+        }
     }
 
     /** How many patterns {@link #shared} keeps. */
@@ -165,6 +203,21 @@ public final class GuardedPattern {
 
     /** A text the pattern did not get through; false, for what a failed match answers. */
     private boolean strike() {
+        if (!givesUp) {
+            boolean tell;
+            synchronized (this) {
+                long now = System.nanoTime();
+                tell = !told || (now - toldAt) / 1_000_000 >= retryAfterMs;
+                if (tell) { told = true; toldAt = now; }
+            }
+            if (tell) {
+                String said = "The expression " + pattern.pattern() + " took more than " + limitMs
+                        + " ms on a text and was not applied to it. It is still tried on every other text.";
+                Debug.log(said);
+                try { notice.accept(said); } catch (RuntimeException ignored) { }
+            }
+            return false;
+        }
         boolean gave = false;
         synchronized (this) {
             long now = System.nanoTime();

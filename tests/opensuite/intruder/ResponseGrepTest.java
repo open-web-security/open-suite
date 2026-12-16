@@ -36,20 +36,22 @@ public final class ResponseGrepTest {
             Expect.isTrue(ms < 10_000, "gave up within seconds, took " + ms + " ms");
         });
 
-        Harness.test("a pattern given up on costs one wait over a whole attack, and the other columns are still filled in", () -> {
+        Harness.test("a pattern that backtracks without end costs its time for each response it cannot get through, the other columns are filled in, and a later response is still matched", () -> {
             HttpMessage hostile = new HttpMessage(Bytes.bytes("HTTP/1.1 200 OK\r\n\r\n" + "a".repeat(40) + "!"));
             ResponseGrep g = new ResponseGrep(new ResponseGrep.Match(List.of("(.*a){20}b", "a{3}"), true, true, true),
-                    List.of(new ResponseGrep.Extract("", "", "", "(.*a){20}c", true, true, 100), delim("aaa", "!", true, true, 100)), null);
+                    List.of(delim("aaa", "!", true, true, 100)), null);
             long t0 = System.nanoTime();
-            for (int i = 0; i < 100; i++) {
+            for (int i = 0; i <= opensuite.core.GuardedPattern.STRIKES; i++) {
                 Object[] v = g.evaluate(hostile, null);
-                Expect.equal(v[0], false, "the endless pattern matches nothing, response " + i);
+                Expect.equal(v[0], false, "the endless pattern does not match response " + i);
                 Expect.equal(v[1], true, "the other pattern still matches");
-                Expect.equal(v[2], "", "the endless extract finds nothing");
-                Expect.equal(((String) v[3]).length() > 30, true, "the delimiter extract still works");
+                Expect.equal(((String) v[2]).length() > 30, true, "the delimiter extract still works");
             }
             long ms = (System.nanoTime() - t0) / 1_000_000;
-            Expect.isTrue(ms < 8_000, "a hundred responses took " + ms + " ms, not a hundred waits");
+            Expect.isTrue(ms < opensuite.core.GuardedPattern.LIMIT_MS * (opensuite.core.GuardedPattern.STRIKES + 4), "each response cost its time and no more: " + ms + " ms");
+            // A grep is never left alone: the response after them that does hold the pattern is found.
+            HttpMessage found = new HttpMessage(Bytes.bytes("HTTP/1.1 200 OK\r\n\r\n" + "a".repeat(20) + "b"));
+            Expect.equal(g.evaluate(found, null)[0], true, "a later response that matches is marked");
         });
 
         Harness.test("a regular expression with groups extracts group one, or the whole match when it has none", () -> {

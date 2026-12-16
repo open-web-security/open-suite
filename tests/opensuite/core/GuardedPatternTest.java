@@ -158,6 +158,35 @@ public final class GuardedPatternTest {
             } finally { GuardedPattern.setNotice(null); }
         });
 
+        Harness.test("a steady pattern is never given up on: each text gets its time, and one it can get through is still found after many it could not", () -> {
+            GuardedPattern p = GuardedPattern.steady(HUNGRY, 0, 60);
+            long took = ms(() -> { for (int i = 0; i < GuardedPattern.STRIKES * 2; i++) Expect.isFalse(p.find(RUN), "text " + i + " is not found"); });
+            Expect.isTrue(took >= 60L * GuardedPattern.STRIKES * 2 - 60, "every text was given its time: " + took + " ms");
+            Expect.isFalse(p.gaveUp(), "it is not given up on");
+            Expect.isTrue(p.find("a".repeat(20) + "b"), "a text that holds it is found");
+            Expect.equal(p.replaceAll("x" + "a".repeat(20) + "b", "-"), "-", "and replaced");
+            Expect.isTrue(p.matchesOrUnsure(RUN), "where not knowing must not pass, a text it cannot get through still counts as met");
+            Expect.isFalse(GuardedPattern.steady("zzz", 0, 60).matchesOrUnsure("abc"), "and a text it can judge is judged");
+        });
+
+        Harness.test("a steady pattern tells of a text it could not get through, once and not for every text", () -> {
+            List<String> told = new ArrayList<>();
+            GuardedPattern.setNotice(told::add);
+            try {
+                GuardedPattern p = GuardedPattern.steady(HUNGRY, 0, 60);
+                for (int i = 0; i < 5; i++) p.find(RUN);
+                Expect.equal(told.size(), 1, "told once: " + told);
+                Expect.isTrue(told.get(0).contains(HUNGRY) && told.get(0).contains("was not applied to it") && told.get(0).contains("still tried on every other text"), told.get(0));
+            } finally { GuardedPattern.setNotice(null); }
+        });
+
+        Harness.test("a shared steady pattern is made once, and is not the one a filter shares", () -> {
+            String regex = unique("steady");
+            GuardedPattern a = GuardedPattern.sharedSteady(regex, 0, 500), b = GuardedPattern.sharedSteady(regex, 0, 500);
+            Expect.isTrue(a == b, "one pattern for one expression");
+            Expect.isTrue(a != GuardedPattern.shared(regex, 0, 500), "a filter's pattern of the same expression is another: it may be given up on");
+        });
+
         Harness.test("a shared pattern is made once per expression, flags and limit, and remembers it was given up on", () -> {
             String x = unique("x+y");
             GuardedPattern a = GuardedPattern.shared(x, 0, 500), b = GuardedPattern.shared(x, 0, 500);
