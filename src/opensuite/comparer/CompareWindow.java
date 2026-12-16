@@ -19,6 +19,12 @@ final class CompareWindow extends JFrame {
     private static final Color ADDED    = opensuite.ui.Theme.DIFF_ADDED;
     private static final Color MODIFIED = opensuite.ui.Theme.DIFF_MODIFIED;
 
+    /** Settings > Tools > Comparer: whether new result windows start with long lines wrapped; they do unless it is switched off. */
+    private static boolean wrapDefault() {
+        try { return java.util.prefs.Preferences.userRoot().node("opensuite.v1").getBoolean("comparer.wrapLines", true); }
+        catch (Exception e) { return true; }
+    }
+
     /** Settings > Tools > Comparer: whether new result windows start with their panes synced. */
     private static boolean syncDefault() {
         try { return java.util.prefs.Preferences.userRoot().node("opensuite.v1").getBoolean("comparer.syncViews", false); }
@@ -29,6 +35,11 @@ final class CompareWindow extends JFrame {
 
     /** With {@code mask}, the parts it finds are left out of the comparison and shown as {@link CompareMask#PLACEHOLDER}; the Hex tabs show the items as they are. */
     CompareWindow(ComparerTool.Item one, ComparerTool.Item two, boolean words, Frame owner, CompareMask mask) {
+        this(one, two, words, owner, mask, wrapDefault(), syncDefault());
+    }
+
+    /** As above, with the panes' wrapping and syncing as given instead of as the settings have them. */
+    CompareWindow(ComparerTool.Item one, ComparerTool.Item two, boolean words, Frame owner, CompareMask mask, boolean wrap, boolean sync) {
         CompareMask.Masked left0 = mask.apply(one.data()), right0 = mask.apply(two.data());
         byte[] a = left0.data(), b = right0.data();
         List<Diff.Block> blocks = Diff.compare(a, b, words);
@@ -37,8 +48,8 @@ final class CompareWindow extends JFrame {
                 + "  (" + differences + (differences == 1 ? " difference" : " differences") + (mask.isEmpty() ? "" : ", masked") + ")");
         setDefaultCloseOperation(DISPOSE_ON_CLOSE);
 
-        JTextPane left = pane();
-        JTextPane right = pane();
+        ComparePane left = new ComparePane();
+        ComparePane right = new ComparePane();
         fill(left, blocks, true);
         fill(right, blocks, false);
         JScrollPane leftScroll = Ui.scroll(left);
@@ -61,7 +72,7 @@ final class CompareWindow extends JFrame {
             said.setForeground(opensuite.ui.Theme.MUTED);
             south.add(said, BorderLayout.NORTH);
         }
-        south.add(footer(leftScroll, rightScroll), BorderLayout.CENTER);
+        south.add(footer(left, right, leftScroll, rightScroll, wrap, sync), BorderLayout.CENTER);
         root.add(south, BorderLayout.SOUTH);
 
         JTabbedPane tabs = new JTabbedPane();
@@ -99,13 +110,6 @@ final class CompareWindow extends JFrame {
 
     private static String shown(String value) { return value.isEmpty() ? "(not present)" : value; }
 
-    private static JTextPane pane() {
-        JTextPane p = new JTextPane();
-        p.setFont(Ui.PLAIN);
-        p.setEditable(false);
-        return p;
-    }
-
     /** One side: Text / Hex tabs with a wrap mark, the coloured text, and the length with step arrows beneath. */
     private static JComponent side(byte[] data, JScrollPane scroll) {
         JPanel p = new JPanel(new BorderLayout(0, 4));
@@ -133,7 +137,7 @@ final class CompareWindow extends JFrame {
         return p;
     }
 
-    private static void fill(JTextPane pane, List<Diff.Block> blocks, boolean leftSide) {
+    private static void fill(ComparePane pane, List<Diff.Block> blocks, boolean leftSide) {
         StyledDocument doc = pane.getStyledDocument();
         try {
             for (Diff.Block b : blocks) {
@@ -158,7 +162,7 @@ final class CompareWindow extends JFrame {
         return a;
     }
 
-    private static JComponent footer(JScrollPane left, JScrollPane right) {
+    private static JComponent footer(ComparePane leftPane, ComparePane rightPane, JScrollPane left, JScrollPane right, boolean wrapOn, boolean syncOn) {
         JPanel legend = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 2));
         legend.setOpaque(false);
         legend.add(Ui.bold("Key:  "));
@@ -168,27 +172,41 @@ final class CompareWindow extends JFrame {
         legend.add(Ui.bold("  "));
         legend.add(chip(" Added ", ADDED));
 
-        // Ticked, the right bar drives off the left bar's model, so one thumb
-        // moves both panes together. Unticking hands its own model back, carrying
-        // the current position over first: without that the pane keeps the synced
-        // position while its thumb springs back to the top.
-        BoundedRangeModel ownScroll = right.getVerticalScrollBar().getModel();
+        JCheckBox wrap = Ui.check("Wrap lines", wrapOn);
+        wrap.setToolTipText("Wrap long lines to the pane, or run them on and scroll sideways");
+        wrap.addActionListener(e -> { leftPane.setWrap(wrap.isSelected()); rightPane.setWrap(wrap.isSelected()); });
+        leftPane.setWrap(wrapOn);
+        rightPane.setWrap(wrapOn);
+
+        // Ticked, the right bars drive off the left bars' models, so one thumb moves both panes together, up and down and
+        // sideways. Unticking hands each its own model back, carrying the current position over first: without that the
+        // pane keeps the synced position while its thumb springs back to the top.
+        BoundedRangeModel[] own = {right.getVerticalScrollBar().getModel(), right.getHorizontalScrollBar().getModel()};
         JCheckBox sync = Ui.check("Sync views", false);
         sync.addActionListener(e -> {
-            JScrollBar bar = right.getVerticalScrollBar();
-            if (sync.isSelected()) {
-                bar.setModel(left.getVerticalScrollBar().getModel());
-            } else {
-                ownScroll.setValue(bar.getValue());
-                bar.setModel(ownScroll);
+            JScrollBar[] bars = {right.getVerticalScrollBar(), right.getHorizontalScrollBar()};
+            JScrollBar[] lead = {left.getVerticalScrollBar(), left.getHorizontalScrollBar()};
+            for (int i = 0; i < 2; i++) {
+                if (sync.isSelected()) {
+                    bars[i].setModel(lead[i].getModel());
+                } else {
+                    BoundedRangeModel shared = bars[i].getModel();
+                    own[i].setRangeProperties(shared.getValue(), shared.getExtent(), shared.getMinimum(), shared.getMaximum(), false);
+                    bars[i].setModel(own[i]);
+                }
             }
+            right.revalidate();
         });
-        if (syncDefault()) sync.doClick();
+        if (syncOn) sync.doClick();
 
+        JPanel ticks = new JPanel(new FlowLayout(FlowLayout.RIGHT, 12, 0));
+        ticks.setOpaque(false);
+        ticks.add(wrap);
+        ticks.add(sync);
         JPanel p = new JPanel(new BorderLayout());
         p.setOpaque(false);
         p.add(legend, BorderLayout.WEST);
-        p.add(sync, BorderLayout.EAST);
+        p.add(ticks, BorderLayout.EAST);
         return p;
     }
 
