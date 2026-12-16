@@ -38,11 +38,34 @@ public final class RuleTrialDialogTest {
     public void run() {
         Harness.suite("rule trial box");
 
+        Harness.test("a field of the rule editor that changes makes the result again, and the box can be reached while the editor is open", () -> {
+            JTextField match = new JTextField("zzz");
+            JTextField replace = new JTextField("x");
+            MatchReplaceRule[] rule = {null};
+            java.util.function.Supplier<MatchReplaceRule> typed = () -> new MatchReplaceRule(true, MatchReplaceRule.REQ_BODY, match.getText(), replace.getText(), "");
+            try {
+                JDialog[] d = new JDialog[1];
+                SwingUtilities.invokeAndWait(() -> d[0] = RuleTrialDialog.show(null, typed, List.of(match, replace)));
+                try {
+                    Expect.isTrue(d[0].getModalityType() == Dialog.ModalityType.MODELESS, "the editor can still be used");
+                    JTextArea output = all(d[0], JTextArea.class).get(1);
+                    SwingUtilities.invokeAndWait(() -> { all(d[0], JTextArea.class).get(0).setText("POST / HTTP/1.1\n\nname=value"); match.setText("name"); replace.setText("key"); });
+                    until(() -> output.getText().endsWith("key=value"), "typing in the editor's fields is followed: " + output.getText());
+                    SwingUtilities.invokeAndWait(() -> RuleTrialDialog.show(null, typed, List.of()));
+                    int open = 0;
+                    for (Window w : Window.getWindows()) if (w instanceof JDialog j && j.isVisible() && "Try this rule".equals(j.getTitle())) open++;
+                    Expect.equal(open, 1, "a second request for the box brings the first forward");
+                } finally { SwingUtilities.invokeAndWait(d[0]::dispose); }
+            } catch (java.lang.reflect.InvocationTargetException e) { throw new RuntimeException(e.getCause()); } catch (Exception e) { throw new RuntimeException(e); }
+        });
+
+
         Harness.test("it opens on a sample of the rule's kind, shows the result, and follows what is typed", () -> {
             MatchReplaceRule[] rule = {new MatchReplaceRule(true, MatchReplaceRule.REQ_HEADER, "^User-Agent.*$", "User-Agent: test", "")};
-            SwingUtilities.invokeLater(() -> RuleTrialDialog.show(null, () -> rule[0]));
+            SwingUtilities.invokeLater(() -> RuleTrialDialog.show(null, () -> rule[0], java.util.List.of()));
             try {
                 JDialog d = awaitDialog();
+                try {
                 List<JTextArea> areas = all(d, JTextArea.class);
                 JTextArea sample = areas.get(0), output = areas.get(1);
                 Expect.isTrue(sample.isEditable() && !output.isEditable(), "the sample is typed over, the result is not");
@@ -53,8 +76,8 @@ public final class RuleTrialDialogTest {
                 rule[0] = new MatchReplaceRule(true, MatchReplaceRule.REQ_HEADER, "^User-Agent.*$", "User-Agent: second", "");
                 SwingUtilities.invokeAndWait(() -> sample.setText("GET / HTTP/1.1\nUser-Agent: x\n\n"));
                 until(() -> output.getText().contains("second"), "a rule changed in the editor is read again");
-                SwingUtilities.invokeAndWait(d::dispose);
-            } catch (Exception e) { throw new RuntimeException(e); }
+                } finally { SwingUtilities.invokeAndWait(d::dispose); }
+            } catch (java.lang.reflect.InvocationTargetException e) { throw new RuntimeException(e.getCause()); } catch (Exception e) { throw new RuntimeException(e); }
         });
     }
 }

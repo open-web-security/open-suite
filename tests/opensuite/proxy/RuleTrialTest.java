@@ -3,6 +3,8 @@ package opensuite.proxy;
 import opensuite.testkit.Expect;
 import opensuite.testkit.Harness;
 
+import java.util.List;
+
 /** Trying a match and replace rule on a sample: the result is what the proxy would make of it, and the note says why when nothing changed. */
 public final class RuleTrialTest {
 
@@ -19,7 +21,7 @@ public final class RuleTrialTest {
         Harness.test("a request header rule changes the sample as the proxy would, and says so", () -> {
             RuleTrial.Outcome o = RuleTrial.run(rule(MatchReplaceRule.REQ_HEADER, "^User-Agent.*$", "User-Agent: test"), REQ);
             Expect.isTrue(o.changed(), "changed");
-            Expect.isTrue(o.output().contains("User-Agent: test\nHost") || o.output().contains("User-Agent: test"), "the header is replaced: " + o.output());
+            Expect.isTrue(o.output().contains("User-Agent: test\n\nbody=1") || o.output().contains("User-Agent: test\nAccept") || o.output().contains("User-Agent: test"), "the header is replaced: " + o.output());
             Expect.isTrue(o.output().contains("Host: example.test") && o.output().endsWith("body=1"), "the rest is as it was");
             Expect.equal(o.note(), "Changed.", "the note");
         });
@@ -63,6 +65,15 @@ public final class RuleTrialTest {
             Expect.isTrue(none.note().contains("Match is empty"), none.note());
         });
 
+        Harness.test("a header added by a rule with an empty Match stands on its own line, in the proxy's own code", () -> {
+            opensuite.core.HttpMessage m = new opensuite.core.HttpMessage("GET / HTTP/1.1\r\nHost: x\r\n\r\nbody".getBytes());
+            MatchReplaceRule.applyAll(List.of(rule(MatchReplaceRule.REQ_HEADER, "", "Origin: o")), m, true);
+            Expect.equal(new String(m.raw()), "GET / HTTP/1.1\r\nHost: x\r\nOrigin: o\r\n\r\nbody", "after the last header, before the blank line");
+            opensuite.core.HttpMessage r = new opensuite.core.HttpMessage("HTTP/1.1 200 OK\r\nA: b\r\n\r\n".getBytes());
+            MatchReplaceRule.applyAll(List.of(rule(MatchReplaceRule.RESP_HEADER, "", "X-XSS-Protection: 0\r\n")), r, false);
+            Expect.equal(new String(r.raw()), "HTTP/1.1 200 OK\r\nA: b\r\nX-XSS-Protection: 0\r\n\r\n", "a replacement that ends in a line end is not given a second");
+        });
+
         Harness.test("response header, response body and request first line rules", () -> {
             Expect.isFalse(RuleTrial.run(rule(MatchReplaceRule.RESP_HEADER, "^Set-Cookie.*$", ""), RESP).output().contains("Set-Cookie"), "cookie header removed");
             Expect.isTrue(RuleTrial.run(rule(MatchReplaceRule.RESP_BODY, "hello", "bye"), RESP).output().endsWith("bye"), "body");
@@ -83,8 +94,11 @@ public final class RuleTrialTest {
         });
 
         Harness.test("a request rule tried on a response sample, and the reverse, is flagged", () -> {
-            Expect.isTrue(RuleTrial.run(rule(MatchReplaceRule.REQ_BODY, "hello", "x"), RESP).note().contains("looks like a response"), "request rule, response sample");
-            Expect.isTrue(RuleTrial.run(rule(MatchReplaceRule.RESP_BODY, "body", "x"), REQ).note().contains("looks like a request"), "response rule, request sample");
+            RuleTrial.Outcome a = RuleTrial.run(rule(MatchReplaceRule.REQ_BODY, "hello", "x"), RESP);
+            Expect.isTrue(a.note().contains("looks like a response") && !a.changed(), "request rule, response sample: not applied, as in the proxy");
+            RuleTrial.Outcome b = RuleTrial.run(rule(MatchReplaceRule.RESP_BODY, "body", "x"), REQ);
+            Expect.isTrue(b.note().contains("looks like a request") && !b.changed(), "response rule, request sample: not applied");
+            Expect.isTrue(RuleTrial.run(rule(MatchReplaceRule.RESP_BODY, "hello", "x"), RESP.replace("HTTP/", "http/")).changed(), "the start of a response is read in any case");
         });
 
         Harness.test("line endings of the sample are made what a message has, and shown as lines", () -> {
@@ -107,7 +121,45 @@ public final class RuleTrialTest {
                 Expect.isTrue(o.note().contains("too long"), o.note());
                 Expect.isFalse(o.changed(), "unchanged");
                 Expect.isTrue(System.currentTimeMillis() - t0 < 2000, "answered at once");
-            } finally { RuleTrial.timeoutMillis = was; }
+                RuleTrial.Outcome again = RuleTrial.run(rule(MatchReplaceRule.REQ_BODY, "a", "b"), REQ);
+                Expect.isTrue(again.note().contains("still running") || again.changed() || again.note().startsWith("No change"), "another trial while the first spins is refused or answered, never stacked: " + again.note());
+            } finally {
+                RuleTrial.timeoutMillis = was;
+                Expect.isTrue(RuleTrial.awaitIdle(20_000), "the given-up trial ended by itself");
+            }
+            Expect.isTrue(RuleTrial.run(rule(MatchReplaceRule.REQ_BODY, "body", "x"), REQ).changed(), "trials work again once it has");
+        });
+
+        Harness.test("letters outside ASCII are kept, and a Match with them is compared with their UTF-8 bytes, as the proxy does", () -> {
+            RuleTrial.Outcome kept = RuleTrial.run(rule(MatchReplaceRule.REQ_BODY, "zzz", "x"), "POST / HTTP/1.1\n\nq=\u05e9\u05dc\u05d5\u05dd");
+            Expect.isFalse(kept.changed(), "a rule that does not match leaves Hebrew as it was");
+            Expect.equal(kept.output(), "POST / HTTP/1.1\n\nq=\u05e9\u05dc\u05d5\u05dd", "same text");
+            RuleTrial.Outcome acc = RuleTrial.run(rule(MatchReplaceRule.REQ_BODY, "\u00e9", "e"), "POST / HTTP/1.1\n\ncaf\u00e9");
+            Expect.isFalse(acc.changed(), "a one-character match does not find a two-byte letter");
+            Expect.isTrue(acc.note().contains("UTF-8 bytes"), acc.note());
+            Expect.isTrue(RuleTrial.run(rule(MatchReplaceRule.REQ_BODY, "caf", "tea"), "POST / HTTP/1.1\n\ncaf\u00e9").output().endsWith("tea\u00e9"), "the rest of the text is whole");
+        });
+
+        Harness.test("a sample with no blank line is given one; a body keeps its own line ends; a head's are made a message's", () -> {
+            RuleTrial.Outcome o = RuleTrial.run(rule(MatchReplaceRule.REQ_HEADER, "^X-Nope.*$", ""), "GET / HTTP/1.1\nHost: x");
+            Expect.isFalse(o.changed(), "nothing matched, nothing changed: " + o.output());
+            Expect.equal(o.output(), "GET / HTTP/1.1\nHost: x\n\n", "the head ends in its blank line");
+            RuleTrial.Outcome add = RuleTrial.run(rule(MatchReplaceRule.REQ_HEADER, "", "Origin: x.test"), "GET / HTTP/1.1\nHost: x\n");
+            Expect.isTrue(add.output().contains("Host: x\nOrigin: x.test\n\n"), "the header is added on a line of its own: " + add.output());
+            RuleTrial.Outcome body = RuleTrial.run(rule(MatchReplaceRule.REQ_BODY, "}\n", "};"), "POST / HTTP/1.1\n\n{a}\n{b}\n");
+            Expect.isTrue(body.changed() && body.output().endsWith("{a};{b};"), "a newline in a body match is found in a body typed with newlines: " + body.output());
+        });
+
+        Harness.test("a WebSocket message is kept as typed, line ends included", () -> {
+            RuleTrial.Outcome o = RuleTrial.run(rule(MatchReplaceRule.WS_BOTH, "a\r\nb", "c"), "a\r\nb");
+            Expect.equal(o.output(), "c", "the carriage return is part of the message");
+            Expect.equal(RuleTrial.run(rule(MatchReplaceRule.WS_TO_SERVER, "ping", "pong"), "ping").output(), "pong", "to server");
+            Expect.isTrue(RuleTrial.run(rule(MatchReplaceRule.WS_BOTH, "", "x"), "ping").note().equals("No change: the Match is empty."), "the note for an empty match is its own");
+        });
+
+        Harness.test("a body rule says that Content-Length is left as it was", () -> {
+            RuleTrial.Outcome o = RuleTrial.run(rule(MatchReplaceRule.RESP_BODY, "hello", "goodbye"), RESP);
+            Expect.isTrue(o.changed() && o.output().contains("Content-Length: 5") && o.note().contains("Content-Length is not changed"), o.note());
         });
 
         Harness.test("each type has a sample of its own kind", () -> {

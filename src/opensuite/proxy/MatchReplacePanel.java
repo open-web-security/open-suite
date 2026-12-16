@@ -172,7 +172,7 @@ public class MatchReplacePanel extends JPanel {
             return t;
         };
         JButton tryIt = Ui.button("Try this rule...", "Run the rule on a sample message and see what it makes of it, before it is used on traffic");
-        tryIt.addActionListener(e -> RuleTrialDialog.show(this, typed));
+        tryIt.addActionListener(e -> RuleTrialDialog.show(SwingUtilities.getWindowAncestor(tryIt), typed, java.util.List.of(type, match, replace, regex)));
         JPanel form = ws
                 ? Ui.form("Direction:", type, "Match:", match, "Replace:", replace, "Comment:", comment, "", regex, "", tryIt)
                 : Ui.form("Type:", type, "Name:", name, "Match:", match, "Replace:", replace, "Comment:", comment, "", regex, "", tryIt);

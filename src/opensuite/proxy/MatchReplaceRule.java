@@ -97,7 +97,8 @@ public class MatchReplaceRule implements Serializable {
             if (match == null || match.isBlank()) {
                 if (replace != null && !replace.isBlank()) {
                     String ins = replace.endsWith("\r\n") ? replace : replace + "\r\n";
-                    trimmed = trimmed.substring(0, trimmed.length() - 2) + ins + "\r\n";
+                    // trimmed ends with the last header's own line end: the new header follows it, then the blank line.
+                    trimmed = (trimmed.endsWith("\r\n") ? trimmed : trimmed + "\r\n") + ins + "\r\n";
                     m.setRaw(Bytes.concat(Bytes.bytes(trimmed), m.body()));
                 }
                 return;
