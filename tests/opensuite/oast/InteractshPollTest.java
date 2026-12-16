@@ -35,7 +35,8 @@ public final class InteractshPollTest {
             HttpClient.bodyLimitBytes = 1024;
             try {
                 Interactsh it = registered("http://127.0.0.1:" + srv.getAddress().getPort());
-                Expect.isTrue(it.poll().isEmpty(), "the oversize body is not parsed");
+                try { it.poll(); Expect.isTrue(false, "an answer past the limit is said, not read as nothing"); }
+                catch (java.io.IOException e) { Expect.isTrue(e.getMessage().contains("larger than") && e.getMessage().contains("KB"), e.getMessage()); }
             } catch (Exception e) { throw new RuntimeException(e); }
             finally {
                 HttpClient.bodyLimitBytes = before;
@@ -50,11 +51,162 @@ public final class InteractshPollTest {
                 public int read(byte[] b, int off, int len) { served[0] += len; java.util.Arrays.fill(b, off, off + len, (byte) 'x'); return len; }
             };
             try {
-                Expect.isTrue(Interactsh.readCapped(endless, 1024) == null, "refused");
+                Expect.isTrue(Interactsh.readCapped(endless, 1024, 5_000) == null, "refused");
                 Expect.isTrue(served[0] <= 1025 + 8192, "read " + served[0] + " bytes of an answer with no end");
-                Expect.equal(Interactsh.readCapped(new java.io.ByteArrayInputStream("abc".getBytes()), 1024).length, 3, "a small answer is kept");
-                Expect.equal(Interactsh.readCapped(new java.io.ByteArrayInputStream(new byte[1024]), 1024).length, 1024, "an answer at the limit is kept");
+                Expect.equal(Interactsh.readCapped(new java.io.ByteArrayInputStream("abc".getBytes()), 1024, 5_000).length, 3, "a small answer is kept");
+                Expect.equal(Interactsh.readCapped(new java.io.ByteArrayInputStream(new byte[1024]), 1024, 5_000).length, 1024, "an answer at the limit is kept");
+                Expect.equal(Interactsh.readCapped(new java.io.ByteArrayInputStream(new byte[0]), 1024, 5_000).length, 0, "an empty answer is kept");
+                Expect.isTrue(Interactsh.readCapped(new java.io.ByteArrayInputStream(new byte[1025]), 1024, 5_000) == null, "one byte over the limit is refused");
             } catch (java.io.IOException e) { throw new RuntimeException(e); }
+        });
+
+        Harness.test("an answer that stops, or comes a byte at a time, is cut off when its time is up, and the stream is closed", () -> {
+            java.util.concurrent.atomic.AtomicBoolean closed = new java.util.concurrent.atomic.AtomicBoolean();
+            java.io.InputStream stalled = new java.io.InputStream() {
+                final Object gate = new Object();
+                public int read() throws java.io.IOException {
+                    synchronized (gate) { while (!closed.get()) { try { gate.wait(); } catch (InterruptedException e) { throw new java.io.IOException(e); } } }
+                    throw new java.io.IOException("closed");
+                }
+                public void close() { synchronized (gate) { closed.set(true); gate.notifyAll(); } }
+            };
+            long t0 = System.nanoTime();
+            try { Interactsh.readCapped(stalled, 1 << 20, 400); Expect.isTrue(false, "should have been cut off"); }
+            catch (java.io.IOException e) { Expect.isTrue(e.getMessage().contains("did not finish its answer"), e.getMessage()); }
+            Expect.isTrue((System.nanoTime() - t0) / 1_000_000 < 5_000, "cut off within seconds");
+            Expect.isTrue(closed.get(), "and its stream was closed");
+            long[] sent = { 0 };
+            java.util.concurrent.atomic.AtomicBoolean dripClosed = new java.util.concurrent.atomic.AtomicBoolean();
+            java.io.InputStream drip = new java.io.InputStream() {
+                public int read() throws java.io.IOException {
+                    if (dripClosed.get()) throw new java.io.IOException("closed");
+                    try { Thread.sleep(50); } catch (InterruptedException e) { throw new java.io.IOException(e); }
+                    sent[0]++;
+                    return 'x';
+                }
+                public void close() { dripClosed.set(true); }
+            };
+            try { Interactsh.readCapped(drip, 1 << 20, 400); Expect.isTrue(false, "should have been cut off"); }
+            catch (java.io.IOException e) { Expect.isTrue(e.getMessage().contains("did not finish"), e.getMessage()); }
+            Expect.isTrue(sent[0] < 40, "a byte at a time stopped after " + sent[0] + " bytes");
+        });
+
+        Harness.test("a server that sends its answer slowly cannot hold the poll, and the next poll works", () -> {
+            HttpServer srv = serve("{\"data\":[]}");
+            srv.createContext("/slow", ex -> {
+                ex.sendResponseHeaders(200, 0);
+                try {
+                    for (int i = 0; i < 100; i++) { ex.getResponseBody().write('x'); ex.getResponseBody().flush(); Thread.sleep(100); }
+                } catch (Exception gone) { /* the client left */ }
+                finally { ex.close(); }
+            });
+            try {
+                Interactsh.answerWithin(500);
+                long t0 = System.nanoTime();
+                try { registeredPollAt(srv, "/slow").poll(); Expect.isTrue(false, "should have been cut off"); }
+                catch (java.io.IOException e) { Expect.isTrue(e.getMessage().contains("did not finish"), e.getMessage()); }
+                Expect.isTrue((System.nanoTime() - t0) / 1_000_000 < 6_000, "the poll gave up within seconds");
+                Interactsh.answerWithin(Interactsh.ANSWER_MILLIS);
+                Expect.isTrue(registered("http://127.0.0.1:" + srv.getAddress().getPort()).poll().isEmpty(), "and the next poll works");
+            } catch (Exception e) { throw new RuntimeException(e); }
+            finally { Interactsh.answerWithin(Interactsh.ANSWER_MILLIS); srv.stop(0); }
+        });
+
+        Harness.test("a registration the server refuses says so in a line, however much it sends and whatever it sends", () -> {
+            String hostile = "denied\r\nSet-Cookie: x\u0007\n" + "A".repeat(100_000);
+            HttpServer srv;
+            try {
+                srv = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+                srv.createContext("/register", ex -> {
+                    byte[] b = hostile.getBytes(StandardCharsets.UTF_8);
+                    ex.sendResponseHeaders(403, b.length);
+                    ex.getResponseBody().write(b);
+                    ex.close();
+                });
+                srv.start();
+            } catch (java.io.IOException e) { throw new RuntimeException(e); }
+            try {
+                Interactsh it = new Interactsh("http://127.0.0.1:" + srv.getAddress().getPort(), "");
+                it.register();
+                Expect.isTrue(false, "should have failed");
+            } catch (IllegalStateException e) {
+                String m = e.getMessage();
+                Expect.isTrue(m.startsWith("registration failed: HTTP 403 denied"), m);
+                Expect.isTrue(m.length() < Interactsh.MOST_SHOWN + 60, "short: " + m.length());
+                Expect.isTrue(m.chars().noneMatch(Character::isISOControl), "no line breaks or control characters");
+            } catch (Exception e) { throw new RuntimeException(e); }
+            finally { srv.stop(0); }
+        });
+
+        Harness.test("a poll the server refuses is said with its status and its reason, and one that announces more than it sends is cut off", () -> {
+            HttpServer srv;
+            try {
+                srv = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+                srv.createContext("/refuse/poll", ex -> { byte[] b = "unknown client\r\nmore".getBytes(); ex.sendResponseHeaders(401, b.length); ex.getResponseBody().write(b); ex.close(); });
+                srv.createContext("/short/poll", ex -> {
+                    ex.sendResponseHeaders(200, 1_000_000);
+                    try { ex.getResponseBody().write("{\"da".getBytes()); ex.getResponseBody().flush(); Thread.sleep(3_000); } catch (Exception gone) { /* the client left */ }
+                    finally { ex.close(); }
+                });
+                srv.start();
+            } catch (java.io.IOException e) { throw new RuntimeException(e); }
+            try {
+                try { registeredPollAt(srv, "/refuse").poll(); Expect.isTrue(false, "a refused poll is said"); }
+                catch (java.io.IOException e) { Expect.equal(e.getMessage(), "poll refused: HTTP 401 unknown client  more", "status and reason on one line"); }
+                Interactsh.answerWithin(500);
+                long t0 = System.nanoTime();
+                try { registeredPollAt(srv, "/short").poll(); Expect.isTrue(false, "an answer that stops short is cut off"); }
+                catch (java.io.IOException e) { Expect.isTrue(e.getMessage().contains("did not finish") || e.getMessage().contains("closed") || e.getMessage().contains("premature"), e.getMessage()); }
+                Expect.isTrue((System.nanoTime() - t0) / 1_000_000 < 6_000, "within seconds");
+            } catch (Exception e) { throw new RuntimeException(e); }
+            finally { Interactsh.answerWithin(Interactsh.ANSWER_MILLIS); srv.stop(0); }
+        });
+
+        Harness.test("a registration answered with more than the limit is refused whole, with the size in words", () -> {
+            HttpServer srv;
+            try {
+                srv = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+                srv.createContext("/register", ex -> { byte[] b = "x".repeat(100_000).getBytes(); ex.sendResponseHeaders(200, b.length); ex.getResponseBody().write(b); ex.close(); });
+                srv.start();
+            } catch (java.io.IOException e) { throw new RuntimeException(e); }
+            long before = HttpClient.bodyLimitBytes;
+            HttpClient.bodyLimitBytes = 2048;
+            try {
+                Interactsh it = new Interactsh("http://127.0.0.1:" + srv.getAddress().getPort(), "");
+                it.register();
+                Expect.isTrue(false, "should be refused");
+            } catch (IllegalStateException e) { Expect.equal(e.getMessage(), "registration failed: the response is larger than 2 KB", e.getMessage()); }
+            catch (Exception e) { throw new RuntimeException(e); }
+            finally { srv.stop(0); HttpClient.bodyLimitBytes = before; }
+        });
+
+        Harness.test("a limit that cannot be read is refused up front", () -> {
+            for (long bad : new long[] { -1, Long.MAX_VALUE, Integer.MAX_VALUE })
+                try { Interactsh.readCapped(new java.io.ByteArrayInputStream(new byte[0]), bad, 1000); Expect.isTrue(false, "refused " + bad); }
+                catch (IllegalArgumentException expected) { /* refused */ } catch (java.io.IOException e) { throw new RuntimeException(e); }
+        });
+
+        Harness.test("a registration the server accepts is registered", () -> {
+            HttpServer srv;
+            try {
+                srv = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+                srv.createContext("/register", ex -> { byte[] b = "{}".getBytes(); ex.sendResponseHeaders(200, b.length); ex.getResponseBody().write(b); ex.close(); });
+                srv.start();
+            } catch (java.io.IOException e) { throw new RuntimeException(e); }
+            try {
+                Interactsh it = new Interactsh("http://127.0.0.1:" + srv.getAddress().getPort(), "");
+                it.register();
+                Expect.isTrue(it.isRegistered(), "registered");
+            } catch (Exception e) { throw new RuntimeException(e); }
+            finally { srv.stop(0); }
+        });
+
+        Harness.test("shown cuts and cleans what a server said", () -> {
+            Expect.equal(Interactsh.shown("a\nb\tc".getBytes()), "a b c", "breaks become spaces");
+            Expect.equal(Interactsh.shown(new byte[0]), "", "nothing");
+            Expect.isTrue(Interactsh.shown("x".repeat(5000).getBytes()).length() <= Interactsh.MOST_SHOWN + 3, "cut");
+            Expect.isTrue(Interactsh.shown("x".repeat(5000).getBytes()).endsWith("..."), "and marked as cut");
+            Expect.equal(Interactsh.shown(new byte[] { (byte) 0xff, (byte) 0xfe, 'o', 'k' }).endsWith("ok"), true, "bytes that are not text do not throw");
         });
 
         Harness.test("a well-formed empty poll still returns nothing", () -> {
@@ -80,6 +232,13 @@ public final class InteractshPollTest {
             srv.start();
             return srv;
         } catch (Exception e) { throw new RuntimeException(e); }
+    }
+
+    /** An Interactsh pretending its registration already happened, that polls at {@code path} of the server. */
+    private static Interactsh registeredPollAt(HttpServer srv, String path) throws Exception {
+        Interactsh it = registered("http://127.0.0.1:" + srv.getAddress().getPort());
+        it.pollAt("http://127.0.0.1:" + srv.getAddress().getPort() + path, false);
+        return it;
     }
 
     /** An Interactsh pretending its registration already happened. */

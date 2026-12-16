@@ -112,6 +112,26 @@ public final class BrowserInstaller {
         }
     }
 
+    /** The most a download may hold: the largest archive is a fifth of this, and the disk is the user's. */
+    static final long MOST_DOWNLOAD_BYTES = 1L << 30;
+
+    /**
+     * Copy a download to disk, refusing one that announces more than {@code most} bytes and stopping one
+     * that sends more, whatever it announced: the checksum is checked when it has all arrived, too late
+     * for a server that never stops.
+     */
+    static void copy(InputStream in, OutputStream out, long total, long most, String step, Progress progress, BooleanSupplier cancelled) throws IOException {
+        if (total > most) throw new IOException("The download is larger than " + (most >> 20) + " MB and was not taken.");
+        byte[] buf = new byte[1 << 16];
+        long done = 0;
+        for (int n; (n = in.read(buf)) > 0; ) {
+            if (cancelled.getAsBoolean()) throw new IOException("Cancelled.");
+            if ((done += n) > most) throw new IOException("The download is larger than " + (most >> 20) + " MB and was stopped.");
+            out.write(buf, 0, n);
+            progress.at(step, done, total);
+        }
+    }
+
     private static void download(String url, Path to, String step, Progress progress, BooleanSupplier cancelled) throws IOException {
         try {
             HttpClient http = HttpClient.newBuilder().followRedirects(HttpClient.Redirect.NORMAL)
@@ -120,13 +140,7 @@ public final class BrowserInstaller {
             if (r.statusCode() != 200) throw new IOException("The download server returned HTTP " + r.statusCode() + ".");
             long total = r.headers().firstValueAsLong("content-length").orElse(-1);
             try (InputStream in = r.body(); OutputStream out = Files.newOutputStream(to)) {
-                byte[] buf = new byte[1 << 16];
-                long done = 0;
-                for (int n; (n = in.read(buf)) > 0; ) {
-                    if (cancelled.getAsBoolean()) throw new IOException("Cancelled.");
-                    out.write(buf, 0, n);
-                    progress.at(step, done += n, total);
-                }
+                copy(in, out, total, MOST_DOWNLOAD_BYTES, step, progress, cancelled);
             }
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();

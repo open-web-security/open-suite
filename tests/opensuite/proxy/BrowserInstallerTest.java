@@ -160,5 +160,35 @@ public final class BrowserInstallerTest {
             Expect.isTrue(Files.isSymbolicLink(out.resolve("A.app/Contents/Versions/Current")), "the link is a link");
             Expect.isTrue(Files.isExecutable(out.resolve("A.app/Contents/Versions/Current/run")), "the program runs through it");
         });
+
+        Harness.test("a download is copied whole when it is as large as it said, and refused when it says it is too large", () -> {
+            byte[] data = new byte[300_000];
+            java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+            java.util.List<Long> seen = new java.util.ArrayList<>();
+            try {
+                BrowserInstaller.copy(new java.io.ByteArrayInputStream(data), out, data.length, 1 << 20, "Downloading", (step, done, total) -> seen.add(done), () -> false);
+                Expect.equal(out.size(), data.length, "all of it");
+                Expect.equal(seen.get(seen.size() - 1), (long) data.length, "progress ends at the whole");
+                BrowserInstaller.copy(new java.io.ByteArrayInputStream(data), new java.io.ByteArrayOutputStream(), data.length, data.length, "x", (a, b, c) -> { }, () -> false);
+            } catch (java.io.IOException e) { throw new RuntimeException(e); }
+            java.io.ByteArrayOutputStream refused = new java.io.ByteArrayOutputStream();
+            try { BrowserInstaller.copy(new java.io.ByteArrayInputStream(data), refused, data.length, 1000, "x", (a, b, c) -> { }, () -> false); Expect.isTrue(false, "should refuse"); }
+            catch (java.io.IOException e) { Expect.isTrue(e.getMessage().contains("larger than"), e.getMessage()); }
+            Expect.equal(refused.size(), 0, "and nothing was written for a download that announced too much");
+        });
+
+        Harness.test("a download that sends more than it said, or never stops, is stopped at the limit, with no more written than that", () -> {
+            java.io.InputStream endless = new java.io.InputStream() {
+                public int read() { return 'x'; }
+                public int read(byte[] b, int off, int len) { return len; }
+            };
+            java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+            try { BrowserInstaller.copy(endless, out, 10, 1 << 20, "x", (a, b, c) -> { }, () -> false); Expect.isTrue(false, "should stop"); }
+            catch (java.io.IOException e) { Expect.isTrue(e.getMessage().contains("was stopped"), e.getMessage()); }
+            Expect.isTrue(out.size() <= (1 << 20), "wrote " + out.size() + " bytes at most the limit");
+            try { BrowserInstaller.copy(new java.io.ByteArrayInputStream(new byte[100]), new java.io.ByteArrayOutputStream(), -1, 1 << 20, "x", (a, b, c) -> { }, () -> true); Expect.isTrue(false, "cancelled"); }
+            catch (java.io.IOException e) { Expect.equal(e.getMessage(), "Cancelled.", "a cancel is honoured"); }
+            Expect.isTrue(BrowserInstaller.MOST_DOWNLOAD_BYTES >= 400L << 20, "the limit leaves room for the real archives");
+        });
     }
 }
