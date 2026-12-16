@@ -19,6 +19,10 @@ public class Settings implements Serializable {
 
     private final Map<String, String> values = new LinkedHashMap<>();
     private transient Preferences prefs;
+    /** The preferences node as {@link LongValues} wants it: a long value is kept in pieces. */
+    private transient LongValues.Node node;
+    /** The settings found damaged, each said once. */
+    private transient java.util.Set<String> reported;
     // Told the key each time a value changes, so a control elsewhere (the proxy
     // server, a banner) can follow a setting without polling it.
     private transient List<Consumer<String>> listeners = new CopyOnWriteArrayList<>();
@@ -26,7 +30,37 @@ public class Settings implements Serializable {
     public Settings() {
         if (!TEST_STORE) {
             try { prefs = Preferences.userRoot().node(NODE); } catch (Exception ignored) {}
+            node = prefs == null ? null : nodeOf(prefs);
         }
+    }
+
+    /** Settings kept in {@code store} and not in the preferences or the test run's own map; for tests of what is stored. */
+    Settings(LongValues.Node store) {
+        this.node = store;
+    }
+
+    /** Whether values go to the test run's own map: in a test run, unless a store was given. */
+    private boolean inTestMap() { return TEST_STORE && node == null; }
+
+    private static LongValues.Node nodeOf(Preferences p) {
+        return new LongValues.Node() {
+            public String get(String key) { return p.get(key, null); }
+            public void put(String key, String value) { p.put(key, value); }
+            public void remove(String key) { p.remove(key); }
+            public List<String> keys() {
+                try { return java.util.Arrays.asList(p.keys()); }
+                catch (java.util.prefs.BackingStoreException e) { throw new IllegalStateException(e); }
+            }
+            public LongValues.Node parts() { return nodeOf(p.node(PIECES)); }
+        };
+    }
+
+    /** The child node of the preferences that holds the pieces of long values. */
+    private static final String PIECES = "pieces";
+
+    private java.util.Set<String> reportedKeys() {
+        if (reported == null) reported = new java.util.HashSet<>();
+        return reported;
     }
 
     static boolean usingTestStore() { return TEST_STORE; }
@@ -34,14 +68,15 @@ public class Settings implements Serializable {
     public synchronized String get(String key, String def) {
         String v = values.get(key);
         if (v != null) return v;
-        if (TEST_STORE) {
+        if (inTestMap()) {
             v = TEST_VALUES.get(key);
             if (v != null) { values.put(key, v); return v; }
         }
-        if (prefs != null) {
+        if (node != null) {
             try {
-                String p = prefs.get(key, null);
+                String p = LongValues.read(node, key);
                 if (p != null) { values.put(key, p); return p; }
+                if (LongValues.damaged(node, key) && reportedKeys().add(key)) Debug.error("the setting " + key + " is kept in pieces and one is missing; it is read as not set", null);
             } catch (Exception ignored) {}
         }
         return def;
@@ -50,9 +85,10 @@ public class Settings implements Serializable {
     public void set(String key, String value) {
         synchronized (this) {
             values.put(key, value);
-            if (TEST_STORE) TEST_VALUES.put(key, value);
-            else if (prefs != null) {
-                try { prefs.put(key, value); } catch (Exception ignored) {}
+            if (inTestMap()) TEST_VALUES.put(key, value);
+            else if (node != null) {
+                try { LongValues.write(node, key, value); }
+                catch (Exception e) { Debug.error("could not keep the setting " + key + " for the next start", e); }
             }
         }
         for (Consumer<String> l : listeners()) l.accept(key);
@@ -62,9 +98,9 @@ public class Settings implements Serializable {
     public void remove(String key) {
         synchronized (this) {
             values.remove(key);
-            if (TEST_STORE) TEST_VALUES.remove(key);
-            else if (prefs != null) {
-                try { prefs.remove(key); } catch (Exception ignored) {}
+            if (inTestMap()) TEST_VALUES.remove(key);
+            else if (node != null) {
+                try { LongValues.erase(node, key); } catch (Exception ignored) {}
             }
         }
         for (Consumer<String> l : listeners()) l.accept(key);
@@ -73,8 +109,8 @@ public class Settings implements Serializable {
     /** Every key currently set, including those only in the preferences store. */
     public synchronized java.util.Set<String> keys() {
         java.util.Set<String> out = new java.util.LinkedHashSet<>(values.keySet());
-        if (TEST_STORE) out.addAll(TEST_VALUES.keySet());
-        else if (prefs != null) { try { out.addAll(java.util.Arrays.asList(prefs.keys())); } catch (Exception ignored) {} }
+        if (inTestMap()) out.addAll(TEST_VALUES.keySet());
+        else if (node != null) { try { out.addAll(node.keys()); } catch (Exception ignored) {} }
         return out;
     }
 
