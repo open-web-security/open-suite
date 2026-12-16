@@ -52,8 +52,8 @@ public final class UnbuiltSettingsTest {
             Expect.isFalse(codes.contains("OT-SETTINGS-AUTOSTART"), "new task auto-start is built, so not marked");
             Expect.isFalse(codes.contains("OT-SETTINGS-EDITOR-FONT"), "the editor font is built, so not marked");
             Expect.isFalse(codes.contains("OT-SETTINGS-CHARSET"), "the character sets are built, so not marked");
-            for (opensuite.ui.Unbuilt f : new opensuite.ui.Unbuilt[]{
-                    opensuite.ui.Unbuilt.SETTINGS_HIDE_HEADERS}) {
+            Expect.isFalse(codes.contains("OT-SETTINGS-HIDE-HEADERS"), "hiding headers is built, so not marked");
+            for (opensuite.ui.Unbuilt f : new opensuite.ui.Unbuilt[0]) {
                 Expect.isTrue(codes.contains(f.code()), "marked on the page: " + f.code());
             }
         });

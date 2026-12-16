@@ -143,6 +143,7 @@ public final class RunTests {
         new opensuite.engine.AutostartTest().run();
         new opensuite.ui.EditorFontTest().run();
         new opensuite.ui.MessageCharsetTest().run();
+        new opensuite.ui.HeaderHidingTest().run();
         new opensuite.engine.LoopCheckTest().run();
         new opensuite.core.MemoryUseTest().run();
         new opensuite.core.SiteProgressTest().run();

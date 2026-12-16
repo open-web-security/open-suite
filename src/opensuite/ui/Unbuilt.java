@@ -55,7 +55,6 @@ public final class Unbuilt {
     // restores, but no code consults it. Each control is disabled on its page by
     // SettingsPage.notYet, with its reference as the tooltip.
     private static final String SETTINGS = "Settings > ";
-    public static final Unbuilt SETTINGS_HIDE_HEADERS = of("OT-SETTINGS-HIDE-HEADERS", SETTINGS + "Interface > Hide request headers, and Hide response headers");
 
     // The custom scan configuration: every entry is a greyed control on that one page. Each names
     // the page in the list on its left, then the section or the control.
