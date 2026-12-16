@@ -1021,10 +1021,13 @@ public class MessageEditor extends JPanel {
         this.message = m == null ? new HttpMessage(new byte[0]) : m;
         this.relatedRequest = related;
         this.marks = List.of();   // marks belong to the message they were set on
+        this.reflected = reflectionsOn() && !this.message.isRequest() && related != null
+                ? opensuite.core.Reflections.of(related, this.message) : List.of();
         binaryNote = binaryNoteOf(this.message);
         showNote();
         loadActiveFromMessage();
         refreshViews();
+        if (reflectionsOffered) highlightMatches(0);   // the reflections of this response, and the count that tells of them
         offerExtViews();
         SwingUtilities.invokeLater(this::scrollToFirstMatch);
     }
@@ -1245,6 +1248,40 @@ public class MessageEditor extends JPanel {
     private List<String> marks = List.of();
     private static final Color MARK = new Color(0xEC, 0x67, 0x3A, 120);
 
+    // ---- reflections: the values of the request that come back in this response ----
+    private static final Color REFLECTED = new Color(0x2E, 0x9E, 0x6E, 110);
+    private static final String REFLECTIONS_SETTING = "editor.showReflections";
+    private boolean reflectionsOffered;
+    private List<String> reflected = List.of();
+
+    /**
+     * Offer "Show reflections" in this editor's menu: the values of the request the response was an answer to, wherever the
+     * response prints them, in their own colour. Meant for a response shown with the request it answers (Repeater).
+     */
+    public void setReflectionsOffered(boolean offered) {
+        this.reflectionsOffered = offered;
+        refreshReflections();
+    }
+
+    private boolean reflectionsOn() {
+        return reflectionsOffered && ctx != null && ctx.settings().getBool(REFLECTIONS_SETTING, false);
+    }
+
+    /** The request values found in the response on show, when reflections are on; empty otherwise. */
+    List<String> reflectedValues() { return reflected; }
+
+    /** The text of the count beside the search box. */
+    String matchText() { return matchLabel.getText(); }
+
+    /** How many places the reflected values are marked in the view now on show. */
+    int reflectionMarkCount() { return spansOf(activeText(), reflected).size(); }
+
+    private void refreshReflections() {
+        reflected = reflectionsOn() && message != null && !message.isRequest() && relatedRequest != null
+                ? opensuite.core.Reflections.of(relatedRequest, message) : List.of();
+        if (message != null && views != null) highlightMatches(0);
+    }
+
     /**
      * Mark the given pieces of text wherever they occur (a finding's evidence,
      * the payload that was sent) and bring the first into view. The search box
@@ -1293,13 +1330,16 @@ public class MessageEditor extends JPanel {
     }
 
     /** Where the marks fall in a view's text, in order. */
-    private List<int[]> markSpans(JTextComponent a) {
+    private List<int[]> markSpans(JTextComponent a) { return spansOf(a, marks); }
+
+    /** Where each of the given pieces of text falls in a view's text, in order. */
+    private List<int[]> spansOf(JTextComponent a, List<String> terms) {
         List<int[]> out = new ArrayList<>();
-        if (marks.isEmpty()) return out;
+        if (terms.isEmpty()) return out;
         String text;
         try { text = a.getDocument().getText(0, a.getDocument().getLength()); }
         catch (BadLocationException e) { return out; }
-        for (String t : marks) {
+        for (String t : terms) {
             if (t.length() > 4000) continue;
             try {
                 java.util.regex.Matcher m = loose(t).matcher(text);
@@ -1312,6 +1352,10 @@ public class MessageEditor extends JPanel {
     }
 
     private void paintMarks(JTextComponent a, Highlighter h) {
+        for (int[] span : spansOf(a, reflected)) {
+            try { h.addHighlight(span[0], span[1], new DefaultHighlighter.DefaultHighlightPainter(REFLECTED)); }
+            catch (BadLocationException ignored) { }
+        }
         for (int[] span : markSpans(a)) {
             try { h.addHighlight(span[0], span[1], new DefaultHighlighter.DefaultHighlightPainter(MARK)); }
             catch (BadLocationException ignored) { }
@@ -1806,7 +1850,7 @@ public class MessageEditor extends JPanel {
         updating = false;
         syncHideButton();
         refreshViews();
-        if (!marks.isEmpty()) highlightMatches(0);   // the marks follow the message into whichever view is shown
+        if (!marks.isEmpty() || reflectionsOn() || !reflected.isEmpty()) highlightMatches(0);   // the marks follow the message into whichever view is shown
     }
 
     private void refreshViews() {
@@ -2166,7 +2210,10 @@ public class MessageEditor extends JPanel {
         CurrentLine.install(a, false);   // the caret line band is a highlight too; put it back
         paintMarks(a, h);
         String term = searchField.getText();
-        if (term.isEmpty()) { matchLabel.setText("0 highlights"); return; }
+        if (term.isEmpty()) {
+            matchLabel.setText(reflectionsOn() ? (reflected.isEmpty() ? "no reflections" : reflected.size() + (reflected.size() == 1 ? " reflection" : " reflections")) : "0 highlights");
+            return;
+        }
 
         // Settings > Message editor > Search: how the term is read.
         boolean caseSensitive = ctx != null && ctx.settings().getBool("editor.search.caseSensitive", false);
@@ -3191,6 +3238,17 @@ public class MessageEditor extends JPanel {
             menu.add(encoding);
         }
         menu.addSeparator();
+
+        if (reflectionsOffered && ctx != null && haveMessage && !isRequest) {
+            JCheckBoxMenuItem show = new JCheckBoxMenuItem("Show reflections", reflectionsOn());
+            show.setToolTipText("Mark where this response prints a value the request sent (query, cookies, body); the three-character minimum keeps short values out");
+            show.addActionListener(e -> {
+                ctx.settings().setBool(REFLECTIONS_SETTING, show.isSelected());
+                refreshReflections();
+            });
+            menu.add(show);
+            menu.addSeparator();
+        }
 
         // Saving and copying the item.
         if (historySaver != null) addItem(menu, "Save entire history", null, e -> historySaver.run());

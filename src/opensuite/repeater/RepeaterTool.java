@@ -1862,6 +1862,7 @@ public class RepeaterTool implements ToolModule {
             respEditor.setHideWhenEmpty(true);
             if (req.raw().length == 0) reqEditor.selectView("Raw");
             respEditor.setCustomActionsVisible(true);
+            respEditor.setReflectionsOffered(true);
             add(pair, BorderLayout.CENTER);
 
             JPanel south = new JPanel(new BorderLayout());

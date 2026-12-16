@@ -114,6 +114,8 @@ public final class RunTests {
         new opensuite.proxy.InterceptStaleSnapshotTest().run();
         new opensuite.proxy.InterceptExclusionTest().run();
         new opensuite.proxy.InterceptQueueTest().run();
+        new opensuite.core.ReflectionsTest().run();
+        new opensuite.ui.EditorReflectionsTest().run();
         new opensuite.proxy.WebSocketFrameTest().run();
         new opensuite.proxy.WebSocketInjectTest().run();
         new opensuite.proxy.WsMatchReplaceTest().run();
