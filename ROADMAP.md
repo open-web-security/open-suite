@@ -12,12 +12,13 @@ This file is generated from the registry in `src/opensuite/ui/Unbuilt.java`, whi
 |---|---|
 | Script library > Running saved scripts from the tools | `OT-EXT-SCRIPTS` |
 
-## Settings
+## Message editor
 
-These save their value and nothing reads it, so the control is disabled on its page by `SettingsPage.notYet` with this reference as its tooltip. The pages are `src/opensuite/ui/settings/InterfacePages.java` and `ProjectPages.java`.
+The marks at the right of Pretty, Raw and Hex above every message. In the code they are made in `buildToolbar` of `src/opensuite/ui/MessageEditor.java`.
 
 | Feature | Reference |
 |---|---|
+| Hide specified headers, in a message that is being edited | `OT-EDITOR-HIDE-EDITING` |
 
 ## Scan configuration
 
@@ -29,9 +30,9 @@ All of these are on one page: Dashboard > New scan > Scan configuration, with Cu
 | Login behaviour > Authenticated crawl only, and Testing login functions | `OT-SCAN-LOGIN` |
 | Discovery logic > Maximum hidden links to follow | `OT-SCAN-DISCOVERY-LIMITS` |
 | Audit behaviour > Audit strategy (skip checks unlikely to be effective, follow redirections when necessary, run crawl and audit in parallel) | `OT-SCAN-AUDIT-STRATEGY` |
-| Insertion points strategy > Handling frequent insertion points, for a parameter name and for an entire body | `OT-SCAN-POINTS-FREQUENT` |
+| Insertion points strategy > Handling frequent insertion points | `OT-SCAN-POINTS-FREQUENT` |
 | Browser behaviour > Out-of-scope resources, and Read timeout for site resources | `OT-SCAN-BROWSER` |
 | Discovery logic > Click all pointer clickable elements, and Application uses fragments for routing | `OT-SCAN-CLICKS` |
 | JavaScript analysis > Static analysis, missing site resources and the two time limits | `OT-SCAN-JAVASCRIPT` |
 
-9 open items.
+10 open items.
