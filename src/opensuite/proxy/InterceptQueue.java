@@ -31,6 +31,8 @@ public class InterceptQueue {
         private final java.util.concurrent.CountDownLatch latch = new java.util.concurrent.CountDownLatch(1);
         private volatile Action action = Action.FORWARD;
         private volatile byte[] edited;
+        private volatile HttpService target;
+        private volatile boolean holdResponse;
 
         public Pending(HttpService service, HttpMessage message, boolean isRequest, HttpMessage relatedRequest) {
             this.service = service; this.message = message;
@@ -57,6 +59,44 @@ public class InterceptQueue {
         public Action await() {
             try { latch.await(); } catch (InterruptedException e) { Thread.currentThread().interrupt(); }
             return action;
+        }
+
+        /**
+         * Send this held request to {@code t} instead of the server it was asked for; null puts it back. The Host header is
+         * not touched: only where the connection goes changes. Takes effect when the request is forwarded.
+         *
+         * @throws IllegalStateException unless this is a held HTTP request, or when it was already forwarded or dropped
+         */
+        public void retarget(HttpService t) {
+            requireRequest("be sent to another target");
+            requireHeld();
+            this.target = t;
+        }
+
+        /** Where the request is sent instead, or null for the server it was asked for. */
+        public HttpService target() { return target; }
+
+        /**
+         * Hold the answer to this request when it arrives, whatever the response interception rules say. Takes effect when
+         * the request is forwarded, and only if interception is still switched on when the answer comes.
+         *
+         * @throws IllegalStateException unless this is a held HTTP request, or when it was already forwarded or dropped
+         */
+        public void holdResponse(boolean hold) {
+            requireRequest("have its response held");
+            requireHeld();
+            this.holdResponse = hold;
+        }
+
+        public boolean holdsResponse() { return holdResponse; }
+
+        /** A message already forwarded or dropped has gone on its way: a change now would be lost, so it is refused. */
+        private void requireHeld() {
+            if (latch.getCount() == 0) throw new IllegalStateException("The message was already released");
+        }
+
+        private void requireRequest(String what) {
+            if (!isRequest || frame != null) throw new IllegalStateException("Only a held HTTP request can " + what);
         }
 
         public byte[] editedBytes() { return edited; }

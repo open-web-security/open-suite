@@ -578,6 +578,36 @@ public class ProxyTool implements ToolModule {
                 JPopupMenu m = (current != null && current.frame != null ? wsEditor : editor).buildMenu();
                 if (current != null && current.isRequest && current.frame == null) {
                     m.addSeparator();
+                    InterceptQueue.Pending req = current;
+                    JMenuItem target = new JMenuItem(req.target() == null ? "Edit target..." : "Edit target... (now " + req.target().url() + ")");
+                    target.setFont(Ui.PLAIN);
+                    target.setToolTipText("Send this request to another host, port or protocol; the Host header is not changed");
+                    target.addActionListener(x -> {
+                        opensuite.core.HttpService chosen = TargetDialog.show(SwingUtilities.getWindowAncestor(action),
+                                req.target() != null ? req.target() : req.service,
+                                req.message.startLine());
+                        if (chosen == null) return;
+                        // Choosing the server it was asked for is the same as no change.
+                        change(ctx, req, () -> req.retarget(chosen.equals(req.service) ? null : chosen));
+                    });
+                    m.add(target);
+                    if (req.target() != null) {
+                        JMenuItem reset = new JMenuItem("Send to " + req.service.url() + " again");
+                        reset.setFont(Ui.PLAIN);
+                        reset.addActionListener(x -> change(ctx, req, () -> req.retarget(null)));
+                        m.add(reset);
+                    }
+                    JCheckBoxMenuItem both = new JCheckBoxMenuItem("Intercept the response to this request", req.holdsResponse());
+                    both.setFont(Ui.PLAIN);
+                    both.setToolTipText("Hold the answer for you, even when response interception is off");
+                    both.addActionListener(x -> change(ctx, req, () -> req.holdResponse(both.isSelected())));
+                    // A WebSocket upgrade is answered by the relay with the 101, which is never held.
+                    if (ProxyServer.isWebSocketUpgrade(req.message)) {
+                        both.setEnabled(false);
+                        both.setToolTipText("The answer to a WebSocket upgrade is not held; its messages are, one by one");
+                    }
+                    m.add(both);
+                    m.addSeparator();
                     JMenu dont = new JMenu("Don't intercept requests");
                     dont.setFont(Ui.PLAIN);
                     for (InterceptExclusion.Kind k : InterceptExclusion.Kind.values()) {
@@ -673,7 +703,7 @@ public class ProxyTool implements ToolModule {
                 wsEditor.setMessage(p.service, m);
                 editorCards.show(editors, "webSocketMessage");
             } else {
-                status.setText((p.isRequest ? "Request to " : "Response from ") + p.service.url());
+                status.setText(statusFor(p));
                 editor.setMessage(p.service, m, p.relatedRequest);
                 editorCards.show(editors, "message");
             }
@@ -682,6 +712,25 @@ public class ProxyTool implements ToolModule {
         }
 
         private boolean cardsShowHeld;
+
+        /** Apply a change to a held request; one already released has gone on its way, and the person is told so. */
+        private void change(SuiteContext ctx, InterceptQueue.Pending req, Runnable what) {
+            try {
+                what.run();
+                if (req == current) status.setText(statusFor(req));
+            } catch (IllegalStateException released) {
+                ctx.alert("proxy", "the request was already forwarded or dropped, so the change was not applied");
+            }
+        }
+
+        /** The status line of a held HTTP message, with where a request will really go and whether its answer will be held. */
+        static String statusFor(InterceptQueue.Pending p) {
+            if (!p.isRequest) return "Response from " + p.service.url();
+            String s = "Request to " + p.service.url();
+            if (p.target() != null) s += ", will be sent to " + p.target().url();
+            if (p.holdsResponse()) s += ", its response will be held";
+            return s;
+        }
 
         /** The address without its query, as the status line shows it. */
         private static String shortUrl(String url) {

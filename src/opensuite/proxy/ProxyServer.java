@@ -716,6 +716,7 @@ public class ProxyServer {
             if (rulesOn) MatchReplaceRule.applyAll(matchReplace, request, true);
 
             boolean wasIntercepted = false;
+            boolean holdResponse = false;
             boolean wasModified = !Arrays.equals(original.raw(), request.raw());
 
             if (interceptingEnabled && interceptRequests
@@ -733,6 +734,11 @@ public class ProxyServer {
                     if (fixRequestNewlines) request.setRaw(tidyTrailingNewlines(request.raw()));
                     if (updateContentLengthRequests) request.updateContentLength();
                 }
+                // "Edit target" and "Intercept the response to this request": where the request goes, and whether its answer is held.
+                // Scope and the request rules were judged on the server it was asked for; from here the exchange (response rules, scan, history) is
+                // filed under the server it is really sent to, with the Host header as it was.
+                if (p.target() != null) svc = p.target();
+                holdResponse = p.holdsResponse();
                 intercept.completed(p);
             }
 
@@ -790,9 +796,9 @@ public class ProxyServer {
                 entry.setOriginalResponse(serverResponse);
             }
 
-            if (interceptingEnabled && interceptResponses
+            if (interceptingEnabled && (holdResponse || interceptResponses
                     && ProxyRule.evaluateChain(responseRules, svc, request, response,
-                                               res.remoteIp, wasIntercepted, wasModified, ctx.scope())) {
+                                               res.remoteIp, wasIntercepted, wasModified, ctx.scope()))) {
                 InterceptQueue.Pending p = new InterceptQueue.Pending(svc, response, false, request);
                 InterceptQueue.Action a = intercept.submit(p);
                 if (a == InterceptQueue.Action.DROP) {
@@ -1073,7 +1079,7 @@ public class ProxyServer {
         }
     }
 
-    private static boolean isWebSocketUpgrade(HttpMessage request) {
+    static boolean isWebSocketUpgrade(HttpMessage request) {
         String up = request.header("Upgrade");
         String con = request.header("Connection");
         return up != null && up.toLowerCase(java.util.Locale.ROOT).contains("websocket")
