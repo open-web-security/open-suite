@@ -71,5 +71,43 @@ public final class OpenLinkTest {
             Expect.isTrue(linux.length >= 2, "several elsewhere");
             for (String[] cmd : linux) Expect.equal(cmd[cmd.length - 1], "https://example.test/", "the address is the last word of " + cmd[0]);
         });
+
+        Harness.test("the message of a link that was not opened builds, paints, and its two buttons do what they say", () -> {
+            String url = "file:///etc/passwd";
+            List<String> copied = new ArrayList<>();
+            try {
+                javax.swing.SwingUtilities.invokeAndWait(() -> {
+                    for (String press : new String[] { WebLinks.COPY, WebLinks.CLOSE }) {
+                        javax.swing.JOptionPane pane = WebLinks.refusalPane(url);
+                        javax.swing.JDialog d = pane.createDialog(null, WebLinks.REFUSAL_TITLE);
+                        d.setModal(false);
+                        try {
+                            Expect.isTrue(d.getWidth() > 200 && d.getHeight() > 80, "the dialog has a size: " + d.getSize());
+                            java.awt.image.BufferedImage img = new java.awt.image.BufferedImage(d.getWidth(), d.getHeight(), java.awt.image.BufferedImage.TYPE_INT_RGB);
+                            java.awt.Graphics2D g = img.createGraphics();
+                            d.getContentPane().paint(g);
+                            g.dispose();
+                            List<javax.swing.JButton> buttons = new ArrayList<>();
+                            collect(d.getContentPane(), buttons);
+                            Expect.equal(buttons.stream().map(javax.swing.JButton::getText).toList().toString(), "[" + WebLinks.COPY + ", " + WebLinks.CLOSE + "]", "two buttons, Copy address first");
+                            buttons.stream().filter(b -> press.equals(b.getText())).findFirst().orElseThrow().doClick();
+                            Expect.equal(pane.getValue(), press, "the button pressed is the answer");
+                            WebLinks.answered(pane.getValue(), url, copied::add);
+                        } finally { d.dispose(); }
+                    }
+                });
+            } catch (Exception e) { throw new RuntimeException(e); }
+            Expect.equal(copied.toString(), "[" + url + "]", "Copy address gives the address once; Close gives nothing");
+            WebLinks.answered(null, url, copied::add);
+            WebLinks.answered(javax.swing.JOptionPane.UNINITIALIZED_VALUE, url, copied::add);
+            Expect.equal(copied.size(), 1, "a dialog closed by its corner copies nothing");
+        });
+    }
+
+    private static void collect(java.awt.Container root, List<javax.swing.JButton> into) {
+        for (java.awt.Component c : root.getComponents()) {
+            if (c instanceof javax.swing.JButton b) into.add(b);
+            if (c instanceof java.awt.Container k) collect(k, into);
+        }
     }
 }

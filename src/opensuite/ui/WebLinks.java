@@ -143,15 +143,30 @@ public final class WebLinks {
         if (!SHOWING.compareAndSet(false, true)) return;
         javax.swing.SwingUtilities.invokeLater(() -> {
             try {
-                Object[] choices = { "Copy address", "Close" };
-                int pick = javax.swing.JOptionPane.showOptionDialog(java.awt.KeyboardFocusManager.getCurrentKeyboardFocusManager().getActiveWindow(),
-                        refusalText(url), "Open Suite", javax.swing.JOptionPane.DEFAULT_OPTION, javax.swing.JOptionPane.INFORMATION_MESSAGE,
-                        null, choices, choices[1]);
-                if (pick == 0) {
-                    try { java.awt.Toolkit.getDefaultToolkit().getSystemClipboard().setContents(new java.awt.datatransfer.StringSelection(url), null); }
-                    catch (Exception | java.lang.Error ignored) { }
-                }
+                javax.swing.JOptionPane pane = refusalPane(url);
+                javax.swing.JDialog dialog = pane.createDialog(java.awt.KeyboardFocusManager.getCurrentKeyboardFocusManager().getActiveWindow(), REFUSAL_TITLE);
+                dialog.setVisible(true);   // waits for the answer
+                dialog.dispose();
+                answered(pane.getValue(), url, WebLinks::toClipboard);
             } finally { SHOWING.set(false); }
         });
+    }
+
+    static final String REFUSAL_TITLE = "Open Suite", COPY = "Copy address", CLOSE = "Close";
+
+    /** The message of a link that was not opened, with its two buttons; Close is the one a key press takes. */
+    static javax.swing.JOptionPane refusalPane(String url) {
+        Object[] choices = { COPY, CLOSE };
+        return new javax.swing.JOptionPane(refusalText(url), javax.swing.JOptionPane.INFORMATION_MESSAGE, javax.swing.JOptionPane.DEFAULT_OPTION, null, choices, choices[1]);
+    }
+
+    /** What the user's answer does: the address goes to {@code clipboard} when Copy address was chosen, and nowhere otherwise. */
+    static void answered(Object choice, String url, Consumer<String> clipboard) {
+        if (COPY.equals(choice)) clipboard.accept(url);
+    }
+
+    private static void toClipboard(String url) {
+        try { java.awt.Toolkit.getDefaultToolkit().getSystemClipboard().setContents(new java.awt.datatransfer.StringSelection(url), null); }
+        catch (Exception | java.lang.Error ignored) { }
     }
 }
