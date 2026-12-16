@@ -150,46 +150,69 @@ public final class Interactsh {
         return "http://" + newPayloadHost() + "/";
     }
 
-    /** The most an answer of the server may hold: interactions are kilobytes, and the suite's own limit is far larger. */
-    static final int MAX_ANSWER_BYTES = 4 << 20;
-    /** How long a server has to send the whole of an answer once it has begun; the request's timeout ends with its headers. */
+    /** How long a server may take to begin its answer, or stay silent in the middle of it. */
     static final long ANSWER_MILLIS = 30_000;
+    /** The slowest an answer may come once that time is spent: bytes for each second, on the whole. A line that carries less is not one a poll can be read over. */
+    static final long LEAST_BYTES_A_SECOND = 16 * 1024;
     /** How much of an answer's text a failure shows, so a server cannot fill the status or the log. */
     static final int MOST_SHOWN = 200;
 
     private static volatile long answerMillis = ANSWER_MILLIS;
 
-    /** The shortest of the suite's limit on a body and {@link #MAX_ANSWER_BYTES}. */
-    private static long answerLimit() { return Math.min(MAX_ANSWER_BYTES, opensuite.core.HttpClient.bodyLimit()); }
+    /** The most an answer of the server may hold: the suite's own limit on a body, as it always was. A poll that brings many interactions is not dropped for its size. */
+    static long answerLimit() { return Math.min(Integer.MAX_VALUE - 9, opensuite.core.HttpClient.bodyLimit()); }
 
     private static final java.util.concurrent.ScheduledExecutorService WATCHDOG =
             java.util.concurrent.Executors.newScheduledThreadPool(2, r -> { Thread t = new Thread(r, "oast-answer-watchdog"); t.setDaemon(true); return t; });
 
     /**
      * What {@code in} holds, closing it; or null when it holds more than {@code limit} bytes, in which
-     * case no more than one byte past the limit has been read. A server that sends its answer a byte
-     * at a time, or stops sending, is cut off after {@code millis}: the request's own timeout ends
-     * when the headers have come, and a read has none.
+     * case no more than one byte past the limit has been read. The time an answer may take grows with
+     * what has arrived: {@code millis}, and a second more for every {@link #LEAST_BYTES_A_SECOND} bytes.
+     * So a large answer on a slow line is read to its end, and a server that stops sending, or sends a
+     * byte at a time, is cut off: the request's own timeout ends when the headers have come, and a read
+     * has none.
      *
      * @throws java.io.IOException when the answer does not arrive in time, or the stream fails
      */
     static byte[] readCapped(java.io.InputStream in, long limit, long millis) throws java.io.IOException {
         if (limit < 0 || limit > Integer.MAX_VALUE - 9) throw new IllegalArgumentException("limit " + limit);
-        java.util.concurrent.atomic.AtomicBoolean late = new java.util.concurrent.atomic.AtomicBoolean();
-        java.util.concurrent.ScheduledFuture<?> cut = WATCHDOG.schedule(() -> {
+        java.util.concurrent.atomic.AtomicBoolean late = new java.util.concurrent.atomic.AtomicBoolean(), done = new java.util.concurrent.atomic.AtomicBoolean();
+        java.util.concurrent.atomic.AtomicLong got = new java.util.concurrent.atomic.AtomicLong();
+        java.util.concurrent.atomic.AtomicReference<java.util.concurrent.ScheduledFuture<?>> cut = new java.util.concurrent.atomic.AtomicReference<>();
+        long began = System.nanoTime();
+        Runnable[] check = new Runnable[1];
+        check[0] = () -> {
+            if (done.get()) return;
+            long allowed = millis + got.get() * 1000 / LEAST_BYTES_A_SECOND, spent = (System.nanoTime() - began) / 1_000_000;
+            if (spent < allowed) { cut.set(WATCHDOG.schedule(check[0], allowed - spent, java.util.concurrent.TimeUnit.MILLISECONDS)); return; }
             late.set(true);
             try { in.close(); } catch (java.io.IOException ignored) { }
-        }, millis, java.util.concurrent.TimeUnit.MILLISECONDS);
+        };
+        cut.set(WATCHDOG.schedule(check[0], millis, java.util.concurrent.TimeUnit.MILLISECONDS));
         try (in) {
-            byte[] read = in.readNBytes((int) Math.min(Integer.MAX_VALUE - 8, limit + 1));
-            if (late.get()) throw new java.io.IOException("the server did not finish its answer within " + within(millis));
-            return read.length > limit ? null : read;
+            java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+            byte[] buf = new byte[1 << 16];
+            while (out.size() <= limit) {
+                int n = in.read(buf, 0, (int) Math.min(buf.length, limit + 1 - out.size()));
+                if (n < 0) break;
+                out.write(buf, 0, n);
+                got.addAndGet(n);
+            }
+            if (late.get()) throw new java.io.IOException(lateText(millis));
+            return out.size() > limit ? null : out.toByteArray();
         } catch (java.io.IOException e) {
-            if (late.get()) throw new java.io.IOException("the server did not finish its answer within " + within(millis), e);
+            if (late.get()) throw new java.io.IOException(lateText(millis), e);
             throw e;
         } finally {
-            cut.cancel(false);
+            done.set(true);
+            java.util.concurrent.ScheduledFuture<?> f = cut.get();
+            if (f != null) f.cancel(false);
         }
+    }
+
+    private static String lateText(long millis) {
+        return "the server did not finish its answer in time: after " + within(millis) + " it has to come at " + (LEAST_BYTES_A_SECOND >> 10) + " KB a second or more";
     }
 
     private static String within(long millis) { return millis >= 1000 ? (millis / 1000) + " seconds" : millis + " ms"; }

@@ -91,6 +91,25 @@ public final class InteractshPollTest {
             Expect.isTrue(sent[0] < 40, "a byte at a time stopped after " + sent[0] + " bytes");
         });
 
+        Harness.test("an answer that keeps coming at a fair rate is read to its end, however long it takes, and may hold what any body may", () -> {
+            // 64 KB every 60 ms for about a second: five times the 200 ms first given, and far faster than the least rate.
+            java.io.InputStream fair = new java.io.InputStream() {
+                int sent;
+                @Override public int read() { throw new UnsupportedOperationException(); }
+                @Override public int read(byte[] b, int off, int len) {
+                    if (sent >= 16) return -1;
+                    try { Thread.sleep(60); } catch (InterruptedException e) { Thread.currentThread().interrupt(); }
+                    sent++;
+                    int n = Math.min(len, 1 << 16);
+                    java.util.Arrays.fill(b, off, off + n, (byte) 'x');
+                    return n;
+                }
+            };
+            try { Expect.equal(Interactsh.readCapped(fair, 8 << 20, 200).length, 16 << 16, "all of it, though it took five times the time first given"); }
+            catch (java.io.IOException e) { throw new RuntimeException(e); }
+            Expect.equal(Interactsh.answerLimit(), Math.min(Integer.MAX_VALUE - 9, opensuite.core.HttpClient.bodyLimit()), "the limit on an answer is the suite's own limit on a body");
+        });
+
         Harness.test("a server that sends its answer slowly cannot hold the poll, and the next poll works", () -> {
             HttpServer srv = serve("{\"data\":[]}");
             srv.createContext("/slow", ex -> {
