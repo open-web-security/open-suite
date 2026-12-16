@@ -75,22 +75,32 @@ public final class CompareWindowTest {
             for (ComparePane p : all(w.getContentPane(), ComparePane.class)) Expect.isFalse(p.getScrollableTracksViewportWidth(), "not wrapping");
         }));
 
-        Harness.test("synced, the sideways bars move together too; unsynced, each keeps its own place", () -> edt(() -> {
+        Harness.test("synced, each pane's bars follow the other's within their own range; unsynced, each keeps its own place", () -> edt(() -> {
             CompareWindow w = open(false, true);
             List<JScrollPane> scrolls = new ArrayList<>();
             for (JScrollPane s : all(w.getContentPane(), JScrollPane.class)) if (s.getViewport().getView() instanceof ComparePane) scrolls.add(s);
             Expect.equal(scrolls.size(), 2, "two text panes");
             JScrollBar l = scrolls.get(0).getHorizontalScrollBar(), r = scrolls.get(1).getHorizontalScrollBar();
-            l.setMaximum(5000); l.setValue(300);
+            l.setValue(300);
             Expect.equal(r.getValue(), 300, "the right bar follows the left");
+            r.setValue(450);
+            Expect.equal(l.getValue(), 450, "and the left follows the right");
+            l.setValue(4000);
+            Expect.equal(r.getValue(), Math.min(4000, r.getMaximum() - r.getVisibleAmount()), "a side that is shorter stops where its own range ends");
+            int leftMax = l.getMaximum();
+            r.setValue(Math.min(1500, r.getMaximum() - r.getVisibleAmount()));
+            Expect.equal(l.getMaximum(), leftMax, "the right bar's size does not wipe the left's range");
             JScrollBar lv = scrolls.get(0).getVerticalScrollBar(), rv = scrolls.get(1).getVerticalScrollBar();
-            lv.setMaximum(5000); lv.setValue(120);
-            Expect.equal(rv.getValue(), 120, "and so does the vertical one");
+            lv.setValue(120);
+            Expect.equal(rv.getValue(), 120, "up and down as well");
             box(w, "Sync views").doClick();
-            Expect.equal(r.getValue(), 300, "unsynced, the right pane stays where it was");
-            Expect.equal(rv.getValue(), 120, "in both directions");
+            int keep = r.getValue();
             l.setValue(10);
-            Expect.equal(r.getValue(), 300, "and no longer follows");
+            lv.setValue(5);
+            Expect.equal(r.getValue(), keep, "unsynced, the right pane stays where it was");
+            Expect.equal(rv.getValue(), 120, "in both directions");
+            box(w, "Sync views").doClick();
+            Expect.equal(r.getValue(), l.getValue(), "synced again, the right pane comes to where the left is");
         }));
 
         Harness.test("Wrap lines is offered beside Sync views and does not disturb it", () -> edt(() -> {

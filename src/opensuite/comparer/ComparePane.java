@@ -25,11 +25,9 @@ final class ComparePane extends JTextPane {
         repaint();
     }
 
-    boolean wraps() { return wrap; }
-
     @Override public boolean getScrollableTracksViewportWidth() {
         if (wrap) return super.getScrollableTracksViewportWidth();
-        // Not wrapping, the pane is as wide as its longest line, and never narrower than the view so that a short line's colour fills it.
+        // Not wrapping, the pane is as wide as its longest line, and never narrower than the view.
         return getParent() instanceof JViewport v && getUI().getPreferredSize(this).width <= v.getWidth();
     }
 

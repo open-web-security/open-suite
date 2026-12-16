@@ -178,25 +178,12 @@ final class CompareWindow extends JFrame {
         leftPane.setWrap(wrapOn);
         rightPane.setWrap(wrapOn);
 
-        // Ticked, the right bars drive off the left bars' models, so one thumb moves both panes together, up and down and
-        // sideways. Unticking hands each its own model back, carrying the current position over first: without that the
-        // pane keeps the synced position while its thumb springs back to the top.
-        BoundedRangeModel[] own = {right.getVerticalScrollBar().getModel(), right.getHorizontalScrollBar().getModel()};
+        // Ticked, the two panes' bars follow each other, up and down and sideways: the position of the one that moved is given to the
+        // other, which keeps to its own range (a short side stops where it ends). The models are not shared, because each pane's
+        // viewport writes its own size into its bar and one pane's size would wipe the other's.
         JCheckBox sync = Ui.check("Sync views", false);
-        sync.addActionListener(e -> {
-            JScrollBar[] bars = {right.getVerticalScrollBar(), right.getHorizontalScrollBar()};
-            JScrollBar[] lead = {left.getVerticalScrollBar(), left.getHorizontalScrollBar()};
-            for (int i = 0; i < 2; i++) {
-                if (sync.isSelected()) {
-                    bars[i].setModel(lead[i].getModel());
-                } else {
-                    BoundedRangeModel shared = bars[i].getModel();
-                    own[i].setRangeProperties(shared.getValue(), shared.getExtent(), shared.getMinimum(), shared.getMaximum(), false);
-                    bars[i].setModel(own[i]);
-                }
-            }
-            right.revalidate();
-        });
+        SyncedBars synced = new SyncedBars(left, right);
+        sync.addActionListener(e -> synced.on(sync.isSelected()));
         if (syncOn) sync.doClick();
 
         JPanel ticks = new JPanel(new FlowLayout(FlowLayout.RIGHT, 12, 0));
@@ -208,6 +195,42 @@ final class CompareWindow extends JFrame {
         p.add(legend, BorderLayout.WEST);
         p.add(ticks, BorderLayout.EAST);
         return p;
+    }
+
+    /** The bars of two scroll panes made to follow each other, in both directions, while switched on. */
+    private static final class SyncedBars {
+        private final JScrollBar[][] bars;
+        private final javax.swing.event.ChangeListener[] listeners = new javax.swing.event.ChangeListener[4];
+        private boolean busy;
+
+        SyncedBars(JScrollPane left, JScrollPane right) {
+            bars = new JScrollBar[][]{
+                    {left.getVerticalScrollBar(), right.getVerticalScrollBar()},
+                    {left.getHorizontalScrollBar(), right.getHorizontalScrollBar()}};
+        }
+
+        void on(boolean on) {
+            for (int axis = 0; axis < 2; axis++) {
+                for (int side = 0; side < 2; side++) {
+                    JScrollBar from = bars[axis][side], to = bars[axis][1 - side];
+                    int slot = axis * 2 + side;
+                    if (!on) {
+                        if (listeners[slot] != null) from.getModel().removeChangeListener(listeners[slot]);
+                        listeners[slot] = null;
+                        continue;
+                    }
+                    if (listeners[slot] != null) continue;
+                    listeners[slot] = ev -> {
+                        if (busy) return;
+                        busy = true;
+                        try { to.setValue(from.getValue()); } finally { busy = false; }
+                    };
+                    from.getModel().addChangeListener(listeners[slot]);
+                }
+                // Ticking brings the right pane to where the left one is.
+                if (on) bars[axis][1].setValue(bars[axis][0].getValue());
+            }
+        }
     }
 
     private static JLabel chip(String text, Color background) {
