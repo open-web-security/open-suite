@@ -65,7 +65,7 @@ public final class SuitePages {
         configure.setBorder(Ui.pad(1, 0, 0, 0));
         // The heading row is 4px taller here, as if it carried a button.
         JPanel block = p.block("REST API", SettingsPage.Kind.USER,
-                "Other tools can work with Open Suite through its REST API. The API gives access to sensitive functions and data, so keep it on the loopback address and require an API key unless you have a reason not to.",
+                "Other tools can work with Open Suite through its REST API. The API gives access to sensitive functions and data, so keep it on the loopback address and require an API key unless you have a reason not to. Scripts must call the exact address in Service URL (for example http://127.0.0.1:1337) and send POST bodies with Content-Type: application/json. Requests from web pages are blocked.",
                 () -> { SettingsPage.clearPrefix(s, "rest."); running.setSelected(false); },
                 configure,
                 opensuite.ui.Sections.gap(6),
