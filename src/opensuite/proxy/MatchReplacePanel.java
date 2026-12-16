@@ -166,9 +166,16 @@ public class MatchReplacePanel extends JPanel {
         match.setToolTipText(ws ? "Text to match in a message" : "Text to match; leave blank to add a new header");
         replace.setToolTipText(ws ? "Replacement text" : "Replacement text; leave blank to remove a matched header");
 
+        java.util.function.Supplier<MatchReplaceRule> typed = () -> {
+            MatchReplaceRule t = new MatchReplaceRule(true, types[type.getSelectedIndex()], match.getText(), replace.getText(), comment.getText());
+            t.literal = !regex.isSelected();
+            return t;
+        };
+        JButton tryIt = Ui.button("Try this rule...", "Run the rule on a sample message and see what it makes of it, before it is used on traffic");
+        tryIt.addActionListener(e -> RuleTrialDialog.show(this, typed));
         JPanel form = ws
-                ? Ui.form("Direction:", type, "Match:", match, "Replace:", replace, "Comment:", comment, "", regex)
-                : Ui.form("Type:", type, "Name:", name, "Match:", match, "Replace:", replace, "Comment:", comment, "", regex);
+                ? Ui.form("Direction:", type, "Match:", match, "Replace:", replace, "Comment:", comment, "", regex, "", tryIt)
+                : Ui.form("Type:", type, "Name:", name, "Match:", match, "Replace:", replace, "Comment:", comment, "", regex, "", tryIt);
         String title = (from == null ? "Add" : "Edit") + (ws ? " WebSocket" : "") + " match/replace rule";
         if (JOptionPane.showConfirmDialog(this, form, title, JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE)
                 != JOptionPane.OK_OPTION) return null;
