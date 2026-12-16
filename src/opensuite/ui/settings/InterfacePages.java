@@ -136,17 +136,16 @@ public final class InterfacePages {
             JPanel f = Ui.form("Family:", fam, "Size:", size);
             f.setBorder(Ui.pad(10, 10, 10, 10));
             if (JOptionPane.showConfirmDialog(change, f, "Message editor font", JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE) == JOptionPane.OK_OPTION) {
-                String v = fam.getSelectedItem() + " " + size.getValue() + "pt";
+                String v = opensuite.ui.EditorFont.format(String.valueOf(fam.getSelectedItem()), (Integer) size.getValue());
                 s.set("editor.font", v); font.setText(v);
             }
         });
         JLabel fontLabel = opensuite.ui.Sections.caption("Font:");
         for (Component c : new Component[] { fontLabel, Box.createHorizontalStrut(5), font, Box.createHorizontalStrut(5), change }) fontRow.add(c);
         fontRow.setPreferredSize(new Dimension(fontLabel.getPreferredSize().width + 10 + 314 + change.getPreferredSize().width, Ui.tall(22)));
-        SettingsPage.notYet(fontRow, opensuite.ui.Unbuilt.SETTINGS_EDITOR_FONT);
         p.block("HTTP message display", SettingsPage.Kind.USER,
                 "How HTTP messages are shown in the message editor.",
-                () -> SettingsPage.clearPrefix(s, "editor.display."),
+                () -> { SettingsPage.clearPrefix(s, "editor.display."); s.remove(opensuite.ui.EditorFont.KEY); font.setText("Monospaced " + Theme.FONT_SIZE + "pt"); },
                 fontRow, opensuite.ui.Sections.gap(10),
                 SettingsPage.check(s, "editor.display.highlightRequest", true, "Highlight request syntax"),
                 SettingsPage.check(s, "editor.display.highlightResponse", true, "Highlight response syntax"),

@@ -20,7 +20,6 @@ These save their value and nothing reads it, so the control is disabled on its p
 |---|---|
 | Interface > Character sets | `OT-SETTINGS-CHARSET` |
 | Interface > Hide request headers, and Hide response headers | `OT-SETTINGS-HIDE-HEADERS` |
-| Interface > Message editor font | `OT-SETTINGS-EDITOR-FONT` |
 
 ## Scan configuration
 
@@ -37,4 +36,4 @@ All of these are on one page: Dashboard > New scan > Scan configuration, with Cu
 | Discovery logic > Click all pointer clickable elements, and Application uses fragments for routing | `OT-SCAN-CLICKS` |
 | JavaScript analysis > Static analysis, missing site resources and the two time limits | `OT-SCAN-JAVASCRIPT` |
 
-12 open items.
+11 open items.
