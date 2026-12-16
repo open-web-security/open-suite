@@ -51,10 +51,8 @@ public final class Unbuilt {
 
     public static final Unbuilt EXT_SCRIPTS = of("OT-EXT-SCRIPTS", "Extensions > Script library > Running saved scripts from the tools");
 
-    // Settings pages that lay out a control nothing reads: the value saves and
-    // restores, but no code consults it. Each control is disabled on its page by
-    // SettingsPage.notYet, with its reference as the tooltip.
-    private static final String SETTINGS = "Settings > ";
+    // The message editor's own marks, above a message.
+    public static final Unbuilt EDITOR_HIDE_EDITING = of("OT-EDITOR-HIDE-EDITING", "Message editor > Hide specified headers, in a message that is being edited");
 
     // The custom scan configuration: every entry is a greyed control on that one page. Each names
     // the page in the list on its left, then the section or the control.
@@ -74,6 +72,9 @@ public final class Unbuilt {
                 ? "All of these are on one page: Dashboard > New scan > Scan configuration, with Custom chosen in the list. "
                   + "Each entry names the page in the list on the left, then the section. The controls are there but greyed out. "
                   + "In the code the page is `src/opensuite/dashboard/ScanConfigPanel.java`, and its `notYet(...)` call lists the greyed controls."
+                : "Message editor".equals(group)
+                ? "The marks at the right of Pretty, Raw and Hex above every message. In the code they are made in "
+                  + "`buildToolbar` of `src/opensuite/ui/MessageEditor.java`."
                 : "Settings".equals(group)
                 ? "These save their value and nothing reads it, so the control is disabled on its page by "
                   + "`SettingsPage.notYet` with this reference as its tooltip. The pages are "

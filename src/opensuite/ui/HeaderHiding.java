@@ -9,9 +9,9 @@ import java.util.Locale;
 import java.util.Set;
 
 /**
- * Headers the Pretty view of a message that is only read leaves out, as Settings > Interface > Hide request headers and Hide response
- * headers say, so that the relevant part of the message is in view. A line in their place says how many were left out and which; the
- * Raw view still shows the message whole, and nothing is changed in the message.
+ * Headers the Pretty view of a message that is only read leaves out, so that the relevant part of the message is in view. The lists are
+ * under Settings > Interface > Hide request headers and Hide response headers; the eye icon above a message switches the hiding for
+ * that message's view. The lines are simply not shown: the Raw view still shows the message whole, and nothing is changed in the message.
  */
 public final class HeaderHiding {
 
@@ -19,65 +19,84 @@ public final class HeaderHiding {
 
     /** The headers hidden for a request when the list was never edited, as the settings page lists them. */
     public static final List<String> DEFAULT_REQUEST = List.of("accept", "accept-encoding", "accept-language", "if-modified-since", "if-none-match",
-            "priority", "sec-ch-ua", "sec-ch-ua-mobile", "sec-ch-ua-platform", "sec-fetch-dest", "sec-fetch-mode", "sec-fetch-site", "sec-fetch-user",
-            "upgrade-insecure-requests");
+            "priority", "sec-ch-ua", "sec-ch-ua-arch", "sec-ch-ua-bitness", "sec-ch-ua-full-version", "sec-ch-ua-full-version-list", "sec-ch-ua-mobile",
+            "sec-ch-ua-model", "sec-ch-ua-platform", "sec-ch-ua-platform-version", "sec-ch-ua-wow64", "sec-fetch-dest", "sec-fetch-mode",
+            "sec-fetch-site", "sec-fetch-user", "upgrade-insecure-requests", "x-requested-with");
 
     /** The headers hidden for a response when the list was never edited. */
     public static final List<String> DEFAULT_RESPONSE = List.of("accept-ranges", "alt-svc", "cache-control", "cf-ray", "connection",
-            "content-security-policy", "cross-origin-embedder-policy", "cross-origin-opener-policy", "cross-origin-resource-policy", "date", "etag",
-            "expires", "last-modified", "nel", "report-to", "server", "strict-transport-security", "vary", "via", "x-content-type-options",
-            "x-frame-options", "x-xss-protection");
+            "content-security-policy", "cross-origin-embedder-policy", "date", "etag", "expires", "last-modified", "nel", "p3p",
+            "permissions-policy", "pragma", "referrer-policy", "report-to", "server", "set-cookie", "strict-transport-security", "vary", "via",
+            "x-content-security-policy", "x-content-type-options", "x-frame-options", "x-ua-compatible", "x-xss-protection");
 
     /** The settings keys: whether to hide, and the list. */
     public static final String REQUEST_KEY = "editor.hideRequestHeaders", RESPONSE_KEY = "editor.hideResponseHeaders", LIST = ".list";
 
-    /** The names to hide in a request or a response under these settings; none when hiding is off. A list never edited is the default one. */
-    public static Set<String> namesFor(Settings settings, boolean request) {
+    /** Whether the setting says to hide by default, for requests or for responses. */
+    public static boolean on(Settings settings, boolean request) {
+        return settings != null && settings.getBool(request ? REQUEST_KEY : RESPONSE_KEY, false);
+    }
+
+    /** The names on the list for requests or responses, whether or not hiding is switched on: a list never edited is the default one. */
+    public static Set<String> listFor(Settings settings, boolean request) {
         Set<String> out = new LinkedHashSet<>();
-        if (settings == null) return out;
-        String key = request ? REQUEST_KEY : RESPONSE_KEY;
-        if (!settings.getBool(key, false)) return out;
-        String saved = settings.get(key + LIST, "");
-        if (saved.isBlank()) { for (String n : request ? DEFAULT_REQUEST : DEFAULT_RESPONSE) out.add(n); return out; }
+        String saved = settings == null ? "" : settings.get((request ? REQUEST_KEY : RESPONSE_KEY) + LIST, "");
+        if (saved.isBlank()) { out.addAll(request ? DEFAULT_REQUEST : DEFAULT_RESPONSE); return out; }
         for (String n : saved.split("\n")) if (!n.isBlank()) out.add(n.strip().toLowerCase(Locale.ROOT));
         return out;
     }
 
-    /**
-     * The message text with the headers of these names left out of its header block and one line saying so in their place. Only the
-     * header block is looked at: the first line (a request or status line) stays, and so does everything from the blank line on. A
-     * header continued on the lines after it goes with it. Text with nothing to hide is returned as it is.
-     */
-    public static String collapse(String text, Set<String> names) {
-        if (text == null || names == null || names.isEmpty()) return text;
-        String[] lines = text.split("\n", -1);
-        List<String> out = new ArrayList<>(lines.length);
-        List<String> hidden = new ArrayList<>();
-        boolean inHeaders = false, skipping = false, placed = false;
-        int at = -1;
-        for (int i = 0; i < lines.length; i++) {
-            String line = lines[i];
-            if (i == 0) { out.add(line); inHeaders = true; continue; }
-            if (!inHeaders) { out.add(line); continue; }
-            if (line.isEmpty() || line.equals("\r")) { inHeaders = false; out.add(line); continue; }
-            if (Character.isWhitespace(line.charAt(0))) {   // the rest of the header before it
-                if (!skipping) out.add(line);
-                continue;
-            }
-            int colon = line.indexOf(':');
-            String name = (colon < 0 ? line : line.substring(0, colon)).strip().toLowerCase(Locale.ROOT);
-            skipping = colon > 0 && names.contains(name);
-            if (skipping) {
-                if (!hidden.contains(name)) hidden.add(name);
-                if (!placed) { placed = true; at = out.size(); out.add(""); }   // where the note goes
-                continue;
-            }
-            out.add(line);
-        }
-        if (!placed) return text;
-        out.set(at, "(" + count(hidden) + " hidden: " + String.join(", ", hidden) + ". The Raw view shows them.)");
-        return String.join("\n", out);
+    /** The names to hide in a request or a response under these settings; none when hiding is off. */
+    public static Set<String> namesFor(Settings settings, boolean request) {
+        return on(settings, request) ? listFor(settings, request) : new LinkedHashSet<>();
     }
 
-    private static String count(List<String> hidden) { return hidden.size() + (hidden.size() == 1 ? " header" : " headers"); }
+    /**
+     * A text as a view shows it, and the number its gutter gives each of its lines: null when the lines are numbered as they stand, and 0
+     * for a line that carries no number of its own.
+     */
+    public record Shown(String text, int[] numbers) {}
+
+    /** The message text with the headers of these names left out: see {@link #collapse(String, int[], Set)}. */
+    public static String collapse(String text, Set<String> names) { return collapse(text, null, names).text(); }
+
+    /**
+     * The message text with the headers of these names left out of its header block. Only the header block is looked at: the first
+     * line (a request or status line) stays, and so does everything from the blank line on, which is not even read. A header continued
+     * on the lines after it goes with it: a line that begins with white space, or one whose number is 0. The numbers of the lines that
+     * are left stay as they were, so a gutter that numbers the message's own lines shows the gap. Text with nothing to hide is returned
+     * as it is.
+     */
+    public static Shown collapse(String text, int[] numbers, Set<String> names) {
+        if (text == null || names == null || names.isEmpty()) return new Shown(text, numbers);
+        StringBuilder out = new StringBuilder(text.length());
+        List<Integer> kept = new ArrayList<>();
+        boolean skipping = false, any = false;
+        int pos = 0, line = 0;
+        while (pos <= text.length()) {
+            int nl = text.indexOf('\n', pos);
+            String ln = nl < 0 ? text.substring(pos) : text.substring(pos, nl);
+            if (line > 0 && (ln.isEmpty() || ln.equals("\r"))) break;   // the end of the header block: this line and the rest stay
+            boolean keep;
+            if (line == 0) keep = true;
+            else if (Character.isWhitespace(ln.charAt(0)) || numbers != null && line < numbers.length && numbers[line] == 0) keep = !skipping;   // the rest of the header before it
+            else {
+                int colon = ln.indexOf(':');
+                skipping = colon > 0 && names.contains(ln.substring(0, colon).strip().toLowerCase(Locale.ROOT));
+                keep = !skipping;
+            }
+            if (keep) { out.append(ln); if (nl >= 0) out.append('\n'); kept.add(line); } else any = true;
+            line++;
+            if (nl < 0) { pos = text.length() + 1; break; }
+            pos = nl + 1;
+        }
+        if (!any) return new Shown(text, numbers);
+        if (pos <= text.length()) out.append(text, pos, text.length());
+        if (numbers == null) return new Shown(out.toString(), null);
+        int rest = Math.max(0, numbers.length - line);
+        int[] left = new int[kept.size() + rest];
+        for (int i = 0; i < kept.size(); i++) left[i] = kept.get(i) < numbers.length ? numbers[kept.get(i)] : 0;
+        System.arraycopy(numbers, numbers.length - rest, left, kept.size(), rest);
+        return new Shown(out.toString(), left);
+    }
 }

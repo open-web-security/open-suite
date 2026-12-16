@@ -103,6 +103,39 @@ public final class MessageCharsetTest {
                 ctx.scanChecks().close();
             }
         });
+
+        Harness.test("an editor that comes back on screen, or is told of a choice that shows its message the same way, keeps its caret and what was typed", () -> {
+            SuiteContext ctx = new SuiteContext();
+            try {
+                ctx.settings().remove(MessageCharset.MODE_KEY);
+                ctx.settings().remove(MessageCharset.NAME_KEY);
+                MessageEditor editor = new MessageEditor(ctx, MessageEditor.REQUEST, true);
+                editor.setMessage(HttpService.parse("http://app.test"), new HttpMessage(Bytes.bytes("GET / HTTP/1.1\r\nHost: app.test\r\n\r\n")));
+                javax.swing.JFrame frame = new javax.swing.JFrame();
+                try {
+                    frame.add(editor);
+                    javax.swing.SwingUtilities.invokeAndWait(() -> frame.pack());
+                    javax.swing.SwingUtilities.invokeAndWait(() -> {
+                        try { editor.prettyPane().getDocument().insertString(5, "typed", null); }
+                        catch (javax.swing.text.BadLocationException e) { throw new RuntimeException(e); }
+                        editor.prettyPane().setCaretPosition(7);
+                    });
+                    javax.swing.SwingUtilities.invokeAndWait(() -> { frame.remove(editor); frame.add(editor); frame.pack(); });
+                    javax.swing.SwingUtilities.invokeAndWait(() -> { });
+                    Expect.isTrue(editor.prettyPane().getText().startsWith("GET /typed HTTP/1.1"), "what was typed is still there: " + editor.prettyPane().getText());
+                    Expect.equal(editor.prettyPane().getCaretPosition(), 7, "and the caret is where it was left");
+                    ctx.settings().set(MessageCharset.MODE_KEY, "raw");   // nothing is declared, so automatic was byte for byte already
+                    javax.swing.SwingUtilities.invokeAndWait(() -> { });
+                    javax.swing.SwingUtilities.invokeAndWait(() -> { });
+                    Expect.equal(editor.prettyPane().getCaretPosition(), 7, "a choice that shows this message the same way moves nothing");
+                } finally { frame.dispose(); }
+            } catch (Exception x) { throw new RuntimeException(x); }
+            finally {
+                ctx.settings().remove(MessageCharset.MODE_KEY);
+                ctx.settings().remove(MessageCharset.NAME_KEY);
+                ctx.scanChecks().close();
+            }
+        });
     }
 
     private static byte[] concat(byte[] a, byte[] b) {

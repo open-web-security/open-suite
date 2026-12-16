@@ -570,11 +570,9 @@ public class MessageEditor extends JPanel {
     private JComponent buildToolbar() {
         JPanel bar = new JPanel(new FlowLayout(FlowLayout.RIGHT, 0, 0));
         bar.setOpaque(false);
-        JButton hide = cell(boxed(eyeOffIcon()), 28, "Hide headers", () -> {
-            java.awt.Window w = SwingUtilities.getWindowAncestor(this);
-            SettingsDialog.open(w, ctx, "User interface > Message editor");
-        });
+        JButton hide = cell(hideIcon(false), 28, HIDE_TIP, this::toggleHideHeaders);
         hideHeaders = hide;
+        syncHideButton();
         wrapToggle = new JToggleButton((Icon) null, true) {
             @Override protected void paintComponent(Graphics g) {
                 Graphics2D g2 = (Graphics2D) g.create();
@@ -646,12 +644,17 @@ public class MessageEditor extends JPanel {
      * An open eye with a filled pupil and a stroke through it from corner to
      * corner, 18 by 16, for "Hide headers".
      */
-    private static Icon eyeOffIcon() {
+    private static Icon eyeOffIcon() { return eyeOffIcon(Theme.TEXT, 1); }
+
+    /** The same mark in a colour of the caller's, drawn at a part of its size about its centre: white and smaller on the filled square that says it is on. */
+    private static Icon eyeOffIcon(Color colour, double scale) {
         java.awt.image.BufferedImage img = new java.awt.image.BufferedImage(18, 16, java.awt.image.BufferedImage.TYPE_INT_ARGB);
         Graphics2D g = img.createGraphics();
         g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
         g.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_PURE);
-        g.setColor(Theme.TEXT);
+        g.translate(9 * (1 - scale), 8 * (1 - scale));
+        g.scale(scale, scale);
+        g.setColor(colour);
         g.setStroke(new BasicStroke(1.3f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
         java.awt.geom.Path2D eye = new java.awt.geom.Path2D.Double();
         eye.moveTo(2, 8); eye.curveTo(4.5, 1.5, 13.5, 1.5, 16, 8); eye.curveTo(13.5, 14.5, 4.5, 14.5, 2, 8); eye.closePath();
@@ -1128,8 +1131,14 @@ public class MessageEditor extends JPanel {
 
     /** The message as text, in whatever charset it declares. */
     private String textOf(HttpMessage m) {
-        return m == null ? "" : new String(m.raw(), charsetOf(m));
+        if (m == null) return "";
+        java.nio.charset.Charset set = charsetOf(m);
+        if (m == message) shownIn = set;
+        return new String(m.raw(), set);
     }
+
+    /** The character set this editor's message was last read in, to tell when another choice would show it differently. */
+    private java.nio.charset.Charset shownIn;
 
     /**
      * The text the Pretty view shows. A read-only message has its body
@@ -1139,17 +1148,93 @@ public class MessageEditor extends JPanel {
      * display: the message bytes are untouched and Raw still shows them as they
      * are, while Swing no longer has to measure one enormous paragraph.
      */
-    private String prettyTextOf(HttpMessage m) {
+    private HeaderHiding.Shown prettyOf(HttpMessage m) {
         String text = textOf(m);
-        if (editable || m == null) return text;
+        if (editable || m == null) return new HeaderHiding.Shown(text, null);
         String shown = text;
         if (ctx == null || ctx.settings().getBool("editor.display.prettyByDefault", true)) {
             try { shown = PrettyPrint.message(text, m.contentType()); }
             catch (RuntimeException | StackOverflowError e) { shown = text; }   // formatting is decoration only
         }
-        // Headers the settings say to hide are left out here; Raw shows the message whole, and nothing in the message changes.
-        shown = HeaderHiding.collapse(shown, HeaderHiding.namesFor(ctx == null ? null : ctx.settings(), m.isRequest()));
-        return PrettyPrint.wrapLongLines(shown, MAX_DISPLAY_LINE_CHARS);
+        shown = PrettyPrint.wrapLongLines(shown, MAX_DISPLAY_LINE_CHARS);
+        // Lines the formatting added carry no number; the message's own lines keep theirs.
+        int[] numbers = PrettyPrint.sourceLines(text, shown);
+        hiddenAs = hideSignature();
+        // The listed headers are left out here when hiding is on; Raw shows the message whole, and nothing in the message changes.
+        if (!hidingHeaders()) return new HeaderHiding.Shown(shown, numbers);
+        return HeaderHiding.collapse(shown, numbers, HeaderHiding.listFor(settings(), m.isRequest()));
+    }
+
+    /** The tip of the mark that leaves the listed headers out of the Pretty view. */
+    static final String HIDE_TIP = "Hide specified headers";
+
+    /** This editor's own choice of whether the listed headers are left out of its Pretty view; null while it follows the setting. */
+    private Boolean hideChoice;
+    /** How the Pretty view was last filled: whether headers were left out, and which, to tell when it has to be filled again. */
+    private String hiddenAs = "";
+
+    /** Whether this editor's message is a request, for the settings that tell requests from responses. */
+    private boolean requestSide() {
+        return message != null && message.raw().length > 0 ? message.isRequest() : (flags & RESPONSE) == 0;
+    }
+
+    /** Whether this editor's Pretty view can leave headers out: its message is only read, and has headers. Leaving them out of one that is being edited is not built. */
+    private boolean canHideHeaders() { return !editable && !headerless; }
+
+    /** Whether the listed headers are left out of the Pretty view now: this editor's own choice, or else what the setting says. */
+    boolean hidingHeaders() {
+        if (!canHideHeaders()) return false;
+        return hideChoice != null ? hideChoice : HeaderHiding.on(settings(), requestSide());
+    }
+
+    private String hideSignature() {
+        return hidingHeaders() ? "on " + String.join(",", HeaderHiding.listFor(settings(), requestSide())) : "off";
+    }
+
+    /** The mark that leaves the listed headers out, for the tests. */
+    JButton hideButton() { return hideHeaders; }
+
+    /** The mark was clicked: leave the listed headers out of this editor's Pretty view, or show them again. */
+    private void toggleHideHeaders() {
+        if (!canHideHeaders()) return;
+        hideChoice = !hidingHeaders();
+        showHidingAgain();
+    }
+
+    /** Fill the Pretty view again when what it leaves out is no longer what it was filled with, and show the mark as it now stands. */
+    private void showHidingAgain() {
+        syncHideButton();
+        if (message == null || !canHideHeaders() || hideSignature().equals(hiddenAs)) return;
+        if (views.getSelectedComponent() == prettyView || views.getSelectedComponent() == null) loadActiveFromMessage();
+        else hiddenAs = "";   // filled when Pretty is chosen
+    }
+
+    /** The mark as it stands: filled while headers are left out, greyed where they cannot be (another view than Pretty, or a message being edited). */
+    private void syncHideButton() {
+        if (hideHeaders == null) return;
+        boolean pretty = views == null || views.getSelectedComponent() == prettyView || views.getSelectedComponent() == null;
+        hideHeaders.setIcon(hideIcon(hidingHeaders()));
+        hideHeaders.setEnabled(canHideHeaders() && pretty);
+        hideHeaders.setToolTipText(editable && !headerless ? HIDE_TIP + ": not yet implemented in a message that is being edited (" + Unbuilt.EDITOR_HIDE_EDITING.code() + ")" : HIDE_TIP);
+    }
+
+    /** The mark of the hiding: the crossed eye, and while headers are left out the same in white on a filled square, as the word wrap mark is. */
+    private static Icon hideIcon(boolean on) {
+        if (!on) return boxed(eyeOffIcon());
+        Icon eye = eyeOffIcon(Color.WHITE, 0.78);
+        return new Icon() {
+            @Override public int getIconWidth() { return eye.getIconWidth(); }
+            @Override public int getIconHeight() { return eye.getIconHeight(); }
+            @Override public void paintIcon(Component c, Graphics g, int x, int y) {
+                Graphics2D g2 = (Graphics2D) g.create();
+                g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                int box = 18 + Ui.fontGrowth();
+                g2.setColor(Theme.CONTROL);
+                g2.fillRoundRect(x + (getIconWidth() - box) / 2, y + (getIconHeight() - box) / 2, box, box, 7, 7);
+                eye.paintIcon(c, g2, x, y);
+                g2.dispose();
+            }
+        };
     }
 
     /** The parts of the message a finding points at: marked in their own colour, apart from the search box. */
@@ -1406,19 +1491,33 @@ public class MessageEditor extends JPanel {
         if (MessageCharset.MODE_KEY.equals(key) || MessageCharset.NAME_KEY.equals(key)) javax.swing.SwingUtilities.invokeLater(this::showAgain);
     };
 
-    /** The character set choice changed: the message is shown again, in the set it now gets. */
+    /**
+     * The character set choice changed, or the editor is on screen again: the message is shown again when the set it now gets is
+     * another one. When it is the same nothing is touched, so the caret, the selection and what can be undone stay as they were.
+     */
     private void showAgain() {
-        if (message != null) loadActiveFromMessage();
+        if (message == null || charsetOf(message).equals(shownIn)) return;
+        loadActiveFromMessage();
     }
 
-    /** The text follows the font and the character set choice for as long as the editor is shown; one that is not is not kept by the settings. */
+    /** Told of a setting that changed: whether headers are hidden by default, or the lists of them, when it is one of those. */
+    private final java.util.function.Consumer<String> hideWatch = key -> {
+        if (key != null && (key.startsWith(HeaderHiding.REQUEST_KEY) || key.startsWith(HeaderHiding.RESPONSE_KEY))) javax.swing.SwingUtilities.invokeLater(this::showHidingAgain);
+    };
+
+    /**
+     * The text follows the font, the character set choice and the hiding of headers for as long as the editor is shown; one that is not
+     * is not kept by the settings, and takes them when it is shown.
+     */
     @Override public void addNotify() {
         super.addNotify();
-        if (settings() != null) { settings().addListener(fontWatch); settings().addListener(charsetWatch); applyFont(); showAgain(); }
+        if (settings() == null) return;
+        settings().addListener(fontWatch); settings().addListener(charsetWatch); settings().addListener(hideWatch);
+        applyFont(); showAgain(); showHidingAgain();
     }
 
     @Override public void removeNotify() {
-        if (settings() != null) { settings().removeListener(fontWatch); settings().removeListener(charsetWatch); }
+        if (settings() != null) { settings().removeListener(fontWatch); settings().removeListener(charsetWatch); settings().removeListener(hideWatch); }
         super.removeNotify();
     }
 
@@ -1613,7 +1712,8 @@ public class MessageEditor extends JPanel {
     private void loadActiveFromMessage() {
         updating = true;
         String text = textOf(message);
-        String pretty = prettyTextOf(message);
+        HeaderHiding.Shown prettyShown = prettyOf(message);
+        String pretty = prettyShown.text();
         // Fill only the view on screen. The other is filled when it is chosen,
         // in onViewChanged: laying out a long body is expensive, and a hidden
         // view is measured by the window validation all the same.
@@ -1632,8 +1732,7 @@ public class MessageEditor extends JPanel {
             } else {
                 prettyPane.setText(pretty);
             }
-            // Lines the formatting added carry no number; the message's own lines keep theirs.
-            if (prettyGutter != null) prettyGutter.setNumbers(PrettyPrint.sourceLines(text, pretty));
+            if (prettyGutter != null) prettyGutter.setNumbers(prettyShown.numbers());
             if (!detached) applySyntax();
         } else {
             rawArea.setText(text);
@@ -1644,6 +1743,7 @@ public class MessageEditor extends JPanel {
         prettyPane.setCaretPosition(0);
         rawArea.setCaretPosition(0);
         updating = false;
+        syncHideButton();
     }
 
     /** The text with CRLF and lone CR turned into LF, as the editor stores it. */
@@ -1682,14 +1782,14 @@ public class MessageEditor extends JPanel {
         if (chosen != null) chosen.tab.setMessage(service, message.copy());
         updating = true;
         if (selected == prettyView) {
-            String text = prettyTextOf(message);
+            HeaderHiding.Shown prettyShown = prettyOf(message);
+            String text = prettyShown.text();
             if (!prettyPane.getText().equals(lf(text))) {
                 prettyPane.setText(text);
                 prettyPane.setCaretPosition(0);
                 EditorKeys.forgetHistory(prettyPane);   // a view fill is not an edit
             }
-            // Lines the formatting added carry no number; the message's own lines keep theirs.
-            if (prettyGutter != null) prettyGutter.setNumbers(PrettyPrint.sourceLines(textOf(message), text));
+            if (prettyGutter != null) prettyGutter.setNumbers(prettyShown.numbers());
             applySyntax();
         } else if (selected == rawView) {
             String text = textOf(message);
@@ -1700,6 +1800,7 @@ public class MessageEditor extends JPanel {
             }
         }
         updating = false;
+        syncHideButton();
         refreshViews();
         if (!marks.isEmpty()) highlightMatches(0);   // the marks follow the message into whichever view is shown
     }

@@ -171,13 +171,13 @@ public final class InterfacePages {
         JCheckBox hideRequest = SettingsPage.check(s, "editor.hideRequestHeaders", false, "Hide the following headers by default:");
         ListBox hideRequestList = new ListBox(s, "editor.hideRequestHeaders.list", opensuite.ui.HeaderHiding.DEFAULT_REQUEST, "Enter a new header");
         p.block("Hide request headers", SettingsPage.Kind.USER,
-                "Headers that the Pretty view leaves out of a request that is only read, so that the relevant part is in view. A request being edited is shown whole, and the Raw view always is. A line in their place names them.",
+                "Headers the Pretty view leaves out of a request that is only read, so that the relevant part is in view. Raw still shows them, and the eye mark above a message switches this for that message.",
                 () -> { s.setBool("editor.hideRequestHeaders", false); s.set("editor.hideRequestHeaders.list", ""); },
                 hideRequest, hideRequestList);
         JCheckBox hideResponse = SettingsPage.check(s, "editor.hideResponseHeaders", false, "Hide the following headers by default:");
         ListBox hideResponseList = new ListBox(s, "editor.hideResponseHeaders.list", opensuite.ui.HeaderHiding.DEFAULT_RESPONSE, "Enter a new header");
         p.block("Hide response headers", SettingsPage.Kind.USER,
-                "Headers that the Pretty view leaves out of a response, which is read and not edited. A line in their place names them, and the Raw view shows them.",
+                "Headers the Pretty view leaves out of a response. Raw still shows them, and the eye mark above a message switches this for that message.",
                 () -> { s.setBool("editor.hideResponseHeaders", false); s.set("editor.hideResponseHeaders.list", ""); },
                 hideResponse, hideResponseList);
         return p;
