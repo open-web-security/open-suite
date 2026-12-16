@@ -1022,7 +1022,7 @@ public class MessageEditor extends JPanel {
         this.relatedRequest = related;
         this.marks = List.of();   // marks belong to the message they were set on
         this.reflected = reflectionsOn() && !this.message.isRequest() && related != null
-                ? opensuite.core.Reflections.of(related, this.message) : List.of();
+                ? opensuite.core.Reflections.of(related, this.message, charsetOf(this.message)) : List.of();
         binaryNote = binaryNoteOf(this.message);
         showNote();
         loadActiveFromMessage();
@@ -1278,7 +1278,7 @@ public class MessageEditor extends JPanel {
 
     private void refreshReflections() {
         reflected = reflectionsOn() && message != null && !message.isRequest() && relatedRequest != null
-                ? opensuite.core.Reflections.of(relatedRequest, message) : List.of();
+                ? opensuite.core.Reflections.of(relatedRequest, message, charsetOf(message)) : List.of();
         if (message != null && views != null) highlightMatches(0);
     }
 
@@ -2211,7 +2211,10 @@ public class MessageEditor extends JPanel {
         paintMarks(a, h);
         String term = searchField.getText();
         if (term.isEmpty()) {
-            matchLabel.setText(reflectionsOn() ? (reflected.isEmpty() ? "no reflections" : reflected.size() + (reflected.size() == 1 ? " reflection" : " reflections")) : "0 highlights");
+            int places = reflectionsOn() ? spansOf(a, reflected).size() : 0;
+            matchLabel.setText(!reflectionsOn() ? "0 highlights"
+                    : places == 0 ? "no reflections (values under " + opensuite.core.Reflections.MIN_LENGTH + " characters are ignored)"
+                    : places + (places == 1 ? " reflection" : " reflections"));
             return;
         }
 
@@ -3241,7 +3244,7 @@ public class MessageEditor extends JPanel {
 
         if (reflectionsOffered && ctx != null && haveMessage && !isRequest) {
             JCheckBoxMenuItem show = new JCheckBoxMenuItem("Show reflections", reflectionsOn());
-            show.setToolTipText("Mark where this response prints a value the request sent (query, cookies, body); the three-character minimum keeps short values out");
+            show.setToolTipText("Mark where this response prints a value the request sent (query, cookies, body), as sent, URL-decoded or HTML-escaped. Values under three characters are ignored; a compressed body is not read");
             show.addActionListener(e -> {
                 ctx.settings().setBool(REFLECTIONS_SETTING, show.isSelected());
                 refreshReflections();

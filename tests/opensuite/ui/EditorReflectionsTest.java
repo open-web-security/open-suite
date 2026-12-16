@@ -128,9 +128,9 @@ public final class EditorReflectionsTest {
                 MessageEditor ed = new MessageEditor(ctx(true), MessageEditor.RESPONSE, false);
                 ed.setReflectionsOffered(true);
                 ed.setMessage(SVC, RESP, REQ);
-                Expect.equal(ed.matchText(), "1 reflection", "one value reflected");
+                Expect.equal(ed.matchText(), "2 reflections", "two places it is printed");
                 ed.setMessage(SVC, new HttpMessage(Bytes.bytes("HTTP/1.1 200 OK\r\nContent-Length: 4\r\n\r\nnone")), REQ);
-                Expect.equal(ed.matchText(), "no reflections", "none");
+                Expect.isTrue(ed.matchText().startsWith("no reflections"), "none: " + ed.matchText());
                 return null;
             });
         });

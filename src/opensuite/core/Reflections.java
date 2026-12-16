@@ -19,6 +19,10 @@ public final class Reflections {
     public static final int MIN_LENGTH = 3;
     /** The most values reported, and so the most the editor searches for. */
     public static final int MOST_VALUES = 100;
+    /** The most parameters looked at; a request with more is read as far as this. */
+    public static final int MOST_PARAMETERS = 500;
+    /** JSON leaves that every JSON response holds. */
+    private static final Set<String> NOISE = Set.of("true", "false", "null");
     /** A value longer than this is not looked for. */
     public static final int MOST_VALUE_LENGTH = 2000;
 
@@ -26,18 +30,27 @@ public final class Reflections {
      * @return the distinct values found in the response, in the order the request holds them; empty when either message is
      *         missing or empty. Never throws.
      */
-    public static List<String> of(HttpMessage request, HttpMessage response) {
+    public static List<String> of(HttpMessage request, HttpMessage response) { return of(request, response, StandardCharsets.UTF_8); }
+
+    /**
+     * Like {@link #of(HttpMessage, HttpMessage)}, reading the response in the character set the editor shows it in, so that
+     * what is reported is what is on the screen.
+     */
+    public static List<String> of(HttpMessage request, HttpMessage response, java.nio.charset.Charset shownIn) {
         if (request == null || response == null || request.raw().length == 0 || response.raw().length == 0) return List.of();
         List<Param> params;
         try { params = request.parameters(); } catch (RuntimeException e) { return List.of(); }
         if (params.isEmpty()) return List.of();
-        String text = new String(response.raw(), StandardCharsets.UTF_8);
+        String text = new String(response.raw(), shownIn == null ? StandardCharsets.UTF_8 : shownIn);
         Set<String> found = new LinkedHashSet<>();
+        int looked = 0;
         for (Param p : params) {
             if (p.type() == Param.Type.HEADER || p.value() == null) continue;
+            if (++looked > MOST_PARAMETERS) break;
+            if (p.type() == Param.Type.JSON && NOISE.contains(p.value())) continue;
             for (String form : forms(p)) {
                 if (found.size() >= MOST_VALUES) return new ArrayList<>(found);
-                if (form.length() >= MIN_LENGTH && form.length() <= MOST_VALUE_LENGTH && text.contains(form)) found.add(form);
+                if (form.length() >= MIN_LENGTH && form.length() <= MOST_VALUE_LENGTH && form.indexOf('\uFFFD') < 0 && text.contains(form)) found.add(form);
             }
         }
         return new ArrayList<>(found);
@@ -46,8 +59,13 @@ public final class Reflections {
     /** The ways a page may print a parameter's value: as sent, decoded, and the decoded value HTML-escaped. */
     private static List<String> forms(Param p) {
         String sent = utf8(p.value());
-        List<String> out = new ArrayList<>(3);
+        List<String> out = new ArrayList<>(4);
         out.add(sent);
+        if (p.type() == Param.Type.MULTIPART) sent = sent.replaceAll("[\\r\\n]+$", "");
+        else if (p.type() == Param.Type.COOKIE && sent.length() > 1 && sent.startsWith("\"") && sent.endsWith("\"")) sent = sent.substring(1, sent.length() - 1);
+        else if (p.type() == Param.Type.JSON) sent = jsonUnescape(sent);
+        else if (p.type() == Param.Type.XML) sent = xmlUnescape(sent);
+        if (!sent.equals(out.get(0))) out.add(sent);
         String decoded = sent;
         boolean form = p.type() == Param.Type.URL || p.type() == Param.Type.BODY;
         if (form || p.type() == Param.Type.COOKIE) {
@@ -64,6 +82,53 @@ public final class Reflections {
     private static String utf8(String latin1) {
         for (int i = 0; i < latin1.length(); i++) if (latin1.charAt(i) > 0xFF) return latin1;
         return new String(latin1.getBytes(StandardCharsets.ISO_8859_1), StandardCharsets.UTF_8);
+    }
+
+    /** A JSON string as the page prints it: the common escapes and \\uXXXX turned into their characters. */
+    private static String jsonUnescape(String s) {
+        if (s.indexOf('\\') < 0) return s;
+        StringBuilder b = new StringBuilder(s.length());
+        for (int i = 0; i < s.length(); i++) {
+            char c = s.charAt(i);
+            if (c != '\\' || i + 1 >= s.length()) { b.append(c); continue; }
+            char n = s.charAt(++i);
+            switch (n) {
+                case 'n' -> b.append('\n');
+                case 't' -> b.append('\t');
+                case 'r' -> b.append('\r');
+                case 'b' -> b.append('\b');
+                case 'f' -> b.append('\f');
+                case 'u' -> {
+                    try { b.append((char) Integer.parseInt(s.substring(i + 1, i + 5), 16)); i += 4; }
+                    catch (RuntimeException e) { b.append("\\u"); }
+                }
+                default -> b.append(n);   // \" \\ \/
+            }
+        }
+        return b.toString();
+    }
+
+    /** XML text or an attribute as the page prints it: the five named entities and numeric ones turned into characters. */
+    private static String xmlUnescape(String s) {
+        if (s.indexOf('&') < 0) return s;
+        StringBuilder b = new StringBuilder(s.length());
+        for (int i = 0; i < s.length(); i++) {
+            char c = s.charAt(i);
+            int semi = c == '&' ? s.indexOf(';', i) : -1;
+            if (semi < 0 || semi - i > 10) { b.append(c); continue; }
+            String e = s.substring(i + 1, semi);
+            String r = switch (e) { case "amp" -> "&"; case "lt" -> "<"; case "gt" -> ">"; case "quot" -> "\""; case "apos" -> "'"; default -> null; };
+            if (r == null && e.startsWith("#")) {
+                try {
+                    int cp = e.startsWith("#x") || e.startsWith("#X") ? Integer.parseInt(e.substring(2), 16) : Integer.parseInt(e.substring(1));
+                    r = new String(Character.toChars(cp));
+                } catch (RuntimeException bad) { r = null; }
+            }
+            if (r == null) { b.append(c); continue; }
+            b.append(r);
+            i = semi;
+        }
+        return b.toString();
     }
 
     private static String escape(String s) {

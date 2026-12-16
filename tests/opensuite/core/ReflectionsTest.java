@@ -51,6 +51,37 @@ public final class ReflectionsTest {
                     "a header is not a parameter");
         });
 
+        Harness.test("JSON escapes, XML entities, quoted cookies and multipart values are read as a page prints them", () -> {
+            Expect.equal(Reflections.of(req("POST /j HTTP/1.1", "Content-Type: application/json\r\n", "{\"q\":\"caf\\u00e9 \\\"x\\\"\"}"),
+                    resp("caf\u00e9 \"x\"")).contains("caf\u00e9 \"x\""), true, "json escapes undone");
+            Expect.equal(Reflections.of(req("POST /x HTTP/1.1", "Content-Type: application/xml\r\n", "<a><n>Tom &amp; Jerry</n></a>"),
+                    resp("Tom & Jerry")), List.of("Tom & Jerry"), "xml entities undone");
+            Expect.equal(Reflections.of(req("GET /c HTTP/1.1", "Cookie: a=\"quoted1\"; b=x+y1\r\n", ""), resp("quoted1 x+y1 x y1")),
+                    List.of("quoted1", "x+y1"), "cookie quotes dropped; a plus stays a plus");
+            String mp = "--B\r\nContent-Disposition: form-data; name=\"f\"\r\n\r\nmultival\r\n--B--\r\n";
+            Expect.equal(Reflections.of(req("POST /m HTTP/1.1", "Content-Type: multipart/form-data; boundary=B\r\n", mp), resp("got multival!")),
+                    List.of("multival"), "multipart value without its line end");
+        });
+
+        Harness.test("true, false and null in JSON are not reflections, and a value that is not text in the shown charset is not either", () -> {
+            Expect.isTrue(Reflections.of(req("POST /j HTTP/1.1", "Content-Type: application/json\r\n", "{\"a\":true,\"b\":null}"), resp("{\"x\":true,\"y\":null}")).isEmpty(), "noise");
+            HttpMessage latin = new HttpMessage(("HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=iso-8859-1\r\n\r\ncaf").getBytes(StandardCharsets.ISO_8859_1));
+            byte[] withE9 = new byte[latin.raw().length + 1];
+            System.arraycopy(latin.raw(), 0, withE9, 0, latin.raw().length);
+            withE9[withE9.length - 1] = (byte) 0xE9;
+            HttpMessage resp9 = new HttpMessage(withE9);
+            HttpMessage q9 = req("GET /s?q=caf%E9 HTTP/1.1", "", "");
+            Expect.isTrue(Reflections.of(q9, resp9).isEmpty(), "two invalid bytes do not match each other");
+            Expect.equal(Reflections.of(q9, resp9, StandardCharsets.ISO_8859_1).size(), 0, "a lone latin-1 byte cannot be read from a UTF-8 request value either");
+        });
+
+        Harness.test("only the first parameters are looked at", () -> {
+            StringBuilder q = new StringBuilder("GET /s?");
+            for (int i = 0; i < Reflections.MOST_PARAMETERS; i++) q.append("p").append(i).append("=none").append(i).append("&");
+            q.append("late=lastvalue HTTP/1.1");
+            Expect.isTrue(Reflections.of(req(q.toString(), "", ""), resp("lastvalue")).isEmpty(), "past the bound");
+        });
+
         Harness.test("the same value twice is reported once", () -> {
             Expect.equal(Reflections.of(req("GET /s?a=same&b=same HTTP/1.1", "", ""), resp("same same")), List.of("same"), "once");
         });
