@@ -95,6 +95,9 @@ public final class InterceptMenuTest {
                     Expect.isTrue(repeater.sni != null && repeater.sni.isSelected(), "Repeater's window keeps its SNI override");
                     Expect.isTrue(inked(paint(repeater.panel, 320, 230)), "and paints");
                 });
+            } catch (java.lang.reflect.InvocationTargetException e) {
+                if (e.getCause() instanceof Error err) throw err;
+                throw new RuntimeException(e.getCause());
             } catch (Exception e) { throw new RuntimeException(e); }
         });
 
@@ -103,6 +106,7 @@ public final class InterceptMenuTest {
             try {
                 java.nio.file.Path dir = Files.createTempDirectory("ot-intercept-menu");
                 SuiteContext ctx = new SuiteContext();
+                ctx.registerSink("repeater", (svc, req, resp, caption) -> { });
                 ProxyServer server = new ProxyServer(ctx, dir);
                 ProxyTool.InterceptPanel[] panel = new ProxyTool.InterceptPanel[1];
                 SwingUtilities.invokeAndWait(() -> panel[0] = new ProxyTool.InterceptPanel(ctx, server));
@@ -143,6 +147,9 @@ public final class InterceptMenuTest {
                 server.interceptQueue().releaseAll();
                 answer.get(5, TimeUnit.SECONDS);
                 SwingUtilities.invokeAndWait(() -> {});
+            } catch (java.lang.reflect.InvocationTargetException e) {
+                if (e.getCause() instanceof Error err) throw err;
+                throw new RuntimeException(e.getCause());
             } catch (Exception e) { throw new RuntimeException(e); }
             finally { pool.shutdownNow(); }
         });
@@ -161,6 +168,9 @@ public final class InterceptMenuTest {
                     JMenuItem response = item(panel[0].heldMenu(upgrade), "Response to this request");
                     Expect.isTrue(response != null && !response.isEnabled(), "greyed for an upgrade");
                 });
+            } catch (java.lang.reflect.InvocationTargetException e) {
+                if (e.getCause() instanceof Error err) throw err;
+                throw new RuntimeException(e.getCause());
             } catch (Exception e) { throw new RuntimeException(e); }
         });
     }
