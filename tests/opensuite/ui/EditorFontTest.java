@@ -40,6 +40,7 @@ public final class EditorFontTest {
                 ctx.settings().set(EditorFont.KEY, "Monospaced 20pt");
                 MessageEditor editor = new MessageEditor(ctx, MessageEditor.REQUEST, true);
                 Expect.equal(editor.textFont().getSize(), 20, "the font it is made with");
+                for (LineGutter g : gutters(editor)) Expect.equal(g.getFont().getSize(), 20, "and its line numbers are in it from the start");
                 ctx.settings().set(EditorFont.KEY, "Monospaced 8pt");
                 javax.swing.SwingUtilities.invokeAndWait(() -> { });
                 // An editor that is not shown does not follow: it is told when it is shown, and takes the setting then.
@@ -51,6 +52,7 @@ public final class EditorFontTest {
                     ctx.settings().set(EditorFont.KEY, "Monospaced 13pt");
                     javax.swing.SwingUtilities.invokeAndWait(() -> { });
                     Expect.equal(editor.textFont().getSize(), 13, "followed while shown");
+                    for (LineGutter g : gutters(editor)) Expect.equal(g.getFont().getSize(), 13, "and so are its line numbers");
                     ctx.settings().remove(EditorFont.KEY);
                     javax.swing.SwingUtilities.invokeAndWait(() -> { });
                     Expect.equal(editor.textFont().getSize(), Ui.MONO.getSize(), "the usual size once cleared");
@@ -66,5 +68,15 @@ public final class EditorFontTest {
                 ctx.scanChecks().close();
             }
         });
+    }
+
+    /** The line number gutters of an editor: one beside Pretty and one beside Raw. */
+    private static java.util.List<LineGutter> gutters(java.awt.Container c) {
+        java.util.List<LineGutter> out = new java.util.ArrayList<>();
+        for (java.awt.Component k : c.getComponents()) {
+            if (k instanceof LineGutter g) out.add(g);
+            if (k instanceof java.awt.Container kc) out.addAll(gutters(kc));
+        }
+        return out;
     }
 }

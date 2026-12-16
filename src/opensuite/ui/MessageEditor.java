@@ -1214,9 +1214,13 @@ public class MessageEditor extends JPanel {
         if (hideHeaders == null) return;
         boolean pretty = views == null || views.getSelectedComponent() == prettyView || views.getSelectedComponent() == null;
         hideHeaders.setIcon(hideIcon(hidingHeaders()));
+        hideHeaders.setDisabledIcon(boxed(eyeOffIcon(faint(), 1)));   // a mark of our own drawing is not greyed for us
         hideHeaders.setEnabled(canHideHeaders() && pretty);
         hideHeaders.setToolTipText(editable && !headerless ? HIDE_TIP + ": not yet implemented in a message that is being edited (" + Unbuilt.EDITOR_HIDE_EDITING.code() + ")" : HIDE_TIP);
     }
+
+    /** The colour of a mark that cannot be used: the text colour of the theme, faint. */
+    private static Color faint() { Color t = Theme.TEXT; return new Color(t.getRed(), t.getGreen(), t.getBlue(), 80); }
 
     /** The mark of the hiding: the crossed eye, and while headers are left out the same in white on a filled square, as the word wrap mark is. */
     private static Icon hideIcon(boolean on) {

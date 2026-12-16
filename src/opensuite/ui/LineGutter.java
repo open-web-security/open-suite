@@ -23,7 +23,7 @@ public final class LineGutter extends JComponent {
 
     public LineGutter(JTextComponent text) {
         this.text = text;
-        setFont(Ui.MONO);
+        setFont(text.getFont() != null ? text.getFont() : Ui.MONO);   // the numbers are in the font of the text they number
         setOpaque(true);
         setBackground(Theme.CONTENT);
         text.getDocument().addDocumentListener(new javax.swing.event.DocumentListener() {
