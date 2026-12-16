@@ -24,6 +24,18 @@ public final class ResponseGrepTest {
     public void run() {
         Harness.suite("intruder response grep");
 
+        Harness.test("a pattern that backtracks without end gives up on a response instead of holding the attack", () -> {
+            HttpMessage hostile = new HttpMessage(Bytes.bytes("HTTP/1.1 200 OK\r\n\r\n" + "a".repeat(40) + "!"));
+            ResponseGrep g = new ResponseGrep(new ResponseGrep.Match(List.of("(.*a){20}b"), true, true, true),
+                    List.of(new ResponseGrep.Extract("", "", "", "(.*a){20}b", true, true, 100)), null);
+            long t0 = System.nanoTime();
+            Object[] v = g.evaluate(hostile, null);
+            long ms = (System.nanoTime() - t0) / 1_000_000;
+            Expect.equal(v[0], false, "no match");
+            Expect.equal(v[1], "", "nothing extracted");
+            Expect.isTrue(ms < 10_000, "gave up within seconds, took " + ms + " ms");
+        });
+
         Harness.test("simple grep-match is case insensitive by default and literal", () -> {
             ResponseGrep g = new ResponseGrep(ResponseGrep.Match.simple(List.of("sql error", "missing", "a.c")), null, null);
             Object[] v = g.evaluate(RESP, null);

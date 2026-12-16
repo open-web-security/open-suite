@@ -155,16 +155,22 @@ public final class ResponseGrep {
      */
     private static boolean find(Matcher m) {
         try { return m.find(); }
-        catch (StackOverflowError e) { return false; }
+        catch (StackOverflowError | opensuite.core.DeadlineText.TimeUp e) { return false; }
     }
 
-    private static boolean find(Pattern p, String text) { return find(p.matcher(text)); }
+    /**
+     * The longest a pattern is given on one response, in milliseconds. The pattern is the user's and
+     * the response the target's: one that backtracks without end must not hold the attack's worker.
+     */
+    static final long FIND_LIMIT_MS = 1000;
+
+    private static boolean find(Pattern p, String text) { return find(p.matcher(opensuite.core.DeadlineText.within(text, FIND_LIMIT_MS))); }
 
     private static String extract(Extract rule, Pattern regex, String text) {
         String found;
         if (rule.usesRegex()) {
             if (regex == null) return "";
-            Matcher m = regex.matcher(text);
+            Matcher m = regex.matcher(opensuite.core.DeadlineText.within(text, FIND_LIMIT_MS));
             if (!find(m)) return "";
             found = m.groupCount() >= 1 && m.group(1) != null ? m.group(1) : m.group();
         } else {
