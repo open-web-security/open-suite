@@ -65,10 +65,11 @@ public class InterceptQueue {
          * Send this held request to {@code t} instead of the server it was asked for; null puts it back. The Host header is
          * not touched: only where the connection goes changes. Takes effect when the request is forwarded.
          *
-         * @throws IllegalStateException unless this is a held HTTP request
+         * @throws IllegalStateException unless this is a held HTTP request, or when it was already forwarded or dropped
          */
         public void retarget(HttpService t) {
             requireRequest("be sent to another target");
+            requireHeld();
             this.target = t;
         }
 
@@ -79,14 +80,20 @@ public class InterceptQueue {
          * Hold the answer to this request when it arrives, whatever the response interception rules say. Takes effect when
          * the request is forwarded, and only if interception is still switched on when the answer comes.
          *
-         * @throws IllegalStateException unless this is a held HTTP request
+         * @throws IllegalStateException unless this is a held HTTP request, or when it was already forwarded or dropped
          */
         public void holdResponse(boolean hold) {
             requireRequest("have its response held");
+            requireHeld();
             this.holdResponse = hold;
         }
 
         public boolean holdsResponse() { return holdResponse; }
+
+        /** A message already forwarded or dropped has gone on its way: a change now would be lost, so it is refused. */
+        private void requireHeld() {
+            if (latch.getCount() == 0) throw new IllegalStateException("The message was already released");
+        }
 
         private void requireRequest(String what) {
             if (!isRequest || frame != null) throw new IllegalStateException("Only a held HTTP request can " + what);

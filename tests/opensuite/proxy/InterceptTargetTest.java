@@ -58,6 +58,11 @@ public final class InterceptTargetTest {
             Expect.equal(TargetEdit.parse("  127.0.0.1 ", "8080", false), new HttpService("127.0.0.1", 8080, false), "trimmed, with a port");
             Expect.equal(TargetEdit.parse("[::1]", "65535", true), new HttpService("::1", 65535, true), "an IPv6 literal loses its brackets; the highest port");
             Expect.equal(TargetEdit.parse("localhost", "1", false).port(), 1, "the lowest port");
+            Expect.equal(TargetEdit.parse("_dmarc.example.org", "", false).host(), "_dmarc.example.org", "an underscore name");
+            Expect.equal(TargetEdit.parse("Example.ORG", "", false).host(), "Example.ORG", "case is kept");
+            Expect.equal(TargetEdit.parse("10.0.0.255", "", false).host(), "10.0.0.255", "an IPv4 address");
+            Expect.equal(TargetEdit.parse("[::ffff:1.2.3.4]", "", false).host(), "::ffff:1.2.3.4", "a mapped IPv6 address");
+            Expect.equal(TargetEdit.parse("a".repeat(63) + ".org", "", false).host(), "a".repeat(63) + ".org", "the longest label");
         });
 
         Harness.test("a target that cannot be a host and port is refused with a reason", () -> {
@@ -65,6 +70,8 @@ public final class InterceptTargetTest {
                     {"", "80"}, {"   ", "80"}, {"a b", "80"}, {"a/b", "80"}, {"a@b", "80"}, {"a?b", "80"}, {"a#b", "80"},
                     {"http://a", "80"}, {"a:80", "80"}, {"a\r\nb", "80"}, {"a\u0000b", "80"}, {"a\\b", "80"},
                     {"exämple.org", "80"}, {"-", "80"}, {"[::1", "80"}, {"[not:ipv6]", "80"}, {"[]", "80"},
+                    {"a..b", "80"}, {"a.", "80"}, {".a", "80"}, {"1.2.3", "80"}, {"999.1.1.1", "80"}, {"[fe80::1%eth0]", "80"}, {"[::]x", "80"},
+                    {"a".repeat(64) + ".org", "80"}, {("a".repeat(60) + ".").repeat(5) + "org", "80"},
                     {"a", "0"}, {"a", "65536"}, {"a", "-1"}, {"a", "http"}, {"a", "80.5"}, {"a", "99999999999"}, {"a", "+80"}};
             for (String[] b : bad) {
                 try { TargetEdit.parse(b[0], b[1], false); throw new AssertionError("accepted host '" + b[0] + "' port '" + b[1] + "'"); }
@@ -110,6 +117,14 @@ public final class InterceptTargetTest {
             Expect.equal(ProxyTool.InterceptPanel.statusFor(resp), "Response from http://a.test", "a response is unchanged");
         });
 
+        Harness.test("a request already forwarded or dropped refuses a late change instead of losing it", () -> {
+            InterceptQueue.Pending req = new InterceptQueue.Pending(svc(), get("/x"), true, null);
+            req.resolve(InterceptQueue.Action.FORWARD, null);
+            try { req.retarget(new HttpService("b.test", 80, false)); throw new AssertionError("a late target was taken"); } catch (IllegalStateException expected) { }
+            try { req.holdResponse(true); throw new AssertionError("a late hold was taken"); } catch (IllegalStateException expected) { }
+            Expect.isTrue(req.target() == null && !req.holdsResponse(), "nothing was changed");
+        });
+
         // ---- through the proxy ----
         Harness.test("a request sent to another target reaches that one and not the one it was asked for", () -> {
             HttpClient.closeIdle();
@@ -128,6 +143,7 @@ public final class InterceptTargetTest {
                 p.resolve(InterceptQueue.Action.FORWARD, null);
                 t.join(10_000);
                 Expect.equal(chosen.seen.toString(), "[GET /echo/where]", "the chosen server saw it");
+                Expect.equal(chosen.hosts.toString(), "[127.0.0.1:" + asked.port() + "]", "with the Host header of the server first asked for");
                 Expect.equal(asked.requests.get(), 0, "the server first asked for saw nothing");
                 Expect.isTrue(got.get().body().contains("GET /echo/where"), "the browser has the chosen server's answer: " + got.get().body());
                 long end = System.currentTimeMillis() + 3000;

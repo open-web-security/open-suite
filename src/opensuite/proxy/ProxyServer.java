@@ -734,7 +734,9 @@ public class ProxyServer {
                     if (fixRequestNewlines) request.setRaw(tidyTrailingNewlines(request.raw()));
                     if (updateContentLengthRequests) request.updateContentLength();
                 }
-                // "Edit target" and "Do intercept > Response to this request": where the request goes, and whether its answer is held.
+                // "Edit target" and "Intercept the response to this request": where the request goes, and whether its answer is held.
+                // Scope and the request rules were judged on the server it was asked for; from here the exchange (response rules, scan, history) is
+                // filed under the server it is really sent to, with the Host header as it was.
                 if (p.target() != null) svc = p.target();
                 holdResponse = p.holdsResponse();
                 intercept.completed(p);
@@ -1077,7 +1079,7 @@ public class ProxyServer {
         }
     }
 
-    private static boolean isWebSocketUpgrade(HttpMessage request) {
+    static boolean isWebSocketUpgrade(HttpMessage request) {
         String up = request.header("Upgrade");
         String con = request.header("Connection");
         return up != null && up.toLowerCase(java.util.Locale.ROOT).contains("websocket")

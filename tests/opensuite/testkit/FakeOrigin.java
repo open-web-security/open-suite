@@ -28,6 +28,8 @@ public final class FakeOrigin implements AutoCloseable {
     public final AtomicInteger connections = new AtomicInteger(), requests = new AtomicInteger(), open = new AtomicInteger();   // open: connections not yet ended
     /** Each request's line (method and target), in the order they arrived. */
     public final List<String> seen = new CopyOnWriteArrayList<>();
+    /** The Host header of each request, in the order they came. */
+    public final List<String> hosts = new CopyOnWriteArrayList<>();
 
     /** Close a connection after this many responses; 0 never. */
     public volatile int maxPerConnection;
@@ -62,7 +64,7 @@ public final class FakeOrigin implements AutoCloseable {
 
     public int port() { return server.getLocalPort(); }
 
-    public void resetCounters() { connections.set(0); requests.set(0); seen.clear(); }
+    public void resetCounters() { connections.set(0); requests.set(0); seen.clear(); hosts.clear(); }
 
     private void serve(Socket s) {
         try (s) {
@@ -85,6 +87,8 @@ public final class FakeOrigin implements AutoCloseable {
                 String body = new String(in.readNBytes(len), StandardCharsets.ISO_8859_1);
                 requests.incrementAndGet();
                 seen.add(method + " " + path);
+                int hostAt = head.toLowerCase().indexOf("\nhost:");
+                hosts.add(hostAt < 0 ? "" : head.substring(hostAt + 6, head.indexOf('\r', hostAt + 1)).trim());
                 if (delayMs > 0) Thread.sleep(delayMs);
                 if (path.startsWith("/reset")) { s.setSoLinger(true, 0); return; }
                 if (path.equals("/ntlm") || path.equals("/secret")) {   // a login tied to the connection: type 1 asks for a challenge, type 3 counts only on the connection that was challenged, and what it proves lasts as long as the connection

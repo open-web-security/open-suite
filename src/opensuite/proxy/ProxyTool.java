@@ -584,26 +584,28 @@ public class ProxyTool implements ToolModule {
                     target.setToolTipText("Send this request to another host, port or protocol; the Host header is not changed");
                     target.addActionListener(x -> {
                         opensuite.core.HttpService chosen = TargetDialog.show(SwingUtilities.getWindowAncestor(action),
-                                req.target() != null ? req.target() : req.service);
+                                req.target() != null ? req.target() : req.service,
+                                req.message.startLine());
                         if (chosen == null) return;
                         // Choosing the server it was asked for is the same as no change.
-                        req.retarget(chosen.equals(req.service) ? null : chosen);
-                        if (req == current) status.setText(statusFor(req));
+                        change(ctx, req, () -> req.retarget(chosen.equals(req.service) ? null : chosen));
                     });
                     m.add(target);
                     if (req.target() != null) {
                         JMenuItem reset = new JMenuItem("Send to " + req.service.url() + " again");
                         reset.setFont(Ui.PLAIN);
-                        reset.addActionListener(x -> { req.retarget(null); if (req == current) status.setText(statusFor(req)); });
+                        reset.addActionListener(x -> change(ctx, req, () -> req.retarget(null)));
                         m.add(reset);
                     }
                     JCheckBoxMenuItem both = new JCheckBoxMenuItem("Intercept the response to this request", req.holdsResponse());
                     both.setFont(Ui.PLAIN);
                     both.setToolTipText("Hold the answer for you, even when response interception is off");
-                    both.addActionListener(x -> {
-                        req.holdResponse(both.isSelected());
-                        if (req == current) status.setText(statusFor(req));
-                    });
+                    both.addActionListener(x -> change(ctx, req, () -> req.holdResponse(both.isSelected())));
+                    // A WebSocket upgrade is answered by the relay with the 101, which is never held.
+                    if (ProxyServer.isWebSocketUpgrade(req.message)) {
+                        both.setEnabled(false);
+                        both.setToolTipText("The answer to a WebSocket upgrade is not held; its messages are, one by one");
+                    }
                     m.add(both);
                     m.addSeparator();
                     JMenu dont = new JMenu("Don't intercept requests");
@@ -710,6 +712,16 @@ public class ProxyTool implements ToolModule {
         }
 
         private boolean cardsShowHeld;
+
+        /** Apply a change to a held request; one already released has gone on its way, and the person is told so. */
+        private void change(SuiteContext ctx, InterceptQueue.Pending req, Runnable what) {
+            try {
+                what.run();
+                if (req == current) status.setText(statusFor(req));
+            } catch (IllegalStateException released) {
+                ctx.alert("proxy", "the request was already forwarded or dropped, so the change was not applied");
+            }
+        }
 
         /** The status line of a held HTTP message, with where a request will really go and whether its answer will be held. */
         static String statusFor(InterceptQueue.Pending p) {

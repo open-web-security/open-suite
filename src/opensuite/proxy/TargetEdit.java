@@ -14,7 +14,9 @@ import java.util.regex.Pattern;
 public final class TargetEdit {
     private TargetEdit() {}
 
-    private static final Pattern NAME = Pattern.compile("[A-Za-z0-9][A-Za-z0-9._-]*");
+    private static final Pattern NAME = Pattern.compile("[A-Za-z0-9_][A-Za-z0-9_-]*(?:\\.[A-Za-z0-9_][A-Za-z0-9_-]*)*");
+    private static final Pattern NUMERIC = Pattern.compile("[0-9.]+");
+    private static final Pattern IPV4 = Pattern.compile("(?:(?:25[0-5]|2[0-4][0-9]|1?[0-9]?[0-9])\\.){3}(?:25[0-5]|2[0-4][0-9]|1?[0-9]?[0-9])");
     private static final Pattern IPV6_CHARS = Pattern.compile("[0-9A-Fa-f:.]+");
     private static final Pattern PORT = Pattern.compile("[0-9]{1,5}");
 
@@ -36,7 +38,8 @@ public final class TargetEdit {
             try { InetAddress.getByName(h); }   // a literal in brackets is parsed, never looked up
             catch (java.net.UnknownHostException e) { throw new IllegalArgumentException("'" + h + "' is not an IPv6 address."); }
             h = inner;
-        } else if (!NAME.matcher(h).matches()) {
+        } else if (!NAME.matcher(h).matches() || h.length() > 253 || longLabel(h)
+                || NUMERIC.matcher(h).matches() && !IPV4.matcher(h).matches()) {
             throw new IllegalArgumentException("'" + show(h) + "' is not a host name. Type only the host, without a scheme, path or port.");
         }
         String p = port == null ? "" : port.strip();
@@ -47,6 +50,11 @@ public final class TargetEdit {
             if (n < 1 || n > 65535) throw new IllegalArgumentException("The port is a number from 1 to 65535.");
         }
         return new HttpService(h, n, secure);
+    }
+
+    private static boolean longLabel(String h) {
+        for (String label : h.split("\\.")) if (label.length() > 63) return true;
+        return false;
     }
 
     /** The text as typed, with anything that is not printable shown as a question mark, and cut short. */
