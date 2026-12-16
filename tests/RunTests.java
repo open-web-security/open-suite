@@ -22,6 +22,7 @@ public final class RunTests {
         new opensuite.core.GuardedPatternTest().run();
         new opensuite.intruder.AttackFilterRegexTest().run();
         new opensuite.proxy.RuleBacktrackingTest().run();
+        new opensuite.ui.OpenLinkTest().run();
         new opensuite.core.UnpackBudgetTest().run();
         new opensuite.core.RawTargetTest().run();
         new opensuite.core.HttpModeTest().run();

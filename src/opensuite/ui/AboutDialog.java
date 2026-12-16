@@ -78,21 +78,9 @@ public final class AboutDialog {
         catch (Exception e) { return "ZAP"; }
     }
 
-    public static void open(String url) {
-        try {
-            if (Desktop.isDesktopSupported()
-                    && Desktop.getDesktop().isSupported(Desktop.Action.BROWSE)) {
-                Desktop.getDesktop().browse(java.net.URI.create(url));
-                return;
-            }
-        } catch (Exception ignored) {}
-        // Desktop.browse is frequently a no-op on Linux (especially Wayland), so
-        // fall back to the system URL opener.
-        String[][] openers = opensuite.core.Os.MAC
-                ? new String[][]{{"/usr/bin/open", url}}
-                : new String[][]{{"xdg-open", url}, {"gio", "open", url}, {"x-www-browser", url}};
-        for (String[] cmd : openers) {
-            try { new ProcessBuilder(cmd).start(); return; } catch (Exception ignored) {}
-        }
-    }
+    /** Whether {@code url} is a web address, the only kind this hands to the system to open; see {@link WebLinks}. */
+    public static boolean isWebAddress(String url) { return WebLinks.isWebAddress(url); }
+
+    /** Open a web address in the system's browser; any other kind of address is not opened, and the user is told so. */
+    public static void open(String url) { WebLinks.open(url); }
 }
