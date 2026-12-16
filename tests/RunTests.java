@@ -95,6 +95,8 @@ public final class RunTests {
         new opensuite.comparer.DiffSingleLineTest().run();
         new opensuite.sequencer.FormFieldScanTest().run();
         new opensuite.organizer.OrganizerTest().run();
+        new opensuite.core.MarkdownTest().run();
+        new opensuite.organizer.NotesPreviewTest().run();
         new opensuite.engine.EngineMappingTest().run();
         new opensuite.engine.ScanCheckHookTest().run();
         new opensuite.engine.AuditLostScanTest().run();
