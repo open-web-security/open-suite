@@ -52,6 +52,7 @@ public final class Unbuilt {
     public static final Unbuilt EXT_SCRIPTS = of("OT-EXT-SCRIPTS", "Extensions > Script library > Running saved scripts from the tools");
 
     // The message editor's own marks, above a message.
+    public static final Unbuilt PROXY_MR_SCRIPT = of("OT-PROXY-MR-SCRIPT", "Proxy > Match and replace > Script mode in the rule window");
     public static final Unbuilt EDITOR_HIDE_EDITING = of("OT-EDITOR-HIDE-EDITING", "Message editor > Hide specified headers, in a message that is being edited");
 
     // The custom scan configuration: every entry is a greyed control on that one page. Each names

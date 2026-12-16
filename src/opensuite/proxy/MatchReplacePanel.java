@@ -152,39 +152,7 @@ public class MatchReplacePanel extends JPanel {
 
     /** Ask for a rule; returns null when cancelled. */
     private MatchReplaceRule dialog(MatchReplaceRule from, boolean ws) {
-        String[] types = ws ? MatchReplaceRule.WS_TYPES : MatchReplaceRule.TYPES;
-        String[] shown = new String[types.length];
-        for (int i = 0; i < types.length; i++) shown[i] = MatchReplaceRule.shown(types[i]);
-        JComboBox<String> type = Ui.combo(shown);
-        JTextField name = Ui.field(from == null ? "" : from.name);
-        JTextField match = Ui.field(from == null ? "" : from.match);
-        JTextField replace = Ui.field(from == null ? "" : from.replace);
-        JTextField comment = Ui.field(from == null ? "" : from.comment);
-        JCheckBox regex = Ui.check("Regex match", from == null || !from.literal);
-        if (from != null) for (int i = 0; i < types.length; i++) if (types[i].equals(from.type)) type.setSelectedIndex(i);
-        for (JTextField f : new JTextField[] { name, match, replace, comment }) f.setColumns(30);
-        match.setToolTipText(ws ? "Text to match in a message" : "Text to match; leave blank to add a new header");
-        replace.setToolTipText(ws ? "Replacement text" : "Replacement text; leave blank to remove a matched header");
-
-        java.util.function.Supplier<MatchReplaceRule> typed = () -> {
-            MatchReplaceRule t = new MatchReplaceRule(true, types[type.getSelectedIndex()], match.getText(), replace.getText(), comment.getText());
-            t.literal = !regex.isSelected();
-            return t;
-        };
-        JButton tryIt = Ui.button("Try this rule...", "Run the rule on a sample message and see what it makes of it, before it is used on traffic");
-        tryIt.addActionListener(e -> RuleTrialDialog.show(SwingUtilities.getWindowAncestor(tryIt), typed, java.util.List.of(type, match, replace, regex)));
-        JPanel form = ws
-                ? Ui.form("Direction:", type, "Match:", match, "Replace:", replace, "Comment:", comment, "", regex, "", tryIt)
-                : Ui.form("Type:", type, "Name:", name, "Match:", match, "Replace:", replace, "Comment:", comment, "", regex, "", tryIt);
-        String title = (from == null ? "Add" : "Edit") + (ws ? " WebSocket" : "") + " match/replace rule";
-        if (JOptionPane.showConfirmDialog(this, form, title, JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE)
-                != JOptionPane.OK_OPTION) return null;
-        if (ws && match.getText().isBlank()) return null;
-        MatchReplaceRule r = new MatchReplaceRule(from == null || from.enabled, types[type.getSelectedIndex()],
-                match.getText(), replace.getText(), comment.getText());
-        r.name = name.getText();
-        r.literal = !regex.isSelected();
-        return r;
+        return RuleWindow.ask(this, from, ws);
     }
 
     /** A rule list as a table. Only the tick is edited in place; the rest goes through the dialog. */

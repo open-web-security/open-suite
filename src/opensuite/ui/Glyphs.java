@@ -679,6 +679,16 @@ public final class Glyphs {
         return t;
     }
 
+    /** Reset: a ring that turns back on itself, with its arrowhead at the top. */
+    public static Icon reset(int size, Color c) {
+        return make(size, c, (g, s) -> {
+            g.draw(new java.awt.geom.Arc2D.Double(s * 0.18, s * 0.2, s * 0.64, s * 0.64, 110, 290, java.awt.geom.Arc2D.OPEN));
+            g.draw(new Path2D.Double() {{
+                moveTo(s * 0.2, s * 0.12); lineTo(s * 0.37, s * 0.22); lineTo(s * 0.26, s * 0.38);
+            }});
+        });
+    }
+
     /** Reflections: an arrow that rises and turns back to the left. */
     public static Icon reflect(int size, Color c) {
         return make(size, c, (g, s) -> {

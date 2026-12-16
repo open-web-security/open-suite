@@ -129,7 +129,7 @@ public final class RunTests {
         new opensuite.ui.EditorReflectionsTest().run();
         new opensuite.comparer.CompareWindowTest().run();
         new opensuite.proxy.RuleTrialTest().run();
-        new opensuite.proxy.RuleTrialDialogTest().run();
+        new opensuite.proxy.RuleWindowTest().run();
         new opensuite.proxy.WebSocketFrameTest().run();
         new opensuite.proxy.WebSocketInjectTest().run();
         new opensuite.proxy.WsMatchReplaceTest().run();
