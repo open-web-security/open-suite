@@ -115,14 +115,14 @@ public final class Interactsh {
                 .header("Content-Type", "application/json")
                 .POST(HttpRequest.BodyPublishers.ofString(body));
         if (!token.isEmpty()) b.header("Authorization", token);
-        HttpResponse<byte[]> r = http.send(b.build(), HttpResponse.BodyHandlers.ofByteArray());
-        if (r.body().length > opensuite.core.HttpClient.bodyLimit()) {
+        HttpResponse<java.io.InputStream> r = http.send(b.build(), HttpResponse.BodyHandlers.ofInputStream());
+        byte[] answer = readCapped(r.body(), answerLimit(), answerMillis);
+        if (answer == null) {
             throw new IllegalStateException("registration failed: the response is larger than "
-                    + (opensuite.core.HttpClient.bodyLimit() >> 20) + " MB");
+                    + size(answerLimit()));
         }
         if (r.statusCode() != 200) {
-            throw new IllegalStateException("registration failed: HTTP " + r.statusCode()
-                    + " " + new String(r.body(), java.nio.charset.StandardCharsets.UTF_8));
+            throw new IllegalStateException("registration failed: HTTP " + r.statusCode() + " " + shown(answer));
         }
         registered = true;
     }
@@ -150,6 +150,67 @@ public final class Interactsh {
         return "http://" + newPayloadHost() + "/";
     }
 
+    /** The most an answer of the server may hold: interactions are kilobytes, and the suite's own limit is far larger. */
+    static final int MAX_ANSWER_BYTES = 4 << 20;
+    /** How long a server has to send the whole of an answer once it has begun; the request's timeout ends with its headers. */
+    static final long ANSWER_MILLIS = 30_000;
+    /** How much of an answer's text a failure shows, so a server cannot fill the status or the log. */
+    static final int MOST_SHOWN = 200;
+
+    private static volatile long answerMillis = ANSWER_MILLIS;
+
+    /** The shortest of the suite's limit on a body and {@link #MAX_ANSWER_BYTES}. */
+    private static long answerLimit() { return Math.min(MAX_ANSWER_BYTES, opensuite.core.HttpClient.bodyLimit()); }
+
+    private static final java.util.concurrent.ScheduledExecutorService WATCHDOG =
+            java.util.concurrent.Executors.newScheduledThreadPool(2, r -> { Thread t = new Thread(r, "oast-answer-watchdog"); t.setDaemon(true); return t; });
+
+    /**
+     * What {@code in} holds, closing it; or null when it holds more than {@code limit} bytes, in which
+     * case no more than one byte past the limit has been read. A server that sends its answer a byte
+     * at a time, or stops sending, is cut off after {@code millis}: the request's own timeout ends
+     * when the headers have come, and a read has none.
+     *
+     * @throws java.io.IOException when the answer does not arrive in time, or the stream fails
+     */
+    static byte[] readCapped(java.io.InputStream in, long limit, long millis) throws java.io.IOException {
+        if (limit < 0 || limit > Integer.MAX_VALUE - 9) throw new IllegalArgumentException("limit " + limit);
+        java.util.concurrent.atomic.AtomicBoolean late = new java.util.concurrent.atomic.AtomicBoolean();
+        java.util.concurrent.ScheduledFuture<?> cut = WATCHDOG.schedule(() -> {
+            late.set(true);
+            try { in.close(); } catch (java.io.IOException ignored) { }
+        }, millis, java.util.concurrent.TimeUnit.MILLISECONDS);
+        try (in) {
+            byte[] read = in.readNBytes((int) Math.min(Integer.MAX_VALUE - 8, limit + 1));
+            if (late.get()) throw new java.io.IOException("the server did not finish its answer within " + within(millis));
+            return read.length > limit ? null : read;
+        } catch (java.io.IOException e) {
+            if (late.get()) throw new java.io.IOException("the server did not finish its answer within " + within(millis), e);
+            throw e;
+        } finally {
+            cut.cancel(false);
+        }
+    }
+
+    private static String within(long millis) { return millis >= 1000 ? (millis / 1000) + " seconds" : millis + " ms"; }
+
+    /** The size of a limit, for a message. */
+    private static String size(long bytes) { return bytes >= 1 << 20 ? (bytes >> 20) + " MB" : Math.max(1, bytes >> 10) + " KB"; }
+
+    /** For tests: how long a server is given to send an answer; the default is restored with {@link #ANSWER_MILLIS}. */
+    static void answerWithin(long millis) { answerMillis = millis; }
+
+    /** What an answer says, for a failure: no more than {@link #MOST_SHOWN} characters, with line breaks and other control characters made spaces. */
+    static String shown(byte[] answer) {
+        String text = new String(answer, 0, Math.min(answer.length, MOST_SHOWN * 4), java.nio.charset.StandardCharsets.UTF_8);
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < text.length() && sb.length() < MOST_SHOWN; i++) {
+            char c = text.charAt(i);
+            sb.append(Character.isISOControl(c) ? ' ' : c);
+        }
+        return sb.toString().strip() + (text.length() > MOST_SHOWN ? "..." : "");
+    }
+
     // ---- polling ------------------------------------------------------------
 
     /** Poll for new interactions, decrypt them, and return them. */
@@ -160,18 +221,22 @@ public final class Interactsh {
                 pollBase() + "/poll?id=" + correlationId + "&secret=" + secret))
                 .timeout(Duration.ofSeconds(15)).GET();
         if (!token.isEmpty()) b.header("Authorization", token);
-        HttpResponse<byte[]> r = http.send(b.build(), HttpResponse.BodyHandlers.ofByteArray());
-        if (r.statusCode() != 200) return out;
-        // The server's word on how much arrived is not trusted for
-        // allocation either: past the suite's body limit the batch is
-        // refused whole rather than read into the heap.
-        if (r.body().length > opensuite.core.HttpClient.bodyLimit()) return out;
+        HttpResponse<java.io.InputStream> r = http.send(b.build(), HttpResponse.BodyHandlers.ofInputStream());
+        // A refusal is said, not read as "nothing new": a server that no longer knows this client, or has
+        // moved on, would otherwise be polled in silence for ever. The answer is read within its limit and time,
+        // and past the limit the batch is refused whole, as one that would not fit in memory is not one to parse.
+        if (r.statusCode() != 200) {
+            byte[] why = readCapped(r.body(), MOST_SHOWN * 4L, answerMillis);
+            throw new java.io.IOException("poll refused: HTTP " + r.statusCode() + (why == null ? "" : " " + shown(why)));
+        }
+        byte[] answer = readCapped(r.body(), answerLimit(), answerMillis);
+        if (answer == null) throw new java.io.IOException("poll answer is larger than " + size(answerLimit()) + " and was not read");
 
         Cdp.JsonValue root;
         byte[] aesKey;
         Cdp.JsonValue dataV;
         try {
-            root = Cdp.JsonValue.parse(new String(r.body(), java.nio.charset.StandardCharsets.UTF_8));
+            root = Cdp.JsonValue.parse(new String(answer, java.nio.charset.StandardCharsets.UTF_8));
             Cdp.JsonValue aesKeyV = root.get("aes_key");
             dataV = root.get("data");
             if (aesKeyV == null || !aesKeyV.isString() || dataV == null || !dataV.isArray()) return out;
