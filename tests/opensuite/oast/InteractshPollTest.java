@@ -43,6 +43,20 @@ public final class InteractshPollTest {
             }
         });
 
+        Harness.test("an answer with no end is read no further than the limit", () -> {
+            long[] served = { 0 };
+            java.io.InputStream endless = new java.io.InputStream() {
+                public int read() { served[0]++; return 'x'; }
+                public int read(byte[] b, int off, int len) { served[0] += len; java.util.Arrays.fill(b, off, off + len, (byte) 'x'); return len; }
+            };
+            try {
+                Expect.isTrue(Interactsh.readCapped(endless, 1024) == null, "refused");
+                Expect.isTrue(served[0] <= 1025 + 8192, "read " + served[0] + " bytes of an answer with no end");
+                Expect.equal(Interactsh.readCapped(new java.io.ByteArrayInputStream("abc".getBytes()), 1024).length, 3, "a small answer is kept");
+                Expect.equal(Interactsh.readCapped(new java.io.ByteArrayInputStream(new byte[1024]), 1024).length, 1024, "an answer at the limit is kept");
+            } catch (java.io.IOException e) { throw new RuntimeException(e); }
+        });
+
         Harness.test("a well-formed empty poll still returns nothing", () -> {
             HttpServer srv = serve("{\"data\":[]}");
             try {

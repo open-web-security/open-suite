@@ -115,14 +115,15 @@ public final class Interactsh {
                 .header("Content-Type", "application/json")
                 .POST(HttpRequest.BodyPublishers.ofString(body));
         if (!token.isEmpty()) b.header("Authorization", token);
-        HttpResponse<byte[]> r = http.send(b.build(), HttpResponse.BodyHandlers.ofByteArray());
-        if (r.body().length > opensuite.core.HttpClient.bodyLimit()) {
+        HttpResponse<java.io.InputStream> r = http.send(b.build(), HttpResponse.BodyHandlers.ofInputStream());
+        byte[] answer = readCapped(r.body(), opensuite.core.HttpClient.bodyLimit());
+        if (answer == null) {
             throw new IllegalStateException("registration failed: the response is larger than "
                     + (opensuite.core.HttpClient.bodyLimit() >> 20) + " MB");
         }
         if (r.statusCode() != 200) {
             throw new IllegalStateException("registration failed: HTTP " + r.statusCode()
-                    + " " + new String(r.body(), java.nio.charset.StandardCharsets.UTF_8));
+                    + " " + new String(answer, java.nio.charset.StandardCharsets.UTF_8));
         }
         registered = true;
     }
@@ -150,6 +151,17 @@ public final class Interactsh {
         return "http://" + newPayloadHost() + "/";
     }
 
+    /**
+     * What {@code in} holds, closing it; or null when it holds more than {@code limit} bytes, in which
+     * case no more than one byte past the limit has been read.
+     */
+    static byte[] readCapped(java.io.InputStream in, long limit) throws java.io.IOException {
+        try (in) {
+            byte[] read = in.readNBytes((int) Math.min(Integer.MAX_VALUE - 8, limit + 1));
+            return read.length > limit ? null : read;
+        }
+    }
+
     // ---- polling ------------------------------------------------------------
 
     /** Poll for new interactions, decrypt them, and return them. */
@@ -160,18 +172,17 @@ public final class Interactsh {
                 pollBase() + "/poll?id=" + correlationId + "&secret=" + secret))
                 .timeout(Duration.ofSeconds(15)).GET();
         if (!token.isEmpty()) b.header("Authorization", token);
-        HttpResponse<byte[]> r = http.send(b.build(), HttpResponse.BodyHandlers.ofByteArray());
-        if (r.statusCode() != 200) return out;
-        // The server's word on how much arrived is not trusted for
-        // allocation either: past the suite's body limit the batch is
-        // refused whole rather than read into the heap.
-        if (r.body().length > opensuite.core.HttpClient.bodyLimit()) return out;
+        HttpResponse<java.io.InputStream> r = http.send(b.build(), HttpResponse.BodyHandlers.ofInputStream());
+        // Past the suite's body limit the batch is refused, and what is read to find that out is
+        // no more than the limit: a server may send without end.
+        byte[] answer = readCapped(r.body(), opensuite.core.HttpClient.bodyLimit());
+        if (r.statusCode() != 200 || answer == null) return out;
 
         Cdp.JsonValue root;
         byte[] aesKey;
         Cdp.JsonValue dataV;
         try {
-            root = Cdp.JsonValue.parse(new String(r.body(), java.nio.charset.StandardCharsets.UTF_8));
+            root = Cdp.JsonValue.parse(new String(answer, java.nio.charset.StandardCharsets.UTF_8));
             Cdp.JsonValue aesKeyV = root.get("aes_key");
             dataV = root.get("data");
             if (aesKeyV == null || !aesKeyV.isString() || dataV == null || !dataV.isArray()) return out;
