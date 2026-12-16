@@ -154,10 +154,8 @@ public final class InterfacePages {
         JRadioButton[] cs = SettingsPage.radios(s, "editor.charset", "auto", new String[]{"auto", "platform", "raw", "specific"},
                 "Recognize automatically based on message headers", "Use the platform default (UTF-8)", "Display as raw bytes", "Use a specific character set:");
         JComboBox<String> charset = SettingsPage.combo(s, "editor.charset.name", java.nio.charset.Charset.availableCharsets().keySet().toArray(new String[0]), "UTF-8");
-        for (JRadioButton b : cs) SettingsPage.notYet(b, opensuite.ui.Unbuilt.SETTINGS_CHARSET);
-        SettingsPage.notYet(charset, opensuite.ui.Unbuilt.SETTINGS_CHARSET);
         p.block("Character sets", SettingsPage.Kind.USER,
-                "The character set used to display message bodies.",
+                "The character set the message editors show a message's text in. A message whose bytes are not valid in the set chosen is shown byte for byte instead, so that editing it never replaces any of them.",
                 () -> { s.set("editor.charset", "auto"); s.set("editor.charset.name", "UTF-8"); },
                 cs[0], cs[1], cs[2], Ui.row(cs[3], charset));
         p.block("HTML rendering", SettingsPage.Kind.USER,

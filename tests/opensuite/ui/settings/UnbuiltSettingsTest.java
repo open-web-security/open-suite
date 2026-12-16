@@ -51,8 +51,8 @@ public final class UnbuiltSettingsTest {
                     "controls marked not yet implemented that are still enabled");
             Expect.isFalse(codes.contains("OT-SETTINGS-AUTOSTART"), "new task auto-start is built, so not marked");
             Expect.isFalse(codes.contains("OT-SETTINGS-EDITOR-FONT"), "the editor font is built, so not marked");
+            Expect.isFalse(codes.contains("OT-SETTINGS-CHARSET"), "the character sets are built, so not marked");
             for (opensuite.ui.Unbuilt f : new opensuite.ui.Unbuilt[]{
-                    opensuite.ui.Unbuilt.SETTINGS_CHARSET,
                     opensuite.ui.Unbuilt.SETTINGS_HIDE_HEADERS}) {
                 Expect.isTrue(codes.contains(f.code()), "marked on the page: " + f.code());
             }

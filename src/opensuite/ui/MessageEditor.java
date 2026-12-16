@@ -1117,24 +1117,13 @@ public class MessageEditor extends JPanel {
      * that one is used instead: otherwise a UTF-8 body reads as mojibake, with
      * "sönmez" shown as "sÃ¶nmez". A declared charset the bytes do not satisfy
      * is ignored rather than trusted, because decoding it would replace the bad
-     * sequences and an edit would then write those replacements back.
+     * sequences and an edit would then write those replacements back. Settings >
+     * Interface > Character sets can choose another: see {@link MessageCharset}.
      */
     private java.nio.charset.Charset charsetOf(HttpMessage m) {
         if (charsetOverride != null) return charsetOverride;
         if (m == null) return java.nio.charset.StandardCharsets.ISO_8859_1;
-        String declared = m.charsetName();
-        if (declared == null || declared.isEmpty()) return java.nio.charset.StandardCharsets.ISO_8859_1;
-        try {
-            java.nio.charset.Charset cs = java.nio.charset.Charset.forName(declared);
-            if (cs.equals(java.nio.charset.StandardCharsets.ISO_8859_1)) return cs;
-            cs.newDecoder()
-              .onMalformedInput(java.nio.charset.CodingErrorAction.REPORT)
-              .onUnmappableCharacter(java.nio.charset.CodingErrorAction.REPORT)
-              .decode(java.nio.ByteBuffer.wrap(m.raw()));
-            return cs;
-        } catch (Exception notValidInThatCharset) {
-            return java.nio.charset.StandardCharsets.ISO_8859_1;
-        }
+        return MessageCharset.of(settings(), m.charsetName(), m.raw());
     }
 
     /** The message as text, in whatever charset it declares. */
@@ -1410,14 +1399,24 @@ public class MessageEditor extends JPanel {
     /** The font the text of this editor is shown in. */
     public java.awt.Font textFont() { return rawArea.getFont(); }
 
-    /** The font of the text follows the setting for as long as the editor is shown; one that is not is not kept by the settings. */
+    /** Told of a setting that changed: the character set choice, when that is the one. */
+    private final java.util.function.Consumer<String> charsetWatch = key -> {
+        if (MessageCharset.MODE_KEY.equals(key) || MessageCharset.NAME_KEY.equals(key)) javax.swing.SwingUtilities.invokeLater(this::showAgain);
+    };
+
+    /** The character set choice changed: the message is shown again, in the set it now gets. */
+    private void showAgain() {
+        if (message != null) loadActiveFromMessage();
+    }
+
+    /** The text follows the font and the character set choice for as long as the editor is shown; one that is not is not kept by the settings. */
     @Override public void addNotify() {
         super.addNotify();
-        if (settings() != null) { settings().addListener(fontWatch); applyFont(); }
+        if (settings() != null) { settings().addListener(fontWatch); settings().addListener(charsetWatch); applyFont(); showAgain(); }
     }
 
     @Override public void removeNotify() {
-        if (settings() != null) settings().removeListener(fontWatch);
+        if (settings() != null) { settings().removeListener(fontWatch); settings().removeListener(charsetWatch); }
         super.removeNotify();
     }
 
