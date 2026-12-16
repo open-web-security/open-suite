@@ -159,12 +159,14 @@ public final class GuardedPatternTest {
         });
 
         Harness.test("a steady pattern is never given up on: each text gets its time, and one it can get through is still found after many it could not", () -> {
-            GuardedPattern p = GuardedPattern.steady(HUNGRY, 0, 60);
+            // The second way in is one a text can meet at once, so what is found afterwards does not hang on the machine's speed.
+            String tag = "ok" + System.nanoTime();
+            GuardedPattern p = GuardedPattern.steady("(?:" + HUNGRY + ")|" + tag, 0, 60);
             long took = ms(() -> { for (int i = 0; i < GuardedPattern.STRIKES * 2; i++) Expect.isFalse(p.find(RUN), "text " + i + " is not found"); });
             Expect.isTrue(took >= 60L * GuardedPattern.STRIKES * 2 - 60, "every text was given its time: " + took + " ms");
             Expect.isFalse(p.gaveUp(), "it is not given up on");
-            Expect.isTrue(p.find("a".repeat(20) + "b"), "a text that holds it is found");
-            Expect.equal(p.replaceAll("x" + "a".repeat(20) + "b", "-"), "-", "and replaced");
+            Expect.isTrue(p.find("say " + tag), "a text that holds it is found");
+            Expect.equal(p.replaceAll("say " + tag, "-"), "say -", "and replaced");
             Expect.isTrue(p.matchesOrUnsure(RUN), "where not knowing must not pass, a text it cannot get through still counts as met");
             Expect.isFalse(GuardedPattern.steady("zzz", 0, 60).matchesOrUnsure("abc"), "and a text it can judge is judged");
         });
