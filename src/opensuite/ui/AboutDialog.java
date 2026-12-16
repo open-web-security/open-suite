@@ -78,7 +78,20 @@ public final class AboutDialog {
         catch (Exception e) { return "ZAP"; }
     }
 
+    /**
+     * Whether {@code url} is a web address, the only kind this hands to the system to open. A page the
+     * suite shows can hold any link, and the system opens a file, a share or a program as readily as a
+     * site; on Windows an address on another machine sends the user's login hash with it.
+     */
+    public static boolean isWebAddress(String url) {
+        if (url == null) return false;
+        String u = url.trim().toLowerCase(java.util.Locale.ROOT);
+        return u.startsWith("http://") && u.length() > 7 || u.startsWith("https://") && u.length() > 8;
+    }
+
+    /** Open a web address in the system's browser; any other kind of address is ignored. */
     public static void open(String url) {
+        if (!isWebAddress(url)) return;
         try {
             if (Desktop.isDesktopSupported()
                     && Desktop.getDesktop().isSupported(Desktop.Action.BROWSE)) {
