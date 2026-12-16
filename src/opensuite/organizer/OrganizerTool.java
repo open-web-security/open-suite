@@ -29,7 +29,7 @@ public class OrganizerTool implements ToolModule {
     private JTable table;
     private MessageEditor reqView, respView;
     private opensuite.ui.MessagePair pair;
-    private JTextArea notes;
+    private NotesPane notes;
     private final CardLayout tableCards = new CardLayout();
     private final CardLayout contentsCards = new CardLayout();
     private JPanel contentsArea;
@@ -140,29 +140,17 @@ public class OrganizerTool implements ToolModule {
 
         reqView = new MessageEditor(ctx, MessageEditor.REQUEST, false);
         respView = new MessageEditor(ctx, MessageEditor.RESPONSE, false);
-        notes = new JTextArea(3, 40);
-        notes.setFont(Ui.PLAIN);
-        notes.setLineWrap(true);
-        notes.setWrapStyleWord(true);
-        notes.getDocument().addDocumentListener(new javax.swing.event.DocumentListener() {
-            public void insertUpdate(javax.swing.event.DocumentEvent e)  { saveNotes(); }
-            public void removeUpdate(javax.swing.event.DocumentEvent e)  { saveNotes(); }
-            public void changedUpdate(javax.swing.event.DocumentEvent e) { saveNotes(); }
-        });
+        notes = new NotesPane(text -> saveNotes(text));
 
         // The table, or a centred empty-state hint when nothing is saved yet.
         tableArea = new JPanel(tableCards);
         tableArea.add(Ui.scroll(table), "table");
         tableArea.add(emptyState(), "empty");
 
-        JPanel notesPanel = new JPanel(new BorderLayout());
-        notesPanel.add(Ui.bold(" Notes"), BorderLayout.NORTH);
-        notesPanel.add(Ui.scroll(notes), BorderLayout.CENTER);
-
         opensuite.ui.MessagePair viewers = new opensuite.ui.MessagePair(reqView, respView);
         this.pair = viewers;
 
-        JSplitPane lower = new JSplitPane(JSplitPane.VERTICAL_SPLIT, viewers, notesPanel);
+        JSplitPane lower = new JSplitPane(JSplitPane.VERTICAL_SPLIT, viewers, notes);
         lower.setDividerSize(1);
         Ui.balance(lower, 0.75);
 
@@ -435,9 +423,9 @@ public class OrganizerTool implements ToolModule {
         notes.setText(it.notes);
     }
 
-    private void saveNotes() {
+    private void saveNotes(String text) {
         OrganizerItem it = model.at(table.getSelectedRow());
-        if (it != null) it.notes = notes.getText();
+        if (it != null) it.notes = text;
     }
 
     private final class Model extends AbstractTableModel {
