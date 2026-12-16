@@ -105,14 +105,13 @@ public final class InterceptTargetTest {
             try { ws.retarget(svc()); throw new AssertionError("a WebSocket message was retargeted"); } catch (IllegalStateException expected) { }
         });
 
-        Harness.test("the status line says where a request will go and that its answer will be held", () -> {
+        Harness.test("the status line says where a held request will be sent", () -> {
             InterceptQueue.Pending req = new InterceptQueue.Pending(svc(), get("/x"), true, null);
             Expect.equal(ProxyTool.InterceptPanel.statusFor(req), "Request to http://a.test", "as before when nothing is changed");
             req.retarget(new HttpService("b.test", 8443, true));
-            Expect.equal(ProxyTool.InterceptPanel.statusFor(req), "Request to http://a.test, will be sent to https://b.test:8443", "target");
+            Expect.equal(ProxyTool.InterceptPanel.statusFor(req), "Request to https://b.test:8443", "the line names where it is sent");
             req.holdResponse(true);
-            Expect.equal(ProxyTool.InterceptPanel.statusFor(req),
-                    "Request to http://a.test, will be sent to https://b.test:8443, its response will be held", "target and hold");
+            Expect.equal(ProxyTool.InterceptPanel.statusFor(req), "Request to https://b.test:8443", "holding the response does not change it");
             InterceptQueue.Pending resp = new InterceptQueue.Pending(svc(), get("/x"), false, get("/x"));
             Expect.equal(ProxyTool.InterceptPanel.statusFor(resp), "Response from http://a.test", "a response is unchanged");
         });

@@ -358,6 +358,9 @@ public class ProxyTool implements ToolModule {
         private final JToggleButton toggle;
         private final JButton forward, drop, action;
         private final JLabel status = Ui.label(" ");
+        /** Beside the status line while a held HTTP request is on show: where the request is sent. */
+        private JButton pencil;
+        private final SuiteContext context;
         private final CardLayout cards = new CardLayout();
         private final JPanel body = new JPanel(cards);
         private InterceptQueue.Pending current;
@@ -413,6 +416,7 @@ public class ProxyTool implements ToolModule {
         }
 
         InterceptPanel(SuiteContext ctx, ProxyServer server) {
+            this.context = ctx;
             super(new BorderLayout());
             this.server = server;
             this.editor = new MessageEditor(ctx, MessageEditor.REQUEST | MessageEditor.RESPONSE, true);
@@ -478,8 +482,6 @@ public class ProxyTool implements ToolModule {
             left.add(splitButton(forward, forwardMenu, BUTTON_WIDTH + (usual ? 1 : 0), true));
             left.add(Box.createHorizontalStrut(usual ? 9 : 10));
             left.add(splitButton(drop, dropMenu, BUTTON_WIDTH, false));
-            left.add(Box.createHorizontalStrut(10));
-            left.add(status);
             JButton openBrowser = Ui.button("Open browser",
                     "Launch a browser routed through the proxy, with the CA already trusted");
             openBrowser.setFont(Ui.BOLD);
@@ -505,6 +507,13 @@ public class ProxyTool implements ToolModule {
             more.setPreferredSize(new Dimension(18, BUTTON_HEIGHT));
             JPanel right = new JPanel(new FlowLayout(FlowLayout.RIGHT, 0, 0));
             right.setOpaque(false);
+            pencil = opensuite.ui.Glyphs.button(opensuite.ui.Glyphs.headerPencil(Theme.TEXT), "Configure target details", this::editTarget);
+            pencil.setBorder(null);
+            pencil.setVisible(false);
+            right.add(status);
+            right.add(Box.createHorizontalStrut(9));
+            right.add(pencil);
+            right.add(Box.createHorizontalStrut(20));
             right.add(openBrowser);
             right.add(Box.createHorizontalStrut(19));
             right.add(help);
@@ -575,58 +584,21 @@ public class ProxyTool implements ToolModule {
                 if (!on || current == null) showIdle();
             });
             action.addActionListener(e -> {
-                JPopupMenu m = (current != null && current.frame != null ? wsEditor : editor).buildMenu();
-                if (current != null && current.isRequest && current.frame == null) {
-                    m.addSeparator();
-                    InterceptQueue.Pending req = current;
-                    JMenuItem target = new JMenuItem(req.target() == null ? "Edit target..." : "Edit target... (now " + req.target().url() + ")");
-                    target.setFont(Ui.PLAIN);
-                    target.setToolTipText("Send this request to another host, port or protocol; the Host header is not changed");
-                    target.addActionListener(x -> {
-                        opensuite.core.HttpService chosen = TargetDialog.show(SwingUtilities.getWindowAncestor(action),
-                                req.target() != null ? req.target() : req.service,
-                                req.message.startLine());
-                        if (chosen == null) return;
-                        // Choosing the server it was asked for is the same as no change.
-                        change(ctx, req, () -> req.retarget(chosen.equals(req.service) ? null : chosen));
-                    });
-                    m.add(target);
-                    if (req.target() != null) {
-                        JMenuItem reset = new JMenuItem("Send to " + req.service.url() + " again");
-                        reset.setFont(Ui.PLAIN);
-                        reset.addActionListener(x -> change(ctx, req, () -> req.retarget(null)));
-                        m.add(reset);
-                    }
-                    JCheckBoxMenuItem both = new JCheckBoxMenuItem("Intercept the response to this request", req.holdsResponse());
-                    both.setFont(Ui.PLAIN);
-                    both.setToolTipText("Hold the answer for you, even when response interception is off");
-                    both.addActionListener(x -> change(ctx, req, () -> req.holdResponse(both.isSelected())));
-                    // A WebSocket upgrade is answered by the relay with the 101, which is never held.
-                    if (ProxyServer.isWebSocketUpgrade(req.message)) {
-                        both.setEnabled(false);
-                        both.setToolTipText("The answer to a WebSocket upgrade is not held; its messages are, one by one");
-                    }
-                    m.add(both);
-                    m.addSeparator();
-                    JMenu dont = new JMenu("Don't intercept requests");
-                    dont.setFont(Ui.PLAIN);
-                    for (InterceptExclusion.Kind k : InterceptExclusion.Kind.values()) {
-                        if (!InterceptExclusion.applies(k, current.message)) continue;
-                        JMenuItem mi = new JMenuItem(
-                                InterceptExclusion.label(k, current.service, current.message));
-                        mi.setFont(Ui.PLAIN);
-                        mi.addActionListener(x -> {
-                            if (InterceptExclusion.add(server.requestRules, k, current.service, current.message)) {
-                                ctx.alert("proxy", "added an interception rule: "
-                                        + InterceptExclusion.label(k, current.service, current.message));
-                            }
-                            resolve(InterceptQueue.Action.FORWARD);
-                        });
-                        dont.add(mi);
-                    }
-                    m.add(dont);
+                if (current == null) return;
+                heldMenu(current).show(action, 0, action.getHeight());
+            });
+            // A row of the queue offers what can be done with that held message.
+            queue.addMouseListener(new java.awt.event.MouseAdapter() {
+                @Override public void mousePressed(java.awt.event.MouseEvent e) { popup(e); }
+                @Override public void mouseReleased(java.awt.event.MouseEvent e) { popup(e); }
+                private void popup(java.awt.event.MouseEvent e) {
+                    if (!e.isPopupTrigger()) return;
+                    int r = queue.rowAtPoint(e.getPoint());
+                    if (r < 0 || r >= rows.size()) return;
+                    queue.setRowSelectionInterval(r, r);
+                    show(rows.get(r));
+                    heldMenu(rows.get(r)).show(queue, e.getX(), e.getY());
                 }
-                m.show(action, 0, action.getHeight());
             });
 
             server.interceptQueue().setPresenter(this);
@@ -648,6 +620,7 @@ public class ProxyTool implements ToolModule {
                 cardsShowHeld = false;
                 boolean on = toggle.isSelected();
                 status.setText(" ");
+                pencil.setVisible(false);
                 editor.setMessage(null, new HttpMessage(new byte[0]));
                 forward.setEnabled(false); drop.setEnabled(false); action.setEnabled(false);
                 cards.show(body, on ? "idleOn" : "idleOff");
@@ -700,10 +673,12 @@ public class ProxyTool implements ToolModule {
             HttpMessage m = draft == null ? p.message : new HttpMessage(draft);
             if (p.frame != null) {
                 status.setText("WebSockets message " + (p.isRequest ? "to " : "from ") + shortUrl(p.webSocketUrl));
+                pencil.setVisible(false);
                 wsEditor.setMessage(p.service, m);
                 editorCards.show(editors, "webSocketMessage");
             } else {
                 status.setText(statusFor(p));
+                pencil.setVisible(p.isRequest);
                 editor.setMessage(p.service, m, p.relatedRequest);
                 editorCards.show(editors, "message");
             }
@@ -723,13 +698,95 @@ public class ProxyTool implements ToolModule {
             }
         }
 
-        /** The status line of a held HTTP message, with where a request will really go and whether its answer will be held. */
+        /** The status line of a held HTTP message: where a request is sent, or where a response came from. */
         static String statusFor(InterceptQueue.Pending p) {
             if (!p.isRequest) return "Response from " + p.service.url();
-            String s = "Request to " + p.service.url();
-            if (p.target() != null) s += ", will be sent to " + p.target().url();
-            if (p.holdsResponse()) s += ", its response will be held";
-            return s;
+            return "Request to " + (p.target() != null ? p.target() : p.service).url();
+        }
+
+        /** The pencil: send the held request to another server. A target that cannot be used is said in the window, which opens again. */
+        private void editTarget() {
+            InterceptQueue.Pending req = current;
+            if (req == null || !req.isRequest || req.frame != null) return;
+            opensuite.core.HttpService now = req.target() != null ? req.target() : req.service;
+            String host = now.host().indexOf(':') >= 0 ? "[" + now.host() + "]" : now.host();
+            String port = Integer.toString(now.port());
+            boolean https = now.secure();
+            String problem = null;
+            while (true) {
+                opensuite.ui.TargetDetails.Choice c = opensuite.ui.TargetDetails.ask(this, host, port, https, null, problem);
+                if (c == null) return;
+                host = c.host(); port = c.port(); https = c.https();
+                try {
+                    opensuite.core.HttpService chosen = TargetEdit.parse(host, port, https);
+                    // The server it was asked for is the same as no change.
+                    change(context, req, () -> req.retarget(chosen.equals(req.service) ? null : chosen));
+                    return;
+                } catch (IllegalArgumentException bad) {
+                    problem = bad.getMessage();
+                }
+            }
+        }
+
+        /**
+         * What can be done with a held message: forward or drop it, stop holding requests like it, hold the response to it, and then
+         * what its editor offers.
+         */
+        JPopupMenu heldMenu(InterceptQueue.Pending p) {
+            JPopupMenu m = new JPopupMenu();
+            JMenuItem title = new JMenuItem(menuTitle(p));
+            title.setFont(Ui.BOLD);
+            title.setEnabled(false);
+            title.setDisabledIcon(null);
+            m.add(title);
+            JMenuItem fwd = new JMenuItem("Forward");
+            fwd.setFont(Ui.PLAIN);
+            fwd.addActionListener(x -> resolve(InterceptQueue.Action.FORWARD));
+            m.add(fwd);
+            JMenuItem drp = new JMenuItem("Drop");
+            drp.setFont(Ui.PLAIN);
+            drp.addActionListener(x -> resolve(InterceptQueue.Action.DROP));
+            m.add(drp);
+            if (p.isRequest && p.frame == null) {
+                JMenu dont = new JMenu("Don't intercept requests");
+                dont.setFont(Ui.PLAIN);
+                for (InterceptExclusion.Kind k : InterceptExclusion.Kind.values()) {
+                    if (!InterceptExclusion.applies(k, p.message)) continue;
+                    JMenuItem mi = new JMenuItem(InterceptExclusion.label(k, p.service, p.message));
+                    mi.setFont(Ui.PLAIN);
+                    mi.addActionListener(x -> {
+                        if (InterceptExclusion.add(server.requestRules, k, p.service, p.message)) {
+                            context.alert("proxy", "added an interception rule: " + InterceptExclusion.label(k, p.service, p.message));
+                        }
+                        resolve(InterceptQueue.Action.FORWARD);
+                    });
+                    dont.add(mi);
+                }
+                m.add(dont);
+                JMenu doIntercept = new JMenu("Do intercept");
+                doIntercept.setFont(Ui.PLAIN);
+                JMenuItem response = new JMenuItem("Response to this request");
+                response.setFont(Ui.PLAIN);
+                response.addActionListener(x -> change(context, p, () -> p.holdResponse(true)));
+                // A WebSocket upgrade is answered with its 101, which is never held; its messages are, one by one.
+                response.setEnabled(!p.holdsResponse() && !ProxyServer.isWebSocketUpgrade(p.message));
+                doIntercept.add(response);
+                m.add(doIntercept);
+            }
+            JPopupMenu more = (p.frame != null ? wsEditor : editor).buildMenu();
+            if (more.getComponentCount() > 0) {
+                m.addSeparator();
+                for (Component c : more.getComponents()) m.add(c);
+            }
+            return m;
+        }
+
+        /** The address a held message is about, as its menu names it. */
+        private static String menuTitle(InterceptQueue.Pending p) {
+            if (p.frame != null) return shortUrl(p.webSocketUrl);
+            HttpMessage req = p.isRequest ? p.message : p.relatedRequest;
+            String target = req == null ? "" : req.requestTarget();
+            return target.startsWith("/") ? p.service.url() + target : target.isEmpty() ? p.service.url() : target;
         }
 
         /** The address without its query, as the status line shows it. */

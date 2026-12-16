@@ -1578,47 +1578,13 @@ public class RepeaterTool implements ToolModule {
                 String h = new HttpMessage(reqEditor.bytes()).header("Host");
                 if (h != null) known = h.trim().replaceFirst(":\\d+$", "");
             }
-            JTextField host = Ui.field(known);
-            host.addAncestorListener(new javax.swing.event.AncestorListener() {
-                @Override public void ancestorAdded(javax.swing.event.AncestorEvent e) {
-                    // After the window has given the focus to its default button.
-                    javax.swing.Timer focus = new javax.swing.Timer(120, t -> { host.requestFocusInWindow(); host.selectAll(); });
-                    focus.setRepeats(false);
-                    focus.start();
-                }
-                @Override public void ancestorRemoved(javax.swing.event.AncestorEvent e) {}
-                @Override public void ancestorMoved(javax.swing.event.AncestorEvent e) {}
-            });
-            JCheckBox sni = Ui.check("Override SNI", overrideSni);
-            JTextField port = Ui.field(portField.getText());
-            JCheckBox https = Ui.check("Use HTTPS", sslBox.isSelected());
-            https.addActionListener(e -> {
-                String p = port.getText().trim();
-                if (p.equals("80") && https.isSelected()) port.setText("443");
-                else if (p.equals("443") && !https.isSelected()) port.setText("80");
-            });
-            // Laid out as: the note on two lines, a gap, the
-            // two inputs at one width with their tick boxes set in under them, and
-            // room above the buttons.
-            JTextArea about = Ui.note("The server this request is sent to.");
-            Ui.sizeNote(about, 290);
-            for (JCheckBox box : new JCheckBox[]{ sni, https }) {
-                box.setBorder(BorderFactory.createCompoundBorder(Ui.pad(0, 8, 0, 0), box.getBorder()));
-            }
-            JPanel form = Ui.vbox(about, Box.createVerticalStrut(16),
-                    Ui.form("Host:", host), sni, Box.createVerticalStrut(8), Ui.form("Port:", port), https);
-            form.setBorder(Ui.pad(0, 0, 22, 0));
-            form.setPreferredSize(new Dimension(291, form.getPreferredSize().height));
-            // OK comes first and Cancel after it here. Option windows lay their
-            // buttons out last to first, so the choices are given in that order.
-            String[] choices = { "Cancel", "OK" };
-            int chosen = JOptionPane.showOptionDialog(this, form, "Configure target details", JOptionPane.DEFAULT_OPTION,
-                    JOptionPane.PLAIN_MESSAGE, null, choices, choices[1]);
-            if (chosen != 1) return;
-            hostField.setText(host.getText().trim());
-            portField.setText(port.getText().trim());
-            sslBox.setSelected(https.isSelected());
-            overrideSni = sni.isSelected();
+            opensuite.ui.TargetDetails.Choice c = opensuite.ui.TargetDetails.ask(this, known, portField.getText(), sslBox.isSelected(),
+                    overrideSni, null);
+            if (c == null) return;
+            hostField.setText(c.host());
+            portField.setText(c.port());
+            sslBox.setSelected(c.https());
+            overrideSni = c.sni();
             refreshTarget();
         }
 

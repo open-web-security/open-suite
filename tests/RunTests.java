@@ -124,6 +124,7 @@ public final class RunTests {
         new opensuite.proxy.InterceptExclusionTest().run();
         new opensuite.proxy.InterceptQueueTest().run();
         new opensuite.proxy.InterceptTargetTest().run();
+        new opensuite.proxy.InterceptMenuTest().run();
         new opensuite.core.ReflectionsTest().run();
         new opensuite.ui.EditorReflectionsTest().run();
         new opensuite.comparer.CompareWindowTest().run();
