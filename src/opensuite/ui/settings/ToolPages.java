@@ -13,6 +13,7 @@ public final class ToolPages {
     private ToolPages() {}
 
     public static final String COMPARER_SYNC = "comparer.syncViews";
+    public static final String COMPARER_WRAP = "comparer.wrapLines";
 
     public static SettingsPage comparer(SuiteContext ctx) {
         Settings s = ctx.settings();
@@ -21,6 +22,10 @@ public final class ToolPages {
                 "Whether the two panes of a new Comparer results window scroll together.",
                 () -> s.setBool(COMPARER_SYNC, false),
                 SettingsPage.check(s, COMPARER_SYNC, false, "Sync views in new Comparer results windows"));
+        p.block("Wrap Comparer results lines", SettingsPage.Kind.USER,
+                "How long lines start in a new Comparer results window: wrapped to the pane, or run on with the pane scrolling sideways. Each window has its own Wrap lines mark.",
+                () -> s.setBool(COMPARER_WRAP, true),
+                SettingsPage.check(s, COMPARER_WRAP, true, "Wrap long lines in new Comparer results windows"));
         return p;
     }
 
