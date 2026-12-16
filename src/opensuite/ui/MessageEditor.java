@@ -564,33 +564,6 @@ public class MessageEditor extends JPanel {
     private JToggleButton reflectToggle;
     static final String REFLECT_TIP = "Show where the request's parameters and selected text are reflected";
 
-    /** A toolbar toggle that stands in a filled box of the control colour while on, its mark drawn in white. */
-    private static JToggleButton markIconToggle(java.util.function.Function<Color, Icon> mark, String tip) {
-        JToggleButton t = new JToggleButton((Icon) null, false) {
-            @Override protected void paintComponent(Graphics g) {
-                Graphics2D g2 = (Graphics2D) g.create();
-                g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-                int box = 18 + Ui.fontGrowth();
-                int x = (getWidth() - box) / 2, y = (getHeight() - box) / 2;
-                if (isSelected()) {
-                    g2.setColor(Theme.CONTROL);
-                    g2.fillRoundRect(x, y, box, box, 7, 7);
-                }
-                Icon icon = Glyphs.scaled(mark.apply(isSelected() ? Color.WHITE : Theme.TEXT));
-                icon.paintIcon(this, g2, x + (box - icon.getIconWidth()) / 2, y + (box - icon.getIconHeight()) / 2);
-                g2.dispose();
-            }
-        };
-        t.setPreferredSize(new Dimension(28 + Ui.fontGrowth(), Ui.tall(22)));
-        t.setToolTipText(tip);
-        t.getAccessibleContext().setAccessibleName(tip);
-        t.setFocusable(false);
-        t.setBorder(BorderFactory.createEmptyBorder());
-        t.setContentAreaFilled(false);
-        t.setOpaque(false);
-        t.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
-        return t;
-    }
 
     /**
      * The view marks at the right end of the tab row: hide non-printing
@@ -601,7 +574,7 @@ public class MessageEditor extends JPanel {
     private JComponent buildToolbar() {
         JPanel bar = new JPanel(new FlowLayout(FlowLayout.RIGHT, 0, 0));
         bar.setOpaque(false);
-        reflectToggle = markIconToggle(s -> Glyphs.reflect(14, s), REFLECT_TIP);
+        reflectToggle = Glyphs.markToggle(c -> Glyphs.reflect(14, c), REFLECT_TIP, false);
         reflectToggle.setVisible(false);
         reflectToggle.addActionListener(e -> {
             if (ctx != null) ctx.settings().setBool(REFLECTIONS_SETTING, reflectToggle.isSelected());

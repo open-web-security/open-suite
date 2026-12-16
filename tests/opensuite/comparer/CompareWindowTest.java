@@ -8,7 +8,7 @@ import java.awt.*;
 import java.util.ArrayList;
 import java.util.List;
 
-/** The two panes of a result window: lines wrap or scroll sideways as chosen, and "Sync views" moves both bars of both panes together. */
+/** The two panes of a result window: each side wraps or scrolls sideways by its own button, and "Sync views" moves both bars of both panes together. */
 public final class CompareWindowTest {
 
     private static final String LONG = "word ".repeat(400);
@@ -38,6 +38,12 @@ public final class CompareWindowTest {
         throw new AssertionError("no box '" + text + "'");
     }
 
+    private static List<JToggleButton> wrapButtons(CompareWindow w) {
+        List<JToggleButton> out = new ArrayList<>();
+        for (JToggleButton b : all(w.getContentPane(), JToggleButton.class)) if (CompareWindow.WRAP_TIP.equals(b.getToolTipText())) out.add(b);
+        return out;
+    }
+
     private static void edt(Runnable r) {
         try { SwingUtilities.invokeAndWait(r); } catch (java.lang.reflect.InvocationTargetException e) {
             if (e.getCause() instanceof Error err) throw err;
@@ -48,33 +54,41 @@ public final class CompareWindowTest {
     public void run() {
         Harness.suite("comparer window");
 
-        Harness.test("lines wrap to the pane by default, and Wrap lines is ticked", () -> edt(() -> {
-            CompareWindow w = open(true, false);
-            Expect.isTrue(box(w, "Wrap lines").isSelected(), "ticked");
-            List<ComparePane> panes = all(w.getContentPane(), ComparePane.class);
-            Expect.equal(panes.size(), 2, "two panes");
-            for (ComparePane p : panes) Expect.isTrue(p.getScrollableTracksViewportWidth(), "wrapping");
-        }));
-
-        Harness.test("unticked, a long line scrolls sideways in both panes; ticked again, it wraps", () -> edt(() -> {
-            CompareWindow w = open(true, false);
-            JCheckBox wrap = box(w, "Wrap lines");
-            wrap.doClick();
-            w.validate();
+        Harness.test("a window opens with its lines not wrapped, and each side has a wrap button of its own", () -> edt(() -> {
+            CompareWindow w = open(false, false);
+            List<JToggleButton> wraps = wrapButtons(w);
+            Expect.equal(wraps.size(), 2, "one on each side");
+            for (JToggleButton b : wraps) Expect.isFalse(b.isSelected(), "off");
             for (ComparePane p : all(w.getContentPane(), ComparePane.class)) {
-                Expect.isFalse(p.getScrollableTracksViewportWidth(), "not tracking the width");
+                Expect.isFalse(p.getScrollableTracksViewportWidth(), "not wrapping");
                 Expect.isTrue(p.getPreferredSize().width > ((JViewport) p.getParent()).getWidth(), "wider than the view: " + p.getPreferredSize().width);
             }
-            wrap.doClick();
-            for (ComparePane p : all(w.getContentPane(), ComparePane.class)) Expect.isTrue(p.getScrollableTracksViewportWidth(), "wrapping again");
+            Expect.isTrue(all(w.getContentPane(), JCheckBox.class).stream().noneMatch(b -> "Wrap lines".equals(b.getText())), "no wrap tick in the footer");
         }));
-
-        Harness.test("a window opened with wrapping off starts unticked and scrolling sideways", () -> edt(() -> {
+        Harness.test("a side's wrap button wraps that side only, and pressed again runs its lines on", () -> edt(() -> {
             CompareWindow w = open(false, false);
-            Expect.isFalse(box(w, "Wrap lines").isSelected(), "unticked");
-            for (ComparePane p : all(w.getContentPane(), ComparePane.class)) Expect.isFalse(p.getScrollableTracksViewportWidth(), "not wrapping");
+            List<JToggleButton> wraps = wrapButtons(w);
+            List<ComparePane> panes = all(w.getContentPane(), ComparePane.class);
+            wraps.get(0).doClick();
+            w.validate();
+            Expect.isTrue(wraps.get(0).isSelected(), "the left button is on");
+            Expect.isTrue(panes.get(0).getScrollableTracksViewportWidth(), "the left side wraps");
+            Expect.isFalse(panes.get(1).getScrollableTracksViewportWidth(), "the right side does not");
+            wraps.get(0).doClick();
+            Expect.isFalse(panes.get(0).getScrollableTracksViewportWidth(), "pressed again, the left side runs on");
         }));
-
+        Harness.test("a window opened wrapped starts with both buttons on, and its buttons paint", () -> edt(() -> {
+            CompareWindow w = open(true, false);
+            for (JToggleButton b : wrapButtons(w)) {
+                Expect.isTrue(b.isSelected(), "on");
+                java.awt.image.BufferedImage img = new java.awt.image.BufferedImage(Math.max(1, b.getWidth()), Math.max(1, b.getHeight()), java.awt.image.BufferedImage.TYPE_INT_RGB);
+                java.awt.Graphics2D g = img.createGraphics();
+                b.paint(g);
+                g.dispose();
+                Expect.isTrue(b.getWidth() > 0 && b.getHeight() > 0, "laid out on the tab row");
+            }
+            for (ComparePane p : all(w.getContentPane(), ComparePane.class)) Expect.isTrue(p.getScrollableTracksViewportWidth(), "wrapping");
+        }));
         Harness.test("synced, each pane's bars follow the other's within their own range; unsynced, each keeps its own place", () -> edt(() -> {
             CompareWindow w = open(false, true);
             List<JScrollPane> scrolls = new ArrayList<>();
@@ -103,11 +117,11 @@ public final class CompareWindowTest {
             Expect.equal(r.getValue(), l.getValue(), "synced again, the right pane comes to where the left is");
         }));
 
-        Harness.test("Wrap lines is offered beside Sync views and does not disturb it", () -> edt(() -> {
-            CompareWindow w = open(true, true);
+        Harness.test("the wrap buttons do not disturb Sync views", () -> edt(() -> {
+            CompareWindow w = open(false, true);
             Expect.isTrue(box(w, "Sync views").isSelected(), "synced as asked");
-            box(w, "Wrap lines").doClick();
-            Expect.isTrue(box(w, "Sync views").isSelected(), "still synced after unwrapping");
+            for (JToggleButton b : wrapButtons(w)) b.doClick();
+            Expect.isTrue(box(w, "Sync views").isSelected(), "still synced after wrapping");
         }));
     }
 }

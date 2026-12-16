@@ -648,6 +648,37 @@ public final class Glyphs {
         });
     }
 
+    /**
+     * A toolbar toggle that stands in a filled box of the control colour while on, its mark drawn in white; off, the mark is
+     * drawn in the text colour on nothing. {@code mark} draws the mark in a given colour.
+     */
+    public static JToggleButton markToggle(java.util.function.Function<Color, Icon> mark, String tip, boolean on) {
+        JToggleButton t = new JToggleButton((Icon) null, on) {
+            @Override protected void paintComponent(Graphics g) {
+                Graphics2D g2 = (Graphics2D) g.create();
+                g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                int box = 18 + Ui.fontGrowth();
+                int x = (getWidth() - box) / 2, y = (getHeight() - box) / 2;
+                if (isSelected()) {
+                    g2.setColor(Theme.CONTROL);
+                    g2.fillRoundRect(x, y, box, box, 7, 7);
+                }
+                Icon icon = scaled(mark.apply(isSelected() ? Color.WHITE : Theme.TEXT));
+                icon.paintIcon(this, g2, x + (box - icon.getIconWidth()) / 2, y + (box - icon.getIconHeight()) / 2);
+                g2.dispose();
+            }
+        };
+        t.setPreferredSize(new Dimension(28 + Ui.fontGrowth(), Ui.tall(22)));
+        t.setToolTipText(tip);
+        t.getAccessibleContext().setAccessibleName(tip);
+        t.setFocusable(false);
+        t.setBorder(BorderFactory.createEmptyBorder());
+        t.setContentAreaFilled(false);
+        t.setOpaque(false);
+        t.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        return t;
+    }
+
     /** Reflections: an arrow that rises and turns back to the left. */
     public static Icon reflect(int size, Color c) {
         return make(size, c, (g, s) -> {

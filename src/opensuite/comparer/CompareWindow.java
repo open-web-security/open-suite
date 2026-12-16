@@ -19,12 +19,6 @@ final class CompareWindow extends JFrame {
     private static final Color ADDED    = opensuite.ui.Theme.DIFF_ADDED;
     private static final Color MODIFIED = opensuite.ui.Theme.DIFF_MODIFIED;
 
-    /** Settings > Tools > Comparer: whether new result windows start with long lines wrapped; they do unless it is switched off. */
-    private static boolean wrapDefault() {
-        try { return java.util.prefs.Preferences.userRoot().node("opensuite.v1").getBoolean("comparer.wrapLines", true); }
-        catch (Exception e) { return true; }
-    }
-
     /** Settings > Tools > Comparer: whether new result windows start with their panes synced. */
     private static boolean syncDefault() {
         try { return java.util.prefs.Preferences.userRoot().node("opensuite.v1").getBoolean("comparer.syncViews", false); }
@@ -35,10 +29,10 @@ final class CompareWindow extends JFrame {
 
     /** With {@code mask}, the parts it finds are left out of the comparison and shown as {@link CompareMask#PLACEHOLDER}; the Hex tabs show the items as they are. */
     CompareWindow(ComparerTool.Item one, ComparerTool.Item two, boolean words, Frame owner, CompareMask mask) {
-        this(one, two, words, owner, mask, wrapDefault(), syncDefault());
+        this(one, two, words, owner, mask, false, syncDefault());
     }
 
-    /** As above, with the panes' wrapping and syncing as given instead of as the settings have them. */
+    /** As above, with the panes' wrapping and syncing as given; a window opens with its lines not wrapped. */
     CompareWindow(ComparerTool.Item one, ComparerTool.Item two, boolean words, Frame owner, CompareMask mask, boolean wrap, boolean sync) {
         CompareMask.Masked left0 = mask.apply(one.data()), right0 = mask.apply(two.data());
         byte[] a = left0.data(), b = right0.data();
@@ -57,8 +51,8 @@ final class CompareWindow extends JFrame {
 
         JPanel centre = new JPanel(new GridLayout(1, 2, 25, 0));
         centre.setOpaque(false);
-        centre.add(side(one.data(), leftScroll));
-        centre.add(side(two.data(), rightScroll));
+        centre.add(side(one.data(), leftScroll, left, wrap));
+        centre.add(side(two.data(), rightScroll, right, wrap));
         int skipped = left0.skipped() + right0.skipped();
 
         JPanel root = new JPanel(new BorderLayout(0, 8));
@@ -72,7 +66,7 @@ final class CompareWindow extends JFrame {
             said.setForeground(opensuite.ui.Theme.MUTED);
             south.add(said, BorderLayout.NORTH);
         }
-        south.add(footer(left, right, leftScroll, rightScroll, wrap, sync), BorderLayout.CENTER);
+        south.add(footer(leftScroll, rightScroll, sync), BorderLayout.CENTER);
         root.add(south, BorderLayout.SOUTH);
 
         JTabbedPane tabs = new JTabbedPane();
@@ -110,8 +104,11 @@ final class CompareWindow extends JFrame {
 
     private static String shown(String value) { return value.isEmpty() ? "(not present)" : value; }
 
-    /** One side: Text / Hex tabs with a wrap mark, the coloured text, and the length with step arrows beneath. */
-    private static JComponent side(byte[] data, JScrollPane scroll) {
+    /** The tooltip of the wrap mark at the right end of each side's tab row. */
+    static final String WRAP_TIP = "Enable line wrapping";
+
+    /** One side: Text / Hex tabs with a wrap mark at the right end of their row, the coloured text, and the length with step arrows beneath. */
+    private static JComponent side(byte[] data, JScrollPane scroll, ComparePane pane, boolean wrapOn) {
         JPanel p = new JPanel(new BorderLayout(0, 4));
         p.setOpaque(false);
         JTabbedPane tabs = new JTabbedPane();
@@ -120,9 +117,27 @@ final class CompareWindow extends JFrame {
         opensuite.ui.HexView hex = new opensuite.ui.HexView(false);
         hex.setData(data);
         tabs.addTab("Hex", hex);
-        JPanel head = new JPanel(new BorderLayout());
-        head.setOpaque(false);
-        head.add(tabs, BorderLayout.CENTER);
+        // The wrap mark sits on the tab row's right end, over the tabbed pane, as the message editor's marks do.
+        JToggleButton wrap = opensuite.ui.Glyphs.markToggle(c -> opensuite.ui.Glyphs.wrap(14, c), WRAP_TIP, wrapOn);
+        pane.setWrap(wrapOn);
+        wrap.addActionListener(e -> pane.setWrap(wrap.isSelected()));
+        JLayeredPane head = new JLayeredPane();
+        head.setLayout(new LayoutManager() {
+            @Override public void addLayoutComponent(String name, Component c) {}
+            @Override public void removeLayoutComponent(Component c) {}
+            @Override public Dimension preferredLayoutSize(Container c) { return tabs.getPreferredSize(); }
+            @Override public Dimension minimumLayoutSize(Container c) { return tabs.getMinimumSize(); }
+            @Override public void layoutContainer(Container c) {
+                int w = head.getWidth(), h = head.getHeight();
+                tabs.setBounds(0, 0, w, h);
+                tabs.doLayout();
+                Dimension d = wrap.getPreferredSize();
+                int rowH = tabs.getTabCount() > 0 ? tabs.getUI().getTabBounds(tabs, 0).height : d.height;
+                wrap.setBounds(w - d.width - 2, Math.max(0, (rowH - d.height) / 2), d.width, d.height);
+            }
+        });
+        head.add(tabs, JLayeredPane.DEFAULT_LAYER);
+        head.add(wrap, JLayeredPane.PALETTE_LAYER);
         p.add(head, BorderLayout.CENTER);
         JPanel foot = new JPanel(new BorderLayout());
         foot.setOpaque(false);
@@ -162,7 +177,7 @@ final class CompareWindow extends JFrame {
         return a;
     }
 
-    private static JComponent footer(ComparePane leftPane, ComparePane rightPane, JScrollPane left, JScrollPane right, boolean wrapOn, boolean syncOn) {
+    private static JComponent footer(JScrollPane left, JScrollPane right, boolean syncOn) {
         JPanel legend = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 2));
         legend.setOpaque(false);
         legend.add(Ui.bold("Key:  "));
@@ -172,12 +187,6 @@ final class CompareWindow extends JFrame {
         legend.add(Ui.bold("  "));
         legend.add(chip(" Added ", ADDED));
 
-        JCheckBox wrap = Ui.check("Wrap lines", wrapOn);
-        wrap.setToolTipText("Wrap long lines to the pane, or run them on and scroll sideways");
-        wrap.addActionListener(e -> { leftPane.setWrap(wrap.isSelected()); rightPane.setWrap(wrap.isSelected()); });
-        leftPane.setWrap(wrapOn);
-        rightPane.setWrap(wrapOn);
-
         // Ticked, the two panes' bars follow each other, up and down and sideways: the position of the one that moved is given to the
         // other, which keeps to its own range (a short side stops where it ends). The models are not shared, because each pane's
         // viewport writes its own size into its bar and one pane's size would wipe the other's.
@@ -186,9 +195,8 @@ final class CompareWindow extends JFrame {
         sync.addActionListener(e -> synced.on(sync.isSelected()));
         if (syncOn) sync.doClick();
 
-        JPanel ticks = new JPanel(new FlowLayout(FlowLayout.RIGHT, 12, 0));
+        JPanel ticks = new JPanel(new FlowLayout(FlowLayout.RIGHT, 0, 0));
         ticks.setOpaque(false);
-        ticks.add(wrap);
         ticks.add(sync);
         JPanel p = new JPanel(new BorderLayout());
         p.setOpaque(false);
