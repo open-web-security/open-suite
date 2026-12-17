@@ -1302,7 +1302,8 @@ public final class Ui {
                     g2.fillRoundRect(0, 0, w, h, arc, arc);
                     if (!first) g2.fillRect(0, 0, arc, h);
                     if (!last)  g2.fillRect(w - arc, 0, arc, h);
-                    g2.setColor(isSelected() ? Color.WHITE : Theme.TEXT);
+                    // A segment that cannot be chosen yet is greyed, as every control that is not built is.
+                    g2.setColor(isSelected() ? Color.WHITE : isEnabled() ? Theme.TEXT : Theme.MUTED);
                     g2.setFont(getFont());
                     FontMetrics fm = g2.getFontMetrics();
                     g2.drawString(getText(), (w - fm.stringWidth(getText())) / 2f,

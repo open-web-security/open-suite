@@ -156,7 +156,8 @@ public class OrganizerTool implements ToolModule {
         notesPanel.add(notes, BorderLayout.CENTER);
         JSplitPane lower = new JSplitPane(JSplitPane.VERTICAL_SPLIT, viewers, notesPanel);
         lower.setDividerSize(1);
-        Ui.balance(lower, 0.75);
+        // The notes have their toolbar above them, so they are given more of the height than a plain box needed.
+        Ui.balance(lower, 0.62);
 
         JSplitPane split = new JSplitPane(JSplitPane.VERTICAL_SPLIT, tableArea, lower);
         split.setDividerSize(1);

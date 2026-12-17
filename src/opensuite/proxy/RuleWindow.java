@@ -104,13 +104,12 @@ final class RuleWindow {
         JPanel rightHead = new JPanel(new BorderLayout());
         rightHead.setOpaque(false);
         rightHead.add(modifiedTitle, BorderLayout.WEST);
-        int headH = Math.max(test.getPreferredSize().height, Ui.tall(26));
-        leftHead.setPreferredSize(new Dimension(10, headH));
-        rightHead.setPreferredSize(new Dimension(10, headH));
         JPanel tester = new JPanel(new GridLayout(1, 2, 0, 0));
         tester.setOpaque(false);
         tester.add(side(leftHead, original, true));
         tester.add(side(rightHead, modified, false));
+        // The two headings are one row: the right one is as tall as the left one with its buttons.
+        rightHead.setPreferredSize(new Dimension(10, leftHead.getPreferredSize().height));
         tester.setBorder(BorderFactory.createMatteBorder(1, 0, 0, 0, Theme.BORDER));
 
         panel = new JPanel(new BorderLayout());

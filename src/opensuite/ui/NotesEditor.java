@@ -93,7 +93,7 @@ public final class NotesEditor extends JPanel {
         link = Glyphs.button(linkMark(Theme.TEXT), LINK_TIP, this::askLink);
         openWindow = Glyphs.button(popMark(false, Theme.TEXT), OPEN_TIP, this::togglePopped);
 
-        JPanel bar = new JPanel(new FlowLayout(FlowLayout.LEFT, 2, 0));
+        JPanel bar = new JPanel(new WrapFlow());
         bar.setOpaque(false);
         bar.add(plainToggle);
         bar.add(rule());
@@ -109,11 +109,14 @@ public final class NotesEditor extends JPanel {
         bar.add(link);
         bar.add(rule());
         bar.add(openWindow);
-        for (Component c : bar.getComponents()) if (c instanceof JButton b) b.setPreferredSize(new Dimension(26 + Ui.fontGrowth(), Ui.tall(22)));
+        // Narrow marks, so the whole row fits a side panel; a narrower panel takes the rest on a second row.
+        for (Component c : bar.getComponents())
+            if (c instanceof AbstractButton b) b.setPreferredSize(new Dimension(22 + Ui.fontGrowth(), Ui.tall(22)));
+        style.setPreferredSize(new Dimension(Ui.em(104), style.getPreferredSize().height));
         JPanel barRow = new JPanel(new BorderLayout());
         barRow.setOpaque(false);
         barRow.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createMatteBorder(0, 0, 1, 0, Theme.BORDER), Ui.pad(6, 4, 6, 4)));
-        barRow.add(bar, BorderLayout.WEST);
+        barRow.add(bar, BorderLayout.CENTER);
 
         JScrollPane fScroll = Ui.scroll(formatted);
         fScroll.setBorder(null);
@@ -743,8 +746,38 @@ public final class NotesEditor extends JPanel {
     private static JComponent rule() {
         JSeparator s = new JSeparator(SwingConstants.VERTICAL);
         s.setForeground(Theme.BORDER);
-        s.setPreferredSize(new Dimension(7, Ui.tall(18)));
+        s.setPreferredSize(new Dimension(5, Ui.tall(18)));
         return s;
+    }
+
+    /** A row that goes on to a second row, and more, when its container is too narrow for it, rather than cutting the end off. */
+    static final class WrapFlow extends FlowLayout {
+        WrapFlow() { super(FlowLayout.LEFT, 1, 2); }
+
+        @Override public Dimension preferredLayoutSize(Container target) { return size(target, true); }
+        @Override public Dimension minimumLayoutSize(Container target) { Dimension d = size(target, false); d.width -= getHgap() + 1; return d; }
+
+        private Dimension size(Container target, boolean preferred) {
+            synchronized (target.getTreeLock()) {
+                int width = target.getSize().width;
+                Container c = target;
+                while (width == 0 && c.getParent() != null) { c = c.getParent(); width = c.getSize().width; }
+                if (width == 0) width = Integer.MAX_VALUE;
+                Insets in = target.getInsets();
+                int room = width - in.left - in.right - getHgap() * 2;
+                int w = 0, h = 0, rowW = 0, rowH = 0;
+                for (Component k : target.getComponents()) {
+                    if (!k.isVisible()) continue;
+                    Dimension d = preferred ? k.getPreferredSize() : k.getMinimumSize();
+                    if (rowW + d.width > room && rowW > 0) { w = Math.max(w, rowW); h += rowH + getVgap(); rowW = 0; rowH = 0; }
+                    rowW += d.width + getHgap();
+                    rowH = Math.max(rowH, d.height);
+                }
+                w = Math.max(w, rowW);
+                h += rowH;
+                return new Dimension(w + in.left + in.right + getHgap() * 2, h + in.top + in.bottom + getVgap() * 2);
+            }
+        }
     }
 
     /** A letter drawn as the toolbar's B, I, S and T are. */

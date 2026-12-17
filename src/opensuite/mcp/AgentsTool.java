@@ -276,6 +276,7 @@ public final class AgentsTool implements ToolModule {
             address.setEditable(false);
             JTextField tokenField = Ui.field(token);
             tokenField.setEditable(false);
+            tokenField.setColumns(44);
             JTextArea config = new JTextArea(configuration(endpoint, token), 8, 50);
             config.setFont(Ui.MONO);
             config.setEditable(false);
