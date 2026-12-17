@@ -21,6 +21,11 @@ public final class McpServerTest {
     private McpServerTest() {}
 
     public static void run() {
+        McpAgentsTest.clearAgents();
+        try { runServer(); } finally { McpAgentsTest.clearAgents(); }
+    }
+
+    private static void runServer() {
         SuiteContext context = new SuiteContext();
         context.settings().setInt(opensuite.core.ProjectOptions.BODY_CAP_KB, 8);
         context.settings().set("editor.font", "Monospaced 15pt");

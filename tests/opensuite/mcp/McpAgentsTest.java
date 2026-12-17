@@ -22,6 +22,20 @@ import java.util.List;
  */
 public final class McpAgentsTest {
 
+    /**
+     * In tests every context shares one store of settings, so agents saved by one test would come back in the next. This takes
+     * them out, before a context is made, so its agents start empty.
+     */
+    static void clearAgents() {
+        SuiteContext any = new SuiteContext();
+        for (String k : new String[] { Agents.KEY, Agents.ALL_PAUSED, McpService.RUN, McpService.PORT }) any.settings().remove(k);
+    }
+
+    private static SuiteContext fresh() {
+        clearAgents();
+        return new SuiteContext();
+    }
+
     private static HttpResponse<String> post(HttpClient c, McpServer s, String token, String body) throws Exception {
         HttpRequest.Builder b = HttpRequest.newBuilder(URI.create(s.endpoint())).timeout(Duration.ofSeconds(5))
                 .header("Content-Type", "application/json").header("Accept", "application/json, text/event-stream");
@@ -85,7 +99,7 @@ public final class McpAgentsTest {
         Harness.suite("mcp agents");
 
         Harness.test("each agent has its own token; a new token or a deleted agent shuts the old one out", () -> {
-            SuiteContext ctx = new SuiteContext();
+            SuiteContext ctx = fresh();
             Agents agents = new Agents(ctx.settings());
             String one = agents.add("One"), two = agents.add("Two");
             try (McpServer s = new McpServer(ctx, 0, agents); HttpClient c = HttpClient.newHttpClient()) {
@@ -104,7 +118,7 @@ public final class McpAgentsTest {
         });
 
         Harness.test("a paused agent is refused, as is every agent while all are paused, and each refusal is on its record", () -> {
-            SuiteContext ctx = new SuiteContext();
+            SuiteContext ctx = fresh();
             Agents agents = new Agents(ctx.settings());
             String token = agents.add("Paused one");
             Agents.Agent a = agents.all().get(0);
@@ -125,7 +139,7 @@ public final class McpAgentsTest {
         });
 
         Harness.test("an agent sees and calls only the tools it may use", () -> {
-            SuiteContext ctx = new SuiteContext();
+            SuiteContext ctx = fresh();
             Agents agents = new Agents(ctx.settings());
             String token = agents.add("Narrow");
             Agents.Agent a = agents.all().get(0);
@@ -140,7 +154,7 @@ public final class McpAgentsTest {
         });
 
         Harness.test("a change is asked about first, with the agent's name, and is refused when no one says yes", () -> {
-            SuiteContext ctx = new SuiteContext();
+            SuiteContext ctx = fresh();
             Agents agents = new Agents(ctx.settings());
             String token = agents.add("Asker");
             Agents.Agent a = agents.all().get(0);
@@ -160,7 +174,7 @@ public final class McpAgentsTest {
         });
 
         Harness.test("agents are kept with only their token's hash, and come back as they were", () -> {
-            SuiteContext ctx = new SuiteContext();
+            SuiteContext ctx = fresh();
             Agents agents = new Agents(ctx.settings());
             String token = agents.add("Kept");
             Agents.Agent a = agents.all().get(0);
@@ -183,7 +197,7 @@ public final class McpAgentsTest {
         });
 
         Harness.test("the server runs only while it is switched on and there is an agent, on the chosen port", () -> {
-            SuiteContext ctx = new SuiteContext();
+            SuiteContext ctx = fresh();
             McpService service = ctx.mcp();
             try {
                 ctx.settings().setInt(McpService.PORT, 0);
@@ -206,7 +220,7 @@ public final class McpAgentsTest {
         });
 
         Harness.test("the Agents tab: an empty state, then cards that pause, a switch for all, and each agent's tools", () -> {
-            SuiteContext ctx = new SuiteContext();
+            SuiteContext ctx = fresh();
             ctx.settings().setBool(McpService.RUN, false);
             McpService service = ctx.mcp();
             AgentsTool.AgentsPanel[] p = new AgentsTool.AgentsPanel[1];
@@ -240,6 +254,7 @@ public final class McpAgentsTest {
             });
             service.close();
         });
+        clearAgents();
     }
 
     private static int listedCount(SuiteContext ctx, Agents agents, String token) {
