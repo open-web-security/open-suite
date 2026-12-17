@@ -64,6 +64,7 @@ It is made for penetration testers, bug bounty hunters, AppSec engineers and stu
 | **Comparer** | Compare two items word by word or byte by byte |
 | **Logger** | Every request Open Suite and the scan engine make |
 | **Organizer** | Keep and annotate interesting requests |
+| **Agents** | Let AI tools on this computer use Open Suite through MCP, each with its own token, a switch that pauses it and a record of its calls |
 | **Locator** | Search the project's traffic for text, or for the comments, scripts, references and parameters in it |
 | **Extensions** | Load Java extensions, or Python and Ruby ones with your own Jython or JRuby; add the engine's add-ons; keep a library of scripts and custom scan checks |
 | **Discover** | A getting-started guide and the roadmap |
