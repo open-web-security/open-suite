@@ -209,7 +209,8 @@ public final class NotesEditorTest {
         }));
 
         Harness.test("the Notes panel beside a message editor is this editor, made when the panel is first opened", () -> edt(() -> {
-            MessageEditor ed = new MessageEditor(new opensuite.core.SuiteContext(), MessageEditor.REQUEST, true);
+            // The side strip with Inspector and Notes is the response editor's: it stands at the right of a request and response pair.
+            MessageEditor ed = new MessageEditor(new opensuite.core.SuiteContext(), MessageEditor.RESPONSE, false);
             Expect.isTrue(all(ed, NotesEditor.class).isEmpty(), "not made before it is opened");
             VerticalTab notes = null;
             for (VerticalTab v : all(ed, VerticalTab.class)) if ("Notes".equals(v.getText())) notes = v;
