@@ -121,6 +121,8 @@ public final class RuleTrialTest {
                 Expect.isTrue(o.note().contains("too long"), o.note());
                 Expect.isFalse(o.changed(), "unchanged");
                 Expect.isTrue(System.currentTimeMillis() - t0 < 2000, "answered at once");
+                // The short limit was for the spinner; a loaded machine could time this trial out too.
+                RuleTrial.timeoutMillis = was;
                 RuleTrial.Outcome again = RuleTrial.run(rule(MatchReplaceRule.REQ_BODY, "a", "b"), REQ);
                 Expect.isTrue(again.note().contains("still running") || again.changed() || again.note().startsWith("No change"), "another trial while the first spins is refused or answered, never stacked: " + again.note());
             } finally {
