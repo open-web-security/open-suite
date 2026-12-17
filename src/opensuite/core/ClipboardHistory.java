@@ -4,22 +4,21 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * The text recently copied inside the suite, newest first, so that an earlier
- * copy can be pasted again after a later one has replaced it on the system
- * clipboard.
+ * The text recently copied, cut or pasted in the message editors, newest first,
+ * so that an earlier copy can be pasted again after a later one has replaced it
+ * on the system clipboard.
  *
- * <p>Only copies made in the suite are recorded: nothing is read from the system
- * clipboard, so what another application copied (a password, say) never enters
- * the list. The list lives in memory only and is not saved with a project.
+ * <p>The suite records its own copies and pastes. The system clipboard is read
+ * only when the user pastes or opens the list, so what another program copies is
+ * kept only if it is pasted in the suite or is still on the clipboard when the
+ * list is opened. The list lives in memory only and is not saved with a project.
  * Safe to use from any thread.
  */
 public final class ClipboardHistory {
     /** The most entries kept; older ones are dropped. */
-    public static final int MOST_ENTRIES = 20;
+    public static final int MOST_ENTRIES = 50;
     /** The longest text kept, in characters; a longer copy (a whole large body) is not recorded. */
     public static final int MOST_CHARS = 100_000;
-    /** How many characters of an entry a menu label shows before the ellipsis. */
-    public static final int LABEL_CHARS = 60;
 
     private static final ClipboardHistory SHARED = new ClipboardHistory();
 
@@ -41,16 +40,21 @@ public final class ClipboardHistory {
 
     public synchronized void clear() { items.clear(); }
 
-    /** An entry as one short line for a menu: white space folded to single spaces, long text cut with an ellipsis. */
-    public static String label(String entry) {
-        return shorten(entry.strip().replaceAll("\\s+", " "), LABEL_CHARS);
+    /** An entry on one line: its white space, line breaks included, folded to single spaces, and trimmed. */
+    public static String folded(String entry) {
+        return entry.strip().replaceAll("\\s+", " ");
     }
 
-    /** {@code text} cut to at most {@code most} characters, without splitting a surrogate pair, and an ellipsis after a cut. */
-    public static String shorten(String text, int most) {
-        if (text.length() <= most) return text;
-        int end = most;
-        if (Character.isHighSurrogate(text.charAt(end - 1))) end--;
-        return text.substring(0, end) + "…";
+    /** How many lines an entry has, not counting line breaks at its start or end. */
+    public static int lines(String entry) {
+        String s = entry.strip();
+        if (s.isEmpty()) return 0;
+        int n = 1;
+        for (int i = 0; i < s.length(); i++) {
+            char ch = s.charAt(i);
+            if (ch == '\n') n++;
+            else if (ch == '\r' && (i + 1 == s.length() || s.charAt(i + 1) != '\n')) n++;
+        }
+        return n;
     }
 }

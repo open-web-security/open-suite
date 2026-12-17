@@ -3,20 +3,19 @@ package opensuite.ui;
 import opensuite.core.ClipboardHistory;
 
 import javax.swing.*;
-import javax.swing.text.BadLocationException;
 import javax.swing.text.JTextComponent;
 import javax.swing.undo.CompoundEdit;
 import javax.swing.undo.UndoManager;
 import java.awt.Toolkit;
 import java.awt.event.ActionEvent;
 import java.awt.event.KeyEvent;
-import java.util.List;
 
 /**
  * The editor keyboard shortcuts on the request and
- * response editors: undo and redo, and delete-line. Native Swing already gives
- * word and paragraph navigation, select-all and clipboard actions, so only the
- * ones Swing lacks are added here.
+ * response editors: undo and redo, delete-line, and paste from history, with
+ * copies, cuts and pastes recorded for it. Native Swing already gives word and
+ * paragraph navigation, select-all and clipboard actions, so only the ones Swing
+ * lacks are added here.
  *
  * <p>The text transforms are pure static methods so they can be tested without
  * a display.
@@ -83,22 +82,10 @@ public final class EditorKeys {
         });
 
         recordCopies(c, "cut-to-clipboard");
+        recordPastes(c);
+        // Paste from history: the box of recent copies (Ctrl+Shift+V unless rebound, through Hotkeys).
         am.put("opensuite-paste-history", new AbstractAction() {
-            @Override public void actionPerformed(ActionEvent e) {
-                if (!c.isShowing()) return;
-                JPopupMenu menu = historyMenu(c, ClipboardHistory.shared());
-                java.awt.Rectangle view = c.getVisibleRect();
-                java.awt.Point at = new java.awt.Point(view.x, view.y);
-                try {
-                    java.awt.Rectangle r = c.modelToView2D(c.getCaretPosition()).getBounds();
-                    if (view.contains(r.x, r.y)) at = new java.awt.Point(r.x, r.y + r.height);
-                } catch (BadLocationException | RuntimeException ignored) {
-                    // The popup opens at the top of the visible part instead.
-                }
-                menu.show(c, at.x, at.y);
-                if (menu.getComponent(0) instanceof JMenuItem first && first.isEnabled())
-                    MenuSelectionManager.defaultManager().setSelectedPath(new MenuElement[] {menu, first});
-            }
+            @Override public void actionPerformed(ActionEvent e) { PasteHistory.open(c); }
         });
 
         im.put(KeyStroke.getKeyStroke(KeyEvent.VK_D, MASK), "opensuite-delete-line");
@@ -134,25 +121,19 @@ public final class EditorKeys {
     }
 
     /**
-     * A menu of the recent copies, newest first; choosing one replaces the
-     * selection (or inserts at the caret) as one step of the undo history.
+     * Record in the clipboard history what the paste action takes from the
+     * clipboard, which may be what another program copied.
      */
-    static JPopupMenu historyMenu(JTextComponent c, ClipboardHistory history) {
-        JPopupMenu menu = new JPopupMenu();
-        List<String> entries = history.entries();
-        if (entries.isEmpty()) {
-            JMenuItem none = new JMenuItem("Clipboard history is empty");
-            none.setEnabled(false);
-            menu.add(none);
-        }
-        for (String entry : entries) {
-            // Copied text is not ours: shown as written, never drawn as a page.
-            JMenuItem item = new JMenuItem(Untrusted.text(ClipboardHistory.label(entry)));
-            item.setToolTipText(Untrusted.text(ClipboardHistory.shorten(entry, 200)));
-            item.addActionListener(e -> asOneEdit(c, () -> c.replaceSelection(entry)));
-            menu.add(item);
-        }
-        return menu;
+    private static void recordPastes(JTextComponent c) {
+        javax.swing.Action original = c.getActionMap().get(javax.swing.text.DefaultEditorKit.pasteAction);
+        if (original == null) return;
+        c.getActionMap().put(javax.swing.text.DefaultEditorKit.pasteAction, new AbstractAction() {
+            @Override public void actionPerformed(ActionEvent e) {
+                PasteHistory.recordClipboard();
+                original.actionPerformed(e);
+            }
+            @Override public boolean isEnabled() { return original.isEnabled(); }
+        });
     }
 
     /** The text and caret after a transform. */

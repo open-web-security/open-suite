@@ -3209,17 +3209,17 @@ public class MessageEditor extends JPanel {
         if (haveMessage) addItem(menu, "Copy prettified", Hotkeys.keyStroke(Hotkeys.bindingOf(settings(), "Copy prettified")), e -> clip(prettified()));
         addItem(menu, "Save selected text to file", null, e -> copyToFile());
         if (editable) {
-            addItem(menu, "Paste", KeyStroke.getKeyStroke(KeyEvent.VK_V, mask), e -> activeText().paste());
-            addItem(menu, "Paste from history", Hotkeys.keyStroke(Hotkeys.bindingOf(settings(), "Paste from history")),
-                    e -> {
-                        javax.swing.Action pick = activeText().getActionMap().get("opensuite-paste-history");
-                        if (pick != null) pick.actionPerformed(e);
-                    });
+            addItem(menu, "Paste", KeyStroke.getKeyStroke(KeyEvent.VK_V, mask), e -> {
+                PasteHistory.recordClipboard();
+                activeText().paste();
+            });
             addItem(menu, "Paste text from file", null, e -> pasteFromFile());
             JCheckBoxMenuItem asYouType = new JCheckBoxMenuItem("URL-encode as you type", urlEncodeAsYouType);
             asYouType.setFont(Ui.PLAIN);
             asYouType.addActionListener(e -> urlEncodeAsYouType = asYouType.isSelected());
             menu.add(asYouType);
+            addItem(menu, "Paste from history", Hotkeys.keyStroke(Hotkeys.bindingOf(settings(), "Paste from history")),
+                    e -> PasteHistory.open(activeText()));
 
             String sel = activeText().getSelectedText();
             JMenu convert = new JMenu("Convert selection");

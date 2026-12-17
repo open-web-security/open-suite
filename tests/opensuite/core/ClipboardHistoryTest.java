@@ -5,7 +5,7 @@ import opensuite.testkit.Harness;
 
 import java.util.List;
 
-/** What the clipboard history keeps, in which order, and how an entry reads in a menu. */
+/** What the clipboard history keeps, in which order, and how an entry reads on one line. */
 public final class ClipboardHistoryTest {
 
     public void run() {
@@ -45,18 +45,18 @@ public final class ClipboardHistoryTest {
             Expect.isTrue(h.entries().isEmpty(), "cleared");
         });
 
-        Harness.test("a menu label is one short line: white space is folded and a long entry is cut", () -> {
-            Expect.equal(ClipboardHistory.label("GET /a HTTP/1.1\r\nHost:   x\ty"), "GET /a HTTP/1.1 Host: x y", "folded");
-            String cut = ClipboardHistory.label("a".repeat(500));
-            Expect.equal(cut.length(), ClipboardHistory.LABEL_CHARS + 1, "cut plus an ellipsis");
-            Expect.isTrue(cut.endsWith("…"), "ends with an ellipsis");
-            Expect.equal(ClipboardHistory.label("short"), "short", "short stays");
+        Harness.test("an entry reads on one line: its white space and line breaks are folded to single spaces", () -> {
+            Expect.equal(ClipboardHistory.folded("GET /a HTTP/1.1\r\nHost:   x\ty"), "GET /a HTTP/1.1 Host: x y", "folded");
+            Expect.equal(ClipboardHistory.folded("  short \n"), "short", "trimmed");
         });
 
-        Harness.test("a cut does not split a surrogate pair", () -> {
-            String s = "a".repeat(ClipboardHistory.LABEL_CHARS - 1) + "😀😀";
-            String cut = ClipboardHistory.label(s);
-            Expect.isTrue(!Character.isHighSurrogate(cut.charAt(cut.length() - 2)), "no lone high surrogate before the ellipsis");
+        Harness.test("an entry's lines are counted, not those at its start or end", () -> {
+            Expect.equal(ClipboardHistory.lines("one"), 1, "one");
+            Expect.equal(ClipboardHistory.lines("a\r\nb\nc\rd"), 4, "every kind of line break");
+            Expect.equal(ClipboardHistory.lines("\nGET / HTTP/1.1\nHost: x\n\n"), 2, "breaks around it not counted");
+            Expect.equal(ClipboardHistory.lines("a\n\nb"), 3, "an empty line between counts");
         });
+
+        Harness.test("fifty entries are kept", () -> Expect.equal(ClipboardHistory.MOST_ENTRIES, 50, "the most kept"));
     }
 }

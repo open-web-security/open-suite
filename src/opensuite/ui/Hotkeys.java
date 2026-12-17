@@ -352,6 +352,9 @@ public final class Hotkeys {
                 if (act != null) { act.actionPerformed(new java.awt.event.ActionEvent(text, java.awt.event.ActionEvent.ACTION_PERFORMED, kit)); return true; }
             }
         }
+        // Paste from history belongs to the editor the keyboard is in. Anywhere else, a search
+        // field among them, it does nothing, rather than open the box for a nearby editor.
+        if (name.equals("Paste from history")) return false;
         for (Component c = focus; c != null; c = c.getParent()) {
             if (actOn(c, name)) return true;
             if (c instanceof JComponent jc && jc.getClientProperty(MENU) instanceof Supplier<?> menu) {
