@@ -36,9 +36,10 @@ import java.util.regex.Pattern;
 public final class MessageActions {
     private MessageActions() {}
 
-    /** Put {@code s} on the system clipboard. */
+    /** Put {@code s} on the system clipboard, and in the clipboard history. */
     public static void clip(String s) {
         Toolkit.getDefaultToolkit().getSystemClipboard().setContents(new StringSelection(s), null);
+        opensuite.core.ClipboardHistory.shared().add(s);
     }
 
     /** A bash curl command that reproduces {@code request} to {@code service}. */

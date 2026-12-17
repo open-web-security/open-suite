@@ -330,7 +330,7 @@ public class WebSocketsPanel extends JPanel {
     }
 
     private static void clip(String s) {
-        Toolkit.getDefaultToolkit().getSystemClipboard().setContents(new StringSelection(s), null);
+        opensuite.ui.MessageActions.clip(s);
     }
 
     private static JMenu sub(String text) {

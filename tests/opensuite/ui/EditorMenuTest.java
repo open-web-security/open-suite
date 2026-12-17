@@ -64,7 +64,7 @@ public final class EditorMenuTest {
             Expect.equal(got[0], List.of(
                     "Request in browser", "-",
                     "Change request method", "Cut", "Paste host / URL as request", "Copy", "Copy prettified",
-                    "Save selected text to file", "Paste", "Paste text from file", "URL-encode as you type",
+                    "Save selected text to file", "Paste", "Paste from history", "Paste text from file", "URL-encode as you type",
                     "Convert selection", "Change body encoding", "-",
                     "Save entire history", "Copy URL", "Copy as curl command (bash)", "Save item", "-",
                     "Message editor documentation", "Repeater documentation"), "items");

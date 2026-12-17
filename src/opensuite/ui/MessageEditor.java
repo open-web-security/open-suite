@@ -3197,7 +3197,10 @@ public class MessageEditor extends JPanel {
         // Editing.
         boolean editsRequest = (flags & REQUEST) != 0 && editable;
         if (editsRequest) addItem(menu, "Change request method", null, e -> toggleMethod());
-        if (editable) addItem(menu, "Cut", KeyStroke.getKeyStroke(KeyEvent.VK_X, mask), e -> activeText().cut());
+        if (editable) addItem(menu, "Cut", KeyStroke.getKeyStroke(KeyEvent.VK_X, mask), e -> {
+            opensuite.core.ClipboardHistory.shared().add(activeText().getSelectedText());
+            activeText().cut();
+        });
         if (editsRequest) addItem(menu, "Paste host / URL as request", null, e -> pasteUrlAsRequest());
         addItem(menu, "Copy", KeyStroke.getKeyStroke(KeyEvent.VK_C, mask), e -> {
             String sel = activeText().getSelectedText();
@@ -3207,6 +3210,11 @@ public class MessageEditor extends JPanel {
         addItem(menu, "Save selected text to file", null, e -> copyToFile());
         if (editable) {
             addItem(menu, "Paste", KeyStroke.getKeyStroke(KeyEvent.VK_V, mask), e -> activeText().paste());
+            addItem(menu, "Paste from history", Hotkeys.keyStroke(Hotkeys.bindingOf(settings(), "Paste from history")),
+                    e -> {
+                        javax.swing.Action pick = activeText().getActionMap().get("opensuite-paste-history");
+                        if (pick != null) pick.actionPerformed(e);
+                    });
             addItem(menu, "Paste text from file", null, e -> pasteFromFile());
             JCheckBoxMenuItem asYouType = new JCheckBoxMenuItem("URL-encode as you type", urlEncodeAsYouType);
             asYouType.setFont(Ui.PLAIN);
@@ -3454,9 +3462,7 @@ public class MessageEditor extends JPanel {
     /** The response this request pane is shown beside, so its menu can offer what is done with a response. */
     public void setRelatedResponse(java.util.function.Supplier<HttpMessage> response) { relatedResponse = response; }
 
-    private static void clip(String s) {
-        Toolkit.getDefaultToolkit().getSystemClipboard().setContents(new java.awt.datatransfer.StringSelection(s), null);
-    }
+    private static void clip(String s) { MessageActions.clip(s); }
 
     private void addItem(JComponent menu, String label, KeyStroke ks, java.awt.event.ActionListener l) {
         JMenuItem mi = new JMenuItem(label);
