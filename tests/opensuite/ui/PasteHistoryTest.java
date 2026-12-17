@@ -42,10 +42,14 @@ public final class PasteHistoryTest {
         catch (Exception e) { return null; }
     }
 
+    private static void layoutAll(Container c) {
+        c.doLayout();
+        for (Component k : c.getComponents()) if (k instanceof Container cc) layoutAll(cc);
+    }
+
     private static boolean paints(JComponent c, int w, int h, Color colour) {
         c.setSize(w, h);
-        c.doLayout();
-        for (Component k : c.getComponents()) if (k instanceof Container cc) cc.doLayout();
+        layoutAll(c);
         BufferedImage img = new BufferedImage(w, h, BufferedImage.TYPE_INT_RGB);
         Graphics2D g = img.createGraphics();
         c.paint(g);
