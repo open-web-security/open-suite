@@ -57,6 +57,58 @@ public final class DecoderTransformsTest {
             Expect.equal(Transforms.guess(gz), " gzip", "guess gzip");
         });
 
+        Harness.test("smart-decode finds every layer, one operation per layer, innermost last", () -> {
+            byte[] once = enc("base64", Bytes.bytes("hello world, hello"));
+            byte[] twice = enc("base64", once);
+            Expect.equal(Transforms.layers(once), java.util.List.of(" base64"), "one layer");
+            Expect.equal(Transforms.layers(twice), java.util.List.of(" base64", " base64"), "two layers");
+            Expect.equal(Transforms.layers(enc("base64", enc("gzip", Bytes.bytes("some compressible text text text")))),
+                    java.util.List.of(" base64", " gzip"), "base64 around gzip");
+            Expect.equal(Transforms.layers(Bytes.bytes("plain text")), java.util.List.of(), "nothing to decode");
+            Expect.equal(Transforms.layers(new byte[0]), java.util.List.of(), "empty");
+            Expect.equal(Transforms.layers(null), java.util.List.of(), "null");
+        });
+
+        Harness.test("smart-decode does not decode ordinary words that merely look like base64", () -> {
+            // "somecompressibletexttexttext" is a whole number of base64 groups; decoded it is gibberish.
+            byte[] words = Bytes.bytes("some compressible text text text");
+            Expect.equal(Transforms.layers(enc("base64", words)), java.util.List.of(" base64"), "stops at the words");
+        });
+
+        Harness.test("a hex layer whose length also suits base64 is still decoded, and short words are left alone", () -> {
+            byte[] hex = Bytes.bytes("75736572");   // "user"
+            Expect.equal(Transforms.layers(hex), java.util.List.of(" ascii hex"), "hex, not base64 gibberish");
+            Expect.equal(Transforms.layers(enc("base64", Bytes.bytes("Kyle"))), java.util.List.of(" base64"), "Kyle stays");
+            Expect.equal(Transforms.layers(enc("base64", Bytes.bytes("ICBM"))), java.util.List.of(" base64"), "ICBM stays");
+            Expect.equal(Transforms.layers(enc("base64", hex)), java.util.List.of(" base64", " ascii hex"), "hex inside base64");
+        });
+
+        Harness.test("smart-decode stops at eight layers", () -> {
+            byte[] data = Bytes.bytes("hello");
+            for (int i = 0; i < Transforms.MOST_LAYERS + 3; i++) data = enc("base64", data);
+            Expect.equal(Transforms.layers(data).size(), Transforms.MOST_LAYERS, "capped");
+        });
+
+        Harness.test("the Smart decode button opens one pane per layer found", () -> {
+            byte[] data = Bytes.bytes("hello world, hello");
+            for (int i = 0; i < 3; i++) data = enc("base64", data);
+            String text = Bytes.str(data);
+            int[] count = new int[1];
+            String[] last = new String[1];
+            try {
+                DecoderTool[] tool = new DecoderTool[1];
+                javax.swing.SwingUtilities.invokeAndWait(() -> { tool[0] = new DecoderTool(); tool[0].restoreState(text); });
+                javax.swing.SwingUtilities.invokeAndWait(() -> { });   // the pane's rerun, queued by the new text, has now run
+                javax.swing.SwingUtilities.invokeAndWait(() -> {
+                    tool[0].smartDecodeFirst();
+                    count[0] = tool[0].stageCount();
+                    last[0] = tool[0].stageText(count[0] - 1);
+                });
+            } catch (Exception e) { throw new RuntimeException(e); }
+            Expect.equal(count[0], 4, "the first pane and one per layer");
+            Expect.equal(last[0], "hello world, hello", "the innermost text");
+        });
+
         Harness.test("expanded named HTML entities decode to their code points", () -> {
             byte[] copy = dec("html", "&copy;");
             Expect.equal(copy.length, 1, "copyright is one Latin-1 byte");

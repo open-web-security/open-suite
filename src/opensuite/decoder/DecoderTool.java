@@ -140,6 +140,11 @@ public class DecoderTool implements ToolModule {
         relayout();
     }
 
+    // Hooks for tests.
+    void smartDecodeFirst() { stages.get(0).smartDecode(); }
+    int stageCount() { return stages.size(); }
+    String stageText(int i) { return stages.get(i).area.getText(); }
+
     private void apply(Stage s, String kind, String name) {
         s.opKind = kind;
         s.opName = name;
@@ -284,7 +289,7 @@ public class DecoderTool implements ToolModule {
         final JComboBox<String> encode = Ui.combo(Transforms.encodeItems());
         final JComboBox<String> hash = Ui.combo(Transforms.hashItems());
         final JComboBox<String> cryptoBox = Ui.combo(CryptoOps.items());
-        final JButton smart = Ui.button("Smart decode", "Detect the encoding and decode one layer");
+        final JButton smart = Ui.button("Smart decode", "Detect and decode each layer (up to " + Transforms.MOST_LAYERS + "), one pane per layer");
         final JLabel error = Ui.label(" ");
         final JPanel panel = new JPanel(new BorderLayout(10, 0));
 
@@ -427,16 +432,21 @@ public class DecoderTool implements ToolModule {
 
         private void smartDecode() {
             if (updating) return;
-            String guess = Transforms.guess(data);
-            if (guess == null) {
+            java.util.List<String> layers = Transforms.layers(data);
+            if (layers.isEmpty()) {
                 showError("no encoding recognised");
                 return;
             }
-            select(decode, guess);
-            reset(encode);
-            reset(hash);
-            apply(this, Transforms.DECODE, guess);
-            showOpColour();
+            // One pane per layer: each result opens below, and the next layer is decoded from it.
+            Stage at = this;
+            for (String guess : layers) {
+                select(at.decode, guess);
+                reset(at.encode);
+                reset(at.hash);
+                apply(at, Transforms.DECODE, guess);
+                at.showOpColour();
+                at = stages.get(stages.indexOf(at) + 1);
+            }
         }
 
         void showError(String message) {

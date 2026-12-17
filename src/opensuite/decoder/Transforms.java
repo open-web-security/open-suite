@@ -149,30 +149,79 @@ final class Transforms {
      * nothing recognisable would change the data.
      */
     static String guess(byte[] data) {
-        if (data == null || data.length == 0) return null;
+        java.util.List<String> all = candidates(data);
+        return all.isEmpty() ? null : all.get(0);
+    }
+
+    /** Every decode that would change the data and that the data looks like, most likely first. */
+    static java.util.List<String> candidates(byte[] data) {
+        java.util.List<String> out = new java.util.ArrayList<>();
+        if (data == null || data.length == 0) return out;
         // gzip has an unambiguous magic number, so it is safe to recognise.
-        if (data.length >= 2 && (data[0] & 0xff) == 0x1f && (data[1] & 0xff) == 0x8b) {
-            String hit = ifChanged("gzip", data);
-            if (hit != null) return hit;
-        }
+        if (data.length >= 2 && (data[0] & 0xff) == 0x1f && (data[1] & 0xff) == 0x8b) add(out, ifChanged("gzip", data));
         String s = Bytes.str(data);
-        if (PERCENT.matcher(s).find()) {
-            String hit = ifChanged("url", data);
-            if (hit != null) return hit;
+        if (PERCENT.matcher(s).find()) add(out, ifChanged("url", data));
+        if (ENTITY.matcher(s).find()) add(out, ifChanged("html", data));
+        if (looksBase64(s)) add(out, ifChanged("base64", data));
+        if (looksAsciiHex(s)) add(out, ifChanged("ascii hex", data));
+        return out;
+    }
+
+    private static void add(java.util.List<String> out, String hit) { if (hit != null) out.add(hit); }
+
+    /** The most layers smart decode takes off in one go, so data that keeps decoding cannot run on without end. */
+    static final int MOST_LAYERS = 8;
+
+    /**
+     * The decodes smart decode would apply one after the other, as decode menu
+     * items, outermost first: each is guessed from the result of the one before,
+     * up to {@link #MOST_LAYERS}. Empty when nothing is recognised.
+     */
+    static java.util.List<String> layers(byte[] data) {
+        java.util.List<String> out = new java.util.ArrayList<>();
+        byte[] current = data;
+        while (out.size() < MOST_LAYERS) {
+            String chosen = null;
+            byte[] decoded = null;
+            for (String guess : candidates(current)) {
+                byte[] d;
+                try { d = decode(guess.trim(), current); }
+                catch (Exception e) { continue; }
+                // Several decodes can fit (hex of a length divisible by four is also base64): take the
+                // first that gives back readable data, else, for the first layer, the first that fits.
+                if (readable(d)) { chosen = guess; decoded = d; break; }
+                if (out.isEmpty() && chosen == null) { chosen = guess; decoded = d; }
+            }
+            if (chosen == null) break;
+            // The first layer is taken on the guess alone, as before. Deeper ones must give back
+            // text or compressed data: ordinary words look like base64 too, and decoding them
+            // would only bury the real result under gibberish.
+            if (!out.isEmpty() && !readable(decoded)) break;
+            out.add(chosen);
+            current = decoded;
         }
-        if (ENTITY.matcher(s).find()) {
-            String hit = ifChanged("html", data);
-            if (hit != null) return hit;
+        return out;
+    }
+
+    /** Whether bytes are gzip data, or UTF-8 text of mostly letters and digits with no control characters other than tab and line ends. */
+    private static boolean readable(byte[] data) {
+        if (data.length >= 2 && (data[0] & 0xff) == 0x1f && (data[1] & 0xff) == 0x8b) return true;
+        try {
+            String s = java.nio.charset.StandardCharsets.UTF_8.newDecoder()
+                    .onMalformedInput(java.nio.charset.CodingErrorAction.REPORT)
+                    .onUnmappableCharacter(java.nio.charset.CodingErrorAction.REPORT)
+                    .decode(java.nio.ByteBuffer.wrap(data)).toString();
+            int words = 0;
+            for (int i = 0; i < s.length(); i++) {
+                char c = s.charAt(i);
+                if (c < 0x20 && c != '\t' && c != '\r' && c != '\n' || c == 0x7f) return false;
+                if (Character.isLetterOrDigit(c)) words++;
+            }
+            // Short junk such as "+)^" has no control characters but is not text: most of text is letters and digits.
+            return !s.isEmpty() && words * 2 >= s.length();
+        } catch (java.nio.charset.CharacterCodingException e) {
+            return false;
         }
-        if (looksBase64(s)) {
-            String hit = ifChanged("base64", data);
-            if (hit != null) return hit;
-        }
-        if (looksAsciiHex(s)) {
-            String hit = ifChanged("ascii hex", data);
-            if (hit != null) return hit;
-        }
-        return null;
     }
 
     private static String ifChanged(String name, byte[] data) {
