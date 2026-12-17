@@ -29,6 +29,9 @@ jobs:
       matrix:
         os: [ubuntu-latest, macos-15-intel, windows-latest]
     runs-on: ${{ matrix.os }}
+    # A full run takes about a quarter of an hour. Past half an hour something has stuck, and the job is
+    # stopped rather than left to GitHub's six-hour limit.
+    timeout-minutes: 30
     # The scripts are bash everywhere; on Windows that is Git Bash.
     defaults:
       run:

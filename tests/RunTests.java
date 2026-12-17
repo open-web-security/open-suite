@@ -9,6 +9,22 @@ import opensuite.testkit.Harness;
 public final class RunTests {
 
     public static void main(String[] args) {
+        int code;
+        try {
+            code = runAll();
+        } catch (Throwable stopped) {
+            // A suite that throws outside its tests ends the run here, with the failures so far, rather than leaving
+            // the process running: a server or window it left open would keep it alive until the job is killed.
+            System.out.println();
+            System.out.println("The run stopped in a suite: " + stopped);
+            stopped.printStackTrace(System.out);
+            Harness.report();
+            code = 1;
+        }
+        System.exit(code);
+    }
+
+    private static int runAll() {
         System.out.println("Open Suite tests");
         System.out.println();
         // The app's own look, as Main sets it, so a window a test opens looks like the real one.
@@ -332,6 +348,6 @@ public final class RunTests {
         new opensuite.extensions.ScanCheckTabTest().run();
         new opensuite.ui.StartupDialogOpenTest().run();
 
-        System.exit(Harness.report());
+        return Harness.report();
     }
 }

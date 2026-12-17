@@ -28,7 +28,13 @@ public final class McpAgentsTest {
      */
     static void clearAgents() {
         SuiteContext any = new SuiteContext();
-        for (String k : new String[] { Agents.KEY, Agents.ALL_PAUSED, McpService.RUN, McpService.PORT }) any.settings().remove(k);
+        try {
+            for (String k : new String[] { Agents.KEY, Agents.ALL_PAUSED, McpService.RUN, McpService.PORT }) any.settings().remove(k);
+        } finally {
+            // This context's MCP service read the agents before they were removed, and removing the run and port
+            // settings makes it start its server on 9877. Left open, that server kept a failed run from ever ending.
+            any.mcp().close();
+        }
     }
 
     private static SuiteContext fresh() {
