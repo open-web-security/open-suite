@@ -224,7 +224,7 @@ public class MessageEditor extends JPanel {
 
     List<String> inspectorShows() { return inspector.titles.isEmpty() ? List.of(inspector.card) : List.copyOf(inspector.titles); }
     private final JPanel flyout = new JPanel(new BorderLayout());
-    private final JTextArea notesArea = new JTextArea();
+    private final NotesEditor notesArea = new NotesEditor(null);
     private VerticalTab inspectorBtn, notesBtn, actionsBtn;
     private final CustomActionsPanel customActions = new CustomActionsPanel(this);
 
@@ -701,7 +701,6 @@ public class MessageEditor extends JPanel {
     private JComponent buildRightDock() {
         flyout.setVisible(false);
         flyout.setPreferredSize(new Dimension(314 + 15 * Ui.fontGrowth(), 10));   // 344 at 13px, as measured
-        notesArea.setFont(Ui.MONO);
 
         inspectorBtn = new VerticalTab("Inspector", VerticalTab.inspectorMark());
         notesBtn = new VerticalTab("Notes", VerticalTab.notesMark());
@@ -835,12 +834,9 @@ public class MessageEditor extends JPanel {
         return new ImageIcon(img);
     }
 
-    /** The Notes flyout: a plain place to write, with nothing above it. */
+    /** The Notes flyout: notes that format as they are typed, with their toolbar above them. */
     private JComponent notesPanel() {
-        JPanel p = new JPanel(new BorderLayout());
-        p.setOpaque(false);
-        p.add(Ui.scroll(notesArea), BorderLayout.CENTER);
-        return p;
+        return notesArea;
     }
 
     private static Icon textGlyph(String text, boolean bold, boolean italic) {

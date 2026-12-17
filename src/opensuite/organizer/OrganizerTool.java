@@ -29,7 +29,7 @@ public class OrganizerTool implements ToolModule {
     private JTable table;
     private MessageEditor reqView, respView;
     private opensuite.ui.MessagePair pair;
-    private NotesPane notes;
+    private opensuite.ui.NotesEditor notes;
     private final CardLayout tableCards = new CardLayout();
     private final CardLayout contentsCards = new CardLayout();
     private JPanel contentsArea;
@@ -140,7 +140,7 @@ public class OrganizerTool implements ToolModule {
 
         reqView = new MessageEditor(ctx, MessageEditor.REQUEST, false);
         respView = new MessageEditor(ctx, MessageEditor.RESPONSE, false);
-        notes = new NotesPane(text -> saveNotes(text));
+        notes = new opensuite.ui.NotesEditor(text -> saveNotes(text));
 
         // The table, or a centred empty-state hint when nothing is saved yet.
         tableArea = new JPanel(tableCards);
@@ -150,7 +150,11 @@ public class OrganizerTool implements ToolModule {
         opensuite.ui.MessagePair viewers = new opensuite.ui.MessagePair(reqView, respView);
         this.pair = viewers;
 
-        JSplitPane lower = new JSplitPane(JSplitPane.VERTICAL_SPLIT, viewers, notes);
+        // The notes under a heading of their own, as before; the editor brings its toolbar.
+        JPanel notesPanel = new JPanel(new BorderLayout());
+        notesPanel.add(Ui.bold(" Notes"), BorderLayout.NORTH);
+        notesPanel.add(notes, BorderLayout.CENTER);
+        JSplitPane lower = new JSplitPane(JSplitPane.VERTICAL_SPLIT, viewers, notesPanel);
         lower.setDividerSize(1);
         Ui.balance(lower, 0.75);
 
@@ -420,7 +424,7 @@ public class OrganizerTool implements ToolModule {
         if (it == null) { reqView.setMessage(new HttpService("", 0, false), new HttpMessage(new byte[0])); return; }
         reqView.setMessage(it.service, it.request == null ? new HttpMessage(new byte[0]) : it.request);
         respView.setMessage(it.service, it.response == null ? new HttpMessage(new byte[0]) : it.response, it.request);
-        notes.setText(it.notes);
+        notes.setMarkdown(it.notes);
     }
 
     private void saveNotes(String text) {
