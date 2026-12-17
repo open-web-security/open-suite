@@ -49,10 +49,11 @@ public final class Unbuilt {
     // ---- Registry of unbuilt features = the roadmap ------------------------
     // Declaration order is the order shown on the roadmap, grouped by tool.
 
-    public static final Unbuilt EXT_SCRIPTS = of("OT-EXT-SCRIPTS", "Extensions > Script library > Running saved scripts from the tools");
+    // Script mode where it is greyed: the rule window, and the WebSockets history filter with its Convert to script.
+    public static final Unbuilt PROXY_MR_SCRIPT = of("OT-PROXY-MR-SCRIPT", "Proxy > Match and replace > Script mode in the rule window");
+    public static final Unbuilt PROXY_WS_FILTER_SCRIPT = of("OT-PROXY-WS-FILTER-SCRIPT", "Proxy > WebSockets history filter > Script mode, and Convert to script");
 
     // The message editor's own marks, above a message.
-    public static final Unbuilt PROXY_MR_SCRIPT = of("OT-PROXY-MR-SCRIPT", "Proxy > Match and replace > Script mode in the rule window");
     public static final Unbuilt EDITOR_HIDE_EDITING = of("OT-EDITOR-HIDE-EDITING", "Message editor > Hide specified headers, in a message that is being edited");
 
     // The custom scan configuration: every entry is a greyed control on that one page. Each names

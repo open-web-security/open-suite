@@ -1,13 +1,23 @@
 package opensuite.websocket;
 
+import opensuite.ui.Glyphs;
+import opensuite.ui.Theme;
 import opensuite.ui.Ui;
+import opensuite.ui.Unbuilt;
 
 import javax.swing.*;
 import javax.swing.border.TitledBorder;
 import java.awt.*;
 
-/** The "WebSockets history filter" window: four boxes in a row, the buttons beneath. */
+/**
+ * The "WebSockets history filter" window: Settings mode and Script mode above, four
+ * boxes in a row, the buttons beneath. Script mode, and Convert to script with it, is
+ * not built yet: both are greyed with the roadmap's code.
+ */
 final class WsFilterDialog extends JDialog {
+    /** What the greyed Script mode controls say. */
+    static final String SCRIPT_NOT_YET = "Script mode: not yet implemented (" + Unbuilt.PROXY_WS_FILTER_SCRIPT.code() + ")";
+
     private final WsHistoryFilter f, opened;
     private final Runnable onApply;
     private final JCheckBox inScope, hideOut, hideIn, regex, caseSensitive, negative, notes, highlighted;
@@ -64,16 +74,38 @@ final class WsFilterDialog extends JDialog {
         apply.addActionListener(e -> commit());
         applyClose.addActionListener(e -> { commit(); dispose(); });
 
+        JButton convert = Ui.button("Convert to script", SCRIPT_NOT_YET);
+        convert.setIcon(Glyphs.exchange(14, Theme.TEXT));
+        convert.setIconTextGap(6);
+        convert.setEnabled(false);
+
         JPanel left = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 6));
         left.add(showAll); left.add(revert);
         JPanel right = new JPanel(new FlowLayout(FlowLayout.RIGHT, 6, 6));
-        right.add(cancel); right.add(apply); right.add(applyClose);
+        JSeparator rule = new JSeparator(SwingConstants.VERTICAL);
+        rule.setPreferredSize(new Dimension(1, 22));
+        right.add(rule); right.add(Box.createHorizontalStrut(6));
+        right.add(convert); right.add(cancel); right.add(apply); right.add(applyClose);
         JPanel buttons = new JPanel(new BorderLayout());
         buttons.setBorder(Ui.pad(0, 6, 6, 6));
         buttons.add(left, BorderLayout.WEST);
         buttons.add(right, BorderLayout.EAST);
 
+        // Settings mode and Script mode at the left, as the HTTP history filter has them; help at the right.
+        JPanel modes = Ui.segmented(i -> { }, "Settings mode", "Script mode");
+        Component scriptMode = modes.getComponent(modes.getComponentCount() - 1);
+        scriptMode.setEnabled(false);
+        if (scriptMode instanceof JComponent jc) jc.setToolTipText(SCRIPT_NOT_YET);
+        JButton help = Glyphs.button(Glyphs.help(20, Theme.TEXT), "About the filter", () -> JOptionPane.showMessageDialog(this,
+                "The history lists only the messages that pass every part of the filter set here.\n"
+              + "Apply puts it in force; Show all clears it.", getTitle(), JOptionPane.INFORMATION_MESSAGE));
+        JPanel top = new JPanel(new BorderLayout());
+        top.setBorder(Ui.pad(12, 12, 0, 12));
+        top.add(modes, BorderLayout.WEST);
+        top.add(help, BorderLayout.EAST);
+
         JPanel root = new JPanel(new BorderLayout());
+        root.add(top, BorderLayout.NORTH);
         root.add(grid, BorderLayout.CENTER);
         root.add(buttons, BorderLayout.SOUTH);
         getRootPane().setDefaultButton(applyClose);

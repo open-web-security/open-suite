@@ -85,5 +85,61 @@ public final class WebSocketsHistoryTest {
             Expect.equal(frames[0], 1, "the message went as a WebSocket message");
             Expect.equal(http[0], 0, "and never as an HTTP request");
         });
+
+        Harness.test("the filter window offers Settings mode, greys Script mode and Convert to script with their roadmap code, and still applies", () -> {
+            if (java.awt.GraphicsEnvironment.isHeadless()) return;
+            int[] applied = {0};
+            WsHistoryFilter f = new WsHistoryFilter();
+            java.util.List<javax.swing.AbstractButton> buttons = new java.util.ArrayList<>();
+            javax.swing.JDialog[] w = new javax.swing.JDialog[1];
+            try {
+                javax.swing.SwingUtilities.invokeAndWait(() -> {
+                    w[0] = new WsFilterDialog(null, f, () -> applied[0]++);
+                    java.awt.Container root = w[0].getContentPane();
+                    root.setSize(root.getPreferredSize());
+                    layoutAll(root);
+                    java.awt.image.BufferedImage img = new java.awt.image.BufferedImage(root.getWidth(), root.getHeight(), java.awt.image.BufferedImage.TYPE_INT_RGB);
+                    java.awt.Graphics2D g = img.createGraphics();
+                    root.paint(g);
+                    g.dispose();
+                    boolean ink = false;
+                    for (int y = 0; y < img.getHeight() && !ink; y += 3) for (int x = 0; x < img.getWidth(); x += 3)
+                        if (img.getRGB(x, y) != img.getRGB(0, 0)) { ink = true; break; }
+                    Expect.isTrue(ink, "it paints");
+                    collect(root, buttons);
+                });
+                javax.swing.AbstractButton settings = find(buttons, "Settings mode"), script = find(buttons, "Script mode"),
+                        convert = find(buttons, "Convert to script"), apply = find(buttons, "Apply");
+                String code = opensuite.ui.Unbuilt.PROXY_WS_FILTER_SCRIPT.code();
+                Expect.isTrue(settings != null && settings.isSelected() && settings.isEnabled(), "Settings mode chosen");
+                Expect.isTrue(script != null && !script.isEnabled() && script.getToolTipText().contains(code), "Script mode greyed, with its code");
+                Expect.isTrue(convert != null && !convert.isEnabled() && convert.getToolTipText().contains(code), "Convert to script greyed, with its code");
+                f.hideOutgoing = false;
+                javax.swing.SwingUtilities.invokeAndWait(() -> { find(buttons, "Hide outgoing messages").doClick(); apply.doClick(); });
+                Expect.equal(applied[0], 1, "Apply applies");
+                Expect.isTrue(f.hideOutgoing, "with what was ticked");
+            } catch (Exception e) {
+                throw new RuntimeException(e);
+            } finally {
+                if (w[0] != null) w[0].dispose();
+            }
+        });
+    }
+
+    private static void layoutAll(java.awt.Container c) {
+        c.doLayout();
+        for (java.awt.Component k : c.getComponents()) if (k instanceof java.awt.Container kc) layoutAll(kc);
+    }
+
+    private static void collect(java.awt.Container c, java.util.List<javax.swing.AbstractButton> out) {
+        for (java.awt.Component k : c.getComponents()) {
+            if (k instanceof javax.swing.AbstractButton b) out.add(b);
+            if (k instanceof java.awt.Container kc) collect(kc, out);
+        }
+    }
+
+    private static javax.swing.AbstractButton find(java.util.List<javax.swing.AbstractButton> all, String text) {
+        for (javax.swing.AbstractButton b : all) if (text.equals(b.getText())) return b;
+        return null;
     }
 }
