@@ -53,6 +53,15 @@ public final class NotesEditorTest {
         catch (javax.swing.text.BadLocationException e) { throw new RuntimeException(e); }
     }
 
+    private static <T extends Component> List<T> all(Container c, Class<T> type) {
+        List<T> out = new ArrayList<>();
+        for (Component k : c.getComponents()) {
+            if (type.isInstance(k)) out.add(type.cast(k));
+            if (k instanceof Container cc) out.addAll(all(cc, type));
+        }
+        return out;
+    }
+
     private static boolean paints(JComponent c, int w, int h) {
         c.setSize(w, h);
         layout(c);
@@ -197,6 +206,16 @@ public final class NotesEditorTest {
             String huge = "x".repeat(NotesEditor.MOST_CHARS + 10);
             n.setMarkdown(huge);
             Expect.equal(n.markdown().length(), huge.length(), "kept whole");
+        }));
+
+        Harness.test("the Notes panel beside a message editor is this editor, made when the panel is first opened", () -> edt(() -> {
+            MessageEditor ed = new MessageEditor(new opensuite.core.SuiteContext(), MessageEditor.REQUEST, true);
+            Expect.isTrue(all(ed, NotesEditor.class).isEmpty(), "not made before it is opened");
+            VerticalTab notes = null;
+            for (VerticalTab v : all(ed, VerticalTab.class)) if ("Notes".equals(v.getText())) notes = v;
+            Expect.isTrue(notes != null, "the editor has its Notes tab");
+            notes.doClick();
+            Expect.equal(all(ed, NotesEditor.class).size(), 1, "opened, the panel holds the notes editor");
         }));
 
         Harness.test("Open in new window moves the notes into a window of their own, and Re-attach brings them back", () -> {
