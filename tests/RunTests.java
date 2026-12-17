@@ -14,6 +14,7 @@ public final class RunTests {
         // The app's own look, as Main sets it, so a window a test opens looks like the real one.
         opensuite.ui.Theme.install();
         opensuite.mcp.McpServerTest.run();
+        new opensuite.mcp.McpAgentsTest().run();
 
         new opensuite.core.ParameterParsingTest().run();
         new opensuite.core.MessageFramingRegressionTest().run();

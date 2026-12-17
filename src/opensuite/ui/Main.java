@@ -133,6 +133,7 @@ public class Main {
             ctx.wsStore().useDiskStore(home.resolve("ws-traffic"));
             SuiteFrame frame = new SuiteFrame(ctx, TITLE);
             ctx.restApi().sync();   // listens only if Settings > Suite > REST API has it running
+            ctx.mcp().sync();       // listens only while Settings > AI has it on and there is an agent to serve
             // Settings > Suite > Performance: the memory limit goes to the launchers, the log runs while ticked.
             opensuite.core.Launch.writeMemoryFile(ctx.settings(), home);
             ctx.settings().addListener(key -> {

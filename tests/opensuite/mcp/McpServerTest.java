@@ -12,8 +12,12 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Duration;
+import java.util.List;
 
 public final class McpServerTest {
+    /** The token of the one agent the requests here come from. */
+    private static String token;
+
     private McpServerTest() {}
 
     public static void run() {
@@ -68,11 +72,18 @@ public final class McpServerTest {
                 capture(service, message, caption, mode);
             }
         });
-        try (var server = new McpServer(context, 0); var client = HttpClient.newHttpClient()) {
-            server.setToolCallListener((name, allowed) -> {
-                lastToolCall.set(name);
-                lastToolAllowed.set(allowed);
-            });
+        // One agent, whose token every request here carries; its record tells which tool was called and whether it went ahead.
+        Agents agents = new Agents(context.settings());
+        token = agents.add("Test agent");
+        Agents.Agent agent = agents.all().get(0);
+        agents.addCallListener(() -> {
+            List<Agents.Call> calls = agent.calls();
+            Agents.Call last = calls.get(calls.size() - 1);
+            lastToolCall.set(last.tool());
+            lastToolAllowed.set("Done".equals(last.outcome()));
+        });
+        try (var server = new McpServer(context, 0, agents); var client = HttpClient.newHttpClient()) {
+            server.setToolCallAuthorizer((who, tool) -> true);
             String init = """
                     {"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25"}}
                     """;
@@ -83,7 +94,6 @@ public final class McpServerTest {
             check(send(client, authenticated(server).GET()).statusCode() == 405, "GET without SSE");
             check("2025-11-25".equals(post(client, server, init).get("result").get("protocolVersion").asString()),
                     "version negotiation");
-            checkStdio(server, init);
             checkModern(client, server);
             check(send(client, authenticated(server).POST(HttpRequest.BodyPublishers.ofString(
                     "{\"jsonrpc\":\"2.0\",\"method\":\"notifications/initialized\"}"))).statusCode() == 202,
@@ -91,11 +101,11 @@ public final class McpServerTest {
             check(post(client, server, "{\"jsonrpc\":\"2.0\",\"id\":2,\"method\":\"tools/list\"}")
                     .get("result").get("tools").asArray().size() == 30, "tool discovery");
             check(McpServer.toolSummaries().size() == 30
-                    && McpServer.toolSummaries().stream().anyMatch(s -> s.equals("create_repeater — changes local state"))
-                    && McpServer.toolSummaries().stream().anyMatch(s -> s.equals("create_repeater_tab — changes local state"))
-                    && McpServer.toolSummaries().stream().anyMatch(s -> s.equals("create_repeater_tab_http2 — changes local state"))
-                    && McpServer.toolSummaries().stream().anyMatch(s -> s.equals("set_active_editor_contents — changes local state"))
-                    && McpServer.toolSummaries().stream().anyMatch(s -> s.equals("set_task_execution_engine_state — changes local state")),
+                    && McpServer.toolSummaries().stream().anyMatch(s -> s.equals("create_repeater: changes local state"))
+                    && McpServer.toolSummaries().stream().anyMatch(s -> s.equals("create_repeater_tab: changes local state"))
+                    && McpServer.toolSummaries().stream().anyMatch(s -> s.equals("create_repeater_tab_http2: changes local state"))
+                    && McpServer.toolSummaries().stream().anyMatch(s -> s.equals("set_active_editor_contents: changes local state"))
+                    && McpServer.toolSummaries().stream().anyMatch(s -> s.equals("set_task_execution_engine_state: changes local state")),
                     "UI tool inventory labels local changes");
             JsonValue page = call(client, server, "get_http_traffics", "{\"limit\":1}").get("structuredContent");
             check("get_http_traffics".equals(lastToolCall.get()) && Boolean.TRUE.equals(lastToolAllowed.get()),
@@ -294,7 +304,7 @@ public final class McpServerTest {
             var user = call(client, server, "output_user_options", "{}").get("structuredContent");
             check("Monospaced 15pt".equals(user.get("user_options").get("editorFont").asString())
                     && !user.raw().contains("fixture-secret"), "allowlisted user options");
-            server.setToolCallAuthorizer(tool -> false);
+            server.setToolCallAuthorizer((who, tool) -> false);
             check(call(client, server, "set_project_options", "{\"advancedScopeEditor\":true}").get("isError").asBoolean()
                     && !context.settings().getBool(opensuite.core.ProjectOptions.SCOPE_ADVANCED, false)
                     && Boolean.FALSE.equals(lastToolAllowed.get()), "denied local change is not applied");
@@ -305,7 +315,7 @@ public final class McpServerTest {
                     "{\"pseudoHeaders\":{\":method\":\"GET\",\":path\":\"/\"},\"headers\":{},\"requestBody\":\"\",\"targetHostname\":\"h2.fixture.test\",\"targetPort\":443,\"usesHttps\":true}")
                     .get("isError").asBoolean() && draft.get() == null && Boolean.FALSE.equals(lastToolAllowed.get()),
                     "denied HTTP/2 Repeater draft does not reach the local tool sink");
-            server.setToolCallAuthorizer(tool -> true);
+            server.setToolCallAuthorizer((who, tool) -> true);
             check(!call(client, server, "set_task_execution_engine_state", "{\"running\":false}")
                     .get("structuredContent").get("running").asBoolean() && taskPaused.get(),
                     "confirmed task state change pauses running work");
@@ -458,30 +468,6 @@ public final class McpServerTest {
         return send(client, builder.POST(HttpRequest.BodyPublishers.ofString(request)));
     }
 
-    private static void checkStdio(McpServer server, String init) throws Exception {
-        var executable = java.nio.file.Path.of(System.getProperty("java.home"), "bin",
-                opensuite.core.Os.WINDOWS ? "java.exe" : "java");
-        var command = new ProcessBuilder(executable.toString(), "-cp", System.getProperty("java.class.path"),
-                McpStdio.class.getName(), server.endpoint());
-        command.environment().put("OPENSUITE_MCP_TOKEN", server.token());
-        command.redirectError(ProcessBuilder.Redirect.INHERIT);
-        var process = command.start();
-        try {
-            try (var stdin = process.getOutputStream()) {
-                String messages = init.strip() + "\n{\"jsonrpc\":\"2.0\",\"method\":\"notifications/initialized\"}\n";
-                stdin.write(messages.getBytes(java.nio.charset.StandardCharsets.UTF_8));
-            }
-            check(process.waitFor(10, java.util.concurrent.TimeUnit.SECONDS) && process.exitValue() == 0,
-                    "stdio bridge exits cleanly");
-            var replies = new String(process.getInputStream().readAllBytes(), java.nio.charset.StandardCharsets.UTF_8)
-                    .lines().toList();
-            check(replies.size() == 1 && JsonValue.parse(replies.getFirst()).get("id").asInt() == 1,
-                    "stdio emits one line per response and skips notifications");
-        } finally {
-            process.destroyForcibly();
-        }
-    }
-
     private static JsonValue call(HttpClient client, McpServer server, String name, String arguments) throws Exception {
         String request = """
                 {"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"%s","arguments":%s}}
@@ -496,7 +482,7 @@ public final class McpServerTest {
     }
 
     private static HttpRequest.Builder authenticated(McpServer server) {
-        return request(server).header("Authorization", "Bearer " + server.token());
+        return request(server).header("Authorization", "Bearer " + token);
     }
 
     private static HttpResponse<String> send(HttpClient client, HttpRequest.Builder request) throws Exception {

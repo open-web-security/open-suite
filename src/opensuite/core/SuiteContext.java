@@ -191,6 +191,10 @@ public class SuiteContext {
     /** The service of Settings > Suite > REST API. */
     public RestApi restApi() { return restApi; }
 
+    private final opensuite.mcp.McpService mcp = new opensuite.mcp.McpService(this);
+    /** The MCP server for agents, run as Settings > AI and the Agents tool say. */
+    public opensuite.mcp.McpService mcp() { return mcp; }
+
     /** The log files of Settings > Project > Logging. */
     public TrafficLog trafficLog() { return trafficLog; }
     public opensuite.oast.Collaborator collaborator() { return collaborator; }

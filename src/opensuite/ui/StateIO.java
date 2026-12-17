@@ -586,7 +586,7 @@ public final class StateIO {
      * cannot make them instead.
      */
     static final String[] NOT_FROM_A_FILE = {
-            "ext.", "rest.", "logging.", "tls.ca.", "tls.java.", "suite.install",
+            "ext.", "rest.", "mcp.", "logging.", "tls.ca.", "tls.java.", "suite.install",
             "startup.trustProjects", "browser.noSandbox", "browser.relaxSecurity", "render.allowHttp" };
 
     /**
@@ -594,7 +594,7 @@ public final class StateIO {
      * computer (a folder, a directory, a file, a path) may not: where things are read from and written to here is not for a file
      * from elsewhere to say.
      */
-    static boolean fromAFile(String key) {
+    public static boolean fromAFile(String key) {
         if (key == null) return false;
         for (String prefix : NOT_FROM_A_FILE) if (key.startsWith(prefix)) return false;
         return !namesAPlace(key);

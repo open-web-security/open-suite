@@ -48,7 +48,7 @@ public final class SettingsDialog {
     /** The categories, for callers that open the dialog at one. */
     public static final String[] CATEGORIES = {
         "General", "Proxy", "Intruder", "Repeater", "Sequencer", "Comparer", "Browser",
-        "Project", "Sessions", "Suite", "Extensions", "Configuration library",
+        "Project", "Sessions", "Suite", "AI", "Extensions", "Configuration library",
     };
 
     /** Claim a category. The supplier is called each time the dialog opens. */
@@ -109,6 +109,8 @@ public final class SettingsDialog {
         out.add(new Page("Suite", "Temporary files location", () -> SuitePages.tempFiles(ctx)));
         out.add(new Page("Suite", "Startup behavior", () -> SuitePages.startup(ctx)));
         out.add(new Page("Suite", "Shutdown behavior", () -> SuitePages.shutdown(ctx)));
+        // AI
+        out.add(new Page(null, "AI", () -> opensuite.ui.settings.AiPages.ai(ctx)));
         // Extensions
         out.add(new Page("Extensions", "Core extension settings", registered("Extensions")));
         return out;
@@ -135,6 +137,7 @@ public final class SettingsDialog {
             case "Collaborator" -> "Project > Collaborator";
             case "Tasks" -> "Project > Tasks";
             case "Sessions" -> "Sessions";
+            case "AI" -> "AI";
             case "Suite" -> "Suite > Performance";
             case "Extensions" -> "Extensions > Core extension settings";
             case "Configuration library" -> "Configuration library";
@@ -216,7 +219,7 @@ public final class SettingsDialog {
                     // and every section with its scope badge and its settings mark.
                     op.setPageInsets(10, 10, 10);
                     undo.add(() -> op.setPageInsets(0, 0, 0));
-                    boolean userPage = path.startsWith("User interface") || path.startsWith("Suite") || path.startsWith("Extensions");
+                    boolean userPage = path.startsWith("User interface") || path.startsWith("Suite") || path.startsWith("Extensions") || path.equals("AI");
                     for (JPanel sec : op.sections()) {
                         if (!Sections.hasTrailing(sec)) {
                             Sections.setTrailing(sec, Sections.badges(userPage ? "User setting" : "Project setting"));
@@ -542,7 +545,7 @@ public final class SettingsDialog {
         // Not built yet: classify by section.
         String sec = p.section() == null ? p.name() : p.section();
         return switch (sec) {
-            case "User interface", "Suite", "Extensions" -> want == SettingsPage.Kind.USER;
+            case "User interface", "Suite", "AI", "Extensions" -> want == SettingsPage.Kind.USER;
             case "Sessions" -> want == SettingsPage.Kind.PROJECT;
             case "Project" -> want == SettingsPage.Kind.PROJECT || "Automatic backup".equals(p.name()) || "Collaborator".equals(p.name());
             default -> true;   // Tools and Network mix both kinds
@@ -644,7 +647,7 @@ public final class SettingsDialog {
     private static JMenu userSettingsMenu(Window d, SuiteContext ctx, Map<String, JComponent> built) {
         JMenu userMenu = new JMenu("User settings");
         userMenu.setFont(Ui.PLAIN);
-        userMenu.add(item("Restore defaults", () -> restoreDefaults(ctx, built == null ? lastBuilt : built, "User interface", "Suite", "Extensions", "Tools")));
+        userMenu.add(item("Restore defaults", () -> restoreDefaults(ctx, built == null ? lastBuilt : built, "User interface", "Suite", "AI", "Extensions", "Tools")));
         userMenu.add(item("Load user settings", () -> load(d, ctx, "user")));
         userMenu.add(item("Save user settings", () -> save(d, ctx, "user")));
         return userMenu;

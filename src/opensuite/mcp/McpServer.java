@@ -8,13 +8,16 @@ import opensuite.spider.Cdp.JsonValue;
 import java.io.IOException;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
 import java.security.SecureRandom;
 import java.util.Base64;
 import java.util.List;
 import java.util.Set;
 
-/** Local, stateless MCP Streamable HTTP transport for the current project. */
+/**
+ * Local, stateless MCP Streamable HTTP transport for the current project. A client is known by its agent's token: an agent that is
+ * paused is refused, sees only the tools it may use, and each call it makes is put on its record. Calls that change something in
+ * Open Suite are asked about first.
+ */
 public final class McpServer implements AutoCloseable {
     private static final String VERSION = "2025-11-25";
     private static final Set<String> VERSIONS = Set.of(VERSION, "2025-06-18", "2025-03-26");
@@ -157,20 +160,17 @@ public final class McpServer implements AutoCloseable {
             new Tool("create_repeater", "Open an existing HTTP history entry as an unsent Repeater draft.", ID_SCHEMA, false),
             new Tool("create_repeater_tab", "Open the supplied HTTP/1.1 request as an unsent Repeater draft.", REPEATER_TAB_SCHEMA, false),
             new Tool("create_repeater_tab_http2", "Open the supplied HTTP/2 request as an unsent HTTP/2 Repeater draft.", REPEATER_HTTP2_SCHEMA, false));
-    private static final String TOOL_LIST = String.join(",", TOOLS.stream().map(Tool::definition).toList());
 
     private final HttpServer server;
     private final java.util.concurrent.ExecutorService workers;
     private final SuiteContext context;
-    private final String token;
-    private volatile java.util.function.BiConsumer<String, Boolean> toolCallListener = (ignored, allowed) -> {};
-    private volatile java.util.function.Predicate<String> toolCallAuthorizer = ignored -> true;
+    private final Agents agents;
+    /** Asked before a call that changes something: the agent's name and the tool. Nothing is changed unless it says yes. */
+    private volatile java.util.function.BiPredicate<String, String> toolCallAuthorizer = (agent, tool) -> false;
 
-    public McpServer(SuiteContext context, int port) throws IOException {
+    public McpServer(SuiteContext context, int port, Agents agents) throws IOException {
         this.context = context;
-        byte[] secret = new byte[32];
-        new SecureRandom().nextBytes(secret);
-        token = Base64.getUrlEncoder().withoutPadding().encodeToString(secret);
+        this.agents = agents;
         server = HttpServer.create(new InetSocketAddress("127.0.0.1", port), 8);
         workers = java.util.concurrent.Executors.newFixedThreadPool(4, Thread.ofVirtual().factory());
         server.setExecutor(workers);
@@ -179,16 +179,28 @@ public final class McpServer implements AutoCloseable {
     }
 
     public String endpoint() { return "http://" + authority() + "/mcp"; }
-    public String token() { return token; }
-    public void setToolCallListener(java.util.function.BiConsumer<String, Boolean> listener) {
-        toolCallListener = listener == null ? (ignored, allowed) -> {} : listener;
+    public int port() { return server.getAddress().getPort(); }
+
+    /** What is asked before a call that changes something; with none, every such call is refused. */
+    public void setToolCallAuthorizer(java.util.function.BiPredicate<String, String> authorizer) {
+        toolCallAuthorizer = authorizer == null ? (agent, tool) -> false : authorizer;
     }
-    public void setToolCallAuthorizer(java.util.function.Predicate<String> authorizer) {
-        toolCallAuthorizer = authorizer == null ? ignored -> true : authorizer;
-    }
+
     public static List<String> toolSummaries() {
-        return TOOLS.stream().map(tool -> tool.name() + (tool.readOnly() ? " — read-only" : " — changes local state")).toList();
+        return TOOLS.stream().map(tool -> tool.name() + (tool.readOnly() ? ": read-only" : ": changes local state")).toList();
     }
+
+    /** Every tool, in the order they are listed. */
+    public static List<String> toolNames() { return TOOLS.stream().map(Tool::name).toList(); }
+
+    /** Whether the tool only reads. */
+    public static boolean readOnly(String tool) { return TOOLS.stream().anyMatch(t -> t.name().equals(tool) && t.readOnly()); }
+
+    /** What the tool does, as its listing says. */
+    public static String description(String tool) {
+        return TOOLS.stream().filter(t -> t.name().equals(tool)).map(Tool::description).findFirst().orElse("");
+    }
+
     private String authority() { return "127.0.0.1:" + server.getAddress().getPort(); }
 
     @Override public void close() {
@@ -208,9 +220,9 @@ public final class McpServer implements AutoCloseable {
                 return;
             }
             String authorization = headers.getFirst("Authorization");
-            if (authorization == null || !MessageDigest.isEqual(
-                    ("Bearer " + token).getBytes(StandardCharsets.UTF_8),
-                    authorization.getBytes(StandardCharsets.UTF_8))) {
+            Agents.Agent agent = authorization != null && authorization.startsWith("Bearer ")
+                    ? agents.byToken(authorization.substring("Bearer ".length()).strip()) : null;
+            if (agent == null) {
                 exchange.getResponseHeaders().set("WWW-Authenticate", "Bearer");
                 respond(exchange, 401, null);
                 return;
@@ -225,14 +237,14 @@ public final class McpServer implements AutoCloseable {
                 respond(exchange, 413, null);
                 return;
             }
-            Reply reply = dispatch(new String(data, StandardCharsets.UTF_8), headers);
+            Reply reply = dispatch(new String(data, StandardCharsets.UTF_8), headers, agent);
             respond(exchange, reply.status(), reply.body());
         }
     }
 
     private record Reply(int status, String body) {}
 
-    private Reply dispatch(String body, com.sun.net.httpserver.Headers headers) {
+    private Reply dispatch(String body, com.sun.net.httpserver.Headers headers, Agents.Agent agent) {
         JsonValue request;
         try {
             request = JsonValue.parse(body);
@@ -269,8 +281,8 @@ public final class McpServer implements AutoCloseable {
                     + ",\"capabilities\":{\"tools\":{}}," + CACHE_HINTS + "}";
             case "initialize" -> modern ? null : initialize(params);
             case "ping" -> modern ? null : "{}";
-            case "tools/list" -> "{\"tools\":[" + TOOL_LIST + "]" + (modern ? "," + CACHE_HINTS : "") + "}";
-            case "tools/call" -> call(params);
+            case "tools/list" -> "{\"tools\":[" + toolList(agent) + "]" + (modern ? "," + CACHE_HINTS : "") + "}";
+            case "tools/call" -> call(params, agent);
             default -> null;
         };
         if (result == null) return new Reply(modern ? 404 : 200, error(requestId, -32601, "Method not found"));
@@ -323,22 +335,39 @@ public final class McpServer implements AutoCloseable {
                 """.formatted(version);
     }
 
-    private String call(JsonValue params) {
+    /** The tools this agent may use, as the listing gives them. */
+    private static String toolList(Agents.Agent agent) {
+        return String.join(",", TOOLS.stream().filter(t -> agent.mayUse(t.name())).map(Tool::definition).toList());
+    }
+
+    private String call(JsonValue params, Agents.Agent agent) {
         JsonValue arguments = params == null ? null : params.get("arguments");
         if (arguments != null && !arguments.isObject()) return toolError("Expected an object for arguments.");
         String name = params == null ? null : string(params.get("name"));
         if (name == null) return toolError("Missing tool name.");
         Tool definition = TOOLS.stream().filter(tool -> tool.name().equals(name)).findFirst().orElse(null);
-        if (definition != null) {
+        if (definition == null) return toolError("Unknown tool.");
+        if (agents.refused(agent)) {
+            agents.record(agent, name, "Refused: paused");
+            return toolError("This agent is paused in Open Suite.");
+        }
+        if (!agent.mayUse(name)) {
+            agents.record(agent, name, "Refused: tool switched off");
+            return toolError("This tool is switched off for this agent in Open Suite.");
+        }
+        if (!definition.readOnly()) {
             boolean allowed;
             try {
-                allowed = definition.readOnly() || toolCallAuthorizer.test(name);
+                allowed = toolCallAuthorizer.test(agent.name(), name);
             } catch (RuntimeException e) {
                 allowed = false;
             }
-            toolCallListener.accept(name, allowed);
-            if (!allowed) return toolError("User denied this local change.");
+            if (!allowed) {
+                agents.record(agent, name, "Denied");
+                return toolError("User denied this local change.");
+            }
         }
+        agents.record(agent, name, "Done");
         try {
             return switch (name) {
                 case "get_http_traffics" -> page(arguments, context.store().all(), McpServer::httpRow,
