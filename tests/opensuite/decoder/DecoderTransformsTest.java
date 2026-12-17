@@ -87,6 +87,7 @@ public final class DecoderTransformsTest {
             byte[] data = Bytes.bytes("hello");
             for (int i = 0; i < Transforms.MOST_LAYERS + 3; i++) data = enc("base64", data);
             Expect.equal(Transforms.layers(data).size(), Transforms.MOST_LAYERS, "capped");
+            Expect.equal(Transforms.MOST_LAYERS, 8, "at eight layers in one go");
         });
 
         Harness.test("the Smart decode button opens one pane per layer found", () -> {
