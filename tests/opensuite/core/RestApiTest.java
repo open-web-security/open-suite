@@ -359,8 +359,12 @@ public final class RestApiTest {
             RestApi.readDeadlineMs = 30_000;
             java.util.List<java.net.Socket> held = new java.util.ArrayList<>();
             try {
-                for (int i = 0; i < RestApi.MOST_AT_ONCE; i++) held.add(new java.net.Socket("127.0.0.1", api.port()));
-                awaitServing(api, RestApi.MOST_AT_ONCE);
+                // One at a time, each waited for until it is being served: opened all at once they
+                // overrun the listen backlog, and Windows then refuses the connection outright.
+                for (int i = 0; i < RestApi.MOST_AT_ONCE; i++) {
+                    held.add(new java.net.Socket("127.0.0.1", api.port()));
+                    awaitServing(api, i + 1);
+                }
                 try (java.net.Socket extra = new java.net.Socket("127.0.0.1", api.port())) {
                     extra.setSoTimeout(5_000);
                     extra.getOutputStream().write("GET /v0.1/ HTTP/1.1\r\nHost: 127.0.0.1\r\n\r\n".getBytes());
