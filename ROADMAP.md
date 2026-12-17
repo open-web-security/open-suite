@@ -12,6 +12,12 @@ This file is generated from the registry in `src/opensuite/ui/Unbuilt.java`, whi
 |---|---|
 | Script library > Running saved scripts from the tools | `OT-EXT-SCRIPTS` |
 
+## Proxy
+
+| Feature | Reference |
+|---|---|
+| Match and replace > Script mode in the rule window | `OT-PROXY-MR-SCRIPT` |
+
 ## Message editor
 
 The marks at the right of Pretty, Raw and Hex above every message. In the code they are made in `buildToolbar` of `src/opensuite/ui/MessageEditor.java`.
@@ -35,4 +41,4 @@ All of these are on one page: Dashboard > New scan > Scan configuration, with Cu
 | Discovery logic > Click all pointer clickable elements, and Application uses fragments for routing | `OT-SCAN-CLICKS` |
 | JavaScript analysis > Static analysis, missing site resources and the two time limits | `OT-SCAN-JAVASCRIPT` |
 
-10 open items.
+11 open items.
