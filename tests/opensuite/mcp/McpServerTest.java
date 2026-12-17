@@ -181,17 +181,17 @@ public final class McpServerTest {
             check(call(client, server, "get_proxy_websocket_history_regex",
                     "{\"count\":10,\"offset\":0,\"regex\":\"AQI=\"}")
                     .get("structuredContent").get("total").asInt() == 1,
-                    "WebSocket regex search matches binary payload output");
+                    "a regex search of WebSocket history matches a binary payload by its Base64");
             check(longText.equals(call(client, server, "get_websocket_traffic", "{\"index\":1}")
                     .get("structuredContent").get("payload").get("text").asString()), "untruncated WebSocket text");
             check("a+b".equals(call(client, server, "url_encode", "{\"text\":\"a b\"}")
                     .get("structuredContent").get("text").asString()), "URL encoding");
             check("a+b".equals(call(client, server, "url_encode", "{\"content\":\"a b\"}")
-                    .get("structuredContent").get("text").asString()), "content argument accepted as well as text");
+                    .get("structuredContent").get("text").asString()), "text given as content");
             check("abc".equals(call(client, server, "base64_decode", "{\"text\":\"YWJj\"}")
                     .get("structuredContent").get("text").asString()), "Base64 decoding");
             check("YWJj".equals(call(client, server, "base64_encode", "{\"content\":\"abc\"}")
-                    .get("structuredContent").get("text").asString()), "content argument accepted for Base64");
+                    .get("structuredContent").get("text").asString()), "text given as content, encoded as Base64");
             String largeUtilityInput = "utility-".repeat(900);
             check(largeUtilityInput.equals(call(client, server, "url_encode",
                     "{\"content\":" + McpServer.quote(largeUtilityInput) + "}")
