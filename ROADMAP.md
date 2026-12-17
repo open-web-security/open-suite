@@ -6,17 +6,12 @@ Reference codes are stable: quote one in an issue or pull request title. Large f
 
 This file is generated from the registry in `src/opensuite/ui/Unbuilt.java`, which also drives the Roadmap tab under Discover; do not edit it by hand.
 
-## Extensions
-
-| Feature | Reference |
-|---|---|
-| Script library > Running saved scripts from the tools | `OT-EXT-SCRIPTS` |
-
 ## Proxy
 
 | Feature | Reference |
 |---|---|
 | Match and replace > Script mode in the rule window | `OT-PROXY-MR-SCRIPT` |
+| WebSockets history filter > Script mode, and Convert to script | `OT-PROXY-WS-FILTER-SCRIPT` |
 
 ## Message editor
 
