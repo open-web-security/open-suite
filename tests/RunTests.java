@@ -202,6 +202,7 @@ public final class RunTests {
         new opensuite.ui.RestartTest().run();
         new opensuite.ui.EditorKeysTest().run();
         new opensuite.ui.PasteHistoryTest().run();
+        new opensuite.ui.theme.GroupedTabsTest().run();
         new opensuite.ui.PrettyPrintTest().run();
         new opensuite.ui.GlyphsFitTest().run();
         new opensuite.ui.TabStripScrollTest().run();

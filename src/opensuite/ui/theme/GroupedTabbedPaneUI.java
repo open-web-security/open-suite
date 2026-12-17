@@ -12,7 +12,21 @@ import java.awt.*;
  */
 public class GroupedTabbedPaneUI extends FlatTabbedPaneUI {
 
-    private static final Color BOX = new Color(0xE9, 0xEF, 0xF6), EDGE = new Color(0x9C, 0xB4, 0xD2);
+    /**
+     * The box's fill and edge come from the theme at each paint, so the dark theme has its own: the fill is
+     * the selection tint, the edge lies partway from the background to the control colour the chosen tab is
+     * filled with (#9BB7D0 in the light theme).
+     */
+    private static Color box() { return Theme.CONTROL_TINT; }
+    private static Color edge() { return mix(Theme.BG, Theme.CONTROL, 0.45); }
+
+    /** {@code from}, moved the fraction {@code t} of the way towards {@code to}. */
+    static Color mix(Color from, Color to, double t) {
+        return new Color(
+                (int) Math.round(from.getRed() + (to.getRed() - from.getRed()) * t),
+                (int) Math.round(from.getGreen() + (to.getGreen() - from.getGreen()) * t),
+                (int) Math.round(from.getBlue() + (to.getBlue() - from.getBlue()) * t));
+    }
     private final int from;
 
     /** @param from the index of the group's first tab, its label */
@@ -41,9 +55,9 @@ public class GroupedTabbedPaneUI extends FlatTabbedPaneUI {
         } else {
             shape = b;
         }
-        g2.setColor(sel ? Theme.CONTROL : BOX);
+        g2.setColor(sel ? Theme.CONTROL : box());
         g2.fill(shape);
-        g2.setColor(EDGE);
+        g2.setColor(edge());
         g2.draw(new java.awt.geom.Area(shape));
         g2.dispose();
     }
