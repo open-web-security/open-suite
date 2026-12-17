@@ -201,6 +201,7 @@ public final class PasteHistoryTest {
                     frame[0].setContentPane(tabs);
                     frame[0].setSize(1000, 700);
                     frame[0].setVisible(true);
+                    frame[0].validate();   // the tab strip's height is known before the box is placed under it
                     Toolkit.getDefaultToolkit().getSystemClipboard().setContents(new StringSelection("on the clipboard"), null);
                     PasteHistory.open(area[0]);
                     PasteHistory.Box box = PasteHistory.openIn(frame[0].getRootPane());
