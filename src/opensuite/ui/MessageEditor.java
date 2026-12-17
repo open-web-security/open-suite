@@ -3451,6 +3451,7 @@ public class MessageEditor extends JPanel {
             java.util.Map.entry("Save selected text to file", Glyphs::save),
             java.util.Map.entry("Paste", Glyphs::clipboard),
             java.util.Map.entry("Paste text from file", Glyphs::clipboard),
+            java.util.Map.entry("Paste from history", Glyphs::clipboard),
             java.util.Map.entry("Save entire history", Glyphs::save),
             java.util.Map.entry("Copy URL", Glyphs::copy),
             java.util.Map.entry("Copy as curl command (bash)", Glyphs::copy),

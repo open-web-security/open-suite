@@ -213,7 +213,7 @@ public final class PasteHistory {
             for (Item it : items) if (find(it.folded(), q) >= 0) model.addElement(it);
             if (!model.isEmpty()) list.setSelectedIndex(0);
             scroll.setVisible(!model.isEmpty());
-            mark.setIcon(q.isEmpty() ? Glyphs.search(Ui.em(12), Theme.ICON) : Glyphs.cross(Ui.em(14), Theme.ICON));
+            mark.setIcon(q.isEmpty() ? Glyphs.search(Ui.em(12), Theme.ICON) : Glyphs.cross(Ui.em(12), Theme.ICON));
             mark.setCursor(Cursor.getPredefinedCursor(q.isEmpty() ? Cursor.DEFAULT_CURSOR : Cursor.HAND_CURSOR));
             if (layers != null) place();
             revalidate();
