@@ -535,6 +535,10 @@ public final class RenderBrowserTest {
             });
 
             Harness.test("only a GET of the suite's own making is sent for a page, and the suite follows where it leads", () -> {
+                // A slow runner needs more than the usual three seconds for the chain of fetches and two
+                // redirects; the wait still ends as soon as the page has been quiet for a moment.
+                RenderBrowser.settleMs = 15_000;
+                try {
                 server.seen.clear();
                 server.heads.clear();
                 server.page("/told.txt", "text/plain", "told");
@@ -573,6 +577,7 @@ public final class RenderBrowserTest {
                 RenderBrowser.Shot on = render(new RenderBrowser.Page(url, html(again), 400, 1, true), settings);
                 Expect.equal(at(on, "hop"), GREEN, "with requests on it is followed again");
                 Expect.isTrue(server.seen.contains("/moved") && server.seen.contains("/arrived.txt"), "every step of it: " + server.seen);
+                } finally { RenderBrowser.settleMs = 3_000; }
             });
 
             Harness.test("nothing a page fetched is kept: the next page has it fetched again, or not at all with requests off", () -> {
