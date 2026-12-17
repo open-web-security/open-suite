@@ -224,7 +224,8 @@ public class MessageEditor extends JPanel {
 
     List<String> inspectorShows() { return inspector.titles.isEmpty() ? List.of(inspector.card) : List.copyOf(inspector.titles); }
     private final JPanel flyout = new JPanel(new BorderLayout());
-    private final NotesEditor notesArea = new NotesEditor(null);
+    /** The Notes flyout's editor, made the first time the flyout is opened: most editors never show it. */
+    private NotesEditor notesArea;
     private VerticalTab inspectorBtn, notesBtn, actionsBtn;
     private final CustomActionsPanel customActions = new CustomActionsPanel(this);
 
@@ -836,6 +837,7 @@ public class MessageEditor extends JPanel {
 
     /** The Notes flyout: notes that format as they are typed, with their toolbar above them. */
     private JComponent notesPanel() {
+        if (notesArea == null) notesArea = new NotesEditor(null);
         return notesArea;
     }
 
