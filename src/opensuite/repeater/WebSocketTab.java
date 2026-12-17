@@ -402,8 +402,7 @@ public class WebSocketTab extends JPanel {
     void copySelected() {
         byte[] p = selectedPayload();
         if (p == null) return;
-        Toolkit.getDefaultToolkit().getSystemClipboard().setContents(
-                new java.awt.datatransfer.StringSelection(new String(p, StandardCharsets.UTF_8)), null);
+        opensuite.ui.MessageActions.clip(new String(p, StandardCharsets.UTF_8));
     }
 
     void saveSelected() {

@@ -16,6 +16,7 @@ public final class RunTests {
         opensuite.mcp.McpServerTest.run();
         new opensuite.mcp.McpAgentsTest().run();
 
+        new opensuite.core.ClipboardHistoryTest().run();
         new opensuite.core.ParameterParsingTest().run();
         new opensuite.core.MessageFramingRegressionTest().run();
         new opensuite.core.InterimAndTrailerTest().run();
@@ -200,6 +201,7 @@ public final class RunTests {
         new opensuite.ui.RestartOptionsTest().run();
         new opensuite.ui.RestartTest().run();
         new opensuite.ui.EditorKeysTest().run();
+        new opensuite.ui.PasteHistoryTest().run();
         new opensuite.ui.PrettyPrintTest().run();
         new opensuite.ui.GlyphsFitTest().run();
         new opensuite.ui.TabStripScrollTest().run();

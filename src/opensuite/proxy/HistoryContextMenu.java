@@ -312,7 +312,7 @@ public class HistoryContextMenu {
         menu.add(inBrowser);
     }
 
-    private static void clip(String s) { java.awt.Toolkit.getDefaultToolkit().getSystemClipboard().setContents(new StringSelection(s), null); }
+    private static void clip(String s) { opensuite.ui.MessageActions.clip(s); }
 
     private static JMenu sub(String text) {
         JMenu m = new JMenu(text);
