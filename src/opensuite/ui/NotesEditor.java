@@ -216,6 +216,8 @@ public final class NotesEditor extends JPanel {
         applying = true;
         try {
             doc.remove(0, doc.getLength());
+            // What is left is one empty line, which keeps the kind of the line it was: it starts again as ordinary text.
+            setBlock(doc.getDefaultRootElement().getElement(0), NORMAL);
             if (text.length() > MOST_CHARS) {
                 doc.insertString(0, text, normalChars());
                 return;

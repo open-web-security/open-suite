@@ -27,7 +27,9 @@ public final class NotesEditorTest {
     /** Type as a person does, one character at a time, letting the event thread catch up after each. */
     private static void type(NotesEditor n, String s) {
         for (char c : s.toCharArray()) edt(() -> {
-            n.formatted.setCaretPosition(n.formatted.getDocument().getLength());
+            // Only when the caret is not already there: moving it takes the style of the letter before it, as a click does.
+            int end = n.formatted.getDocument().getLength();
+            if (n.formatted.getCaretPosition() != end) n.formatted.setCaretPosition(end);
             n.formatted.replaceSelection(String.valueOf(c));
         });
         edt(() -> { });
