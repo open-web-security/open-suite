@@ -128,8 +128,8 @@ public final class McpServer implements AutoCloseable {
         String definition() {
             return """
                     {"name":"%s","description":"%s","inputSchema":%s,
-                     "annotations":{"readOnlyHint":%s,"destructiveHint":false,"openWorldHint":false}}
-                    """.formatted(name, description, schema, readOnly);
+                     "annotations":{"readOnlyHint":%s,"destructiveHint":false,"openWorldHint":%s}}
+                    """.formatted(name, description, schema, readOnly, sends(name));
         }
     }
 
@@ -164,6 +164,8 @@ public final class McpServer implements AutoCloseable {
             new Tool("create_repeater", "Open an existing HTTP history entry as an unsent Repeater draft.", ID_SCHEMA, false),
             new Tool("create_repeater_tab", "Open the supplied HTTP/1.1 request as an unsent Repeater draft.", REPEATER_TAB_SCHEMA, false),
             new Tool("send_to_intruder", "Open the supplied HTTP/1.1 request as an unsent Intruder tab.", REPEATER_TAB_SCHEMA, false),
+            new Tool("send_http1_request", "Send the supplied HTTP/1.1 request to the target and return the response. Sends traffic to a real server; no cookies, redirects or session rules are applied, and the request goes as written.", REPEATER_TAB_SCHEMA, false),
+            new Tool("send_http2_request", "Send the supplied HTTP/2 request to the target and return the response. Sends traffic to a real server; no cookies, redirects or session rules are applied.", REPEATER_HTTP2_SCHEMA, false),
             new Tool("set_proxy_intercept_state", "Switch Proxy message interception on or off. While on, the browser's requests wait in Proxy until the user forwards them; switching off forwards what is held.", INTERCEPT_SCHEMA, false),
             new Tool("create_repeater_tab_http2", "Open the supplied HTTP/2 request as an unsent HTTP/2 Repeater draft.", REPEATER_HTTP2_SCHEMA, false));
 
@@ -172,7 +174,10 @@ public final class McpServer implements AutoCloseable {
     private final SuiteContext context;
     private final Agents agents;
     /** Asked before a call that changes something: the agent's name and the tool. Nothing is changed unless it says yes. */
-    private volatile java.util.function.BiPredicate<String, String> toolCallAuthorizer = (agent, tool) -> false;
+    /** What is asked before a changing call: the agent, the tool, and a line on what this call would do ("" when it needs none). */
+    public interface ToolAuthorizer { boolean allow(String agent, String tool, String detail); }
+
+    private volatile ToolAuthorizer toolCallAuthorizer = (agent, tool, detail) -> false;
 
     public McpServer(SuiteContext context, int port, Agents agents) throws IOException {
         this.context = context;
@@ -189,11 +194,19 @@ public final class McpServer implements AutoCloseable {
 
     /** What is asked before a call that changes something; with none, every such call is refused. */
     public void setToolCallAuthorizer(java.util.function.BiPredicate<String, String> authorizer) {
-        toolCallAuthorizer = authorizer == null ? (agent, tool) -> false : authorizer;
+        setToolCallAuthorizer(authorizer == null ? null : (agent, tool, detail) -> authorizer.test(agent, tool));
     }
 
+    public void setToolCallAuthorizer(ToolAuthorizer authorizer) {
+        toolCallAuthorizer = authorizer == null ? (agent, tool, detail) -> false : authorizer;
+    }
+
+    /** Whether a tool sends a request to a server outside Open Suite, as opposed to reading or changing what is held here. */
+    public static boolean sends(String tool) { return tool.equals("send_http1_request") || tool.equals("send_http2_request"); }
+
     public static List<String> toolSummaries() {
-        return TOOLS.stream().map(tool -> tool.name() + (tool.readOnly() ? ": read-only" : ": changes local state")).toList();
+        return TOOLS.stream().map(tool -> tool.name() + (sends(tool.name()) ? ": sends a request to the target"
+                : tool.readOnly() ? ": read-only" : ": changes local state")).toList();
     }
 
     /** Every tool, in the order they are listed. */
@@ -364,13 +377,13 @@ public final class McpServer implements AutoCloseable {
         if (!definition.readOnly()) {
             boolean allowed;
             try {
-                allowed = toolCallAuthorizer.test(agent.name(), name);
+                allowed = toolCallAuthorizer.allow(agent.name(), name, detail(name, arguments));
             } catch (RuntimeException e) {
                 allowed = false;
             }
             if (!allowed) {
                 agents.record(agent, name, "Denied");
-                return toolError("User denied this local change.");
+                return toolError(sends(name) ? "User denied this request." : "User denied this local change.");
             }
         }
         agents.record(agent, name, "Done");
@@ -417,6 +430,8 @@ public final class McpServer implements AutoCloseable {
                 case "generate_random_string" -> randomString(arguments);
                 case "create_repeater" -> createRepeater(arguments);
                 case "create_repeater_tab" -> createDraft(arguments, "repeater");
+                case "send_http1_request" -> sendRequest(http1Target(arguments), opensuite.core.HttpMode.HTTP_1);
+                case "send_http2_request" -> sendRequest(http2Target(arguments), opensuite.core.HttpMode.HTTP_2);
                 case "send_to_intruder" -> createDraft(arguments, "intruder");
                 case "set_proxy_intercept_state" -> setInterceptState(arguments);
                 case "create_repeater_tab_http2" -> createRepeaterHttp2Tab(arguments);
@@ -895,8 +910,17 @@ public final class McpServer implements AutoCloseable {
         return toolError("No HTTP request found for this history ID.");
     }
 
+    /** A request to open or send: where, what, and the name a tab for it is given. */
+    private record Target(opensuite.core.HttpService service, opensuite.core.HttpMessage request, String caption) {}
+
     /** Open the supplied request, unsent, in the named tool ("repeater" or "intruder"). */
     private String createDraft(JsonValue arguments, String tool) {
+        Target t = http1Target(arguments);
+        context.sendTo(tool, t.service(), t.request(), null, t.caption());
+        return toolResult("{\"status\":\"queued\",\"target\":" + quote(t.service().url()) + "}");
+    }
+
+    private Target http1Target(JsonValue arguments) {
         if (arguments == null || !arguments.keys().containsAll(Set.of("content", "targetHostname", "targetPort", "usesHttps"))
                 || arguments.keys().stream().anyMatch(key -> !Set.of("content", "targetHostname", "targetPort", "usesHttps", "tabName").contains(key))) {
             throw new IllegalArgumentException();
@@ -911,17 +935,65 @@ public final class McpServer implements AutoCloseable {
         int port = Integer.parseInt(portValue.raw());
         boolean secure = secureValue.asBoolean();
         String caption = nameValue == null ? null : nameValue.asString();
-        if (host.isBlank() || port > 65535 || host.contains("/") || host.contains("\\")
-                || host.contains(" ") || host.contains("\r") || host.contains("\n")) {
-            throw new IllegalArgumentException("Invalid Repeater target.");
+        if (host.isBlank() || port < 1 || port > 65535 || host.contains("/") || host.contains("\\")
+                || host.chars().anyMatch(Character::isWhitespace)) {
+            throw new IllegalArgumentException("Invalid target.");
         }
-        var service = new opensuite.core.HttpService(host, port, secure);
-        var request = new opensuite.core.HttpMessage(content.getBytes(StandardCharsets.UTF_8));
-        context.sendTo(tool, service, request, null, caption);
-        return toolResult("{\"status\":\"queued\",\"target\":" + quote(service.url()) + "}");
+        return new Target(new opensuite.core.HttpService(host, port, secure),
+                new opensuite.core.HttpMessage(content.getBytes(StandardCharsets.UTF_8)), caption);
+    }
+
+    /** For a send, where it goes and its first line, so the person asked can see what they allow; "" for any other tool. */
+    private String detail(String tool, JsonValue arguments) {
+        if (!sends(tool)) return "";
+        try {
+            Target t = tool.equals("send_http1_request") ? http1Target(arguments) : http2Target(arguments);
+            String first = t.request().startLine();
+            if (first.length() > 200) first = first.substring(0, 200) + "...";
+            return t.service().url() + "\n" + first;
+        } catch (RuntimeException e) {
+            return "";   // the call itself will be refused as invalid
+        }
     }
 
     private String createRepeaterHttp2Tab(JsonValue arguments) {
+        Target t = http2Target(arguments);
+        context.sendTo("repeater", t.service(), t.request(), null, t.caption(), opensuite.core.HttpMode.HTTP_2);
+        return toolResult("{\"status\":\"queued\",\"target\":" + quote(t.service().url()) + ",\"mode\":\"HTTP/2\"}");
+    }
+
+    /** The most of a response body returned to the agent; the history keeps what was received. */
+    private static final int MAX_REPLY_BODY = 1 << 20;
+
+    /** Send the request now, in the mode asked, and answer with what came back. The exchange is kept in the history. */
+    private String sendRequest(Target t, opensuite.core.HttpMode mode) {
+        var options = new opensuite.core.HttpClient.Options();
+        options.mode = mode;
+        options.followRedirects = false;
+        options.unpackGzip = true;
+        // The person's stored logins for a host are theirs, not the agent's to spend.
+        options.platformAuth = false;
+        var result = new opensuite.core.HttpClient().send(t.service(), t.request(), options);
+        if (!result.ok()) {
+            String why = result.error.isEmpty() ? "no response" : result.error.replaceAll("[\"\\\\\\p{Cntrl}]", " ");
+            return toolError("The request failed: " + why);
+        }
+        var entry = new opensuite.core.LogEntry("mcp", t.service(), t.request());
+        entry.setResponse(result.response);
+        entry.setRemoteIp(result.remoteIp);
+        context.store().add(entry);
+        context.siteMapChanged(entry);
+        var reply = result.response;
+        boolean cut = reply.body().length > MAX_REPLY_BODY;
+        if (cut) {
+            byte[] raw = reply.raw();
+            reply = new opensuite.core.HttpMessage(java.util.Arrays.copyOf(raw, reply.bodyOffset() + MAX_REPLY_BODY));
+        }
+        return toolResult("{\"historyId\":" + entry.number() + ",\"status\":" + result.response.statusCode()
+                + ",\"bodyTruncated\":" + cut + ",\"response\":" + McpContent.message(reply) + "}");
+    }
+
+    private Target http2Target(JsonValue arguments) {
         Set<String> required = Set.of("pseudoHeaders", "headers", "requestBody", "targetHostname", "targetPort", "usesHttps");
         Set<String> allowed = Set.of("pseudoHeaders", "headers", "requestBody", "targetHostname", "targetPort", "usesHttps", "tabName");
         if (arguments == null || !arguments.keys().containsAll(required)
@@ -966,10 +1038,7 @@ public final class McpServer implements AutoCloseable {
             raw.append(key).append(": ").append(value).append("\r\n");
         }
         raw.append("\r\n").append(body);
-        context.sendTo("repeater", service,
-                new opensuite.core.HttpMessage(raw.toString().getBytes(StandardCharsets.UTF_8)), null, caption,
-                opensuite.core.HttpMode.HTTP_2);
-        return toolResult("{\"status\":\"queued\",\"target\":" + quote(service.url()) + ",\"mode\":\"HTTP/2\"}");
+        return new Target(service, new opensuite.core.HttpMessage(raw.toString().getBytes(StandardCharsets.UTF_8)), caption);
     }
 
     private static java.util.LinkedHashMap<String, String> stringMap(JsonValue value) {

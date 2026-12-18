@@ -72,7 +72,7 @@ public final class McpService {
             if (want && server == null) {
                 try {
                     server = new McpServer(ctx, port, agents);
-                    server.setToolCallAuthorizer(McpService::askFirst);
+                    server.setToolCallAuthorizer((agent, tool, detail) -> askFirst(agent, tool, detail));
                     ctx.alert("mcp", "the MCP server is listening on " + server.endpoint());
                 } catch (IOException | RuntimeException e) {
                     problem = String.valueOf(e.getMessage());
@@ -89,13 +89,14 @@ public final class McpService {
     }
 
     /** Ask the person whether an agent may make a change; no if they say no, close the window, or cannot be asked. */
-    static boolean askFirst(String agent, String tool) {
+    static boolean askFirst(String agent, String tool, String detail) {
         if (java.awt.GraphicsEnvironment.isHeadless()) return false;
         AtomicInteger answer = new AtomicInteger(1);
         Runnable ask = () -> {
             String[] choices = { "Deny", "Allow" };
             int chosen = JOptionPane.showOptionDialog(null,
-                    agent + " asks to use " + tool + ", which changes something in Open Suite.\n" + McpServer.description(tool),
+                    agent + " asks to use " + tool + (McpServer.sends(tool) ? ", which sends a request to a server.\n"
+                            : ", which changes something in Open Suite.\n") + (detail.isEmpty() ? "" : "\n" + detail + "\n") + McpServer.description(tool),
                     "Agent request", JOptionPane.DEFAULT_OPTION, JOptionPane.QUESTION_MESSAGE, null, choices, choices[0]);
             answer.set(chosen == 1 ? 0 : 1);
         };
