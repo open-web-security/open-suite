@@ -1,5 +1,12 @@
 package opensuite.proxy;
 
+import opensuite.spider.Cdp;
+import opensuite.spider.Cdp.JsonValue;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -89,6 +96,33 @@ public final class BrowserFlags {
         "CrossOriginEmbedderPolicy",
     };
 
+    private static final List<String> PRIVACY_FLAGS = List.of(
+            "--profile-directory=Default",
+            "--metrics-recording-only", "--disable-breakpad", "--disable-domain-reliability", "--no-pings",
+            "--webrtc-ip-handling-policy=disable_non_proxied_udp",
+            "--host-resolver-rules=MAP * ^NOTFOUND, EXCLUDE 127.0.0.1");
+
+    private static final List<String> BACKGROUND_FEATURES = List.of(
+            "AimEnabled", "AutofillServerCommunication", "PreconnectToSearch",
+            "NetworkTimeServiceQuerying", "OptimizationHints", "MediaRouter", "DialMediaRouteProvider");
+
+    private static final JsonValue PRIVACY_PREFS = JsonValue.parse("""
+            {
+              "newtab_page_location_override": "http://opensuite/",
+              "search": {"suggest_enabled":false},
+              "net": {"network_prediction_options":2},
+              "enable_a_ping": false,
+              "signin": {"allowed":false},
+              "autofill": {"profile_enabled":false,"credit_card_enabled":false},
+              "credentials_enable_service": false,
+              "profile": {"password_manager_leak_detection":false},
+              "spellcheck": {"use_spelling_service":false},
+              "alternate_error_pages": {"enabled":false},
+              "safebrowsing": {"scout_reporting_enabled":false},
+              "privacy_sandbox": {"m1":{"topics_enabled":false,"fledge_enabled":false,"ad_measurement_enabled":false}}
+            }
+            """);
+
     /** The features every browser the suite starts has off, so that a page is opened at the scheme it was given. */
     public static List<String> navigationFeatures() { return List.of(NAVIGATION_FEATURES); }
 
@@ -98,8 +132,9 @@ public final class BrowserFlags {
      * @param relaxSecurity whether to disable the browser's own enforcement
      */
     public static List<String> forTesting(boolean relaxSecurity) {
-        List<String> out = new ArrayList<>();
-        List<String> disableFeatures = new ArrayList<>(List.of(NAVIGATION_FEATURES));
+        List<String> out = new ArrayList<>(PRIVACY_FLAGS);
+        List<String> disableFeatures = new ArrayList<>(navigationFeatures());
+        disableFeatures.addAll(BACKGROUND_FEATURES);
 
         if (relaxSecurity) {
             // Permit cross-origin reads. Chromium only honours this when the
@@ -121,6 +156,48 @@ public final class BrowserFlags {
 
         out.add("--disable-features=" + String.join(",", disableFeatures));
         return out;
+    }
+
+    static void prepareProfile(Path profile) throws IOException {
+        Path dir = Files.createDirectories(profile.resolve("Default"));
+        Path file = dir.resolve("Preferences");
+        if (Files.isSymbolicLink(dir) || Files.isSymbolicLink(file)) throw new IOException("Linked browser preferences");
+        String json = Files.notExists(file) ? "{}" : Files.readString(file).strip();
+        if (json.startsWith("\uFEFF")) json = json.substring(1).stripLeading();
+        JsonValue prefs;
+        try {
+            prefs = JsonValue.parse(json, true);
+        } catch (RuntimeException invalid) {
+            throw new IOException("Invalid Chromium preferences: " + invalid.getMessage(), invalid);
+        }
+        if (!prefs.isObject()) throw new IOException("Invalid Chromium preferences");
+
+        String updated = merge(prefs, PRIVACY_PREFS);
+        if (updated.equals(json)) return;
+
+        Path tmp = Files.createTempFile(dir, "Preferences", ".tmp");
+        try {
+            Files.writeString(tmp, updated);
+            Files.move(tmp, file, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+        } finally {
+            Files.deleteIfExists(tmp);
+        }
+    }
+
+    // Keep unrelated values verbatim, including integers too large for a double.
+    private static String merge(JsonValue current, JsonValue overrides) throws IOException {
+        if (overrides == null) return current.raw();
+        if (current == null || !overrides.isObject()) return overrides.raw();
+        if (!current.isObject()) throw new IOException("Invalid Chromium preference group");
+
+        var keys = new java.util.LinkedHashSet<>(current.keys());
+        keys.addAll(overrides.keys());
+        var fields = new java.util.StringJoiner(",", "{", "}");
+        for (String key : keys) {
+            String value = merge(current.get(key), overrides.get(key));
+            fields.add('"' + Cdp.jsonEscape(key) + "\":" + value);
+        }
+        return fields.toString();
     }
 
     // ---- Settings > Tools > Browser ----
