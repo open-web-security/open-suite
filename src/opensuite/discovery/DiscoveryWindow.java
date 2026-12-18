@@ -12,7 +12,9 @@ import java.util.List;
 /**
  * The content-discovery (forced browse) engagement tool: a popup window opened
  * from the right-click "send to content discovery" action, seeded with the
- * chosen host. Finds unlinked paths and files; crawling remains ZAP's job.
+ * chosen host. Tries a wordlist of paths and files and, unless switched off,
+ * follows the same-site links in what it finds, so linked content turns up as
+ * well as unlinked.
  */
 public class DiscoveryWindow extends JFrame {
 
@@ -23,6 +25,7 @@ public class DiscoveryWindow extends JFrame {
     private final JTextField extensions = Ui.field("php,bak,txt,zip,old");
     private final JTextField threads = Ui.shortField("10");
     private final JTextField throttle = Ui.shortField("0");
+    private final JCheckBox follow = new JCheckBox("follow links (whole site)", true);
     private final JTextArea words = new JTextArea(String.join("\n", Wordlist.DEFAULT));
     private final ResultModel results = new ResultModel();
     private final JProgressBar progress = new JProgressBar();
@@ -38,6 +41,8 @@ public class DiscoveryWindow extends JFrame {
         words.setFont(Ui.MONO);
         JButton load = Ui.button("load wordlist...", "Replace the wordlist from a file");
         load.addActionListener(e -> loadWordlist());
+        follow.setToolTipText("Also request every same-host address the pages, scripts, sitemap and robots.txt point to, "
+                + "starting from the target's path. Reaches the whole site, not just the typed folder.");
         start = Ui.primaryButton("start", "Begin content discovery");
         stop = Ui.button("stop");
         stop.setEnabled(false);
@@ -48,7 +53,8 @@ public class DiscoveryWindow extends JFrame {
                 "target", target,
                 "extensions (comma-separated)", extensions,
                 "threads", threads,
-                "throttle (ms)", throttle);
+                "throttle (ms)", throttle,
+                "crawl", follow);
         JPanel controls = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 4));
         controls.add(start); controls.add(stop); controls.add(load); controls.add(status);
 
@@ -109,6 +115,7 @@ public class DiscoveryWindow extends JFrame {
         List<String> lines = new ArrayList<>();
         for (String s : words.getText().split("\n")) lines.add(s);
         List<String> paths = Wordlist.candidates(lines, ext);
+        String startPath = startPath(target.getText().trim());
 
         int th; long thr;
         try { th = Math.max(1, Integer.parseInt(threads.getText().trim())); } catch (Exception e) { th = 10; }
@@ -117,18 +124,19 @@ public class DiscoveryWindow extends JFrame {
         results.clear();
         progress.setMaximum(Math.max(1, paths.size()));
         progress.setValue(0);
-        status.setText("running " + paths.size() + " requests...");
+        status.setText("running...");
         start.setEnabled(false);
         stop.setEnabled(true);
 
-        engine.start(base, paths, th, thr, new ContentDiscovery.Listener() {
+        engine.start(base, startPath, paths, th, thr, follow.isSelected(), new ContentDiscovery.Listener() {
             @Override public void hit(String path, int statusCode, int length) {
                 SwingUtilities.invokeLater(() -> results.add(path, statusCode, length));
             }
             @Override public void progress(int done, int total) {
                 SwingUtilities.invokeLater(() -> {
+                    progress.setMaximum(Math.max(1, total));
                     progress.setValue(done);
-                    status.setText(done + " / " + total + " (" + results.getRowCount() + " found)");
+                    status.setText(done + " done, " + (total - done) + " queued (" + results.getRowCount() + " found)");
                 });
             }
             @Override public void finished() {
@@ -139,6 +147,16 @@ public class DiscoveryWindow extends JFrame {
                 });
             }
         });
+    }
+
+    /** The path typed after the host, or "/" when none is. */
+    private static String startPath(String url) {
+        try {
+            String p = java.net.URI.create(url.contains("://") ? url : "http://" + url).getRawPath();
+            return p == null || p.isEmpty() ? "/" : p;
+        } catch (IllegalArgumentException e) {
+            return "/";
+        }
     }
 
     private void stop() {

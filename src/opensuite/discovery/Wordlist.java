@@ -7,9 +7,8 @@ import java.util.Set;
 
 /**
  * The built-in content-discovery wordlist and the logic that turns words plus
- * optional extensions into concrete request paths. Content discovery (forced
- * browse) finds unlinked paths and files; it is distinct from crawling, which
- * remains ZAP's job.
+ * optional extensions into concrete request paths. Following links is not done
+ * here; see {@link LinkExtractor}.
  */
 public final class Wordlist {
 
