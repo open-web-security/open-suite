@@ -108,6 +108,10 @@ public final class McpServer implements AutoCloseable {
             {"type":"object","properties":{"running":{"type":"boolean"}},
              "required":["running"],"additionalProperties":false}
             """;
+    private static final String INTERCEPT_SCHEMA = """
+            {"type":"object","properties":{"intercepting":{"type":"boolean"}},
+             "required":["intercepting"],"additionalProperties":false}
+            """;
     private static final String TEXT_SCHEMA = """
             {"type":"object","properties":{"text":{"type":"string"},"content":{"type":"string"}},
              "oneOf":[{"required":["text"]},{"required":["content"]}],
@@ -159,6 +163,8 @@ public final class McpServer implements AutoCloseable {
             new Tool("generate_random_string", "Generate random text from the supplied characters.", RANDOM_SCHEMA, true),
             new Tool("create_repeater", "Open an existing HTTP history entry as an unsent Repeater draft.", ID_SCHEMA, false),
             new Tool("create_repeater_tab", "Open the supplied HTTP/1.1 request as an unsent Repeater draft.", REPEATER_TAB_SCHEMA, false),
+            new Tool("send_to_intruder", "Open the supplied HTTP/1.1 request as an unsent Intruder tab.", REPEATER_TAB_SCHEMA, false),
+            new Tool("set_proxy_intercept_state", "Switch Proxy message interception on or off. While on, the browser's requests wait in Proxy until the user forwards them; switching off forwards what is held.", INTERCEPT_SCHEMA, false),
             new Tool("create_repeater_tab_http2", "Open the supplied HTTP/2 request as an unsent HTTP/2 Repeater draft.", REPEATER_HTTP2_SCHEMA, false));
 
     private final HttpServer server;
@@ -410,7 +416,9 @@ public final class McpServer implements AutoCloseable {
                 case "base64_decode" -> toolResult(McpContent.payload(Base64.getDecoder().decode(textArgument(arguments)), StandardCharsets.UTF_8));
                 case "generate_random_string" -> randomString(arguments);
                 case "create_repeater" -> createRepeater(arguments);
-                case "create_repeater_tab" -> createRepeaterTab(arguments);
+                case "create_repeater_tab" -> createDraft(arguments, "repeater");
+                case "send_to_intruder" -> createDraft(arguments, "intruder");
+                case "set_proxy_intercept_state" -> setInterceptState(arguments);
                 case "create_repeater_tab_http2" -> createRepeaterHttp2Tab(arguments);
                 default -> toolError("Unknown tool.");
             };
@@ -591,6 +599,17 @@ public final class McpServer implements AutoCloseable {
         boolean changed = running ? context.resumeAllTasks() : context.pauseAllTasks();
         if (!changed) return toolError("The task dashboard is not available in this session.");
         return toolResult("{\"running\":" + running + "}");
+    }
+
+    private String setInterceptState(JsonValue arguments) {
+        if (arguments == null || !arguments.keys().equals(Set.of("intercepting"))
+                || arguments.get("intercepting") == null || !arguments.get("intercepting").isBoolean()) {
+            throw new IllegalArgumentException();
+        }
+        boolean on = arguments.get("intercepting").asBoolean();
+        Boolean now = context.switchIntercept(on);
+        if (now == null) return toolError("The Proxy tool is not available in this session.");
+        return toolResult("{\"intercepting\":" + now + "}");
     }
 
     private opensuite.ui.MessageEditor focusedMessageEditor() {
@@ -876,7 +895,8 @@ public final class McpServer implements AutoCloseable {
         return toolError("No HTTP request found for this history ID.");
     }
 
-    private String createRepeaterTab(JsonValue arguments) {
+    /** Open the supplied request, unsent, in the named tool ("repeater" or "intruder"). */
+    private String createDraft(JsonValue arguments, String tool) {
         if (arguments == null || !arguments.keys().containsAll(Set.of("content", "targetHostname", "targetPort", "usesHttps"))
                 || arguments.keys().stream().anyMatch(key -> !Set.of("content", "targetHostname", "targetPort", "usesHttps", "tabName").contains(key))) {
             throw new IllegalArgumentException();
@@ -897,7 +917,7 @@ public final class McpServer implements AutoCloseable {
         }
         var service = new opensuite.core.HttpService(host, port, secure);
         var request = new opensuite.core.HttpMessage(content.getBytes(StandardCharsets.UTF_8));
-        context.sendTo("repeater", service, request, null, caption);
+        context.sendTo(tool, service, request, null, caption);
         return toolResult("{\"status\":\"queued\",\"target\":" + quote(service.url()) + "}");
     }
 
