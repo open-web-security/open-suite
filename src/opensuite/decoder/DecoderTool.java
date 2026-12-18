@@ -28,6 +28,12 @@ public class DecoderTool implements ToolModule {
     private final JPanel column = new JPanel();
     private final List<Stage> stages = new ArrayList<>();
 
+    private RecipeBook recipes;
+    private final JComboBox<String> runBox = Ui.combo(new String[] { "Run recipe ..." });
+    private final JComboBox<String> deleteBox = Ui.combo(new String[] { "Delete recipe ..." });
+    private final JLabel recipeSaid = Ui.label(" ");
+    private String recipeProblem = "";
+
     /** Suppresses the editor and combo listeners while the chain is rebuilt. */
     private boolean updating;
 
@@ -48,6 +54,7 @@ public class DecoderTool implements ToolModule {
         root.setBackground(opensuite.ui.Theme.BG);
         root.setBorder(Ui.pad(20, 10, 10, 10));
         root.add(scroll, BorderLayout.CENTER);
+        root.add(recipeBar(), BorderLayout.SOUTH);
 
         setData(new byte[0]);
     }
@@ -85,6 +92,8 @@ public class DecoderTool implements ToolModule {
     }
 
     @Override public void init(SuiteContext ctx) {
+        recipes = new RecipeBook(ctx.settings());
+        refreshRecipes();
         ctx.registerSink("decoder", (svc, req, resp, caption) -> {
             byte[] data = req != null ? req.raw() : resp != null ? resp.raw() : new byte[0];
             SwingUtilities.invokeLater(() -> setData(data));
@@ -139,6 +148,150 @@ public class DecoderTool implements ToolModule {
         dropBelow(i);
         relayout();
     }
+
+    // ---- recipes ----
+
+    private JComponent recipeBar() {
+        JButton save = Ui.button("Save as recipe...", "Keep the operations of this chain under a name, to run again on other data. A key is not kept.");
+        JButton copy = Ui.button("Copy recipe", "Copy the operations of this chain as one line of text, to send to someone");
+        JButton paste = Ui.button("Paste recipe", "Read a recipe from the clipboard, keep it, and run it on the data above");
+        save.addActionListener(e -> saveRecipe());
+        copy.addActionListener(e -> copyRecipe());
+        paste.addActionListener(e -> pasteRecipe());
+        runBox.addActionListener(e -> chosenRecipe(runBox, true));
+        deleteBox.addActionListener(e -> chosenRecipe(deleteBox, false));
+        recipeSaid.setForeground(Ui.ERROR_RED);
+        JPanel bar = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 0));
+        bar.setOpaque(false);
+        bar.setBorder(Ui.pad(6, 0, 0, 0));
+        for (JComponent c : new JComponent[] { runBox, save, copy, paste, deleteBox, recipeSaid }) bar.add(c);
+        return bar;
+    }
+
+    private void refreshRecipes() {
+        if (recipes == null) return;
+        for (JComboBox<String> box : List.of(runBox, deleteBox)) {
+            String prompt = box.getItemAt(0);
+            box.removeAllItems();
+            box.addItem(prompt);
+            for (String n : recipes.names()) box.addItem(n);
+            box.setSelectedIndex(0);
+        }
+    }
+
+    private void chosenRecipe(JComboBox<String> box, boolean run) {
+        if (box.getSelectedIndex() <= 0 || recipes == null) return;
+        String name = (String) box.getSelectedItem();
+        SwingUtilities.invokeLater(() -> {              // not while the list is still closing
+            Recipe r = recipes.find(name);
+            if (r == null) return;
+            if (run) runRecipe(r);
+            else if (JOptionPane.showOptionDialog(root, "Delete the recipe \"" + name + "\"? This cannot be undone.", "Decoder", JOptionPane.DEFAULT_OPTION,
+                    JOptionPane.WARNING_MESSAGE, null, new String[] { "Delete", "Keep" }, "Keep") == 0) {
+                recipes.remove(name);
+            }
+            refreshRecipes();
+        });
+    }
+
+    private String askName() {
+        Object v = JOptionPane.showInputDialog(root, "Name of the recipe:", "Decoder", JOptionPane.QUESTION_MESSAGE, null, null, "");
+        String n = v == null ? "" : v.toString().strip();
+        return n.isEmpty() || n.length() > Recipe.MOST_NAME ? null : n;
+    }
+
+    private void saveRecipe() {
+        Recipe r = recipeOfChain(" ");
+        if (r.steps().isEmpty()) { say("apply an operation first, then save the chain"); return; }
+        if (recipes == null) return;
+        String name = askName();
+        if (name == null) return;
+        recipes.save(new Recipe(name, r.steps()));
+        say("");
+        refreshRecipes();
+    }
+
+    private void copyRecipe() {
+        Recipe r = recipeOfChain(" ");
+        if (r.steps().isEmpty()) { say("apply an operation first, then copy the chain"); return; }
+        String name = askName();
+        if (name == null) return;
+        try {
+            Toolkit.getDefaultToolkit().getSystemClipboard().setContents(new java.awt.datatransfer.StringSelection(new Recipe(name, r.steps()).withoutKeys().text()), null);
+            say("");
+        } catch (IllegalStateException | java.awt.HeadlessException ex) { say("the clipboard is not available"); }
+    }
+
+    private void pasteRecipe() {
+        String text;
+        try {
+            text = (String) Toolkit.getDefaultToolkit().getSystemClipboard().getData(java.awt.datatransfer.DataFlavor.stringFlavor);
+        } catch (Exception ex) { say("there is no text on the clipboard"); return; }
+        try {
+            Recipe r = Recipe.parse(text);
+            if (recipes != null) { recipes.save(r); refreshRecipes(); }
+            runRecipe(r);
+        } catch (Transforms.Failure | IllegalArgumentException f) { say(describe(f)); }
+    }
+
+    private void say(String message) {
+        recipeProblem = message;
+        recipeSaid.setText(message.isEmpty() ? " " : message);
+    }
+
+    /** The operations applied down the chain, as a recipe of this name. */
+    Recipe recipeOfChain(String name) {
+        List<Recipe.Step> steps = new ArrayList<>();
+        for (Stage s : stages) {
+            if (s.opKind == null) break;
+            steps.add(new Recipe.Step(s.opKind, s.opName, s.crypto != null ? new java.util.LinkedHashMap<>(s.cryptoValues) : Map.of()));
+        }
+        return new Recipe(name, List.copyOf(steps));
+    }
+
+    String recipeProblem() { return recipeProblem; }
+
+    /**
+     * Run the recipe on the data in the first pane, one pane per step. A step this Decoder does not know, or a key that was
+     * asked for and not given, stops the run there and says so; the panes made before stay.
+     */
+    void runRecipe(Recipe recipe) {
+        say("");
+        if (recipe.steps().isEmpty()) { say("the recipe has no steps"); return; }
+        try { replay(recipe); }
+        catch (RuntimeException e) { say("stopped: " + describe(e)); }   // no window to ask for a key in, for one
+    }
+
+    private void replay(Recipe recipe) {
+        dropBelow(0);
+        Stage first = stages.get(0);
+        first.opKind = null;
+        first.opName = null;
+        first.crypto = null;
+        rerun();
+        for (int i = 0; i < recipe.steps().size(); i++) {
+            Recipe.Step step = recipe.steps().get(i);
+            Stage at = stages.get(i);
+            if (Transforms.CRYPTO.equals(step.kind())) {
+                CryptoOp op = CryptoOps.find(step.name());
+                if (op == null) { say("this Decoder has no operation \"" + step.name() + "\""); return; }
+                Map<String, String> values = new java.util.LinkedHashMap<>(CryptoOps.initial(op));
+                for (CryptoOp.Setting known : op.settings()) if (step.values().containsKey(known.id())) values.put(known.id(), step.values().get(known.id()));
+                if (Recipe.needsKey(step)) {
+                    values = CryptoSettingsDialog.ask(panelOf(at), op, values);
+                    if (values == null) { say("stopped: no key was given for " + step.name()); return; }
+                }
+                applyCrypto(at, op, values);
+            } else {
+                String name = Transforms.canonical(step.kind(), step.name());
+                if (name == null) { say("this Decoder has no " + step.kind() + " \"" + step.name() + "\""); return; }
+                apply(at, step.kind(), name);
+            }
+            at.showOpColour();
+        }
+    }
+
+    private Component panelOf(Stage s) { return s.panel; }
 
     // Hooks for tests.
     void smartDecodeFirst() { stages.get(0).smartDecode(); }

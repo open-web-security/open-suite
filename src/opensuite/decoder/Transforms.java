@@ -80,6 +80,13 @@ final class Transforms {
         NAMED_ENTITIES.put("Euml", 203);
     }
 
+    /** The name this kind of operation lists for {@code name} (found without regard to case), or null when it has none. */
+    static String canonical(String kind, String name) {
+        String[] list = switch (kind) { case DECODE -> decodeItems(); case ENCODE -> encodeItems(); case HASH -> hashItems(); default -> new String[0]; };
+        for (int i = 1; i < list.length; i++) if (list[i].strip().equalsIgnoreCase(name.strip())) return list[i].strip();
+        return null;
+    }
+
     static String[] decodeItems() { return items("Decode as ..."); }
 
     static String[] encodeItems() { return items("Encode as ..."); }
