@@ -19,8 +19,111 @@ public final class HistoryFilterTest {
         return e;
     }
 
+    private static LogEntry viaMethod(String method) {
+        return new LogEntry("proxy", SVC, new HttpMessage(Bytes.bytes(method + " /x HTTP/1.1\r\nHost: example.com\r\n\r\n")));
+    }
+
     public void run() {
         Harness.suite("history filter");
+
+        Harness.test("every method is shown until one is hidden", () -> {
+            HistoryFilter f = new HistoryFilter();
+            for (String m : new String[] { "GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS", "PROPFIND", "TRACE" })
+                Expect.isTrue(f.test(viaMethod(m)), m + " shown");
+            Expect.isTrue(f.isEverything(), "nothing is filtered");
+            Expect.isTrue(HistoryFilter.proxyDefaults().test(viaMethod("OPTIONS")), "the proxy's own start hides no method");
+        });
+
+        Harness.test("a hidden method hides its requests and no others", () -> {
+            HistoryFilter f = new HistoryFilter();
+            f.setMethodShown("POST", false);
+            f.setMethodShown("HEAD", false);
+            Expect.isFalse(f.test(viaMethod("POST")), "POST hidden");
+            Expect.isFalse(f.test(viaMethod("HEAD")), "HEAD hidden");
+            Expect.isTrue(f.test(viaMethod("GET")) && f.test(viaMethod("PUT")) && f.test(viaMethod("PROPFIND")), "the rest shown");
+            Expect.isFalse(f.isEverything(), "a filter is active");
+            f.setMethodShown("POST", true);
+            Expect.isTrue(f.test(viaMethod("POST")), "shown again");
+        });
+
+        Harness.test("Other stands for every method that is not one of the seven named", () -> {
+            HistoryFilter f = new HistoryFilter();
+            f.setMethodShown(HistoryFilter.OTHER_METHOD, false);
+            Expect.isFalse(f.test(viaMethod("PROPFIND")) || f.test(viaMethod("TRACE")), "unusual methods hidden");
+            Expect.isTrue(f.test(viaMethod("GET")) && f.test(viaMethod("OPTIONS")), "the seven stay");
+            Expect.isFalse(f.test(viaMethod("get")), "methods are case-sensitive: a lower-case get is not GET, so it is an unusual one");
+        });
+
+        Harness.test("the bar says which methods are hidden", () -> {
+            HistoryFilter f = new HistoryFilter();
+            f.setMethodShown("HEAD", false);
+            Expect.equal(f.summary(), "Hiding HEAD requests", "one");
+            f.setMethodShown("OPTIONS", false);
+            f.setMethodShown(HistoryFilter.OTHER_METHOD, false);
+            Expect.equal(f.summary(), "Hiding HEAD, OPTIONS and other-method requests", "several");
+            for (String m : HistoryFilter.METHODS) f.setMethodShown(m, false);
+            Expect.equal(f.summary(), "Hiding requests of every method", "all");
+            f.showAll();
+            Expect.equal(f.summary(), "Showing all items", "Show all clears them");
+            Expect.isTrue(f.test(viaMethod("HEAD")), "and shows them");
+        });
+
+        Harness.test("a copy of a filter keeps its hidden methods, and is independent of it", () -> {
+            HistoryFilter f = new HistoryFilter();
+            f.setMethodShown("PUT", false);
+            HistoryFilter c = f.copy();
+            Expect.isFalse(c.test(viaMethod("PUT")), "copied");
+            c.setMethodShown("PUT", true);
+            Expect.isFalse(f.test(viaMethod("PUT")), "the original is unchanged");
+        });
+
+        Harness.test("a filter saved by an earlier version, which had no methods, shows every method", () -> {
+            HistoryFilter f = new HistoryFilter();
+            try {
+                java.lang.reflect.Field h = HistoryFilter.class.getDeclaredField("hiddenMethods");
+                h.setAccessible(true);
+                h.set(f, null);   // what reading an old project file leaves in a field it did not have
+            } catch (ReflectiveOperationException e) { throw new RuntimeException(e); }
+            Expect.isTrue(f.test(viaMethod("POST")), "shown");
+            Expect.isTrue(f.isEverything(), "and nothing is filtered");
+            Expect.equal(f.summary(), "Showing all items", "bar");
+            f.setMethodShown("POST", false);
+            Expect.isFalse(f.test(viaMethod("POST")), "and a method can then be hidden");
+            HistoryFilter c = new HistoryFilter();
+            try {
+                java.lang.reflect.Field h = HistoryFilter.class.getDeclaredField("hiddenMethods");
+                h.setAccessible(true);
+                h.set(c, null);
+                c.copyFrom(c);
+            } catch (ReflectiveOperationException e) { throw new RuntimeException(e); }
+            Expect.isTrue(c.test(viaMethod("GET")), "copying one is safe");
+        });
+
+        Harness.test("hidden methods survive being saved with the project", () -> {
+            HistoryFilter f = new HistoryFilter();
+            f.setMethodShown("DELETE", false);
+            try {
+                java.io.ByteArrayOutputStream bytes = new java.io.ByteArrayOutputStream();
+                try (java.io.ObjectOutputStream out = new java.io.ObjectOutputStream(bytes)) { out.writeObject(f); }
+                try (java.io.ObjectInputStream in = new java.io.ObjectInputStream(new java.io.ByteArrayInputStream(bytes.toByteArray()))) {
+                    HistoryFilter back = (HistoryFilter) in.readObject();
+                    Expect.isFalse(back.test(viaMethod("DELETE")), "still hidden");
+                    Expect.isTrue(back.test(viaMethod("GET")), "the rest shown");
+                }
+            } catch (java.io.IOException | ClassNotFoundException e) { throw new RuntimeException(e); }
+        });
+
+        Harness.test("Convert to script keeps the same items when methods are hidden", () -> {
+            HistoryFilter f = new HistoryFilter();
+            f.setMethodShown("POST", false);
+            f.setMethodShown(HistoryFilter.OTHER_METHOD, false);
+            HistoryFilter script = f.copy();
+            script.scriptMode = true;
+            script.script = f.toScript();
+            Expect.isTrue(script.applyScript(), "the converted script compiles:\n" + script.script);
+            for (String m : new String[] { "GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS", "PROPFIND" })
+                Expect.equal(script.test(viaMethod(m)), f.test(viaMethod(m)), m + " under:\n" + script.script);
+        });
 
         Harness.test("Script mode: the script decides, and the quick search still applies", () -> {
             HistoryFilter f = new HistoryFilter();
