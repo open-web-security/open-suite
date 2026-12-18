@@ -502,7 +502,8 @@ public class WebSocketTab extends JPanel {
     void setHiddenByGroup(boolean hidden) { hiddenByGroup = hidden; }
 
     @Override public void removeNotify() {
-        if (!hiddenByGroup) disconnect();
+        // Not when the tab is only being moved or kept off the strip: the connection belongs to the tool, not to the window.
+        if (!hiddenByGroup && !opensuite.ui.TabArranger.reparenting()) disconnect();
         super.removeNotify();
     }
 

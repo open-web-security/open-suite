@@ -122,6 +122,15 @@ public final class Glyphs {
         });
     }
 
+    /** A push pin, upright, for what is kept in place. */
+    public static Icon pin(int size, Color c) {
+        return make(size, c, (g, s) -> {
+            g.fill(new Ellipse2D.Double(s * 0.30, s * 0.06, s * 0.40, s * 0.40));   // the head
+            g.draw(new Line2D.Double(s * 0.22, s * 0.50, s * 0.78, s * 0.50));      // the bar under it
+            g.draw(new Line2D.Double(s / 2.0, s * 0.50, s / 2.0, s * 0.94));         // the needle
+        });
+    }
+
     /** A plus sign in a ring, the "new item" badge used on primary buttons. */
     /** A minus in a ring, the partner of {@link #plusRing}. */
     public static Icon minusRing(int size, Color c) {

@@ -32,6 +32,10 @@ public class SuiteFrame extends JFrame implements ToolHost {
             super.doLayout();
             opensuite.ui.theme.FlatTabbedPaneUI.placeScrollArrows(this);   // Swing puts them under the tool icons
         }
+        @Override public void paint(Graphics g) {
+            super.paint(g);
+            TabReorder.paintFeedback(this, g);   // the drop line while a tab is dragged
+        }
         @Override public void updateUI() {
             setUI(new opensuite.ui.theme.FlatTabbedPaneUI() {
                 @Override protected void installDefaults() {
@@ -47,6 +51,10 @@ public class SuiteFrame extends JFrame implements ToolHost {
             setBorder(BorderFactory.createEmptyBorder(0, 0, 0, TAB_ROW_RESERVE));
         }
     };
+    /** How the user has arranged the tool tabs, and what puts it on the strip. Set once the window is built. */
+    private TabLayoutController tabLayout;
+    /** The tools in the order they were registered: the default layout. */
+    private final List<String> toolNames = new ArrayList<>();
     private final JMenuBar menuBar = new JMenuBar();
     private final List<ToolModule> modules = new ArrayList<>();
     /** Set once {@link #buildUi()} has run, after which tools come and go through {@link #toolAdded} and {@link #toolRemoved}. */
@@ -347,7 +355,8 @@ public class SuiteFrame extends JFrame implements ToolHost {
         for (ToolModule m : modules) m.init(ctx);
 
         for (ToolModule m : modules) installTab(m);
-
+        tabLayout = new TabLayoutController(tabs, ctx.settings(), toolNames, this::countedTitle, this::setStatus,
+                () -> clearBadge(tabs.getSelectedIndex()));
         // The event log and the issue list slide open at the bottom of the window
         // from the status bar links; neither is a tab.
         alertsPanel = new AlertsPanel(ctx);
@@ -357,7 +366,7 @@ public class SuiteFrame extends JFrame implements ToolHost {
 
         // Unread dots: sent-to tools get a dot until they are shown.
         ctx.addSendListener(tool -> SwingUtilities.invokeLater(() -> badgeTool(tool)));
-        tabs.addChangeListener(e -> clearBadge(tabs.getSelectedIndex()));
+        tabs.addChangeListener(e -> { if (!tabLayout.arranging()) clearBadge(tabs.getSelectedIndex()); });
         // A count of what has not been looked at yet, as in "Collaborator (3)": it stays, on
         // whichever tab the user is, until each item has been looked at.
         ctx.addCountListener((tool, n) -> SwingUtilities.invokeLater(() -> countTool(tool, n)));
@@ -375,6 +384,7 @@ public class SuiteFrame extends JFrame implements ToolHost {
         modules.add(m);
         ctx.registerTool(m);
         installTab(m);
+        tabLayout.toolAdded(m.name());
         buildMenus();
         menuBar.revalidate();
         menuBar.repaint();
@@ -385,6 +395,8 @@ public class SuiteFrame extends JFrame implements ToolHost {
         requireBuiltOnEventThread("toolRemoved");
         int i = indexOfTool(m.name());
         if (i >= 0) tabs.remove(i);
+        tabLayout.toolRemoved(m.name());
+        toolNames.remove(m.name());
         modules.remove(m);
         ctx.unregisterTool(m);
         buildMenus();
@@ -426,7 +438,12 @@ public class SuiteFrame extends JFrame implements ToolHost {
             comp = inner;
         }
         tabs.addTab(m.name(), comp);
+        toolNames.add(m.name());
     }
+
+    // For tests.
+    JTabbedPane toolStrip() { return tabs; }
+    JMenuBar menuBar() { return menuBar; }
 
     private void buildMenus() {
         menuBar.removeAll();
@@ -467,15 +484,17 @@ public class SuiteFrame extends JFrame implements ToolHost {
 
         JMenu view = new JMenu("View");
         view.setFont(Ui.PLAIN);
-        addItem(view, "Restore default tab layout", e -> { if (bottomShowing != null) toggleBottom(bottomShowing, null); tabs.setSelectedIndex(0); });
+        addItem(view, "Restore default tab layout", e -> {
+            if (bottomShowing != null) toggleBottom(bottomShowing, null);
+            tabLayout.reset();
+            tabs.setSelectedIndex(0);
+        });
+        view.add(tabLayout.layoutMenu());
         view.addSeparator();
-        // The tools by name, alphabetically.
-        java.util.TreeMap<String, Integer> byName = new java.util.TreeMap<>(String.CASE_INSENSITIVE_ORDER);
-        for (int i = 0; i < tabs.getTabCount(); i++) byName.put(capitalise(plainTitle(tabs.getTitleAt(i))), i);
-        for (java.util.Map.Entry<String, Integer> t : byName.entrySet()) {
-            final int idx = t.getValue();
-            addItem(view, t.getKey(), e -> tabs.setSelectedIndex(idx));
-        }
+        // The tools by name, alphabetically; a hidden one is listed too, and asking for it shows its tab again.
+        java.util.TreeSet<String> byName = new java.util.TreeSet<>(String.CASE_INSENSITIVE_ORDER);
+        for (String n : toolNames) byName.add(n);
+        for (String n : byName) addItem(view, capitalise(n), e -> selectTool(n));
         view.addSeparator();
         // Changing scale relaunches the JVM; the session is written to its
         // project file on the way past, exactly as on exit.
@@ -714,17 +733,16 @@ public class SuiteFrame extends JFrame implements ToolHost {
     /** The command palette: every tool, sub-tab and settings page, searchable. */
     private void openPalette(Component anchor) {
         java.util.Map<String, java.util.List<String>> tools = new java.util.LinkedHashMap<>();
-        for (int i = 0; i < tabs.getTabCount(); i++) {
+        for (String name : toolNames) {
             java.util.List<String> subs = new java.util.ArrayList<>();
-            if (tabs.getComponentAt(i) instanceof JTabbedPane inner)
+            if (toolPage(name) instanceof JTabbedPane inner)
                 for (int j = 0; j < inner.getTabCount(); j++) subs.add(inner.getTitleAt(j));
-            tools.put(plainTitle(tabs.getTitleAt(i)), subs);
+            tools.put(name, subs);
         }
         CommandPalette.show(anchor, ctx, tools, (tool, sub) -> {
             selectTool(tool);
             if (sub != null) {
-                int i = indexOfTool(tool);
-                if (i >= 0 && tabs.getComponentAt(i) instanceof JTabbedPane inner)
+                if (toolPage(tool) instanceof JTabbedPane inner)
                     for (int j = 0; j < inner.getTabCount(); j++) if (inner.getTitleAt(j).equals(sub)) inner.setSelectedIndex(j);
             }
         });
@@ -747,12 +765,17 @@ public class SuiteFrame extends JFrame implements ToolHost {
     }
     /** Show on a tool's tab how many things in it have not been looked at. */
     public void countTool(String name, int count) {
-        int i = indexOfTool(name);
-        if (i < 0) return;
         if (count > 0) toolCounts.put(name, count); else toolCounts.remove(name);
+        int i = indexOfTool(name);
+        if (i < 0) return;   // a hidden tool shows its count when its tab comes back
         boolean dot = tabs.getTitleAt(i).endsWith(DOT);
         String title = countedTitle(name) + (dot ? DOT : "");
         if (!title.equals(tabs.getTitleAt(i))) tabs.setTitleAt(i, title);
+    }
+    /** A tool's page, on the strip or kept off it. */
+    private Component toolPage(String name) {
+        int i = indexOfTool(name);
+        return i >= 0 ? tabs.getComponentAt(i) : tabLayout == null ? null : tabLayout.parkedPage(name);
     }
     private int indexOfTool(String name) {
         for (int i = 0; i < tabs.getTabCount(); i++) if (plainTitle(tabs.getTitleAt(i)).equals(name)) return i;
@@ -760,6 +783,8 @@ public class SuiteFrame extends JFrame implements ToolHost {
     }
     /** Mark a tool as having unread content, unless it is the one on screen. */
     public void badgeTool(String name) {
+        // A hidden tool stays hidden when something is sent to it: only a request for the tool itself shows it again.
+        if (tabLayout != null && tabLayout.sentTo(name)) return;
         int i = indexOfTool(name);
         if (i < 0 || i == tabs.getSelectedIndex() || tabs.getTitleAt(i).endsWith(DOT)) return;
         tabs.setTitleAt(i, tabs.getTitleAt(i) + DOT);
@@ -798,22 +823,20 @@ public class SuiteFrame extends JFrame implements ToolHost {
     }
 
     public void selectTool(String name) {
+        if (tabLayout != null) tabLayout.reveal(name);
         for (int i = 0; i < tabs.getTabCount(); i++) {
             if (plainTitle(tabs.getTitleAt(i)).equals(name)) { tabs.setSelectedIndex(i); return; }
         }
     }
 
     public void flashTool(String name) {
-        for (int i = 0; i < tabs.getTabCount(); i++) {
-            if (plainTitle(tabs.getTitleAt(i)).equals(name)) {
-                final int idx = i;
-                tabs.setBackgroundAt(idx, Theme.CONTROL_TINT);
-                Timer t = new Timer(900, e -> tabs.setBackgroundAt(idx, null));
-                t.setRepeats(false);
-                t.start();
-                return;
-            }
-        }
+        int idx = indexOfTool(name);
+        if (idx < 0) return;
+        tabs.setBackgroundAt(idx, Theme.CONTROL_TINT);
+        // Found again by name when it ends: the tab may have moved or been hidden meanwhile.
+        Timer t = new Timer(900, e -> { int now = indexOfTool(name); if (now >= 0) tabs.setBackgroundAt(now, null); });
+        t.setRepeats(false);
+        t.start();
     }
 
     private double currentScale() {

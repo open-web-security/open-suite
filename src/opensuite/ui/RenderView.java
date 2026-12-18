@@ -173,8 +173,8 @@ final class RenderView extends JPanel {
     @Override public void removeNotify() {
         // Leaving tells the hierarchy listener, which still finds the window and would listen to it again: taken off after.
         super.removeNotify();
-        // Gone from its window for good (its tab closed): its picture goes with it.
-        forgetKept();
+        // Gone from its window for good (its tab closed): its picture goes with it. Not when its tab is only being moved.
+        if (!TabArranger.reparenting()) forgetKept();
         if (window != null) window.removeWindowStateListener(iconified);
         window = null;
     }
