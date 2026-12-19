@@ -139,6 +139,7 @@ public final class ProjectStore implements Closeable {
     public ProjectStore(Path path, long cacheCapBytes) throws IOException {
         this.cacheCap = cacheCapBytes;
         this.path = path;
+        PrivateFiles.createIfAbsent(path);   // a project holds the history, cookies and tokens: not for other accounts
         this.ch = FileChannel.open(path,
                 StandardOpenOption.CREATE, StandardOpenOption.READ, StandardOpenOption.WRITE);
         if (ch.size() < HEADER) {

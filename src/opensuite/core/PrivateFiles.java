@@ -62,6 +62,23 @@ public final class PrivateFiles {
         }
     }
 
+    /**
+     * Make {@code file} as an owner-only file if it does not exist yet, so a file that will hold captured traffic and credentials
+     * (a project, a traffic log) is never readable by other accounts, however the umask is set. A file that exists is left as its
+     * owner has it. Only where POSIX permissions exist: elsewhere a file in the user's own folders is already the user's. Returns
+     * quietly when it cannot, the caller creates the file as it always did.
+     */
+    public static void createIfAbsent(Path file) {
+        try {
+            if (!isPosix(file) || Files.exists(file, LinkOption.NOFOLLOW_LINKS)) return;
+            Path parent = file.toAbsolutePath().getParent();
+            if (parent != null) Files.createDirectories(parent);
+            Files.createFile(file, PosixFilePermissions.asFileAttribute(OWNER_FILE));
+        } catch (IOException | RuntimeException e) {
+            Debug.log("could not create " + file + " as a private file: " + e);
+        }
+    }
+
     /** Write sensitive bytes to a file created with owner-only permissions. */
     public static void writeBytes(Path file, byte[] data) throws IOException {
         Files.deleteIfExists(file);
