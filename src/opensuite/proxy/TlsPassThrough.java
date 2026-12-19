@@ -51,6 +51,20 @@ public final class TlsPassThrough {
         return true;
     }
 
+    /** The most entries the list grows to by itself; the person can add more by hand. */
+    static final int MOST_AUTOMATIC = 500;
+
+    /**
+     * Add a host a client's failed handshake named, for the automatic list. The name comes from the client's CONNECT line, so it must
+     * be a plain host name or address: no wildcard, which would stand for every site, and no space or other character a host does not
+     * have. The list stops growing by itself at {@link #MOST_AUTOMATIC}.
+     */
+    public static synchronized boolean addObserved(Settings s, String host) {
+        if (host == null || host.length() > 253 || !host.matches("[A-Za-z0-9._-]+|\\[[0-9A-Fa-f:.]+\\]")) return false;
+        if (entries(s).size() >= MOST_AUTOMATIC) return false;
+        return add(s, host);
+    }
+
     /**
      * Tidy what the user typed: a pasted URL is reduced to its host and
      * explicit port, and surrounding space is dropped.

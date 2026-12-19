@@ -34,6 +34,29 @@ public final class TlsPassThroughTest {
             Expect.isFalse(TlsPassThrough.matches("", "api.example.com", 443), "an empty entry covers nothing");
         });
 
+        Harness.test("a host a client's failed handshake names is added only if it is a plain host name or address", () -> {
+            Settings st = new Settings();
+            st.remove(TlsPassThrough.LIST_KEY);
+            for (String bad : new String[]{"*", "*.com", "a*b.example", "a b", "evil.example/x", "x\ny", "", "a:443", "h".repeat(254)})
+                Expect.isFalse(TlsPassThrough.addObserved(st, bad), "refused: " + bad.replace("\n", "\\n"));
+            Expect.equal(TlsPassThrough.entries(st).size(), 0, "nothing was stored");
+            Expect.isTrue(TlsPassThrough.addObserved(st, "pinned.example.com"), "a host name");
+            Expect.isTrue(TlsPassThrough.addObserved(st, "10.1.2.3"), "an address");
+            Expect.isTrue(TlsPassThrough.addObserved(st, "[::1]"), "an IPv6 address");
+            Expect.isFalse(TlsPassThrough.addObserved(st, "PINNED.example.com"), "already there");
+            Expect.equal(TlsPassThrough.entries(st).size(), 3, "three entries");
+            st.remove(TlsPassThrough.LIST_KEY);
+        });
+
+        Harness.test("the list stops growing by itself at its limit, and a person can still add by hand", () -> {
+            Settings st = new Settings();
+            st.remove(TlsPassThrough.LIST_KEY);
+            for (int i = 0; i < TlsPassThrough.MOST_AUTOMATIC + 20; i++) TlsPassThrough.addObserved(st, "h" + i + ".example");
+            Expect.equal(TlsPassThrough.entries(st).size(), TlsPassThrough.MOST_AUTOMATIC, "the limit");
+            Expect.isTrue(TlsPassThrough.add(st, "*.mine.example"), "by hand");
+            st.remove(TlsPassThrough.LIST_KEY);
+        });
+
         Harness.test("wildcards cover subdomains, and *. covers the bare domain too", () -> {
             Expect.isTrue(TlsPassThrough.matches("*.example.com", "a.b.example.com", 443), "nested subdomain");
             Expect.isTrue(TlsPassThrough.matches("*.example.com", "example.com", 443), "bare domain");
