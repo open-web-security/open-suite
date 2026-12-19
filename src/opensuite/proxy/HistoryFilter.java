@@ -21,8 +21,8 @@ import java.util.regex.Pattern;
  *       a value buried in a header or a body, at the cost of being slower.
  * </ul>
  *
- * <p>Everything else is a structural filter: scope, response presence, MIME
- * type, status band, file extension and annotation. {@link #hideEmptyFolders}
+ * <p>Everything else is a structural filter: scope, response presence, request
+ * method, MIME type, status band, file extension and annotation. {@link #hideEmptyFolders}
  * is read by the site map tree alone.
  */
 public class HistoryFilter implements Serializable {
@@ -33,6 +33,14 @@ public class HistoryFilter implements Serializable {
     public boolean hideWithoutResponses = false;
     public boolean hideNotFound = false;
     public boolean parameterisedOnly = false;
+    /** The request methods named in the filter window, then {@link #OTHER_METHOD} for any other. */
+    public static final java.util.List<String> METHODS = java.util.List.of("GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS");
+    public static final String OTHER_METHOD = "Other";
+    /**
+     * The methods hidden, from {@link #METHODS} and {@link #OTHER_METHOD}. Kept as what is hidden, not what is
+     * shown, so that a filter saved before methods could be filtered, which reads back with this unset, hides none.
+     */
+    private java.util.Set<String> hiddenMethods = new java.util.LinkedHashSet<>();
     public boolean showHtml = true, showScript = true, showXml = true, showJson = true;
     public boolean showCss = true, showImages = true, showOtherText = true, showOtherBinary = true;
     public boolean show2xx = true, show3xx = true, show4xx = true, show5xx = true;
@@ -108,6 +116,7 @@ public class HistoryFilter implements Serializable {
 
         if (inScopeOnly && (scope == null || !scope.isInScope(e))) return false;
         if (hideWithoutResponses && !e.hasResponse()) return false;
+        if (!hidden().isEmpty() && !methodShown(methodKey(e.method()))) return false;
         if (hideNotFound && e.status() == 404) return false;
         if (parameterisedOnly && !e.hasParameters()) return false;
         if (notesOnly && (e.notes() == null || e.notes().isBlank())) return false;
@@ -173,10 +182,32 @@ public class HistoryFilter implements Serializable {
         return false;
     }
 
+    /** The name a request's method goes by in the filter: one of {@link #METHODS}, or {@link #OTHER_METHOD}. Methods are case-sensitive. */
+    private static String methodKey(String method) { return METHODS.contains(method) ? method : OTHER_METHOD; }
+
+    /** The hidden methods; a filter read from a project saved before methods could be hidden has none. */
+    private java.util.Set<String> hidden() { return hiddenMethods == null ? java.util.Set.of() : hiddenMethods; }
+
+    /** Whether requests with this method (a name from {@link #METHODS}, or {@link #OTHER_METHOD}) are shown. */
+    public boolean methodShown(String method) { return !hidden().contains(method); }
+
+    public void setMethodShown(String method, boolean shown) {
+        if (hiddenMethods == null) hiddenMethods = new java.util.LinkedHashSet<>();
+        if (shown) hiddenMethods.remove(method); else hiddenMethods.add(method);
+    }
+
+    /** The methods hidden, in the order the filter window lists them. */
+    private java.util.List<String> hiddenInOrder() {
+        java.util.List<String> out = new java.util.ArrayList<>();
+        for (String m : METHODS) if (hidden().contains(m)) out.add(m);
+        if (hidden().contains(OTHER_METHOD)) out.add(OTHER_METHOD);
+        return out;
+    }
+
     /** True when no structural filter and no search is active. */
     public boolean isEverything() {
         return !inScopeOnly && !hideWithoutResponses && !hideNotFound && !parameterisedOnly
-                && !notesOnly && !highlightedOnly
+                && hidden().isEmpty() && !notesOnly && !highlightedOnly
                 && allMimeShown() && allStatusShown()
                 && !(extShowOnlyOn && !extShowOnly.isBlank()) && !(extHideOn && !extHide.isBlank())
                 && (searchTerm == null || searchTerm.isBlank());
@@ -197,6 +228,11 @@ public class HistoryFilter implements Serializable {
         if (hideWithoutResponses) items.add("unanswered");
         if (parameterisedOnly) items.add("unparameterised");
         if (!items.isEmpty()) parts.add("hiding " + join(items) + " items");
+
+        java.util.List<String> methods = hiddenInOrder();
+        methods.replaceAll(m -> m.equals(OTHER_METHOD) ? "other-method" : m);   // "other-method requests"
+        if (methods.size() == METHODS.size() + 1) parts.add("hiding requests of every method");
+        else if (!methods.isEmpty()) parts.add("hiding " + join(methods) + " requests");
 
         java.util.List<String> content = new java.util.ArrayList<>();
         if (!showHtml) content.add("HTML");
@@ -247,6 +283,7 @@ public class HistoryFilter implements Serializable {
     public void showAll() {
         inScopeOnly = hideWithoutResponses = hideNotFound = parameterisedOnly = false;
         notesOnly = highlightedOnly = false;
+        if (hiddenMethods != null) hiddenMethods.clear();
         showHtml = showScript = showXml = showJson = showCss = showImages = showOtherText = showOtherBinary = true;
         show2xx = show3xx = show4xx = show5xx = true;
         extShowOnlyOn = extHideOn = false;
@@ -299,6 +336,14 @@ public class HistoryFilter implements Serializable {
         if (highlightedOnly) b.append("// \"Show only highlighted items\" cannot be written as a script; it is not applied here.\n");
         if (hideWithoutResponses) b.append("if (response == null) return false;\n");
         if (parameterisedOnly) b.append("if (request.parameters().isEmpty()) return false;\n");
+        java.util.List<String> methodsHidden = hiddenInOrder();
+        if (!methodsHidden.isEmpty()) {
+            b.append("String method = request.method();\n");
+            java.util.List<String> named = new java.util.ArrayList<>(methodsHidden);
+            boolean other = named.remove(OTHER_METHOD);
+            if (!named.isEmpty()) b.append("if (Set.of(").append(quoted(named)).append(").contains(method)) return false;\n");
+            if (other) b.append("if (!Set.of(").append(quoted(METHODS)).append(").contains(method)) return false;\n");
+        }
         boolean anyStatus = hideNotFound || !show2xx || !show3xx || !show4xx || !show5xx;
         if (anyStatus) {
             b.append("int status = response == null ? 0 : response.statusCode();\n");
@@ -375,6 +420,7 @@ public class HistoryFilter implements Serializable {
 
     public void copyFrom(HistoryFilter o) {
         inScopeOnly = o.inScopeOnly; hideWithoutResponses = o.hideWithoutResponses;
+        hiddenMethods = o.hiddenMethods == null ? new java.util.LinkedHashSet<>() : new java.util.LinkedHashSet<>(o.hiddenMethods);
         hideNotFound = o.hideNotFound; parameterisedOnly = o.parameterisedOnly;
         showHtml = o.showHtml; showScript = o.showScript; showXml = o.showXml; showJson = o.showJson;
         showCss = o.showCss; showImages = o.showImages; showOtherText = o.showOtherText; showOtherBinary = o.showOtherBinary;
