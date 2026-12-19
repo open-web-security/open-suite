@@ -48,6 +48,7 @@ public final class RunTests {
         new opensuite.core.WebSocketPreviewTest().run();
         new opensuite.session.SessionTest().run();
         new opensuite.session.CookieHostOnlyTest().run();
+        new opensuite.session.CookieJarLimitsTest().run();
         new opensuite.session.CookiePathTest().run();
         new opensuite.session.ExtractionOverflowTest().run();
         new opensuite.intruder.PayloadProcessorTest().run();
