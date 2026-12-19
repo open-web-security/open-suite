@@ -69,10 +69,9 @@ final class RecipeLibrary extends JPanel {
         templates.setEnabled(false);
         templates.setToolTipText(ATTACK_TEMPLATES_NOT_YET);
         search.putClientProperty("JTextField.placeholderText", "Search");
-        search.setColumns(1);
-        search.setPreferredSize(new java.awt.Dimension(Ui.em(110), search.getPreferredSize().height));
-        search.setMinimumSize(new java.awt.Dimension(Ui.em(60), search.getPreferredSize().height));
-        search.setMaximumSize(new java.awt.Dimension(Ui.em(150), search.getPreferredSize().height));
+        search.setColumns(9);
+        search.setMinimumSize(search.getPreferredSize());
+        search.setMaximumSize(search.getPreferredSize());
         Ui.onEdit(search, this::refresh);
         JPanel filterRow = new JPanel();
         filterRow.setLayout(new javax.swing.BoxLayout(filterRow, javax.swing.BoxLayout.X_AXIS));

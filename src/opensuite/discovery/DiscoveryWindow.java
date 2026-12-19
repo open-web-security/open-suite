@@ -53,13 +53,19 @@ public class DiscoveryWindow extends JFrame {
                 "target", target,
                 "extensions (comma-separated)", extensions,
                 "threads", threads,
-                "throttle (ms)", throttle,
-                "", follow);
+                "throttle (ms)", throttle);
         JPanel controls = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 4));
         controls.add(start); controls.add(stop); controls.add(load); controls.add(status);
 
+        JPanel spider = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 2));
+        spider.setOpaque(false);
+        spider.add(follow);
+        JPanel north = new JPanel(new BorderLayout());
+        north.setOpaque(false);
+        north.add(top, BorderLayout.NORTH);
+        north.add(spider, BorderLayout.SOUTH);
         JPanel left = new JPanel(new BorderLayout());
-        left.add(top, BorderLayout.NORTH);
+        left.add(north, BorderLayout.NORTH);
         left.add(controls, BorderLayout.CENTER);
         JPanel wordPanel = new JPanel(new BorderLayout());
         wordPanel.add(Ui.bold(" wordlist"), BorderLayout.NORTH);
