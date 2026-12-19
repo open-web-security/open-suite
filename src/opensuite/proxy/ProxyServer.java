@@ -513,6 +513,7 @@ public class ProxyServer {
                 try { port = Integer.parseInt(target.substring(c + 1)); } catch (Exception ignored) {}
             }
             tunnelService = new HttpService(host, port, true);
+            if (pointsAtAListener(host, port)) { writeError(out, "a request for one of this proxy's own listeners (" + host + ":" + port + ") is not forwarded; its web interface is at http://opensuite"); return; }
             if (TlsPassThrough.matches(TlsPassThrough.entries(ctx.settings()), host, port)) {
                 passThrough(host, port, in, out);
                 return;
@@ -544,7 +545,7 @@ public class ProxyServer {
                 // auto-add on, its next connection to this host is relayed
                 // untouched instead of failing again.
                 if (TlsPassThrough.autoAdd(ctx.settings())
-                        && TlsPassThrough.add(ctx.settings(), host)) {
+                        && TlsPassThrough.addObserved(ctx.settings(), host)) {
                     ctx.alert("proxy", "TLS negotiation with the client failed for " + host
                             + "; added it to the TLS pass-through list");
                 }
@@ -685,6 +686,8 @@ public class ProxyServer {
                 else serveCertificate(out, p);
                 return false;
             }
+
+            if (pointsAtAListener(svc.host(), svc.port())) { writeError(out, "a request for one of this proxy's own listeners (" + svc.host() + ":" + svc.port() + ") is not forwarded; its web interface is at http://opensuite"); return false; }
 
             // A response staged for viewing: answer this one hit from the store
             // (consuming the one-shot) so the browser renders exactly what was
@@ -845,6 +848,12 @@ public class ProxyServer {
                 if (kept && respondFirst) announce(entry);
             }
             return keep;
+        }
+
+        /** Whether the target is a running listener of this proxy, however the client wrote the address: forwarding it would loop. */
+        private boolean pointsAtAListener(String host, int port) {
+            ServerSocket listening = sockets.get(port);
+            return listening != null && OwnAddress.reaches(host, listening.getInetAddress());
         }
 
         private boolean isLocalRequest(HttpMessage req, HttpService svc) {
