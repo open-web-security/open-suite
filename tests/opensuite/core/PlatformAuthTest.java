@@ -62,10 +62,18 @@ public final class PlatformAuthTest {
             String rows = "true\t*.corp.test\tNTLMv2\talice\tpw\tCORP\tPC1\nfalse\t*\tBasic\toff\tx\t\t\ntrue\tapi.test\t\tbob\tpw2\t\t\n";
             Expect.isTrue("alice".equals(PlatformAuth.loginFor(rows, "intranet.corp.test").user()), "by host pattern");
             Expect.isTrue(PlatformAuth.loginFor(rows, "other.test") == null, "a disabled row is not used");
-            Expect.isTrue("ntlm".equals(PlatformAuth.choose("NTLMv2", List.of("negotiate", "ntlm", "basic"))), "the named scheme when offered");
-            Expect.isTrue("digest".equals(PlatformAuth.choose("", List.of("basic", "digest"))), "else the strongest offered");
-            Expect.isTrue("basic".equals(PlatformAuth.choose("NTLMv2", List.of("basic"))), "falling back to what there is");
-            Expect.isTrue(PlatformAuth.choose("Basic", List.of("negotiate")) == null, "nothing usable");
+            Expect.isTrue("ntlm".equals(PlatformAuth.choose("NTLMv2", List.of("negotiate", "ntlm", "basic"), false)), "the named scheme when offered");
+            Expect.isTrue("digest".equals(PlatformAuth.choose("", List.of("basic", "digest"), false)), "no scheme named: the strongest offered");
+            Expect.isTrue(PlatformAuth.choose("Basic", List.of("negotiate"), true) == null, "nothing usable");
+            Expect.isTrue("basic".equals(PlatformAuth.choose("Basic", List.of("basic"), false)), "Basic named, on plain HTTP: the person asked for it");
+        });
+
+        Harness.test("a server cannot talk the login down to Basic: a named scheme that is not offered is not replaced", () -> {
+            Expect.isTrue(PlatformAuth.choose("NTLMv2", List.of("basic"), true) == null, "NTLM named, only Basic offered, over TLS");
+            Expect.isTrue(PlatformAuth.choose("NTLMv2", List.of("basic"), false) == null, "and over plain HTTP");
+            Expect.isTrue(PlatformAuth.choose("Digest", List.of("basic", "negotiate"), true) == null, "Digest named, only Basic offered");
+            Expect.isTrue(PlatformAuth.choose("", List.of("basic"), false) == null, "no scheme named: Basic is not sent over plain HTTP");
+            Expect.isTrue("basic".equals(PlatformAuth.choose("", List.of("basic"), true)), "no scheme named: Basic over TLS is fine");
         });
 
         Harness.test("a 401 is answered with Basic credentials, once", () -> {

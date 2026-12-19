@@ -64,14 +64,19 @@ public final class PlatformAuth {
         return out;
     }
 
-    /** The scheme to answer with: the one the credentials name if the server offers it, else the strongest offered. */
-    static String choose(String wanted, List<String> offered) {
+    /**
+     * The scheme to answer with. Credentials that name a scheme are used with that scheme or not at all: a server (or anyone in the
+     * path of a plain HTTP request) that offers only Basic must not be able to collect a password set up for NTLM or Digest. Credentials
+     * that name none (typed at a prompt) get the strongest scheme offered, and Basic only over TLS, where the password is not readable
+     * on the wire.
+     */
+    static String choose(String wanted, List<String> offered, boolean secure) {
         String w = wanted == null ? "" : wanted.toLowerCase(Locale.ROOT);
-        if (w.startsWith("ntlm") && offered.contains("ntlm")) return "ntlm";
-        if (w.startsWith("digest") && offered.contains("digest")) return "digest";
-        if (w.startsWith("basic") && offered.contains("basic")) return "basic";
-        for (String s : new String[]{ "ntlm", "digest", "basic" }) if (offered.contains(s)) return s;
-        return null;
+        if (w.startsWith("ntlm")) return offered.contains("ntlm") ? "ntlm" : null;
+        if (w.startsWith("digest")) return offered.contains("digest") ? "digest" : null;
+        if (w.startsWith("basic")) return offered.contains("basic") ? "basic" : null;
+        for (String s : new String[]{ "ntlm", "digest" }) if (offered.contains(s)) return s;
+        return secure && offered.contains("basic") ? "basic" : null;
     }
 
     /**
@@ -90,7 +95,7 @@ public final class PlatformAuth {
         if (login == null) login = PROMPTED.get(svc.host());
         if (login == null && s.getBool(PROMPT, false)) login = prompt(svc.host(), offered);
         if (login == null) return first;
-        String scheme = choose(login.type(), offered);
+        String scheme = choose(login.type(), offered, svc.secure());
         if (scheme == null) return first;
         try {
             HttpClient.Result r = switch (scheme) {
