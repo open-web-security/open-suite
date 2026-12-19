@@ -32,7 +32,7 @@ public final class LinkExtractor {
     private static final Pattern ATTRIBUTE = Pattern.compile(
             "(?i)\\b(?:href|src|action|formaction|data-src|poster|cite)\\s*=\\s*(?:\"([^\"]*)\"|'([^']*)'|([^\\s\"'>]+))");
     private static final Pattern QUOTED_PATH = Pattern.compile("[\"'`](/[A-Za-z0-9_\\-][\\w\\-./~%@+]*)[\"'`]");
-    private static final Pattern ROBOTS_RULE = Pattern.compile("(?im)^\\s*(?:allow|disallow|sitemap)\\s*:\\s*(\\S+)");
+    private static final Pattern ROBOTS_RULE = Pattern.compile("(?im)^[ \\t]*(?:allow|disallow|sitemap)[ \\t]*:[ \\t]*(\\S+)");
 
     /**
      * The same-site paths {@code response} links to, in order of appearance and

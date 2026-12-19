@@ -25,7 +25,7 @@ public class DiscoveryWindow extends JFrame {
     private final JTextField extensions = Ui.field("php,bak,txt,zip,old");
     private final JTextField threads = Ui.shortField("10");
     private final JTextField throttle = Ui.shortField("0");
-    private final JCheckBox follow = new JCheckBox("follow links (whole site)", true);
+    private final JCheckBox follow = Ui.check("Spider from discovered content", true);
     private final JTextArea words = new JTextArea(String.join("\n", Wordlist.DEFAULT));
     private final ResultModel results = new ResultModel();
     private final JProgressBar progress = new JProgressBar();
@@ -54,7 +54,7 @@ public class DiscoveryWindow extends JFrame {
                 "extensions (comma-separated)", extensions,
                 "threads", threads,
                 "throttle (ms)", throttle,
-                "crawl", follow);
+                "", follow);
         JPanel controls = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 4));
         controls.add(start); controls.add(stop); controls.add(load); controls.add(status);
 

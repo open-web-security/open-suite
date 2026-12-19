@@ -128,6 +128,13 @@ public final class DiscoveryTest {
             Expect.equal(l, List.of("/private/", "/pub", "/tmp/", "/map.xml"), "paths in order, nothing from an empty rule");
         });
 
+        Harness.test("a robots file of blank lines is read in one pass, and an empty rule takes nothing from the next line", () -> {
+            long t0 = System.nanoTime();
+            linksIn("text/plain", "\n".repeat(200_000) + " \t\r\n".repeat(50_000), "/robots.txt");
+            Expect.isTrue((System.nanoTime() - t0) / 1_000_000 < 3000, "finished quickly");
+            Expect.equal(linksIn("text/plain", "Disallow:\n/next\n", "/robots.txt"), List.of(), "no path from an empty rule");
+        });
+
         Harness.test("a plain text file other than robots is not read for links", () -> {
             Expect.equal(linksIn("text/plain", "see /secret here\nDisallow: /x", "/notes.txt"), List.of(), "no links");
         });
