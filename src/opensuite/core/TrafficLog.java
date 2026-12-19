@@ -101,6 +101,7 @@ public final class TrafficLog implements MessageStore.Listener {
     }
 
     private void append(File f, byte[] block) {
+        PrivateFiles.createIfAbsent(f.toPath());   // full requests and responses: not for other accounts
         try (OutputStream out = new FileOutputStream(f, true)) {
             out.write(block);
         } catch (IOException ex) {
