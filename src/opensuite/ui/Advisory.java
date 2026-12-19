@@ -1,5 +1,6 @@
 package opensuite.ui;
 
+import opensuite.core.Escapes;
 import opensuite.core.Issue;
 
 import java.util.List;
@@ -24,11 +25,6 @@ public final class Advisory {
     /** The full advisory, for the target tab's wide panel. */
     public static String render(Issue i) {
         return render(i, true);
-    }
-
-    /** A colour as CSS hex, so the advisory follows the light or dark theme. */
-    private static String hex(java.awt.Color c) {
-        return String.format("#%02X%02X%02X", c.getRed(), c.getGreen(), c.getBlue());
     }
 
     /** Settings > Display > Issues: how an issue's evidence is laid out, read each time an advisory is drawn. */
@@ -65,50 +61,50 @@ public final class Advisory {
         if (i == null) return "<html><body></body></html>";
         StringBuilder b = new StringBuilder(1024);
         b.append("<html><body style='font-family:sans-serif;font-size:11px;padding:6px;color:")
-         .append(hex(Theme.TEXT)).append("'>");
+         .append(Theme.hex(Theme.TEXT)).append("'>");
         // The advisory: the title, then plain rows for severity, confidence
         // and the address, a rule, and the sections under their headings.
-        if (withTitle) b.append("<div style='font-size:13px;font-weight:bold;margin:2px 0 12px 0'>").append(esc(i.title())).append("</div>");
+        if (withTitle) b.append("<div style='font-size:13px;font-weight:bold;margin:2px 0 12px 0'>").append(Escapes.html(i.title())).append("</div>");
 
         b.append("<table cellpadding=0 cellspacing=0>");
         row(b, "Severity", i.falsePositive() ? "<span style='color:#888888'>False positive</span> <i>(reported as "
-                + esc(i.severity().label()) + ")</i>" : esc(i.severity().label()));
-        row(b, "Confidence", esc(i.confidence().label()));
-        if (!withLocation && i.service() != null) row(b, "URL", esc(i.service().url() + (i.path() == null ? "" : i.path())));
+                + Escapes.html(i.severity().label()) + ")</i>" : Escapes.html(i.severity().label()));
+        row(b, "Confidence", Escapes.html(i.confidence().label()));
+        if (!withLocation && i.service() != null) row(b, "URL", Escapes.html(i.service().url() + (i.path() == null ? "" : i.path())));
         if (withLocation) {
-            row(b, "Host", esc(i.service() == null ? "" : i.service().url()));
-            if (i.locationCount() > 1) row(b, "Path", esc(i.path()) + "  <i>(+" + (i.locationCount() - 1) + " more below)</i>");
-            else row(b, "Path", esc(i.path()));
+            row(b, "Host", Escapes.html(i.service() == null ? "" : i.service().url()));
+            if (i.locationCount() > 1) row(b, "Path", Escapes.html(i.path()) + "  <i>(+" + (i.locationCount() - 1) + " more below)</i>");
+            else row(b, "Path", Escapes.html(i.path()));
         }
-        if (i.param() != null && !i.param().isBlank()) row(b, "Parameter", esc(i.param()));
-        if (i.check() != null) row(b, "Raised by", "custom check " + esc(i.check()));
+        if (i.param() != null && !i.param().isBlank()) row(b, "Parameter", Escapes.html(i.param()));
+        if (i.check() != null) row(b, "Raised by", "custom check " + Escapes.html(i.check()));
 
         // Classification, only the parts the raising module supplied.
         if (i.moduleId() > 0) row(b, "Module", String.valueOf(i.moduleId()));
         b.append("</table>");
         // A hairline rule: the HTML view draws its own rules heavy and dark.
         b.append("<table width='100%' cellpadding=0 cellspacing=0 style='margin:10px 0 0 0'><tr><td height=1 style='font-size:1px;line-height:1px' bgcolor='")
-         .append(hex(Ui.GRID)).append("'></td></tr></table>");
+         .append(Theme.hex(Ui.GRID)).append("'></td></tr></table>");
 
         String host = i.service() == null ? "" : i.service().url();
         List<String> places = i.locations();
         // Evidence is wrapped to the panel: the HTML view never wraps preformatted text, so it is
         // set as an ordinary block in the fixed-width face, with its own line breaks kept.
-        String shown = i.evidence().isBlank() ? "" : "<div style='font-family:monospace;font-size:11px;background:" + hex(Theme.SURFACE_2)
-                + ";padding:6px'>" + esc(trim(i.evidence(), 2000)).replace("\n", "<br>") + "</div>";
+        String shown = i.evidence().isBlank() ? "" : "<div style='font-family:monospace;font-size:11px;background:" + Theme.hex(Theme.SURFACE_2)
+                + ";padding:6px'>" + Escapes.html(trim(i.evidence(), 2000)).replace("\n", "<br>") + "</div>";
         if (withLocation && places.size() > 1 && !grouped) {
             // One item to a place; the evidence text was captured at the first.
             for (int n = 0; n < places.size(); n++) {
-                b.append("<h3>Evidence ").append(n + 1).append("</h3><div>").append(esc(host)).append(esc(places.get(n))).append("</div>");
+                b.append("<h3>Evidence ").append(n + 1).append("</h3><div>").append(Escapes.html(host)).append(Escapes.html(places.get(n))).append("</div>");
                 if (n == 0) b.append(shown);
             }
         } else {
             if (withLocation && places.size() > 1) {
                 int listed = expanded ? places.size() : Math.min(COLLAPSED, places.size());
                 b.append("<h3>Affected locations (").append(places.size()).append(")</h3><ul style='margin:0 0 0 14px;padding:0'>");
-                for (int n = 0; n < listed; n++) b.append("<li>").append(esc(host)).append(esc(places.get(n))).append("</li>");
+                for (int n = 0; n < listed; n++) b.append("<li>").append(Escapes.html(host)).append(Escapes.html(places.get(n))).append("</li>");
                 b.append("</ul>");
-                if (listed < places.size()) b.append("<div style='color:").append(hex(Theme.MUTED)).append("'>and ")
+                if (listed < places.size()) b.append("<div style='color:").append(Theme.hex(Theme.MUTED)).append("'>and ")
                         .append(places.size() - listed).append(" more. Settings &gt; Display &gt; Issues lists them all.</div>");
             }
             if (!shown.isEmpty()) b.append("<h3>Evidence</h3>").append(shown);
@@ -182,8 +178,8 @@ public final class Advisory {
 
     /** Text shown as a link when it leads somewhere on the web, and plainly otherwise. */
     private static String linked(String text, String to) {
-        if (to == null || !WebLinks.isWebAddress(to)) return esc(text);
-        return "<a href='" + esc(to) + "'>" + esc(text) + "</a>";
+        if (to == null || !WebLinks.isWebAddress(to)) return Escapes.html(text);
+        return "<a href='" + Escapes.html(to) + "'>" + Escapes.html(text) + "</a>";
     }
 
     /** A compact single-finding advisory for the dashboard's narrower pane. */
@@ -199,7 +195,7 @@ public final class Advisory {
     private static void section(StringBuilder b, String heading, String body) {
         if (body == null || body.isBlank()) return;
         b.append("<div style='font-weight:bold;margin:14px 0 8px 0'>").append(heading).append("</div><div>")
-         .append(esc(body).replace("\n", "<br>")).append("</div>");
+         .append(Escapes.html(body).replace("\n", "<br>")).append("</div>");
     }
 
     private static String trim(String s, int max) {
@@ -207,10 +203,4 @@ public final class Advisory {
         return s.length() <= max ? s : s.substring(0, max) + "...";
     }
 
-    /** Escape for HTML. Must be applied to every interpolated value. */
-    public static String esc(String s) {
-        if (s == null) return "";
-        return s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
-                .replace("\"", "&quot;");
-    }
 }

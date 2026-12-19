@@ -1,5 +1,6 @@
 package opensuite.target;
 
+import opensuite.core.Escapes;
 import opensuite.core.Issue;
 import opensuite.engine.ZapApi;
 import opensuite.engine.ZapEngine;
@@ -166,7 +167,7 @@ public class IssueDefinitionsPanel extends JPanel {
             } catch (Exception ex) {
                 SwingUtilities.invokeLater(() -> detail.setText(
                         "<html><body style='font-family:sans-serif'><i>Could not load issue definitions: "
-                        + esc(String.valueOf(ex.getMessage())) + "</i></body></html>"));
+                        + Escapes.html(String.valueOf(ex.getMessage())) + "</i></body></html>"));
             }
         }, "issue-defs-load").start();
     }
@@ -196,7 +197,7 @@ public class IssueDefinitionsPanel extends JPanel {
         // Spacing: heading, then its text 27px on, the next heading 40px after that.
         String h = "<p style='margin:" + HEAD_GAP + "px 0 0 0'><b>", t = "<p style='margin:" + TEXT_GAP + "px 0 0 0'>", l = "<ul style='margin:" + TEXT_GAP + "px 0 0 18px;padding:0'>";
         StringBuilder b = new StringBuilder("<html><body style='font-family:sans-serif;font-size:10px;margin:0'>");
-        b.append("<p style='font-size:11px;margin:" + TITLE_GAP + "px 0 0 0'><b>").append(esc(d.name)).append("</b></p>");
+        b.append("<p style='font-size:11px;margin:" + TITLE_GAP + "px 0 0 0'><b>").append(Escapes.html(d.name)).append("</b></p>");
         b.append("<p style='margin:" + FIRST_GAP + "px 0 0 0'><b>").append("Description</b></p>").append(t)
          .append(d.type.equals("active")
                  ? "An active scan rule: the engine sends crafted requests to each insertion point and raises this issue when the response indicates the vulnerability."
@@ -209,8 +210,8 @@ public class IssueDefinitionsPanel extends JPanel {
             if (number(d.wasc) > 0) b.append("<li>WASC-").append(number(d.wasc)).append("</li>");
             b.append("</ul>");
         }
-        b.append(h).append("Typical severity</b></p>").append(t).append(esc(severity)).append("</p>");
-        b.append(h).append("Type index</b></p>").append(t).append(esc(d.id)).append("</p>");
+        b.append(h).append("Typical severity</b></p>").append(t).append(Escapes.html(severity)).append("</p>");
+        b.append(h).append("Type index</b></p>").append(t).append(Escapes.html(d.id)).append("</p>");
         return b.append("</body></html>").toString();
     }
 
@@ -239,10 +240,6 @@ public class IssueDefinitionsPanel extends JPanel {
     }
 
     private static String nz(String s) { return s == null ? "" : s; }
-    private static String esc(String s) {
-        return s == null ? "" : s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;");
-    }
-
     record Def(String name, String type, String id, String cwe, String wasc) {}
 
     private static final class Model extends AbstractTableModel {

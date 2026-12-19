@@ -2460,7 +2460,7 @@ public class MessageEditor extends JPanel {
                     int at = area.viewToModel2D(e.getPoint());
                     if (at >= from && at <= to) {
                         String decoded = hoverDecode(selectedTextOf(area));
-                        if (decoded != null) tip = "<html><b>Decoded:</b> " + Advisory.esc(Ui.truncate(decoded, 300)) + "</html>";
+                        if (decoded != null) tip = "<html><b>Decoded:</b> " + Escapes.html(Ui.truncate(decoded, 300)) + "</html>";
                     }
                 }
                 if (!java.util.Objects.equals(tip, area.getToolTipText())) area.setToolTipText(tip);

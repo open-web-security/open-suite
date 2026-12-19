@@ -20,15 +20,15 @@ public final class PlatformAuthTest {
         Harness.suite("platform authentication");
 
         Harness.test("MD4 matches RFC 1320", () -> {
-            Expect.isTrue("31d6cfe0d16ae931b73c59d7e0c089c0".equals(PlatformAuth.hex(PlatformAuth.md4(new byte[0]))), "the empty message");
-            Expect.isTrue("a448017aaf21d8525fc10ae87aa6729d".equals(PlatformAuth.hex(PlatformAuth.md4("abc".getBytes()))), "abc");
-            Expect.isTrue("e33b4ddc9c38f2199c3e7b164fcc0536".equals(PlatformAuth.hex(PlatformAuth.md4(
+            Expect.isTrue("31d6cfe0d16ae931b73c59d7e0c089c0".equals(Bytes.toHex(PlatformAuth.md4(new byte[0]))), "the empty message");
+            Expect.isTrue("a448017aaf21d8525fc10ae87aa6729d".equals(Bytes.toHex(PlatformAuth.md4("abc".getBytes()))), "abc");
+            Expect.isTrue("e33b4ddc9c38f2199c3e7b164fcc0536".equals(Bytes.toHex(PlatformAuth.md4(
                     "12345678901234567890123456789012345678901234567890123456789012345678901234567890".getBytes()))), "a message longer than one block");
         });
 
         Harness.test("the NTLMv2 hash and response match MS-NLMP 4.2.4", () -> {
             try {
-                Expect.isTrue("0c868a403bfd7a93a3001ef22ef02e3f".equals(PlatformAuth.hex(PlatformAuth.ntlmv2Hash("User", "Password", "Domain"))), "NTOWFv2");
+                Expect.isTrue("0c868a403bfd7a93a3001ef22ef02e3f".equals(Bytes.toHex(PlatformAuth.ntlmv2Hash("User", "Password", "Domain"))), "NTOWFv2");
                 // The specification's challenge message: server challenge 0123456789abcdef, with its target information.
                 byte[] targetInfo = unhex("02000c0044006f006d00610069006e0001000c005300650072007600650072000000" + "0000");
                 java.nio.ByteBuffer t2 = java.nio.ByteBuffer.allocate(48 + targetInfo.length).order(java.nio.ByteOrder.LITTLE_ENDIAN);
@@ -41,8 +41,8 @@ public final class PlatformAuthTest {
                 byte[] t3 = PlatformAuth.type3(t2.array(), "User", "Password", "Domain", "COMPUTER", unhex("aaaaaaaaaaaaaaaa"), -11644473600000L);
                 java.nio.ByteBuffer b = java.nio.ByteBuffer.wrap(t3).order(java.nio.ByteOrder.LITTLE_ENDIAN);
                 int lmOff = b.getInt(16), ntOff = b.getInt(24);
-                String lm = PlatformAuth.hex(java.util.Arrays.copyOfRange(t3, lmOff, lmOff + 24));
-                String proof = PlatformAuth.hex(java.util.Arrays.copyOfRange(t3, ntOff, ntOff + 16));
+                String lm = Bytes.toHex(java.util.Arrays.copyOfRange(t3, lmOff, lmOff + 24));
+                String proof = Bytes.toHex(java.util.Arrays.copyOfRange(t3, ntOff, ntOff + 16));
                 Expect.isTrue("86c35097ac9cec102554764a57cccc19aaaaaaaaaaaaaaaa".equals(lm), "LMv2 response " + lm);
                 Expect.isTrue("68cd0ab851e51c96aabc927bebef6a1c".equals(proof), "NTProofStr " + proof);
                 Expect.isTrue(b.getInt(8) == 3 && new String(t3, 0, 7, StandardCharsets.US_ASCII).equals("NTLMSSP"), "an authenticate message");

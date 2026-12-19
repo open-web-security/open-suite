@@ -1,5 +1,6 @@
 package opensuite.ui;
 
+import opensuite.core.Escapes;
 import javax.swing.*;
 import java.awt.*;
 import java.awt.geom.AffineTransform;
@@ -126,7 +127,7 @@ public final class EmptyState {
 
     private static String escape(String s) {
         // Text between \u0001 and \u0002 is set in bold.
-        return s == null ? "" : s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+        return Escapes.html(s)
                 .replace("\u0001", "<b>").replace("\u0002", "</b>");
     }
 

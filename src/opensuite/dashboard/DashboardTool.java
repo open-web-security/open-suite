@@ -1,5 +1,6 @@
 package opensuite.dashboard;
 
+import opensuite.core.Escapes;
 import opensuite.core.Bytes;
 import opensuite.core.HttpMessage;
 import opensuite.core.HttpService;
@@ -2316,10 +2317,6 @@ public class DashboardTool implements ToolModule {
         }
     }
 
-    private static String escapeHtml(String s) {
-        return s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;");
-    }
-
     /** Logger: the task's own traffic, the same table and viewer as the crawl window. */
     private JComponent buildTaskLoggerTab() {
         JTable table = new JTable(scanLogModel);
@@ -2541,15 +2538,15 @@ public class DashboardTool implements ToolModule {
                 boolean plain = task.note().isEmpty() && task.waiting().isEmpty() && (finished || task.state() == ScanTask.State.RUNNING);
                 if (plain && !among[1].isEmpty()) {
                     String lead = finished ? statusText(true, crawl) : among[0];
-                    st.setText("<html>" + escapeHtml(lead) + (lead.isEmpty() ? "" : lead.endsWith(":") ? " " : ", ")
-                            + "<font color='#C0392B'>" + escapeHtml(among[1]) + "</font></html>");
+                    st.setText("<html>" + Escapes.html(lead) + (lead.isEmpty() ? "" : lead.endsWith(":") ? " " : ", ")
+                            + "<font color='#C0392B'>" + Escapes.html(among[1]) + "</font></html>");
                 }
                 st.setToolTipText(task.note().isEmpty() ? null : opensuite.ui.Untrusted.text(task.note()));
                 // A part of the scan that did not run is said in red, whatever else the card says.
                 if (!task.caution().isEmpty()) {
                     String lead = st.getText().startsWith("<html>") ? st.getText().replace("<html>", "").replace("</html>", "")
-                            : escapeHtml(st.getText());
-                    st.setText("<html>" + lead + (lead.isEmpty() ? "" : ", ") + "<font color='#C0392B'>" + escapeHtml(task.caution()) + "</font></html>");
+                            : Escapes.html(st.getText());
+                    st.setText("<html>" + lead + (lead.isEmpty() ? "" : ", ") + "<font color='#C0392B'>" + Escapes.html(task.caution()) + "</font></html>");
                     st.setForeground(Theme.TEXT);
                     st.setToolTipText(opensuite.ui.Untrusted.text(task.cautionDetail()));
                 }

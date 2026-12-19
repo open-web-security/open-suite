@@ -180,8 +180,8 @@ public final class ProjectStartupDialog extends JDialog {
         leftSide.add(welcome);
         p.add(leftSide, BorderLayout.WEST);
         // The name set large at the right, as a wordmark: the mark, then the name in two tones.
-        JLabel logo = new JLabel("<html><span style='color:" + hex(Theme.TEXT) + "'>Open</span> <span style='color:"
-                + hex(Theme.ACCENT) + "'>Suite</span></html>", AppIcon.icon(52), SwingConstants.RIGHT);
+        JLabel logo = new JLabel("<html><span style='color:" + Theme.hex(Theme.TEXT) + "'>Open</span> <span style='color:"
+                + Theme.hex(Theme.ACCENT) + "'>Suite</span></html>", AppIcon.icon(52), SwingConstants.RIGHT);
         logo.setFont(Ui.HEADING.deriveFont(Font.BOLD, 34f));
         logo.setIconTextGap(10);
         logo.setBorder(Ui.pad(4, 0, 10, 0));
@@ -193,8 +193,6 @@ public final class ProjectStartupDialog extends JDialog {
         p.add(logo, BorderLayout.EAST);
         return p;
     }
-
-    private static String hex(Color c) { return String.format("#%02x%02x%02x", c.getRed(), c.getGreen(), c.getBlue()); }
 
     private JComponent newFields() {
         JPanel p = new JPanel();

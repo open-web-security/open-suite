@@ -43,6 +43,9 @@ public final class ReportXmlWellFormedTest {
     public void run() {
         Harness.suite("report: XML stays well-formed with control characters");
 
+        Harness.test("xmlEsc escapes the markup characters and the quote, and drops what XML 1.0 forbids", () ->
+                Expect.equal(Report.xmlEsc("a\u0001\"<&>"), "a&quot;&lt;&amp;&gt;", "escaped, then cleaned"));
+
         Harness.test("the report wizard's XML parses when the evidence and response hold control characters", () -> {
             Report.Options o = new Report.Options();
             o.html = false;

@@ -115,9 +115,5 @@ public final class Bytes {
         return true;
     }
 
-    public static String toHex(byte[] b) {
-        StringBuilder sb = new StringBuilder(b.length * 2);
-        for (byte x : b) sb.append(String.format("%02x", x));
-        return sb.toString();
-    }
+    public static String toHex(byte[] b) { return java.util.HexFormat.of().formatHex(b); }
 }

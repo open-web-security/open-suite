@@ -1,5 +1,6 @@
 package opensuite.proxy;
 
+import opensuite.core.Escapes;
 import opensuite.ui.Ui;
 
 import javax.swing.*;
@@ -346,7 +347,7 @@ public final class FilterDialog extends JDialog {
     }
 
     private static String escape(String s) {
-        return s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("&lt;br&gt;", "<br>");
+        return Escapes.html(s).replace("&lt;br&gt;", "<br>");
     }
 
     /** Copy the settings' boxes and fields into {@code f}. */

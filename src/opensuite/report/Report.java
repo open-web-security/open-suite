@@ -1,5 +1,6 @@
 package opensuite.report;
 
+import opensuite.core.Escapes;
 import opensuite.core.Classifications;
 import opensuite.core.HttpMessage;
 import opensuite.core.Issue;
@@ -57,13 +58,8 @@ public final class Report {
 
     private static int sevIndex(Issue i) { return i.falsePositive() ? 4 : i.severity().ordinal(); }
 
-    static String esc(String s) {
-        if (s == null) return "";
-        return s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;");
-    }
-
-    /** esc() for XML 1.0 output: also drops characters the format forbids (C0 controls other than tab, CR, LF; U+FFFE/U+FFFF; unpaired surrogates). */
-    static String xmlEsc(String s) { return stripInvalidXml(esc(s)); }
+    /** Escapes.html() for XML 1.0 output: also drops characters the format forbids (C0 controls other than tab, CR, LF; U+FFFE/U+FFFF; unpaired surrogates). */
+    static String xmlEsc(String s) { return stripInvalidXml(Escapes.html(s)); }
 
     static String stripInvalidXml(String s) {
         StringBuilder b = null;
@@ -107,7 +103,7 @@ public final class Report {
         for (Issue i : issues) groups.computeIfAbsent(groupOf(i, o), k -> new ArrayList<>()).add(i);
 
         StringBuilder b = new StringBuilder(64 * 1024);
-        b.append("<!doctype html>\n<html lang=\"en\"><head><meta charset=\"utf-8\">\n<title>").append(esc(o.title)).append("</title>\n<style>\n")
+        b.append("<!doctype html>\n<html lang=\"en\"><head><meta charset=\"utf-8\">\n<title>").append(Escapes.html(o.title)).append("</title>\n<style>\n")
          .append("body{font:14px/1.5 system-ui,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#1c2733;margin:0;background:#fff}\n")
          .append(".page{max-width:1100px;margin:0 auto;padding:10px 40px 60px}\n")
          .append(".top{text-align:center;padding:34px 0 22px;border-bottom:2px solid #26639C}\n")
@@ -127,8 +123,8 @@ public final class Report {
          .append(".nav{font-size:12px;float:right}.nav a{color:#26639C;margin-left:10px}a{color:#215789}\n")
          .append("</style></head><body>\n")
          .append("<div class=\"page\">\n<div class=\"top\"><div class=\"brand\">").append(LOGO).append("<div>Open <span>Suite</span></div></div><h1>")
-         .append(esc(o.title)).append("</h1><p>Generated ")
-         .append(esc(new java.text.SimpleDateFormat("d MMMM yyyy, HH:mm").format(new java.util.Date())))
+         .append(Escapes.html(o.title)).append("</h1><p>Generated ")
+         .append(Escapes.html(new java.text.SimpleDateFormat("d MMMM yyyy, HH:mm").format(new java.util.Date())))
          .append(" &middot; ").append(issues.size()).append(issues.size() == 1 ? " issue" : " issues").append("</p></div>\n");
 
         int[][] grid = new int[SEV.length][CONF.length];
@@ -180,14 +176,14 @@ public final class Report {
             int g = 0;
             for (Map.Entry<String, List<Issue>> en : groups.entrySet()) {
                 g++;
-                b.append("<li><a href=\"#g").append(g).append("\">").append(g).append(". ").append(esc(en.getKey())).append("</a>");
+                b.append("<li><a href=\"#g").append(g).append("\">").append(g).append(". ").append(Escapes.html(en.getKey())).append("</a>");
                 if (o.contentsLevels > 1 && (en.getValue().size() > 1 || o.organise != Organise.BY_TYPE)) {
                     b.append("<ul>");
                     int n = 0;
                     for (Issue i : en.getValue()) {
                         n++;
                         b.append("<li><a href=\"#g").append(g).append("i").append(n).append("\">").append(g).append('.').append(n).append(". ")
-                         .append(esc(entryTitle(i, o))).append("</a></li>");
+                         .append(Escapes.html(entryTitle(i, o))).append("</a></li>");
                     }
                     b.append("</ul>");
                 }
@@ -200,7 +196,7 @@ public final class Report {
         for (Map.Entry<String, List<Issue>> en : groups.entrySet()) {
             g++;
             List<Issue> list = en.getValue();
-            b.append("<div class=\"rule\"></div>\n<h2 id=\"g").append(g).append("\">").append(g).append(". ").append(esc(en.getKey())).append("</h2>\n");
+            b.append("<div class=\"rule\"></div>\n<h2 id=\"g").append(g).append("\">").append(g).append(". ").append(Escapes.html(en.getKey())).append("</h2>\n");
             boolean byType = o.organise == Organise.BY_TYPE;
             if (byType) {
                 if (list.size() > 1) b.append("<p>There are ").append(list.size()).append(" instances of this issue.</p>\n");
@@ -212,18 +208,18 @@ public final class Report {
                 b.append("<h3 id=\"g").append(g).append("i").append(n).append("\"><span class=\"nav\">")
                  .append(n > 1 ? "<a href=\"#g" + g + "i" + (n - 1) + "\">Previous</a>" : "")
                  .append(n < list.size() ? "<a href=\"#g" + g + "i" + (n + 1) + "\">Next</a>" : "")
-                 .append("</span>").append(g).append('.').append(n).append(". ").append(esc(entryTitle(i, o))).append("</h3>\n");
+                 .append("</span>").append(g).append('.').append(n).append(". ").append(Escapes.html(entryTitle(i, o))).append("</h3>\n");
                 b.append("<h4>Summary</h4>\n<table class=\"k\">")
                  .append("<tr><td>Severity:</td><td><b style=\"color:").append(SEV_COLOUR[sevIndex(i)]).append("\">").append(SEV[sevIndex(i)]).append("</b></td></tr>")
                  .append("<tr><td>Confidence:</td><td><b>").append(i.confidence().label()).append("</b></td></tr>")
-                 .append("<tr><td>Host:</td><td><b>").append(esc(siteOf(i))).append("</b></td></tr>")
-                 .append("<tr><td>Path:</td><td><b>").append(esc(i.path())).append("</b></td></tr>");
-                if (i.param() != null && !i.param().isBlank()) b.append("<tr><td>Parameter:</td><td><b>").append(esc(i.param())).append("</b></td></tr>");
-                if (i.check() != null) b.append("<tr><td>Raised by:</td><td><b>custom check ").append(esc(i.check())).append("</b></td></tr>");
+                 .append("<tr><td>Host:</td><td><b>").append(Escapes.html(siteOf(i))).append("</b></td></tr>")
+                 .append("<tr><td>Path:</td><td><b>").append(Escapes.html(i.path())).append("</b></td></tr>");
+                if (i.param() != null && !i.param().isBlank()) b.append("<tr><td>Parameter:</td><td><b>").append(Escapes.html(i.param())).append("</b></td></tr>");
+                if (i.check() != null) b.append("<tr><td>Raised by:</td><td><b>custom check ").append(Escapes.html(i.check())).append("</b></td></tr>");
                 b.append("</table>\n");
                 if (i.locationCount() > 1) {
                     b.append("<h4>Affected locations (").append(i.locationCount()).append(")</h4>\n<ul>");
-                    for (String loc : i.locations()) b.append("<li>").append(esc(siteOf(i))).append(esc(loc)).append("</li>");
+                    for (String loc : i.locations()) b.append("<li>").append(Escapes.html(siteOf(i))).append(Escapes.html(loc)).append("</li>");
                     b.append("</ul>\n");
                 }
                 if (o.detail) text(b, "Issue detail", i.detail());
@@ -259,14 +255,14 @@ public final class Report {
     }
 
     private static String link(String text, String to) {
-        if (to == null || !(to.startsWith("http://") || to.startsWith("https://"))) return esc(text);
-        return "<a href=\"" + esc(to) + "\">" + esc(text) + "</a>";
+        if (to == null || !(to.startsWith("http://") || to.startsWith("https://"))) return Escapes.html(text);
+        return "<a href=\"" + Escapes.html(to) + "\">" + Escapes.html(text) + "</a>";
     }
 
     private static void text(StringBuilder b, String title, String body) {
         if (body == null || body.isBlank()) return;
         b.append("<h4>").append(title).append("</h4>\n");
-        for (String para : body.trim().split("\\R\\s*\\R")) b.append("<p>").append(esc(para.trim()).replace("\n", "<br>")).append("</p>\n");
+        for (String para : body.trim().split("\\R\\s*\\R")) b.append("<p>").append(Escapes.html(para.trim()).replace("\n", "<br>")).append("</p>\n");
     }
 
     private static void message(StringBuilder b, String title, HttpMessage m, Messages how, int limit, String mark) {
@@ -300,7 +296,7 @@ public final class Report {
         final int around = 240;
         if (at < 0) {
             int take = Math.min(Math.min(body.length(), 600), budget);
-            out.append(esc(body.substring(0, take)));
+            out.append(Escapes.html(body.substring(0, take)));
             if (take < body.length()) out.append(SNIP);
             return out.toString();
         }
@@ -315,22 +311,22 @@ public final class Report {
 
     /** Escaped text with every occurrence of {@code mark} wrapped as the relevant part. */
     static String marked(String s, String mark) {
-        if (mark == null || mark.isBlank()) return esc(s);
+        if (mark == null || mark.isBlank()) return Escapes.html(s);
         StringBuilder out = new StringBuilder(s.length() + 64);
         int from = 0;
         while (true) {
             int at = s.indexOf(mark, from);
             if (at < 0) break;
-            out.append(esc(s.substring(from, at))).append("<mark>").append(esc(mark)).append("</mark>");
+            out.append(Escapes.html(s.substring(from, at))).append("<mark>").append(Escapes.html(mark)).append("</mark>");
             from = at + mark.length();
         }
-        return out.append(esc(s.substring(from))).toString();
+        return out.append(Escapes.html(s.substring(from))).toString();
     }
 
     /** Issue data as XML, with requests and responses, Base64-encoded when asked. */
     public static String xml(List<Issue> all, Options o) {
         StringBuilder b = new StringBuilder("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<issues exportTime=\"")
-                .append(esc(java.time.Instant.now().toString())).append("\">\n");
+                .append(Escapes.html(java.time.Instant.now().toString())).append("\">\n");
         for (Issue i : chosen(all, o)) {
             b.append("  <issue>\n");
             el(b, "name", i.title());
