@@ -109,7 +109,12 @@ public final class McpService {
         AtomicInteger answer = new AtomicInteger(1);
         Runnable ask = () -> {
             String[] choices = { "Deny", "Allow" };
-            int chosen = JOptionPane.showOptionDialog(null, question(agent, tool, detail),
+            // The request an agent wrote can be long: it is shown in a scrolling text area, which draws text as written and never as markup.
+            JTextArea shown = new JTextArea(question(agent, tool, detail), 12, 72);
+            shown.setEditable(false);
+            shown.setLineWrap(true);
+            shown.setCaretPosition(0);
+            int chosen = JOptionPane.showOptionDialog(null, new JScrollPane(shown),
                     "Agent request", JOptionPane.DEFAULT_OPTION, JOptionPane.QUESTION_MESSAGE, null, choices, choices[0]);
             answer.set(chosen == 1 ? 0 : 1);
         };

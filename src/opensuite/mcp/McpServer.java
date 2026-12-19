@@ -943,17 +943,32 @@ public final class McpServer implements AutoCloseable {
                 new opensuite.core.HttpMessage(content.getBytes(StandardCharsets.UTF_8)), caption);
     }
 
-    /** For a send, where it goes and its first line, so the person asked can see what they allow; "" for any other tool. */
+    /** The most of a request shown to the person asked, in characters; the rest is counted, so nothing is hidden without saying so. */
+    static final int MOST_SHOWN = 4000;
+
+    /**
+     * For a send, where it goes and the whole request (its headers and body, cut at {@link #MOST_SHOWN} with the rest counted), and a note
+     * when its Host header names somewhere other than the target, so the person asked sees what they allow; "" for any other tool.
+     */
     private String detail(String tool, JsonValue arguments) {
         if (!sends(tool)) return "";
         try {
             Target t = tool.equals("send_http1_request") ? http1Target(arguments) : http2Target(arguments);
-            String first = t.request().startLine();
-            if (first.length() > 200) first = first.substring(0, 200) + "...";
-            return t.service().url() + "\n" + first;
+            return describe(t.service(), t.request());
         } catch (RuntimeException e) {
             return "";   // the call itself will be refused as invalid
         }
+    }
+
+    static String describe(opensuite.core.HttpService service, opensuite.core.HttpMessage request) {
+        String text = new String(request.raw(), StandardCharsets.UTF_8).replace("\r\n", "\n");
+        StringBuilder out = new StringBuilder(service.url()).append('\n');
+        if (text.length() > MOST_SHOWN) out.append(text, 0, MOST_SHOWN).append("\n[").append(text.length() - MOST_SHOWN).append(" more characters not shown]");
+        else out.append(text);
+        String host = request.header("Host");
+        if (host != null && !host.strip().equalsIgnoreCase(service.host()) && !host.strip().equalsIgnoreCase(service.host() + ":" + service.port()))
+            out.append("\n\nNote: the Host header says ").append(host.strip()).append(", but the request goes to ").append(service.host()).append(':').append(service.port());
+        return out.toString();
     }
 
     private String createRepeaterHttp2Tab(JsonValue arguments) {

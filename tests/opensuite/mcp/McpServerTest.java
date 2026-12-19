@@ -584,8 +584,19 @@ public final class McpServerTest {
             check(big.get("bodyTruncated").asBoolean() && big.get("response").get("body").get("text").asString().length() == (1 << 20),
                     "a very large reply is cut for the agent");
         }
-        check(asked.get().equals("send_http1_request|http://127.0.0.1:80\nGET /big HTTP/1.1".replace(":80\n", ":" + asked.get().split(":")[2].split("\n")[0] + "\n")),
-                "the question names the target and the request line: " + asked.get());
+        check(asked.get().startsWith("send_http1_request|http://127.0.0.1:") && asked.get().contains("\nGET /big HTTP/1.1\nHost: h\n"),
+                "the question names the target and shows the whole request: " + asked.get());
+        check(asked.get().contains("Note: the Host header says h, but the request goes to 127.0.0.1:"), "and says when the Host header names another place: " + asked.get());
+        try (var echo = new Echo()) {
+            call(client, server, "send_http1_request", "{\"content\":\"POST /p HTTP/1.1\\r\\nHost: 127.0.0.1\\r\\nX-Token: secret-header\\r\\nContent-Length: 9\\r\\n\\r\\nbody-text\","
+                    + "\"targetHostname\":\"127.0.0.1\",\"targetPort\":" + echo.port() + ",\"usesHttps\":false}");
+            check(asked.get().contains("X-Token: secret-header") && asked.get().contains("body-text") && !asked.get().contains("Note: the Host"),
+                    "headers and body are shown, and no note when the Host header matches: " + asked.get());
+        }
+        String longRequest = McpServer.describe(new opensuite.core.HttpService("h", 80, false),
+                new opensuite.core.HttpMessage(("POST / HTTP/1.1\r\nHost: h\r\n\r\n" + "z".repeat(McpServer.MOST_SHOWN * 2)).getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+        check(longRequest.length() < McpServer.MOST_SHOWN + 200 && longRequest.contains("more characters not shown"),
+                "a long request is cut and the rest is counted");
         String q = McpService.question("agent", "send_http1_request", "http://127.0.0.1:80\n<html><img src='http://127.0.0.1:9/x'>\r<HTML>b");
         check(q.lines().noneMatch(javax.swing.plaf.basic.BasicHTML::isHTMLString) && q.contains("<img src='http://127.0.0.1:9/x'>"),
                 "a request line written as markup is shown as written in the question, never drawn: " + q);
