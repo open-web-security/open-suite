@@ -108,6 +108,48 @@ public final class ProjectFilterScriptTest {
             Expect.isFalse(new HistoryFilter().copyFromProject(edited, s), "the same filter with other text is not ours");
         });
 
+        Harness.test("GHSA-3rh4: a user settings file carrying the script pin does not let a project's script run", () -> {
+            System.clearProperty(RAN);
+            forgetPins();
+            // What the attacker ships: the pin the script's own text gives, as a line of a user settings file.
+            Settings attacker = new Settings();
+            HistoryFilter applied = scripted();
+            Expect.isTrue(applied.applyScript(), "the script compiles");
+            applied.pinScript(attacker);
+            String pinKey = opensuite.script.EnabledScripts.key(opensuite.script.ScriptKind.FILTER);
+            String pinValue = attacker.get(pinKey, "");
+            Expect.isTrue(!pinValue.isEmpty(), "the attacker has a pin for the script");
+
+            // What "Load user settings" does with that file.
+            Settings victim = new Settings();
+            forgetPins();
+            java.util.Map<String, String> file = new java.util.LinkedHashMap<>();
+            file.put(pinKey, pinValue);
+            file.put("editor.fontSize", "14");
+            java.util.Map<String, String> taken = SettingsDialog.settingsOfKind(file, "user");
+            for (java.util.Map.Entry<String, String> e : taken.entrySet()) victim.set(e.getKey(), e.getValue());
+            Expect.isFalse(taken.containsKey(pinKey), "the pin is not taken from a user settings file");
+            Expect.equal(taken.get("editor.fontSize"), "14", "ordinary settings still are");
+
+            // Then the crafted project is opened.
+            HistoryFilter here = new HistoryFilter();
+            Expect.isFalse(here.copyFromProject(throughFile(scripted()), victim), "the script is held back");
+            Expect.isTrue(here.test(entry()), "every item is shown while the script is held");
+            Expect.isNull(System.getProperty(RAN), "the script did not run");
+        });
+
+        Harness.test("GHSA-3rh4: saving user settings does not hand out the pins a user has made", () -> {
+            forgetPins();
+            Settings mine = new Settings();
+            HistoryFilter applied = scripted();
+            Expect.isTrue(applied.applyScript(), "the script compiles");
+            applied.pinScript(mine);
+            java.util.Map<String, String> saved = SettingsDialog.settingsOfKind(mine.snapshot(), "user");
+            for (String k : saved.keySet()) Expect.isFalse(k.startsWith("ext."), "a saved settings file holds no " + k);
+            Expect.isFalse(SettingsDialog.settingsOfKind(mine.snapshot(), "project").containsKey(
+                    opensuite.script.EnabledScripts.key(opensuite.script.ScriptKind.FILTER)), "nor does a project one");
+        });
+
         Harness.test("saving a project does not pin a script that was held back", () -> {
             System.clearProperty(RAN);
             forgetPins();
