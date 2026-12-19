@@ -23,8 +23,8 @@ public final class FilterDialog extends JDialog {
     private final HistoryFilter opened;   // the filter as it was on opening, for Revert
     private final Runnable onApply;
     private final boolean siteMap;
-    /** Whether the window has its "Filter by method" box: a history, not the site map or a table with groups of its own. */
-    private final boolean withMethods;
+    /** Every window that uses this filter has its "Filter by method" box: the history, the site map, Logger and Organizer. */
+    private final boolean withMethods = true;
 
     private final JCheckBox inScope, hasResp, notFound, params;
     private final JCheckBox html, script, xml, json, css, images, otherText, otherBinary;
@@ -82,7 +82,6 @@ public final class FilterDialog extends JDialog {
         this.opened = filter.copy();
         this.onApply = onApply;
         this.siteMap = siteMap;
-        this.withMethods = !siteMap && this.groups.isEmpty();
 
         inScope = Ui.check("Show only in-scope items", f.inScopeOnly);
         // The same test under the name each place gives it: the site map speaks of requested items.
@@ -140,7 +139,6 @@ public final class FilterDialog extends JDialog {
 
         c.gridx = 0; grid.add(section("Filter by request type",
                 siteMap ? stack(inScope, hasResp, params, notFound) : stack(inScope, hasResp, params)), c);
-        // The site map shows items by address, so a method has no place there; a table with groups of its own is wide enough.
         int next = 1;
         if (withMethods) {
             c.gridx = next++;

@@ -85,14 +85,14 @@ public final class FilterDialogMethodTest {
             } finally { d.dispose(); }
         }));
 
-        Harness.test("the site map's window, and one with groups of its own, have no method box", () -> onEdt(() -> {
+        Harness.test("the site map's window, and one with groups of its own (Organizer), have the method box too", () -> onEdt(() -> {
             FilterDialog site = new FilterDialog(null, "Site map filter", HistoryFilter.siteMapDefaults(), true, () -> { });
             java.util.Map<String, java.util.Map<String, Boolean>> groups = new java.util.LinkedHashMap<>();
             groups.put("Filter by tool", new java.util.LinkedHashMap<>(java.util.Map.of("Proxy", true)));
             FilterDialog organizer = new FilterDialog(null, "Organizer filter", new HistoryFilter(), false, groups, () -> { });
             try {
-                Expect.equal(methodBoxes(site), List.of(), "none in the site map's");
-                Expect.equal(methodBoxes(organizer), List.of(), "none beside a table's own groups");
+                Expect.equal(methodBoxes(site).size(), LABELS.size(), "in the site map's");
+                Expect.equal(methodBoxes(organizer).size(), LABELS.size(), "beside a table's own groups");
             } finally { site.dispose(); organizer.dispose(); }
         }));
     }
