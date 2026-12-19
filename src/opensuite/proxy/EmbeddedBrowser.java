@@ -299,7 +299,11 @@ public final class EmbeddedBrowser {
             profile = keep ? BrowserFlags.dataFolder(settings) : java.nio.file.Files.createTempDirectory("opensuite-browser");
             profile = java.nio.file.Files.createDirectories(profile).toRealPath();
             if (!openProfiles.contains(profile)) {
-                BrowserFlags.prepareProfile(profile);
+                try {
+                    BrowserFlags.prepareProfile(profile);
+                } catch (java.io.IOException | RuntimeException unreadable) {
+                    // A preferences file that cannot be read or written is left as it is: the browser still starts.
+                }
                 clearCache(profile);
             }
         } catch (java.io.IOException | RuntimeException e) {

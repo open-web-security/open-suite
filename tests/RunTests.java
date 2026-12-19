@@ -296,6 +296,7 @@ public final class RunTests {
         new opensuite.ui.DialogFitTest().run();
         new opensuite.core.MigrationTest().run();
         new opensuite.proxy.BrowserInstallerTest().run();
+        new opensuite.proxy.BrowserFlagsTest().run();
         new opensuite.proxy.StartPageTest().run();
         opensuite.proxy.NewTabPageTest.run();
         opensuite.proxy.RenderBrowserTest.run();

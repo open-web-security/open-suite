@@ -96,10 +96,15 @@ public final class BrowserFlags {
         "CrossOriginEmbedderPolicy",
     };
 
+    /*
+     * The browser's own calls home are switched off here: suggestions, autofill and spelling services, reports, sign-in, time
+     * checks. Nothing here changes what a page under test can do or ask for (its pings, WebRTC, prefetching and the like),
+     * and nothing is blocked in the proxy, so every site can still be visited and tested. Name lookups by the browser itself
+     * fail; every page request goes to the proxy, which looks the name up.
+     */
     private static final List<String> PRIVACY_FLAGS = List.of(
             "--profile-directory=Default",
-            "--metrics-recording-only", "--disable-breakpad", "--disable-domain-reliability", "--no-pings",
-            "--webrtc-ip-handling-policy=disable_non_proxied_udp",
+            "--metrics-recording-only", "--disable-breakpad", "--disable-domain-reliability",
             "--host-resolver-rules=MAP * ^NOTFOUND, EXCLUDE 127.0.0.1");
 
     private static final List<String> BACKGROUND_FEATURES = List.of(
@@ -110,16 +115,13 @@ public final class BrowserFlags {
             {
               "newtab_page_location_override": "http://opensuite/",
               "search": {"suggest_enabled":false},
-              "net": {"network_prediction_options":2},
-              "enable_a_ping": false,
               "signin": {"allowed":false},
               "autofill": {"profile_enabled":false,"credit_card_enabled":false},
               "credentials_enable_service": false,
               "profile": {"password_manager_leak_detection":false},
               "spellcheck": {"use_spelling_service":false},
               "alternate_error_pages": {"enabled":false},
-              "safebrowsing": {"scout_reporting_enabled":false},
-              "privacy_sandbox": {"m1":{"topics_enabled":false,"fledge_enabled":false,"ad_measurement_enabled":false}}
+              "safebrowsing": {"scout_reporting_enabled":false}
             }
             """);
 
