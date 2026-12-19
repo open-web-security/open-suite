@@ -658,6 +658,11 @@ public class WebSocketTab extends JPanel {
             String hostName = uri.getHost();
             String connectHost = hostName.startsWith("[") && hostName.endsWith("]")
                     ? hostName.substring(1, hostName.length() - 1) : hostName;
+            // "Drop out-of-scope requests" covers a WebSocket as it does any request.
+            String gatePath = uri.getRawPath() == null || uri.getRawPath().isEmpty() ? "/" : uri.getRawPath();
+            String refused = HttpClient.refusedReason(new HttpService(connectHost, port, secure),
+                    new HttpMessage(("GET " + gatePath + " HTTP/1.1\r\nHost: " + connectHost + "\r\n\r\n").getBytes(java.nio.charset.StandardCharsets.ISO_8859_1)));
+            if (refused != null) throw new java.io.IOException(refused);
             // The suite's own connect path: proxy, SOCKS, DNS overrides, TLS,
             // client certificates and SNI all come from here.
             opened = HttpClient.openSocket(new HttpService(connectHost, port, secure), 15_000, 0);

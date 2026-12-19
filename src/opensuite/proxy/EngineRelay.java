@@ -193,6 +193,11 @@ public final class EngineRelay {
 
     /** A WebSocket: the handshake goes to the server over a connection made as any other, and then the two ends are joined. */
     private void upgrade(Socket client, InputStream in, OutputStream out, HttpService svc, HttpMessage request) throws Exception {
+        if (HttpClient.refusedReason(svc, request) != null) {
+            out.write("HTTP/1.1 502 Bad Gateway\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".getBytes(java.nio.charset.StandardCharsets.ISO_8859_1));
+            out.flush();
+            return;
+        }
         try (Socket up = HttpClient.openSocket(svc, HttpClient.defaultConnectTimeoutMs, 0)) {
             up.getOutputStream().write(request.raw());
             up.getOutputStream().flush();

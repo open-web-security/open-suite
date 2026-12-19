@@ -589,6 +589,8 @@ public class ProxyServer {
         private void passThrough(String host, int port, InputStream in, OutputStream out) throws Exception {
             Socket upstream;
             try {
+                // A tunnel's requests cannot be seen, so "drop out-of-scope requests" judges the host alone (its root).
+                if (HttpClient.refusedReason(new HttpService(host, port, false), null) != null) throw new IOException("dropped: out of scope");
                 upstream = HttpClient.openSocket(new HttpService(host, port, false), 15000, 0);
             } catch (Exception e) {
                 out.write(Bytes.bytes("HTTP/1.1 502 Bad Gateway\r\nContent-Length: 0\r\n\r\n"));
@@ -1100,6 +1102,12 @@ public class ProxyServer {
             // and then says nothing must not hold this thread and its
             // connection permit forever. The read timeout is lifted below,
             // once the upgrade completes, because WebSockets idle between frames.
+            String refused = HttpClient.refusedReason(svc, request);   // "drop out-of-scope requests" covers an upgrade as it does any request
+            if (refused != null) {
+                clientOut.write(Bytes.bytes("HTTP/1.1 502 Bad Gateway\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"));
+                clientOut.flush();
+                return;
+            }
             up = HttpClient.openSocket(svc, 15000, 15000);
             OutputStream upOut = up.getOutputStream();
             InputStream upIn = new BufferedInputStream(up.getInputStream(), 32768);
