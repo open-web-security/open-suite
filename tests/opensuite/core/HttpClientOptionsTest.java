@@ -106,6 +106,30 @@ public final class HttpClientOptionsTest {
             } catch (Exception e) { throw new RuntimeException(e); }
         });
 
+        Harness.test("a 307 to another origin keeps the body unless the options say the body stays on its origin", () -> {
+            try (Server far = new Server((req, out) -> send(out, OK));
+                 Server near = new Server((req, out) -> {
+                     if (req.startsWith("POST /login")) send(out, "HTTP/1.1 307 Temporary Redirect\r\nLocation: http://127.0.0.1:" + far.port() + "/in\r\nContent-Length: 0\r\n\r\n");
+                     else if (req.startsWith("POST /same")) send(out, "HTTP/1.1 307 Temporary Redirect\r\nLocation: /again\r\nContent-Length: 0\r\n\r\n");
+                     else send(out, OK);
+                 })) {
+                HttpMessage post = new HttpMessage(Bytes.bytes("POST /login HTTP/1.1\r\nHost: a\r\nContent-Length: 11\r\n\r\npass=secret"));
+                HttpClient.Options opt = new HttpClient.Options();
+                opt.followRedirects = true;
+                opt.bodyStaysOnOrigin = true;
+                HttpClient.Result held = new HttpClient().send(near.service(), post, opt);
+                Expect.isTrue(held.ok() && held.response.statusCode() == 307 && held.redirectsFollowed == 0, "not followed");
+                Expect.isTrue(far.requests.isEmpty(), "the other origin hears nothing");
+                HttpMessage same = new HttpMessage(Bytes.bytes("POST /same HTTP/1.1\r\nHost: a\r\nContent-Length: 11\r\n\r\npass=secret"));
+                HttpClient.Result stays = new HttpClient().send(near.service(), same, opt);
+                Expect.isTrue(stays.ok() && stays.redirectsFollowed == 1, "a redirect on the same origin is followed");
+                opt.bodyStaysOnOrigin = false;
+                HttpClient.Result free = new HttpClient().send(near.service(), post, opt);
+                Expect.isTrue(free.ok() && free.redirectsFollowed == 1, "followed, as before: " + free.error + " " + free.redirectsFollowed);
+                Expect.isTrue(far.requests.size() == 1, "the other origin was asked once: " + far.requests);
+            } catch (Exception e) { throw new RuntimeException(e); }
+        });
+
         Harness.test("a redirect to a query alone keeps the request's path", () -> {
             try (Server s = new Server((req, out) -> {
                 if (req.startsWith("GET /login ")) send(out, "HTTP/1.1 302 Found\r\nLocation: ?step=2\r\nContent-Length: 0\r\n\r\n");
