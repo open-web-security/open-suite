@@ -44,6 +44,7 @@ public final class EmbeddedBrowser {
     }
 
     private static volatile Process running;
+    private static final java.util.Set<Path> openProfiles = java.util.concurrent.ConcurrentHashMap.newKeySet();
     /** The throwaway profile of the running browser, removed when it ends; null when the profile is kept. */
     private static volatile Path throwaway;
 
@@ -296,11 +297,14 @@ public final class EmbeddedBrowser {
         Path profile;
         try {
             profile = keep ? BrowserFlags.dataFolder(settings) : java.nio.file.Files.createTempDirectory("opensuite-browser");
-        } catch (java.io.IOException e) {
-            return "Could not create a temporary browser profile: " + e.getMessage();
+            profile = java.nio.file.Files.createDirectories(profile).toRealPath();
+            if (!openProfiles.contains(profile)) {
+                BrowserFlags.prepareProfile(profile);
+                clearCache(profile);
+            }
+        } catch (java.io.IOException | RuntimeException e) {
+            return "Could not prepare the browser profile: " + e.getMessage();
         }
-        profile.toFile().mkdirs();
-        clearCache(profile);
         final Path used = profile;
 
         List<String> cmd = new ArrayList<>();
@@ -360,9 +364,12 @@ public final class EmbeddedBrowser {
                     .redirectOutput(ProcessBuilder.Redirect.DISCARD)
                     .redirectError(said)
                     .start();
-            track(started, keep ? null : used);
+            // A second launch may just hand a URL to the existing window and exit.
+            boolean owner = openProfiles.add(used);
+            if (owner) track(started, keep ? null : used);
             if (!opensuite.core.Os.MAC && !opensuite.core.Os.WINDOWS) BrowserWindowIcon.watch(running);
             started.onExit().thenRun(() -> {
+                if (owner) openProfiles.remove(used);
                 String why = null;
                 if (System.currentTimeMillis() - began < EARLY_EXIT_MS) {
                     String text = "";

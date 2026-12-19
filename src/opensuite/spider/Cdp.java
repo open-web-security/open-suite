@@ -254,10 +254,17 @@ public final class Cdp {
 
         /** Parses a complete JSON document from {@code text}. */
         public static JsonValue parse(String text) {
+            return parse(text, false);
+        }
+
+        /** Reject duplicate keys and trailing data when editing an existing document. */
+        public static JsonValue parse(String text, boolean rejectAmbiguous) {
             Parser p = new Parser(text);
+            p.rejectAmbiguous = rejectAmbiguous;
             p.skipWs();
             JsonValue v = p.parseValue();
             p.skipWs();
+            if (rejectAmbiguous && p.i != text.length()) throw new IllegalArgumentException("Trailing JSON data");
             return v;
         }
 
@@ -399,6 +406,7 @@ public final class Cdp {
             private final String s;
             private int i;
             private int depth;
+            private boolean rejectAmbiguous;
 
             Parser(String s) {
                 this.s = s;
@@ -450,7 +458,8 @@ public final class Cdp {
                     skipWs();
                     expect(':');
                     JsonValue val = parseValue();
-                    map.put(key.asString(), val);
+                    if (map.put(key.asString(), val) != null && rejectAmbiguous)
+                        throw new IllegalArgumentException("Duplicate JSON key");
                     skipWs();
                     char n = next();
                     if (n == ',') {
