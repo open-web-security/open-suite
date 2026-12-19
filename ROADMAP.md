@@ -13,6 +13,12 @@ This file is generated from the registry in `src/opensuite/ui/Unbuilt.java`, whi
 | Match and replace > Script mode in the rule window | `OT-PROXY-MR-SCRIPT` |
 | WebSockets history filter > Script mode, and Convert to script | `OT-PROXY-WS-FILTER-SCRIPT` |
 
+## Decoder
+
+| Feature | Reference |
+|---|---|
+| Library > Attack templates: ready-made recipes for testing JSON web tokens | `OT-DECODER-ATTACK-TEMPLATES` |
+
 ## Message editor
 
 The marks at the right of Pretty, Raw and Hex above every message. In the code they are made in `buildToolbar` of `src/opensuite/ui/MessageEditor.java`.
@@ -36,4 +42,4 @@ All of these are on one page: Dashboard > New scan > Scan configuration, with Cu
 | Discovery logic > Click all pointer clickable elements, and Application uses fragments for routing | `OT-SCAN-CLICKS` |
 | JavaScript analysis > Static analysis, missing site resources and the two time limits | `OT-SCAN-JAVASCRIPT` |
 
-11 open items.
+12 open items.
