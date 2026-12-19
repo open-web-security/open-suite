@@ -1,0 +1,67 @@
+package opensuite.decoder;
+
+import opensuite.core.Settings;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+
+/**
+ * The recipes a person has saved, kept in the settings one line each, in the order they were saved. Names are matched without regard to
+ * case. At most {@link #MOST} are kept; saving one more drops the oldest. A line that cannot be read is skipped, not the others.
+ */
+final class RecipeBook {
+    static final String KEY = "decoder.recipes";
+    static final int MOST = 100;
+
+    private final Settings settings;
+
+    RecipeBook(Settings settings) { this.settings = settings; }
+
+    synchronized List<String> names() {
+        List<String> out = new ArrayList<>();
+        for (Recipe r : all()) out.add(r.name());
+        return out;
+    }
+
+    synchronized Recipe find(String name) {
+        for (Recipe r : all()) if (same(r.name(), name)) return r;
+        return null;
+    }
+
+    /** Keep this recipe, without its keys, in place of one of the same name. */
+    synchronized void save(Recipe recipe) {
+        if (recipe.name().isBlank() || recipe.name().length() > Recipe.MOST_NAME) throw new IllegalArgumentException("a recipe needs a name of 1 to " + Recipe.MOST_NAME + " characters");
+        if (recipe.steps().isEmpty() || recipe.steps().size() > Recipe.MOST_STEPS) throw new IllegalArgumentException("a recipe needs 1 to " + Recipe.MOST_STEPS + " steps");
+        List<Recipe> list = all();
+        list.removeIf(r -> same(r.name(), recipe.name()));
+        list.add(recipe.withoutKeys());
+        while (list.size() > MOST) list.remove(0);
+        write(list);
+    }
+
+    synchronized void remove(String name) {
+        List<Recipe> list = all();
+        if (list.removeIf(r -> same(r.name(), name))) write(list);
+    }
+
+    synchronized void clear() { settings.remove(KEY); }
+
+    private List<Recipe> all() {
+        List<Recipe> out = new ArrayList<>();
+        String stored = settings.get(KEY, "");
+        for (String line : stored.split("\n")) {
+            if (line.isBlank()) continue;
+            try { out.add(Recipe.parse(line)); } catch (Transforms.Failure skipped) { /* one damaged line is not all lost */ }
+        }
+        return out;
+    }
+
+    private void write(List<Recipe> list) {
+        StringBuilder sb = new StringBuilder();
+        for (Recipe r : list) sb.append(r.text()).append('\n');
+        settings.set(KEY, sb.toString());
+    }
+
+    private static boolean same(String a, String b) { return a.toLowerCase(Locale.ROOT).equals(String.valueOf(b).toLowerCase(Locale.ROOT)); }
+}
