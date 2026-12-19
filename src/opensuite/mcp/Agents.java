@@ -1,7 +1,8 @@
 package opensuite.mcp;
 
+import opensuite.core.Json;
 import opensuite.core.Settings;
-import opensuite.spider.Cdp.JsonValue;
+import opensuite.core.JsonValue;
 
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
@@ -179,11 +180,11 @@ public final class Agents {
             List<String> tools;
             synchronized (a.tools) { tools = new ArrayList<>(a.tools); }
             b.append("{\"id\":").append(a.id)
-             .append(",\"name\":").append(McpServer.quote(a.name))
-             .append(",\"hash\":").append(McpServer.quote(a.tokenHash))
+             .append(",\"name\":").append(Json.quote(a.name))
+             .append(",\"hash\":").append(Json.quote(a.tokenHash))
              .append(",\"paused\":").append(a.paused)
-             .append(",\"created\":").append(McpServer.quote(a.created))
-             .append(",\"tools\":[").append(String.join(",", tools.stream().map(McpServer::quote).toList())).append("]}");
+             .append(",\"created\":").append(Json.quote(a.created))
+             .append(",\"tools\":[").append(String.join(",", tools.stream().map(Json::quote).toList())).append("]}");
         }
         settings.set(KEY, b.append(']').toString());
         fire();

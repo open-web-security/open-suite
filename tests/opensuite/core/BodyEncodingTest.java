@@ -78,11 +78,11 @@ public final class BodyEncodingTest {
             Expect.isFalse(BodyEncoding.convert(m, BodyEncoding.Kind.FORM, "B"), "not converted");
             Expect.equal(m.bodyText(), deep, "unchanged");
             boolean refused;
-            try { opensuite.spider.Cdp.JsonValue.parse(deep); refused = false; }
+            try { JsonValue.parse(deep); refused = false; }
             catch (RuntimeException e) { refused = true; }
             Expect.isTrue(refused, "the parser refuses it with a RuntimeException its callers catch");
-            Expect.equal(opensuite.spider.Cdp.JsonValue.parse("{\"a\":" + "[".repeat(100) + "1" + "]".repeat(100) + "}")
-                    .get("a").kind(), opensuite.spider.Cdp.JsonValue.Kind.ARRAY, "ordinary nesting still parses");
+            Expect.equal(JsonValue.parse("{\"a\":" + "[".repeat(100) + "1" + "]".repeat(100) + "}")
+                    .get("a").kind(), JsonValue.Kind.ARRAY, "ordinary nesting still parses");
         });
     }
 }

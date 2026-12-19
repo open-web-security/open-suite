@@ -3,7 +3,7 @@ package opensuite.dashboard;
 import opensuite.engine.OAuth2Scheme;
 import opensuite.engine.ScanAuth;
 import opensuite.engine.YamlToJson;
-import opensuite.spider.Cdp.JsonValue;
+import opensuite.core.JsonValue;
 import opensuite.ui.Theme;
 import opensuite.ui.Ui;
 

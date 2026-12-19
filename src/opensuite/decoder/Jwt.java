@@ -52,21 +52,4 @@ final class Jwt {
 
     /** Whether two signatures are equal, in time that does not say where they first differ. */
     static boolean same(byte[] a, byte[] b) { return MessageDigest.isEqual(a, b); }
-
-    /** The text as a JSON string with its quotes. */
-    static String json(String s) {
-        StringBuilder out = new StringBuilder("\"");
-        for (int i = 0; i < s.length(); i++) {
-            char c = s.charAt(i);
-            switch (c) {
-                case '"' -> out.append("\\\"");
-                case '\\' -> out.append("\\\\");
-                case '\n' -> out.append("\\n");
-                case '\r' -> out.append("\\r");
-                case '\t' -> out.append("\\t");
-                default -> { if (c < 0x20) out.append(String.format("\\u%04x", (int) c)); else out.append(c); }
-            }
-        }
-        return out.append('"').toString();
-    }
 }

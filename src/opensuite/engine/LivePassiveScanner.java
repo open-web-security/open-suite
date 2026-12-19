@@ -5,7 +5,7 @@ import opensuite.core.HttpMessage;
 import opensuite.core.HttpService;
 import opensuite.core.Issue;
 import opensuite.core.SuiteContext;
-import opensuite.spider.Cdp.JsonValue;
+import opensuite.core.JsonValue;
 
 import java.util.ArrayDeque;
 import java.util.Set;

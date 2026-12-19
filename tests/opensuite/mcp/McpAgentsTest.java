@@ -1,7 +1,7 @@
 package opensuite.mcp;
 
 import opensuite.core.SuiteContext;
-import opensuite.spider.Cdp.JsonValue;
+import opensuite.core.JsonValue;
 import opensuite.testkit.Expect;
 import opensuite.testkit.Harness;
 

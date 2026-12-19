@@ -9,7 +9,7 @@ import opensuite.core.ScanTask;
 import opensuite.core.SuiteContext;
 import opensuite.script.EnabledScripts;
 import opensuite.script.ScriptKind;
-import opensuite.spider.Cdp.JsonValue;
+import opensuite.core.JsonValue;
 import opensuite.testkit.Expect;
 import opensuite.testkit.Harness;
 

@@ -1,11 +1,12 @@
 package opensuite.mcp;
 
+import opensuite.core.Json;
 import opensuite.core.HttpMessage;
 import opensuite.core.HttpService;
 import opensuite.core.LogEntry;
 import opensuite.core.SuiteContext;
 import opensuite.core.WebSocketMessage;
-import opensuite.spider.Cdp.JsonValue;
+import opensuite.core.JsonValue;
 
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -215,15 +216,15 @@ public final class McpServerTest {
                     .get("structuredContent").get("text").asString()), "text given as content, encoded as Base64");
             String largeUtilityInput = "utility-".repeat(900);
             check(largeUtilityInput.equals(call(client, server, "url_encode",
-                    "{\"content\":" + McpServer.quote(largeUtilityInput) + "}")
+                    "{\"content\":" + Json.quote(largeUtilityInput) + "}")
                     .get("structuredContent").get("text").asString()), "URL utility has no 5000-character cap");
             String largeBase64 = call(client, server, "base64_encode",
-                    "{\"content\":" + McpServer.quote(largeUtilityInput) + "}")
+                    "{\"content\":" + Json.quote(largeUtilityInput) + "}")
                     .get("structuredContent").get("text").asString();
             check(java.util.Base64.getEncoder().encodeToString(largeUtilityInput.getBytes(java.nio.charset.StandardCharsets.UTF_8))
                     .equals(largeBase64), "Base64 encode has no 5000-character cap");
             check(largeUtilityInput.equals(call(client, server, "base64_decode",
-                    "{\"content\":" + McpServer.quote(largeBase64) + "}")
+                    "{\"content\":" + Json.quote(largeBase64) + "}")
                     .get("structuredContent").get("text").asString()), "Base64 decode has no 5000-character cap");
             var random = call(client, server, "generate_random_string",
                     "{\"length\":7000,\"characterSet\":\"ab\"}").get("structuredContent").get("text").asString();

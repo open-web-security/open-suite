@@ -1,8 +1,9 @@
 package opensuite.proxy;
 
+import opensuite.core.Json;
 import com.sun.net.httpserver.HttpServer;
 import opensuite.spider.Cdp;
-import opensuite.spider.Cdp.JsonValue;
+import opensuite.core.JsonValue;
 import opensuite.testkit.Expect;
 import opensuite.testkit.Harness;
 
@@ -244,7 +245,7 @@ public final class BrowserAddonsTest {
         }
 
         private static String eval(Cdp c, String expression) {
-            return value(c.send("Runtime.evaluate", "{\"expression\":" + "\"" + Cdp.jsonEscape(expression) + "\"" + ",\"awaitPromise\":true,\"returnByValue\":true}"));
+            return value(c.send("Runtime.evaluate", "{\"expression\":" + "\"" + Json.escape(expression) + "\"" + ",\"awaitPromise\":true,\"returnByValue\":true}"));
         }
 
         /** What the add-on has kept, as JSON text, for every tab. */
@@ -256,7 +257,7 @@ public final class BrowserAddonsTest {
             String url = "http://127.0.0.1:" + web.getAddress().getPort() + path;
             // Asked of the browser itself: the address, fragment and all, is a value, not part of the debugging endpoint's own address.
             if (browserCdp == null) browserCdp = connect(JsonValue.parse(get("/json/version", "GET")).get("webSocketDebuggerUrl").asString());
-            String id = browserCdp.send("Target.createTarget", "{\"url\":\"" + Cdp.jsonEscape(url + hash) + "\"}").get("targetId").asString();
+            String id = browserCdp.send("Target.createTarget", "{\"url\":\"" + Json.escape(url + hash) + "\"}").get("targetId").asString();
             String ws = target("page", id);      // this tab, not an earlier one of the same address
             Cdp page = connect(ws);
             long end = System.currentTimeMillis() + 30_000;
