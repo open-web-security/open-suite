@@ -67,8 +67,7 @@ public final class PlatformAuth {
     /**
      * The scheme to answer with. Credentials that name a scheme are used with that scheme or not at all: a server (or anyone in the
      * path of a plain HTTP request) that offers only Basic must not be able to collect a password set up for NTLM or Digest. Credentials
-     * that name none (typed at a prompt) get the strongest scheme offered, and Basic only over TLS, where the password is not readable
-     * on the wire.
+     * that name none (typed at a prompt for this host) get the strongest scheme offered, Basic included.
      */
     static String choose(String wanted, List<String> offered, boolean secure) {
         String w = wanted == null ? "" : wanted.toLowerCase(Locale.ROOT);
@@ -76,7 +75,7 @@ public final class PlatformAuth {
         if (w.startsWith("digest")) return offered.contains("digest") ? "digest" : null;
         if (w.startsWith("basic")) return offered.contains("basic") ? "basic" : null;
         for (String s : new String[]{ "ntlm", "digest" }) if (offered.contains(s)) return s;
-        return secure && offered.contains("basic") ? "basic" : null;
+        return offered.contains("basic") ? "basic" : null;
     }
 
     /**
