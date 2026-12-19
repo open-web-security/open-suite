@@ -88,15 +88,28 @@ public final class McpService {
         server = null;
     }
 
+    /**
+     * The words of the question, one line each. The agent writes the request it asks to send, so every line is set to show as written:
+     * a line that began with markup would otherwise be drawn as a page, which could load an address before anyone answers.
+     */
+    static String question(String agent, String tool, String detail) {
+        String text = agent + " asks to use " + tool + (McpServer.sends(tool) ? ", which sends a request to a server.\n"
+                : ", which changes something in Open Suite.\n") + (detail.isEmpty() ? "" : "\n" + detail + "\n") + McpServer.description(tool);
+        StringBuilder out = new StringBuilder();
+        for (String line : text.split("\r\n|\r|\n", -1)) {
+            if (out.length() > 0) out.append('\n');
+            out.append(opensuite.ui.Untrusted.text(line));
+        }
+        return out.toString();
+    }
+
     /** Ask the person whether an agent may make a change; no if they say no, close the window, or cannot be asked. */
     static boolean askFirst(String agent, String tool, String detail) {
         if (java.awt.GraphicsEnvironment.isHeadless()) return false;
         AtomicInteger answer = new AtomicInteger(1);
         Runnable ask = () -> {
             String[] choices = { "Deny", "Allow" };
-            int chosen = JOptionPane.showOptionDialog(null,
-                    agent + " asks to use " + tool + (McpServer.sends(tool) ? ", which sends a request to a server.\n"
-                            : ", which changes something in Open Suite.\n") + (detail.isEmpty() ? "" : "\n" + detail + "\n") + McpServer.description(tool),
+            int chosen = JOptionPane.showOptionDialog(null, question(agent, tool, detail),
                     "Agent request", JOptionPane.DEFAULT_OPTION, JOptionPane.QUESTION_MESSAGE, null, choices, choices[0]);
             answer.set(chosen == 1 ? 0 : 1);
         };

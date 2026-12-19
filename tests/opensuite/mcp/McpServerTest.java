@@ -586,6 +586,9 @@ public final class McpServerTest {
         }
         check(asked.get().equals("send_http1_request|http://127.0.0.1:80\nGET /big HTTP/1.1".replace(":80\n", ":" + asked.get().split(":")[2].split("\n")[0] + "\n")),
                 "the question names the target and the request line: " + asked.get());
+        String q = McpService.question("agent", "send_http1_request", "http://127.0.0.1:80\n<html><img src='http://127.0.0.1:9/x'>\r<HTML>b");
+        check(q.lines().noneMatch(javax.swing.plaf.basic.BasicHTML::isHTMLString) && q.contains("<img src='http://127.0.0.1:9/x'>"),
+                "a request line written as markup is shown as written in the question, never drawn: " + q);
         server.setToolCallAuthorizer((who, tool, detail) -> false);
         check("User denied this request.".equals(textOf(call(client, server, "send_http1_request",
                 "{\"content\":\"GET / HTTP/1.1\\r\\n\\r\\n\",\"targetHostname\":\"127.0.0.1\",\"targetPort\":9,\"usesHttps\":false}"))),
