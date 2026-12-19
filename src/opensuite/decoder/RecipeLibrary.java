@@ -136,7 +136,8 @@ final class RecipeLibrary extends JPanel {
         StringBuilder sb = new StringBuilder();
         for (Recipe.Step s : r.steps()) {
             if (sb.length() > 0) sb.append(" → ");
-            sb.append(s.name()).append(Transforms.CRYPTO.equals(s.kind()) ? "" : " " + s.kind());
+            String shown = Transforms.CRYPTO.equals(s.kind()) ? null : Transforms.canonical(s.kind(), s.name());
+            sb.append(shown != null ? shown : s.name()).append(Transforms.CRYPTO.equals(s.kind()) ? "" : " " + s.kind());
         }
         return sb.toString();
     }

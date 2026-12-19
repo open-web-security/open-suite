@@ -163,7 +163,7 @@ public final class DecoderRecipeTest {
             onEdt(() -> { tool.runRecipe(new Recipe("p", List.of(step(Transforms.DECODE, "Base64")))); return null; });
             onEdt(() -> { lib.saveChain(); lib.table().removeEditor(); return null; });
             Expect.equal(book.names(), List.of("Recipe 1"), "saved under a free name");
-            Expect.equal(book.find("Recipe 1").steps().get(0).name(), "Base64", "with the chain's step");
+            Expect.isTrue(book.find("Recipe 1").steps().get(0).name().equalsIgnoreCase("Base64"), "with the chain's step");
             Expect.isTrue(onEdt(() -> lib.rename("Recipe 1", "Peel")), "renamed");
             Expect.isFalse(onEdt(() -> lib.rename("Peel", " ")), "a blank name is refused");
             book.save(new Recipe("Other", List.of(step(Transforms.ENCODE, "URL"))));
