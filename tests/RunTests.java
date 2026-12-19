@@ -92,6 +92,7 @@ public final class RunTests {
         new opensuite.decoder.DecoderRecipeTest().run();
         new opensuite.decoder.DecoderHtmlScanTest().run();
         new opensuite.decoder.DecoderBase64Test().run();
+        new opensuite.decoder.DecoderRsaTest().run();
         new opensuite.engine.AddonStoreTest().run();
         new opensuite.engine.EngineKeyTest().run();
         new opensuite.engine.LoginStoreTest().run();

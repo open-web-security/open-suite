@@ -13,7 +13,8 @@ final class CryptoOps {
 
     private static final List<CryptoOp> ALL = List.of(
             new AesOp(true), new AesOp(false), new DesOp(true), new DesOp(false),
-            new ChaCha20Poly1305Op(true), new ChaCha20Poly1305Op(false), new Pbkdf2Op(), new HmacOp(), new JwtSignOp(), new JwtVerifyOp());
+            new ChaCha20Poly1305Op(true), new ChaCha20Poly1305Op(false), new Pbkdf2Op(), new HmacOp(), new JwtSignOp(), new JwtVerifyOp(),
+            new RsaOp(true), new RsaOp(false));
 
     static List<CryptoOp> all() { return ALL; }
 

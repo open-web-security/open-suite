@@ -23,6 +23,19 @@ final class JwtKeys {
     static final int MAX_PEM_CHARS = 100_000;
 
     static PrivateKey privateKey(String pem, JwtAlgorithm algorithm) throws Transforms.Failure {
+        PrivateKey key = privateKey(pem);
+        checkKind(key.getAlgorithm(), key instanceof ECKey ec ? ec.getParams().getOrder().bitLength() : 0, algorithm);
+        return key;
+    }
+
+    static PublicKey publicKey(String pem, JwtAlgorithm algorithm) throws Transforms.Failure {
+        PublicKey key = publicKey(pem);
+        checkKind(key.getAlgorithm(), key instanceof ECKey ec ? ec.getParams().getOrder().bitLength() : 0, algorithm);
+        return key;
+    }
+
+    /** A private key of any kind, from PEM text (PKCS#8, or PKCS#1 and SEC1 key pairs); a key that needs a password is refused. */
+    static PrivateKey privateKey(String pem) throws Transforms.Failure {
         Object found = read(pem);
         JcaPEMKeyConverter converter = new JcaPEMKeyConverter();
         try {
@@ -32,14 +45,14 @@ final class JwtKeys {
             else if (found instanceof PEMEncryptedKeyPair || found instanceof PKCS8EncryptedPrivateKeyInfo)
                 throw new Transforms.Failure("the private key is encrypted with a password: decrypt it first");
             else throw new Transforms.Failure("this is not a private key in PEM form (BEGIN PRIVATE KEY, BEGIN RSA PRIVATE KEY or BEGIN EC PRIVATE KEY)");
-            checkKind(key.getAlgorithm(), key instanceof ECKey ec ? ec.getParams().getOrder().bitLength() : 0, algorithm);
             return key;
         } catch (IOException | RuntimeException e) {
             throw new Transforms.Failure("the private key could not be read: " + e.getMessage());
         }
     }
 
-    static PublicKey publicKey(String pem, JwtAlgorithm algorithm) throws Transforms.Failure {
+    /** A public key of any kind, from a public key, a certificate or a key pair in PEM text. */
+    static PublicKey publicKey(String pem) throws Transforms.Failure {
         Object found = read(pem);
         JcaPEMKeyConverter converter = new JcaPEMKeyConverter();
         try {
@@ -48,7 +61,6 @@ final class JwtKeys {
             else if (found instanceof X509CertificateHolder cert) key = converter.getPublicKey(cert.getSubjectPublicKeyInfo());
             else if (found instanceof PEMKeyPair pair) key = converter.getKeyPair(pair).getPublic();
             else throw new Transforms.Failure("this is not a public key or certificate in PEM form (BEGIN PUBLIC KEY or BEGIN CERTIFICATE)");
-            checkKind(key.getAlgorithm(), key instanceof ECKey ec ? ec.getParams().getOrder().bitLength() : 0, algorithm);
             return key;
         } catch (IOException | RuntimeException e) {
             throw new Transforms.Failure("the public key could not be read: " + e.getMessage());
