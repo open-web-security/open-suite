@@ -62,6 +62,20 @@ public final class McpServerTest {
         var taskPaused = new java.util.concurrent.atomic.AtomicBoolean();
         context.setPauseAll(() -> taskPaused.set(true));
         context.setResumeAll(() -> taskPaused.set(false));
+        var intercepting = new java.util.concurrent.atomic.AtomicReference<Boolean>();
+        var interceptStuck = new java.util.concurrent.atomic.AtomicBoolean();
+        context.setInterceptSwitch(on -> {
+            if (!interceptStuck.get()) intercepting.set(on);
+            return intercepting.get();
+        });
+        var intruderDraft = new java.util.concurrent.atomic.AtomicReference<HttpMessage>();
+        var intruderService = new java.util.concurrent.atomic.AtomicReference<HttpService>();
+        var intruderCaption = new java.util.concurrent.atomic.AtomicReference<String>();
+        context.registerSink("intruder", (service, message, response, caption) -> {
+            intruderService.set(service);
+            intruderDraft.set(message);
+            intruderCaption.set(caption);
+        });
         context.registerSink("repeater", new SuiteContext.MessageSink() {
             private void capture(HttpService service, HttpMessage message, String caption, opensuite.core.HttpMode mode) {
                 draftService.set(service);
@@ -104,12 +118,14 @@ public final class McpServerTest {
                     "{\"jsonrpc\":\"2.0\",\"method\":\"notifications/initialized\"}"))).statusCode() == 202,
                     "initialization notification");
             check(post(client, server, "{\"jsonrpc\":\"2.0\",\"id\":2,\"method\":\"tools/list\"}")
-                    .get("result").get("tools").asArray().size() == 30, "tool discovery");
-            check(McpServer.toolSummaries().size() == 30
+                    .get("result").get("tools").asArray().size() == 32, "tool discovery");
+            check(McpServer.toolSummaries().size() == 32
                     && McpServer.toolSummaries().stream().anyMatch(s -> s.equals("create_repeater: changes local state"))
                     && McpServer.toolSummaries().stream().anyMatch(s -> s.equals("create_repeater_tab: changes local state"))
                     && McpServer.toolSummaries().stream().anyMatch(s -> s.equals("create_repeater_tab_http2: changes local state"))
                     && McpServer.toolSummaries().stream().anyMatch(s -> s.equals("set_active_editor_contents: changes local state"))
+                    && McpServer.toolSummaries().stream().anyMatch(s -> s.equals("send_to_intruder: changes local state"))
+                    && McpServer.toolSummaries().stream().anyMatch(s -> s.equals("set_proxy_intercept_state: changes local state"))
                     && McpServer.toolSummaries().stream().anyMatch(s -> s.equals("set_task_execution_engine_state: changes local state")),
                     "UI tool inventory labels local changes");
             JsonValue page = call(client, server, "get_http_traffics", "{\"limit\":1}").get("structuredContent");
@@ -320,7 +336,37 @@ public final class McpServerTest {
                     "{\"pseudoHeaders\":{\":method\":\"GET\",\":path\":\"/\"},\"headers\":{},\"requestBody\":\"\",\"targetHostname\":\"h2.fixture.test\",\"targetPort\":443,\"usesHttps\":true}")
                     .get("isError").asBoolean() && draft.get() == null && Boolean.FALSE.equals(lastToolAllowed.get()),
                     "denied HTTP/2 Repeater draft does not reach the local tool sink");
+            check(call(client, server, "send_to_intruder",
+                    "{\"content\":\"GET / HTTP/1.1\\r\\nHost: i.fixture.test\\r\\n\\r\\n\",\"targetHostname\":\"i.fixture.test\",\"targetPort\":443,\"usesHttps\":true}")
+                    .get("isError").asBoolean() && intruderDraft.get() == null,
+                    "denied Intruder send does not reach Intruder");
+            check(call(client, server, "set_proxy_intercept_state", "{\"intercepting\":true}").get("isError").asBoolean()
+                    && intercepting.get() == null, "denied interception change does not switch it");
             server.setToolCallAuthorizer((who, tool) -> true);
+            var sent = call(client, server, "send_to_intruder",
+                    "{\"content\":\"GET /x HTTP/1.1\\r\\nHost: i.fixture.test\\r\\n\\r\\n\",\"targetHostname\":\"i.fixture.test\",\"targetPort\":8443,\"usesHttps\":true,\"tabName\":\"agent\"}");
+            check("queued".equals(sent.get("structuredContent").get("status").asString())
+                    && "https://i.fixture.test:8443".equals(intruderService.get().url())
+                    && intruderDraft.get().bodyText().isEmpty() && intruderDraft.get().startLine().equals("GET /x HTTP/1.1")
+                    && "agent".equals(intruderCaption.get()) && draft.get() == null,
+                    "confirmed Intruder send reaches Intruder, not Repeater");
+            check(call(client, server, "send_to_intruder", "{\"content\":\"x\",\"targetHostname\":\"bad/host\",\"targetPort\":80,\"usesHttps\":false}")
+                    .get("isError").asBoolean(), "an invalid Intruder target is refused");
+            check(call(client, server, "set_proxy_intercept_state", "{\"intercepting\":true}")
+                    .get("structuredContent").get("intercepting").asBoolean() && Boolean.TRUE.equals(intercepting.get()),
+                    "confirmed change switches interception on");
+            check(!call(client, server, "set_proxy_intercept_state", "{\"intercepting\":false}")
+                    .get("structuredContent").get("intercepting").asBoolean() && Boolean.FALSE.equals(intercepting.get()),
+                    "and off");
+            interceptStuck.set(true);
+            check(call(client, server, "set_proxy_intercept_state", "{\"intercepting\":true}")
+                    .get("structuredContent").get("intercepting").asBoolean() == false,
+                    "the answer is the state interception is in, not the one asked for");
+            interceptStuck.set(false);
+            check(call(client, server, "set_proxy_intercept_state", "{}").get("isError").asBoolean(), "the state is required");
+            check(call(client, server, "set_proxy_intercept_state", "{\"intercepting\":\"yes\"}").get("isError").asBoolean(), "a boolean is required");
+            check(call(client, server, "send_to_intruder", "{\"content\":\"x\",\"targetHostname\":\"h\",\"targetPort\":80,\"usesHttps\":false,\"extra\":1}")
+                    .get("isError").asBoolean(), "unknown Intruder arguments are refused");
             check(!call(client, server, "set_task_execution_engine_state", "{\"running\":false}")
                     .get("structuredContent").get("running").asBoolean() && taskPaused.get(),
                     "confirmed task state change pauses running work");

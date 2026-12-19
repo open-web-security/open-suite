@@ -176,7 +176,7 @@ public class IntruderTool implements ToolModule {
         };
         ctx.registerSink("intruder", (svc, req, resp, cap) ->
                 SwingUtilities.invokeLater(() -> {
-                    AttackTab t = newTab(null);
+                    AttackTab t = newTab(cap == null || cap.isBlank() ? null : cap);
                     t.target.set(svc);
                     t.positions.setRequest(svc, req);
                     t.payloads.setAttack(t.positions.attackType(), t.positions.positionCount());

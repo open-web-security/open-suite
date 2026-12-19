@@ -573,6 +573,16 @@ public class ProxyTool implements ToolModule {
                 opensuite.ui.Hotkeys.act(root, "Forward intercepted message", () -> { if (forward.isEnabled()) forward.doClick(); });
                 opensuite.ui.Hotkeys.act(root, "Toggle interception on/off", toggle::doClick);
             });
+            // The MCP server's switch works through the same button, so the two cannot disagree.
+            ctx.setInterceptSwitch(on -> {
+                Runnable set = () -> { if (toggle.isSelected() != on) toggle.doClick(); };
+                try {
+                    if (SwingUtilities.isEventDispatchThread()) set.run(); else SwingUtilities.invokeAndWait(set);
+                } catch (Exception e) {
+                    // Not switched: the answer below is the state it really has.
+                }
+                return toggle.isSelected();
+            });
             toggle.addActionListener(e -> {
                 boolean on = toggle.isSelected();
                 toggle.setText(on ? "Intercept on" : "Intercept off");

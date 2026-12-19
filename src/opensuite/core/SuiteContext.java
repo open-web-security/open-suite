@@ -515,6 +515,19 @@ public class SuiteContext {
         return true;
     }
 
+    private volatile java.util.function.UnaryOperator<Boolean> interceptSwitch;
+    /** The Proxy tool says how interception is switched: given the wanted state, it sets it and returns the state it ended in. */
+    public void setInterceptSwitch(java.util.function.UnaryOperator<Boolean> s) { this.interceptSwitch = s; }
+
+    /**
+     * Switch Proxy interception on or off as its own toggle does, and return the
+     * state it is in afterwards, or null when the Proxy tool is not there to do it.
+     */
+    public Boolean switchIntercept(boolean on) {
+        java.util.function.UnaryOperator<Boolean> s = interceptSwitch;
+        return s == null ? null : s.apply(on);
+    }
+
     private volatile java.util.function.Consumer<String> scanWindow;
     /** The scan owner says how the new scan window is opened on an address. */
     public void setScanWindow(java.util.function.Consumer<String> w) { this.scanWindow = w; }
