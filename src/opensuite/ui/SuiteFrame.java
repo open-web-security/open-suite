@@ -489,7 +489,6 @@ public class SuiteFrame extends JFrame implements ToolHost {
             tabLayout.reset();
             tabs.setSelectedIndex(0);
         });
-        view.add(tabLayout.layoutMenu());
         view.addSeparator();
         // The tools by name, alphabetically; a hidden one is listed too, and asking for it shows its tab again.
         java.util.TreeSet<String> byName = new java.util.TreeSet<>(String.CASE_INSENSITIVE_ORDER);

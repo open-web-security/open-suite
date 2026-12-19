@@ -4,8 +4,6 @@ import opensuite.core.Settings;
 import opensuite.testkit.Expect;
 import opensuite.testkit.Harness;
 
-import javax.swing.JCheckBoxMenuItem;
-import javax.swing.JMenu;
 import javax.swing.JMenuItem;
 import javax.swing.JPanel;
 import javax.swing.JPopupMenu;
@@ -141,19 +139,17 @@ public final class TabLayoutControllerTest {
             } finally { s.remove(TabLayout.KEY); }
         }));
 
-        Harness.test("the tab's menu pins, hides and resets; hiding says the tool keeps running", () -> onEdt(() -> {
+        Harness.test("the tab's menu holds Hide tab; hiding says the tool keeps running, and reset brings the tab back", () -> onEdt(() -> {
             Rig r = new Rig(false);
             try {
                 JPopupMenu m = r.c.menuFor("proxy");
-                JMenuItem pin = item(m, "Pin tab");
-                pin.doClick(0);
-                Expect.equal(r.names().get(0), "proxy", "pinned goes first");
-                item(r.c.menuFor("proxy"), "Hide tab").doClick(0);
+                Expect.equal(m.getComponentCount(), 1, "one item");
+                item(m, "Hide tab").doClick(0);
                 Expect.isTrue(!r.names().contains("proxy"), "hidden");
-                Expect.isTrue(r.notices.get(r.notices.size() - 1).contains("keeps running"), "the notice");
-                item(r.c.menuFor("decoder"), "Reset tab layout").doClick(0);
+                Expect.isTrue(r.notices.get(r.notices.size() - 1).contains("keeps running")
+                        && r.notices.get(r.notices.size() - 1).contains("View menu"), "the notice says where to find it");
+                r.c.reset();
                 Expect.equal(r.names(), TOOLS, "reset");
-                Expect.isTrue(!item(r.c.menuFor("decoder"), "Reset tab layout").isEnabled(), "nothing left to reset");
             } finally { r.done(); }
         }));
 
@@ -163,21 +159,6 @@ public final class TabLayoutControllerTest {
                 r.save("order=dashboard,proxy,repeater,decoder;pinned=;hidden=proxy,repeater,decoder");
                 Expect.equal(r.names(), List.of("dashboard"), "one left");
                 Expect.isTrue(!item(r.c.menuFor("dashboard"), "Hide tab").isEnabled(), "refused");
-            } finally { r.done(); }
-        }));
-
-        Harness.test("View > Tab layout lists every tool, hidden ones too; unticking one hides its tab and ticking it brings it back", () -> onEdt(() -> {
-            Rig r = new Rig(false);
-            try {
-                JMenu menu = r.c.layoutMenu();
-                r.c.fill(menu);
-                Expect.equal(ticks(menu), List.of("Dashboard+", "Proxy+", "Repeater+", "Decoder+"), "all four, shown");
-                ((JCheckBoxMenuItem) menu.getMenuComponent(1)).doClick(0);
-                Expect.isTrue(!r.names().contains("proxy"), "unticked: its tab is gone");
-                r.c.fill(menu);
-                Expect.equal(ticks(menu), List.of("Dashboard+", "Repeater+", "Decoder+", "Proxy-"), "hidden ones listed last, unticked");
-                ((JCheckBoxMenuItem) menu.getMenuComponent(3)).doClick(0);
-                Expect.equal(r.names(), TOOLS, "ticked: back in its place");
             } finally { r.done(); }
         }));
 
@@ -209,9 +190,4 @@ public final class TabLayoutControllerTest {
         throw new AssertionError("no menu item " + text);
     }
 
-    private static List<String> ticks(JMenu m) {
-        List<String> out = new ArrayList<>();
-        for (Component c : m.getMenuComponents()) if (c instanceof JCheckBoxMenuItem cb) out.add(cb.getText() + (cb.isSelected() ? "+" : "-"));
-        return out;
-    }
 }

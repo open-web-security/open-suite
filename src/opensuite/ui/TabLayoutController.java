@@ -2,8 +2,7 @@ package opensuite.ui;
 
 import opensuite.core.Settings;
 
-import javax.swing.JCheckBoxMenuItem;
-import javax.swing.JMenu;
+
 import javax.swing.JMenuItem;
 import javax.swing.JPopupMenu;
 import javax.swing.JTabbedPane;
@@ -17,7 +16,7 @@ import java.util.function.UnaryOperator;
 /**
  * Keeps the main tool strip arranged as the user has set it. The layout is one
  * saved setting ({@link TabLayout#KEY}); every way of changing it (dragging, the
- * tab's menu, View > Tab layout, reset) writes that setting, and the strip
+ * tab's menu, the View menu, reset) writes that setting, and the strip
  * follows the setting, so there is one path from a change to the screen and a
  * layout saved by one window is the one the next window reads.
  *
@@ -108,7 +107,7 @@ final class TabLayoutController implements TabReorder.Host {
      */
     boolean sentTo(String name) {
         if (!layout.isHidden(name) || !toolNames.contains(name)) return false;
-        if (!name.equals(told)) status.accept(Ui.sentence(name) + " has something new, and its tab is hidden: View > Tab layout shows it again.");
+        if (!name.equals(told)) status.accept(Ui.sentence(name) + " has something new, and its tab is hidden: choose it from the View menu to show it again.");
         told = name;
         return true;
     }
@@ -121,25 +120,16 @@ final class TabLayoutController implements TabReorder.Host {
 
     @Override public JPopupMenu menuFor(String name) {
         JPopupMenu menu = new JPopupMenu();
-        boolean pinned = layout.isPinned(name);
-        menu.add(item(pinned ? "Unpin tab" : "Pin tab", () -> { if (pinned) layout.unpin(name); else layout.pin(name); save(); }, true));
-        List<String> v = layout.visible();
-        int at = v.indexOf(name);
-        menu.add(item("Move left", () -> { layout.moveBy(name, -1); save(); }, at > 0 && layout.isPinned(v.get(at - 1)) == pinned));
-        menu.add(item("Move right", () -> { layout.moveBy(name, 1); save(); }, at >= 0 && at < v.size() - 1 && layout.isPinned(v.get(at + 1)) == pinned));
-        menu.addSeparator();
-        JMenuItem hide = item("Hide tab", () -> hide(name), v.size() > 1);
-        hide.setToolTipText("The tool keeps running. View > Tab layout brings the tab back.");
+        JMenuItem hide = item("Hide tab", () -> hide(name), layout.visible().size() > 1);
+        hide.setToolTipText("The tool keeps running. Choose it from the View menu to bring its tab back.");
         menu.add(hide);
-        menu.addSeparator();
-        menu.add(item("Reset tab layout", this::reset, layout.isCustomised()));
         return menu;
     }
 
     private void hide(String name) {
         if (!layout.hide(name)) return;
         save();
-        status.accept(Ui.sentence(name) + " tab hidden; the tool keeps running. View > Tab layout brings it back.");
+        status.accept(Ui.sentence(name) + " tab hidden; the tool keeps running. Choose it from the View menu to bring it back.");
     }
 
     private static JMenuItem item(String text, Runnable run, boolean enabled) {
@@ -148,31 +138,5 @@ final class TabLayoutController implements TabReorder.Host {
         mi.setEnabled(enabled);
         mi.addActionListener(e -> run.run());
         return mi;
-    }
-
-    /** View > Tab layout: a tick per tool saying whether its tab is shown, and reset. Filled each time it opens. */
-    JMenu layoutMenu() {
-        JMenu menu = new JMenu("Tab layout");
-        menu.setFont(Ui.PLAIN);
-        menu.addMenuListener(new javax.swing.event.MenuListener() {
-            @Override public void menuSelected(javax.swing.event.MenuEvent e) { fill(menu); }
-            @Override public void menuDeselected(javax.swing.event.MenuEvent e) { }
-            @Override public void menuCanceled(javax.swing.event.MenuEvent e) { }
-        });
-        return menu;
-    }
-
-    void fill(JMenu menu) {
-        menu.removeAll();
-        List<String> all = new ArrayList<>(layout.visible());
-        all.addAll(layout.hiddenTools());
-        for (String name : all) {
-            JCheckBoxMenuItem shown = new JCheckBoxMenuItem(Ui.sentence(name), !layout.isHidden(name));
-            shown.setFont(Ui.PLAIN);
-            shown.addActionListener(x -> { if (shown.isSelected()) { layout.show(name); save(); } else hide(name); });
-            menu.add(shown);
-        }
-        menu.addSeparator();
-        menu.add(item("Reset tab layout", this::reset, layout.isCustomised()));
     }
 }
