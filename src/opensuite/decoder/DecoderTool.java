@@ -52,7 +52,7 @@ public class DecoderTool implements ToolModule {
         root.setBorder(Ui.pad(20, 10, 10, 10));
         root.add(opensuite.ui.SideDock.build(scroll, List.of(new opensuite.ui.SideDock.Item("Library", library,
                 opensuite.ui.Glyphs.book(14, opensuite.ui.Theme.ICON))), false, true,
-                null, null), BorderLayout.CENTER);
+                Ui.em(430), null, null), BorderLayout.CENTER);
 
         setData(new byte[0]);
     }
