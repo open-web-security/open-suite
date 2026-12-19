@@ -32,6 +32,14 @@ public final class TokenHandlingTest {
             Expect.isTrue(out.equals(List.of("hello")), "decoded: " + out);
         });
 
+        Harness.test("a live capture keeps a token only if it is short enough to be one", () -> {
+            Expect.equal(SequencerTool.capturable("abc"), "abc", "an ordinary token");
+            String edge = "x".repeat(SequencerTool.MOST_TOKEN_CHARS);
+            Expect.equal(SequencerTool.capturable(edge), edge, "at the limit");
+            Expect.isTrue(SequencerTool.capturable(edge + "x") == null, "a page, not a token");
+            Expect.isTrue(SequencerTool.capturable(null) == null, "nothing");
+        });
+
         Harness.test("the padding character is one character or a hex code", () -> {
             Expect.isTrue(SequencerTool.padChar("41") == 'A', "two hex digits name the character");
             Expect.isTrue(SequencerTool.padChar("x") == 'x', "one character is itself");
