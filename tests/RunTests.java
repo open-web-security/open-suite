@@ -107,6 +107,7 @@ public final class RunTests {
         new opensuite.proxy.HistoryFilterScriptTimeoutTest().run();
         new opensuite.proxy.ProxyOptionsTest().run();
         new opensuite.proxy.TlsPassThroughTest().run();
+        new opensuite.proxy.ScopeDropRawSocketsTest().run();
         new opensuite.proxy.ProxyConnectionsTest().run();
         new opensuite.proxy.ProxyOversizeTest().run();
         new opensuite.proxy.ChunkedTrailerTest().run();
