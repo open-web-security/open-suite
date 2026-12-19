@@ -127,6 +127,7 @@ public final class RunTests {
         new opensuite.proxy.TlsPassThroughTest().run();
         new opensuite.proxy.ProxyConnectionsTest().run();
         new opensuite.proxy.ProxyOversizeTest().run();
+        new opensuite.proxy.ProxyOwnListenerTest().run();
         new opensuite.proxy.ChunkedTrailerTest().run();
         new opensuite.proxy.ResponseFramingTest().run();
         new opensuite.proxy.PlainKeepAliveTest().run();
