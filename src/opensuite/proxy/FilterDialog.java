@@ -23,10 +23,15 @@ public final class FilterDialog extends JDialog {
     private final HistoryFilter opened;   // the filter as it was on opening, for Revert
     private final Runnable onApply;
     private final boolean siteMap;
+    /** Whether the window has its "Filter by method" box: a history, not the site map or a table with groups of its own. */
+    private final boolean withMethods;
 
     private final JCheckBox inScope, hasResp, notFound, params;
     private final JCheckBox html, script, xml, json, css, images, otherText, otherBinary;
     private final JCheckBox s2, s3, s4, s5;
+    private static final java.util.List<String> METHOD_BOXES = java.util.List.of("GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS", HistoryFilter.OTHER_METHOD);
+    /** One box per method, in the order of {@link HistoryFilter#METHODS} then Other. */
+    private final java.util.Map<String, JCheckBox> methods = new java.util.LinkedHashMap<>();
     private final JCheckBox extOnlyOn, extHideOn;
     private final JTextField extOnly, extHide;
     private final JCheckBox notes, highlighted, emptyFolders;
@@ -77,12 +82,15 @@ public final class FilterDialog extends JDialog {
         this.opened = filter.copy();
         this.onApply = onApply;
         this.siteMap = siteMap;
+        this.withMethods = !siteMap && this.groups.isEmpty();
 
         inScope = Ui.check("Show only in-scope items", f.inScopeOnly);
         // The same test under the name each place gives it: the site map speaks of requested items.
         hasResp = Ui.check(siteMap ? "Show only requested items" : "Hide items without responses", f.hideWithoutResponses);
         notFound = Ui.check("Hide not-found items", f.hideNotFound);
         params  = Ui.check("Show only parameterised requests", f.parameterisedOnly);
+
+        for (String m : METHOD_BOXES) methods.put(m, Ui.check(m, f.methodShown(m)));
 
         html = Ui.check("HTML", f.showHtml);
         script = Ui.check("Script", f.showScript);
@@ -132,27 +140,35 @@ public final class FilterDialog extends JDialog {
 
         c.gridx = 0; grid.add(section("Filter by request type",
                 siteMap ? stack(inScope, hasResp, params, notFound) : stack(inScope, hasResp, params)), c);
-        c.gridx = 1; grid.add(section("Filter by MIME type",
+        // The site map shows items by address, so a method has no place there; a table with groups of its own is wide enough.
+        int next = 1;
+        if (withMethods) {
+            c.gridx = next++;
+            grid.add(section("Filter by method", two(methods.get("GET"), methods.get("DELETE"), methods.get("POST"), methods.get("HEAD"),
+                    methods.get("PUT"), methods.get("OPTIONS"), methods.get("PATCH"), methods.get(HistoryFilter.OTHER_METHOD))), c);
+        }
+        c.gridx = next++; grid.add(section("Filter by MIME type",
                 two(html, otherText, script, images, xml, json, css, otherBinary)), c);
-        c.gridx = 2; grid.add(section("Filter by status code", stack(s2, s3, s4, s5)), c);
-        if (siteMap) { c.gridx = 3; grid.add(section("Folders", stack(emptyFolders)), c); }
+        int status = next;
+        c.gridx = next++; grid.add(section("Filter by status code", stack(s2, s3, s4, s5)), c);
+        if (siteMap) { c.gridx = next; grid.add(section("Folders", stack(emptyFolders)), c); }
         // A table's own groups take the column at the right: the first above, the second below.
         java.util.List<String> extra = new java.util.ArrayList<>(groupBoxes.keySet());
         if (!extra.isEmpty()) {
-            c.gridx = 3;
+            c.gridx = next;
             grid.add(section(extra.get(0), two(groupBoxes.get(extra.get(0)).values().toArray(new JComponent[0]))), c);
         }
 
         c.gridy = 1; c.insets = new Insets(10, 0, 0, 12);
         c.gridx = 0; grid.add(section("Filter by search term",
                 stack(term, row(regex), row(caseSensitive, negative))), c);
-        c.gridx = 1; grid.add(section("Filter by file extension",
-                Ui.form(extOnlyOn, extOnly, extHideOn, extHide)), c);
-        c.gridx = 2; c.gridwidth = siteMap ? 2 : 1;
+        c.gridx = 1; c.gridwidth = withMethods ? 2 : 1;
+        grid.add(section("Filter by file extension", Ui.form(extOnlyOn, extOnly, extHideOn, extHide)), c);
+        c.gridx = status; c.gridwidth = siteMap ? 2 : 1;
         grid.add(section("Filter by annotation", stack(notes, highlighted)), c);
         c.gridwidth = 1;
         if (extra.size() > 1) {
-            c.gridx = 3;
+            c.gridx = next;
             grid.add(section(extra.get(1), two(groupBoxes.get(extra.get(1)).values().toArray(new JComponent[0]))), c);
         }
 
@@ -297,6 +313,7 @@ public final class FilterDialog extends JDialog {
     /** Put a filter's values into the controls. */
     private void load(HistoryFilter o) {
         inScope.setSelected(o.inScopeOnly); hasResp.setSelected(o.hideWithoutResponses);
+        methods.forEach((m, box) -> box.setSelected(o.methodShown(m)));
         notFound.setSelected(o.hideNotFound); params.setSelected(o.parameterisedOnly);
         html.setSelected(o.showHtml); script.setSelected(o.showScript);
         xml.setSelected(o.showXml); json.setSelected(o.showJson);
@@ -338,6 +355,7 @@ public final class FilterDialog extends JDialog {
     private void commitSettingsInto(HistoryFilter f) {
         f.inScopeOnly = inScope.isSelected();
         f.hideWithoutResponses = hasResp.isSelected();
+        methods.forEach((m, box) -> f.setMethodShown(m, box.isSelected()));
         f.hideNotFound = notFound.isSelected();
         f.parameterisedOnly = params.isSelected();
         f.showHtml = html.isSelected(); f.showScript = script.isSelected();
