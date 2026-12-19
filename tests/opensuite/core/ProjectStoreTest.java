@@ -30,6 +30,27 @@ public final class ProjectStoreTest {
     public void run() {
         Harness.suite("disk body store");
 
+        Harness.test("a new project file is readable by its owner alone, and one that exists keeps the permissions it has", () -> {
+            Path dir, fresh, old;
+            try { dir = Files.createTempDirectory("private-new-files-"); } catch (java.io.IOException e) { throw new RuntimeException(e); }
+            fresh = dir.resolve("new.store"); old = dir.resolve("old.store");
+            try {
+                boolean posix = fresh.getFileSystem().supportedFileAttributeViews().contains("posix");
+                new ProjectStore(fresh, 1 << 20).close();
+                if (posix) Files.createFile(old, java.nio.file.attribute.PosixFilePermissions.asFileAttribute(java.nio.file.attribute.PosixFilePermissions.fromString("rw-r--r--")));
+                else Files.createFile(old);
+                new ProjectStore(old, 1 << 20).close();
+                if (posix) {
+                    Expect.equal(java.nio.file.attribute.PosixFilePermissions.toString(Files.getPosixFilePermissions(fresh)), "rw-------", "a new file");
+                    Expect.equal(java.nio.file.attribute.PosixFilePermissions.toString(Files.getPosixFilePermissions(old)), "rw-r--r--", "an existing file is left as it is");
+                }
+            } catch (Exception e) {
+                throw new RuntimeException(e);
+            } finally {
+                try { Files.deleteIfExists(fresh); Files.deleteIfExists(old); Files.deleteIfExists(dir); } catch (java.io.IOException ignored) { }
+            }
+        });
+
         Harness.test("bytes read back equal bytes written, across sizes and content", () -> {
             try {
                 Path p = temp();

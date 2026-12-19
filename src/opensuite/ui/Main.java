@@ -5,6 +5,7 @@ import opensuite.core.Debug;
 
 import javax.swing.*;
 import java.awt.*;
+import java.io.IOException;
 import java.nio.file.Path;
 import java.util.Arrays;
 
@@ -115,6 +116,8 @@ public class Main {
         UiScale.installDefaults();
 
         Path home = Path.of(System.getProperty("user.home"), ".opensuite");
+        // Everything in here (the CA key, recorded traffic, logs) is for this account alone, whatever the umask.
+        try { opensuite.core.PrivateFiles.ensureDirectory(home); } catch (IOException | RuntimeException e) { Debug.log("could not make " + home + " private: " + e); }
 
         Debug.log("entering EDT to build the UI");
         SwingUtilities.invokeLater(() -> {
