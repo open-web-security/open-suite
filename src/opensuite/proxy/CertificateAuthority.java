@@ -1,5 +1,6 @@
 package opensuite.proxy;
 
+import opensuite.core.Digests;
 import org.bouncycastle.asn1.x500.X500Name;
 import org.bouncycastle.asn1.x509.*;
 import org.bouncycastle.cert.X509v3CertificateBuilder;
@@ -182,7 +183,7 @@ public class CertificateAuthority {
      */
     public String spkiFingerprint() throws Exception {
         byte[] spki = caCert.getPublicKey().getEncoded();
-        byte[] hash = java.security.MessageDigest.getInstance("SHA-256").digest(spki);
+        byte[] hash = Digests.sha256(spki);
         return java.util.Base64.getEncoder().encodeToString(hash);
     }
 

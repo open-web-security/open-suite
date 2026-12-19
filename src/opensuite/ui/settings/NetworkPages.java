@@ -1,5 +1,6 @@
 package opensuite.ui.settings;
 
+import opensuite.core.Digests;
 import opensuite.core.Settings;
 import opensuite.core.SuiteContext;
 import opensuite.ui.OptionsPage;
@@ -336,7 +337,7 @@ public final class NetworkPages {
             sb.append("Signature:    ").append(x.getSigAlgName()).append('\n');
             sb.append("Public key:   ").append(x.getPublicKey().getAlgorithm()).append('\n');
             if (x.getSubjectAlternativeNames() != null) sb.append("Alt names:    ").append(x.getSubjectAlternativeNames()).append('\n');
-            byte[] sha = java.security.MessageDigest.getInstance("SHA-256").digest(x.getEncoded());
+            byte[] sha = Digests.sha256(x.getEncoded());
             StringBuilder fp = new StringBuilder();
             for (byte b : sha) fp.append(fp.length() > 0 ? ":" : "").append(String.format("%02X", b));
             sb.append("SHA-256:      ").append(fp).append('\n');

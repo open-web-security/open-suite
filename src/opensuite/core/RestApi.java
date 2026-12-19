@@ -570,12 +570,7 @@ public final class RestApi {
     }
 
     public static String hash(String key) {
-        try {
-            byte[] d = MessageDigest.getInstance("SHA-256").digest(key.getBytes(StandardCharsets.UTF_8));
-            StringBuilder sb = new StringBuilder();
-            for (byte x : d) sb.append(String.format("%02x", x));
-            return sb.toString();
-        } catch (Exception e) { throw new IllegalStateException(e); }
+        return Digests.sha256Hex(key);
     }
 
     /** Rows of the key table are: enabled, name, created, hash of the key. */

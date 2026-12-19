@@ -1,5 +1,6 @@
 package opensuite.repeater;
 
+import opensuite.core.Digests;
 import opensuite.core.HttpClient;
 import opensuite.core.HttpMessage;
 import opensuite.core.HttpService;
@@ -26,7 +27,6 @@ import java.io.OutputStream;
 import java.net.Socket;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
 import java.security.SecureRandom;
 import java.util.ArrayList;
 import java.util.Base64;
@@ -1139,13 +1139,7 @@ public class WebSocketTab extends JPanel {
 
     /** The value a server must echo in Sec-WebSocket-Accept for {@code key}. */
     static String accept(String key) {
-        try {
-            MessageDigest sha1 = MessageDigest.getInstance("SHA-1");
-            byte[] hash = sha1.digest((key + GUID).getBytes(StandardCharsets.US_ASCII));
-            return Base64.getEncoder().encodeToString(hash);
-        } catch (java.security.NoSuchAlgorithmException e) {
-            throw new IllegalStateException("SHA-1 is required by RFC 6455", e);
-        }
+        return Base64.getEncoder().encodeToString(Digests.of("SHA-1", (key + GUID).getBytes(StandardCharsets.US_ASCII)));
     }
 
     private static String readHead(InputStream in) throws IOException {

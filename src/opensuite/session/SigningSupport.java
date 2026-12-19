@@ -3,7 +3,6 @@ package opensuite.session;
 import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
 import java.security.GeneralSecurityException;
-import java.security.MessageDigest;
 import java.util.ArrayList;
 import java.util.List;
 import javax.crypto.Mac;
@@ -56,11 +55,6 @@ final class SigningSupport {
         String coding = req.header("Transfer-Encoding");
         byte[] body = req.body();
         return coding != null && coding.toLowerCase(java.util.Locale.ROOT).contains("chunked") ? opensuite.core.Chunked.decode(body) : body;
-    }
-
-    static byte[] sha256(byte[] data) {
-        try { return MessageDigest.getInstance("SHA-256").digest(data); }
-        catch (GeneralSecurityException e) { throw new IllegalStateException(e); }   // every JDK has it
     }
 
     static byte[] hmac(byte[] key, String data) { return hmac("HmacSHA256", key, data); }

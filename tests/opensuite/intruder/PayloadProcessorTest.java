@@ -20,6 +20,13 @@ public final class PayloadProcessorTest {
             Expect.isFalse(PayloadProcessor.skips("anything", "("), "a bad regex never skips");
         });
 
+        Harness.test("a payload's hash is taken over its Latin-1 bytes, and an unknown algorithm leaves it as it is", () -> {
+            Expect.equal(PayloadRules.hash("abc", "SHA-256"), "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad", "SHA-256 of abc");
+            Expect.equal(PayloadRules.hash("\u00e9", "MD5"), opensuite.core.Bytes.toHex(opensuite.core.Digests.of("MD5", new byte[]{(byte) 0xE9})),
+                    "one byte, as Latin-1, not two as UTF-8");
+            Expect.equal(PayloadRules.hash("abc", "NOPE-9"), "abc", "unknown algorithm");
+        });
+
         Harness.test("URL-decode and base64-decode reverse their encodings", () -> {
             Expect.equal(PayloadProcessor.urlDecode("a%20b%2Fc"), "a b/c", "url decode");
             Expect.equal(PayloadProcessor.b64Decode("aGVsbG8="), "hello", "base64 decode");

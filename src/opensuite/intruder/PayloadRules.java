@@ -1,7 +1,8 @@
 package opensuite.intruder;
 
+import opensuite.core.Bytes;
+import opensuite.core.Digests;
 import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
 import java.util.ArrayList;
 import java.util.Base64;
 import java.util.List;
@@ -162,10 +163,7 @@ final class PayloadRules {
 
     static String hash(String s, String algorithm) {
         try {
-            byte[] d = MessageDigest.getInstance(algorithm).digest(s.getBytes(StandardCharsets.ISO_8859_1));
-            StringBuilder sb = new StringBuilder(d.length * 2);
-            for (byte b : d) sb.append(String.format("%02x", b));
-            return sb.toString();
+            return Bytes.toHex(Digests.of(algorithm, s.getBytes(StandardCharsets.ISO_8859_1)));
         } catch (Exception e) { return s; }
     }
 

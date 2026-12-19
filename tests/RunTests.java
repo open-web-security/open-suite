@@ -328,6 +328,7 @@ public final class RunTests {
         new opensuite.core.NetworkConfigTest().run();
         new opensuite.core.DnsCacheTest().run();
         new opensuite.core.PlatformAuthTest().run();
+        new opensuite.core.DigestsTest().run();
         new opensuite.core.PlatformAuthPinTest().run();
         new opensuite.core.LaunchTest().run();
         new opensuite.core.DropOutOfScopeTest().run();

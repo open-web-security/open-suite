@@ -118,14 +118,7 @@ final class LongValues {
 
     /** The name the pieces of {@code key} go by: a digest of it, so no key of any length or look can be taken for a piece. */
     private static String idOf(String key) {
-        try {
-            byte[] d = java.security.MessageDigest.getInstance("SHA-256").digest(key.getBytes(java.nio.charset.StandardCharsets.UTF_8));
-            StringBuilder sb = new StringBuilder();
-            for (byte b : d) sb.append(String.format("%02x", b));
-            return sb.substring(0, ID_LENGTH);
-        } catch (java.security.NoSuchAlgorithmException e) {
-            throw new IllegalStateException(e);
-        }
+        return Digests.sha256Hex(key).substring(0, ID_LENGTH);
     }
 
     private static int generationOf(String pieceKey) {

@@ -43,6 +43,12 @@ public final class DecoderCryptoTest {
 
     public void run() {
         Harness.suite("decoder crypto");
+
+        Harness.test("hashing by a name this JVM does not know says which name", () -> {
+            String said = null;
+            try { Transforms.apply(Transforms.HASH, "NOPE-9", Bytes.bytes("x")); } catch (Exception e) { said = e.getMessage(); }
+            Expect.isTrue(said != null && said.contains("NOPE-9"), "the message names the algorithm: " + said);
+        });
         CryptoOp enc = new AesOp(true), dec = new AesOp(false);
 
         Harness.test("AES matches the NIST test vectors in CBC, ECB and CTR, both ways", () -> {

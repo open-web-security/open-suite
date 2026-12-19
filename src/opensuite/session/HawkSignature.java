@@ -10,7 +10,7 @@ import java.util.Base64;
 import java.util.Locale;
 
 import static opensuite.session.SigningSupport.hmac;
-import static opensuite.session.SigningSupport.sha256;
+import static opensuite.core.Digests.sha256;
 
 /**
  * Hawk (HTTP holder-of-key), version 1, with the SHA-256 algorithm: Authorization carrying the key id, a timestamp, a nonce, a hash

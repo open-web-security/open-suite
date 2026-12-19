@@ -12,6 +12,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.TreeMap;
 
+import static opensuite.core.Digests.sha256;
 import static opensuite.session.SigningSupport.*;
 
 /** AWS Signature Version 4: Authorization, X-Amz-Date, and for a session token or S3 the headers they imply. */
