@@ -62,23 +62,29 @@ final class RecipeLibrary extends JPanel {
         tools.add(useButton);
         for (JButton b : new JButton[] { save, rename, copy, paste, delete }) tools.add(b);
 
-        JPanel filters = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 0));
-        filters.setOpaque(false);
         JLabel filter = Ui.label("Filter");
         filter.setIcon(Glyphs.funnel(14, Theme.ICON));
-        filters.add(filter);
-        filters.add(Ui.chip("Saved recipes", true, on -> { }));
+        JToggleButton saved = Ui.chip("Saved recipes", true, on -> { });
         JToggleButton templates = Ui.chip("Attack templates", false, on -> { });
         templates.setEnabled(false);
         templates.setToolTipText(ATTACK_TEMPLATES_NOT_YET);
-        filters.add(templates);
         search.putClientProperty("JTextField.placeholderText", "Search");
-        search.setColumns(10);
+        search.setColumns(1);
+        search.setPreferredSize(new java.awt.Dimension(Ui.em(110), search.getPreferredSize().height));
+        search.setMinimumSize(new java.awt.Dimension(Ui.em(60), search.getPreferredSize().height));
+        search.setMaximumSize(new java.awt.Dimension(Ui.em(150), search.getPreferredSize().height));
         Ui.onEdit(search, this::refresh);
-        JPanel filterRow = new JPanel(new BorderLayout(6, 0));
+        JPanel filterRow = new JPanel();
+        filterRow.setLayout(new javax.swing.BoxLayout(filterRow, javax.swing.BoxLayout.X_AXIS));
         filterRow.setOpaque(false);
-        filterRow.add(filters, BorderLayout.CENTER);
-        filterRow.add(search, BorderLayout.EAST);
+        filterRow.add(filter);
+        filterRow.add(javax.swing.Box.createHorizontalStrut(6));
+        filterRow.add(saved);
+        filterRow.add(javax.swing.Box.createHorizontalStrut(6));
+        filterRow.add(templates);
+        filterRow.add(javax.swing.Box.createHorizontalGlue());
+        filterRow.add(javax.swing.Box.createHorizontalStrut(6));
+        filterRow.add(search);
 
         JPanel top = new JPanel(new BorderLayout(0, 8));
         top.setOpaque(false);
