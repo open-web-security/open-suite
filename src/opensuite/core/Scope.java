@@ -386,9 +386,5 @@ public class Scope implements Serializable {
         if (!removed && isInScope(svc, wholeHost ? "/" : path)) excludeUrl(svc, path, wholeHost);
     }
 
-    public void removeIncludeFor(HttpService svc, String path) {
-        include.removeIf(r -> r.matches(svc, path));
-    }
-
     public boolean isEmpty() { return include.isEmpty(); }
 }

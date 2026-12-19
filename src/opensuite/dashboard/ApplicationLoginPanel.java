@@ -970,8 +970,6 @@ public final class ApplicationLoginPanel extends JPanel {
         if (a.mode == ScanAuth.Mode.NONE) a.checks.clear();
         return a;
     }
-
-    public boolean usesCredentials() { return useCredentials.isSelected(); }
     public List<LoginStore.Credentials> credentials() { return new ArrayList<>(credentials); }
 
     /** A one-line description for the task card. */

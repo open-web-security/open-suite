@@ -707,11 +707,6 @@ public final class Theme {
         return kit;
     }
 
-    /** A rounded hairline border for cards and grouped content. */
-    public static Border cardBorder() {
-        return new RoundedBorder(BORDER, null, RADIUS + 2, new Insets(10, 12, 10, 12));
-    }
-
     /** Mark a button as the panel's primary action: filled with the accent. */
     public static <B extends AbstractButton> B primary(B b) {
         b.putClientProperty(PRIMARY, Boolean.TRUE);

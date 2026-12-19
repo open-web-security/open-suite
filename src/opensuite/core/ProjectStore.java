@@ -158,9 +158,6 @@ public final class ProjectStore implements Closeable {
         }
     }
 
-    /** True when this file already holds records beyond the header. */
-    public boolean hasRecords() { return end > HEADER; }
-
     /** The file this store is open on. */
     public Path path() { return path; }
 

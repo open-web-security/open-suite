@@ -153,15 +153,6 @@ public class ScanTask {
         high.set(h); medium.set(m); low.set(l); info.set(i);
     }
 
-    public void countIssue(Issue.Severity sev) {
-        switch (sev) {
-            case HIGH -> high.incrementAndGet();
-            case MEDIUM -> medium.incrementAndGet();
-            case LOW -> low.incrementAndGet();
-            case INFORMATION -> info.incrementAndGet();
-        }
-    }
-
     public int requests()          { return requests; }
     public void addRequests(int n) { requests += n; }
     public int itemsTotal()        { return itemsTotal; }
@@ -174,7 +165,6 @@ public class ScanTask {
     public void setAuditItemsTotal(int n)   { auditItemsTotal = n; }
     public long startedAt()        { return startedAt; }
     public byte[] lastShot()           { return lastShot; }
-    public void setLastShot(byte[] b)  { lastShot = b; }
 
     public double progress() {
         if (type == Type.LIVE_PASSIVE || type == Type.LIVE_ACTIVE) return -1;  // continuous

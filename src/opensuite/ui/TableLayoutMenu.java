@@ -270,11 +270,6 @@ public final class TableLayoutMenu {
                 + " kept but not run: the project was saved on another installation. Open each column's script and re-add it here to run it.";
     }
 
-    /** Whether this table has custom columns (and so a model worth saving). */
-    public static boolean hasCustomColumns(JTable t) {
-        return t.getModel() instanceof CustomColumnModel;
-    }
-
     /** Remove all custom columns and unwrap back to the ordinary model. */
     public static void clear(JTable t) {
         if (!(t.getModel() instanceof CustomColumnModel c)) return;

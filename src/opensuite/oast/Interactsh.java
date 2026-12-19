@@ -157,11 +157,6 @@ public final class Interactsh {
         return correlationId + nonce + "." + serverHost;
     }
 
-    /** A convenience http URL for the payload host. */
-    public String newPayloadUrl() {
-        return "http://" + newPayloadHost() + "/";
-    }
-
     /** How long a server may take to begin its answer, or stay silent in the middle of it. */
     static final long ANSWER_MILLIS = 30_000;
     /** The slowest an answer may come once that time is spent: bytes for each second, on the whole. A line that carries less is not one a poll can be read over. */

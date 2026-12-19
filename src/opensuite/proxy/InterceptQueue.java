@@ -138,9 +138,6 @@ public class InterceptQueue {
     /** The oldest message held, or null. */
     public synchronized Pending current() { return held.isEmpty() ? null : held.get(0); }
 
-    /** How many are held behind the oldest. */
-    public synchronized int pendingCount() { return Math.max(0, held.size() - 1); }
-
     /** Forward everything, used when interception is switched off and by "Forward all". */
     public void releaseAll() { resolveAll(Action.FORWARD); }
 

@@ -27,7 +27,6 @@ public final class WebSocketConnection {
 
     private static final AtomicInteger IDS = new AtomicInteger();
     private static final List<WebSocketConnection> LIVE = new CopyOnWriteArrayList<>();
-    private static final List<Runnable> LIVE_LISTENERS = new CopyOnWriteArrayList<>();
 
     /** Global toggle, driven by the WebSocket tool's intercept checkbox. */
     public static volatile boolean intercepting = false;
@@ -55,8 +54,6 @@ public final class WebSocketConnection {
     private static final List<WebSocketConnection> SEEN = new CopyOnWriteArrayList<>();
     private static final int SEEN_LIMIT = 200;
     public static void setInterceptor(WsInterceptor i)        { interceptor = i; }
-    public static void addLiveListener(Runnable r)            { LIVE_LISTENERS.add(r); }
-    private static void liveChanged() { for (Runnable r : LIVE_LISTENERS) r.run(); }
 
     public final int id = IDS.incrementAndGet();
     /** When the connection was made. */
@@ -120,7 +117,6 @@ public final class WebSocketConnection {
         LIVE.add(this);
         SEEN.add(this);
         while (SEEN.size() > SEEN_LIMIT) SEEN.remove(0);
-        liveChanged();
         Thread s2c = Thread.ofVirtual().name("ws-s2c-" + id).start(() -> {
             try { pump(serverIn, Direction.S2C); }
             catch (RuntimeException e) {
@@ -140,8 +136,7 @@ public final class WebSocketConnection {
             clientDone.countDown();
             try { s2c.join(1000); } catch (InterruptedException e) { Thread.currentThread().interrupt(); }
             LIVE.remove(this);
-            liveChanged();
-        }
+            }
     }
 
     /** The browser's end of the connection, closed once the server's end is gone. */
@@ -203,11 +198,6 @@ public final class WebSocketConnection {
         } finally {
             open = false;
         }
-    }
-
-    /** Inject a new text frame towards the server, as if the client sent it. */
-    public void sendTextToServer(String text) throws IOException {
-        sendToServer(1, text.getBytes(StandardCharsets.UTF_8));
     }
 
     /** Whether the relay is still open. */
