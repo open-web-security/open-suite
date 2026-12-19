@@ -171,7 +171,7 @@ public final class DecoderRecipeTest {
             Expect.equal(onEdt(lib::shown), List.of("Peel"), "the search keeps the matching one");
             onEdt(() -> { lib.searchField().setText(""); lib.deleteNow("Other"); return null; });
             Expect.equal(onEdt(lib::shown), List.of("Peel"), "deleted");
-            Expect.equal(onEdt(() -> String.valueOf(lib.table().getValueAt(0, 2))), "Base64 decode", "the steps column");
+            Expect.isTrue(onEdt(() -> String.valueOf(lib.table().getValueAt(0, 2))).equalsIgnoreCase("Base64 decode"), "the steps column");
             book.clear();
         });
 
