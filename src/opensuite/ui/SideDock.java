@@ -25,7 +25,7 @@ public final class SideDock {
      * @param collapsed true to start with only the strip showing; otherwise the
      *                  first pane is open wherever there is room for it
      * @param gearTip   the tip on the gear at the foot of the strip
-     * @param onGear    what the gear does
+     * @param onGear    what the gear does, or null for a strip with no gear
      */
     public static JSplitPane build(Component main, List<Item> items, boolean left, boolean collapsed,
                                    String gearTip, Runnable onGear) {
@@ -82,7 +82,7 @@ public final class SideDock {
         JPanel stripWrap = new JPanel(new BorderLayout());
         stripWrap.setBackground(Theme.BG);
         stripWrap.add(strip, BorderLayout.NORTH);
-        stripWrap.add(SidePanel.gear(gearTip, onGear), BorderLayout.SOUTH);
+        if (onGear != null) stripWrap.add(SidePanel.gear(gearTip, onGear), BorderLayout.SOUTH);
 
         JPanel right = new JPanel(new BorderLayout());
         right.setBackground(Theme.BG);

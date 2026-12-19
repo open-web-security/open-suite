@@ -40,6 +40,14 @@ final class RecipeBook {
         write(list);
     }
 
+    /** Give a recipe a new name, in its place in the list. */
+    synchronized void rename(String from, String to) {
+        List<Recipe> list = all();
+        for (int i = 0; i < list.size(); i++) {
+            if (same(list.get(i).name(), from)) { list.set(i, new Recipe(to, list.get(i).steps())); write(list); return; }
+        }
+    }
+
     synchronized void remove(String name) {
         List<Recipe> list = all();
         if (list.removeIf(r -> same(r.name(), name))) write(list);

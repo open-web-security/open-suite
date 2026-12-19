@@ -54,6 +54,7 @@ public final class Unbuilt {
     public static final Unbuilt PROXY_WS_FILTER_SCRIPT = of("OT-PROXY-WS-FILTER-SCRIPT", "Proxy > WebSockets history filter > Script mode, and Convert to script");
 
     // The message editor's own marks, above a message.
+    public static final Unbuilt DECODER_ATTACK_TEMPLATES = of("OT-DECODER-ATTACK-TEMPLATES", "Decoder > Library > Attack templates: ready-made recipes for testing JSON web tokens");
     public static final Unbuilt EDITOR_HIDE_EDITING = of("OT-EDITOR-HIDE-EDITING", "Message editor > Hide specified headers, in a message that is being edited");
 
     // The custom scan configuration: every entry is a greyed control on that one page. Each names

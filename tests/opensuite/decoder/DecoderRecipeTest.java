@@ -151,6 +151,78 @@ public final class DecoderRecipeTest {
             Expect.isTrue(said.contains("Klingon"), "names the step: " + said);
         });
 
+        Harness.test("the Library saves this chain under a new name, renames it, finds it by search, and deletes it", () -> {
+            RecipeBook book = new RecipeBook(new Settings());
+            book.clear();
+            DecoderTool tool = onEdt(DecoderTool::new);
+            RecipeLibrary lib = onEdt(tool::library);
+            onEdt(() -> { lib.setBook(book); tool.restoreState("aGk="); return null; });
+            onEdt(() -> null);
+            onEdt(() -> { lib.saveChain(); return null; });
+            Expect.isTrue(onEdt(lib::problem).contains("apply an operation first"), "nothing to save before a step");
+            onEdt(() -> { tool.runRecipe(new Recipe("p", List.of(step(Transforms.DECODE, "Base64")))); return null; });
+            onEdt(() -> { lib.saveChain(); lib.table().removeEditor(); return null; });
+            Expect.equal(book.names(), List.of("Recipe 1"), "saved under a free name");
+            Expect.equal(book.find("Recipe 1").steps().get(0).name(), "Base64", "with the chain's step");
+            Expect.isTrue(onEdt(() -> lib.rename("Recipe 1", "Peel")), "renamed");
+            Expect.isFalse(onEdt(() -> lib.rename("Peel", " ")), "a blank name is refused");
+            book.save(new Recipe("Other", List.of(step(Transforms.ENCODE, "URL"))));
+            onEdt(() -> { lib.refresh(); lib.searchField().setText("pee"); return null; });
+            Expect.equal(onEdt(lib::shown), List.of("Peel"), "the search keeps the matching one");
+            onEdt(() -> { lib.searchField().setText(""); lib.deleteNow("Other"); return null; });
+            Expect.equal(onEdt(lib::shown), List.of("Peel"), "deleted");
+            Expect.equal(onEdt(() -> String.valueOf(lib.table().getValueAt(0, 2))), "Base64 decode", "the steps column");
+            book.clear();
+        });
+
+        Harness.test("a recipe added as text is listed, not run, until Use is pressed", () -> {
+            RecipeBook book = new RecipeBook(new Settings());
+            book.clear();
+            DecoderTool tool = onEdt(DecoderTool::new);
+            RecipeLibrary lib = onEdt(tool::library);
+            onEdt(() -> { lib.setBook(book); tool.restoreState("aGk="); return null; });
+            onEdt(() -> null);
+            onEdt(() -> { lib.add(new Recipe("Shared", List.of(step(Transforms.DECODE, "Base64"))).text()); return null; });
+            Expect.equal(book.names(), List.of("Shared"), "listed");
+            Expect.equal(onEdt(tool::stageCount), 1, "not run");
+            onEdt(() -> { lib.add("not a recipe"); return null; });
+            Expect.isTrue(!onEdt(lib::problem).isEmpty(), "bad text is refused with a reason");
+            onEdt(() -> { lib.select("Shared"); lib.useSelected(); return null; });
+            Expect.equal(onEdt(() -> tool.stageText(tool.stageCount() - 1)), "hi", "Use runs it");
+            book.clear();
+        });
+
+        Harness.test("the Library pane draws, with Use, its buttons, the two filters and the table; attack templates are greyed", () -> {
+            RecipeBook book = new RecipeBook(new Settings());
+            book.clear();
+            book.save(new Recipe("Peel", List.of(step(Transforms.DECODE, "URL"), step(Transforms.DECODE, "Base64"))));
+            DecoderTool tool = onEdt(DecoderTool::new);
+            RecipeLibrary lib = onEdt(tool::library);
+            java.awt.image.BufferedImage img = onEdt(() -> {
+                lib.setBook(book);
+                lib.setSize(455, 400);
+                layoutAll(lib);
+                java.awt.image.BufferedImage i = new java.awt.image.BufferedImage(455, 400, java.awt.image.BufferedImage.TYPE_INT_RGB);
+                java.awt.Graphics2D g = i.createGraphics();
+                lib.paint(g);
+                g.dispose();
+                return i;
+            });
+            Expect.isTrue(img.getWidth() == 455, "painted without fault");
+            Expect.isTrue(onEdt(() -> lib.useButton.isEnabled()) == false, "Use waits for a choice");
+            onEdt(() -> { lib.select("Peel"); return null; });
+            Expect.isTrue(onEdt(() -> lib.useButton.isEnabled()), "a chosen recipe can be used");
+            java.util.List<javax.swing.JToggleButton> chips = onEdt(() -> {
+                java.util.List<javax.swing.JToggleButton> out = new java.util.ArrayList<>();
+                collect(lib, out);
+                return out;
+            });
+            Expect.equal(chips.size(), 2, "two filters");
+            Expect.isTrue(chips.get(0).isSelected() && chips.get(0).getText().equals("Saved recipes"), "saved recipes shown");
+            Expect.isTrue(!chips.get(1).isEnabled() && chips.get(1).getToolTipText().contains("OT-DECODER-ATTACK-TEMPLATES"), "attack templates greyed with its code");
+            book.clear();
+        });
+
         Harness.test("a crypto step without its key waits for the key, and a step with one runs", () -> {
             Map<String, String> v = Map.of("algorithm", "SHA-256", "key", "k", "keyFormat", CryptoOps.TEXT);
             Recipe r = new Recipe("mac", List.of(new Recipe.Step(Transforms.CRYPTO, "HMAC", v)));
@@ -164,6 +236,18 @@ public final class DecoderRecipeTest {
             Expect.equal(out.replace(" ", "").length(), 64, "an HMAC-SHA-256 in hex: " + out);
             Expect.equal(Bytes.str(new byte[0]), "", "sanity");
         });
+    }
+
+    private static void layoutAll(java.awt.Container c) {
+        c.doLayout();
+        for (java.awt.Component k : c.getComponents()) if (k instanceof java.awt.Container cc) layoutAll(cc);
+    }
+
+    private static void collect(java.awt.Container c, java.util.List<javax.swing.JToggleButton> out) {
+        for (java.awt.Component k : c.getComponents()) {
+            if (k instanceof javax.swing.JToggleButton t) out.add(t);
+            else if (k instanceof java.awt.Container cc) collect(cc, out);
+        }
     }
 
     private static <T> T onEdt(java.util.concurrent.Callable<T> c) {
