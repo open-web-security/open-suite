@@ -64,6 +64,7 @@ public final class Macro implements Serializable {
             HttpClient.Options opt = new HttpClient.Options();
             opt.unpackGzip = true;
             opt.followRedirects = true;
+            opt.bodyStaysOnOrigin = true;   // a login's password is not sent on to wherever a 307 points
             opt.updateContentLength = false;
             HttpClient.Result r = new HttpClient().send(svc, req, opt);
             if (!r.ok()) continue;
