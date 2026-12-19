@@ -20,14 +20,22 @@ public final class Interaction {
     private final String queryType;     // DNS record type (A, AAAA, ...), if any
     private final long receivedAt;      // when we polled it, for ordering
 
+    /** The most of a raw request or response kept: whoever contacts a payload address chooses what it holds, and 10000 interactions are retained. */
+    public static final int MOST_RAW_CHARS = 1 << 20;
+
+    private static String capped(String raw) {
+        if (raw == null) return "";
+        return raw.length() <= MOST_RAW_CHARS ? raw : raw.substring(0, MOST_RAW_CHARS) + "\n[cut: more than " + MOST_RAW_CHARS + " characters]";
+    }
+
     public Interaction(String protocol, String fullId, String remoteAddress,
                        String timestamp, String rawRequest, String rawResponse, String queryType) {
         this.protocol = protocol == null ? "" : protocol;
         this.fullId = fullId == null ? "" : fullId;
         this.remoteAddress = remoteAddress == null ? "" : remoteAddress;
         this.timestamp = timestamp == null ? "" : timestamp;
-        this.rawRequest = rawRequest == null ? "" : rawRequest;
-        this.rawResponse = rawResponse == null ? "" : rawResponse;
+        this.rawRequest = capped(rawRequest);
+        this.rawResponse = capped(rawResponse);
         this.queryType = queryType == null ? "" : queryType;
         this.receivedAt = System.currentTimeMillis();
     }

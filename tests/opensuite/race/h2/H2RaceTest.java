@@ -193,6 +193,18 @@ public final class H2RaceTest {
     public void run() {
         Harness.suite("race h2 wire");
 
+        Harness.test("a frame longer than the default maximum is refused before its payload is allocated", () -> {
+            byte[] head = {0x00, 0x40, 0x01, 0, 0, 0, 0, 0, 1};   // length 16385, DATA, stream 1
+            boolean refused = false;
+            try { H2Race.readFrame(new java.io.ByteArrayInputStream(head)); }
+            catch (java.io.IOException e) { refused = e.getMessage().contains("16385"); }
+            Expect.isTrue(refused, "refused with the length named");
+            byte[] ok = new byte[9 + 16384];
+            ok[1] = 0x40; ok[3] = 0; ok[8] = 1;
+            try { Expect.isTrue(H2Race.readFrame(new java.io.ByteArrayInputStream(ok)) != null, "a frame at the maximum is read"); }
+            catch (java.io.IOException e) { throw new RuntimeException(e); }
+        });
+
         Harness.test("a server that drips frames but never sends SETTINGS meets the handshake deadline", () -> {
             byte[] windowUpdate = frame(8, 0, 0, new byte[]{0, 0, 0, 1});
             InputStream endless = new InputStream() {
@@ -383,8 +395,15 @@ public final class H2RaceTest {
         });
 
         Harness.test("a header block over the cap is stopped and the stream is reset", () -> {
-            byte[] big = new byte[(1 << 20) + 1];
-            FakeWire wire = new FakeWire(cat(frame(4, 0, 0, new byte[0]), frame(1, 4, 1, big)));
+            // A header block past the cap, in frames of the allowed size: HEADERS, then CONTINUATION until the block ends.
+            java.io.ByteArrayOutputStream blocks = new java.io.ByteArrayOutputStream();
+            int total = (1 << 20) + 1;
+            byte[] piece = new byte[16384];
+            try {
+                blocks.write(frame(1, 0, 1, piece));
+                for (int sent = piece.length; sent < total; sent += piece.length) blocks.write(frame(9, sent + piece.length >= total ? 4 : 0, 1, piece));
+            } catch (IOException e) { throw new RuntimeException(e); }
+            FakeWire wire = new FakeWire(cat(frame(4, 0, 0, new byte[0]), blocks.toByteArray()));
             H2Race.Batch batch = send(wire, requests(1, ""), 0, 200);
             Expect.isNull(batch.sent[0].result, "no response");
             Expect.isTrue(batch.sent[0].error.contains("larger"), "the error: " + batch.sent[0].error);

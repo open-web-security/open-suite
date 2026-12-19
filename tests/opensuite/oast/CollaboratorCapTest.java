@@ -23,6 +23,15 @@ public final class CollaboratorCapTest {
     public void run() {
         Harness.suite("collaborator retention cap");
 
+        Harness.test("what an interaction holds of a raw request or response is bounded in size", () -> {
+            Interaction big = new Interaction("http", "x.example.com", "192.0.2.1", "", "a".repeat(Interaction.MOST_RAW_CHARS * 3), "b".repeat(Interaction.MOST_RAW_CHARS + 1), "");
+            Expect.isTrue(big.rawRequest().length() < Interaction.MOST_RAW_CHARS + 100, "request cut: " + big.rawRequest().length());
+            Expect.isTrue(big.rawRequest().contains("[cut"), "and says so");
+            Expect.isTrue(big.rawResponse().length() < Interaction.MOST_RAW_CHARS + 100, "response cut");
+            String edge = "c".repeat(Interaction.MOST_RAW_CHARS);
+            Expect.equal(new Interaction("http", "x", "y", "", edge, "", "").rawRequest(), edge, "at the limit it is whole");
+        });
+
         Harness.test("interactions past the cap drop the oldest and keep the newest", () -> {
             try {
                 Collaborator c = new Collaborator(new Settings());

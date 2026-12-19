@@ -671,7 +671,7 @@ public final class H2Race {
 
     // ---- frames ----
 
-    private static final class Frame {
+    static final class Frame {
         final int type;
         final int flags;
         final int stream;
@@ -685,7 +685,7 @@ public final class H2Race {
         }
     }
 
-    private static Frame readFrame(InputStream in) throws IOException {
+    static Frame readFrame(InputStream in) throws IOException {
         byte[] head = readN(in, 9);
         if (head == null) return null;
         int length = ((head[0] & 0xff) << 16) | ((head[1] & 0xff) << 8) | (head[2] & 0xff);
@@ -693,6 +693,9 @@ public final class H2Race {
         int flags = head[4] & 0xff;
         int stream = ((head[5] & 0x7f) << 24) | ((head[6] & 0xff) << 16)
                 | ((head[7] & 0xff) << 8) | (head[8] & 0xff);
+        // We never raised SETTINGS_MAX_FRAME_SIZE, so a frame past the default is the server breaking the protocol (and would be
+        // allocated whole from its own length field).
+        if (length > DEFAULT_MAX_FRAME) throw new IOException("the server sent a frame of " + length + " bytes, more than the " + DEFAULT_MAX_FRAME + " allowed");
         byte[] payload = length == 0 ? EMPTY : readN(in, length);
         if (payload == null) throw new EOFException("the connection ended inside a frame");
         return new Frame(type, flags, stream, payload);
