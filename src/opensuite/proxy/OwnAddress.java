@@ -40,6 +40,7 @@ final class OwnAddress {
         if (h.startsWith("[") && h.endsWith("]")) h = h.substring(1, h.length() - 1);
         if (h.endsWith(".")) h = h.substring(0, h.length() - 1);
         if (h.isEmpty()) return null;
-        try { return InetAddress.getByName(h); } catch (Exception e) { return null; }
+        // As a send would find it: the user's DNS overrides first, then the suite's own lookup.
+        try { return opensuite.core.NetworkConfig.resolve(h); } catch (Exception e) { return null; }
     }
 }

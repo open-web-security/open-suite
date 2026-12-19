@@ -29,6 +29,17 @@ public final class ProxyOwnListenerTest {
             Expect.isFalse(OwnAddress.reaches(null, loop), "no host");
         });
 
+        Harness.test("a name is judged where the user's DNS settings send it: an override to this machine is the listener, one elsewhere is not", () -> {
+            opensuite.core.Settings s = new opensuite.core.Settings();
+            java.net.InetAddress loop = java.net.InetAddress.getLoopbackAddress();
+            try {
+                opensuite.core.NetworkConfig.bind(s);
+                s.set(opensuite.core.NetworkConfig.DNS_OVERRIDES, "true\there.test\t127.0.0.1\ntrue\tlocalhost\t203.0.113.7\n");
+                Expect.isTrue(OwnAddress.reaches("here.test", loop), "a name overridden to this machine");
+                Expect.isFalse(OwnAddress.reaches("localhost", loop), "localhost overridden to another machine goes there, so it is not refused");
+            } finally { s.remove(opensuite.core.NetworkConfig.DNS_OVERRIDES); opensuite.core.NetworkConfig.clearDnsCache(); opensuite.core.NetworkConfig.bind(null); }
+        });
+
         Harness.test("a plain request for the proxy's own port is answered with an error, not forwarded to itself", () -> {
             try (ProxyRig rig = new ProxyRig(); ProxyRig.Browser b = rig.browser()) {
                 for (String spelling : new String[]{"127.1", "127.0.0.1.", "0.0.0.0"}) {
