@@ -54,6 +54,14 @@ public class SequencerTool implements ToolModule {
     private JButton startCaptureButton;
     private JLabel captureStatus;
     private volatile boolean capturing;
+
+    /** What a live capture keeps: a token longer than this is not one (a page came back instead), and the capture stops at this many. */
+    static final int MOST_TOKEN_CHARS = 8192, MOST_TOKENS = 100_000;
+
+    /** The token if it is short enough to be one, else null. */
+    static String capturable(String token) {
+        return token != null && token.length() <= MOST_TOKEN_CHARS ? token : null;
+    }
     private final List<Thread> captureThreads = new ArrayList<>();
     private final List<String> liveTokens = Collections.synchronizedList(new ArrayList<>());
     private final AtomicInteger liveRequests = new AtomicInteger();
@@ -696,11 +704,12 @@ public class SequencerTool implements ToolModule {
         opt.session = ctx.sessions();
         opt.sessionTool = "sequencer";
         while (capturing) {
+            if (liveTokens.size() >= MOST_TOKENS) { SwingUtilities.invokeLater(this::stopCapture); break; }
             HttpClient.Result r = client.send(svc, req, opt);
             ctx.trafficLog().record("sequencer", svc, req, r.response);
             liveRequests.incrementAndGet();
             if (r.ok()) {
-                String token = extractToken(r.response, useCookie, cookieName, start, end);
+                String token = capturable(extractToken(r.response, useCookie, cookieName, start, end));
                 if (token != null && !token.isEmpty()) {
                     liveTokens.add(token);
                     onTokenCaptured();
@@ -806,7 +815,12 @@ public class SequencerTool implements ToolModule {
             recompute();
         }
 
+        /** One analysis runs at a time; a request that arrives meanwhile is answered by one more run when it ends, on the newest tokens. */
+        private final java.util.concurrent.atomic.AtomicBoolean analysing = new java.util.concurrent.atomic.AtomicBoolean();
+        private volatile boolean again;
+
         private void recompute() {
+            if (!analysing.compareAndSet(false, true)) { again = true; return; }
             final List<String> snapshot = new ArrayList<>(tokens);
             new Thread(() -> {
                 try {
@@ -826,6 +840,9 @@ public class SequencerTool implements ToolModule {
                     Debug.error("token analysis failed", e);
                     SwingUtilities.invokeLater(() ->
                             summaryArea.setText("analysis failed: " + e.getMessage()));
+                } finally {
+                    analysing.set(false);
+                    if (again) { again = false; recompute(); }
                 }
             }, "sequencer-analysis").start();
         }
