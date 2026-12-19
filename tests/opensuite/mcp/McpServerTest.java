@@ -59,6 +59,7 @@ public final class McpServerTest {
         var draftMode = new java.util.concurrent.atomic.AtomicReference<opensuite.core.HttpMode>();
         var lastToolCall = new java.util.concurrent.atomic.AtomicReference<String>();
         var lastToolAllowed = new java.util.concurrent.atomic.AtomicReference<Boolean>();
+        var lastOutcome = new java.util.concurrent.atomic.AtomicReference<String>();
         var taskPaused = new java.util.concurrent.atomic.AtomicBoolean();
         context.setPauseAll(() -> taskPaused.set(true));
         context.setResumeAll(() -> taskPaused.set(false));
@@ -100,6 +101,7 @@ public final class McpServerTest {
             Agents.Call last = calls.get(calls.size() - 1);
             lastToolCall.set(last.tool());
             lastToolAllowed.set("Done".equals(last.outcome()));
+            lastOutcome.set(last.outcome());
         });
         try (var server = new McpServer(context, 0, agents); var client = HttpClient.newHttpClient()) {
             server.setToolCallAuthorizer((who, tool) -> true);
@@ -118,12 +120,15 @@ public final class McpServerTest {
                     "{\"jsonrpc\":\"2.0\",\"method\":\"notifications/initialized\"}"))).statusCode() == 202,
                     "initialization notification");
             check(post(client, server, "{\"jsonrpc\":\"2.0\",\"id\":2,\"method\":\"tools/list\"}")
-                    .get("result").get("tools").asArray().size() == 32, "tool discovery");
-            check(McpServer.toolSummaries().size() == 32
+                    .get("result").get("tools").asArray().size() == 34, "tool discovery");
+            check(McpServer.toolSummaries().size() == 34
                     && McpServer.toolSummaries().stream().anyMatch(s -> s.equals("create_repeater: changes local state"))
                     && McpServer.toolSummaries().stream().anyMatch(s -> s.equals("create_repeater_tab: changes local state"))
                     && McpServer.toolSummaries().stream().anyMatch(s -> s.equals("create_repeater_tab_http2: changes local state"))
                     && McpServer.toolSummaries().stream().anyMatch(s -> s.equals("set_active_editor_contents: changes local state"))
+                    && McpServer.toolSummaries().stream().anyMatch(s -> s.equals("send_http1_request: sends a request to the target"))
+                    && McpServer.toolSummaries().stream().anyMatch(s -> s.equals("send_http2_request: sends a request to the target"))
+                    && McpServer.sends("send_http1_request") && !McpServer.sends("send_to_intruder")
                     && McpServer.toolSummaries().stream().anyMatch(s -> s.equals("send_to_intruder: changes local state"))
                     && McpServer.toolSummaries().stream().anyMatch(s -> s.equals("set_proxy_intercept_state: changes local state"))
                     && McpServer.toolSummaries().stream().anyMatch(s -> s.equals("set_task_execution_engine_state: changes local state")),
@@ -342,6 +347,8 @@ public final class McpServerTest {
                     "denied Intruder send does not reach Intruder");
             check(call(client, server, "set_proxy_intercept_state", "{\"intercepting\":true}").get("isError").asBoolean()
                     && intercepting.get() == null, "denied interception change does not switch it");
+            check(call(client, server, "send_http1_request", "{\"content\":\"GET / HTTP/1.1\\r\\nHost: 127.0.0.1\\r\\n\\r\\n\",\"targetHostname\":\"127.0.0.1\",\"targetPort\":9,\"usesHttps\":false}")
+                    .get("isError").asBoolean() && "Denied".equals(lastOutcome.get()), "a denied send is not made");
             server.setToolCallAuthorizer((who, tool) -> true);
             var sent = call(client, server, "send_to_intruder",
                     "{\"content\":\"GET /x HTTP/1.1\\r\\nHost: i.fixture.test\\r\\n\\r\\n\",\"targetHostname\":\"i.fixture.test\",\"targetPort\":8443,\"usesHttps\":true,\"tabName\":\"agent\"}");
@@ -367,6 +374,7 @@ public final class McpServerTest {
             check(call(client, server, "set_proxy_intercept_state", "{\"intercepting\":\"yes\"}").get("isError").asBoolean(), "a boolean is required");
             check(call(client, server, "send_to_intruder", "{\"content\":\"x\",\"targetHostname\":\"h\",\"targetPort\":80,\"usesHttps\":false,\"extra\":1}")
                     .get("isError").asBoolean(), "unknown Intruder arguments are refused");
+            sendTests(client, server, context);
             check(!call(client, server, "set_task_execution_engine_state", "{\"running\":false}")
                     .get("structuredContent").get("running").asBoolean() && taskPaused.get(),
                     "confirmed task state change pauses running work");
@@ -518,6 +526,80 @@ public final class McpServerTest {
                 """.formatted(method, version, args);
         return send(client, builder.POST(HttpRequest.BodyPublishers.ofString(request)));
     }
+
+    /** A one-answer server that remembers the request it was sent. */
+    private static final class Echo implements AutoCloseable {
+        final java.net.ServerSocket socket;
+        final java.util.concurrent.atomic.AtomicReference<String> got = new java.util.concurrent.atomic.AtomicReference<>();
+        Echo() throws Exception { this("pong"); }
+        Echo(String body) throws Exception {
+            socket = new java.net.ServerSocket(0, 5, java.net.InetAddress.getLoopbackAddress());
+            Thread t = new Thread(() -> {
+                try (var c = socket.accept()) {
+                    var in = c.getInputStream();
+                    var head = new StringBuilder();
+                    int b, state = 0;
+                    while (state < 4 && (b = in.read()) >= 0) {
+                        head.append((char) b);
+                        if ((state == 0 || state == 2) && b == 13) state++;
+                        else if ((state == 1 || state == 3) && b == 10) state++;
+                        else state = 0;
+                    }
+                    got.set(head.toString());
+                    c.getOutputStream().write(("HTTP/1.1 201 Created\r\nContent-Type: text/plain\r\nX-Seen: yes\r\nContent-Length: "
+                            + body.length() + "\r\nConnection: close\r\n\r\n" + body).getBytes());
+                } catch (Exception ignored) {}
+            }, "mcp-echo");
+            t.setDaemon(true);
+            t.start();
+        }
+        int port() { return socket.getLocalPort(); }
+        @Override public void close() throws Exception { socket.close(); }
+    }
+
+    private static void sendTests(HttpClient client, McpServer server, SuiteContext context) throws Exception {
+        int before = context.store().all().size();
+        try (var echo = new Echo()) {
+            var out = call(client, server, "send_http1_request", "{\"content\":\"POST /ping HTTP/1.1\\r\\nHost: 127.0.0.1\\r\\nContent-Length: 2\\r\\n\\r\\nhi\","
+                    + "\"targetHostname\":\"127.0.0.1\",\"targetPort\":" + echo.port() + ",\"usesHttps\":false}");
+            var result = out.get("structuredContent");
+            check(result != null && result.get("response").raw().contains("pong") && result.get("response").raw().contains("X-Seen")
+                    && result.get("status").asInt() == 201, "the response comes back to the agent");
+            check(echo.got.get() != null && echo.got.get().startsWith("POST /ping HTTP/1.1"), "the request is sent as written");
+        }
+        check(context.store().all().size() == before + 1
+                && "mcp".equals(context.store().all().get(context.store().all().size() - 1).tool()),
+                "what an agent sent is in the history, marked as from MCP");
+        check(call(client, server, "send_http1_request", "{\"content\":\"GET / HTTP/1.1\\r\\n\\r\\n\",\"targetHostname\":\"127.0.0.1\",\"targetPort\":1,\"usesHttps\":false}")
+                .get("isError").asBoolean(), "a refused connection is an error the agent sees");
+        check(call(client, server, "send_http1_request", "{\"content\":\"x\",\"targetHostname\":\"bad host\",\"targetPort\":80,\"usesHttps\":false}")
+                .get("isError").asBoolean(), "an invalid target is refused before anything is sent");
+        check(call(client, server, "send_http2_request", "{\"pseudoHeaders\":{\":method\":\"GET\",\":path\":\"x\"},\"headers\":{},\"requestBody\":\"\",\"targetHostname\":\"127.0.0.1\",\"targetPort\":80,\"usesHttps\":false}")
+                .get("isError").asBoolean(), "an HTTP/2 path must start with a slash");
+        var asked = new java.util.concurrent.atomic.AtomicReference<String>();
+        server.setToolCallAuthorizer((who, tool, detail) -> { asked.set(tool + "|" + detail); return true; });
+        try (var echo = new Echo("x".repeat((1 << 20) + 500))) {
+            var big = call(client, server, "send_http1_request", "{\"content\":\"GET /big HTTP/1.1\\r\\nHost: h\\r\\n\\r\\n\",\"targetHostname\":\"127.0.0.1\",\"targetPort\":" + echo.port() + ",\"usesHttps\":false}")
+                    .get("structuredContent");
+            check(big.get("bodyTruncated").asBoolean() && big.get("response").get("body").get("text").asString().length() == (1 << 20),
+                    "a very large reply is cut for the agent");
+        }
+        check(asked.get().equals("send_http1_request|http://127.0.0.1:80\nGET /big HTTP/1.1".replace(":80\n", ":" + asked.get().split(":")[2].split("\n")[0] + "\n")),
+                "the question names the target and the request line: " + asked.get());
+        server.setToolCallAuthorizer((who, tool, detail) -> false);
+        check("User denied this request.".equals(textOf(call(client, server, "send_http1_request",
+                "{\"content\":\"GET / HTTP/1.1\\r\\n\\r\\n\",\"targetHostname\":\"127.0.0.1\",\"targetPort\":9,\"usesHttps\":false}"))),
+                "a refused send says so");
+        server.setToolCallAuthorizer((who, tool, detail) -> true);
+        try (var echo = new Echo()) {
+            var out = call(client, server, "send_http2_request", "{\"pseudoHeaders\":{\":method\":\"GET\",\":path\":\"/h2\"},\"headers\":{\"X-A\":\"b\"},\"requestBody\":\"\","
+                    + "\"targetHostname\":\"127.0.0.1\",\"targetPort\":" + echo.port() + ",\"usesHttps\":false}");
+            check(out.get("structuredContent") != null && out.get("structuredContent").get("response").raw().contains("pong")
+                    && echo.got.get().contains("/h2"), "an HTTP/2 send reaches the target (over HTTP/1.1 when the server cannot speak it)");
+        }
+    }
+
+    private static String textOf(JsonValue result) { return result.get("content").at(0).get("text").asString(); }
 
     private static JsonValue call(HttpClient client, McpServer server, String name, String arguments) throws Exception {
         String request = """
