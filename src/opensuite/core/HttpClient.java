@@ -43,6 +43,12 @@ public class HttpClient {
         public boolean keepAlive = defaultKeepAlive;
         /** Whether a redirect from the first service to the second is followed; null follows all. */
         public java.util.function.BiPredicate<HttpService, HttpService> redirectFilter;
+        /**
+         * Do not follow a 307 or 308 redirect to another origin when the request has a body: those keep the method and the body, so a
+         * login form's password would be sent to wherever the server points. For requests nobody watches (macros); a person following
+         * a redirect in the Repeater sees where it goes.
+         */
+        public boolean bodyStaysOnOrigin = false;
         /** Carry cookies a redirect sets into the request that follows it. */
         public boolean cookiesInRedirects = false;
         /** Answer a 401 with the host's credentials from Settings > Network > Connections > Platform authentication. */
@@ -472,6 +478,7 @@ public class HttpClient {
                     nr.removeHeader("Content-Length");
                     nr.removeHeader("Content-Type");
                 }
+                if (elsewhere && opt.bodyStaysOnOrigin && nr.body().length > 0) break;
                 nr.setRequestTarget(target);
                 nr.setHeader("Host", cur.defaultPort() ? cur.host() : cur.host() + ":" + cur.port());
                 if (elsewhere) {
