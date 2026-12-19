@@ -40,6 +40,7 @@ The scan engine is extracted once from the release into `~/.opensuite/engine` an
 ## Understanding the interface
 
 - **Tool tabs**: the strip across the window holds the tools, from Dashboard and Target through Proxy, Intruder, Repeater and the remaining tabs (scan checks live in Settings). Right-click any request or response to send it to another tool.
+- **Arranging the tabs**: drag a tool tab to move it, or right-click it to pin it (pinned tabs stay first, marked with a pin), move it left or right, or hide it. A hidden tool keeps running; **View > Tab layout** shows its tab again, and asking for the tool (its menu item or hotkey, or the command palette) shows it too. **View > Restore default tab layout** puts back the original order. The layout is saved with your other user settings.
 - **Settings gear**: the gear in the top bar opens one Settings dialog for every tool, including session handling rules, the testing browser and the scan configuration library. A tool can also take you straight to its own settings.
 - **Memory indicator**: the figure at the bottom right is the total for everything Open Suite runs: the application, the scan engine, the browsers it starts and scan data held in memory, shown against the memory of the computer. Hover over it for the breakdown. On Linux it reads proportional set size from `/proc`; on macOS and Windows it reads process resident size, falling back to the JVM heap if process readings are unavailable.
 
