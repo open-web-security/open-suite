@@ -18,11 +18,38 @@ import java.util.Map;
 public final class CookieJar implements Serializable {
     private static final long serialVersionUID = 1L;
 
+    /** What a server can put in the jar (RFC 6265 6.1 asks for at least these): cookies for one host, cookies in all, bytes in one. */
+    static final int MOST_PER_HOST = 180, MOST_TOTAL = 3000, MOST_BYTES = 4096;
+
     private final Map<String, Cookie> cookies = new LinkedHashMap<>();
 
+    /**
+     * Keep a cookie. One with a control character in it (which would end a header line when the jar's cookies are sent) or over
+     * {@link #MOST_BYTES} is refused. When a host or the jar is full, the oldest cookies of that host, or of the jar, give way.
+     */
     public synchronized void set(Cookie c) {
-        if (c == null || c.name == null || c.name.isEmpty()) return;
-        cookies.put(c.key(), c);
+        if (c == null || c.name == null || c.name.isEmpty() || !fits(c)) return;
+        String key = c.key();
+        if (!cookies.containsKey(key)) {
+            int sameHost = 0;
+            for (Cookie o : cookies.values()) if (o.domain.equalsIgnoreCase(c.domain)) sameHost++;
+            for (java.util.Iterator<Cookie> it = cookies.values().iterator(); sameHost >= MOST_PER_HOST && it.hasNext(); ) {
+                if (it.next().domain.equalsIgnoreCase(c.domain)) { it.remove(); sameHost--; }
+            }
+            for (java.util.Iterator<Cookie> it = cookies.values().iterator(); cookies.size() >= MOST_TOTAL && it.hasNext(); ) { it.next(); it.remove(); }
+        }
+        cookies.put(key, c);
+    }
+
+    private static boolean fits(Cookie c) {
+        if (c.name.length() + c.value.length() > MOST_BYTES) return false;
+        return clean(c.name) && clean(c.value) && clean(c.domain) && clean(c.path);
+    }
+
+    private static boolean clean(String s) {
+        if (s == null) return true;
+        for (int i = 0; i < s.length(); i++) { char ch = s.charAt(i); if ((ch < 0x20 && ch != '\t') || ch == 0x7f) return false; }
+        return true;
     }
 
     public synchronized void remove(Cookie c) { if (c != null) cookies.remove(c.key()); }
