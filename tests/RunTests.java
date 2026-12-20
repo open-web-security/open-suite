@@ -207,6 +207,7 @@ public final class RunTests {
         new opensuite.oast.InteractionEmailTest().run();
         new opensuite.dashboard.PageImageTest().run();
         new opensuite.dashboard.IssuesReportTest().run();
+        new opensuite.core.EscapesTest().run();
         new opensuite.engine.ScanAuthTest().run();
         new opensuite.engine.SessionFailuresTest().run();
         new opensuite.engine.MaintainSessionTest().run();

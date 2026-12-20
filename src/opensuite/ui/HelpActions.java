@@ -1,5 +1,6 @@
 package opensuite.ui;
 
+import opensuite.core.Escapes;
 import opensuite.core.SuiteContext;
 
 import javax.swing.*;
@@ -76,7 +77,7 @@ public final class HelpActions {
         StringBuilder sb = new StringBuilder("<html><table cellpadding='3'>");
         for (Check c : checks) {
             sb.append("<tr><td><b>").append(c.ok() ? "Pass" : "Fail").append("</b></td><td>").append(c.name()).append("</td><td>")
-              .append(c.detail().replace("&", "&amp;").replace("<", "&lt;")).append("</td></tr>");
+              .append(Escapes.html(c.detail())).append("</td></tr>");
         }
         sb.append("</table></html>");
         JLabel l = new JLabel(sb.toString());

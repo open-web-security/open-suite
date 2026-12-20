@@ -1,5 +1,6 @@
 package opensuite.report;
 
+import opensuite.core.Escapes;
 import opensuite.core.Issue;
 import opensuite.core.LogEntry;
 import opensuite.ui.Advisory;
@@ -57,7 +58,7 @@ public final class Export {
         b.append("pre{background:#f5f7fa;border:1px solid #dde3ea;padding:10px;overflow:auto;white-space:pre-wrap;word-break:break-all;}\n");
         b.append("</style></head><body>\n");
         b.append("<h1>Open Suite findings</h1>\n");
-        b.append("<p class=\"meta\">Generated ").append(Advisory.esc(Instant.now().toString()))
+        b.append("<p class=\"meta\">Generated ").append(Escapes.html(Instant.now().toString()))
                 .append(" &middot; ").append(issues.size()).append(" findings &middot; ")
                 .append("High ").append(high).append(", Medium ").append(med)
                 .append(", Low ").append(low).append(", Information ").append(info).append("</p>\n");
@@ -72,7 +73,7 @@ public final class Export {
                 for (Issue i : en.getValue()) switch (i.severity()) {
                     case HIGH -> h++; case MEDIUM -> m++; case LOW -> l++; default -> f++;
                 }
-                b.append("<tr><td style=\"padding:2px 24px 2px 0\"><a href=\"#site").append(++n).append("\">").append(Advisory.esc(en.getKey())).append("</a></td>")
+                b.append("<tr><td style=\"padding:2px 24px 2px 0\"><a href=\"#site").append(++n).append("\">").append(Escapes.html(en.getKey())).append("</a></td>")
                         .append("<td align=\"center\">").append(h).append("</td><td align=\"center\">").append(m)
                         .append("</td><td align=\"center\">").append(l).append("</td><td align=\"center\">").append(f).append("</td></tr>\n");
             }
@@ -86,19 +87,19 @@ public final class Export {
             String site = siteOf(i);
             if (grouped && !site.equals(siteNow)) {
                 siteNow = site;
-                b.append("<hr>\n<h1 id=\"site").append(++siteNo).append("\">").append(Advisory.esc(site)).append("</h1>\n");
+                b.append("<hr>\n<h1 id=\"site").append(++siteNo).append("\">").append(Escapes.html(site)).append("</h1>\n");
             }
-            b.append("<hr>\n<h2>").append(Advisory.esc(i.title())).append("</h2>\n");
+            b.append("<hr>\n<h2>").append(Escapes.html(i.title())).append("</h2>\n");
             b.append("<p><span class=\"sev ").append(i.severity().label()).append("\">")
                     .append(i.severity().label()).append("</span> &middot; confidence ")
-                    .append(Advisory.esc(i.confidence().label())).append("</p>\n");
-            if (i.check() != null) b.append("<p class=\"meta\">Raised by: custom check ").append(Advisory.esc(i.check())).append("</p>\n");
-            b.append("<p class=\"meta\">").append(Advisory.esc(i.host())).append(Advisory.esc(i.path()));
-            if (i.param() != null && !i.param().isEmpty()) b.append(" &middot; parameter ").append(Advisory.esc(i.param()));
+                    .append(Escapes.html(i.confidence().label())).append("</p>\n");
+            if (i.check() != null) b.append("<p class=\"meta\">Raised by: custom check ").append(Escapes.html(i.check())).append("</p>\n");
+            b.append("<p class=\"meta\">").append(Escapes.html(i.host())).append(Escapes.html(i.path()));
+            if (i.param() != null && !i.param().isEmpty()) b.append(" &middot; parameter ").append(Escapes.html(i.param()));
             b.append("</p>\n");
             if (i.locationCount() > 1) {
                 b.append("<p><b>Affected locations (").append(i.locationCount()).append("):</b></p>\n<ul>\n");
-                for (String loc : i.locations()) b.append("<li>").append(Advisory.esc(i.host())).append(Advisory.esc(loc)).append("</li>\n");
+                for (String loc : i.locations()) b.append("<li>").append(Escapes.html(i.host())).append(Escapes.html(loc)).append("</li>\n");
                 b.append("</ul>\n");
             }
             section(b, "Issue detail", i.detail());
@@ -127,13 +128,13 @@ public final class Export {
 
     private static void section(StringBuilder b, String title, String body) {
         if (body == null || body.isBlank()) return;
-        b.append("<p><b>").append(title).append(":</b> ").append(Advisory.esc(body)).append("</p>\n");
+        b.append("<p><b>").append(title).append(":</b> ").append(Escapes.html(body)).append("</p>\n");
     }
 
     private static void pre(StringBuilder b, String title, byte[] raw) {
         String s = new String(raw, StandardCharsets.ISO_8859_1);
         if (s.length() > 4000) s = s.substring(0, 4000) + "\n... (truncated)";
-        b.append("<p><b>").append(title).append("</b></p>\n<pre>").append(Advisory.esc(s)).append("</pre>\n");
+        b.append("<p><b>").append(title).append("</b></p>\n<pre>").append(Escapes.html(s)).append("</pre>\n");
     }
 
     public static String issuesXml(List<Issue> issues) {
@@ -339,7 +340,7 @@ public final class Export {
                 + "A parser that refuses them needs the bytes removed or replaced first; the option to base64-encode "
                 + "requests and responses avoids the problem. -->\n");
         out.append(ITEMS_DOCTYPE);
-        out.append("<items exportTool=\"Open Suite\" exportVersion=\"" + Advisory.esc(opensuite.ui.Main.VERSION)
+        out.append("<items exportTool=\"Open Suite\" exportVersion=\"" + Escapes.html(opensuite.ui.Main.VERSION)
                 + "\" exportTime=\"" + fmt.format(new Date()) + "\">\n");
         for (opensuite.core.LogEntry e : entries) {
             out.append(itemXml(e, fmt, base64));
@@ -357,8 +358,8 @@ public final class Export {
         b.append("  <item>\n");
         plain(b, "time", fmt.format(e.time()));
         cdata(b, "url", e.url());
-        b.append("    <host ip=\"").append(Report.stripInvalidXml(Advisory.esc(e.remoteIp()))).append("\">")
-         .append(Report.stripInvalidXml(Advisory.esc(svc == null ? "" : svc.host()))).append("</host>\n");
+        b.append("    <host ip=\"").append(Report.stripInvalidXml(Escapes.html(e.remoteIp()))).append("\">")
+         .append(Report.stripInvalidXml(Escapes.html(svc == null ? "" : svc.host()))).append("</host>\n");
         plain(b, "port", String.valueOf(svc == null ? 0 : svc.port()));
         plain(b, "protocol", svc != null && svc.secure() ? "https" : "http");
         cdata(b, "method", e.method());
@@ -378,7 +379,7 @@ public final class Export {
         // Escaping alone is not enough: characters XML 1.0 forbids outright
         // (control characters other than tab/LF/CR, unpaired surrogates)
         // would make the whole file unparseable, as Report.xml strips.
-        b.append("    <").append(tag).append('>').append(Report.stripInvalidXml(Advisory.esc(v == null ? "" : v))).append("</").append(tag).append(">\n");
+        b.append("    <").append(tag).append('>').append(Report.stripInvalidXml(Escapes.html(v == null ? "" : v))).append("</").append(tag).append(">\n");
     }
 
     private static void cdata(StringBuilder b, String tag, String v) {

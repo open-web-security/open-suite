@@ -1,5 +1,6 @@
 package opensuite.csrf;
 
+import opensuite.core.Escapes;
 import opensuite.core.HttpMessage;
 import opensuite.core.HttpService;
 import opensuite.core.Param;
@@ -42,14 +43,14 @@ public final class CsrfPoc {
         StringBuilder inputs = new StringBuilder();
         for (Param p : req.parameters()) {
             if (p.type() != type) continue;
-            String name = esc(multipart ? text(p.name(), cs) : urlDecode(p.name(), cs));
-            String value = esc(multipart ? text(p.value(), cs) : urlDecode(p.value(), cs));
+            String name = Escapes.html(multipart ? text(p.name(), cs) : urlDecode(p.name(), cs));
+            String value = Escapes.html(multipart ? text(p.value(), cs) : urlDecode(p.value(), cs));
             inputs.append("    <input type=\"hidden\" name=\"").append(name)
                   .append("\" value=\"").append(value).append("\">\n");
         }
         String enctype = multipart ? " enctype=\"multipart/form-data\"" : "";
         return "<!doctype html>\n<html>\n<head><meta charset=\"utf-8\"></head>\n<body onload=\"document.forms[0].submit()\">\n"
-                + "  <form action=\"" + esc(action) + "\" method=\"" + method + "\"" + enctype + ">\n"
+                + "  <form action=\"" + Escapes.html(action) + "\" method=\"" + method + "\"" + enctype + ">\n"
                 + inputs
                 + "    <input type=\"submit\" value=\"submit\">\n"
                 + "  </form>\n</body>\n</html>\n";
@@ -115,11 +116,6 @@ public final class CsrfPoc {
         if (c >= 'a' && c <= 'f') return c - 'a' + 10;
         if (c >= 'A' && c <= 'F') return c - 'A' + 10;
         return -1;
-    }
-
-    static String esc(String s) {
-        if (s == null) return "";
-        return s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;");
     }
 
     private static String js(String s) {

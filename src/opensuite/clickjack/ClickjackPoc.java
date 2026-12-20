@@ -1,5 +1,7 @@
 package opensuite.clickjack;
 
+import opensuite.core.Escapes;
+
 /**
  * Builds a clickjacking proof of concept: an HTML page that loads a target URL
  * in an iframe under a semi-transparent decoy, so a tester can see at a glance
@@ -26,8 +28,8 @@ public final class ClickjackPoc {
     public static String generate(String targetUrl, int opacity, int offsetX, int offsetY, String decoyText) {
         int op = Math.max(MIN_OPACITY, Math.min(MAX_OPACITY, opacity));
         double frac = op / 100.0;
-        String url = esc(targetUrl == null ? "" : targetUrl.trim());
-        String bait = esc(decoyText == null || decoyText.isBlank() ? "Click here" : decoyText);
+        String url = Escapes.html(targetUrl == null ? "" : targetUrl.trim());
+        String bait = Escapes.html(decoyText == null || decoyText.isBlank() ? "Click here" : decoyText);
         return "<!doctype html>\n<html>\n<head>\n<meta charset=\"utf-8\">\n"
                 + "<title>Clickjacking proof of concept</title>\n<style>\n"
                 + "  body { margin: 0; font-family: sans-serif; }\n"
@@ -68,10 +70,5 @@ public final class ClickjackPoc {
         while (s.endsWith("0")) s = s.substring(0, s.length() - 1);
         if (s.endsWith(".")) s = s + "0";
         return s;
-    }
-
-    static String esc(String s) {
-        if (s == null) return "";
-        return s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;");
     }
 }

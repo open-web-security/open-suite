@@ -104,7 +104,7 @@ public final class PlatformAuth {
                     String challenge = null;
                     for (String h : first.response.headers("WWW-Authenticate")) if (h.trim().toLowerCase(Locale.ROOT).startsWith("digest")) challenge = h.trim().substring(6);
                     yield sender.apply(with(request, digest(challenge, request.method(), request.requestTarget(), login.user(), login.password(),
-                            hex(random(8)), 1, request.body())));
+                            Bytes.toHex(random(8)), 1, request.body())));
                 }
                 default -> ntlm(request, login, sender);
             };
@@ -155,7 +155,7 @@ public final class PlatformAuth {
         String nc = String.format("%08x", count);
         String ha1 = h(hash, user + ":" + realm + ":" + password);
         if (session) ha1 = h(hash, ha1 + ":" + nonce + ":" + cnonce);
-        String ha2 = "auth-int".equals(qop) ? h(hash, method + ":" + uri + ":" + hex(MessageDigest.getInstance(hash).digest(body == null ? new byte[0] : body)))
+        String ha2 = "auth-int".equals(qop) ? h(hash, method + ":" + uri + ":" + Bytes.toHex(MessageDigest.getInstance(hash).digest(body == null ? new byte[0] : body)))
                 : h(hash, method + ":" + uri);
         String response = qop == null ? h(hash, ha1 + ":" + nonce + ":" + ha2) : h(hash, ha1 + ":" + nonce + ":" + nc + ":" + cnonce + ":" + qop + ":" + ha2);
         StringBuilder sb = new StringBuilder("Digest username=\"").append(quote(user)).append("\", realm=\"").append(quote(realm))
@@ -179,13 +179,7 @@ public final class PlatformAuth {
     private static String quote(String s) { return s.replace("\\", "\\\\").replace("\"", "\\\""); }
 
     private static String h(String algorithm, String text) throws Exception {
-        return hex(MessageDigest.getInstance(algorithm).digest(text.getBytes(StandardCharsets.UTF_8)));
-    }
-
-    static String hex(byte[] b) {
-        StringBuilder sb = new StringBuilder();
-        for (byte x : b) sb.append(String.format("%02x", x));
-        return sb.toString();
+        return Bytes.toHex(MessageDigest.getInstance(algorithm).digest(text.getBytes(StandardCharsets.UTF_8)));
     }
 
     private static byte[] random(int n) {

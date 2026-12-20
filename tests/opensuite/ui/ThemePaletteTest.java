@@ -53,6 +53,11 @@ public final class ThemePaletteTest {
     public void run() {
         Harness.suite("theme palette");
 
+        Harness.test("a colour is written as upper-case #RRGGBB, ready for a page's style", () -> {
+            Expect.equal(Theme.hex(new Color(0x00, 0x8C, 0x99)), "#008C99", "teal");
+            Expect.equal(Theme.hex(new Color(0xFF, 0x0A, 0x00)), "#FF0A00", "a low channel keeps its leading zero");
+        });
+
         Harness.test("every colour changes with the theme", () -> {
             Field[] fields = colours();
             Expect.isTrue(fields.length > 0, "the palette has reassignable colours");
