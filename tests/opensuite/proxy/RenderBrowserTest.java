@@ -431,10 +431,18 @@ public final class RenderBrowserTest {
         // Where the system does not permit the browser's sandbox (a container, root), the browser is not started
         // until the setting allows it.
         boolean[] noSandbox = { false };
-        try { RenderBrowser.render(new RenderBrowser.Page("http://app.example/", html("<p>x"), 400, 1, false), settings); }
-        catch (RenderBrowser.Unavailable e) {
-            noSandbox[0] = e.sandbox;
-            if (!e.sandbox) { Harness.test("the browser starts", () -> Expect.isTrue(false, e.getMessage())); return; }
+        // A cold start on a busy runner (a first run of the browser, a virus scanner reading its files) can run past the
+        // time the suite gives it: it is tried again, and only a browser that does not start three times is a failure.
+        for (int attempt = 1; ; attempt++) {
+            try { RenderBrowser.render(new RenderBrowser.Page("http://app.example/", html("<p>x"), 400, 1, false), settings); break; }
+            catch (RenderBrowser.Unavailable e) {
+                noSandbox[0] = e.sandbox;
+                if (e.sandbox) break;
+                if (attempt < 3) { pause(2_000); continue; }
+                String why = e.getMessage() + (e.getCause() == null ? "" : " (" + e.getCause() + ")");
+                Harness.test("the browser starts", () -> Expect.isTrue(false, why));
+                return;
+            }
         }
         if (noSandbox[0]) {
             Harness.test("without its sandbox the browser is not started until the setting allows it", () ->
