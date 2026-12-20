@@ -126,9 +126,8 @@ final class RecipeLibrary extends JPanel {
         model.rows.clear();
         if (book != null) {
             String q = search.getText().strip().toLowerCase(Locale.ROOT);
-            for (String n : book.names()) {
-                Recipe r = book.find(n);
-                if (r != null && (q.isEmpty() || n.toLowerCase(Locale.ROOT).contains(q) || steps(r).toLowerCase(Locale.ROOT).contains(q))) model.rows.add(r);
+            for (Recipe r : book.recipes()) {
+                if (q.isEmpty() || r.name().toLowerCase(Locale.ROOT).contains(q) || steps(r).toLowerCase(Locale.ROOT).contains(q)) model.rows.add(r);
             }
         }
         model.fireTableDataChanged();

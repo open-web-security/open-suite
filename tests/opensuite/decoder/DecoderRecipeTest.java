@@ -75,6 +75,18 @@ public final class DecoderRecipeTest {
             Expect.isFalse(kept.text().contains("hunter2"), "not in the text either");
         });
 
+        Harness.test("a hostile settings file with thousands of recipe lines is read as the newest hundred, and each is parsed once", () -> {
+            Settings s = new Settings();
+            StringBuilder sb = new StringBuilder();
+            for (int i = 0; i < 5000; i++) sb.append(new Recipe("r" + i, List.of(new Recipe.Step(Transforms.DECODE, "Base64", Map.of()))).text()).append('\n');
+            s.set(RecipeBook.KEY, sb.toString());
+            RecipeBook book = new RecipeBook(s);
+            Expect.equal(book.names().size(), RecipeBook.MOST, "no more than the most that can be saved");
+            Expect.equal(book.names().get(RecipeBook.MOST - 1), "r4999", "the newest are the ones kept");
+            Expect.equal(book.recipes().size(), RecipeBook.MOST, "the whole list at once, for the Library");
+            book.clear();
+        });
+
         Harness.test("the saved list keeps recipes by name, replaces one of the same name, and removes", () -> {
             RecipeBook book = new RecipeBook(new Settings());
             book.clear();

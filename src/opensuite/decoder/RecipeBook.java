@@ -55,12 +55,19 @@ final class RecipeBook {
 
     synchronized void clear() { settings.remove(KEY); }
 
+    /** Every saved recipe, read once, for a view that shows them all. */
+    synchronized List<Recipe> recipes() { return all(); }
+
+    /**
+     * The newest {@link #MOST} recipes the settings hold. A settings file from elsewhere may hold far more lines than can ever be
+     * saved, so reading stops once that many are read, newest first.
+     */
     private List<Recipe> all() {
         List<Recipe> out = new ArrayList<>();
-        String stored = settings.get(KEY, "");
-        for (String line : stored.split("\n")) {
-            if (line.isBlank()) continue;
-            try { out.add(Recipe.parse(line)); } catch (Transforms.Failure skipped) { /* one damaged line is not all lost */ }
+        String[] lines = settings.get(KEY, "").split("\n");
+        for (int i = lines.length - 1; i >= 0 && out.size() < MOST; i--) {
+            if (lines[i].isBlank()) continue;
+            try { out.add(0, Recipe.parse(lines[i])); } catch (Transforms.Failure skipped) { /* one damaged line is not all lost */ }
         }
         return out;
     }
