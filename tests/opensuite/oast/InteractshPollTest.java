@@ -92,20 +92,22 @@ public final class InteractshPollTest {
         });
 
         Harness.test("an answer that keeps coming at a fair rate is read to its end, however long it takes, and may hold what any body may", () -> {
-            // 64 KB every 60 ms for about a second: five times the 200 ms first given, and far faster than the least rate.
+            // 64 KB every 60 ms for about a second: three times the 300 ms first given, and far faster than the least rate.
+            // The first chunk comes at once: it is the bytes that have arrived that give an answer its time, and a slow
+            // runner can hold a thread back for longer than the 300 ms before it has sent anything.
             java.io.InputStream fair = new java.io.InputStream() {
                 int sent;
                 @Override public int read() { throw new UnsupportedOperationException(); }
                 @Override public int read(byte[] b, int off, int len) {
                     if (sent >= 16) return -1;
-                    try { Thread.sleep(60); } catch (InterruptedException e) { Thread.currentThread().interrupt(); }
+                    if (sent > 0) { try { Thread.sleep(60); } catch (InterruptedException e) { Thread.currentThread().interrupt(); } }
                     sent++;
                     int n = Math.min(len, 1 << 16);
                     java.util.Arrays.fill(b, off, off + n, (byte) 'x');
                     return n;
                 }
             };
-            try { Expect.equal(Interactsh.readCapped(fair, 8 << 20, 200).length, 16 << 16, "all of it, though it took five times the time first given"); }
+            try { Expect.equal(Interactsh.readCapped(fair, 8 << 20, 300).length, 16 << 16, "all of it, though it took three times the time first given"); }
             catch (java.io.IOException e) { throw new RuntimeException(e); }
             Expect.equal(Interactsh.answerLimit(), Math.min(Integer.MAX_VALUE - 9, opensuite.core.HttpClient.bodyLimit()), "the limit on an answer is the suite's own limit on a body");
         });

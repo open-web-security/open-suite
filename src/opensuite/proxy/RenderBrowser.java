@@ -991,7 +991,9 @@ public final class RenderBrowser {
                 SILENT.put(binary, System.currentTimeMillis());
                 throw new Unavailable(UNSPENT, false);
             }
-            throw new Unavailable(sandbox ? "The system does not permit the browser's sandbox." : "The browser could not be started.", sandbox);
+            Unavailable why = new Unavailable(sandbox ? "The system does not permit the browser's sandbox." : "The browser could not be started.", sandbox);
+            why.initCause(e);   // for the log and for a test, which would otherwise not say why
+            throw why;
         }
         return r;
     }
