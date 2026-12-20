@@ -391,6 +391,42 @@ public final class FailureWatchTest {
             } catch (Exception x) { throw new RuntimeException(x); }
         });
 
+        Harness.test("time that passes while the engine is being told to pause is paused time too", () -> {
+            try (Engine e = new Engine()) {
+                SuiteContext ctx = new SuiteContext();
+                ScanTask task = new ScanTask(ScanTask.Type.LIVE_ACTIVE, "crawl", "");
+                ScanConfig base = ScanConfig.crawlDefault();
+                ScanConfig cfg = new ScanConfig("limited", base.crawlDepth(), 1, base.submitForms(), false, 0, 0, 0, base.attackStrength(),
+                        base.alertThreshold(), base.injectableMask(), base.rpcMask(), base.delayMs(), base.scanDurationMin());
+                java.util.concurrent.atomic.AtomicLong now = new java.util.concurrent.atomic.AtomicLong(1_000_000);
+                // A slow answer to the pause: ten minutes go by while the engine is being told.
+                e.onPause = () -> now.addAndGet(600_000);
+                ZapScanner scanner = new ZapScanner(ctx, e.api());
+                scanner.useClock(now::get);
+                Thread t = new Thread(() -> {
+                    try { scanner.crawlAndAudit(HttpService.parse("http://app.test:3000"), "http://app.test:3000/", false, cfg, task); }
+                    catch (Exception x) { /* looked at below */ }
+                }, "crawl-pause-slow-call");
+                t.setDaemon(true);
+                try {
+                    t.start();
+                    waitFor(() -> e.statusCalls.get() >= 2, "the crawl is running");
+                    now.addAndGet(40_000);                       // 40 s of crawling
+                    task.setState(ScanTask.State.PAUSED);
+                    waitFor(() -> e.pauseCalls.get() > 0, "the engine is told to pause");
+                    task.setState(ScanTask.State.RUNNING);
+                    waitFor(() -> e.resumeCalls.get() > 0, "the engine is told to resume");
+                    int afterResume = e.statusCalls.get();
+                    waitFor(() -> e.statusCalls.get() >= afterResume + 3, "the crawl is looked at again");
+                    Expect.equal(e.stopCalls.get(), 0, "the ten minutes that went by in the pause call are not crawling time: 40 s of 60 are used");
+                } finally {
+                    task.cancel();
+                    try { t.join(15_000); } catch (InterruptedException ie) { Thread.currentThread().interrupt(); }
+                    ctx.scanChecks().close();
+                }
+            } catch (Exception x) { throw new RuntimeException(x); }
+        });
+
         // ---- the addresses of the requests that failed
         Harness.test("the addresses of requests that failed are given once, in the order they were due, and only of those sent with one", () -> {
             Outcomes o = new Outcomes();
@@ -716,6 +752,8 @@ public final class FailureWatchTest {
                 pauseCalls = new AtomicInteger(), resumeCalls = new AtomicInteger();
         final AtomicReference<String> firstQuery = new AtomicReference<>(), lastQuery = new AtomicReference<>();
         volatile int gate = 9;
+        /** Run while the engine is being told to pause a crawl: time that passes in that call. */
+        volatile Runnable onPause = () -> { };
         volatile boolean answerWithoutCounts;
         /** The addresses the crawl started on, in order; scan numbers are 3, 4, 5, ... in that order. */
         final java.util.List<String> scans = new java.util.concurrent.CopyOnWriteArrayList<>();
@@ -760,7 +798,7 @@ public final class FailureWatchTest {
                     body = "{\"scan\":\"" + (2 + scans.size()) + "\"}";
                 }
                 else if (path.contains("/spider/action/stop")) stopCalls.incrementAndGet();
-                else if (path.contains("/spider/action/pause")) pauseCalls.incrementAndGet();
+                else if (path.contains("/spider/action/pause")) { onPause.run(); pauseCalls.incrementAndGet(); }
                 else if (path.contains("/spider/action/resume")) resumeCalls.incrementAndGet();
                 else if (path.contains("/spider/view/status")) {
                     statusCalls.incrementAndGet();

@@ -531,12 +531,13 @@ public final class ZapScanner {
             // Honour a paused task by pausing the engine's crawls too.
             if (crawlTask.state() == ScanTask.State.PAUSED) {
                 if (!zapPaused) {
+                    // The pause began now, not when the engine has been told: the time its answers take is paused time too.
+                    pausedAt = clock.getAsLong();
                     java.util.List<String> held = new ArrayList<>();
                     for (Crawl c : active) held.add(c.seed.service().url());
                     ScanGate.hold(api, crawlTask.number, held);   // a pause sends nothing more
                     for (Crawl c : active) { final String id = c.sid; stopQuietly(() -> api.spiderPause(id)); }
                     zapPaused = true;
-                    pausedAt = clock.getAsLong();
                 }
                 Thread.sleep(500);
                 continue;
