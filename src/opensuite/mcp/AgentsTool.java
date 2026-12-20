@@ -1,5 +1,6 @@
 package opensuite.mcp;
 
+import opensuite.ui.SystemClipboard;
 import opensuite.core.SuiteContext;
 import opensuite.core.ToolModule;
 import opensuite.ui.EmptyState;
@@ -10,7 +11,6 @@ import opensuite.ui.Ui;
 import javax.swing.*;
 import javax.swing.table.AbstractTableModel;
 import java.awt.*;
-import java.awt.datatransfer.StringSelection;
 import java.text.SimpleDateFormat;
 import java.util.Date;
 import java.util.List;
@@ -299,7 +299,7 @@ public final class AgentsTool implements ToolModule {
         }
 
         private static void copy(String text) {
-            try { Toolkit.getDefaultToolkit().getSystemClipboard().setContents(new StringSelection(text), null); }
+            try { SystemClipboard.copy(text); }
             catch (IllegalStateException | HeadlessException ignored) { }
         }
     }

@@ -1,5 +1,6 @@
 package opensuite.collaborator;
 
+import opensuite.ui.SystemClipboard;
 import opensuite.core.SuiteContext;
 import opensuite.core.ToolModule;
 import opensuite.oast.Collaborator;
@@ -11,7 +12,6 @@ import opensuite.ui.Ui;
 import javax.swing.*;
 import javax.swing.table.AbstractTableModel;
 import java.awt.*;
-import java.awt.datatransfer.StringSelection;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Date;
@@ -179,8 +179,7 @@ public class CollaboratorTool implements ToolModule {
             payloadField.setText(minted.size() == 1 ? minted.get(0)
                     : minted.get(0) + "   (+" + (minted.size() - 1) + " more on the clipboard)");
             payloadField.setCaretPosition(0);
-            Toolkit.getDefaultToolkit().getSystemClipboard()
-                    .setContents(new StringSelection(joined), null);
+            SystemClipboard.copy(joined);
             ctx.alert("collaborator", minted.size() == 1
                     ? "copied collaborator payload " + minted.get(0)
                     : "copied " + minted.size() + " collaborator payloads");

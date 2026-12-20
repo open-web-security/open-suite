@@ -1,5 +1,6 @@
 package opensuite.intruder;
 
+import opensuite.ui.SystemClipboard;
 import opensuite.ui.Ui;
 
 import javax.swing.*;
@@ -107,11 +108,8 @@ final class ExpressionList {
     }
 
     private void paste() {
-        try {
-            String data = (String) Toolkit.getDefaultToolkit().getSystemClipboard()
-                    .getData(java.awt.datatransfer.DataFlavor.stringFlavor);
-            if (data == null) return;
-            for (String line : data.split("\r\n|\r|\n")) add(line);
-        } catch (Exception ignored) { }
+        String data = SystemClipboard.text();
+        if (data == null) return;
+        for (String line : data.split("\r\n|\r|\n")) add(line);
     }
 }

@@ -1,5 +1,6 @@
 package opensuite.engagement;
 
+import opensuite.ui.SystemClipboard;
 import opensuite.core.HttpMessage;
 import opensuite.core.HttpService;
 import opensuite.core.LogEntry;
@@ -81,8 +82,7 @@ public class FindWindow extends JFrame {
         status.setBorder(Ui.pad(4, 2, 0, 2));
 
         JButton export = Ui.button("Export", "Copy every result to the clipboard");
-        export.addActionListener(e -> Toolkit.getDefaultToolkit().getSystemClipboard().setContents(
-                new java.awt.datatransfer.StringSelection(exportText(hits)), null));
+        export.addActionListener(e -> SystemClipboard.copy(exportText(hits)));
         JPanel south = new JPanel(new BorderLayout());
         south.add(status, BorderLayout.CENTER);
         south.add(export, BorderLayout.EAST);

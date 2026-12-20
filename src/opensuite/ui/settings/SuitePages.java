@@ -1,5 +1,6 @@
 package opensuite.ui.settings;
 
+import opensuite.ui.SystemClipboard;
 import opensuite.core.Settings;
 import opensuite.core.SuiteContext;
 import opensuite.ui.OptionsPage;
@@ -53,7 +54,7 @@ public final class SuitePages {
             shown.setEditable(false);
             shown.setColumns(30);
             JButton copy = Ui.button("Copy to clipboard");
-            copy.addActionListener(e -> Toolkit.getDefaultToolkit().getSystemClipboard().setContents(new java.awt.datatransfer.StringSelection(key), null));
+            copy.addActionListener(e -> SystemClipboard.copy(key));
             JPanel box = Ui.vbox(Ui.label("The key is displayed only once. Copy it now. It is included in the path of each request:"),
                     Ui.row(shown, copy), Ui.label(s.get("rest.url", def) + "/" + key + "/v0.1/"));
             box.setBorder(Ui.pad(10, 10, 10, 10));
@@ -113,7 +114,7 @@ public final class SuitePages {
         debugId.setEditable(false);
         JButton copy = Ui.button("Copy");
         Ui.sized(copy, 73);
-        copy.addActionListener(e -> Toolkit.getDefaultToolkit().getSystemClipboard().setContents(new java.awt.datatransfer.StringSelection(debugId.getText()), null));
+        copy.addActionListener(e -> SystemClipboard.copy(debugId.getText()));
         JButton email = Ui.button("Email support to report a bug");
         email.addActionListener(e -> opensuite.ui.Unbuilt.openProject(email));
         Ui.sized(debugId, 264);

@@ -1,5 +1,6 @@
 package opensuite.intruder;
 
+import opensuite.ui.SystemClipboard;
 import opensuite.ui.Ui;
 
 import javax.swing.*;
@@ -178,13 +179,10 @@ class SimpleListGenerator extends AbstractGenerator {
     }
 
     private void paste() {
-        try {
-            String data = (String) Toolkit.getDefaultToolkit().getSystemClipboard()
-                    .getData(java.awt.datatransfer.DataFlavor.stringFlavor);
-            if (data == null) return;
-            for (String line : data.split("\r\n|\r|\n")) model.addRow(new Object[]{line});
-            changed();
-        } catch (Exception ignored) {}
+        String data = SystemClipboard.text();
+        if (data == null) return;
+        for (String line : data.split("\r\n|\r|\n")) model.addRow(new Object[]{line});
+        changed();
     }
 
     private void changed() {

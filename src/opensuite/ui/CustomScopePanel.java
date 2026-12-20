@@ -149,11 +149,9 @@ public final class CustomScopePanel extends JPanel {
             edit.addActionListener(e -> { int i = table.getSelectedRow(); if (i >= 0 && AddScopeUrlDialog.show(this, include, rules.get(i)) != null) model.fireTableDataChanged(); });
             remove.addActionListener(e -> { int i = table.getSelectedRow(); if (i >= 0) { rules.remove(i); model.fireTableDataChanged(); } });
             paste.addActionListener(e -> {
-                try {
-                    Object t = Toolkit.getDefaultToolkit().getSystemClipboard().getData(java.awt.datatransfer.DataFlavor.stringFlavor);
-                    Scope.Rule r = t == null ? null : Scope.Rule.prefix(String.valueOf(t).trim(), include);
-                    if (r != null) { rules.add(r); model.fireTableDataChanged(); }
-                } catch (Exception ignore) { }
+                String t = SystemClipboard.text();
+                Scope.Rule r = t == null ? null : Scope.Rule.prefix(t.trim(), include);
+                if (r != null) { rules.add(r); model.fireTableDataChanged(); }
             });
             load.addActionListener(e -> {
                 JFileChooser fc = new opensuite.ui.FileChooser();

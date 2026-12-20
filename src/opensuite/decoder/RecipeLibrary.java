@@ -1,5 +1,6 @@
 package opensuite.decoder;
 
+import opensuite.ui.SystemClipboard;
 import opensuite.ui.Glyphs;
 import opensuite.ui.NoticeDialog;
 import opensuite.ui.Theme;
@@ -16,9 +17,6 @@ import javax.swing.ListSelectionModel;
 import javax.swing.table.AbstractTableModel;
 import java.awt.BorderLayout;
 import java.awt.FlowLayout;
-import java.awt.Toolkit;
-import java.awt.datatransfer.DataFlavor;
-import java.awt.datatransfer.StringSelection;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -205,16 +203,14 @@ final class RecipeLibrary extends JPanel {
         Recipe r = selected();
         if (r == null) return;
         try {
-            Toolkit.getDefaultToolkit().getSystemClipboard().setContents(new StringSelection(r.withoutKeys().text()), null);
+            SystemClipboard.copy(r.withoutKeys().text());
             say("");
         } catch (IllegalStateException | java.awt.HeadlessException ex) { say("the clipboard is not available"); }
     }
 
     void pasteRecipe() {
-        String text;
-        try {
-            text = (String) Toolkit.getDefaultToolkit().getSystemClipboard().getData(DataFlavor.stringFlavor);
-        } catch (Exception ex) { say("there is no text on the clipboard"); return; }
+        String text = SystemClipboard.text();
+        if (text == null) { say("there is no text on the clipboard"); return; }
         add(text);
     }
 

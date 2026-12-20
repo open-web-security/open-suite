@@ -22,11 +22,8 @@ import javax.swing.JTextField;
 import javax.swing.SwingUtilities;
 import java.awt.BorderLayout;
 import java.awt.Component;
-import java.awt.Desktop;
 import java.awt.FlowLayout;
-import java.awt.Toolkit;
 import java.awt.Window;
-import java.awt.datatransfer.StringSelection;
 import java.util.LinkedHashSet;
 import java.util.Set;
 import java.util.regex.Matcher;
@@ -38,7 +35,7 @@ public final class MessageActions {
 
     /** Put {@code s} on the system clipboard, and in the clipboard history. */
     public static void clip(String s) {
-        Toolkit.getDefaultToolkit().getSystemClipboard().setContents(new StringSelection(s), null);
+        SystemClipboard.copy(s);
         opensuite.core.ClipboardHistory.shared().add(s);
     }
 

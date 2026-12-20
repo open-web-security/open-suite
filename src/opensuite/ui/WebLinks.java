@@ -166,7 +166,7 @@ public final class WebLinks {
     }
 
     private static void toClipboard(String url) {
-        try { java.awt.Toolkit.getDefaultToolkit().getSystemClipboard().setContents(new java.awt.datatransfer.StringSelection(url), null); }
+        try { SystemClipboard.copy(url); }
         catch (Exception | java.lang.Error ignored) { }
     }
 }

@@ -1,5 +1,6 @@
 package opensuite.engagement;
 
+import opensuite.ui.SystemClipboard;
 import opensuite.core.HttpClient;
 import opensuite.core.HttpMessage;
 import opensuite.core.HttpService;
@@ -79,8 +80,7 @@ public class CompareSiteMapsWindow extends JFrame {
 
         run.addActionListener(e -> { if (!running) start(); });
         JButton export = Ui.button("Export", "Copy the comparison to the clipboard");
-        export.addActionListener(e -> Toolkit.getDefaultToolkit().getSystemClipboard().setContents(
-                new java.awt.datatransfer.StringSelection(exportText()), null));
+        export.addActionListener(e -> SystemClipboard.copy(exportText()));
 
         JPanel bar = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 3));
         bar.add(run);

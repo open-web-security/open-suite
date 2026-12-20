@@ -1,7 +1,7 @@
 package opensuite.dashboard;
 
+import opensuite.ui.SystemClipboard;
 import opensuite.core.Escapes;
-import opensuite.core.Bytes;
 import opensuite.core.HttpMessage;
 import opensuite.core.HttpService;
 import opensuite.core.Issue;
@@ -1405,7 +1405,7 @@ public class DashboardTool implements ToolModule {
         JButton copyAdvisory = opensuite.ui.Glyphs.button(opensuite.ui.Glyphs.copy(), "Copy the advisory", () -> {
             try {
                 String text = issueHeading.getText() + "\n\n" + issueDetail.getDocument().getText(0, issueDetail.getDocument().getLength()).strip();
-                Toolkit.getDefaultToolkit().getSystemClipboard().setContents(new java.awt.datatransfer.StringSelection(text), null);
+                SystemClipboard.copy(text);
             } catch (javax.swing.text.BadLocationException | IllegalStateException ignored) { }
         });
         JPanel heading = new JPanel(new BorderLayout());

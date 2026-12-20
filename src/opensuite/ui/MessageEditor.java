@@ -3340,9 +3340,9 @@ public class MessageEditor extends JPanel {
 
     /** Replace the request with a GET for the address on the clipboard, and set the target to its host. */
     private void pasteUrlAsRequest() {
-        String text;
-        try { text = String.valueOf(Toolkit.getDefaultToolkit().getSystemClipboard().getData(java.awt.datatransfer.DataFlavor.stringFlavor)).strip(); }
-        catch (Exception e) { return; }
+        String clip = SystemClipboard.text();
+        if (clip == null) return;
+        String text = clip.strip();
         HttpMessage made = requestFor(text);
         if (made == null) {
             JOptionPane.showMessageDialog(this, "The clipboard does not hold a host or a URL.", "Paste host / URL as request", JOptionPane.INFORMATION_MESSAGE);

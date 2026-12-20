@@ -1,5 +1,6 @@
 package opensuite.extensions;
 
+import opensuite.ui.SystemClipboard;
 import opensuite.ui.Glyphs;
 import opensuite.ui.Theme;
 import opensuite.ui.Ui;
@@ -9,7 +10,6 @@ import javax.swing.tree.DefaultMutableTreeNode;
 import javax.swing.tree.DefaultTreeModel;
 import javax.swing.tree.TreeSelectionModel;
 import java.awt.*;
-import java.awt.datatransfer.StringSelection;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
@@ -99,7 +99,7 @@ public final class ApisPanel extends JPanel {
         icons.setOpaque(false);
         icons.add(Glyphs.button(opensuite.ui.Glyphs.help(14, Theme.MUTED), "Types an extension can use", null));
         icons.add(Glyphs.button(Glyphs.copy(14, Theme.MUTED), "Copy the displayed reference to the clipboard", () ->
-                Toolkit.getDefaultToolkit().getSystemClipboard().setContents(new StringSelection(view.getText()), null)));
+                SystemClipboard.copy(view.getText())));
         bar.add(icons, BorderLayout.WEST);
         bar.add(search, BorderLayout.CENTER);
         search.getDocument().addDocumentListener(new javax.swing.event.DocumentListener() {
