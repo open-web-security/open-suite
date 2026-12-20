@@ -367,15 +367,6 @@ public class WebSocketTab extends JPanel {
         sendOpcode = f.opcode == 0x2 ? 0x2 : 0x1;
     }
 
-    /** Send the chosen history row, unedited, to the server or client. */
-    void sendSelected(int opcode, boolean toServer) {
-        FrameState f = selectedFrame();
-        if (f == null) return;
-        int op = f.opcode == 0x2 ? 0x2 : 0x1;
-        byte[] payload = f.payload == null ? new byte[0] : f.payload;
-        if (toServer) sendToServer(op, payload); else sendToClient(op, payload);
-    }
-
     /** The chosen row as a message another tool can take. */
     WebSocketMessage selectedMessage() {
         FrameState f = selectedFrame();
@@ -1182,19 +1173,6 @@ public class WebSocketTab extends JPanel {
     private static String message(Throwable t) {
         String s = t.getMessage();
         return s == null || s.isBlank() ? t.toString() : s;
-    }
-
-    /** A frame's type as the table names it. */
-    static String typeName(int opcode) {
-        return switch (opcode) {
-            case 0x0 -> "Continuation";
-            case 0x1 -> "Text";
-            case 0x2 -> "Binary";
-            case 0x8 -> "Close";
-            case 0x9 -> "Ping";
-            case 0xA -> "Pong";
-            default -> String.format("0x%X", opcode);
-        };
     }
 
     private final class HistoryModel extends AbstractTableModel {

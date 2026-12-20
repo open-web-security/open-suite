@@ -188,10 +188,6 @@ public final class ZapApi {
         call("spider", "action", "resume", p("scanId", id));
     }
 
-    public List<JsonValue> spiderResults(String id) throws Exception {
-        return arr(call("spider", "view", "results", p("scanId", id)), "results");
-    }
-
     /**
      * Start the active scan (audit) of the subtree under url, limited to the
      * context when one is given, so nothing outside it is ever attacked;
@@ -592,11 +588,6 @@ public final class ZapApi {
         return str(call("ajaxSpider", "view", "status", null), "status");
     }
 
-    /** How many results (URLs) the AJAX spider has found so far. */
-    public int ajaxSpiderResults() throws Exception {
-        return intOf(call("ajaxSpider", "view", "numberOfResults", null), "numberOfResults");
-    }
-
     /** Stop the AJAX spider early (e.g. when a time budget is reached). */
     public void ajaxSpiderStop() throws Exception {
         call("ajaxSpider", "action", "stop", null);
@@ -918,10 +909,6 @@ public final class ZapApi {
 
     public void setPassiveEnabled(String id, boolean enabled) throws Exception {
         call("pscan", "action", enabled ? "enableScanners" : "disableScanners", p("ids", id));
-    }
-
-    public void setAllPassiveEnabled(boolean enabled) throws Exception {
-        call("pscan", "action", enabled ? "enableAllScanners" : "disableAllScanners", null);
     }
 
     /** threshold is one of OFF, DEFAULT, LOW, MEDIUM, HIGH. */

@@ -301,9 +301,6 @@ public class ProxyServer {
         for (Runnable r : listenerHooks) javax.swing.SwingUtilities.invokeLater(r);
     }
 
-    /** What the proxy is listening on right now, e.g. "listening on 127.0.0.1:8080". */
-    public String listeningSummary() { return summary(listeners); }
-
     /**
      * Restrict the handshake to the protocols a listener names.
      *

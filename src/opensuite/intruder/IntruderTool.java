@@ -129,12 +129,6 @@ public class IntruderTool implements ToolModule {
             return out;
         }
 
-        /** Concurrency from the chosen resource pool. */
-        int poolThreads() { return source().threads(); }
-
-        /** Pacing: the pool's delay when it has one. */
-        long poolThrottle() { return source().throttle(); }
-
         AttackSource source() { return new AttackSource(target, positions, payloads, options, resourcePool); }
     }
 

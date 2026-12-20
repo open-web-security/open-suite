@@ -40,12 +40,6 @@ public class ProxyListener implements Serializable {
 
     public ProxyListener(int port) { this.port = port; }
 
-    /**
-     * Kept so projects saved before listeners grew a bind mode still load: the
-     * old field was a plain "loopback only" flag.
-     */
-    public boolean loopbackOnly() { return bind == Bind.LOOPBACK; }
-
     /** The address this listener binds, as the interface column shows it. */
     public String bindHost() {
         return switch (bind) {

@@ -272,13 +272,6 @@ public final class ProjectObjectFilter {
         }
     }
 
-    /** Read a session-state snapshot through to its end and throw if anything in it is refused. */
-    public static void checkSnapshot(byte[] block, int objects) throws IOException, ClassNotFoundException {
-        try (ObjectInputStream ois = forSnapshot(new java.io.ByteArrayInputStream(block))) {
-            for (int i = 0; i < objects; i++) ois.readObject();
-        }
-    }
-
     /** Open a stream for a single v7 {@link LogEntry} index record. */
     public static ObjectInputStream forEntryIndex(InputStream in) throws IOException {
         return openWith(in, ENTRY_FILTER);

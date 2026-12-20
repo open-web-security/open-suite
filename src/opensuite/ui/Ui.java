@@ -564,17 +564,6 @@ public final class Ui {
         return wrap;
     }
 
-    /** A neat row of equal-width buttons. */
-    public static JPanel buttonRow(AbstractButton... buttons) {
-        JPanel grid = new JPanel(new GridLayout(1, buttons.length, 5, 0));
-        grid.setOpaque(false);
-        for (AbstractButton b : buttons) grid.add(b);
-        JPanel wrap = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
-        wrap.setOpaque(false);
-        wrap.add(grid);
-        return wrap;
-    }
-
     /**
      * A vertical scroller for a column of sections: the content keeps its
      * natural height and scrolls when the pane is shorter, and always takes the

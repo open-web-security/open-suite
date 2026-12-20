@@ -192,7 +192,6 @@ public final class UiScale {
     // Kept for call-site compatibility; the JVM now does all scaling, so these
     // are no-ops and fonts stay at their base sizes.
     public static void installDefaults() {}
-    public static void rescaleFonts() {}
     public static double factor() { return 1.0; }
     public static int px(int base) { return base; }
     public static java.awt.Font font(String family, int style, int baseSize) {

@@ -3,7 +3,6 @@ package opensuite.target;
 import opensuite.core.HttpService;
 import opensuite.core.LogEntry;
 
-import javax.swing.tree.DefaultMutableTreeNode;
 import java.util.*;
 
 /**
@@ -160,18 +159,6 @@ public class SiteMap {
             pchild.put(e);
             pchild.entry = e;
         }
-    }
-
-    public synchronized DefaultMutableTreeNode toTreeNode() {
-        DefaultMutableTreeNode r = new DefaultMutableTreeNode(root);
-        for (Node host : root.children.values()) addChildren(r, host);
-        return r;
-    }
-
-    private void addChildren(DefaultMutableTreeNode parent, Node node) {
-        DefaultMutableTreeNode tn = new DefaultMutableTreeNode(node);
-        parent.add(tn);
-        for (Node c : node.children.values()) addChildren(tn, c);
     }
 
     public synchronized void clear() { root.children.clear(); linked.clear(); }

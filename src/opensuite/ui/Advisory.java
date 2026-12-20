@@ -186,11 +186,6 @@ public final class Advisory {
         return "<a href='" + esc(to) + "'>" + esc(text) + "</a>";
     }
 
-    /** A compact single-finding advisory for the dashboard's narrower pane. */
-    public static String renderCompact(Issue i) {
-        return render(i, false);
-    }
-
     private static void row(StringBuilder b, String label, String value) {
         b.append("<tr><td valign='top' style='padding:1px 22px 1px 0'>").append(label).append(":</td><td style='padding:1px 0'>")
          .append(value).append("</td></tr>");

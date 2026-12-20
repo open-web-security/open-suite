@@ -698,7 +698,6 @@ public class RepeaterTool implements ToolModule {
     /** Look at a group from a test or another part of the tool. */
     TabGroup groupOfTab(Component tab) { return groupOf.get(tab); }
     java.util.List<TabGroup> groups() { return java.util.Collections.unmodifiableList(tabGroups); }
-    Component headerOf(TabGroup g) { return g.header; }
 
     private static int nearestColor(Color c) {
         for (int i = 0; i < GROUP_COLORS.length; i++) if (GROUP_COLORS[i].equals(c)) return i;

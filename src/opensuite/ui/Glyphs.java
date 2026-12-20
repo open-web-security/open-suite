@@ -327,8 +327,6 @@ public final class Glyphs {
 
     /** A chevron pointing right (expand / drill in). */
     public static Icon chevronRight() { return chevron(SIZE, null, 0); }
-    public static Icon chevronDown()  { return chevron(SIZE, null, 1); }
-    public static Icon chevronUp()    { return chevron(SIZE, null, 2); }
     /** A chevron drawn with a chosen line weight, for the thin marks on wide rows. */
     public static Icon chevron(int size, Color c, int dir, float stroke) {
         Icon base = chevronShape(size, c, dir, stroke);

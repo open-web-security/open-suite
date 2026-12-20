@@ -91,23 +91,11 @@ public final class SessionGuard {
         return new SessionGuard(ctx, api, auth == null ? null : auth.maintaining(cfg.more().maintainSession()), seeds, task, cfg.more().authFailures());
     }
 
-    /** True when the scan was paused by the guard, not by the user. */
-    public boolean waitingForLogin() { return pausedHere; }
-
     /** The headers the scanner is sending now. */
     public List<ScanAuth.Header> headers() { return new ArrayList<>(live); }
 
     /** The session checks in use. */
     public List<ScanAuth.Check> checks() { return new ArrayList<>(checks); }
-
-    /**
-     * Patterns for the addresses the scan is to leave alone, matched against
-     * the whole address: the links that end a session, guessed by name for
-     * each site, and the ones the user listed.
-     */
-    public List<String> logoutPatterns() {
-        return new ArrayList<>(skipRules().keySet());
-    }
 
     /** Why a URL was skipped, for the list the scan gives of what it left out. */
     public static final String WHY_LOGOUT = "log out link", WHY_LISTED = "out of scope for this scan",

@@ -368,14 +368,6 @@ public final class Cdp {
             return 0L;
         }
 
-        /** Returns a double value (0.0 if not a number). */
-        public double asDouble() {
-            if (kind == Kind.NUMBER) {
-                return (Double) value;
-            }
-            return 0.0;
-        }
-
         /** Returns the boolean value (false unless this is a true boolean). */
         public boolean asBoolean() {
             return kind == Kind.BOOLEAN && (Boolean) value;

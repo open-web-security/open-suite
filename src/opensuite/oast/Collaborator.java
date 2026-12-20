@@ -159,16 +159,6 @@ public final class Collaborator {
 
     public List<Interaction> interactions() { return List.copyOf(interactions); }
 
-    /** Interactions whose host carries the given nonce, for a check's correlation. */
-    public List<Interaction> interactionsFor(String nonce) {
-        List<Interaction> out = new java.util.ArrayList<>();
-        String corr = correlationId();
-        for (Interaction i : interactions) {
-            if (i.nonce(corr).equals(nonce)) out.add(i);
-        }
-        return out;
-    }
-
     public void clear() { interactions.clear(); }
 
     private void pollLoop() {

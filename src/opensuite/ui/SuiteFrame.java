@@ -441,8 +441,6 @@ public class SuiteFrame extends JFrame implements ToolHost {
         toolNames.add(m.name());
     }
 
-    // For tests.
-    JTabbedPane toolStrip() { return tabs; }
     JMenuBar menuBar() { return menuBar; }
 
     private void buildMenus() {
@@ -828,16 +826,6 @@ public class SuiteFrame extends JFrame implements ToolHost {
         }
     }
 
-    public void flashTool(String name) {
-        int idx = indexOfTool(name);
-        if (idx < 0) return;
-        tabs.setBackgroundAt(idx, Theme.CONTROL_TINT);
-        // Found again by name when it ends: the tab may have moved or been hidden meanwhile.
-        Timer t = new Timer(900, e -> { int now = indexOfTool(name); if (now >= 0) tabs.setBackgroundAt(now, null); });
-        t.setRepeats(false);
-        t.start();
-    }
-
     private double currentScale() {
         String s = System.getProperty("opensuite.scaled");
         if (s != null) try { return Double.parseDouble(s); } catch (Exception ignored) {}
@@ -856,18 +844,6 @@ public class SuiteFrame extends JFrame implements ToolHost {
             setMaximizedBounds(GraphicsEnvironment.getLocalGraphicsEnvironment().getMaximumWindowBounds());
         }
         super.setExtendedState(state);
-    }
-
-    /** Kept for call-site compatibility; the JVM now handles scaling. */
-    public void refitAfterScale() {
-        if (getExtendedState() == Frame.MAXIMIZED_BOTH) { validate(); repaint(); return; }
-        Rectangle screen = java.awt.GraphicsEnvironment.getLocalGraphicsEnvironment()
-                .getMaximumWindowBounds();
-        int w = Math.min(getWidth(), screen.width);
-        int h = Math.min(getHeight(), screen.height);
-        setSize(w, h);
-        validate();
-        repaint();
     }
 
     /**
