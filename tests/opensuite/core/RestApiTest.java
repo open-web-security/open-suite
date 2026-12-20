@@ -1,5 +1,6 @@
 package opensuite.core;
 
+import opensuite.core.Json;
 import opensuite.testkit.Expect;
 import opensuite.testkit.Harness;
 
@@ -184,7 +185,7 @@ public final class RestApiTest {
         });
 
         Harness.test("text is escaped in the JSON it answers with", () -> {
-            Expect.isTrue("\"a\\\"b\\\\c\\nd\\u0001\"".equals(RestApi.str("a\"b\\c\nd\u0001")), RestApi.str("a\"b\\c\nd\u0001"));
+            Expect.isTrue("\"a\\\"b\\\\c\\nd\\u0001\"".equals(Json.quote("a\"b\\c\nd\u0001")), Json.quote("a\"b\\c\nd\u0001"));
         });
     }
 

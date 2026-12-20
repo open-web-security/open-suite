@@ -1,6 +1,6 @@
 package opensuite.oast;
 
-import opensuite.spider.Cdp;   // reuse the tiny JSON parser
+import opensuite.core.JsonValue;
 
 import javax.crypto.Cipher;
 import javax.crypto.spec.IvParameterSpec;
@@ -262,12 +262,12 @@ public final class Interactsh {
         byte[] answer = readCapped(r.body(), answerLimit(), answerMillis);
         if (answer == null) throw new java.io.IOException("poll answer is larger than " + size(answerLimit()) + " and was not read");
 
-        Cdp.JsonValue root;
+        JsonValue root;
         byte[] aesKey;
-        Cdp.JsonValue dataV;
+        JsonValue dataV;
         try {
-            root = Cdp.JsonValue.parse(new String(answer, java.nio.charset.StandardCharsets.UTF_8));
-            Cdp.JsonValue aesKeyV = root.get("aes_key");
+            root = JsonValue.parse(new String(answer, java.nio.charset.StandardCharsets.UTF_8));
+            JsonValue aesKeyV = root.get("aes_key");
             dataV = root.get("data");
             if (aesKeyV == null || !aesKeyV.isString() || dataV == null || !dataV.isArray()) return out;
             aesKey = rsaOaepDecrypt(Base64.getDecoder().decode(aesKeyV.asString()));
@@ -278,7 +278,7 @@ public final class Interactsh {
             // server response.
             return out;
         }
-        for (Cdp.JsonValue item : dataV.asArray()) {
+        for (JsonValue item : dataV.asArray()) {
             if (!item.isString()) continue;
             try {
                 byte[] blob = Base64.getDecoder().decode(item.asString());
@@ -293,7 +293,7 @@ public final class Interactsh {
     }
 
     private static Interaction parseInteraction(String json) {
-        Cdp.JsonValue v = Cdp.JsonValue.parse(json);
+        JsonValue v = JsonValue.parse(json);
         if (v == null || !v.isObject()) return null;
         return new Interaction(
                 str(v, "protocol"),
@@ -305,8 +305,8 @@ public final class Interactsh {
                 str(v, "q-type"));
     }
 
-    private static String str(Cdp.JsonValue o, String key) {
-        Cdp.JsonValue v = o.get(key);
+    private static String str(JsonValue o, String key) {
+        JsonValue v = o.get(key);
         return v != null && v.isString() ? v.asString() : "";
     }
 

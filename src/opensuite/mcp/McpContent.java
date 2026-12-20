@@ -12,7 +12,7 @@ import java.util.Base64;
 import java.util.Locale;
 import java.util.function.Predicate;
 
-import static opensuite.mcp.McpServer.quote;
+import static opensuite.core.Json.quote;
 
 /** Presents captured text directly and preserves binary bytes separately. */
 final class McpContent {

@@ -1,7 +1,7 @@
 package opensuite.engine;
 
 import opensuite.core.Issue;
-import opensuite.spider.Cdp.JsonValue;
+import opensuite.core.JsonValue;
 import opensuite.testkit.Expect;
 import opensuite.testkit.Harness;
 

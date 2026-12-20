@@ -1,5 +1,6 @@
 package opensuite.engine;
 
+import opensuite.core.Json;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -557,7 +558,7 @@ public final class YamlToJson {
 
     private static void write(StringBuilder out, Object v) {
         if (v instanceof Literal l) out.append(l.json());
-        else if (v instanceof String s) string(out, s);
+        else if (v instanceof String s) out.append(Json.quote(s));
         else if (v instanceof List<?> list) {
             out.append('[');
             for (int i = 0; i < list.size(); i++) { if (i > 0) out.append(','); write(out, list.get(i)); }
@@ -568,7 +569,7 @@ public final class YamlToJson {
             for (Map.Entry<?, ?> e : ((Map<?, ?>) v).entrySet()) {
                 if (!first) out.append(',');
                 first = false;
-                string(out, (String) e.getKey());
+                out.append(Json.quote((String) e.getKey()));
                 out.append(':');
                 write(out, e.getValue());
             }
@@ -576,21 +577,4 @@ public final class YamlToJson {
         }
     }
 
-    private static void string(StringBuilder out, String s) {
-        out.append('"');
-        for (int i = 0; i < s.length(); i++) {
-            char c = s.charAt(i);
-            switch (c) {
-                case '"' -> out.append("\\\"");
-                case '\\' -> out.append("\\\\");
-                case '\n' -> out.append("\\n");
-                case '\r' -> out.append("\\r");
-                case '\t' -> out.append("\\t");
-                case '\b' -> out.append("\\b");
-                case '\f' -> out.append("\\f");
-                default -> { if (c < 0x20) out.append(String.format("\\u%04x", (int) c)); else out.append(c); }
-            }
-        }
-        out.append('"');
-    }
 }

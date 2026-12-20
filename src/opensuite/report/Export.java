@@ -1,6 +1,7 @@
 package opensuite.report;
 
 import opensuite.core.Escapes;
+import opensuite.core.Json;
 import opensuite.core.Issue;
 import opensuite.core.LogEntry;
 import opensuite.ui.Advisory;
@@ -217,7 +218,7 @@ public final class Export {
         for (LogEntry e : entries) {
             if (!first) b.append(',');
             first = false;
-            b.append("\n{\"startedDateTime\":\"").append(js(Instant.ofEpochMilli(e.time().getTime()).toString()))
+            b.append("\n{\"startedDateTime\":\"").append(Json.escape(Instant.ofEpochMilli(e.time().getTime()).toString()))
              .append("\",\"time\":").append(e.durationMillis()).append(',');
             harMessage(b, "request", e.request(), e.url());
             b.append(',');
@@ -231,7 +232,7 @@ public final class Export {
     private static void harMessage(StringBuilder b, String key, opensuite.core.HttpMessage m, String url) {
         b.append('"').append(key).append("\":{");
         if (m == null) {
-            if ("request".equals(key)) b.append("\"method\":\"\",\"url\":\"").append(js(url == null ? "" : url))
+            if ("request".equals(key)) b.append("\"method\":\"\",\"url\":\"").append(Json.escape(url == null ? "" : url))
                     .append("\",\"httpVersion\":\"HTTP/1.1\",\"headers\":[],\"queryString\":[],\"cookies\":[],\"headersSize\":-1,\"bodySize\":0");
             else b.append("\"status\":0,\"statusText\":\"\",\"httpVersion\":\"HTTP/1.1\",\"headers\":[],\"cookies\":[],"
                     + "\"content\":{\"size\":0,\"mimeType\":\"\",\"text\":\"\"},\"redirectURL\":\"\",\"headersSize\":-1,\"bodySize\":0");
@@ -246,44 +247,27 @@ public final class Export {
             if (c < 0) continue;
             if (!f) hdr.append(',');
             f = false;
-            hdr.append("{\"name\":\"").append(js(line.substring(0, c).trim()))
-               .append("\",\"value\":\"").append(js(line.substring(c + 1).trim())).append("\"}");
+            hdr.append("{\"name\":\"").append(Json.escape(line.substring(0, c).trim()))
+               .append("\",\"value\":\"").append(Json.escape(line.substring(c + 1).trim())).append("\"}");
         }
         hdr.append(']');
         String body = m.bodyText();
         if ("request".equals(key)) {
-            b.append("\"method\":\"").append(js(m.method())).append("\",\"url\":\"").append(js(url == null ? "" : url))
+            b.append("\"method\":\"").append(Json.escape(m.method())).append("\",\"url\":\"").append(Json.escape(url == null ? "" : url))
              .append("\",\"httpVersion\":\"HTTP/1.1\",\"headers\":").append(hdr)
              .append(",\"queryString\":[],\"cookies\":[],\"headersSize\":-1,\"bodySize\":").append(body.length());
             if (!body.isEmpty()) {
-                b.append(",\"postData\":{\"mimeType\":\"").append(js(m.contentType()))
-                 .append("\",\"text\":\"").append(js(body)).append("\"}");
+                b.append(",\"postData\":{\"mimeType\":\"").append(Json.escape(m.contentType()))
+                 .append("\",\"text\":\"").append(Json.escape(body)).append("\"}");
             }
         } else {
-            b.append("\"status\":").append(m.statusCode()).append(",\"statusText\":\"").append(js(m.statusText()))
+            b.append("\"status\":").append(m.statusCode()).append(",\"statusText\":\"").append(Json.escape(m.statusText()))
              .append("\",\"httpVersion\":\"HTTP/1.1\",\"headers\":").append(hdr).append(",\"cookies\":[],")
-             .append("\"content\":{\"size\":").append(body.length()).append(",\"mimeType\":\"").append(js(m.contentType()))
-             .append("\",\"text\":\"").append(js(body)).append("\"},\"redirectURL\":\"\",\"headersSize\":-1,\"bodySize\":")
+             .append("\"content\":{\"size\":").append(body.length()).append(",\"mimeType\":\"").append(Json.escape(m.contentType()))
+             .append("\",\"text\":\"").append(Json.escape(body)).append("\"},\"redirectURL\":\"\",\"headersSize\":-1,\"bodySize\":")
              .append(body.length());
         }
         b.append('}');
-    }
-
-    private static String js(String s) {
-        if (s == null) return "";
-        StringBuilder b = new StringBuilder(s.length() + 8);
-        for (int i = 0; i < s.length(); i++) {
-            char c = s.charAt(i);
-            switch (c) {
-                case '"' -> b.append("\\\"");
-                case '\\' -> b.append("\\\\");
-                case '\n' -> b.append("\\n");
-                case '\r' -> b.append("\\r");
-                case '\t' -> b.append("\\t");
-                default -> { if (c < 0x20) b.append(String.format("\\u%04x", (int) c)); else b.append(c); }
-            }
-        }
-        return b.toString();
     }
 
     // ---------------- save helper ----------------

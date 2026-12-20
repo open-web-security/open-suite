@@ -4,7 +4,7 @@ import opensuite.core.Escapes;
 import opensuite.core.Issue;
 import opensuite.engine.ZapApi;
 import opensuite.engine.ZapEngine;
-import opensuite.spider.Cdp.JsonValue;
+import opensuite.core.JsonValue;
 import opensuite.ui.Theme;
 import opensuite.ui.Ui;
 

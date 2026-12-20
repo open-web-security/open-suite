@@ -1,8 +1,8 @@
 package opensuite.proxy;
 
+import opensuite.core.Json;
 import opensuite.core.Debug;
-import opensuite.spider.Cdp;
-import opensuite.spider.Cdp.JsonValue;
+import opensuite.core.JsonValue;
 
 import java.io.ByteArrayOutputStream;
 import java.io.File;
@@ -179,7 +179,7 @@ public final class NewTabPage {
                     mine.attaching.put(n, e.getKey());
                     try {
                         write(to, "{\"id\":" + n + ",\"method\":\"Target.attachToTarget\",\"params\":{\"targetId\":\""
-                                + Cdp.jsonEscape(e.getKey()) + "\",\"flatten\":true}}");
+                                + Json.escape(e.getKey()) + "\",\"flatten\":true}}");
                     } catch (IOException gone) { return; }
                 }
             }, "opensuite-first-page");
@@ -241,18 +241,18 @@ public final class NewTabPage {
             if (e.getValue().equals(site) || e.getValue().startsWith(site + "/")) { page = e.getKey(); break; }
         if (page == null) return out;
         try {
-            JsonValue attached = ask(l, null, "Target.attachToTarget", "{\"targetId\":\"" + Cdp.jsonEscape(page) + "\",\"flatten\":true}");
+            JsonValue attached = ask(l, null, "Target.attachToTarget", "{\"targetId\":\"" + Json.escape(page) + "\",\"flatten\":true}");
             String session = attached == null ? null : text(attached.get("sessionId"));
             if (session == null) return out;
             try {
                 JsonValue got = ask(l, session, "Runtime.evaluate", "{\"returnByValue\":true,\"expression\":\""
-                        + Cdp.jsonEscape("JSON.stringify({l:Object.assign({},localStorage),s:Object.assign({},sessionStorage)})") + "\"}");
+                        + Json.escape("JSON.stringify({l:Object.assign({},localStorage),s:Object.assign({},sessionStorage)})") + "\"}");
                 JsonValue result = got == null ? null : got.get("result");
                 String json = result == null ? null : text(result.get("value"));
                 if (json != null) readStorage(json, out);
             } finally {
                 write(l.to, "{\"id\":" + l.ids.incrementAndGet() + ",\"method\":\"Target.detachFromTarget\",\"params\":{\"sessionId\":\""
-                        + Cdp.jsonEscape(session) + "\"}}");
+                        + Json.escape(session) + "\"}}");
             }
         } catch (Exception e) {
             Debug.log("reading browser storage: " + e);
@@ -279,7 +279,7 @@ public final class NewTabPage {
         java.util.concurrent.CompletableFuture<JsonValue> f = new java.util.concurrent.CompletableFuture<>();
         l.asked.put(n, f);
         try {
-            write(l.to, "{\"id\":" + n + (session == null ? "" : ",\"sessionId\":\"" + Cdp.jsonEscape(session) + "\"")
+            write(l.to, "{\"id\":" + n + (session == null ? "" : ",\"sessionId\":\"" + Json.escape(session) + "\"")
                     + ",\"method\":\"" + method + "\",\"params\":" + params + "}");
             return f.get(3, java.util.concurrent.TimeUnit.SECONDS);
         } finally {
@@ -338,7 +338,7 @@ public final class NewTabPage {
             int n = ids.incrementAndGet();
             attaching.put(n, id);
             write(to, "{\"id\":" + n + ",\"method\":\"Target.attachToTarget\",\"params\":{\"targetId\":\""
-                    + Cdp.jsonEscape(id) + "\",\"flatten\":true}}");
+                    + Json.escape(id) + "\",\"flatten\":true}}");
             return;
         }
         JsonValue idv = m.get("id");
@@ -352,10 +352,10 @@ public final class NewTabPage {
         String session = result == null ? null : text(result.get("sessionId"));
         if (session == null) return;
         String where = waiting == null ? null : waiting.goTo.remove(target);
-        write(to, "{\"id\":" + ids.incrementAndGet() + ",\"sessionId\":\"" + Cdp.jsonEscape(session)
-                + "\",\"method\":\"Page.navigate\",\"params\":{\"url\":\"" + Cdp.jsonEscape(where != null ? where : startPage) + "\"}}");
+        write(to, "{\"id\":" + ids.incrementAndGet() + ",\"sessionId\":\"" + Json.escape(session)
+                + "\",\"method\":\"Page.navigate\",\"params\":{\"url\":\"" + Json.escape(where != null ? where : startPage) + "\"}}");
         write(to, "{\"id\":" + ids.incrementAndGet() + ",\"method\":\"Target.detachFromTarget\",\"params\":{\"sessionId\":\""
-                + Cdp.jsonEscape(session) + "\"}}");
+                + Json.escape(session) + "\"}}");
     }
 
     private static String text(JsonValue v) { return v != null && v.isString() ? v.asString() : null; }

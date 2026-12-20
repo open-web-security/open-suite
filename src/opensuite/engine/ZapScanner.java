@@ -13,7 +13,7 @@ import opensuite.core.Issue;
 import opensuite.core.LogEntry;
 import opensuite.core.ScanTask;
 import opensuite.core.SuiteContext;
-import opensuite.spider.Cdp.JsonValue;
+import opensuite.core.JsonValue;
 
 /**
  * Drives a crawl-then-audit against the ZAP engine and maps everything it finds

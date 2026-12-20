@@ -4,7 +4,7 @@ import opensuite.core.Bytes;
 import opensuite.core.HttpClient;
 import opensuite.core.HttpMessage;
 import opensuite.core.HttpService;
-import opensuite.spider.Cdp.JsonValue;
+import opensuite.core.JsonValue;
 
 import java.net.URI;
 import java.net.URLEncoder;

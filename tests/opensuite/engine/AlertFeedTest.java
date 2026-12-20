@@ -2,7 +2,7 @@ package opensuite.engine;
 
 import com.sun.net.httpserver.HttpServer;
 import opensuite.gate.GateRules;
-import opensuite.spider.Cdp.JsonValue;
+import opensuite.core.JsonValue;
 import opensuite.testkit.Expect;
 import opensuite.testkit.Harness;
 

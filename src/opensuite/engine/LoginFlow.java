@@ -1,5 +1,6 @@
 package opensuite.engine;
 
+import opensuite.core.Json;
 import opensuite.core.Bytes;
 import opensuite.core.HttpClient;
 import opensuite.core.HttpMessage;
@@ -73,10 +74,10 @@ public final class LoginFlow {
                 String body = req.bodyText();
                 String ct = String.valueOf(req.header("Content-Type")).toLowerCase(Locale.ROOT);
                 boolean json = ct.contains("json");
-                String encPass = json ? jsonString(pass) : form(pass);
+                String encPass = json ? Json.escape(pass) : form(pass);
                 if (!body.contains(encPass)) continue;
                 String marked = body.replace(encPass, PASS);
-                String encUser = json ? jsonString(user) : form(user);
+                String encUser = json ? Json.escape(user) : form(user);
                 if (!user.isEmpty()) marked = marked.replace(encUser, USER);
                 Template t = new Template();
                 t.service = e.service();
@@ -284,19 +285,4 @@ public final class LoginFlow {
 
     static String form(String s) { return URLEncoder.encode(s == null ? "" : s, StandardCharsets.UTF_8); }
 
-    /** The text as it stands inside a JSON string, without the quotes. */
-    static String jsonString(String s) {
-        StringBuilder sb = new StringBuilder();
-        for (char c : (s == null ? "" : s).toCharArray()) {
-            switch (c) {
-                case '"' -> sb.append("\\\"");
-                case '\\' -> sb.append("\\\\");
-                case '\n' -> sb.append("\\n");
-                case '\r' -> sb.append("\\r");
-                case '\t' -> sb.append("\\t");
-                default -> sb.append(c);
-            }
-        }
-        return sb.toString();
-    }
 }

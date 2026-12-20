@@ -1,5 +1,6 @@
 package opensuite.proxy;
 
+import opensuite.core.Json;
 import opensuite.core.Bytes;
 import opensuite.core.Debug;
 import opensuite.core.HttpClient;
@@ -7,8 +8,7 @@ import opensuite.core.HttpMessage;
 import opensuite.core.HttpService;
 import opensuite.core.Os;
 import opensuite.core.Settings;
-import opensuite.spider.Cdp;
-import opensuite.spider.Cdp.JsonValue;
+import opensuite.core.JsonValue;
 
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayInputStream;
@@ -406,7 +406,7 @@ public final class RenderBrowser {
         int status = m.statusCode();
         if (page || status < 100 || status > 599) status = 200;
         StringBuilder b = new StringBuilder(512);
-        b.append("{\"requestId\":\"").append(Cdp.jsonEscape(requestId)).append("\",\"responseCode\":").append(status)
+        b.append("{\"requestId\":\"").append(Json.escape(requestId)).append("\",\"responseCode\":").append(status)
          .append(",\"responseHeaders\":[");
         boolean any = false;
         List<String> lines = m.headerLines();
@@ -417,7 +417,7 @@ public final class RenderBrowser {
             if (dropped(name, page) || !token(name) || !plain(value)) continue;
             if (any) b.append(',');
             any = true;
-            b.append("{\"name\":\"").append(Cdp.jsonEscape(name)).append("\",\"value\":\"").append(Cdp.jsonEscape(value)).append("\"}");
+            b.append("{\"name\":\"").append(Json.escape(name)).append("\",\"value\":\"").append(Json.escape(value)).append("\"}");
         }
         b.append("],\"body\":\"");
         // The body is written once, into the message itself.
@@ -859,7 +859,7 @@ public final class RenderBrowser {
         String target = text(ask(r, null, "Target.createTarget", "{\"url\":\"about:blank\"}", 10_000).get("targetId"));
         if (target == null) throw new IOException("the browser opened no page");
         try {
-            String session = text(ask(r, null, "Target.attachToTarget", "{\"targetId\":\"" + Cdp.jsonEscape(target) + "\",\"flatten\":true}", 10_000).get("sessionId"));
+            String session = text(ask(r, null, "Target.attachToTarget", "{\"targetId\":\"" + Json.escape(target) + "\",\"flatten\":true}", 10_000).get("sessionId"));
             if (session == null) throw new IOException("the browser gave no session");
             r.spending = session;
             ask(r, session, "Log.enable", "{}", 10_000);
@@ -877,7 +877,7 @@ public final class RenderBrowser {
             Debug.log("render browser: " + text(said.get("entry") == null ? null : said.get("entry").get("text")));
         } finally {
             r.spending = null;
-            tell(r, null, "Target.closeTarget", "{\"targetId\":\"" + Cdp.jsonEscape(target) + "\"}");
+            tell(r, null, "Target.closeTarget", "{\"targetId\":\"" + Json.escape(target) + "\"}");
         }
     }
     /**
@@ -924,7 +924,7 @@ public final class RenderBrowser {
         boolean asked = false;
         try {
             target = text(ask(r, null, "Target.createTarget", "{\"url\":\"about:blank\"}", 10_000).get("targetId"));
-            String session = text(ask(r, null, "Target.attachToTarget", "{\"targetId\":\"" + Cdp.jsonEscape(target) + "\",\"flatten\":true}", 10_000).get("sessionId"));
+            String session = text(ask(r, null, "Target.attachToTarget", "{\"targetId\":\"" + Json.escape(target) + "\",\"flatten\":true}", 10_000).get("sessionId"));
             if (session != null) {
                 r.asking = session;
                 ask(r, session, "Fetch.enable", EVERY_REQUEST, 10_000);
@@ -940,7 +940,7 @@ public final class RenderBrowser {
             Debug.log("render browser did not say what it is: " + e);
         } finally {
             r.asking = null;
-            if (target != null) tell(r, null, "Target.closeTarget", "{\"targetId\":\"" + Cdp.jsonEscape(target) + "\"}");
+            if (target != null) tell(r, null, "Target.closeTarget", "{\"targetId\":\"" + Json.escape(target) + "\"}");
         }
         return new Identity(withWindow(r.reported), hints, asked);
     }
@@ -1375,7 +1375,7 @@ public final class RenderBrowser {
     /** The parameters go out as they are, beside the rest of the message: a large answer is not copied to be sent. */
     private static void tell(Running r, int id, String session, String method, byte[] params) throws IOException {
         if (r.closed) throw new IOException("the browser closed");
-        r.wire.send(("{\"id\":" + id + (session == null ? "" : ",\"sessionId\":\"" + Cdp.jsonEscape(session) + "\"")
+        r.wire.send(("{\"id\":" + id + (session == null ? "" : ",\"sessionId\":\"" + Json.escape(session) + "\"")
                 + ",\"method\":\"" + method + "\",\"params\":").getBytes(StandardCharsets.UTF_8), params, CLOSING);
     }
 
@@ -1401,7 +1401,7 @@ public final class RenderBrowser {
             if (method.equals("Fetch.requestPaused")) {
                 r.told.complete(params);
                 String id = text(params.get("requestId"));
-                if (id != null) tell(r, session, "Fetch.failRequest", "{\"requestId\":\"" + Cdp.jsonEscape(id) + "\",\"errorReason\":\"BlockedByClient\"}");
+                if (id != null) tell(r, session, "Fetch.failRequest", "{\"requestId\":\"" + Json.escape(id) + "\",\"errorReason\":\"BlockedByClient\"}");
             }
             return;
         }
@@ -1445,7 +1445,7 @@ public final class RenderBrowser {
         String context = text(info.get("browserContextId")), target = text(info.get("targetId"));
         Job j = context == null ? null : r.contexts.get(context);
         if (j == null || target == null || target.equals(j.target)) return;
-        tell(r, null, "Target.closeTarget", "{\"targetId\":\"" + Cdp.jsonEscape(target) + "\"}");
+        tell(r, null, "Target.closeTarget", "{\"targetId\":\"" + Json.escape(target) + "\"}");
     }
 
     /** The browser's picture of a page that has changed. It sends the next once this one is acknowledged. */
@@ -1513,14 +1513,14 @@ public final class RenderBrowser {
             return;
         }
         if (v == Verdict.STAY) {
-            tell(r, session, "Fetch.fulfillRequest", "{\"requestId\":\"" + Cdp.jsonEscape(id) + "\",\"responseCode\":204,\"responseHeaders\":[]}");
+            tell(r, session, "Fetch.fulfillRequest", "{\"requestId\":\"" + Json.escape(id) + "\",\"responseCode\":204,\"responseHeaders\":[]}");
             return;
         }
         // Only a GET is ever made for a page, and it is the suite's own: a request of another kind is not sent.
         if (v == Verdict.FETCH && method != null && !method.equals("GET")) v = Verdict.REFUSE;
         if (v == Verdict.REFUSE || !j.page.fetch) {
             if (v == Verdict.FETCH) j.held.incrementAndGet();
-            tell(r, session, "Fetch.failRequest", "{\"requestId\":\"" + Cdp.jsonEscape(id) + "\",\"errorReason\":\"BlockedByClient\"}");
+            tell(r, session, "Fetch.failRequest", "{\"requestId\":\"" + Json.escape(id) + "\",\"errorReason\":\"BlockedByClient\"}");
             return;
         }
         j.requests.incrementAndGet();
@@ -1534,10 +1534,10 @@ public final class RenderBrowser {
                 HttpMessage got = fetched(url, r.userAgent, r.hints, r.ownPort, mine);
                 if (j.done || r.closed) return;
                 if (got != null) fulfil(r, session, id, got, false);
-                else tell(r, session, "Fetch.failRequest", "{\"requestId\":\"" + Cdp.jsonEscape(id) + "\",\"errorReason\":\"Failed\"}");
+                else tell(r, session, "Fetch.failRequest", "{\"requestId\":\"" + Json.escape(id) + "\",\"errorReason\":\"Failed\"}");
             } catch (Throwable e) {
                 // Whatever went wrong, the page is not left waiting for an answer.
-                tell(r, session, "Fetch.failRequest", "{\"requestId\":\"" + Cdp.jsonEscape(id) + "\",\"errorReason\":\"Failed\"}");
+                tell(r, session, "Fetch.failRequest", "{\"requestId\":\"" + Json.escape(id) + "\",\"errorReason\":\"Failed\"}");
             } finally {
                 j.sends.remove(mine);
                 settled(j);
@@ -1548,7 +1548,7 @@ public final class RenderBrowser {
         } catch (java.util.concurrent.RejectedExecutionException full) {
             // More waiting than a page is allowed, or the page has been let go.
             settled(j);
-            tell(r, session, "Fetch.failRequest", "{\"requestId\":\"" + Cdp.jsonEscape(id) + "\",\"errorReason\":\"Failed\"}");
+            tell(r, session, "Fetch.failRequest", "{\"requestId\":\"" + Json.escape(id) + "\",\"errorReason\":\"Failed\"}");
         }
     }
 
@@ -1582,7 +1582,7 @@ public final class RenderBrowser {
         } catch (Throwable e) {
             // Too large to hand over, packed in a way not undone here, or the browser would not take it:
             // the request fails, and the page is not left waiting.
-            tell(r, session, "Fetch.failRequest", "{\"requestId\":\"" + Cdp.jsonEscape(id) + "\",\"errorReason\":\"Failed\"}");
+            tell(r, session, "Fetch.failRequest", "{\"requestId\":\"" + Json.escape(id) + "\",\"errorReason\":\"Failed\"}");
         } finally {
             if (room > 0) HANDING.release(room);
         }
@@ -1594,14 +1594,14 @@ public final class RenderBrowser {
         Job j = new Job(page);
         j.context = text(ask(r, null, "Target.createBrowserContext", "{\"disposeOnDetach\":true}").get("browserContextId"));
         if (j.context == null) throw new IOException("the browser gave no context for the page");
-        String ctx = Cdp.jsonEscape(j.context);
+        String ctx = Json.escape(j.context);
         boolean watched = false;
         try {
             // Nothing the page offers is saved to this computer.
             ask(r, null, "Browser.setDownloadBehavior", "{\"behavior\":\"deny\",\"browserContextId\":\"" + ctx + "\"}");
             j.target = text(ask(r, null, "Target.createTarget", "{\"url\":\"about:blank\",\"browserContextId\":\"" + ctx
                     + "\",\"width\":" + page.width + ",\"height\":" + HEIGHT + "}").get("targetId"));
-            j.session = text(ask(r, null, "Target.attachToTarget", "{\"targetId\":\"" + Cdp.jsonEscape(j.target) + "\",\"flatten\":true}").get("sessionId"));
+            j.session = text(ask(r, null, "Target.attachToTarget", "{\"targetId\":\"" + Json.escape(j.target) + "\",\"flatten\":true}").get("sessionId"));
             if (j.session == null) throw new IOException("the browser gave no session for the page");
             r.jobs.put(j.session, j);
             r.contexts.put(j.context, j);
@@ -1613,7 +1613,7 @@ public final class RenderBrowser {
                     + ",\"deviceScaleFactor\":" + page.scale + ",\"mobile\":false}");
             // The browser says so each time what the page shows has changed.
             ask(r, j.session, "Page.startScreencast", "{\"format\":\"png\"}");
-            JsonValue went = ask(r, j.session, "Page.navigate", "{\"url\":\"" + Cdp.jsonEscape(page.url) + "\"}", loadMs);
+            JsonValue went = ask(r, j.session, "Page.navigate", "{\"url\":\"" + Json.escape(page.url) + "\"}", loadMs);
             String failed = went == null ? null : text(went.get("errorText"));
             // A response the browser would save rather than show, or an address it will not open.
             if (failed != null && !failed.isEmpty()) throw new Unavailable("The browser does not show this response.", false, true);
@@ -1674,7 +1674,7 @@ public final class RenderBrowser {
         r.contexts.values().removeIf(other -> other == j);
         stop(j.fetchers);
         for (HttpClient.Cancel c : j.sends) c.cancel();
-        if (!r.closed && j.context != null) tell(r, null, "Target.disposeBrowserContext", "{\"browserContextId\":\"" + Cdp.jsonEscape(j.context) + "\"}");
+        if (!r.closed && j.context != null) tell(r, null, "Target.disposeBrowserContext", "{\"browserContextId\":\"" + Json.escape(j.context) + "\"}");
         lastUsed = System.currentTimeMillis();
     }
 }

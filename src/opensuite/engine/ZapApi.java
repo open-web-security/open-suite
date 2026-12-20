@@ -11,7 +11,7 @@ import java.util.List;
 import java.util.Map;
 
 import opensuite.core.Debug;
-import opensuite.spider.Cdp.JsonValue;
+import opensuite.core.JsonValue;
 
 /**
  * Thin client for the ZAP JSON API over the loopback.

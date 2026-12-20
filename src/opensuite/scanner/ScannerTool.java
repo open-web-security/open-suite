@@ -5,7 +5,7 @@ import opensuite.core.SuiteContext;
 import opensuite.core.ToolModule;
 import opensuite.engine.ZapApi;
 import opensuite.engine.ZapEngine;
-import opensuite.spider.Cdp.JsonValue;
+import opensuite.core.JsonValue;
 import opensuite.ui.Ui;
 
 import javax.swing.*;

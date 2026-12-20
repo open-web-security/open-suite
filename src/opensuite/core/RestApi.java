@@ -357,9 +357,9 @@ public final class RestApi {
             StringBuilder sb = new StringBuilder("[");
             for (Issue i : kinds.values()) {
                 if (sb.length() > 1) sb.append(',');
-                sb.append("{\"name\":").append(str(i.title())).append(",\"issue_type_id\":").append(i.moduleId())
-                  .append(",\"description\":").append(str(i.background())).append(",\"remediation\":").append(str(i.remediation()))
-                  .append(",\"references\":").append(str(i.references())).append('}');
+                sb.append("{\"name\":").append(Json.quote(i.title())).append(",\"issue_type_id\":").append(i.moduleId())
+                  .append(",\"description\":").append(Json.quote(i.background())).append(",\"remediation\":").append(Json.quote(i.remediation()))
+                  .append(",\"references\":").append(Json.quote(i.references())).append('}');
             }
             return ok(sb.append(']').toString());
         }
@@ -378,8 +378,8 @@ public final class RestApi {
                 LogEntry e = all.get(i);
                 if (sb.length() > 1) sb.append(',');
                 HttpMessage rq = e.request(), rp = e.response();
-                sb.append("{\"tool\":").append(str(e.tool())).append(",\"url\":").append(str(e.service().url() + (rq == null ? "" : rq.requestTarget())))
-                  .append(",\"method\":").append(str(rq == null ? "" : rq.method()))
+                sb.append("{\"tool\":").append(Json.quote(e.tool())).append(",\"url\":").append(Json.quote(e.service().url() + (rq == null ? "" : rq.requestTarget())))
+                  .append(",\"method\":").append(Json.quote(rq == null ? "" : rq.method()))
                   .append(",\"status\":").append(rp == null ? 0 : rp.statusCode())
                   .append(",\"length\":").append(rp == null ? 0 : rp.length())
                   .append(",\"time\":").append(e.time() == null ? 0 : e.time().getTime()).append('}');
@@ -442,11 +442,11 @@ public final class RestApi {
                     try { if (URI.create(u).getHost().equalsIgnoreCase(i.host())) { found.add(i); break; } } catch (Exception ignored) { }
                 }
             }
-            return ok("{\"task_id\":" + parts.get(1) + ",\"scan_status\":" + str(status)
+            return ok("{\"task_id\":" + parts.get(1) + ",\"scan_status\":" + Json.quote(status)
                     + ",\"scan_metrics\":{\"audit_requests_made\":" + requests + ",\"audit_queue_items_completed\":" + done
                     + ",\"audit_queue_items_waiting\":" + Math.max(0, total - done) + ",\"issue_events\":" + found.size() + "}"
                     + ",\"issue_events\":" + issues(found)
-                    + ("failed".equals(status) ? ",\"message\":" + str(failure) : "") + "}");
+                    + ("failed".equals(status) ? ",\"message\":" + Json.quote(failure) : "") + "}");
         }
         return error("404 Not Found", "Unknown path. GET /v0.1/ lists the endpoints.");
     }
@@ -531,34 +531,18 @@ public final class RestApi {
         StringBuilder sb = new StringBuilder("[");
         for (Issue i : list) {
             if (sb.length() > 1) sb.append(',');
-            sb.append("{\"name\":").append(str(i.title())).append(",\"severity\":").append(str(i.severity().label().toLowerCase(Locale.ROOT)))
-              .append(",\"confidence\":").append(str(i.confidence().label().toLowerCase(Locale.ROOT)))
-              .append(",\"origin\":").append(str(i.service() == null ? "" : i.service().url())).append(",\"path\":").append(str(i.path()))
-              .append(",\"parameter\":").append(str(i.param())).append(",\"description\":").append(str(i.detail()))
-              .append(",\"evidence\":").append(str(i.evidence())).append('}');
+            sb.append("{\"name\":").append(Json.quote(i.title())).append(",\"severity\":").append(Json.quote(i.severity().label().toLowerCase(Locale.ROOT)))
+              .append(",\"confidence\":").append(Json.quote(i.confidence().label().toLowerCase(Locale.ROOT)))
+              .append(",\"origin\":").append(Json.quote(i.service() == null ? "" : i.service().url())).append(",\"path\":").append(Json.quote(i.path()))
+              .append(",\"parameter\":").append(Json.quote(i.param())).append(",\"description\":").append(Json.quote(i.detail()))
+              .append(",\"evidence\":").append(Json.quote(i.evidence())).append('}');
         }
         return sb.append(']').toString();
     }
 
     private static String[] ok(String json) { return new String[] { "200 OK", json }; }
-    private static String[] error(String status, String message) { return new String[] { status, "{\"error\":" + str(message) + "}" }; }
+    private static String[] error(String status, String message) { return new String[] { status, "{\"error\":" + Json.quote(message) + "}" }; }
 
-    static String str(String s) {
-        if (s == null) return "\"\"";
-        StringBuilder sb = new StringBuilder("\"");
-        for (int i = 0; i < s.length(); i++) {
-            char ch = s.charAt(i);
-            switch (ch) {
-                case '"' -> sb.append("\\\"");
-                case '\\' -> sb.append("\\\\");
-                case '\n' -> sb.append("\\n");
-                case '\r' -> sb.append("\\r");
-                case '\t' -> sb.append("\\t");
-                default -> { if (ch < 0x20) sb.append(String.format("\\u%04x", (int) ch)); else sb.append(ch); }
-            }
-        }
-        return sb.append('"').toString();
-    }
 
     // ---- keys ----
 

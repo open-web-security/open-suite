@@ -1,7 +1,8 @@
 package opensuite.engine;
 
+import opensuite.core.Json;
 import opensuite.spider.Cdp;
-import opensuite.spider.Cdp.JsonValue;
+import opensuite.core.JsonValue;
 
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayInputStream;
@@ -115,7 +116,7 @@ public final class CrawlWatch {
             String name = e.getKey().substring(e.getKey().indexOf(':') + 1);
             StringBuilder to = s ? session : local;
             if (to.length() > 1) to.append(',');
-            to.append('"').append(opensuite.spider.Cdp.jsonEscape(name)).append("\":\"").append(opensuite.spider.Cdp.jsonEscape(e.getValue())).append('"');
+            to.append('"').append(Json.escape(name)).append("\":\"").append(Json.escape(e.getValue())).append('"');
         }
         return "(function(l,s){var n=0;try{for(var k in l){if(localStorage.getItem(k)===null){localStorage.setItem(k,l[k]);n++;}}"
                 + "for(var j in s){if(sessionStorage.getItem(j)===null){sessionStorage.setItem(j,s[j]);n++;}}}catch(e){}"
@@ -139,7 +140,7 @@ public final class CrawlWatch {
                 Cdp cdp = null;
                 try {
                     cdp = Cdp.connect(p.socket());
-                    cdp.send("Runtime.evaluate", "{\"expression\":\"" + opensuite.spider.Cdp.jsonEscape(seedScript(items)) + "\"}");
+                    cdp.send("Runtime.evaluate", "{\"expression\":\"" + Json.escape(seedScript(items)) + "\"}");
                 } catch (RuntimeException e) {
                     seeded.remove(p.id() + "\n" + site);   // the page was not ready: tried again on the next look
                 } finally {

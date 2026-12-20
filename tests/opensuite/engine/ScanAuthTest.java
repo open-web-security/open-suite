@@ -152,6 +152,16 @@ public final class ScanAuthTest {
             Expect.equal(tj.request.bodyText(), "{\"username\":\"" + LoginFlow.USER + "\",\"password\":\"" + LoginFlow.PASS + "\"}", "marked");
         });
 
+        Harness.test("a JSON login whose password holds a line break, a tab or a control character is still recognised", () -> {
+            String pass = "a\nb\tc\u0001d\"e";
+            List<LogEntry> j = new ArrayList<>();
+            j.add(entry("proxy", api, "POST /auth HTTP/1.1\r\nHost: api.test\r\nContent-Type: application/json\r\nContent-Length: 60\r\n\r\n"
+                    + "{\"username\":\"bob\",\"password\":\"a\\nb\\tc\\u0001d\\\"e\"}"));
+            LoginFlow.Template t = LoginFlow.fromHistory(j, Set.of(api.url()), "bob", pass);
+            Expect.notNull(t, "found by the way a JSON client writes it");
+            Expect.equal(t.request.bodyText(), "{\"username\":\"" + LoginFlow.USER + "\",\"password\":\"" + LoginFlow.PASS + "\"}", "marked");
+        });
+
         Harness.test("cookies are taken from a page's answers, and a login form is known", () -> {
             Map<String, String> jar = new LinkedHashMap<>();
             jar.put("pre", "1");

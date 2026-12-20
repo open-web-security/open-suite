@@ -112,8 +112,8 @@ public final class BodyEncoding {
                 sb.append('{');
                 for (int i = 0; i < fields.size(); i++) {
                     if (i > 0) sb.append(',');
-                    sb.append('"').append(opensuite.spider.Cdp.jsonEscape(fields.get(i)[0])).append("\":\"")
-                      .append(opensuite.spider.Cdp.jsonEscape(fields.get(i)[1])).append('"');
+                    sb.append('"').append(Json.escape(fields.get(i)[0])).append("\":\"")
+                      .append(Json.escape(fields.get(i)[1])).append('"');
                 }
                 sb.append('}');
                 req.setHeader("Content-Type", "application/json");
@@ -127,7 +127,7 @@ public final class BodyEncoding {
     /** The top-level names and values of a JSON object, or null when the body is not one. */
     static List<String[]> parseJson(String body) {
         try {
-            opensuite.spider.Cdp.JsonValue v = opensuite.spider.Cdp.JsonValue.parse(body);
+            JsonValue v = JsonValue.parse(body);
             if (v == null || !v.isObject()) return null;
             List<String[]> out = new ArrayList<>();
             for (String k : v.keys()) {

@@ -1,5 +1,6 @@
 package opensuite.decoder;
 
+import opensuite.core.Json;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Map;
@@ -24,8 +25,8 @@ final class JwtSignOp implements CryptoOp {
         if (claims.length == 0) throw new Transforms.Failure("there are no claims to sign: the data is empty");
         StringBuilder header = new StringBuilder("{\"alg\":\"" + a + "\"");
         String typ = CryptoOps.get(v, "typ").strip(), kid = CryptoOps.get(v, "kid").strip();
-        if (!typ.isEmpty()) header.append(",\"typ\":").append(Jwt.json(typ));
-        if (!kid.isEmpty()) header.append(",\"kid\":").append(Jwt.json(kid));
+        if (!typ.isEmpty()) header.append(",\"typ\":").append(Json.quote(typ));
+        if (!kid.isEmpty()) header.append(",\"kid\":").append(Json.quote(kid));
         header.append('}');
         String signingInput = Jwt.b64(header.toString().getBytes(StandardCharsets.UTF_8)) + "." + Jwt.b64(claims);
         String key = CryptoOps.get(v, "key");

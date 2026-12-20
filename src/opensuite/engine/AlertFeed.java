@@ -1,7 +1,7 @@
 package opensuite.engine;
 
 import opensuite.core.HttpService;
-import opensuite.spider.Cdp.JsonValue;
+import opensuite.core.JsonValue;
 
 import java.util.ArrayList;
 import java.util.List;

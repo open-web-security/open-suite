@@ -1,7 +1,7 @@
 package opensuite.proxy;
 
-import opensuite.spider.Cdp;
-import opensuite.spider.Cdp.JsonValue;
+import opensuite.core.Json;
+import opensuite.core.JsonValue;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -197,7 +197,7 @@ public final class BrowserFlags {
         var fields = new java.util.StringJoiner(",", "{", "}");
         for (String key : keys) {
             String value = merge(current.get(key), overrides.get(key));
-            fields.add('"' + Cdp.jsonEscape(key) + "\":" + value);
+            fields.add('"' + Json.escape(key) + "\":" + value);
         }
         return fields.toString();
     }

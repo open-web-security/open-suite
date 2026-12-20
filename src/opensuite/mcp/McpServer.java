@@ -1,9 +1,10 @@
 package opensuite.mcp;
 
+import opensuite.core.Json;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
 import opensuite.core.SuiteContext;
-import opensuite.spider.Cdp.JsonValue;
+import opensuite.core.JsonValue;
 
 import java.io.IOException;
 import java.net.InetSocketAddress;
@@ -342,7 +343,7 @@ public final class McpServer implements AutoCloseable {
         return new Reply(400, """
                 {"jsonrpc":"2.0","id":%s,"error":{"code":-32022,"message":"Unsupported protocol version",
                 "data":{"supported":%s,"requested":%s}}}
-                """.formatted(id, SUPPORTED_VERSIONS, quote(version)));
+                """.formatted(id, SUPPORTED_VERSIONS, Json.quote(version)));
     }
 
     private static String initialize(JsonValue params) {
@@ -463,11 +464,11 @@ public final class McpServer implements AutoCloseable {
     private static String scopeRules(java.util.List<opensuite.core.Scope.Rule> rules) {
         var result = new java.util.StringJoiner(",");
         for (var rule : rules) {
-            result.add("{\"enabled\":" + rule.enabled + ",\"protocol\":" + quote(rule.protocol == null ? "" : rule.protocol)
-                    + ",\"host\":" + quote(rule.host == null ? "" : rule.host)
-                    + ",\"port\":" + quote(rule.port == null ? "" : rule.port)
-                    + ",\"file\":" + quote(rule.file == null ? "" : rule.file)
-                    + ",\"prefix\":" + (rule.prefix == null ? "null" : quote(rule.prefix))
+            result.add("{\"enabled\":" + rule.enabled + ",\"protocol\":" + Json.quote(rule.protocol == null ? "" : rule.protocol)
+                    + ",\"host\":" + Json.quote(rule.host == null ? "" : rule.host)
+                    + ",\"port\":" + Json.quote(rule.port == null ? "" : rule.port)
+                    + ",\"file\":" + Json.quote(rule.file == null ? "" : rule.file)
+                    + ",\"prefix\":" + (rule.prefix == null ? "null" : Json.quote(rule.prefix))
                     + ",\"subdomains\":" + rule.subdomains + "}");
         }
         return result.toString();
@@ -478,8 +479,8 @@ public final class McpServer implements AutoCloseable {
         var settings = context.settings();
         return toolResult("""
                 {"user_options":{"editorFont":%s,"releaseChannel":%s}}
-                """.formatted(quote(settings.get("editor.font", "Monospaced " + opensuite.ui.Theme.FONT_SIZE + "pt")),
-                quote(settings.get("updates.channel", "Stable"))).strip());
+                """.formatted(Json.quote(settings.get("editor.font", "Monospaced " + opensuite.ui.Theme.FONT_SIZE + "pt")),
+                Json.quote(settings.get("updates.channel", "Stable"))).strip());
     }
 
     private static void requireEmpty(JsonValue arguments) {
@@ -698,7 +699,7 @@ public final class McpServer implements AutoCloseable {
         String pattern = regex ? string(arguments.get("regex")) : "";
         if (pattern == null) throw new IllegalArgumentException();
         return JsonValue.parse("{\"offset\":" + offset + ",\"limit\":" + count
-                + ",\"search\":" + quote(pattern) + ",\"regex\":" + regex + ",\"searchContent\":true}");
+                + ",\"search\":" + Json.quote(pattern) + ",\"regex\":" + regex + ",\"searchContent\":true}");
     }
 
     private static String exchangeFields(opensuite.core.HttpMessage request, opensuite.core.HttpMessage response) {
@@ -706,7 +707,7 @@ public final class McpServer implements AutoCloseable {
     }
 
     private static String organizerFields(opensuite.organizer.OrganizerItem item) {
-        return exchangeFields(item.request, item.response) + ",\"notes\":" + quote(item.notes);
+        return exchangeFields(item.request, item.response) + ",\"notes\":" + Json.quote(item.notes);
     }
 
     private static String framePayload(opensuite.core.WebSocketMessage frame) {
@@ -738,16 +739,16 @@ public final class McpServer implements AutoCloseable {
     private static String organizerRow(opensuite.organizer.OrganizerItem item) {
         return """
                 {"caption":%s,"collection":%s,"status":%s,"host":%s,"path":%s,"time":%d}
-                """.formatted(quote(item.caption), quote(item.collection()), quote(item.statusLabel()),
-                quote(item.host()), quote(item.path()), item.time).strip();
+                """.formatted(Json.quote(item.caption), Json.quote(item.collection()), Json.quote(item.statusLabel()),
+                Json.quote(item.host()), Json.quote(item.path()), item.time).strip();
     }
 
     private static String issueRow(opensuite.core.Issue issue) {
         var service = issue.service();
         return """
                 {"title":%s,"severity":%s,"confidence":%s,"origin":%s,"path":%s,"time":%d}
-                """.formatted(quote(issue.title()), quote(issue.severityLabel()), quote(issue.confidence().label()),
-                quote(service == null ? "" : service.url()), quote(issue.path()), issue.time()).strip();
+                """.formatted(Json.quote(issue.title()), Json.quote(issue.severityLabel()), Json.quote(issue.confidence().label()),
+                Json.quote(service == null ? "" : service.url()), Json.quote(issue.path()), issue.time()).strip();
     }
 
     private String issueDetails(JsonValue arguments) {
@@ -759,20 +760,20 @@ public final class McpServer implements AutoCloseable {
     }
 
     private static String issueFields(opensuite.core.Issue issue) {
-        String tags = String.join(",", issue.tags().stream().map(McpServer::quote).toList());
+        String tags = String.join(",", issue.tags().stream().map(Json::quote).toList());
         return """
                 "detail":%s,"background":%s,"remediation":%s,
                 "references":%s,"cwe":%d,"wasc":%d,"tags":[%s],"falsePositive":%s
-                """.formatted(quote(issue.detail()), quote(issue.background()),
-                quote(issue.remediation()), quote(issue.references()), issue.cwe(), issue.wasc(), tags,
+                """.formatted(Json.quote(issue.detail()), Json.quote(issue.background()),
+                Json.quote(issue.remediation()), Json.quote(issue.references()), issue.cwe(), issue.wasc(), tags,
                 issue.falsePositive()).strip();
     }
 
     static String interactionRow(opensuite.oast.Interaction interaction) {
         return """
                 {"protocol":%s,"remoteAddress":%s,"timestamp":%s,"queryType":%s,"receivedAt":%d}
-                """.formatted(quote(interaction.protocol()), quote(interaction.remoteAddress()),
-                quote(interaction.timestamp()), quote(interaction.queryType()), interaction.receivedAt()).strip();
+                """.formatted(Json.quote(interaction.protocol()), Json.quote(interaction.remoteAddress()),
+                Json.quote(interaction.timestamp()), Json.quote(interaction.queryType()), interaction.receivedAt()).strip();
     }
 
     private String generateCollaboratorPayload(JsonValue arguments) {
@@ -786,8 +787,8 @@ public final class McpServer implements AutoCloseable {
         String correlation = context.collaborator().correlationId();
         String payloadId = label.startsWith(correlation) ? label.substring(correlation.length()) : label;
         String server = host.substring(host.indexOf('.') + 1);
-        return toolResult("{\"payload\":" + quote("http://" + host + "/") + ",\"payloadId\":"
-                + quote(payloadId) + ",\"collaboratorServer\":" + quote(server) + "}");
+        return toolResult("{\"payload\":" + Json.quote("http://" + host + "/") + ",\"payloadId\":"
+                + Json.quote(payloadId) + ",\"collaboratorServer\":" + Json.quote(server) + "}");
     }
 
     private String collaboratorInteractions(JsonValue arguments) {
@@ -824,9 +825,9 @@ public final class McpServer implements AutoCloseable {
     }
 
     private static String interactionDetails(opensuite.oast.Interaction interaction) {
-        return "\"fullId\":" + quote(interaction.fullId())
-                + ",\"rawRequest\":" + quote(interaction.rawRequest())
-                + ",\"rawResponse\":" + quote(interaction.rawResponse());
+        return "\"fullId\":" + Json.quote(interaction.fullId())
+                + ",\"rawRequest\":" + Json.quote(interaction.rawRequest())
+                + ",\"rawResponse\":" + Json.quote(interaction.rawResponse());
     }
 
     private String organizerDetails(JsonValue arguments) {
@@ -866,7 +867,7 @@ public final class McpServer implements AutoCloseable {
     }
 
     private static String textResult(String text) {
-        return toolResult("{\"text\":" + quote(text) + "}");
+        return toolResult("{\"text\":" + Json.quote(text) + "}");
     }
 
     private static int requiredInteger(JsonValue arguments, String field, int minimum) {
@@ -886,16 +887,16 @@ public final class McpServer implements AutoCloseable {
         var service = entry.service();
         return """
                 {"id":%d,"tool":%s,"method":%s,"origin":%s,"path":%s,"status":%d,"responseBytes":%d,"time":%d}
-                """.formatted(entry.number(), quote(entry.tool()), quote(entry.method()),
-                quote(service == null ? "" : service.url()), quote(entry.requestPath()),
+                """.formatted(entry.number(), Json.quote(entry.tool()), Json.quote(entry.method()),
+                Json.quote(service == null ? "" : service.url()), Json.quote(entry.requestPath()),
                 entry.status(), entry.responseLen(), entry.time().getTime()).strip();
     }
 
     private static String webSocketRow(opensuite.core.WebSocketMessage frame) {
         return """
                 {"connectionId":%d,"host":%s,"direction":%s,"opcode":%s,"payloadBytes":%d,"time":%d}
-                """.formatted(frame.connectionId, quote(frame.host), quote(frame.direction.name()),
-                quote(frame.op.name()), frame.length(), frame.time).strip();
+                """.formatted(frame.connectionId, Json.quote(frame.host), Json.quote(frame.direction.name()),
+                Json.quote(frame.op.name()), frame.length(), frame.time).strip();
     }
 
     private String createRepeater(JsonValue arguments) {
@@ -917,7 +918,7 @@ public final class McpServer implements AutoCloseable {
     private String createDraft(JsonValue arguments, String tool) {
         Target t = http1Target(arguments);
         context.sendTo(tool, t.service(), t.request(), null, t.caption());
-        return toolResult("{\"status\":\"queued\",\"target\":" + quote(t.service().url()) + "}");
+        return toolResult("{\"status\":\"queued\",\"target\":" + Json.quote(t.service().url()) + "}");
     }
 
     private Target http1Target(JsonValue arguments) {
@@ -974,7 +975,7 @@ public final class McpServer implements AutoCloseable {
     private String createRepeaterHttp2Tab(JsonValue arguments) {
         Target t = http2Target(arguments);
         context.sendTo("repeater", t.service(), t.request(), null, t.caption(), opensuite.core.HttpMode.HTTP_2);
-        return toolResult("{\"status\":\"queued\",\"target\":" + quote(t.service().url()) + ",\"mode\":\"HTTP/2\"}");
+        return toolResult("{\"status\":\"queued\",\"target\":" + Json.quote(t.service().url()) + ",\"mode\":\"HTTP/2\"}");
     }
 
     /** The most of a response body returned to the agent; the history keeps what was received. */
@@ -1074,12 +1075,8 @@ public final class McpServer implements AutoCloseable {
         return fullName != null ? fullName : shortName;
     }
 
-    static String quote(String value) {
-        return "\"" + opensuite.spider.Cdp.jsonEscape(value) + "\"";
-    }
-
     private static String toolResult(String json) {
-        return "{\"content\":[{\"type\":\"text\",\"text\":" + quote(json) + "}],\"structuredContent\":" + json + "}";
+        return "{\"content\":[{\"type\":\"text\",\"text\":" + Json.quote(json) + "}],\"structuredContent\":" + json + "}";
     }
 
     private static String toolError(String message) {
