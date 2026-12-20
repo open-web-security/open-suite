@@ -111,7 +111,11 @@ public final class McpAgentsTest {
             try (McpServer s = new McpServer(ctx, 0, agents); HttpClient c = HttpClient.newHttpClient()) {
                 String ping = "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"ping\"}";
                 Expect.equal(post(c, s, null, ping).statusCode(), 401, "no token");
-                Expect.equal(post(c, s, "x" + one.substring(1), ping).statusCode(), 401, "a token that is nearly right");
+                // Nearly right: the first character is changed. It is changed to something else than it is, whatever the token
+                // (a random one starts with an "x" now and then, and "x" + the rest would then be the token itself).
+                String nearly = (one.charAt(0) == 'x' ? 'y' : 'x') + one.substring(1);
+                Expect.isFalse(nearly.equals(one), "the token the test sends is not the right one");
+                Expect.equal(post(c, s, nearly, ping).statusCode(), 401, "a token that is nearly right");
                 Expect.equal(post(c, s, one, ping).statusCode(), 200, "the first agent's token");
                 Expect.equal(post(c, s, two, ping).statusCode(), 200, "the second agent's token");
                 Agents.Agent first = agents.all().get(0);
