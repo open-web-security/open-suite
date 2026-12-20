@@ -1,5 +1,6 @@
 package opensuite.proxy;
 
+import opensuite.ui.SystemClipboard;
 import opensuite.core.SuiteContext;
 import opensuite.ui.Ui;
 
@@ -39,12 +40,9 @@ class TlsPassThroughPanel extends JPanel {
             TlsPassThrough.setEntries(ctx.settings(), cur);
         });
         paste.addActionListener(e -> {
-            try {
-                String data = (String) Toolkit.getDefaultToolkit().getSystemClipboard()
-                        .getData(java.awt.datatransfer.DataFlavor.stringFlavor);
-                if (data == null) return;
-                for (String line : data.split("\r\n|\r|\n")) TlsPassThrough.add(ctx.settings(), line);
-            } catch (Exception ignored) {}
+            String data = SystemClipboard.text();
+            if (data == null) return;
+            for (String line : data.split("\r\n|\r|\n")) TlsPassThrough.add(ctx.settings(), line);
         });
 
         JCheckBox auto = Ui.check("Automatically add entries on client TLS negotiation failure",

@@ -1,5 +1,6 @@
 package opensuite.sequencer;
 
+import opensuite.ui.SystemClipboard;
 import opensuite.core.Bytes;
 import opensuite.core.Debug;
 import opensuite.core.HttpClient;
@@ -12,7 +13,6 @@ import opensuite.ui.Ui;
 import javax.swing.*;
 import javax.swing.table.AbstractTableModel;
 import java.awt.*;
-import java.awt.datatransfer.DataFlavor;
 import java.io.BufferedReader;
 import java.io.FileReader;
 import java.util.ArrayList;
@@ -429,16 +429,12 @@ public class SequencerTool implements ToolModule {
     }
 
     private void pasteTokens() {
-        try {
-            Object data = Toolkit.getDefaultToolkit().getSystemClipboard()
-                .getData(DataFlavor.stringFlavor);
-            String text = String.valueOf(data);
-            for (String line : Bytes.lines(text)) {
-                if (!line.isEmpty()) manualTokens.add(line);
-            }
-            refreshManual();
-        } catch (Exception ignored) {
+        String text = SystemClipboard.text();
+        if (text == null) return;
+        for (String line : Bytes.lines(text)) {
+            if (!line.isEmpty()) manualTokens.add(line);
         }
+        refreshManual();
     }
 
     private void refreshManual() {

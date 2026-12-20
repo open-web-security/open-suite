@@ -226,6 +226,7 @@ public final class RunTests {
         new opensuite.ui.RestartTest().run();
         new opensuite.ui.EditorKeysTest().run();
         new opensuite.ui.PasteHistoryTest().run();
+        new opensuite.ui.SystemClipboardTest().run();
         new opensuite.ui.TabLayoutTest().run();
         new opensuite.ui.TabArrangerTest().run();
         new opensuite.ui.TabLayoutControllerTest().run();

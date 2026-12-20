@@ -1,5 +1,6 @@
 package opensuite.comparer;
 
+import opensuite.ui.SystemClipboard;
 import opensuite.core.Bytes;
 import opensuite.core.HttpMessage;
 import opensuite.core.HttpService;
@@ -12,7 +13,6 @@ import javax.swing.table.AbstractTableModel;
 import javax.swing.table.TableCellRenderer;
 import javax.swing.table.TableColumn;
 import java.awt.*;
-import java.awt.datatransfer.DataFlavor;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.util.ArrayList;
@@ -266,12 +266,9 @@ public class ComparerTool implements ToolModule {
     }
 
     private void paste() {
-        try {
-            Object text = Toolkit.getDefaultToolkit().getSystemClipboard().getData(DataFlavor.stringFlavor);
-            if (text instanceof String s && !s.isEmpty()) add(Bytes.bytes(s));
-        } catch (Exception e) {
-            problem("cannot read the clipboard: " + e);
-        }
+        String text = SystemClipboard.text();
+        if (text == null) problem("the clipboard holds no text");
+        else if (!text.isEmpty()) add(Bytes.bytes(text));
     }
 
     private void load() {

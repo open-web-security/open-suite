@@ -2,7 +2,6 @@ package opensuite.ui;
 
 import javax.swing.*;
 import java.awt.*;
-import java.awt.datatransfer.StringSelection;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -282,8 +281,7 @@ public final class Unbuilt {
     private JPanel buttonBar(Component near, JButton trailing) {
         JButton copy = Ui.primaryButton("Copy details", "Copy the build note to the clipboard");
         copy.addActionListener(e -> {
-            Toolkit.getDefaultToolkit().getSystemClipboard()
-                    .setContents(new StringSelection(prompt()), null);
+            SystemClipboard.copy(prompt());
             String was = copy.getText();
             copy.setText("Copied");
             Timer t = new Timer(1200, ev -> copy.setText(was));
@@ -320,8 +318,7 @@ public final class Unbuilt {
         } catch (Exception ignore) {
             // fall through to the clipboard fallback
         }
-        Toolkit.getDefaultToolkit().getSystemClipboard()
-                .setContents(new StringSelection(PROJECT_URL), null);
+        SystemClipboard.copy(PROJECT_URL);
         JOptionPane.showMessageDialog(near,
                 "Could not open a browser.\nThe project URL has been copied to the clipboard:\n" + PROJECT_URL,
                 "Open project", JOptionPane.INFORMATION_MESSAGE);

@@ -1,5 +1,6 @@
 package opensuite.ui.settings;
 
+import opensuite.ui.SystemClipboard;
 import opensuite.core.Settings;
 import opensuite.ui.Ui;
 
@@ -74,8 +75,8 @@ public final class KeyedTable extends JPanel {
                 case "Down" -> btn.addActionListener(e -> move(1));
                 case "Paste URL" -> btn.addActionListener(e -> {
                     try {
-                        Object t = Toolkit.getDefaultToolkit().getSystemClipboard().getData(java.awt.datatransfer.DataFlavor.stringFlavor);
-                        if (t != null) { String[] r = blank(); r[enabledColumn ? 1 : 0] = String.valueOf(t).trim(); rows.add(r); save(); model.fireTableDataChanged(); }
+                        String t = SystemClipboard.text();
+                        if (t != null) { String[] r = blank(); r[enabledColumn ? 1 : 0] = t.trim(); rows.add(r); save(); model.fireTableDataChanged(); }
                     } catch (Exception ignore) { }
                 });
                 case "Load ..." -> btn.addActionListener(e -> {

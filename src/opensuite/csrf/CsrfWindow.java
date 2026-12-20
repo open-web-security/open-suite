@@ -88,8 +88,7 @@ public class CsrfWindow extends JFrame {
     }
 
     private void copy() {
-        Toolkit.getDefaultToolkit().getSystemClipboard()
-                .setContents(new java.awt.datatransfer.StringSelection(output.getText()), null);
+        SystemClipboard.copy(output.getText());
         ctx.alert("CSRF PoC", "copied to clipboard");
     }
 

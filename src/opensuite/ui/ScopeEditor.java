@@ -101,11 +101,8 @@ public class ScopeEditor extends JPanel {
         JCheckBox subdomains = Ui.check("Include subdomains", editing != null && editing.subdomains);
         JButton paste = Ui.button("Paste URL", "fill the prefix from the clipboard");
         paste.addActionListener(e -> {
-            try {
-                Object t = java.awt.Toolkit.getDefaultToolkit().getSystemClipboard()
-                        .getData(java.awt.datatransfer.DataFlavor.stringFlavor);
-                if (t != null) prefix.setText(String.valueOf(t).trim());
-            } catch (Exception ignore) {}
+            String t = SystemClipboard.text();
+            if (t != null) prefix.setText(t.trim());
         });
 
         JPanel form = new JPanel();
@@ -197,11 +194,8 @@ public class ScopeEditor extends JPanel {
             add(Sections.besideTable(Ui.buttonColumn(addBtn, edit, remove, pasteUrl, load),
                     Sections.withArrow(Ui.scroll(table), 540, 150)), BorderLayout.CENTER);
             pasteUrl.addActionListener(e -> {
-                String text;
-                try {
-                    text = String.valueOf(java.awt.Toolkit.getDefaultToolkit().getSystemClipboard()
-                            .getData(java.awt.datatransfer.DataFlavor.stringFlavor));
-                } catch (Exception ex) { text = ""; }
+                String text = SystemClipboard.text();
+                if (text == null) text = "";
                 if (!addUrl(text)) {
                     JOptionPane.showMessageDialog(this, "The clipboard does not contain a URL.",
                             "Paste URL", JOptionPane.INFORMATION_MESSAGE);

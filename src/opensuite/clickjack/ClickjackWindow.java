@@ -1,5 +1,6 @@
 package opensuite.clickjack;
 
+import opensuite.ui.SystemClipboard;
 import opensuite.core.HttpMessage;
 import opensuite.core.HttpService;
 import opensuite.core.SuiteContext;
@@ -92,8 +93,7 @@ public class ClickjackWindow extends JFrame {
     }
 
     private void copy() {
-        Toolkit.getDefaultToolkit().getSystemClipboard()
-                .setContents(new java.awt.datatransfer.StringSelection(output.getText()), null);
+        SystemClipboard.copy(output.getText());
         ctx.alert("clickjacking PoC", "copied to clipboard");
     }
 

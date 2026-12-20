@@ -1,5 +1,6 @@
 package opensuite.ui.settings;
 
+import opensuite.ui.SystemClipboard;
 import opensuite.core.Digests;
 import opensuite.core.Settings;
 import opensuite.core.SuiteContext;
@@ -107,8 +108,8 @@ public final class NetworkPages {
         entry.putClientProperty(Ui.ITALIC_PLACEHOLDER, Boolean.TRUE);
         JButton paste = Ui.button("Paste"), load = Ui.button("Load..."), remove = Ui.button("Remove"), clear = Ui.button("Clear"), add = Ui.button("Add");
         paste.addActionListener(e -> {
-            try { addAll.accept((String) java.awt.Toolkit.getDefaultToolkit().getSystemClipboard().getData(java.awt.datatransfer.DataFlavor.stringFlavor)); }
-            catch (Exception ignored) { }
+            String text = SystemClipboard.text();
+            if (text != null) addAll.accept(text);
         });
         load.addActionListener(e -> {
             JFileChooser fc = new opensuite.ui.FileChooser();

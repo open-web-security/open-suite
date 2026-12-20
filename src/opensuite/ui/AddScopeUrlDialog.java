@@ -50,9 +50,9 @@ public final class AddScopeUrlDialog {
         JButton paste = Ui.button("Paste URL", "fill the fields from a URL on the clipboard");
         paste.addActionListener(e -> {
             try {
-                Object t = Toolkit.getDefaultToolkit().getSystemClipboard().getData(java.awt.datatransfer.DataFlavor.stringFlavor);
+                String t = SystemClipboard.text();
                 if (t == null) return;
-                java.net.URI u = java.net.URI.create(String.valueOf(t).trim());
+                java.net.URI u = java.net.URI.create(t.trim());
                 if (u.getScheme() != null) protocol.setSelectedItem("https".equalsIgnoreCase(u.getScheme()) ? "HTTPS" : "HTTP");
                 if (u.getHost() != null) host.setText("^" + java.util.regex.Pattern.quote(u.getHost()).replace("\\Q", "").replace("\\E", "").replace(".", "\\.") + "$");
                 if (u.getPort() > 0) port.setText("^" + u.getPort() + "$");
