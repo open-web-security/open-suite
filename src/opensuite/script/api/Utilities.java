@@ -1,10 +1,10 @@
 package opensuite.script.api;
 
+import opensuite.core.Digests;
 import java.net.URLDecoder;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.security.GeneralSecurityException;
-import java.security.MessageDigest;
 import java.util.ArrayList;
 import java.util.Base64;
 import java.util.List;
@@ -85,9 +85,9 @@ public final class Utilities {
 
     public String urlDecode(String s) { return URLDecoder.decode(s, StandardCharsets.UTF_8); }
 
-    public byte[] sha256(byte[] data) { return digest("SHA-256", data); }
+    public byte[] sha256(byte[] data) { return Digests.of("SHA-256", data); }
 
-    public byte[] md5(byte[] data) { return digest("MD5", data); }
+    public byte[] md5(byte[] data) { return Digests.of("MD5", data); }
 
     public byte[] hmacSha256(byte[] key, byte[] data) {
         try {
@@ -99,11 +99,4 @@ public final class Utilities {
         }
     }
 
-    private static byte[] digest(String algorithm, byte[] data) {
-        try {
-            return MessageDigest.getInstance(algorithm).digest(data);
-        } catch (GeneralSecurityException e) {
-            throw new IllegalStateException(e);
-        }
-    }
 }

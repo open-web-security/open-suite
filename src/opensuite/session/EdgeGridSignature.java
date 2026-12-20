@@ -14,7 +14,7 @@ import java.util.List;
 import java.util.Locale;
 
 import static opensuite.session.SigningSupport.hmac;
-import static opensuite.session.SigningSupport.sha256;
+import static opensuite.core.Digests.sha256;
 
 /**
  * Akamai EdgeGrid (EG1-HMAC-SHA256): Authorization carrying the client and access tokens, a timestamp, a nonce and a signature over the

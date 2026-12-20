@@ -96,19 +96,14 @@ public final class ProjectStore implements Closeable {
         } finally { in.end(); }
     }
 
-    private static byte[] hash(byte[] data) {
-        try { return java.security.MessageDigest.getInstance("SHA-256").digest(data); }
-        catch (java.security.NoSuchAlgorithmException e) { return null; }
-    }
-
     /**
      * Append a snapshot unless it is the same as the last one written, which
      * most are while nothing but traffic is changing. Returns whether it was written.
      */
     public boolean appendSnapshot(byte[] data) throws IOException {
-        byte[] h = hash(data);
+        byte[] h = Digests.sha256(data);
         synchronized (lock) {
-            if (h != null && lastSnapshotHash != null && java.util.Arrays.equals(h, lastSnapshotHash)) return false;
+            if (lastSnapshotHash != null && java.util.Arrays.equals(h, lastSnapshotHash)) return false;
         }
         append(SNAPSHOT, data);
         synchronized (lock) { lastSnapshotHash = h; }

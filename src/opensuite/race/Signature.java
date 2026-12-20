@@ -1,8 +1,9 @@
 package opensuite.race;
 
+import opensuite.core.Bytes;
+import opensuite.core.Digests;
 import opensuite.core.HttpClient;
 
-import java.security.MessageDigest;
 
 /** Decides which answers count as "the same": the key groups them, the label names the group. */
 public interface Signature {
@@ -26,13 +27,6 @@ public interface Signature {
     }
 
     private static String digest(byte[] body) {
-        try {
-            byte[] d = MessageDigest.getInstance("SHA-256").digest(body);
-            StringBuilder sb = new StringBuilder();
-            for (int i = 0; i < 8; i++) sb.append(String.format("%02x", d[i]));
-            return sb.toString();
-        } catch (java.security.NoSuchAlgorithmException e) {
-            throw new IllegalStateException(e);
-        }
+        return Bytes.toHex(Digests.sha256(body)).substring(0, 16);
     }
 }

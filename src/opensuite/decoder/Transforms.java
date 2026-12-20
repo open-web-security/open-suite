@@ -1,11 +1,11 @@
 package opensuite.decoder;
 
+import opensuite.core.Digests;
 import opensuite.core.Bytes;
 import opensuite.core.HttpClient;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
-import java.security.MessageDigest;
 import java.security.Security;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -112,7 +112,7 @@ final class Transforms {
         return switch (kind) {
             case DECODE -> decode(n, data);
             case ENCODE -> encode(n, data);
-            case HASH   -> MessageDigest.getInstance(n).digest(data);
+            case HASH   -> Digests.of(n, data);
             default     -> data;
         };
     }
