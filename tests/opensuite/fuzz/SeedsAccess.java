@@ -10,6 +10,7 @@ public final class SeedsAccess {
 
     public static List<byte[]> requests() { return Seeds.requests(); }
     public static List<byte[]> responses() { return Seeds.responses(); }
+    public static List<byte[]> pages() { return Seeds.pages(); }
     public static byte[] bytes(String s) { return Seeds.b(s); }
 
     /** Everything a tool asks of a message. None of it may throw, whatever the bytes are. */

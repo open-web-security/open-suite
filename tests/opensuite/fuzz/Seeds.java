@@ -37,4 +37,27 @@ final class Seeds {
         r.add(b("HTTP/1.1 200 OK\r\nContent-Encoding: gzip\r\nContent-Length: 0\r\n\r\n"));
         return r;
     }
+
+    /** Responses a tool reads for what is in them: pages with links, forms, comments and scripts, and the other texts that carry links. */
+    static List<byte[]> pages() {
+        List<byte[]> r = new ArrayList<>();
+        r.add(page("text/html; charset=utf-8", "<!DOCTYPE html><html><head><title>T</title><!-- a comment --><script src=\"/app.js\"></script>"
+            + "<script>var u = \"/api/v1/users\"; // call it\nfetch('/x/y');</script><style>/* css */ a { color: red }</style></head>"
+            + "<body onload=\"init()\"><a href=\"/a/b\">a</a> <a href='../up?q=1'>b</a> <a href=http://other.example/z>c</a>"
+            + "<form action=\"/login\" method=\"post\"><input type=\"hidden\" name=\"csrf\" value=\"tok\">"
+            + "<input name=\"user\"><input type=\"password\" name=\"pass\"><button type=submit>go</button></form>"
+            + "<a href=\"javascript:void(0)\">j</a><img src=\"/i.png\"><!-- <a href=\"/hidden\"> --></body></html>"));
+        r.add(page("text/html", "<html><form><input type=password><select name=s><option>1</select><textarea name=t>x</textarea></form>"
+            + "<form action=/two><input name=a value=b></form><a href=\"/\">"));
+        r.add(page("application/javascript", "const a = '/static/app.js'; const b = \"/api/items/1\"; // trailing\n/* block */ x = `/tpl/path`;"));
+        r.add(page("application/xml", "<?xml version=\"1.0\"?><urlset><url><loc>http://h/a</loc></url><url><loc>/b</loc></url></urlset>"));
+        r.add(page("text/plain", "User-agent: *\nDisallow: /admin/\nAllow: /pub\nSitemap: http://h/sitemap.xml\n"));
+        r.add(b("HTTP/1.1 302 Found\r\nLocation: /next/page?x=1\r\nSet-Cookie: s=1; Path=/; Max-Age=0\r\nSet-Cookie: t=2; Domain=.example.com; Secure; HttpOnly; Expires=Thu, 01 Jan 1970 00:00:00 GMT\r\nContent-Length: 0\r\n\r\n"));
+        r.add(b("HTTP/1.1 200 OK\r\nSet-Cookie: a=b; Path=/x; SameSite=None; Secure\r\nSet-Cookie: =bad\r\nSet-Cookie: c\r\nSet-Cookie: d=\"quoted; v\"; Domain=example.com\r\n\r\n"));
+        return r;
+    }
+
+    private static byte[] page(String type, String body) {
+        return b("HTTP/1.1 200 OK\r\nContent-Type: " + type + "\r\nContent-Length: " + body.length() + "\r\n\r\n" + body);
+    }
 }

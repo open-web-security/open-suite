@@ -3,6 +3,7 @@ package opensuite.engine;
 import opensuite.core.Json;
 import opensuite.core.Bytes;
 import opensuite.core.HttpClient;
+import opensuite.core.DeadlineText;
 import opensuite.core.HttpMessage;
 import opensuite.core.HttpService;
 import opensuite.core.LogEntry;
@@ -100,6 +101,24 @@ public final class LoginFlow {
 
     private static final Pattern LOGIN_LINK = Pattern.compile("(?i)log-?_?in|sign-?_?in|auth|account|session/new");
 
+    /** How long a pattern may work on one page: a page built to be slow is given up on, and what was found by then is kept. */
+    static final long PAGE_LIMIT_MS = 1000;
+
+    /** The pages on this site that a page links to whose address looks like a login, in order, each once. */
+    static List<String> loginLinks(HttpService svc, String pagePath, String html) {
+        List<String> out = new ArrayList<>();
+        try {
+            Matcher m = Pattern.compile("(?i)<a\\b[^>]*\\bhref\\s*=\\s*[\"']([^\"'#]+)").matcher(DeadlineText.within(html, PAGE_LIMIT_MS));
+            while (m.find()) {
+                String href = unescape(m.group(1));
+                if (!LOGIN_LINK.matcher(href).find()) continue;
+                String r = resolve(svc, pagePath, href);
+                if (r != null && !out.contains(r)) out.add(r);
+            }
+        } catch (DeadlineText.TimeUp | StackOverflowError e) { /* a page built to be slow: the links found so far */ }
+        return out;
+    }
+
     /**
      * Find a login form at the target: on the page given, or on one of the few
      * pages it links to whose address looks like a login. Null when none is found.
@@ -115,13 +134,7 @@ public final class LoginFlow {
             Template t = formIn(svc, f.path, f.body);
             if (t != null) return t;
             if (n == 0) {
-                Matcher m = Pattern.compile("(?i)<a\\b[^>]*\\bhref\\s*=\\s*[\"']([^\"'#]+)").matcher(f.body);
-                while (m.find()) {
-                    String href = unescape(m.group(1));
-                    if (!LOGIN_LINK.matcher(href).find()) continue;
-                    String r = resolve(svc, f.path, href);
-                    if (r != null && !queue.contains(r)) queue.add(r);
-                }
+                for (String r : loginLinks(svc, f.path, f.body)) if (!queue.contains(r)) queue.add(r);
                 for (String guess : List.of("/login", "/signin", "/users/sign_in", "/account/login"))
                     if (!queue.contains(guess)) queue.add(guess);
             }
@@ -131,10 +144,18 @@ public final class LoginFlow {
 
     /** The first form on the page with a password field, as a login request. */
     static Template formIn(HttpService svc, String pagePath, String html) {
+        try {
+            return formOn(svc, pagePath, DeadlineText.within(html, PAGE_LIMIT_MS));
+        } catch (DeadlineText.TimeUp | StackOverflowError e) {
+            return null;   // a page built to be slow: no login on it
+        }
+    }
+
+    private static Template formOn(HttpService svc, String pagePath, CharSequence html) {
         Matcher fm = Pattern.compile("(?is)<form\\b([^>]*)>(.*?)</form>").matcher(html);
         while (fm.find()) {
             Map<String, String> fa = attrs(fm.group(1));
-            String inner = fm.group(2);
+            CharSequence inner = html.subSequence(fm.start(2), fm.end(2));   // a slice of the same text: the same deadline
             List<Map<String, String>> inputs = new ArrayList<>();
             Matcher im = Pattern.compile("(?is)<(input|button|select|textarea)\\b([^>]*)>").matcher(inner);
             boolean hasPassword = false;
@@ -195,7 +216,12 @@ public final class LoginFlow {
 
     /** Whether a page has a password field on it. */
     static boolean asksForPassword(String html) {
-        return html != null && Pattern.compile("(?is)<input\\b[^>]*\\btype\\s*=\\s*[\"']?password").matcher(html).find();
+        if (html == null) return false;
+        try {
+            return Pattern.compile("(?is)<input\\b[^>]*\\btype\\s*=\\s*[\"']?password").matcher(DeadlineText.within(html, PAGE_LIMIT_MS)).find();
+        } catch (DeadlineText.TimeUp | StackOverflowError e) {
+            return false;   // a page built to be slow: no password field found
+        }
     }
 
     private record Fetched(String path, String body, int status) {}
