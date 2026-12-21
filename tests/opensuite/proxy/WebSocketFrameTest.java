@@ -47,6 +47,20 @@ public final class WebSocketFrameTest {
             Expect.isTrue(Arrays.equals(large, roundTrip(large, false)), "70000-byte unmasked");
         });
 
+        Harness.test("reading a frame costs what the frame holds: a stream of empty ones does not make a buffer for each", () -> {
+            // A ping with nothing in it is two bytes. The reader made room for eight thousand more to read a payload with.
+            byte[] one = WebSocketFrame.encode(true, 9, new byte[0], false);
+            byte[] wire = new byte[one.length * 2000];
+            for (int i = 0; i < 2000; i++) System.arraycopy(one, 0, wire, i * one.length, one.length);
+            java.io.ByteArrayInputStream in = new java.io.ByteArrayInputStream(wire);
+            long before = opensuite.testkit.Fuzz.allocatedBytes();
+            int frames = 0;
+            try { while (WebSocketFrame.read(in) != null) frames++; } catch (java.io.IOException e) { throw new RuntimeException(e); }
+            long used = opensuite.testkit.Fuzz.allocatedBytes() - before;
+            Expect.equal(frames, 2000, "every frame is read");
+            Expect.isTrue(used < 2000L * 512, "2000 empty frames took " + used + " bytes, which is more than 512 for each");
+        });
+
         Harness.test("a frame declaring 64 MiB is read in small pieces, not allocated whole up front", () -> {
             // Header only: fin text frame, 64-bit length declaring 64 MiB, then nothing.
             byte[] header = new byte[]{(byte) 0x82, 0x7F, 0, 0, 0, 0, 4, 0, 0, 0};

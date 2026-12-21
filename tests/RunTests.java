@@ -130,7 +130,11 @@ public final class RunTests {
         new opensuite.proxy.ProxyConnectionsTest().run();
         new opensuite.proxy.ProxyOversizeTest().run();
         new opensuite.proxy.ProxyOwnListenerTest().run();
+        new opensuite.testkit.FuzzTest().run();
         new opensuite.proxy.ChunkedTrailerTest().run();
+        new opensuite.proxy.RequestFuzzTest().run();
+        new opensuite.core.ResponseFuzzTest().run();
+        new opensuite.proxy.h2.H2FuzzTest().run();
         new opensuite.proxy.ResponseFramingTest().run();
         new opensuite.proxy.PlainKeepAliveTest().run();
         new opensuite.proxy.RespondFirstTest().run();

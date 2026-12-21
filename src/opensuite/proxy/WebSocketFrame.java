@@ -41,8 +41,10 @@ public final class WebSocketFrame {
         if (len < 0 || len > MAX_PAYLOAD) throw new IOException("frame too large: it declares " + len + " bytes");
         byte[] mask = new byte[4];
         if (masked) readFully(in, mask);
-        ByteArrayOutputStream buf = new ByteArrayOutputStream(len < 8192 ? (int) len : 8192);
-        byte[] piece = new byte[8192];
+        // Room is made for what the frame holds and no more: a frame with nothing in it (a ping, a close) costs no buffer.
+        int pieceSize = (int) Math.min(len, 8192);
+        ByteArrayOutputStream buf = new ByteArrayOutputStream(pieceSize);
+        byte[] piece = new byte[pieceSize];
         long remaining = len;
         while (remaining > 0) {
             int k = in.read(piece, 0, (int) Math.min(piece.length, remaining));
