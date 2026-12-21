@@ -39,9 +39,9 @@ public final class LoopCheck {
     /** What was settled about one repeated folder name on one site. */
     public record Finding(String site, String name, boolean loop, String sample, String shorter, String pattern) {}
 
-    /** A path with one folder name in it three times; the name must hold a letter, so numbers that happen to match are not taken for it. */
+    /** A path with one folder name in it three times; the name must hold a letter, so numbers that happen to match are not taken for it. The "s" flag lets the tail take a line break: it would stop at one and fail only at the very end, after every split of the folders had been tried. */
     private static final Pattern SHAPE = Pattern.compile(
-            "(?i)https?://[^/?#]+(?:/[^/?#]+)*?/((?=[^/?#]*[a-z])[^/?#]+)(?:/[^/?#]+)*?/\\1(?:/[^/?#]+)*?/\\1(?:[/?#].*)?");
+            "(?is)https?://[^/?#]+(?:/[^/?#]+)*?/((?=[^/?#]*[a-z])[^/?#]+)(?:/[^/?#]+)*?/\\1(?:/[^/?#]+)*?/\\1(?:[/?#].*)?");
 
     private static final int TRIES = 3;
 
@@ -85,7 +85,7 @@ public final class LoopCheck {
     /** The pattern for every URL of the site that has the name three times in its path. */
     public static String patternFor(String site, String name) {
         String n = Pattern.quote(name);
-        return "(?i)" + SessionGuard.regex(site) + "(?:/[^/?#]+)*?/" + n + "(?:/[^/?#]+)*?/" + n + "(?:/[^/?#]+)*?/" + n + "(?:[/?#].*)?";
+        return "(?is)" + SessionGuard.regex(site) + "(?:/[^/?#]+)*?/" + n + "(?:/[^/?#]+)*?/" + n + "(?:/[^/?#]+)*?/" + n + "(?:[/?#].*)?";
     }
 
     /**

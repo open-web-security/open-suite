@@ -37,6 +37,24 @@ public final class LoopCheckTest {
             Expect.equal(LoopCheck.shorter("http://shop.test/a/b", "a"), "http://shop.test/a/b", "nothing to take out");
         });
 
+        Harness.test("a long url that a line break ends is looked at in time, and its pattern is too", () -> {
+            // The tail of the shape is ".*", which stops at a line break: a url that has one after many folders fails at the
+            // very end, and the repeated folders before it were tried in every split first (cubic: 800 bytes took 12 seconds).
+            StringBuilder u = new StringBuilder("http://shop.test");
+            for (int i = 0; i < 400; i++) u.append("/a");
+            String url = u.append("\nx").toString();
+            long t = System.nanoTime();
+            String name = LoopCheck.repeatedName(url);
+            long ms = (System.nanoTime() - t) / 1_000_000;
+            Expect.isTrue(ms < 1500, "found in " + ms + " ms");
+            Expect.equal(name, "a", "it is a loop all the same");
+            t = System.nanoTime();
+            boolean said = url.matches(LoopCheck.patternFor("http://shop.test", "a"));
+            ms = (System.nanoTime() - t) / 1_000_000;
+            Expect.isTrue(ms < 1500, "pattern matched in " + ms + " ms");
+            Expect.isTrue(said, "and the pattern says so too");
+        });
+
         Harness.test("a loop is confirmed by asking, and only then skipped", () -> {
             // Every URL comes back as the same page: an application that answers anything.
             List<String> asked = new ArrayList<>();
