@@ -45,6 +45,18 @@ public final class Sections {
     }
 
     /** A wrapping paragraph that sizes its height from the width it is given. */
+    /**
+     * Text that is only read never moves the view it sits in: a text area's cursor scrolls its scroll pane to show itself when the area
+     * is made or filled, so a list rebuilt while someone looks at the top of it (the Dashboard's tasks) jumped to wherever that area was.
+     */
+    public static void stayPut(javax.swing.text.JTextComponent a) {
+        javax.swing.text.DefaultCaret still = new javax.swing.text.DefaultCaret() {
+            @Override protected void adjustVisibility(java.awt.Rectangle nloc) { }
+        };
+        still.setUpdatePolicy(javax.swing.text.DefaultCaret.NEVER_UPDATE);
+        a.setCaret(still);
+    }
+
     public static JTextArea text(String s) {
         JTextArea a = new JTextArea(s == null ? "" : s);
         a.setFont(Ui.PLAIN);
@@ -56,6 +68,7 @@ public final class Sections {
         a.setWrapStyleWord(true);
         a.setBorder(null);
         a.putClientProperty(FILL, Boolean.TRUE);
+        stayPut(a);
         return a;
     }
 

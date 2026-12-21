@@ -66,6 +66,43 @@ public final class NarrowDashboardTest {
             } catch (InterruptedException e) { throw new RuntimeException(e); }
         });
 
+        Harness.test("rebuilding the task cards leaves the list where it was scrolled: a card's text does not pull the view to itself", () -> {
+            try {
+                javax.swing.JPanel list = new javax.swing.JPanel();
+                list.setLayout(new javax.swing.BoxLayout(list, javax.swing.BoxLayout.Y_AXIS));
+                DashboardTool.FitWidth holder = new DashboardTool.FitWidth(new java.awt.BorderLayout());
+                holder.add(list, java.awt.BorderLayout.NORTH);
+                JScrollPane sp = new JScrollPane(holder);
+                javax.swing.JFrame f = new javax.swing.JFrame();
+                Runnable fill = () -> {
+                    list.removeAll();
+                    for (int i = 0; i < 30; i++) {
+                        javax.swing.JPanel card = new javax.swing.JPanel(new java.awt.BorderLayout());
+                        card.add(new JLabel("Task " + i), java.awt.BorderLayout.NORTH);
+                        card.add(opensuite.ui.Sections.text("Add links. Add item itself, same domain and URLs in suite scope."), java.awt.BorderLayout.CENTER);
+                        list.add(card);
+                    }
+                    list.revalidate();
+                };
+                SwingUtilities.invokeAndWait(() -> {
+                    fill.run();
+                    f.setContentPane(sp);
+                    f.setSize(400, 300);
+                    f.setVisible(true);
+                });
+                for (int i = 0; i < 3; i++) SwingUtilities.invokeAndWait(() -> { });
+                SwingUtilities.invokeAndWait(() -> sp.getVerticalScrollBar().setValue(0));
+                for (int round = 0; round < 3; round++) {
+                    SwingUtilities.invokeAndWait(fill);
+                    for (int i = 0; i < 3; i++) SwingUtilities.invokeAndWait(() -> { });
+                    Expect.equal(sp.getVerticalScrollBar().getValue(), 0, "still at the top after a rebuild");
+                }
+                SwingUtilities.invokeAndWait(f::dispose);
+            } catch (java.lang.reflect.InvocationTargetException e) {
+                throw e.getCause() instanceof RuntimeException r ? r : new RuntimeException(e.getCause());
+            } catch (InterruptedException e) { throw new RuntimeException(e); }
+        });
+
         Harness.test("a card heading cut short gives its whole title as a tooltip, and one shown whole gives none", () -> {
             try {
                 DashboardTool d = new DashboardTool();
