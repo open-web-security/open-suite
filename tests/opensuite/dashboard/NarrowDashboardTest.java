@@ -38,6 +38,34 @@ public final class NarrowDashboardTest {
             } catch (InterruptedException e) { throw new RuntimeException(e); }
         });
 
+        Harness.test("a task card's long status line never widens the list: it is cut at the pane's edge, its tip saying it all", () -> {
+            try {
+                SwingUtilities.invokeAndWait(() -> {
+                    String said = "Not started: no login page was found at the target. " + "x".repeat(400);
+                    JLabel status = new JLabel(said);
+                    status.setToolTipText(said);
+                    status.setMinimumSize(new Dimension(0, status.getPreferredSize().height));
+                    javax.swing.JPanel row = new javax.swing.JPanel(new java.awt.BorderLayout());
+                    row.add(status, java.awt.BorderLayout.CENTER);
+                    javax.swing.JPanel list = new javax.swing.JPanel();
+                    list.setLayout(new javax.swing.BoxLayout(list, javax.swing.BoxLayout.Y_AXIS));
+                    list.add(row);
+                    DashboardTool.FitWidth holder = new DashboardTool.FitWidth(new java.awt.BorderLayout());
+                    holder.add(list, java.awt.BorderLayout.NORTH);
+                    JScrollPane sp = new JScrollPane(holder);
+                    sp.setHorizontalScrollBarPolicy(javax.swing.ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
+                    sp.setSize(new Dimension(500, 300));
+                    sp.doLayout(); sp.getViewport().doLayout(); holder.doLayout(); list.doLayout(); row.doLayout();
+                    Expect.isTrue(status.getPreferredSize().width > 2000, "the line is far wider than the pane");
+                    Expect.equal(holder.getWidth(), sp.getViewport().getWidth(), "the list is the pane's width");
+                    Expect.isTrue(status.getWidth() <= sp.getViewport().getWidth(), "the line ends inside the pane");
+                    Expect.equal(status.getToolTipText(), said, "its tip says it all");
+                });
+            } catch (java.lang.reflect.InvocationTargetException e) {
+                throw e.getCause() instanceof RuntimeException r ? r : new RuntimeException(e.getCause());
+            } catch (InterruptedException e) { throw new RuntimeException(e); }
+        });
+
         Harness.test("a card heading cut short gives its whole title as a tooltip, and one shown whole gives none", () -> {
             try {
                 DashboardTool d = new DashboardTool();

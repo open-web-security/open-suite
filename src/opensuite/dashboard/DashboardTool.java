@@ -439,7 +439,9 @@ public class DashboardTool implements ToolModule {
         // Scrollable list of cards; each card brings its own 8px of shadow.
         taskList.setLayout(new BoxLayout(taskList, BoxLayout.Y_AXIS));
         taskList.setOpaque(false);
-        JPanel holder = new JPanel(new BorderLayout());
+        // The list is as wide as the pane that shows it, never as wide as its longest line: a card's long words end in "..." at
+        // the card's edge (the whole text is in the tip), and nothing falls off the right of the pane.
+        JPanel holder = new FitWidth(new BorderLayout());
         holder.setBackground(Theme.CONTENT);
         holder.setBorder(Ui.pad(22, 7, 8, 7));
         holder.add(taskList, BorderLayout.NORTH);
@@ -2550,7 +2552,11 @@ public class DashboardTool implements ToolModule {
                     st.setForeground(Theme.TEXT);
                     st.setToolTipText(opensuite.ui.Untrusted.text(task.cautionDetail()));
                 }
-                stateRow.add(st);
+                // The status line takes the card's width and no more: a long one ends in "..." and its tip says it all.
+                stateRow.setLayout(new BorderLayout());
+                stateRow.setBorder(null);
+                st.setMinimumSize(new Dimension(0, st.getPreferredSize().height));
+                stateRow.add(st, BorderLayout.CENTER);
             }
 
             // A crawl discovers, it does not detect: its card carries its real
@@ -3747,5 +3753,15 @@ public class DashboardTool implements ToolModule {
             if (t == liveCrawl) opensuite.target.PassiveCrawl.setEnabled(false);
             ctx.taskChanged(t);
         }
+    }
+
+    /** A panel in a scroll pane that is always the width of the pane, so what it holds is laid out to fit and never pushed past it. */
+    static final class FitWidth extends JPanel implements javax.swing.Scrollable {
+        FitWidth(java.awt.LayoutManager layout) { super(layout); }
+        @Override public Dimension getPreferredScrollableViewportSize() { return getPreferredSize(); }
+        @Override public int getScrollableUnitIncrement(java.awt.Rectangle r, int o, int d) { return 16; }
+        @Override public int getScrollableBlockIncrement(java.awt.Rectangle r, int o, int d) { return Math.max(16, r.height - 16); }
+        @Override public boolean getScrollableTracksViewportWidth() { return true; }
+        @Override public boolean getScrollableTracksViewportHeight() { return false; }
     }
 }
