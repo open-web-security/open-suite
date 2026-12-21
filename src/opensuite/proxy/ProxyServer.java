@@ -456,6 +456,15 @@ public class ProxyServer {
                 InputStream raw = client.getInputStream();
                 OutputStream out = client.getOutputStream();
 
+                // "Support invisible proxying": a client that does not know it is going through a proxy (sent here by DNS, say)
+                // opens TLS straight away, with no CONNECT first. Its first byte says so.
+                if (cfg.invisible) {
+                    int first = raw.read();
+                    if (first < 0) return;
+                    if (first == ClientHello.HANDSHAKE) { handleInvisibleTls(raw); return; }
+                    raw = new SequenceInputStream(new ByteArrayInputStream(new byte[] { (byte) first }), raw);
+                }
+
                 // Read the request line first, so the rest of a plain head can
                 // be read through a buffer. Without one, a socket with a read
                 // timeout costs a poll per byte. A CONNECT handshake is left
@@ -549,6 +558,14 @@ public class ProxyServer {
                 return;
             }
 
+            serveTls(tls, tunnelService);
+        }
+
+        /**
+         * The requests inside a TLS connection the proxy has ended, over HTTP/2 or HTTP/1.1. {@code known} is where they go, or null for
+         * each request's own Host header (a client that did not ask for a tunnel).
+         */
+        private void serveTls(SSLSocket tls, HttpService known) throws Exception {
             InputStream tin = new BufferedInputStream(tls.getInputStream(), 32768);
             OutputStream tout = new BufferedOutputStream(tls.getOutputStream(), 32768);
             tls.setSoTimeout(120000);
@@ -564,9 +581,53 @@ public class ProxyServer {
                 catch (HeadTooLarge tooLong) { refuseHead(tout); break; }
                 if (head.length == 0) break;
                 HttpMessage m = new HttpMessage(head);
-                if (!handlePlain(m, tin, tout, true, tunnelService)) break;
+                if (!handlePlain(m, tin, tout, true, known)) break;
             }
             try { tls.close(); } catch (IOException ignored) {}
+        }
+
+        /**
+         * TLS from a client that did not ask for a tunnel, on a listener with invisible proxying on. The server name its ClientHello asks
+         * for decides the certificate (and the TLS pass-through list); each request then goes where its Host header says, over TLS,
+         * as after a CONNECT. With no server name the listener's redirect host, or else the address the client reached, names it.
+         */
+        private void handleInvisibleTls(InputStream raw) throws Exception {
+            byte[] hello = ClientHello.readRecord(raw);
+            String named = ClientHello.serverName(hello);
+            String host = named != null ? named
+                    : cfg.redirectHost != null && !cfg.redirectHost.isBlank() ? cfg.redirectHost.trim()
+                    : client.getLocalAddress().getHostAddress();
+            int port = cfg.redirectPort > 0 ? cfg.redirectPort : 443;
+            tunnelService = new HttpService(host, port, true);
+            if (pointsAtAListener(host, port)) { Debug.log("invisible TLS for this proxy's own listener " + host + ":" + port + " not forwarded"); return; }
+            InputStream fromClient = new SequenceInputStream(new ByteArrayInputStream(hello), raw);
+            if (TlsPassThrough.matches(TlsPassThrough.entries(ctx.settings()), host, port)) {
+                relay(host, port, fromClient, client.getOutputStream());
+                return;
+            }
+            SSLContext sslCtx;
+            try {
+                sslCtx = ca.contextFor(host, cfg);
+            } catch (Exception e) {
+                ctx.alert("proxy", "listener on port " + cfg.port + " could not load its certificate: " + e.getMessage());
+                return;
+            }
+            SSLSocket tls;
+            try {
+                // The record already read is handed back to the TLS layer, which reads the rest of the handshake from the socket.
+                tls = (SSLSocket) sslCtx.getSocketFactory().createSocket(client, new ByteArrayInputStream(hello), true);
+                tls.setUseClientMode(false);
+                applyProtocols(tls, cfg);
+                offerApplicationProtocols(tls, cfg);
+                tls.setSoTimeout(120000);
+                tls.startHandshake();
+            } catch (Exception e) {
+                if (named != null && TlsPassThrough.autoAdd(ctx.settings()) && TlsPassThrough.addObserved(ctx.settings(), host)) {
+                    ctx.alert("proxy", "TLS negotiation with the client failed for " + host + "; added it to the TLS pass-through list");
+                }
+                return;
+            }
+            serveTls(tls, null);
         }
 
         /**
@@ -585,19 +646,32 @@ public class ProxyServer {
          * The upstream leg honours the upstream proxy settings.
          */
         private void passThrough(String host, int port, InputStream in, OutputStream out) throws Exception {
+            tunnel(host, port, in, out, true);
+        }
+
+        /** Relay a client's TLS untouched to the server it names, for a client that did not ask for a tunnel: nothing is written back but the server's own bytes. */
+        private void relay(String host, int port, InputStream in, OutputStream out) throws Exception {
+            tunnel(host, port, in, out, false);
+        }
+
+        private void tunnel(String host, int port, InputStream in, OutputStream out, boolean announce) throws Exception {
             Socket upstream;
             try {
                 // A tunnel's requests cannot be seen, so "drop out-of-scope requests" judges the host alone (its root).
                 if (HttpClient.refusedReason(new HttpService(host, port, false), null) != null) throw new IOException("dropped: out of scope");
                 upstream = HttpClient.openSocket(new HttpService(host, port, false), 15000, 0);
             } catch (Exception e) {
-                out.write(Bytes.bytes("HTTP/1.1 502 Bad Gateway\r\nContent-Length: 0\r\n\r\n"));
-                out.flush();
+                if (announce) {
+                    out.write(Bytes.bytes("HTTP/1.1 502 Bad Gateway\r\nContent-Length: 0\r\n\r\n"));
+                    out.flush();
+                }
                 return;
             }
             try (Socket up = upstream) {
-                out.write(Bytes.bytes("HTTP/1.1 200 Connection established\r\n\r\n"));
-                out.flush();
+                if (announce) {
+                    out.write(Bytes.bytes("HTTP/1.1 200 Connection established\r\n\r\n"));
+                    out.flush();
+                }
                 client.setSoTimeout(0);
                 InputStream uin = up.getInputStream();
                 OutputStream uout = up.getOutputStream();
@@ -670,7 +744,11 @@ public class ProxyServer {
             if (cfg.redirectHost != null && !cfg.redirectHost.isBlank()) {
                 svc = new HttpService(cfg.redirectHost,
                         cfg.redirectPort > 0 ? cfg.redirectPort : svc.port(), svc.secure());
+            } else if (cfg.redirectPort > 0) {
+                svc = new HttpService(svc.host(), cfg.redirectPort, svc.secure());
             }
+            // "Force use of TLS": the request goes on over TLS, however it came in.
+            if (cfg.forceTls && !svc.secure()) svc = new HttpService(svc.host(), svc.port(), true);
 
             // Serve our own CA so the user can install it without a side
             // channel, and the "show in browser" sentinel.
