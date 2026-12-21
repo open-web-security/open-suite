@@ -11,6 +11,14 @@ import java.awt.Dimension;
 /** In a narrow window the Summary tab keeps its two cards whole and scrolls sideways instead of cutting their words. */
 public final class NarrowDashboardTest {
 
+    private static JScrollPane list(java.awt.Container c) {
+        for (java.awt.Component k : c.getComponents()) {
+            if (k instanceof JScrollPane sp && sp.getViewport().getView() instanceof DashboardTool.FitWidth) return sp;
+            if (k instanceof java.awt.Container cc) { JScrollPane found = list(cc); if (found != null) return found; }
+        }
+        return null;
+    }
+
     public void run() {
         Harness.suite("narrow windows");
 
@@ -66,38 +74,42 @@ public final class NarrowDashboardTest {
             } catch (InterruptedException e) { throw new RuntimeException(e); }
         });
 
-        Harness.test("rebuilding the task cards leaves the list where it was scrolled: a card's text does not pull the view to itself", () -> {
+        Harness.test("the task list stays where it was scrolled while a running task changes: a card's text does not pull the view to itself", () -> {
             try {
-                javax.swing.JPanel list = new javax.swing.JPanel();
-                list.setLayout(new javax.swing.BoxLayout(list, javax.swing.BoxLayout.Y_AXIS));
-                DashboardTool.FitWidth holder = new DashboardTool.FitWidth(new java.awt.BorderLayout());
-                holder.add(list, java.awt.BorderLayout.NORTH);
-                JScrollPane sp = new JScrollPane(holder);
-                javax.swing.JFrame f = new javax.swing.JFrame();
-                Runnable fill = () -> {
-                    list.removeAll();
-                    for (int i = 0; i < 30; i++) {
-                        javax.swing.JPanel card = new javax.swing.JPanel(new java.awt.BorderLayout());
-                        card.add(new JLabel("Task " + i), java.awt.BorderLayout.NORTH);
-                        card.add(opensuite.ui.Sections.text("Add links. Add item itself, same domain and URLs in suite scope."), java.awt.BorderLayout.CENTER);
-                        list.add(card);
-                    }
-                    list.revalidate();
-                };
+                opensuite.core.SuiteContext ctx = new opensuite.core.SuiteContext();
+                DashboardTool[] d = new DashboardTool[1];
+                javax.swing.JFrame[] f = new javax.swing.JFrame[1];
+                opensuite.core.ScanTask[] running = new opensuite.core.ScanTask[1];
                 SwingUtilities.invokeAndWait(() -> {
-                    fill.run();
-                    f.setContentPane(sp);
-                    f.setSize(400, 300);
-                    f.setVisible(true);
+                    d[0] = new DashboardTool();
+                    d[0].init(ctx);
+                    for (int i = 0; i < 12; i++) {
+                        opensuite.core.ScanTask t = new opensuite.core.ScanTask(opensuite.core.ScanTask.Type.AUDIT, "Crawl and audit of site" + i + ".example", "Crawl and audit - Deep");
+                        t.setState(i == 11 ? opensuite.core.ScanTask.State.RUNNING : opensuite.core.ScanTask.State.FINISHED);
+                        ctx.addTask(t);
+                        running[0] = t;
+                    }
+                    f[0] = new javax.swing.JFrame();
+                    f[0].setContentPane((javax.swing.JComponent) d[0].tabs()[0].component());
+                    f[0].setSize(1280, 700);
+                    f[0].setVisible(true);
                 });
-                for (int i = 0; i < 3; i++) SwingUtilities.invokeAndWait(() -> { });
-                SwingUtilities.invokeAndWait(() -> sp.getVerticalScrollBar().setValue(0));
-                for (int round = 0; round < 3; round++) {
-                    SwingUtilities.invokeAndWait(fill);
-                    for (int i = 0; i < 3; i++) SwingUtilities.invokeAndWait(() -> { });
-                    Expect.equal(sp.getVerticalScrollBar().getValue(), 0, "still at the top after a rebuild");
+                try {
+                    Thread.sleep(1500);
+                    JScrollPane sp = list(f[0].getContentPane());
+                    Expect.notNull(sp, "the task list");
+                    SwingUtilities.invokeAndWait(() -> sp.getVerticalScrollBar().setValue(0));
+                    for (int round = 0; round < 3; round++) {
+                        SwingUtilities.invokeAndWait(() -> { running[0].log("progress"); ctx.taskChanged(running[0]); });
+                        Thread.sleep(800);
+                        for (int i = 0; i < 3; i++) SwingUtilities.invokeAndWait(() -> { });
+                        int[] at = new int[1];
+                        SwingUtilities.invokeAndWait(() -> at[0] = sp.getVerticalScrollBar().getValue());
+                        Expect.equal(at[0], 0, "still at the top after an update");
+                    }
+                } finally {
+                    SwingUtilities.invokeAndWait(f[0]::dispose);
                 }
-                SwingUtilities.invokeAndWait(f::dispose);
             } catch (java.lang.reflect.InvocationTargetException e) {
                 throw e.getCause() instanceof RuntimeException r ? r : new RuntimeException(e.getCause());
             } catch (InterruptedException e) { throw new RuntimeException(e); }
