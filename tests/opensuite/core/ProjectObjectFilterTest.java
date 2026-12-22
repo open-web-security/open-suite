@@ -5,6 +5,7 @@ import opensuite.testkit.Harness;
 
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
+import java.io.IOException;
 import java.io.ObjectInputStream;
 import java.io.ObjectOutputStream;
 import java.io.Serializable;
@@ -102,6 +103,66 @@ public final class ProjectObjectFilterTest {
             for (Class<?> c : all) if (!ProjectObjectFilter.snapshotAllows(c.getName())) missing.add(c.getName());
             Expect.isTrue(missing.isEmpty(), "not on the list: " + missing);
             Expect.isTrue(all.size() > 10, "the walk found the classes: " + all.size());
+        });
+
+        Harness.test("a record cannot make the opener build a long array of references out of a few bytes", () -> {
+            try {
+                // A list that holds nothing, with the count in its block of data made a very large number: the list makes
+                // room for that many references before it reads one, so a few hundred bytes cost tens of megabytes.
+                byte[] stream = bytes(new java.util.concurrent.CopyOnWriteArrayList<String>());
+                byte[] marker = {0x77, 0x04, 0, 0, 0, 0};
+                int at = -1;
+                for (int i = 0; i + marker.length <= stream.length && at < 0; i++) {
+                    boolean same = true;
+                    for (int k = 0; k < marker.length; k++) if (stream[i + k] != marker[k]) { same = false; break; }
+                    if (same) at = i;
+                }
+                Expect.isTrue(at >= 0, "found the count of the list");
+                stream[at + 3] = (byte) 0xc3; stream[at + 4] = 0x03; stream[at + 5] = 0x00;   // 12,780,288
+                long before = opensuite.testkit.Fuzz.allocatedBytes();
+                boolean refused = false;
+                try (ObjectInputStream in = ProjectObjectFilter.forSnapshot(new ByteArrayInputStream(stream))) { in.readObject(); }
+                catch (IOException expected) { refused = true; }
+                long used = opensuite.testkit.Fuzz.allocatedBytes() - before;
+                Expect.isTrue(refused, "refused");
+                Expect.isTrue(used < 4L << 20, "took " + used + " bytes of memory to refuse it");
+            } catch (Exception ex) { throw new RuntimeException(ex); }
+        });
+
+        Harness.test("an array of references longer than four times the references a snapshot may hold is refused, one of them is not", () -> {
+            try {
+                try (ObjectInputStream in = ProjectObjectFilter.forSnapshot(new ByteArrayInputStream(bytes(new Object[8_000_000])))) {
+                    Expect.equal(((Object[]) in.readObject()).length, 8_000_000, "four times the references: allowed");
+                }
+                boolean refused = false;
+                try (ObjectInputStream in = ProjectObjectFilter.forSnapshot(new ByteArrayInputStream(bytes(new Object[8_000_001])))) { in.readObject(); }
+                catch (IOException expected) { refused = true; }
+                Expect.isTrue(refused, "one more is refused");
+                refused = false;
+                try (ObjectInputStream in = ProjectObjectFilter.forEntryIndex(new ByteArrayInputStream(bytes(new String[4097])))) { in.readObject(); }
+                catch (IOException expected) { refused = true; }
+                Expect.isTrue(refused, "and a history record is held to its own, smaller, number");
+            } catch (Exception ex) { throw new RuntimeException(ex); }
+        });
+
+        Harness.test("a long list and a long byte array that really are in the file still open", () -> {
+            try {
+                ArrayList<String> many = new ArrayList<>();
+                for (int i = 0; i < 100_000; i++) many.add("item " + i);
+                try (ObjectInputStream in = ProjectObjectFilter.forSnapshot(new ByteArrayInputStream(bytes(many)))) {
+                    Expect.equal(((List<?>) in.readObject()).size(), 100_000, "a list of 100,000");
+                }
+                try (ObjectInputStream in = ProjectObjectFilter.forSnapshot(new ByteArrayInputStream(bytes(new byte[8 << 20])))) {
+                    Expect.equal(((byte[]) in.readObject()).length, 8 << 20, "8 MB of bytes");
+                }
+                // The table of a set is a power of two over its count: 800,000 numbers make one of 2,097,152, past the 2,000,000
+                // references a snapshot may hold, and the set has to open all the same.
+                java.util.HashSet<Integer> set = new java.util.HashSet<>();
+                for (int i = 0; i < 800_000; i++) set.add(i);
+                try (ObjectInputStream in = ProjectObjectFilter.forSnapshot(new ByteArrayInputStream(bytes(set)))) {
+                    Expect.equal(((java.util.Set<?>) in.readObject()).size(), 800_000, "a set of 800,000");
+                }
+            } catch (Exception ex) { throw new RuntimeException(ex); }
         });
 
         Harness.test("a history record saved before the rename still opens", () -> {
