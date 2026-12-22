@@ -82,7 +82,8 @@ public final class TabStrip {
         if (index < 0) return;
         String title = tabs.getTitleAt(index);
         Component comp = tabs.getComponentAt(index);
-        JLabel l = new JLabel(title);
+        JLabel l = Untrusted.plain(new JLabel());
+        l.setText(title);
         l.setFont(Ui.PLAIN);
         l.setForeground(Theme.TAB_TEXT_ON);
         JButton x = Glyphs.button(Glyphs.trimmed(Glyphs.cross(13, Theme.TEXT)), "Close tab", () -> {
@@ -247,6 +248,7 @@ public final class TabStrip {
     /** Rename a closable tab: the title and the label drawn in its header. */
     public static void rename(JTabbedPane tabs, int index, String title) {
         if (index < 0 || index >= tabs.getTabCount()) return;
+        if (!Boolean.TRUE.equals(tabs.getClientProperty("html.disable"))) title = Untrusted.text(title);
         tabs.setTitleAt(index, title);
         if (tabs.getTabComponentAt(index) instanceof JPanel head) {
             for (Component c : head.getComponents()) {

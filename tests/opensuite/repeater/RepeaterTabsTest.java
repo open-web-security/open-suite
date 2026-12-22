@@ -7,18 +7,44 @@ import opensuite.core.HttpService;
 import opensuite.core.SuiteContext;
 import opensuite.testkit.Expect;
 import opensuite.testkit.Harness;
+import opensuite.ui.StateIO;
+import opensuite.ui.TabStrip;
 
+import javax.swing.JLabel;
 import javax.swing.JMenuItem;
 import javax.swing.JPopupMenu;
 import javax.swing.JTabbedPane;
 import javax.swing.SwingUtilities;
+import javax.swing.plaf.basic.BasicHTML;
+import java.awt.Component;
+import java.awt.Container;
+import java.io.File;
+import java.io.ObjectOutputStream;
+import java.io.Serializable;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
+import java.net.InetSocketAddress;
+import java.nio.file.Files;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipOutputStream;
 
 /** Repeater's tab numbering must continue after a project is saved and opened again. */
 public final class RepeaterTabsTest {
+
+    private interface OnEdt { void run() throws Exception; }
+
+    private static void onEdt(OnEdt action) {
+        try {
+            SwingUtilities.invokeAndWait(() -> {
+                try { action.run(); } catch (Exception e) { throw new RuntimeException(e); }
+            });
+        } catch (Exception e) { throw new RuntimeException(e); }
+    }
 
     private static JTabbedPane tabsOf(RepeaterTool tool) throws Exception {
         Field f = RepeaterTool.class.getDeclaredField("tabs");
@@ -59,8 +85,151 @@ public final class RepeaterTabsTest {
                 new HttpMessage(Bytes.bytes("GET / HTTP/1.1\r\nHost: " + host + "\r\n\r\n")), null, null);
     }
 
+    private static JLabel caption(Component head) {
+        if (head instanceof JLabel label) return label;
+        if (head instanceof Container container) for (Component child : container.getComponents()) {
+            JLabel label = caption(child);
+            if (label != null) return label;
+        }
+        return null;
+    }
+
+    private static void field(Object target, String name, Object value) throws Exception {
+        Field f = target.getClass().getDeclaredField(name);
+        f.setAccessible(true);
+        f.set(target, value);
+    }
+
+    /** A real foreign archive, with HTTP and WebSocket captions supplied by its author. */
+    private static void foreignProject(File file, SuiteContext context, Serializable state) throws Exception {
+        try (ZipOutputStream zip = new ZipOutputStream(Files.newOutputStream(file.toPath()))) {
+            zip.putNextEntry(new ZipEntry("opensuite"));
+            ObjectOutputStream out = new ObjectOutputStream(zip);
+            out.writeInt(6);
+            out.writeObject(new ArrayList<>());
+            out.writeObject(context.scope());
+            out.writeObject(new LinkedHashMap<String, String>()); // no mark from this installation
+            out.writeObject(null);
+            out.writeObject(new ArrayList<>());
+            out.writeObject(new ArrayList<>());
+            LinkedHashMap<String, Serializable> tools = new LinkedHashMap<>();
+            tools.put("repeater", state);
+            out.writeObject(tools);
+            out.writeObject(new ArrayList<>());
+            out.flush();
+            zip.closeEntry();
+        }
+    }
+
     public void run() {
         Harness.suite("repeater tabs");
+
+        Harness.test("received captions retain their exact text without an HTML view", () -> onEdt(() -> {
+            RepeaterTool tool = new RepeaterTool();
+            SuiteContext context = new SuiteContext();
+            try {
+                tool.init(context);
+                tool.tabs();
+                String title = "<html><b>caption</b></html>";
+                tool.receiveRequest(new HttpService("example.test", 80, false),
+                        new HttpMessage(Bytes.bytes("GET / HTTP/1.1\r\nHost: example.test\r\n\r\n")), title);
+                JTabbedPane tabs = tabsOf(tool);
+                int at = tabs.getSelectedIndex();
+                Expect.equal(tabs.getTitleAt(at), title, "received caption is unchanged");
+                Expect.isNull(caption(tabs.getTabComponentAt(at)).getClientProperty(BasicHTML.propertyKey), "caption has no HTML view");
+            } finally {
+                context.store().closeStore();
+                context.wsStore().closeStore();
+            }
+        }));
+
+        Harness.test("renaming a strip without the plain-text rule still guards its title", () -> onEdt(() -> {
+            JTabbedPane tabs = new JTabbedPane();
+            tabs.addTab("1", new javax.swing.JPanel());
+            TabStrip.closable(tabs, 0);
+            String title = "<html><b>caption</b></html>";
+            TabStrip.rename(tabs, 0, title);
+            Expect.equal(tabs.getTitleAt(0), " " + title, "the ordinary tab UI receives an inert title");
+            Expect.isNull(caption(tabs.getTabComponentAt(0)).getClientProperty(BasicHTML.propertyKey), "renamed caption has no HTML view");
+        }));
+
+        Harness.test("foreign project HTTP and WebSocket captions cannot fetch images", () -> {
+            com.sun.net.httpserver.HttpServer server = null;
+            SuiteContext context = new SuiteContext();
+            String trustBefore = context.settings().get(StateIO.ALWAYS_TRUST, null);
+            File file = null;
+            try {
+                CountDownLatch imageRequested = new CountDownLatch(1);
+                server = com.sun.net.httpserver.HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 4);
+                server.createContext("/image.gif", exchange -> {
+                    imageRequested.countDown();
+                    exchange.sendResponseHeaders(200, -1);
+                    exchange.close();
+                });
+                server.start();
+                String title = "<html><img src=\"http://127.0.0.1:" + server.getAddress().getPort() + "/image.gif\"></html>";
+                RepeaterTool tool = new RepeaterTool();
+                Serializable[] saved = new Serializable[1];
+                onEdt(() -> {
+                    tool.init(context);
+                    tool.tabs();
+                    context.registerTool(tool);
+                    saved[0] = tool.saveState();
+                });
+                Object http = ((List<?>) saved[0]).getFirst();
+                field(http, "title", title);
+                var constructor = http.getClass().getDeclaredConstructor();
+                constructor.setAccessible(true);
+                Object ws = constructor.newInstance();
+                field(ws, "title", title + " WebSocket");
+                field(ws, "webSocket", true);
+                field(ws, "wsUrl", "ws://example.test/");
+                field(ws, "wsFrames", new ArrayList<>());
+                file = Files.createTempFile("opensuite-untrusted-captions", ".osuite").toFile();
+                foreignProject(file, context, new ArrayList<>(List.of(http, ws)));
+                context.settings().setBool(StateIO.ALWAYS_TRUST, false);
+                StateIO.restore(context, file);
+                Expect.isTrue(context.alerts().stream().anyMatch(a -> a.message.contains("is not trusted")),
+                        "the actual importer rejects the foreign project's trust");
+                onEdt(() -> {
+                    JTabbedPane tabs = tabsOf(tool);
+                    List<Component> members = new ArrayList<>();
+                    Expect.equal(tabs.getClientProperty("html.disable"), Boolean.TRUE, "tab UI treats every title as text");
+                    for (String expected : List.of(title, title + " WebSocket")) {
+                        int at = tabs.indexOfTab(expected);
+                        Expect.isTrue(at >= 0, "import preserves the exact raw caption");
+                        members.add(tabs.getComponentAt(at));
+                        JLabel label = caption(tabs.getTabComponentAt(at));
+                        Expect.notNull(label, "caption label exists");
+                        Expect.equal(label.getClientProperty("html.disable"), Boolean.TRUE, "HTML is disabled before assigning the caption");
+                        Expect.isNull(label.getClientProperty(BasicHTML.propertyKey), "no HTML view is installed");
+                        TabStrip.rename(tabs, at, expected + " renamed");
+                        Expect.equal(label.getText(), expected + " renamed", "rename preserves exact text");
+                    }
+                    RepeaterTool.TabGroup group = tool.createGroup(title, java.awt.Color.BLUE, members);
+                    Expect.equal(tabs.getTitleAt(tabs.indexOfComponent(group.headerBody)), title, "group name is unchanged");
+                    tool.setGroupCollapsed(group, true);
+                    tool.setGroupCollapsed(group, false);
+                    tabs.updateUI();
+                    tool.restoreState(tool.saveState());
+                    for (String expected : List.of(title + " renamed", title + " WebSocket renamed")) {
+                        int at = tabs.indexOfTab(expected);
+                        Expect.isTrue(at >= 0, "folding and save/restore preserve the exact caption");
+                        Expect.isNull(caption(tabs.getTabComponentAt(at)).getClientProperty(BasicHTML.propertyKey), "restored caption stays plain");
+                    }
+                });
+                Expect.isFalse(imageRequested.await(250, TimeUnit.MILLISECONDS), "import, rename, fold and UI refresh make no image request");
+            } catch (Exception e) { throw new RuntimeException(e); }
+            finally {
+                if (server != null) server.stop(0);
+                StateIO.closeProject(context);
+                context.store().closeStore();
+                context.wsStore().closeStore();
+                if (trustBefore == null) context.settings().remove(StateIO.ALWAYS_TRUST);
+                else context.settings().set(StateIO.ALWAYS_TRUST, trustBefore);
+                if (file != null) file.delete();
+            }
+        });
 
         Harness.test("numbering continues after a project is opened again", () -> {
             RepeaterTool[] first = new RepeaterTool[1], second = new RepeaterTool[1];

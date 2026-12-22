@@ -52,6 +52,18 @@ public final class RenderBrowserTest {
     }
 
     private static void rules() {
+        Harness.test("aborted redirect chains do not exhaust a watched page", () -> {
+            RenderBrowser.Redirects redirects = new RenderBrowser.Redirects();
+            for (int i = 0; i < RenderBrowser.FETCH_WAITING; i++) redirects.remember("page", "aborted" + i, 1);
+            redirects.remember("page", "live", 2);
+            Expect.equal(redirects.take("page", "live"), 2, "a fresh chain retains its hop count after old chains fill the bound");
+            Expect.equal(redirects.take("page", "aborted0"), RenderBrowser.MAX_HOPS, "an evicted continuation fails closed");
+            redirects.remember("page", "next", 3);
+            Expect.equal(redirects.take("page", "next"), 3, "new redirects continue to work");
+            Expect.equal(redirects.take("other-session", "aborted1"), RenderBrowser.MAX_HOPS, "a chain belongs to its browser session");
+            Expect.equal(redirects.take("page", "aborted1"), 1, "a different session cannot consume its state");
+            Expect.equal(redirects.take("page", null), 0, "a new request starts at zero hops");
+        });
         Harness.test("the page itself is answered from the stored response, whatever is allowed", () -> {
             Expect.equal(RenderBrowser.verdict("https://app.example/a", "Document", true, false, 0), RenderBrowser.Verdict.STORED, "with requests off");
             Expect.equal(RenderBrowser.verdict("https://app.example/a", "Document", true, true, 0), RenderBrowser.Verdict.STORED, "and on");
@@ -556,7 +568,7 @@ public final class RenderBrowserTest {
                 String green = ".style.background='rgb(0,128,0)'";
                 String asks = "<!doctype html><body style='margin:0;background:#fff'>" + box("fetch") + box("hop") + box("script") + box("js") + "<script>"
                         + "fetch('/told.txt',{headers:{'X-Page':'1','Accept-Language':'xx-page'}}).then(function(r){return r.text()}).then(function(t){if(t=='told')document.getElementById('fetch')" + green + "});"
-                        + "fetch('/moved').then(function(r){return r.text().then(function(t){if(t=='arrived'&&!r.redirected&&r.url.indexOf('/moved')>0)document.getElementById('hop')" + green + "})});"
+                        + "fetch('/moved').then(function(r){return r.text().then(function(t){if(t=='arrived'&&r.redirected&&r.url.indexOf('/arrived.txt')>0)document.getElementById('hop')" + green + "})});"
                         + "fetch('/posted',{method:'POST',body:'a=b'}).then(function(){},function(){document.getElementById('script')" + green + "});"
                         + "fetch('/put',{method:'PUT',body:'a'}).then(function(){},function(){return fetch('/head',{method:'HEAD'})}).then(function(){},function(){document.getElementById('js')" + green + "});"
                         + "</script>";
@@ -566,7 +578,7 @@ public final class RenderBrowserTest {
                 Expect.isFalse(head.contains("x-page") || head.contains("xx-page"), "without the headers the page gave it: " + head);
                 Expect.isTrue(head.contains("\nsec-fetch-dest: document") && head.contains("\ncache-control: max-age=0") && head.contains("\naccept: text/html,"),
                         "as the suite asks for anything: " + head);
-                Expect.equal(at(shot, "hop"), GREEN, "a redirect is followed for the page, which sees the last response at the address it asked for");
+                Expect.equal(at(shot, "hop"), GREEN, "the browser sees the redirect and the final response's address");
                 Expect.isTrue(server.seen.contains("/moved") && server.seen.contains("/moved2") && server.seen.contains("/arrived.txt"), "each step asked for by the suite: " + server.seen);
                 Expect.equal(at(shot, "script"), GREEN, "a POST fails for the page");
                 Expect.equal(at(shot, "js"), GREEN, "as do a PUT and a HEAD");
@@ -586,6 +598,47 @@ public final class RenderBrowserTest {
                 Expect.equal(at(on, "hop"), GREEN, "with requests on it is followed again");
                 Expect.isTrue(server.seen.contains("/moved") && server.seen.contains("/arrived.txt"), "every step of it: " + server.seen);
                 } finally { RenderBrowser.settleMs = 3_000; }
+            });
+
+            Harness.test("redirects preserve the browser's cross-origin read restrictions", () -> {
+                long settle = RenderBrowser.settleMs;
+                RenderBrowser.settleMs = 10_000;
+                try (Recorder other = new Recorder()) {
+                    // The usual page helper grants wildcard CORS permission. These responses deliberately do not.
+                    byte[] privateResponse = "HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nConnection: close\r\n\r\nforeign-only"
+                            .getBytes(StandardCharsets.ISO_8859_1);
+                    other.whole.put("/direct", privateResponse);
+                    other.whole.put("/private", privateResponse);
+                    other.page("/allowed", "text/plain", "allowed");
+                    server.page("/cross-origin", "302", other.at("/private"));
+                    server.page("/cross-origin-allowed", "302", other.at("/allowed"));
+                    server.page("/same-origin", "text/plain", "same");
+                    String green = ".style.background='rgb(0,128,0)'", red = ".style.background='rgb(255,0,0)'";
+                    String probes = "<!doctype html><body style='margin:0;background:#fff'>"
+                            + box("script") + box("fetch") + box("hop") + box("js") + "<script>"
+                            + "async function denied(id,url){try{await (await fetch(url)).text();document.getElementById(id)" + red
+                            + "}catch(e){if(e instanceof TypeError)document.getElementById(id)" + green + "}}"
+                            + "(async()=>{await denied('script','" + other.at("/direct") + "');await denied('fetch','/cross-origin');"
+                            + "try{if(await (await fetch('/same-origin')).text()=='same')document.getElementById('hop')" + green + "}catch(e){}"
+                            + "try{const r=await fetch('/cross-origin-allowed');if(await r.text()=='allowed'&&r.redirected&&r.url=='"
+                            + other.at("/allowed") + "')document.getElementById('js')" + green + "}catch(e){}})();</script>";
+                    server.seen.clear();
+                    RenderBrowser.Shot on = render(new RenderBrowser.Page(url, html(probes), 400, 1, true), settings);
+                    Expect.equal(at(on, "script"), GREEN, "a direct cross-origin read without CORS permission rejects");
+                    Expect.equal(at(on, "fetch"), GREEN, "a redirected cross-origin read without CORS permission also rejects");
+                    Expect.equal(at(on, "hop"), GREEN, "a same-origin response remains readable");
+                    Expect.equal(at(on, "js"), GREEN, "a permitted cross-origin redirect remains readable at its actual URL");
+                    Expect.isTrue(server.seen.contains("/cross-origin") && other.seen.contains("/private"),
+                            "the denied redirect actually reached the independent origin: " + server.seen + " -> " + other.seen);
+                    server.seen.clear();
+                    other.seen.clear();
+                    RenderBrowser.Shot off = render(new RenderBrowser.Page(url, html(probes), 400, 1, false), settings);
+                    Expect.equal(at(off, "hop"), WHITE, "with fetching disabled even the same-origin response is unavailable");
+                    Expect.isTrue(off.held >= 4, "the attempted requests were intercepted");
+                    Expect.equal(server.seen.toString(), "[]", "no initial-origin requests with fetching disabled");
+                    Expect.equal(other.seen.toString(), "[]", "no foreign-origin requests with fetching disabled");
+                } catch (IOException e) { throw new RuntimeException(e); }
+                finally { RenderBrowser.settleMs = settle; }
             });
 
             Harness.test("nothing a page fetched is kept: the next page has it fetched again, or not at all with requests off", () -> {
@@ -751,18 +804,33 @@ public final class RenderBrowserTest {
                 Expect.equal(colour(shot, 10, 10), GREEN, "and started again when next needed");
             });
 
-            Harness.test("one request of a page becomes ten at most, and one too large comes to nothing", () -> {
+            Harness.test("redirects stay bounded and checked, and oversized responses come to nothing", () -> {
                 server.seen.clear();
                 for (int i = 0; i < 14; i++) server.page("/hop" + i, "302", "/hop" + (i + 1));
-                Expect.isNull(RenderBrowser.fetched(server.at("/hop0"), null, null, 0), "an address that only ever sends on comes to nothing");
+                RenderBrowser.Shot loop = render(new RenderBrowser.Page(url,
+                        html("<body style='margin:0;background:rgb(0,0,255)'><script>fetch('/hop0').then(function(){document.body.style.background='rgb(0,128,0)'},"
+                                + "function(){document.body.style.background='rgb(255,0,0)'})</script>"), 400, 1, true), settings);
+                Expect.equal(colour(loop, 20, 20), RED, "a redirect chain exceeding the limit rejects in the browser");
                 Expect.equal(server.seen.size(), 10, "after ten requests: " + server.seen);
-                server.page("/toport", "302", server.at("/arrived.txt"));
                 server.page("/arrived.txt", "text/plain", "arrived");
                 server.seen.clear();
-                Expect.isNull(RenderBrowser.fetched(server.at("/toport"), null, null, server.port()), "a step that leads to the browser's own port is not taken");
-                Expect.equal(server.seen.toString(), "[/toport]", "and nothing is sent to it");
+                try (Recorder protectedPort = new Recorder()) {
+                    server.page("/toport", "302", protectedPort.at("/private"));
+                    Expect.isTrue(server.port() != protectedPort.port(), "the initial endpoint is not on the protected port");
+                    Expect.isNull(RenderBrowser.fetched(server.at("/toport"), null, null, protectedPort.port()),
+                            "a permitted endpoint's redirect to the browser's own port is refused");
+                    Expect.equal(server.seen.toString(), "[/toport]", "the permitted initial endpoint is requested exactly once");
+                    Expect.equal(protectedPort.seen.toString(), "[]", "the redirect's protected destination is never requested");
+                } catch (IOException e) { throw new RuntimeException(e); }
                 server.page("/tofile", "302", "file:///etc/hostname");
                 Expect.isNull(RenderBrowser.fetched(server.at("/tofile"), null, null, 0), "nor is one to an address that is not http");
+                server.seen.clear();
+                server.page("/one-hop", "302", "/arrived.txt");
+                HttpMessage redirect = RenderBrowser.fetched(server.at("/one-hop"), null, null, 0);
+                Expect.notNull(redirect, "a permitted redirect is returned to the browser");
+                Expect.equal(redirect.statusCode(), 302, "with its original status");
+                Expect.equal(redirect.header("Location"), "/arrived.txt", "and its original destination");
+                Expect.equal(server.seen.toString(), "[/one-hop]", "the Java fetch itself makes only one request");
                 server.seen.clear();
                 HttpClient.Cancel kept = new HttpClient.Cancel();
                 Expect.isTrue(RenderBrowser.fetched(server.at("/arrived.txt"), null, null, 0, kept) != null, "a request that is not ended is answered");

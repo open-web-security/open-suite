@@ -12,7 +12,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 public class RepeaterTool implements ToolModule {
 
     private SuiteContext ctx;
-    private final JTabbedPane tabs = new JTabbedPane();
+    private final JTabbedPane tabs = Untrusted.plain(new JTabbedPane());
     private final AtomicInteger counter = new AtomicInteger(0);
 
     public RepeaterTool() {}

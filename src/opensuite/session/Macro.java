@@ -69,12 +69,14 @@ public final class Macro implements Serializable {
             HttpClient.Result r = new HttpClient().send(svc, req, opt);
             if (!r.ok()) continue;
 
-            jar.updateFrom(svc, r.response);
+            HttpService answeredBy = r.finalService != null ? r.finalService : svc;
+            HttpMessage sent = r.finalRequest != null ? r.finalRequest : req;
+            jar.updateFrom(answeredBy, r.response);
             for (Extraction ex : extractions) {
                 String v = ex.extract(r.response, jar);
                 if (v != null) out.put(ex.name, v);
             }
-            if (recorder != null) recorder.record(svc, req, r.response);
+            if (recorder != null) recorder.record(answeredBy, sent, r.response);
         }
         return out;
     }
