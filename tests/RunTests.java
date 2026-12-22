@@ -140,6 +140,9 @@ public final class RunTests {
         new opensuite.comparer.DiffFuzzTest().run();
         new opensuite.locator.LocatorFuzzTest().run();
         new opensuite.session.CookieFuzzTest().run();
+        new opensuite.core.LoaderFuzzTest().run();
+        new opensuite.engine.YamlFuzzTest().run();
+        new opensuite.decoder.TransformFuzzTest().run();
         new opensuite.proxy.ResponseFramingTest().run();
         new opensuite.proxy.PlainKeepAliveTest().run();
         new opensuite.proxy.RespondFirstTest().run();

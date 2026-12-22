@@ -153,6 +153,10 @@ public final class ProjectObjectFilter {
             }
             Class<?> c = info.serialClass();
             if (c == null) return ObjectInputFilter.Status.UNDECIDED;
+            // An array of references is made whole before any of its elements is read, so a few bytes that name a long one
+            // cost the memory of all of it. A real one is no longer than the references the stream may have; four times that
+            // leaves room for the table of a map or set, which is a power of two over its count, and still refuses the rest.
+            if (c.isArray() && !c.getComponentType().isPrimitive() && info.arrayLength() > 4 * maxRefs) return ObjectInputFilter.Status.REJECTED;
             while (c.isArray()) c = c.getComponentType();
             if (c.isPrimitive()) return ObjectInputFilter.Status.ALLOWED;
             return allowed.contains(c.getName())
