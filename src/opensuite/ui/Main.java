@@ -105,7 +105,9 @@ public class Main {
             @Override protected java.net.PasswordAuthentication getPasswordAuthentication() {
                 String protocol = getRequestingProtocol();
                 if (protocol == null || !protocol.toUpperCase(java.util.Locale.ROOT).startsWith("SOCKS")) return null;
-                return opensuite.core.NetworkConfig.socksLogin(getRequestingHost());
+                var login = opensuite.core.NetworkConfig.socksLogin(getRequestingHost());
+                // A null result makes the JDK send the local username. A null username stops authentication.
+                return login != null ? login : new java.net.PasswordAuthentication(null, new char[0]);
             }
         });
 
