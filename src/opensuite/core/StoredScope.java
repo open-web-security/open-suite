@@ -54,7 +54,11 @@ public final class StoredScope {
         // Only the scope's own classes are read back, whatever the setting holds,
         // and only in sizes a scope could have: a value declaring a vast array or
         // nesting is refused before any room is made for it.
-        try (ObjectInputStream in = new ObjectInputStream(new ByteArrayInputStream(Base64.getDecoder().decode(text)))) {
+        try (ObjectInputStream in = new ObjectInputStream(new ByteArrayInputStream(Base64.getDecoder().decode(text))) {
+                @Override protected Class<?> resolveClass(java.io.ObjectStreamClass desc) throws java.io.IOException, ClassNotFoundException {
+                    return ProjectObjectFilter.loading(desc.getName(), () -> super.resolveClass(desc));
+                }
+            }) {
             in.setObjectInputFilter(info -> {
                 if (info.arrayLength() > MAX_ARRAY || info.depth() > MAX_DEPTH || info.references() > MAX_REFERENCES
                         || info.streamBytes() > MAX_BYTES) return ObjectInputFilter.Status.REJECTED;

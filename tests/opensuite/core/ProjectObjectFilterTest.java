@@ -89,6 +89,19 @@ public final class ProjectObjectFilterTest {
     public void run() {
         Harness.suite("project file allowlist");
 
+        Harness.test("a class named in a stream that cannot be loaded is a class not found, never an error that ends the opening", () -> {
+            boolean notFound = false;
+            try {
+                ProjectObjectFilter.loading("opensuiTe.core.WebSocketMessage", () -> { throw new NoClassDefFoundError("opensuiTe/core/WebSocketMessage (wrong name: opensuite/core/WebSocketMessage)"); });
+            } catch (ClassNotFoundException e) {
+                notFound = e.getMessage().contains("opensuiTe.core.WebSocketMessage");
+            } catch (Exception e) { throw new RuntimeException(e); }
+            Expect.isTrue(notFound, "the wrong-case name is a class not found");
+            try {
+                Expect.equal(ProjectObjectFilter.loading("java.lang.String", () -> String.class), String.class, "a class that loads is given back");
+            } catch (Exception e) { throw new RuntimeException(e); }
+        });
+
         Harness.test("every class a project's settings block can hold is on the list", () -> {
             Class<?> repeaterTab;
             try { repeaterTab = Class.forName("opensuite.repeater.RepeaterTool$TabState"); }

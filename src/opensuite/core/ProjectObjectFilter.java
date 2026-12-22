@@ -189,9 +189,25 @@ public final class ProjectObjectFilter {
             if (at > 0 && at < name.length() && name.charAt(at) == 'L') at++;
             if (name.startsWith(OLD_PACKAGE, at)) {
                 String now = name.substring(0, at) + PACKAGE + name.substring(at + OLD_PACKAGE.length());
-                return Class.forName(now, false, ProjectObjectFilter.class.getClassLoader());
+                return loading(name, () -> Class.forName(now, false, ProjectObjectFilter.class.getClassLoader()));
             }
-            return super.resolveClass(desc);
+            return loading(name, () -> super.resolveClass(desc));
+        }
+    }
+
+    /** How a class named in a stream is looked up. */
+    interface ClassLookup { Class<?> find() throws IOException, ClassNotFoundException; }
+
+    /**
+     * A class named in a stream, or {@link ClassNotFoundException}: a name that cannot be loaded is never an error that ends the reading.
+     * On a file system that does not tell case apart (macOS, Windows), "opensuiTe.core.X" finds the file of opensuite.core.X and Java
+     * answers with a NoClassDefFoundError; a loader skips a record that throws an Exception, but an Error would end the whole opening.
+     */
+    public static Class<?> loading(String name, ClassLookup lookup) throws IOException, ClassNotFoundException {
+        try {
+            return lookup.find();
+        } catch (LinkageError e) {
+            throw new ClassNotFoundException(name + " cannot be loaded: " + e, e);
         }
     }
 
