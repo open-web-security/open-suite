@@ -46,14 +46,14 @@ public final class ContentFinder {
     /** True when the response is itself a script rather than a page. */
     static boolean isScript(HttpMessage resp) {
         String ct = resp.contentType();
-        String c = ct == null ? "" : ct.toLowerCase();
+        String c = ct == null ? "" : ct.toLowerCase(java.util.Locale.ROOT);
         return c.contains("javascript") || c.contains("ecmascript");
     }
 
     private static boolean isText(HttpMessage resp) {
         if (resp == null || resp.body().length == 0) return false;
         String ct = resp.contentType();
-        String c = ct == null ? "" : ct.toLowerCase();
+        String c = ct == null ? "" : ct.toLowerCase(java.util.Locale.ROOT);
         return c.isEmpty() || c.contains("html") || c.contains("xml") || c.contains("javascript")
                 || c.contains("ecmascript") || c.contains("json") || c.contains("css") || c.startsWith("text/");
     }

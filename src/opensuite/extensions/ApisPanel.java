@@ -104,10 +104,10 @@ public final class ApisPanel extends JPanel {
         bar.add(search, BorderLayout.CENTER);
         search.getDocument().addDocumentListener(new javax.swing.event.DocumentListener() {
             private void go() {
-                String q = search.getText().strip().toLowerCase();
+                String q = search.getText().strip().toLowerCase(java.util.Locale.ROOT);
                 if (q.isEmpty()) return;
                 for (int i = 0; i < tree.getRowCount(); i++) {
-                    if (tree.getPathForRow(i).getLastPathComponent().toString().toLowerCase().contains(q)) {
+                    if (tree.getPathForRow(i).getLastPathComponent().toString().toLowerCase(java.util.Locale.ROOT).contains(q)) {
                         tree.setSelectionRow(i); tree.scrollRowToVisible(i); return;
                     }
                 }

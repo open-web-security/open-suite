@@ -180,7 +180,7 @@ public final class Catalogue {
             if (line.startsWith("#")) continue;
             int i = line.indexOf(':');
             if (i <= 0) continue;
-            cur.put(line.substring(0, i).strip().toLowerCase(), line.substring(i + 1).strip());
+            cur.put(line.substring(0, i).strip().toLowerCase(java.util.Locale.ROOT), line.substring(i + 1).strip());
         }
         return out;
     }
@@ -189,7 +189,7 @@ public final class Catalogue {
         String id = m.getOrDefault("id", "");
         String name = m.getOrDefault("name", id);
         if (id.isEmpty() && name.isEmpty()) return null;
-        if (id.isEmpty()) id = name.toLowerCase().replaceAll("[^a-z0-9]+", "-");
+        if (id.isEmpty()) id = name.toLowerCase(java.util.Locale.ROOT).replaceAll("[^a-z0-9]+", "-");
         return new Entry(id, name, m.getOrDefault("authors", ""), m.getOrDefault("description", ""),
                 m.getOrDefault("version", ""), m.getOrDefault("updated", ""),
                 num(m.get("rating")), (int) num(m.get("popularity")),

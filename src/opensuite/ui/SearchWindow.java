@@ -133,7 +133,7 @@ public class SearchWindow extends JFrame {
         if (!enabled || hay == null) return false;
         if (p != null) return p.find(hay);
         return caseSensitive.isSelected() ? hay.contains(t)
-                : hay.toLowerCase().contains(t.toLowerCase());
+                : hay.toLowerCase(java.util.Locale.ROOT).contains(t.toLowerCase(java.util.Locale.ROOT));
     }
 
 

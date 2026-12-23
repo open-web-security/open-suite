@@ -157,7 +157,7 @@ public final class MessageActions {
         while (m.find()) {
             String raw = m.group(1).trim();
             if (raw.isEmpty()) continue;
-            String low = raw.toLowerCase();
+            String low = raw.toLowerCase(java.util.Locale.ROOT);
             if (low.startsWith("javascript:") || low.startsWith("data:") || low.startsWith("mailto:") || low.startsWith("tel:")) continue;
             out.add(resolve(base, raw));
         }

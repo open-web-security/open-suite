@@ -101,8 +101,8 @@ public final class TlsPassThrough {
             }
             pattern = e.substring(0, colon);
         }
-        String h = host.toLowerCase();
-        String p = pattern.toLowerCase();
+        String h = host.toLowerCase(java.util.Locale.ROOT);
+        String p = pattern.toLowerCase(java.util.Locale.ROOT);
         if (p.startsWith("*.") && h.equals(p.substring(2))) return true;
         return wildcard(p, h);
     }

@@ -294,7 +294,7 @@ public class DecoderTool implements ToolModule {
     /** The colour each transform is drawn in, in the dropdowns and on the stage it produced. */
     static Color opColour(String name) {
         if (name == null) return null;
-        return switch (name.trim().toLowerCase()) {
+        return switch (name.trim().toLowerCase(java.util.Locale.ROOT)) {
             case "url" -> new Color(0xE0, 0x3C, 0x3C);
             case "html" -> new Color(0xE8, 0x82, 0x0C);
             case "base64" -> new Color(0xD4, 0xC2, 0x00);

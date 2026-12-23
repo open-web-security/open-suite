@@ -37,7 +37,7 @@ public final class HttpService implements Serializable, Comparable<HttpService> 
     }
 
     @Override public int hashCode() {
-        return Objects.hash(host.toLowerCase(), port, secure);
+        return Objects.hash(host.toLowerCase(java.util.Locale.ROOT), port, secure);
     }
 
     @Override public int compareTo(HttpService o) {
