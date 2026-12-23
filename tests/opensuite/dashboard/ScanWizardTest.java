@@ -279,7 +279,7 @@ public final class ScanWizardTest {
             ScanConfigPanel panel = new ScanConfigPanel(ScanConfigPanel.Mode.CRAWL_AND_AUDIT);
             panel.apply(ScanConfigPanel.customDefaults());
             opensuite.engine.ScanConfig base = panel.config();
-            Expect.equal(base.more().points().failChecks(), 0, "Custom starts with none: a scan is not changed by it");
+            Expect.equal(base.more().points().failChecks(), 2, "Custom starts with 2");
             panel.apply(base.with(base.more().withPoints(new opensuite.engine.ScanConfig.PointLimits(30, 0, true, 13))));
             Expect.equal(panel.config().more().points(), new opensuite.engine.ScanConfig.PointLimits(30, 0, true, 13), "the number reads back");
             javax.swing.JTextField box = fieldHolding(panel, "13");
@@ -287,6 +287,15 @@ public final class ScanWizardTest {
             panel.apply(base.with(base.more().withPoints(opensuite.engine.ScanConfig.PointLimits.OFF)));
             Expect.equal(panel.config().more().points().failChecks(), 0, "an empty box is none");
             Expect.isTrue(box.getText().isEmpty(), "and shows none");
+        });
+        check("the box for failed checks in a row keeps its words", () ->
+            Expect.isTrue(labelled(new ScanConfigPanel(ScanConfigPanel.Mode.CRAWL_AND_AUDIT), "consecutive audit checks fail, skip remaining checks in the current insertion point"), "the row's words"));
+        check("every scan type and Custom leave out a point after 2 failed checks in a row", () -> {
+            for (String name : opensuite.engine.ScanConfig.PRESET_NAMES)
+                Expect.equal(opensuite.engine.ScanConfig.preset(name).more().points().failChecks(), 2, name);
+            ScanConfigPanel panel = new ScanConfigPanel(ScanConfigPanel.Mode.CRAWL_AND_AUDIT);
+            panel.apply(ScanConfigPanel.customDefaults());
+            Expect.equal(panel.config().more().points().failChecks(), 2, "Custom");
         });
         check("the insertion point limits are live controls that reach the configuration and read back from it", () -> {
             ScanConfigPanel panel = new ScanConfigPanel(ScanConfigPanel.Mode.CRAWL_AND_AUDIT);
@@ -476,6 +485,15 @@ public final class ScanWizardTest {
 
     private static opensuite.engine.ScanConfig.Options withChecks(opensuite.engine.ScanConfig c, opensuite.engine.ScanConfig.CheckChoice choice) {
         return c.more().withChecks(choice);
+    }
+
+    /** Whether a label anywhere in the container reads exactly this. */
+    private static boolean labelled(java.awt.Container in, String text) {
+        for (java.awt.Component c : in.getComponents()) {
+            if (c instanceof javax.swing.JLabel l && text.equals(l.getText())) return true;
+            if (c instanceof java.awt.Container sub && labelled(sub, text)) return true;
+        }
+        return false;
     }
 
     private static javax.swing.JTextField fieldHolding(java.awt.Container in, String text) {

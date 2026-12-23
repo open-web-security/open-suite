@@ -284,8 +284,11 @@ public record ScanConfig(
     /** Every place a payload can go: what the fuller scan types and Custom use. */
     static final int INJECT_FULL = INJECT_ALL | INJECT_NAME | INJECT_NESTED;
 
-    /** The insertion points every scan type starts with: at most 30 in a request, and the first element of an array. */
-    public static final PointLimits POINTS_USUAL = new PointLimits(30, 0, true);
+    /**
+     * The insertion points every scan type starts with: at most 30 in a request, the first element of an array, and a point
+     * whose probes get no answer twice in a row left out of the checks that follow.
+     */
+    public static final PointLimits POINTS_USUAL = new PointLimits(30, 0, true, 2);
 
     /**
      * The later options of a scan type: it pauses its crawl and its audit after this many requests in a row that time out (0 = never),

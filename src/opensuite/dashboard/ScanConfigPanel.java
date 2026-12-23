@@ -108,7 +108,7 @@ public final class ScanConfigPanel extends JPanel {
     private final JCheckBox consolidatePassive = Ui.check("Consolidate frequently occurring passive issues", true);
     private final JTextField connectTimeout = num("", 86);
     private final JTextField requestTimeout = num("", 86);
-    private final JTextField failChecks = num("", 62);
+    private final JTextField failChecks = num("2", 62);
     private final JTextField failPoints = num("2", 62);
     private final JTextField failItems = num("60", 62);
     private final JTextField failPct = num("", 62);
@@ -511,7 +511,7 @@ public final class ScanConfigPanel extends JPanel {
                 OptionsPage.fieldRow("Maximum time to complete the request after connecting:", requestTimeout, "seconds"));
         p.section("Handling repeated timeouts during audit",
                 Ui.note("What Open Suite does when requests keep timing out during the audit."),
-                row(Ui.label("If"), failChecks, plain("consecutive requests to an insertion point get no answer, skip it in the checks that follow (for 2 minutes after the last)")),
+                row(Ui.label("If"), failChecks, plain("consecutive audit checks fail, skip remaining checks in the current insertion point")),
                 row(Ui.label("If"), failPoints, plain("consecutive insertion points fail, skip remaining insertion points, and flag audit item as failed")),
                 para("Pause the audit if:"),
                 Box.createVerticalStrut(3),
