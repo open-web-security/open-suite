@@ -492,6 +492,29 @@ public final class ZapApi {
         }
     }
 
+    /** The engine's client for out-of-band servers of the Interactsh kind, by the name the engine gives it. */
+    static final String OUT_OF_BAND_SERVICE = "Interactsh";
+
+    /** The server the engine's out-of-band client is set to, or empty where it has none (as the engine comes). */
+    public String outOfBandServer() throws Exception {
+        String server = str(checked(call("oast", "view", "getInteractshOptions", p())), "server");
+        return server == null ? "" : server;
+    }
+
+    /**
+     * Give the engine's out-of-band client its server. The engine does not take an empty token, so a server that
+     * has none is given a blank one: the engine then sends an empty Authorization header, which such a server does not read.
+     */
+    public void setOutOfBandServer(String server, String token, int pollSecs) throws Exception {
+        checked(call("oast", "action", "setInteractshOptions", p("server", server, "pollInSecs", String.valueOf(pollSecs),
+                "authToken", token == null || token.isBlank() ? " " : token)));
+    }
+
+    /** Have the active rules that need an out-of-band service use the engine's client, or none. */
+    public void setOutOfBandChecks(boolean on) throws Exception {
+        checked(call("oast", "action", "setActiveScanService", p("name", on ? OUT_OF_BAND_SERVICE : "None")));
+    }
+
     /** The names of form fields the engine takes for anti-forgery tokens and refreshes before each test. */
     public List<String> formTokenNames() throws Exception {
         List<String> out = new java.util.ArrayList<>();

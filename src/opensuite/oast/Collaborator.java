@@ -79,6 +79,15 @@ public final class Collaborator {
         return s == null || s.isBlank() ? DEFAULT_SERVER : s;
     }
 
+    /**
+     * The server in use: the one this session is registered with, or else the first one a start would try.
+     * It is what the scan engine's out-of-band checks are given, so that a scan calls back to the server the tester chose.
+     */
+    public String serverInUse() {
+        Interactsh c = client;
+        return c != null && c.isRegistered() ? c.serverUrl() : serversToTry(serverUrl()).get(0);
+    }
+
     private String token() {
         return settings == null ? "" : settings.get(TOKEN_KEY, "");
     }

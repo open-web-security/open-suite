@@ -213,6 +213,7 @@ public final class RunTests {
         new opensuite.engine.NestedJsonTest().run();
         new opensuite.engine.NestedInsertionPointsTest().run();
         new opensuite.engine.RelocationTest().run();
+        new opensuite.engine.OutOfBandTest().run();
         new opensuite.engine.RelocationPointsTest().run();
         new opensuite.core.FreezeWatchTest().run();
         new opensuite.oast.CollaboratorServersTest().run();

@@ -229,6 +229,7 @@ public final class ZapScanner {
                 applyNameInsertionPoints(cfg, task);
                 applyNestedInsertionPoints(cfg, task);
                 applyRelocations(cfg, task);
+                applyOutOfBand(task);
             }
             Map<String, Issue.Severity> seen = new HashMap<>();
             int done = 0;
@@ -804,6 +805,7 @@ public final class ZapScanner {
             applyNameInsertionPoints(cfg, task);
             applyNestedInsertionPoints(cfg, task);
             applyRelocations(cfg, task);
+            applyOutOfBand(task);
             task.log("Auditing with the ZAP active rules (" + cfg.name()
                     + ": strength " + cfg.attackStrength() + ", threshold " + cfg.alertThreshold() + ")"
                     + (policy == null ? "" : "; " + policy.rules() + " checks chosen for this scan, " + cfg.more().checks().enable().size() + " turned on and "
@@ -1116,6 +1118,29 @@ public final class ZapScanner {
         task.log(what);
         task.setCaution("not relocating payloads", what);
         ctx.alert("scanner", "Scan " + task.number + ": " + what);
+    }
+
+    /**
+     * Give the engine's out-of-band checks the Collaborator's server, or turn them off where the Collaborator is turned off
+     * (an earlier scan may have turned them on). Where that cannot be done, the task's log and its card say so, and the audit
+     * goes on without them.
+     */
+    void applyOutOfBand(ScanTask task) {
+        try {
+            boolean off = "none".equals(ctx.settings().get("oast.mode", "default"));
+            OutOfBand.Outcome done = OutOfBand.apply(api, off, ctx.collaborator().serverInUse(),
+                    ctx.settings().get(opensuite.oast.Collaborator.TOKEN_KEY, ""));
+            task.log(done.log());
+            if (done.hasCaution()) {
+                task.log(done.caution());
+                task.setCaution(done.cautionShortly(), done.caution());
+                ctx.alert("scanner", "Scan " + task.number + ": " + done.caution());
+            }
+        } catch (Exception e) {
+            String what = "Out-of-band checks could not be set up: " + e.getMessage() + ". The audit will not find what only shows by a call back.";
+            task.log(what);
+            task.setCaution("no out-of-band checks", what);
+        }
     }
 
     /** The audit's own timeout, User-Agent and list of parameters to leave alone. */
