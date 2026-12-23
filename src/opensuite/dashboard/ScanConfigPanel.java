@@ -108,7 +108,7 @@ public final class ScanConfigPanel extends JPanel {
     private final JCheckBox consolidatePassive = Ui.check("Consolidate frequently occurring passive issues", true);
     private final JTextField connectTimeout = num("", 86);
     private final JTextField requestTimeout = num("", 86);
-    private final JTextField failChecks = num("2", 62);
+    private final JTextField failChecks = num("", 62);
     private final JTextField failPoints = num("2", 62);
     private final JTextField failItems = num("60", 62);
     private final JTextField failPct = num("", 62);
@@ -270,7 +270,7 @@ public final class ScanConfigPanel extends JPanel {
                 authenticatedOnly, selfRegister, triggerFailures,
                 fetchOutOfScope, resourceTimeout, hiddenLinkCount, clickPointer, fragments,
                 skipIneffective, followRedirects, parallelPhases,
-                failChecks, failPoints, followUpPasses,
+                failPoints, followUpPasses,
                 jsStatic, jsMissing, jsOutOfScope, jsDynamicSecs, jsStaticSecs);
         // A point that keeps coming back is audited like any other, wherever it is: auditing it more lightly is not built.
         notYet(frequent);
@@ -511,7 +511,7 @@ public final class ScanConfigPanel extends JPanel {
                 OptionsPage.fieldRow("Maximum time to complete the request after connecting:", requestTimeout, "seconds"));
         p.section("Handling repeated timeouts during audit",
                 Ui.note("What Open Suite does when requests keep timing out during the audit."),
-                row(Ui.label("If"), failChecks, plain("consecutive audit checks fail, skip remaining checks in the current insertion point")),
+                row(Ui.label("If"), failChecks, plain("consecutive requests to an insertion point get no answer, skip it in the checks that follow (for 2 minutes after the last)")),
                 row(Ui.label("If"), failPoints, plain("consecutive insertion points fail, skip remaining insertion points, and flag audit item as failed")),
                 para("Pause the audit if:"),
                 Box.createVerticalStrut(3),
@@ -678,6 +678,7 @@ public final class ScanConfigPanel extends JPanel {
         crawlSpeed.setSelectedItem(o.pace().speed().label());
         checks.setChoice(o.checks());
         put(maxPoints, o.points().maxPerRequest(), true);
+        put(failChecks, o.points().failChecks(), true);
         arrayPoints.setSelected(!o.points().firstArrayElementOnly());
         apiGraphqlCommon.setSelected(o.graphqlCommon());
         apiDefinitions.setSelected(o.apiDefinitions());
@@ -703,7 +704,7 @@ public final class ScanConfigPanel extends JPanel {
         List<ScanConfig.Skip> skips = new ArrayList<>();
         for (SkipRule r : skipInjection.rules()) if (r.enabled()) skips.add(new ScanConfig.Skip(r.parameter(), r.matchType(), r.expression(), false));
         for (SkipRule r : skipAll.rules()) if (r.enabled()) skips.add(new ScanConfig.Skip(r.parameter(), r.matchType(), r.expression(), true));
-        return new ScanConfig.Options(requestRobots.isSelected(), requestSitemap.isSelected(), hiddenLinks.isSelected(), clickAll.isSelected(), customAgent.isSelected() ? userAgent.getText().strip() : "", timeoutOf(crawlConnectSecs, crawlRequestSecs), timeoutOf(connectTimeout, requestTimeout), intOf(maxLocations, 0), intOf(maxRequests, 0), skips, apiGraphqlCommon.isSelected(), intOf(sitemapItems, 0), apiDefinitions.isSelected(), apiWsdl.isSelected(), apiGraphql.isSelected()).withCrawlPause(new ScanConfig.PauseLimits(intOf(crawlTimeouts, 0), intOf(crawlTimeoutPct, 0))).withAuditPause(new ScanConfig.PauseLimits(intOf(failItems, 0), intOf(failPct, 0))).withCrawlRetries(intOf(crawlRetries, 0)).withAuthFailures(intOf(crawlAuthFailures, ScanConfig.Options.DEFAULT_AUTH_FAILURES)).withConsolidatePassive(consolidatePassive.isSelected()).withMaintainSession(maintainSession.isSelected()).withPace(new opensuite.engine.CrawlPace(opensuite.engine.CrawlPace.strategyLabelled(String.valueOf(crawlStrategy.getSelectedItem())), opensuite.engine.CrawlPace.speedLabelled(String.valueOf(crawlSpeed.getSelectedItem())))).withChecks(checks.choice()).withPoints(new ScanConfig.PointLimits(intOf(maxPoints, 0), 0, !arrayPoints.isSelected()));
+        return new ScanConfig.Options(requestRobots.isSelected(), requestSitemap.isSelected(), hiddenLinks.isSelected(), clickAll.isSelected(), customAgent.isSelected() ? userAgent.getText().strip() : "", timeoutOf(crawlConnectSecs, crawlRequestSecs), timeoutOf(connectTimeout, requestTimeout), intOf(maxLocations, 0), intOf(maxRequests, 0), skips, apiGraphqlCommon.isSelected(), intOf(sitemapItems, 0), apiDefinitions.isSelected(), apiWsdl.isSelected(), apiGraphql.isSelected()).withCrawlPause(new ScanConfig.PauseLimits(intOf(crawlTimeouts, 0), intOf(crawlTimeoutPct, 0))).withAuditPause(new ScanConfig.PauseLimits(intOf(failItems, 0), intOf(failPct, 0))).withCrawlRetries(intOf(crawlRetries, 0)).withAuthFailures(intOf(crawlAuthFailures, ScanConfig.Options.DEFAULT_AUTH_FAILURES)).withConsolidatePassive(consolidatePassive.isSelected()).withMaintainSession(maintainSession.isSelected()).withPace(new opensuite.engine.CrawlPace(opensuite.engine.CrawlPace.strategyLabelled(String.valueOf(crawlStrategy.getSelectedItem())), opensuite.engine.CrawlPace.speedLabelled(String.valueOf(crawlSpeed.getSelectedItem())))).withChecks(checks.choice()).withPoints(new ScanConfig.PointLimits(intOf(maxPoints, 0), 0, !arrayPoints.isSelected(), intOf(failChecks, 0)));
     }
 
     /** The engine configuration the controls describe. */

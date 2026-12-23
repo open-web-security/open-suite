@@ -123,6 +123,13 @@ public final class ScanConfigStoreTest {
                 Expect.equal(load("Plain").more().points(), ScanConfig.PointLimits.OFF, "none for one saved before there were limits");
             });
 
+            Harness.test("the number of failed probes that leaves a point out is saved with the other limits", () -> {
+                ScanConfig.Options o = new ScanConfig.Options(true, true, true, false, "", -1, -1, 0, 0, null, false, 0, true, true, true).withCrawlPause(ScanConfig.PauseLimits.OFF).withPoints(new ScanConfig.PointLimits(25, 0, true, 3));
+                save("Failing", ScanConfig.preset("Fast").with(o));
+                Expect.equal(load("Failing").more().points(), new ScanConfig.PointLimits(25, 0, true, 3), "it comes back");
+                Expect.equal(load("Plain").more().points().failChecks(), 0, "none for one saved before it was");
+            });
+
             Harness.test("a saved configuration loads back with every value intact", () -> {
                 ScanConfig c = new ScanConfig("mine", 7, 15, false, true, 20, 4, 300,
                         "HIGH", "LOW", ScanConfig.INJECT_QUERY | ScanConfig.INJECT_COOKIE,

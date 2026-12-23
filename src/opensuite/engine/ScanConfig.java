@@ -124,9 +124,17 @@ public record ScanConfig(
      *                      {@link #FREQUENT_AFTER} of them only. 0 is none.
      * @param firstArrayElementOnly only the first element of an array is audited, not each of them; the engine audits each
      *                      by default. An element is told by its name, so the leaves of the objects inside an array are not.
+     * @param failChecks a point whose probes have failed this many times in a row (sent, and no answer) is left out of the checks
+     *                      that come after, in that request. 0 is never.
      */
-    public record PointLimits(int maxPerRequest, int frequentKinds, boolean firstArrayElementOnly) {
-        public static final PointLimits OFF = new PointLimits(0, 0, false);
+    public record PointLimits(int maxPerRequest, int frequentKinds, boolean firstArrayElementOnly, int failChecks) {
+        public static final PointLimits OFF = new PointLimits(0, 0, false, 0);
+
+        /** The most failed probes in a row that can be asked for: the most the engine's add-on takes. */
+        public static final int MOST_FAIL_CHECKS = 10_000;
+
+        /** Limits that leave out no point for failing. */
+        public PointLimits(int maxPerRequest, int frequentKinds, boolean firstArrayElementOnly) { this(maxPerRequest, frequentKinds, firstArrayElementOnly, 0); }
 
         /** Limits that audit every element of an array. */
         public PointLimits(int maxPerRequest, int frequentKinds) { this(maxPerRequest, frequentKinds, false); }
@@ -137,8 +145,9 @@ public record ScanConfig(
         public PointLimits {
             maxPerRequest = Math.max(0, maxPerRequest);
             frequentKinds &= FREQUENT_KINDS;
+            failChecks = Math.max(0, Math.min(MOST_FAIL_CHECKS, failChecks));
         }
-        public boolean any() { return maxPerRequest > 0 || frequentKinds != 0 || firstArrayElementOnly; }
+        public boolean any() { return maxPerRequest > 0 || frequentKinds != 0 || firstArrayElementOnly || failChecks > 0; }
     }
 
     /**

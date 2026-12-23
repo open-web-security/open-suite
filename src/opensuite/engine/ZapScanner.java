@@ -969,8 +969,16 @@ public final class ZapScanner {
             int gate = api.gateVersion();
             // An add-on that can limit but cannot leave out array elements still applies the rest, and says what it leaves.
             ScanConfig.PointLimits limits = asked;
+            if (asked.failChecks() > 0 && gate < ZapApi.FAILING_POINTS_NEED_GATE) {
+                limits = new ScanConfig.PointLimits(limits.maxPerRequest(), limits.frequentKinds(), limits.firstArrayElementOnly(), 0);
+                String what = "Not leaving out points that keep failing: the engine's Open Suite add-on is older than version " + ZapApi.FAILING_POINTS_NEED_GATE
+                        + ". The audit will probe every point to the end.";
+                task.log(what);
+                task.setCaution("not leaving out failing points", what);
+                ctx.alert("scanner", "Scan " + task.number + ": " + what);
+            }
             if (asked.firstArrayElementOnly() && gate < ZapApi.ARRAY_POINTS_NEEDS_GATE) {
-                limits = new ScanConfig.PointLimits(asked.maxPerRequest(), asked.frequentKinds(), false);
+                limits = new ScanConfig.PointLimits(limits.maxPerRequest(), limits.frequentKinds(), false, limits.failChecks());
                 String what = "Not limiting the elements of arrays: the engine's Open Suite add-on is older than version " + ZapApi.ARRAY_POINTS_NEEDS_GATE
                         + ". The audit will use every element.";
                 task.log(what);
@@ -980,8 +988,8 @@ public final class ZapScanner {
             if (gate < ZapApi.POINT_LIMITS_NEEDS_GATE) {
                 if (!limits.any()) return;   // an add-on that cannot limit has no limit to lift
                 why = "the engine's Open Suite add-on is older than version " + ZapApi.POINT_LIMITS_NEEDS_GATE;
-            } else if (asked.firstArrayElementOnly() && gate < ZapApi.ARRAY_POINTS_NEEDS_GATE && !limits.any()) {
-                return;   // the array setting was the only limit, and has been said; there is none to apply or to lift
+            } else if (asked.any() && !limits.any()) {
+                return;   // what was asked for could not be done and has been said; there is none to apply or to lift
             } else if (api.setPointLimits(limits)) {
                 if (limits.any()) task.log(describe(limits));
                 return;
@@ -999,14 +1007,13 @@ public final class ZapScanner {
 
     /** The limits on insertion points as a line for the log. */
     static String describe(ScanConfig.PointLimits l) {
-        StringBuilder b = new StringBuilder("Insertion points:");
-        if (l.maxPerRequest() > 0) b.append(" at most ").append(l.maxPerRequest()).append(" in a request");
-        if (l.maxPerRequest() > 0 && l.frequentKinds() != 0) b.append(";");
+        List<String> parts = new ArrayList<>();
+        if (l.maxPerRequest() > 0) parts.add("at most " + l.maxPerRequest() + " in a request");
         if (l.frequentKinds() != 0)
-            b.append(" a point that keeps coming back is audited in the first ").append(ScanConfig.PointLimits.FREQUENT_AFTER).append(" requests it is in");
-        if (l.firstArrayElementOnly())
-            b.append(l.maxPerRequest() > 0 || l.frequentKinds() != 0 ? ";" : "").append(" only the first element of an array of values");
-        return b.append('.').toString();
+            parts.add("a point that keeps coming back is audited in the first " + ScanConfig.PointLimits.FREQUENT_AFTER + " requests it is in");
+        if (l.firstArrayElementOnly()) parts.add("only the first element of an array of values");
+        if (l.failChecks() > 0) parts.add("a point whose probes fail " + l.failChecks() + " times in a row is left out of the checks that follow");
+        return "Insertion points: " + String.join("; ", parts) + ".";
     }
 
     /**

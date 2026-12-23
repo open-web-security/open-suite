@@ -103,7 +103,7 @@ public final class PointLimiter extends VariantFactory {
         if (!policy.setting().limits()) return all;
         PointPolicy.Budget budget = policy.begin(requestOf(message));
         List<Variant> out = new ArrayList<>(all.size());
-        for (Variant v : all) out.add(new Limited(v, budget));
+        for (Variant v : all) out.add(new Limited(policy, v, budget));
         return out;
     }
 
@@ -144,13 +144,15 @@ public final class PointLimiter extends VariantFactory {
 
     /** One way of taking a request apart, with only the points the policy allows; everything else is the engine's own. */
     private static final class Limited implements Variant {
+        private final PointPolicy policy;
         private final Variant inner;
         private final PointPolicy.Budget budget;
         private final int kind;
         private List<NameValuePair> points;
         private int taken;
 
-        Limited(Variant inner, PointPolicy.Budget budget) {
+        Limited(PointPolicy policy, Variant inner, PointPolicy.Budget budget) {
+            this.policy = policy;
             this.inner = inner;
             this.budget = budget;
             this.kind = kindOf(inner);
@@ -168,6 +170,8 @@ public final class PointLimiter extends VariantFactory {
         @Override
         public synchronized List<NameValuePair> getParamList() {
             if (points != null) return points;
+            // A rule is beginning on this thread: the last probe of the one before is judged, so it counts when the points are chosen.
+            if (budget.tracksFailures()) policy.failures().settle();
             List<NameValuePair> all = inner.getParamList();
             if (budget.firstArrayElementOnly()) {
                 List<String> everyName = new ArrayList<>(all.size());
@@ -185,8 +189,24 @@ public final class PointLimiter extends VariantFactory {
             return kept;
         }
 
-        @Override public String setParameter(HttpMessage m, NameValuePair p, String name, String value) { return inner.setParameter(m, p, name, value); }
-        @Override public String setEscapedParameter(HttpMessage m, NameValuePair p, String name, String value) { return inner.setEscapedParameter(m, p, name, value); }
+        /** A rule is about to send this message with a payload in the point: the thread's probe before it is judged, and this one begins. */
+        private void probing(HttpMessage m, NameValuePair p) {
+            if (!budget.tracksFailures() || p == null) return;
+            try {
+                policy.failures().probe(PointFailures.key(budget.request(), kind, p.getName()), m);
+            } catch (RuntimeException e) {
+                // Keeping count of failures must never cost a rule its probe.
+            }
+        }
+
+        @Override public String setParameter(HttpMessage m, NameValuePair p, String name, String value) {
+            probing(m, p);
+            return inner.setParameter(m, p, name, value);
+        }
+        @Override public String setEscapedParameter(HttpMessage m, NameValuePair p, String name, String value) {
+            probing(m, p);
+            return inner.setEscapedParameter(m, p, name, value);
+        }
         @Override public void setParameters(HttpMessage m, List<InputVector> vectors) { inner.setParameters(m, vectors); }
         @Override public String getShortName() { return inner.getShortName(); }
         @Override public String getLeafName(String nodeName, HttpMessage m) { return inner.getLeafName(nodeName, m); }
