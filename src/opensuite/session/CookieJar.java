@@ -29,12 +29,16 @@ public final class CookieJar implements Serializable {
      */
     public synchronized void set(Cookie c) {
         if (c == null || c.name == null || c.name.isEmpty() || !fits(c)) return;
-        String key = c.key();
+        String scope = c.domainIdentity();
+        if (scope == null) return;
+        String key = c.key(scope);
         if (!cookies.containsKey(key)) {
+            // The cookie fields cannot contain NUL. Compare the stored domain field without reparsing each cookie.
+            String domainField = "\0" + scope + "\0";
             int sameHost = 0;
-            for (Cookie o : cookies.values()) if (o.domain.equalsIgnoreCase(c.domain)) sameHost++;
-            for (java.util.Iterator<Cookie> it = cookies.values().iterator(); sameHost >= MOST_PER_HOST && it.hasNext(); ) {
-                if (it.next().domain.equalsIgnoreCase(c.domain)) { it.remove(); sameHost--; }
+            for (String stored : cookies.keySet()) if (stored.contains(domainField)) sameHost++;
+            for (var it = cookies.keySet().iterator(); sameHost >= MOST_PER_HOST && it.hasNext(); ) {
+                if (it.next().contains(domainField)) { it.remove(); sameHost--; }
             }
             for (java.util.Iterator<Cookie> it = cookies.values().iterator(); cookies.size() >= MOST_TOTAL && it.hasNext(); ) { it.next(); it.remove(); }
         }
@@ -70,14 +74,14 @@ public final class CookieJar implements Serializable {
 
     /**
      * Whether a response from {@code host} may set a cookie for {@code domain}:
-     * the host itself, or a parent of it that has a dot in it (so not a bare
-     * top-level name such as "com"). An address cannot name a parent.
+     * the host itself, or a parent below a public suffix. An address cannot
+     * name a parent. The runtime's suffix list includes private registries.
      */
     static boolean mayScopeTo(String host, String domain) {
-        String h = host.toLowerCase(Locale.ROOT), d = domain.toLowerCase(Locale.ROOT);
+        String h = CookieDomains.canonical(host), d = CookieDomains.canonical(domain);
+        if (h == null || d == null) return false;
         if (h.equals(d)) return true;
-        if (!d.contains(".") || h.indexOf(':') >= 0 || h.matches("[0-9.]+")) return false;
-        return h.endsWith("." + d);
+        return !CookieDomains.address(h) && h.endsWith("." + d) && !CookieDomains.publicSuffix(d);
     }
 
     private static Cookie parseSetCookie(String v, String host) {
@@ -86,7 +90,8 @@ public final class CookieJar implements Serializable {
         int eq = parts[0].indexOf('=');
         if (eq < 0) return null;
         // A cookie belongs to the host that set it; with no host there is nothing to tie it to.
-        if (host == null || host.isBlank()) return null;
+        host = CookieDomains.hostIdentity(host);
+        if (host == null) return null;
         Cookie c = new Cookie();
         c.name = parts[0].substring(0, eq).trim();
         c.value = parts[0].substring(eq + 1).trim();
@@ -103,9 +108,13 @@ public final class CookieJar implements Serializable {
                 String d = a.substring(7).trim();
                 if (d.startsWith(".")) d = d.substring(1);
                 if (d.isEmpty()) continue;
+                d = CookieDomains.canonical(d);
+                if (d == null) return null;
                 if (!mayScopeTo(host, d)) return null;
                 c.domain = d;
-                c.hostOnly = false;
+                // RFC 6265 5.3: an exact public-suffix host may keep a cookie,
+                // but that Domain attribute cannot make it a domain cookie.
+                c.hostOnly = CookieDomains.address(host) || CookieDomains.publicSuffix(d);
             }
             else if (al.startsWith("path=")) c.path = a.substring(5).trim();
             else if (al.equals("secure")) c.secure = true;

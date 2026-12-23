@@ -63,6 +63,7 @@ public final class RunTests {
         new opensuite.core.WebSocketStoreTest().run();
         new opensuite.core.WebSocketPreviewTest().run();
         new opensuite.session.SessionTest().run();
+        new opensuite.session.MacroRedirectTest().run();
         new opensuite.session.CookieHostOnlyTest().run();
         new opensuite.session.CookieJarLimitsTest().run();
         new opensuite.session.CookiePathTest().run();

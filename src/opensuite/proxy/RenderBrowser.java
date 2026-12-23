@@ -484,16 +484,37 @@ public final class RenderBrowser {
     /** How many requests one request of a page may become, each sent on by the last, before it is given up: 10. */
     static final int MAX_HOPS = 10;
 
+    /** Pending redirect chains. Aborted chains yield room to new ones; an evicted continuation is refused. */
+    static final class Redirects {
+        private final java.util.LinkedHashMap<String, Integer> pending = new java.util.LinkedHashMap<>();
+
+        synchronized int take(String session, String previous) {
+            if (previous == null) return 0;
+            Integer hops = pending.remove(session + ":" + previous);
+            return hops == null ? MAX_HOPS : hops;
+        }
+
+        synchronized void remember(String session, String id, int hops) {
+            pending.put(session + ":" + id, hops);
+            while (pending.size() > FETCH_WAITING) pending.pollFirstEntry();
+        }
+    }
+
+    /** The Location of a redirect response, or null when it does not redirect. */
+    private static String redirectLocation(HttpMessage response) {
+        int status = response.statusCode();
+        if (status != 301 && status != 302 && status != 303 && status != 307 && status != 308) return null;
+        String to = response.header("Location");
+        return to == null || to.isBlank() ? null : to.trim();
+    }
+
     /**
      * Where a response sends its reader on to, or null when it does not. An
      * address this cannot make sense of is given back as written, to be refused.
      */
     static String moved(String at, HttpMessage response) {
-        int status = response.statusCode();
-        if (status != 301 && status != 302 && status != 303 && status != 307 && status != 308) return null;
-        String to = response.header("Location");
-        if (to == null || to.isBlank()) return null;
-        to = to.trim();
+        String to = redirectLocation(response);
+        if (to == null) return null;
         int hash = to.indexOf('#');
         if (hash >= 0) to = to.substring(0, hash);
         // A space in an address is sent spelt out.
@@ -558,11 +579,9 @@ public final class RenderBrowser {
     }
 
     /**
-     * Fetch an address for a page, following where it is sent on. The suite
-     * follows, not the browser, so the page gets the last response at the
-     * address it asked for. Each address on the way is asked about as the
-     * first was. Nothing fetched is kept: the next page that names the same
-     * address has it fetched again. Null when nothing came of it.
+     * Fetch one response for a page. Redirects are handed to the browser so
+     * its origin and CORS checks see the actual chain. Each resulting request
+     * is intercepted and checked again. Nothing fetched is kept.
      */
     static HttpMessage fetched(String url, String userAgent, Map<String, String> hints, int ownPort) {
         return fetched(url, userAgent, hints, ownPort, null);
@@ -570,29 +589,22 @@ public final class RenderBrowser {
 
     /** @param cancel  ends the request, on whichever connection it is out on or opening, when the page is let go; may be null */
     static HttpMessage fetched(String url, String userAgent, Map<String, String> hints, int ownPort, HttpClient.Cancel cancel) {
-        String at = url;
-        for (int hop = 0; hop < MAX_HOPS; hop++) {
-            if (hop > 0 && verdict(at, "Other", false, true, ownPort) != Verdict.FETCH) return null;
-            Address a = Address.parse(at);
-            if (a == null) return null;
-            // The suite's own timeouts apply. A page that is let go takes its requests with it.
-            HttpClient.Options opt = new HttpClient.Options();
-            opt.followRedirects = false;   // followed here, so that each address is asked about
-            opt.unpackGzip = false;        // unpacked as it is handed over, to no more than a page is given
-            opt.cancel = cancel;
-            // A page names the hosts it likes: none of them is sent the user's credentials for a host.
-            opt.platformAuth = false;
-            HttpClient.Result got = new HttpClient().send(a.service(), request(a, userAgent, hints), opt);
-            if (!got.ok()) return null;
-            String next = moved(at, got.response);
-            if (next == null) {
-                // Cut short by the suite's own limit for a body, or past what a page is handed.
-                boolean large = got.response.body().length > maxFetched() || (got.note != null && !got.note.isEmpty());
-                return large ? null : got.response;
-            }
-            at = next;
-        }
-        return null;
+        if (verdict(url, "Other", false, true, ownPort) != Verdict.FETCH) return null;
+        Address a = Address.parse(url);
+        // The suite's own timeouts apply. A page that is let go takes its requests with it.
+        HttpClient.Options opt = new HttpClient.Options();
+        opt.followRedirects = false;
+        opt.unpackGzip = false;   // unpacked as it is handed over, to no more than a page is given
+        opt.cancel = cancel;
+        // A page names the hosts it likes: none of them is sent the user's credentials for a host.
+        opt.platformAuth = false;
+        HttpClient.Result got = new HttpClient().send(a.service(), request(a, userAgent, hints), opt);
+        if (!got.ok()) return null;
+        String next = moved(url, got.response);
+        if (next != null && verdict(next, "Other", false, true, ownPort) != Verdict.FETCH) return null;
+        // Cut short by the suite's own limit for a body, or past what a page is handed.
+        boolean large = got.response.body().length > maxFetched() || (got.note != null && !got.note.isEmpty());
+        return large ? null : got.response;
     }
 
     // ---- the browser ----
@@ -645,6 +657,8 @@ public final class RenderBrowser {
         volatile String context, target, session;
         final AtomicBoolean first = new AtomicBoolean(true), ended = new AtomicBoolean();
         final AtomicInteger requests = new AtomicInteger(), inFlight = new AtomicInteger();
+        /** Redirects handed to the browser, awaiting their next intercepted request. */
+        final Redirects redirects = new Redirects();
         /** Requests that would have been fetched had additional requests been on. */
         final AtomicInteger held = new AtomicInteger();
         final CompletableFuture<Void> loaded = new CompletableFuture<>();
@@ -1501,6 +1515,7 @@ public final class RenderBrowser {
         if (id == null || req == null) return;
         String url = text(req.get("url")), type = text(p.get("resourceType"));
         String method = text(req.get("method"));
+        int hop = j.redirects.take(session, text(p.get("redirectedRequestId")));
         j.lastActivity = System.currentTimeMillis();
         // What it would be with additional requests allowed: whether they are is asked below.
         Verdict v = verdict(url, type, j.first.compareAndSet(true, false), true, r.ownPort);
@@ -1520,6 +1535,7 @@ public final class RenderBrowser {
         }
         // Only a GET is ever made for a page, and it is the suite's own: a request of another kind is not sent.
         if (v == Verdict.FETCH && method != null && !method.equals("GET")) v = Verdict.REFUSE;
+        if (v == Verdict.FETCH && hop >= MAX_HOPS) v = Verdict.REFUSE;
         if (v == Verdict.REFUSE || !j.page.fetch) {
             if (v == Verdict.FETCH) j.held.incrementAndGet();
             tell(r, session, "Fetch.failRequest", "{\"requestId\":\"" + Json.escape(id) + "\",\"errorReason\":\"BlockedByClient\"}");
@@ -1535,6 +1551,10 @@ public final class RenderBrowser {
                 if (j.done || r.closed) return;
                 HttpMessage got = fetched(url, r.userAgent, r.hints, r.ownPort, mine);
                 if (j.done || r.closed) return;
+                if (got != null && redirectLocation(got) != null) {
+                    // CORS can end a chain before its next request. Keep those pending entries bounded too.
+                    j.redirects.remember(session, id, hop + 1);
+                }
                 if (got != null) fulfil(r, session, id, got, false);
                 else tell(r, session, "Fetch.failRequest", "{\"requestId\":\"" + Json.escape(id) + "\",\"errorReason\":\"Failed\"}");
             } catch (Throwable e) {

@@ -3,7 +3,6 @@ package opensuite.session;
 import opensuite.core.HttpService;
 
 import java.io.Serializable;
-import java.util.Locale;
 
 /** One cookie in the suite-wide jar, with the scope needed to decide where it applies. */
 public final class Cookie implements Serializable {
@@ -11,7 +10,7 @@ public final class Cookie implements Serializable {
 
     public String name = "";
     public String value = "";
-    public String domain = "";   // empty = matches any host
+    public String domain = "";   // empty = explicit user override matching any host
     public boolean hostOnly;     // no Domain attribute: the host that set it alone, not its subdomains
     public String path = "/";
     public boolean secure;
@@ -35,12 +34,22 @@ public final class Cookie implements Serializable {
     }
 
     private boolean domainMatches(String host) {
-        if (domain.isEmpty()) return true;
-        String d = domain.startsWith(".") ? domain.substring(1) : domain;
-        d = d.toLowerCase(Locale.ROOT);
-        host = host == null ? "" : host.toLowerCase(Locale.ROOT);
-        if (hostOnly) return host.equals(d);
-        return host.equals(d) || host.endsWith("." + d);
+        String scope = domainIdentity();
+        if (scope == null) return false;
+        if (scope.isEmpty()) return true;
+        String identity = hostOnly ? CookieDomains.hostIdentity(host) : CookieDomains.canonical(host);
+        if (identity == null) return false;
+        // Re-check the boundary when sending, so an older saved jar or a
+        // manually entered suffix cannot grant authority over its children.
+        return identity.equals(scope)
+                || (!hostOnly && identity.endsWith("." + scope) && !CookieDomains.publicSuffix(scope));
+    }
+
+    /** The same lossless scope is used for matching, storage and removal. */
+    String domainIdentity() {
+        if (domain == null || domain.isEmpty()) return domain;
+        if (hostOnly) return CookieDomains.hostIdentity(domain);
+        return CookieDomains.canonical(domain.startsWith(".") ? domain.substring(1) : domain);
     }
 
     private boolean pathMatches(String p) {
@@ -52,8 +61,11 @@ public final class Cookie implements Serializable {
 
     /** Identity for the jar: a cookie is replaced by a later one of the same name/domain/path. */
     public String key() {
-        return name + "\0" + domain.toLowerCase(Locale.ROOT) + "\0" + path;
+        String scope = domainIdentity();
+        return scope == null ? null : key(scope);
     }
+
+    String key(String scope) { return name + "\0" + scope + "\0" + path; }
 
     @Override public String toString() { return name + "=" + value; }
 }
