@@ -316,10 +316,10 @@ public class OrganizerTool implements ToolModule {
             if (!collections.contains(it.collection())) collections.add(it.collection());
         }
         String keep = selectedCollection();
-        String q = collectionSearch == null ? "" : collectionSearch.getText().strip().toLowerCase();
+        String q = collectionSearch == null ? "" : collectionSearch.getText().strip().toLowerCase(java.util.Locale.ROOT);
         collectionModel.clear();
         for (String c : collections) {
-            if (q.isEmpty() || c.toLowerCase().contains(q)) collectionModel.addElement(c);
+            if (q.isEmpty() || c.toLowerCase(java.util.Locale.ROOT).contains(q)) collectionModel.addElement(c);
         }
         if (collectionModel.isEmpty()) collectionModel.addElement(INBOX);
         int at = collectionModel.indexOf(keep);
@@ -336,7 +336,7 @@ public class OrganizerTool implements ToolModule {
                 () -> { model.refresh(); updateEmpty(); refreshFilterText(); }).setVisible(true));
         JTextField find = Ui.searchField(16);
         find.getDocument().addDocumentListener(new javax.swing.event.DocumentListener() {
-            void go() { search = find.getText().strip().toLowerCase(); model.refresh(); updateEmpty(); refreshFilterText(); }
+            void go() { search = find.getText().strip().toLowerCase(java.util.Locale.ROOT); model.refresh(); updateEmpty(); refreshFilterText(); }
             public void insertUpdate(javax.swing.event.DocumentEvent e)  { go(); }
             public void removeUpdate(javax.swing.event.DocumentEvent e)  { go(); }
             public void changedUpdate(javax.swing.event.DocumentEvent e) { go(); }
@@ -460,7 +460,7 @@ public class OrganizerTool implements ToolModule {
 
         private boolean matches(OrganizerItem it) {
             return (it.host() + " " + it.path() + " " + it.query() + " " + it.caption + " " + it.notes)
-                    .toLowerCase().contains(search);
+                    .toLowerCase(java.util.Locale.ROOT).contains(search);
         }
 
         OrganizerItem at(int viewRow) {

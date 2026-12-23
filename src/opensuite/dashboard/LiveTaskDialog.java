@@ -33,7 +33,7 @@ public final class LiveTaskDialog extends JDialog {
             return (passiveCrawl ? "Live passive crawl from " : "Live audit from ") + tools + " (" + where + ")";
         }
         public String configuration() {
-            return passiveCrawl ? "Live passive crawl" : "Audit checks - " + (configName.equals("Custom") ? "custom" : configName.toLowerCase());
+            return passiveCrawl ? "Live passive crawl" : "Audit checks - " + (configName.equals("Custom") ? "custom" : configName.toLowerCase(java.util.Locale.ROOT));
         }
     }
 

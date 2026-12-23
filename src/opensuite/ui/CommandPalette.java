@@ -66,8 +66,8 @@ public final class CommandPalette {
         });
         Consumer<String> filter = q -> {
             model.clear();
-            String n = q == null ? "" : q.strip().toLowerCase();
-            for (Entry en : entries) if (n.isEmpty() || en.text().toLowerCase().contains(n)) model.addElement(en);
+            String n = q == null ? "" : q.strip().toLowerCase(java.util.Locale.ROOT);
+            for (Entry en : entries) if (n.isEmpty() || en.text().toLowerCase(java.util.Locale.ROOT).contains(n)) model.addElement(en);
             if (model.size() > 0) list.setSelectedIndex(0);
         };
         filter.accept("");

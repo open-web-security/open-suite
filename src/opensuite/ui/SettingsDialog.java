@@ -281,11 +281,11 @@ public final class SettingsDialog {
         tree.getSelectionModel().setSelectionMode(TreeSelectionModel.SINGLE_TREE_SELECTION);
         Runnable rebuild = () -> {
             root.removeAllChildren();
-            String q = search.getText().strip().toLowerCase();
+            String q = search.getText().strip().toLowerCase(java.util.Locale.ROOT);
             SettingsPage.Kind want = user.isSelected() ? SettingsPage.Kind.USER : project.isSelected() ? SettingsPage.Kind.PROJECT : null;
             Map<String, DefaultMutableTreeNode> sections = new LinkedHashMap<>();
             for (Page p : pages) {
-                if (!q.isEmpty() && !p.name().toLowerCase().contains(q) && !(p.section() != null && p.section().toLowerCase().contains(q))) continue;
+                if (!q.isEmpty() && !p.name().toLowerCase(java.util.Locale.ROOT).contains(q) && !(p.section() != null && p.section().toLowerCase(java.util.Locale.ROOT).contains(q))) continue;
                 if (want != null && !matchesKind(p, want, built)) continue;
                 DefaultMutableTreeNode leaf = new DefaultMutableTreeNode(p);
                 if (p.section() == null) root.add(leaf);

@@ -2323,7 +2323,7 @@ public final class ZapScanner {
 
     private static Issue.Severity severity(String risk) {
         if (risk == null) return Issue.Severity.INFORMATION;
-        return switch (risk.trim().toLowerCase()) {
+        return switch (risk.trim().toLowerCase(java.util.Locale.ROOT)) {
             case "high" -> Issue.Severity.HIGH;
             case "medium" -> Issue.Severity.MEDIUM;
             case "low" -> Issue.Severity.LOW;
@@ -2333,7 +2333,7 @@ public final class ZapScanner {
 
     private static Issue.Confidence confidence(String c) {
         if (c == null) return Issue.Confidence.TENTATIVE;
-        return switch (c.trim().toLowerCase()) {
+        return switch (c.trim().toLowerCase(java.util.Locale.ROOT)) {
             case "high", "confirmed", "user confirmed" -> Issue.Confidence.CERTAIN;
             case "medium" -> Issue.Confidence.FIRM;
             default -> Issue.Confidence.TENTATIVE;     // "Low", "False Positive"

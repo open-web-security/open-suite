@@ -88,6 +88,6 @@ public final class Interaction {
     }
 
     @Override public String toString() {
-        return protocol.toUpperCase() + " from " + remoteAddress + " -> " + fullId;
+        return protocol.toUpperCase(java.util.Locale.ROOT) + " from " + remoteAddress + " -> " + fullId;
     }
 }

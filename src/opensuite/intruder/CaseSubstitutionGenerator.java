@@ -51,7 +51,7 @@ class CaseSubstitutionGenerator extends AbstractGenerator {
         // applying each mode at most once per item.
         Map<String, Set<String>> byLower = new LinkedHashMap<>();
         for (String item : base) {
-            Set<String> outs = byLower.computeIfAbsent(item.toLowerCase(), k -> new LinkedHashSet<>());
+            Set<String> outs = byLower.computeIfAbsent(item.toLowerCase(java.util.Locale.ROOT), k -> new LinkedHashSet<>());
             for (int mode : modes()) outs.add(PayloadProcessor.applyCase(item, mode));
         }
         long total = 0;

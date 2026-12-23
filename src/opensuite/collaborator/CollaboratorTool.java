@@ -229,7 +229,7 @@ public class CollaboratorTool implements ToolModule {
         JTextField search = Ui.searchField(18);
         search.setToolTipText("Show only interactions containing this text");
         Runnable applyFilter = () -> {
-            final String q = search.getText().trim().toLowerCase();
+            final String q = search.getText().trim().toLowerCase(java.util.Locale.ROOT);
             // No chip pressed means no filter: every protocol shows.
             boolean any = fHttp.isSelected() || fDns.isSelected() || fSmtp.isSelected();
             final boolean http = !any || fHttp.isSelected(), dns = !any || fDns.isSelected(), smtp = !any || fSmtp.isSelected();
@@ -242,7 +242,7 @@ public class CollaboratorTool implements ToolModule {
                     if (!typeOk) return false;
                     if (q.isEmpty()) return true;
                     for (int c = 0; c < en.getValueCount(); c++) {
-                        if (en.getStringValue(c).toLowerCase().contains(q)) return true;
+                        if (en.getStringValue(c).toLowerCase(java.util.Locale.ROOT).contains(q)) return true;
                     }
                     return false;
                 }
@@ -388,7 +388,7 @@ public class CollaboratorTool implements ToolModule {
             d.append("The collaborator server received an SMTP connection.\n\n");
             d.append("The connection was received from IP address ").append(i.remoteAddress());
         } else {
-            d.append("The collaborator server received a ").append(i.protocol().toUpperCase())
+            d.append("The collaborator server received a ").append(i.protocol().toUpperCase(java.util.Locale.ROOT))
              .append(" interaction.\n\n");
             d.append("It was received from IP address ").append(i.remoteAddress());
         }
@@ -526,7 +526,7 @@ public class CollaboratorTool implements ToolModule {
             return switch (c) {
                 case 0 -> r + 1;
                 case 1 -> i.receivedAt() > 0 ? fmt.format(new Date(i.receivedAt())) : i.timestamp();
-                case 2 -> i.protocol().toUpperCase();
+                case 2 -> i.protocol().toUpperCase(java.util.Locale.ROOT);
                 case 3 -> i.fullId();
                 case 4 -> i.remoteAddress();
                 default -> "";

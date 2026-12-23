@@ -28,7 +28,7 @@ public final class AddScopeUrlDialog {
         host.putClientProperty("JTextField.placeholderText", "Enter regex, IP range or leave blank");
         port.putClientProperty("JTextField.placeholderText", "Enter regex or leave blank");
         file.putClientProperty("JTextField.placeholderText", "Enter regex or leave blank");
-        if (editing != null) protocol.setSelectedItem(switch (editing.protocol == null ? "any" : editing.protocol.toLowerCase()) {
+        if (editing != null) protocol.setSelectedItem(switch (editing.protocol == null ? "any" : editing.protocol.toLowerCase(java.util.Locale.ROOT)) {
             case "http" -> "HTTP"; case "https" -> "HTTPS"; default -> "Any"; });
 
         JPanel body = new JPanel();
@@ -65,7 +65,7 @@ public final class AddScopeUrlDialog {
         JButton cancel = Ui.button("Cancel");
         ok.addActionListener(e -> {
             Scope.Rule r = editing == null ? new Scope.Rule() : editing;
-            r.protocol = String.valueOf(protocol.getSelectedItem()).toLowerCase();
+            r.protocol = String.valueOf(protocol.getSelectedItem()).toLowerCase(java.util.Locale.ROOT);
             r.host = host.getText().strip();
             r.port = port.getText().strip();
             r.file = file.getText().strip();

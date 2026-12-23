@@ -80,9 +80,9 @@ public final class LibraryDialog {
         Runnable reload = () -> {
             model.setRowCount(0);
             if (!custom.isSelected()) return;
-            String q = search.getText().strip().toLowerCase();
+            String q = search.getText().strip().toLowerCase(java.util.Locale.ROOT);
             for (String n : names(kind)) {
-                if (!q.isEmpty() && !n.toLowerCase().contains(q)) continue;
+                if (!q.isEmpty() && !n.toLowerCase(java.util.Locale.ROOT).contains(q)) continue;
                 String used = "";
                 try { used = FMT.format(Instant.ofEpochMilli(Files.getLastModifiedTime(dir(kind).resolve(n + ".txt")).toMillis())); } catch (IOException ignore) { }
                 model.addRow(new Object[]{n, kindLabel(kind), used, ""});

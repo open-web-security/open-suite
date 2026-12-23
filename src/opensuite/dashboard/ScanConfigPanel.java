@@ -1109,10 +1109,10 @@ public final class ScanConfigPanel extends JPanel {
 
         private void refilter() {
             shown.clear();
-            String q = query.strip().toLowerCase();
+            String q = query.strip().toLowerCase(java.util.Locale.ROOT);
             for (Check c : all) {
                 if (!typeFilter.contains(c.type()) && !(c.javascript() && typeFilter.contains("JavaScript"))) continue;
-                if (!q.isEmpty() && !c.name().toLowerCase().contains(q)) continue;
+                if (!q.isEmpty() && !c.name().toLowerCase(java.util.Locale.ROOT).contains(q)) continue;
                 shown.add(c);
             }
             model.fireTableDataChanged();
@@ -1158,7 +1158,7 @@ public final class ScanConfigPanel extends JPanel {
                                     "", "Passive", "true".equalsIgnoreCase(opensuite.engine.ZapApi.str(s, "enabled"))));
                         for (var s : ze.api().activeScanners()) {
                             String strength = opensuite.engine.ZapApi.str(s, "attackStrength");
-                            String type = switch (strength == null ? "" : strength.toUpperCase()) { case "LOW" -> "Light"; case "HIGH", "INSANE" -> "Intrusive"; default -> "Medium"; };
+                            String type = switch (strength == null ? "" : strength.toUpperCase(java.util.Locale.ROOT)) { case "LOW" -> "Light"; case "HIGH", "INSANE" -> "Intrusive"; default -> "Medium"; };
                             out.add(new Check(opensuite.engine.ZapApi.str(s, "id"), opensuite.engine.ZapApi.str(s, "name"), type, false,
                                     "", "Active", "true".equalsIgnoreCase(opensuite.engine.ZapApi.str(s, "enabled"))));
                         }

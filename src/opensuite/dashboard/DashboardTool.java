@@ -1320,11 +1320,11 @@ public class DashboardTool implements ToolModule {
                 Issue is = issuesModel.issueAt(e.getIdentifier());
                 if (is != null && (!enabled.contains(is.severity()) || !sure.contains(is.confidence())
                         || !origins.contains(originOf(is)))) return false;
-                String q = query[0].toLowerCase();
+                String q = query[0].toLowerCase(java.util.Locale.ROOT);
                 if (q.isEmpty()) return true;
                 for (int c = 0; c < e.getValueCount(); c++) {
                     Object v = e.getValue(c);
-                    if (v != null && v.toString().toLowerCase().contains(q)) return true;
+                    if (v != null && v.toString().toLowerCase(java.util.Locale.ROOT).contains(q)) return true;
                 }
                 return false;
             }
@@ -1682,11 +1682,11 @@ public class DashboardTool implements ToolModule {
             @Override public boolean include(Entry<? extends AuditLogModel, ? extends Integer> e) {
                 Issue is = auditLogModel.issueAt(e.getIdentifier());
                 if (is != null && !enabled.contains(is.severity())) return false;
-                String q = query[0].toLowerCase();
+                String q = query[0].toLowerCase(java.util.Locale.ROOT);
                 if (q.isEmpty()) return true;
                 for (int c = 0; c < e.getValueCount(); c++) {
                     Object v = e.getValue(c);
-                    if (v != null && v.toString().toLowerCase().contains(q)) return true;
+                    if (v != null && v.toString().toLowerCase(java.util.Locale.ROOT).contains(q)) return true;
                 }
                 return false;
             }
@@ -1862,7 +1862,7 @@ public class DashboardTool implements ToolModule {
 
     private void rebuildTasks() {
         List<ScanTask> tasks = ctx == null ? List.of() : ctx.tasks();
-        String q = searchField == null ? "" : searchField.getText().trim().toLowerCase();
+        String q = searchField == null ? "" : searchField.getText().trim().toLowerCase(java.util.Locale.ROOT);
 
         taskList.removeAll();
         cards.clear();
@@ -1883,7 +1883,7 @@ public class DashboardTool implements ToolModule {
             if (!passesFilter(t)) continue;
             if (!q.isEmpty()) {
                 String hay = (t.number + " " + t.title() + " " + t.configuration()
-                        + " " + t.stateLabel()).toLowerCase();
+                        + " " + t.stateLabel()).toLowerCase(java.util.Locale.ROOT);
                 if (!hay.contains(q)) continue;
             }
             TaskCard card = new TaskCard(t);

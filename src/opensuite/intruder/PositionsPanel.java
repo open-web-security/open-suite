@@ -286,8 +286,8 @@ public class PositionsPanel extends JPanel {
         searchHits = 0;
         String q = editorSearch == null ? "" : editorSearch.getText();
         if (!q.isEmpty()) {
-            String hay = s.toLowerCase();
-            String needle = q.toLowerCase();
+            String hay = s.toLowerCase(java.util.Locale.ROOT);
+            String needle = q.toLowerCase(java.util.Locale.ROOT);
             int i = hay.indexOf(needle);
             while (i >= 0) {
                 try { h.addHighlight(i, i + needle.length(), SEARCH_PAINT); } catch (javax.swing.text.BadLocationException ignored) {}
@@ -400,8 +400,8 @@ public class PositionsPanel extends JPanel {
     private void step(int dir) {
         String q = editorSearch.getText();
         if (q.isEmpty()) return;
-        String hay = area.getText().toLowerCase();
-        String needle = q.toLowerCase();
+        String hay = area.getText().toLowerCase(java.util.Locale.ROOT);
+        String needle = q.toLowerCase(java.util.Locale.ROOT);
         java.util.List<Integer> at = new ArrayList<>();
         int i = hay.indexOf(needle);
         while (i >= 0) { at.add(i); i = hay.indexOf(needle, i + needle.length()); }

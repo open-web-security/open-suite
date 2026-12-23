@@ -353,7 +353,7 @@ public final class TabStrip {
         JButton find = Glyphs.button(Glyphs.trimmed(Glyphs.searchLeft(16, Theme.TEXT)), "Search tabs", () -> {
             String q = JOptionPane.showInputDialog(tabs, "Tab name or number:");
             if (q == null || q.isBlank()) return;
-            for (int i = 0; i < tabs.getTabCount(); i++) if (tabs.getTitleAt(i).toLowerCase().contains(q.toLowerCase())) { tabs.setSelectedIndex(i); return; }
+            for (int i = 0; i < tabs.getTabCount(); i++) if (tabs.getTitleAt(i).toLowerCase(java.util.Locale.ROOT).contains(q.toLowerCase(java.util.Locale.ROOT))) { tabs.setSelectedIndex(i); return; }
         });
         JButton fold = Glyphs.button(FOLD, "Collapse the tab strip", () -> tabs.setTabPlacement(tabs.getTabPlacement() == JTabbedPane.TOP ? JTabbedPane.BOTTOM : JTabbedPane.TOP));
         find.setBorder(BorderFactory.createEmptyBorder());

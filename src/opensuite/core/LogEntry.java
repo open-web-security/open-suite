@@ -448,7 +448,7 @@ public class LogEntry implements Serializable {
     private static String cookiesOf(HttpMessage r) {
         StringBuilder sb = new StringBuilder();
         for (String l : r.headerLines()) {
-            if (l.toLowerCase().startsWith("set-cookie:")) {
+            if (l.toLowerCase(java.util.Locale.ROOT).startsWith("set-cookie:")) {
                 String v = l.substring("set-cookie:".length()).trim();
                 int eq = v.indexOf('=');
                 if (eq > 0) {

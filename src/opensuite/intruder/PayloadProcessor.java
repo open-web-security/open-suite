@@ -304,8 +304,8 @@ public class PayloadProcessor extends JPanel {
     /** Apply one of {@link #CASE_OPTIONS} by index. */
     static String applyCase(String s, int mode) {
         return switch (mode) {
-            case 1 -> s.toLowerCase();
-            case 2 -> s.toUpperCase();
+            case 1 -> s.toLowerCase(java.util.Locale.ROOT);
+            case 2 -> s.toUpperCase(java.util.Locale.ROOT);
             case 3 -> properName(s);       // Propername: first letter only
             case 4 -> properCase(s);       // ProperName: each word
             default -> s;
@@ -314,7 +314,7 @@ public class PayloadProcessor extends JPanel {
 
     private static String properName(String s) {
         if (s.isEmpty()) return s;
-        return Character.toUpperCase(s.charAt(0)) + s.substring(1).toLowerCase();
+        return Character.toUpperCase(s.charAt(0)) + s.substring(1).toLowerCase(java.util.Locale.ROOT);
     }
 
     private static String properCase(String s) {

@@ -287,7 +287,7 @@ public final class ApiDefinitionPanel extends JPanel {
                 JsonValue item = paths.get(p);
                 if (item == null || !item.isObject()) continue;
                 for (String m : item.keys()) {
-                    String mu = m.toUpperCase();
+                    String mu = m.toUpperCase(java.util.Locale.ROOT);
                     if (!List.of("GET", "POST", "PUT", "DELETE", "PATCH", "HEAD", "OPTIONS", "TRACE").contains(mu)) continue;
                     JsonValue op = item.get(m);
                     JsonValue sum = op == null ? null : op.get("summary");

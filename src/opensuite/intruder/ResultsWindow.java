@@ -805,7 +805,7 @@ public class ResultsWindow extends JFrame {
             row[4] = r.response() != null ? (r.firstByte() >= 0 ? Math.min(r.firstByte(), r.millis()) : r.millis()) : null;
             row[5] = r.response() != null ? r.millis() : null;
             boolean failed = r.error() != null && !r.error().isEmpty();
-            boolean timedOut = failed && r.error().toLowerCase().contains("timed out");
+            boolean timedOut = failed && r.error().toLowerCase(java.util.Locale.ROOT).contains("timed out");
             row[6] = failed && !timedOut;
             row[7] = timedOut;
             row[8] = r.response() != null ? r.length() : null;

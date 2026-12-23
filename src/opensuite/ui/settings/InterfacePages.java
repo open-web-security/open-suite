@@ -22,7 +22,7 @@ public final class InterfacePages {
 
     /** The settings key of one Inspector widget's Show, Open by default or Wrap text. */
     public static String inspectorKey(String widget, String what) {
-        return "inspector." + widget.toLowerCase().replace(' ', '-') + "." + what;
+        return "inspector." + widget.toLowerCase(java.util.Locale.ROOT).replace(' ', '-') + "." + what;
     }
 
     /** A stored order of names, with any the store does not know appended and any it should not know dropped. */
@@ -75,7 +75,7 @@ public final class InterfacePages {
 
     /** The settings key of one editor view's Show or Wrap text; the prefix is editor.request. or editor.response. */
     public static String viewKey(String prefix, String view, String what) {
-        return prefix + view.toLowerCase().replace(' ', '-') + "." + what;
+        return prefix + view.toLowerCase(java.util.Locale.ROOT).replace(' ', '-') + "." + what;
     }
 
     /** Whether a view is on offer unless set otherwise: the text and rendered views are, the tables are not. */

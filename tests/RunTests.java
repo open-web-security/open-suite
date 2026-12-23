@@ -37,6 +37,7 @@ public final class RunTests {
         new opensuite.core.MessageFramingRegressionTest().run();
         new opensuite.core.InterimAndTrailerTest().run();
         new opensuite.core.SettingsTest().run();
+        new opensuite.core.LocaleCaseTest().run();
         new opensuite.core.LongValuesTest().run();
         new opensuite.core.GuardedPatternTest().run();
         new opensuite.intruder.AttackFilterRegexTest().run();

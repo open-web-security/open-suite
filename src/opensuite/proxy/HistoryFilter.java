@@ -367,7 +367,7 @@ public class HistoryFilter implements Serializable {
         if (onlyExt || hideExt) {
             b.append("String path = request.path();\n");
             b.append("int slash = path.lastIndexOf('/'), dot = path.lastIndexOf('.');\n");
-            b.append("String extension = dot > slash ? path.substring(dot + 1).toLowerCase() : \"\";\n");
+            b.append("String extension = dot > slash ? path.substring(dot + 1).toLowerCase(java.util.Locale.ROOT) : \"\";\n");
             if (onlyExt) b.append("if (!Set.of(").append(quoted(list(extShowOnly))).append(").contains(extension)) return false;\n");
             if (hideExt) b.append("if (Set.of(").append(quoted(list(extHide))).append(").contains(extension)) return false;\n");
         }
@@ -376,7 +376,7 @@ public class HistoryFilter implements Serializable {
             String lit = java_(searchTerm);
             String test = searchRegex
                     ? "java.util.regex.Pattern.compile(" + lit + (searchCaseSensitive ? "" : ", java.util.regex.Pattern.CASE_INSENSITIVE") + ").matcher(text).find()"
-                    : searchCaseSensitive ? "text.contains(" + lit + ")" : "text.toLowerCase().contains(" + java_(searchTerm.toLowerCase(Locale.ROOT)) + ")";
+                    : searchCaseSensitive ? "text.contains(" + lit + ")" : "text.toLowerCase(java.util.Locale.ROOT).contains(" + java_(searchTerm.toLowerCase(Locale.ROOT)) + ")";
             b.append("boolean found = ").append(test).append(";\n");
             b.append(searchNegative ? "if (found) return false;\n" : "if (!found) return false;\n");
         }

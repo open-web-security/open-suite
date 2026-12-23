@@ -70,7 +70,7 @@ final class Origin implements AutoCloseable {
                 if (head == null) return;
                 requests.incrementAndGet();
                 String[] line = head.substring(0, head.indexOf('\r')).split(" ");
-                String lower = head.toLowerCase();
+                String lower = head.toLowerCase(java.util.Locale.ROOT);
                 int len = 0;
                 int at = lower.indexOf("content-length:");
                 if (at >= 0) len = Integer.parseInt(lower.substring(at + 15, lower.indexOf('\r', at)).trim());

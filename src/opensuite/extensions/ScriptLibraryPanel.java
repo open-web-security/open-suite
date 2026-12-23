@@ -411,7 +411,7 @@ public final class ScriptLibraryPanel extends JPanel {
         String name = nameField.getText().strip();
         if (name.isEmpty()) { JOptionPane.showMessageDialog(this, "Enter a name for the script.", "Save", JOptionPane.WARNING_MESSAGE); return; }
         ScriptKind f = ScriptKind.of(String.valueOf(functionBox.getSelectedItem()));
-        Path file = root().resolve(f.dir()).resolve(safe(name) + ".java");
+        Path file = f.dir(root()).resolve(safe(name) + ".java");
         try {
             Files.createDirectories(file.getParent());
             Files.writeString(file, editor.getText());
@@ -469,7 +469,7 @@ public final class ScriptLibraryPanel extends JPanel {
             f = ScriptKind.of(pick);
         }
         String base = src.getFileName().toString().replaceAll("\\.[^.]+$", "");
-        Path dst = root().resolve(f.dir()).resolve(safe(base) + ".java");
+        Path dst = f.dir(root()).resolve(safe(base) + ".java");
         try {
             Files.createDirectories(dst.getParent());
             Files.copy(src, dst, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
@@ -494,13 +494,13 @@ public final class ScriptLibraryPanel extends JPanel {
 
     /** Re-read the library from disk. */
     public void reload(String query) {
-        String q = query == null ? "" : query.strip().toLowerCase();
+        String q = query == null ? "" : query.strip().toLowerCase(java.util.Locale.ROOT);
         scripts.clear();
         model.setRowCount(0);
         for (ScriptKind kind : ScriptKind.values()) {
             if (only != null && kind != only) continue;
             for (ScriptLibrary.Entry e : (files != null ? files : new ScriptLibrary(kind.dir(root()))).entries()) {
-                if (!q.isEmpty() && !e.name().toLowerCase().contains(q)) continue;
+                if (!q.isEmpty() && !e.name().toLowerCase(java.util.Locale.ROOT).contains(q)) continue;
                 scripts.add(new Script(e.name(), kind, e.file(), e.modified()));
             }
         }

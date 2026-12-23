@@ -1,5 +1,8 @@
 package opensuite.script;
 
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.LinkOption;
 import java.nio.file.Path;
 
 /**
@@ -47,8 +50,23 @@ public enum ScriptKind {
     /** The folder name of this kind under the library root. */
     public String dir() { return name().toLowerCase(java.util.Locale.ROOT).replace('_', '-'); }
 
-    /** The folder of this kind under {@code root}. */
-    public Path dir(Path root) { return root.resolve(dir()); }
+    /**
+     * The folder of this kind under {@code root}. Where the computer's
+     * language once spelt the folder with a dotless i and the plain one is
+     * not there yet, the folder is renamed, so its scripts are still found.
+     */
+    public Path dir(Path root) {
+        Path dir = root.resolve(dir());
+        String dotless = dir().replace('i', '\u0131');
+        if (dotless.equals(dir())) return dir;
+        try {
+            Path old = root.resolve(dotless);
+            if (Files.isDirectory(old, LinkOption.NOFOLLOW_LINKS) && !Files.exists(dir, LinkOption.NOFOLLOW_LINKS)) Files.move(old, dir);
+        } catch (IOException | RuntimeException e) {
+            // It stays where it was.
+        }
+        return dir;
+    }
 
     /** The script library: one folder for each kind, in the user's home. */
     public static Path root() { return Path.of(System.getProperty("user.home", "."), ".opensuite", "scripts"); }

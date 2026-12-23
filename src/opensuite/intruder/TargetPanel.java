@@ -52,7 +52,7 @@ public class TargetPanel extends JPanel {
 
     public HttpService service() {
         String s = url.getText().trim();
-        boolean secure = s.toLowerCase().startsWith("https://");
+        boolean secure = s.toLowerCase(java.util.Locale.ROOT).startsWith("https://");
         String rest = s.replaceFirst("(?i)^https?://", "");
         int slash = rest.indexOf('/');
         if (slash >= 0) rest = rest.substring(0, slash);

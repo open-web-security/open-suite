@@ -151,10 +151,10 @@ public class LoggerTool implements ToolModule {
     private boolean matches(LogEntry e) {
         if (!viewFilter.test(e)) return false;
         if (filter == null || filter.isBlank()) return true;
-        String f = filter.toLowerCase();
-        return e.url().toLowerCase().contains(f)
-            || e.tool().toLowerCase().contains(f)
-            || (e.request() != null && e.request().method().toLowerCase().contains(f))
+        String f = filter.toLowerCase(java.util.Locale.ROOT);
+        return e.url().toLowerCase(java.util.Locale.ROOT).contains(f)
+            || e.tool().toLowerCase(java.util.Locale.ROOT).contains(f)
+            || (e.request() != null && e.request().method().toLowerCase(java.util.Locale.ROOT).contains(f))
             || String.valueOf(e.status()).contains(f);
     }
 

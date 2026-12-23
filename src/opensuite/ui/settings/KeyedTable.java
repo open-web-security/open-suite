@@ -204,7 +204,7 @@ public final class KeyedTable extends JPanel {
                 JComboBox<String> box = Ui.combo(choices.get(cols[c]));
                 for (String v : choices.get(cols[c])) if (v.equalsIgnoreCase(value)) box.setSelectedItem(v);
                 fields[c] = box;
-            } else if (cols[c].toLowerCase().contains("password")) {
+            } else if (cols[c].toLowerCase(java.util.Locale.ROOT).contains("password")) {
                 JPasswordField pf = Ui.passwordField(value);
                 pf.setFont(Ui.PLAIN);
                 fields[c] = pf;

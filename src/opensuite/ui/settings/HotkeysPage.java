@@ -84,10 +84,10 @@ public final class HotkeysPage extends SettingsPage {
 
     private void filter(String q) {
         shown.clear();
-        String n = q.strip().toLowerCase();
+        String n = q.strip().toLowerCase(java.util.Locale.ROOT);
         for (Hotkeys.Action a : Hotkeys.ACTIONS) {
-            if (n.isEmpty() || a.name().toLowerCase().contains(n) || a.category().toLowerCase().contains(n)
-                    || Hotkeys.binding(s, a).toLowerCase().contains(n)) shown.add(a);
+            if (n.isEmpty() || a.name().toLowerCase(java.util.Locale.ROOT).contains(n) || a.category().toLowerCase(java.util.Locale.ROOT).contains(n)
+                    || Hotkeys.binding(s, a).toLowerCase(java.util.Locale.ROOT).contains(n)) shown.add(a);
         }
         model.fireTableDataChanged();
     }
