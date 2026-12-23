@@ -34,9 +34,15 @@ public final class PointPolicy {
      * @param frequentKinds the kinds of point that are treated as frequent, as a sum of the bits above; 0 for none
      * @param frequentAfter a frequent point is audited in this many requests; the requests after are left without it
      * @param firstArrayElementOnly only the first element of each array is used (see {@link ArrayPoints})
+     * @param failChecks a point that has failed this many probes in a row is left out of the checks that follow (see {@link PointFailures}); 0 for never
      */
-    public record Setting(int maxPerRequest, int frequentKinds, int frequentAfter, boolean firstArrayElementOnly) {
-        public static final Setting OFF = new Setting(0, 0, 0, false);
+    public record Setting(int maxPerRequest, int frequentKinds, int frequentAfter, boolean firstArrayElementOnly, int failChecks) {
+        public static final Setting OFF = new Setting(0, 0, 0, false, 0);
+
+        /** A setting that does not leave out a point for failing (for callers and tests that do not set it). */
+        public Setting(int maxPerRequest, int frequentKinds, int frequentAfter, boolean firstArrayElementOnly) {
+            this(maxPerRequest, frequentKinds, frequentAfter, firstArrayElementOnly, 0);
+        }
 
         /** A setting that uses every element of an array (for callers and tests that do not set it). */
         public Setting(int maxPerRequest, int frequentKinds, int frequentAfter) { this(maxPerRequest, frequentKinds, frequentAfter, false); }
@@ -53,18 +59,23 @@ public final class PointPolicy {
         public static Setting checked(int max, int kinds, int after) { return checked(max, kinds, after, false); }
 
         /** As {@link #checked(int, int, int)}, with whether only the first element of an array is used. */
-        public static Setting checked(int max, int kinds, int after, boolean firstArrayElementOnly) {
+        public static Setting checked(int max, int kinds, int after, boolean firstArrayElementOnly) { return checked(max, kinds, after, firstArrayElementOnly, 0); }
+
+        /** As the one before, with how many failed probes in a row leave a point out of the checks that follow: 0 to {@link #MOST}. */
+        public static Setting checked(int max, int kinds, int after, boolean firstArrayElementOnly, int failChecks) {
+            if (failChecks < 0 || failChecks > MOST) throw new IllegalArgumentException("failChecks");
             if (max < 0 || max > MOST) throw new IllegalArgumentException("max");
             if (kinds < 0 || (kinds & ~ALL_KINDS) != 0) throw new IllegalArgumentException("frequentKinds");
             if (after < 0 || after > MOST || (kinds != 0) != (after != 0)) throw new IllegalArgumentException("frequentAfter");
-            return new Setting(max, kinds, after, firstArrayElementOnly);
+            return new Setting(max, kinds, after, firstArrayElementOnly, failChecks);
         }
 
         /** Whether this setting leaves out anything at all. */
-        public boolean limits() { return maxPerRequest > 0 || (frequentKinds != 0 && frequentAfter > 0) || firstArrayElementOnly; }
+        public boolean limits() { return maxPerRequest > 0 || (frequentKinds != 0 && frequentAfter > 0) || firstArrayElementOnly || failChecks > 0; }
     }
 
     private volatile Setting setting = Setting.OFF;
+    private final PointFailures failures = new PointFailures();
     /** For each frequent point, the requests it has been used in, up to the number allowed; the points least recently met go first. */
     private final Map<String, Set<String>> admitted = new LinkedHashMap<>(16, 0.75f, true);
 
@@ -72,7 +83,11 @@ public final class PointPolicy {
     public synchronized void set(Setting s) {
         setting = s;
         admitted.clear();
+        failures.clear();
     }
+
+    /** What is known of the points that failed. */
+    public PointFailures failures() { return failures; }
 
     public Setting setting() { return setting; }
 
@@ -87,6 +102,7 @@ public final class PointPolicy {
         private final String request;
         private final Setting s;
         private int left;
+        private final PointFailures failed = PointPolicy.this.failures;
 
         private Budget(String request, Setting s) {
             this.request = request;
@@ -104,12 +120,19 @@ public final class PointPolicy {
             List<Integer> kept = new ArrayList<>();
             for (int i = 0; i < names.size(); i++) {
                 if (left <= 0) break;
+                if (s.failChecks() > 0 && failed.blocked(PointFailures.key(request, kind, names.get(i)), s.failChecks())) continue;
                 if (frequent(kind) && !PointPolicy.this.admit(kind + ":" + names.get(i), request, s.frequentAfter())) continue;
                 kept.add(i);
                 left--;
             }
             return kept;
         }
+
+        /** The request these points are of, as the policy was told to name it. */
+        public String request() { return request; }
+
+        /** Whether a point that fails is to be remembered, so as to be left out later. */
+        public boolean tracksFailures() { return s.failChecks() > 0; }
 
         /** Whether only the first element of each array is used. */
         public boolean firstArrayElementOnly() { return s.firstArrayElementOnly(); }

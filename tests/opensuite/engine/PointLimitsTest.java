@@ -170,9 +170,9 @@ public final class PointLimitsTest {
             try (Engine e = new Engine()) {
                 Expect.isTrue(e.api().setPointLimits(new ScanConfig.PointLimits(30, ScanConfig.INJECT_COOKIE | ScanConfig.INJECT_HEADERS)), "applicable");
                 Expect.equal(e.lastLimits.get(), "max=30&frequentKinds=" + (PointPolicy.COOKIE | PointPolicy.HEADERS)
-                        + "&frequentAfter=" + ScanConfig.PointLimits.FREQUENT_AFTER + "&firstArrayElement=0", "all three, and the number of requests a frequent point is audited in");
+                        + "&frequentAfter=" + ScanConfig.PointLimits.FREQUENT_AFTER + "&firstArrayElement=0&failChecks=0", "all three, and the number of requests a frequent point is audited in");
                 e.api().setPointLimits(ScanConfig.PointLimits.OFF);
-                Expect.equal(e.lastLimits.get(), "max=0&frequentKinds=0&frequentAfter=0&firstArrayElement=0", "a lifted limit is three zeros");
+                Expect.equal(e.lastLimits.get(), "max=0&frequentKinds=0&frequentAfter=0&firstArrayElement=0&failChecks=0", "a lifted limit is three zeros");
                 e.applicable = false;
                 Expect.isFalse(e.api().setPointLimits(new ScanConfig.PointLimits(1, 0)), "the add-on says it cannot");
             } catch (Exception x) { throw new RuntimeException(x); }
@@ -196,7 +196,7 @@ public final class PointLimitsTest {
             try (Engine e = new Engine()) {
                 ScanTask task = taskFor();
                 new ZapScanner(new SuiteContext(), e.api()).applyPointLimits(configWith(new ScanConfig.PointLimits(12, ScanConfig.INJECT_QUERY)), task);
-                Expect.equal(e.lastLimits.get(), "max=12&frequentKinds=" + PointPolicy.QUERY + "&frequentAfter=" + ScanConfig.PointLimits.FREQUENT_AFTER + "&firstArrayElement=0", "asked");
+                Expect.equal(e.lastLimits.get(), "max=12&frequentKinds=" + PointPolicy.QUERY + "&frequentAfter=" + ScanConfig.PointLimits.FREQUENT_AFTER + "&firstArrayElement=0&failChecks=0", "asked");
                 Expect.isTrue(String.join("\n", task.logLines()).contains("Insertion points: at most 12 in a request"), String.join("\n", task.logLines()));
                 Expect.equal(task.caution(), "", "nothing to warn of");
             } catch (Exception x) { throw new RuntimeException(x); }
@@ -206,7 +206,7 @@ public final class PointLimitsTest {
             try (Engine e = new Engine()) {
                 ScanTask task = taskFor();
                 new ZapScanner(new SuiteContext(), e.api()).applyPointLimits(configWith(ScanConfig.PointLimits.OFF), task);
-                Expect.equal(e.lastLimits.get(), "max=0&frequentKinds=0&frequentAfter=0&firstArrayElement=0", "lifted");
+                Expect.equal(e.lastLimits.get(), "max=0&frequentKinds=0&frequentAfter=0&firstArrayElement=0&failChecks=0", "lifted");
                 Expect.equal(task.logLines().size(), 0, "no line");
                 Expect.equal(task.caution(), "", "no caution");
             } catch (Exception x) { throw new RuntimeException(x); }
@@ -233,7 +233,7 @@ public final class PointLimitsTest {
                 e.gate = ZapApi.POINT_LIMITS_NEEDS_GATE;   // can limit, cannot leave out elements
                 ScanTask task = taskFor();
                 new ZapScanner(new SuiteContext(), e.api()).applyPointLimits(configWith(new ScanConfig.PointLimits(5, 0, true)), task);
-                Expect.equal(e.lastLimits.get(), "max=5&frequentKinds=0&frequentAfter=0&firstArrayElement=0", "the number is applied, the elements are not asked for");
+                Expect.equal(e.lastLimits.get(), "max=5&frequentKinds=0&frequentAfter=0&firstArrayElement=0&failChecks=0", "the number is applied, the elements are not asked for");
                 String log = String.join("\n", task.logLines());
                 Expect.isTrue(log.contains("Not limiting the elements of arrays") && log.contains("older than version " + ZapApi.ARRAY_POINTS_NEEDS_GATE), log);
                 Expect.isTrue(log.contains("Insertion points: at most 5 in a request"), "and the limit that was applied is said: " + log);
@@ -250,9 +250,51 @@ public final class PointLimitsTest {
                 e.gate = ZapApi.ARRAY_POINTS_NEEDS_GATE;
                 ScanTask task = taskFor();
                 new ZapScanner(new SuiteContext(), e.api()).applyPointLimits(configWith(new ScanConfig.PointLimits(0, 0, true)), task);
-                Expect.equal(e.lastLimits.get(), "max=0&frequentKinds=0&frequentAfter=0&firstArrayElement=1", "asked");
+                Expect.equal(e.lastLimits.get(), "max=0&frequentKinds=0&frequentAfter=0&firstArrayElement=1&failChecks=0", "asked");
                 Expect.isTrue(String.join("\n", task.logLines()).contains("only the first element of an array of values"), "said");
                 Expect.equal(task.caution(), "", "nothing to warn of");
+            } catch (Exception x) { throw new RuntimeException(x); }
+        });
+
+        Harness.test("a point that keeps failing: the number of failed probes in a row is a limit by itself, kept by the configuration, and described", () -> {
+            Expect.isTrue(new ScanConfig.PointLimits(0, 0, false, 2).any(), "alone it is a limit");
+            Expect.equal(new ScanConfig.PointLimits(0, 0, false, -4).failChecks(), 0, "a negative number is none");
+            Expect.equal(new ScanConfig.PointLimits(0, 0, false, 1_000_000).failChecks(), 10_000, "a number past what the add-on takes is the most it takes");
+            Expect.equal(new ScanConfig.PointLimits(5, 0, true).failChecks(), 0, "the older forms have none");
+            Expect.equal(ZapScanner.describe(new ScanConfig.PointLimits(0, 0, false, 2)),
+                    "Insertion points: a point whose probes fail 2 times in a row is left out of the checks that follow.", "said alone");
+            Expect.equal(ZapScanner.describe(new ScanConfig.PointLimits(5, 0, false, 3)),
+                    "Insertion points: at most 5 in a request; a point whose probes fail 3 times in a row is left out of the checks that follow.", "and with another limit");
+            Expect.equal(ZapApi.gateNeededFor(new ScanConfig.PointLimits(0, 0, false, 2)), ZapApi.FAILING_POINTS_NEED_GATE, "it needs the newer add-on");
+            Expect.equal(ZapApi.gateNeededFor(new ScanConfig.PointLimits(0, 0, true, 2)), ZapApi.FAILING_POINTS_NEED_GATE, "with the array setting too");
+            Expect.equal(ZapApi.gateNeededFor(new ScanConfig.PointLimits(5, 0)), ZapApi.POINT_LIMITS_NEEDS_GATE, "the others as before");
+        });
+
+        Harness.test("the engine's add-on is asked to leave out a point that keeps failing, and an older add-on is told so and still applies the rest", () -> {
+            try (Engine e = new Engine()) {
+                e.gate = ZapApi.FAILING_POINTS_NEED_GATE;
+                ScanTask task = taskFor();
+                new ZapScanner(new SuiteContext(), e.api()).applyPointLimits(configWith(new ScanConfig.PointLimits(0, 0, false, 2)), task);
+                Expect.equal(e.lastLimits.get(), "max=0&frequentKinds=0&frequentAfter=0&firstArrayElement=0&failChecks=2", "asked");
+                Expect.isTrue(String.join("\n", task.logLines()).contains("fail 2 times in a row"), "said");
+                Expect.equal(task.caution(), "", "nothing to warn of");
+            } catch (Exception x) { throw new RuntimeException(x); }
+            try (Engine e = new Engine()) {
+                e.gate = ZapApi.ARRAY_POINTS_NEEDS_GATE;   // can limit and leave out elements, not leave out a failing point
+                ScanTask task = taskFor();
+                new ZapScanner(new SuiteContext(), e.api()).applyPointLimits(configWith(new ScanConfig.PointLimits(5, 0, false, 2)), task);
+                Expect.equal(e.lastLimits.get(), "max=5&frequentKinds=0&frequentAfter=0&firstArrayElement=0&failChecks=0", "the number is applied, the failing points are not asked for");
+                String log = String.join("\n", task.logLines());
+                Expect.isTrue(log.contains("Not leaving out points that keep failing") && log.contains("older than version " + ZapApi.FAILING_POINTS_NEED_GATE), log);
+                Expect.isTrue(log.contains("Insertion points: at most 5 in a request."), "and what was applied is said: " + log);
+                Expect.isTrue(task.caution().contains("failing"), "the card says so: " + task.caution());
+            } catch (Exception x) { throw new RuntimeException(x); }
+            try (Engine e = new Engine()) {
+                e.gate = ZapApi.ARRAY_POINTS_NEEDS_GATE;
+                ScanTask task = taskFor();
+                new ZapScanner(new SuiteContext(), e.api()).applyPointLimits(configWith(new ScanConfig.PointLimits(0, 0, false, 2)), task);
+                Expect.isNull(e.lastLimits.get(), "the setting alone leaves nothing to apply to an older add-on");
+                Expect.isTrue(String.join("\n", task.logLines()).contains("older than version " + ZapApi.FAILING_POINTS_NEED_GATE), "and it is said");
             } catch (Exception x) { throw new RuntimeException(x); }
         });
 

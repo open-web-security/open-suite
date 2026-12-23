@@ -275,6 +275,19 @@ public final class ScanWizardTest {
             Expect.equal(panel.config().more().checks(), opensuite.engine.ScanConfig.CheckChoice.NONE, "and chooses none");
         });
 
+        check("the box for failed checks in a row on one insertion point is live, reaches the configuration, and reads back from it", () -> {
+            ScanConfigPanel panel = new ScanConfigPanel(ScanConfigPanel.Mode.CRAWL_AND_AUDIT);
+            panel.apply(ScanConfigPanel.customDefaults());
+            opensuite.engine.ScanConfig base = panel.config();
+            Expect.equal(base.more().points().failChecks(), 0, "Custom starts with none: a scan is not changed by it");
+            panel.apply(base.with(base.more().withPoints(new opensuite.engine.ScanConfig.PointLimits(30, 0, true, 13))));
+            Expect.equal(panel.config().more().points(), new opensuite.engine.ScanConfig.PointLimits(30, 0, true, 13), "the number reads back");
+            javax.swing.JTextField box = fieldHolding(panel, "13");
+            Expect.isTrue(box != null && box.isEnabled() && !ScanConfigPanel.NOT_YET.equals(box.getToolTipText()), "its box is a live one");
+            panel.apply(base.with(base.more().withPoints(opensuite.engine.ScanConfig.PointLimits.OFF)));
+            Expect.equal(panel.config().more().points().failChecks(), 0, "an empty box is none");
+            Expect.isTrue(box.getText().isEmpty(), "and shows none");
+        });
         check("the insertion point limits are live controls that reach the configuration and read back from it", () -> {
             ScanConfigPanel panel = new ScanConfigPanel(ScanConfigPanel.Mode.CRAWL_AND_AUDIT);
             panel.apply(ScanConfigPanel.customDefaults());

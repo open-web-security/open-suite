@@ -125,7 +125,8 @@ public class GateApi extends ApiImplementor {
         try {
             int first = number(params, "firstArrayElement");
             if (first != 0 && first != 1) throw new IllegalArgumentException("firstArrayElement");
-            s = PointPolicy.Setting.checked(number(params, "max"), number(params, "frequentKinds"), number(params, "frequentAfter"), first == 1);
+            s = PointPolicy.Setting.checked(number(params, "max"), number(params, "frequentKinds"), number(params, "frequentAfter"), first == 1,
+                    number(params, "failChecks"));
         } catch (IllegalArgumentException e) {
             throw new ApiException(ApiException.Type.ILLEGAL_PARAMETER, e.getMessage());
         }

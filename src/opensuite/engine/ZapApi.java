@@ -784,8 +784,12 @@ public final class ZapApi {
     /** Version 10 can leave out all but the first element of an array. */
     public static final int ARRAY_POINTS_NEEDS_GATE = 10;
 
+    /** Version 12 leaves out a point whose probes keep failing. */
+    public static final int FAILING_POINTS_NEED_GATE = 12;
+
     /** The version of the add-on these limits need. */
     public static int gateNeededFor(ScanConfig.PointLimits limits) {
+        if (limits.failChecks() > 0) return FAILING_POINTS_NEED_GATE;
         return limits.firstArrayElementOnly() ? ARRAY_POINTS_NEEDS_GATE : POINT_LIMITS_NEEDS_GATE;
     }
 
@@ -800,7 +804,8 @@ public final class ZapApi {
         JsonValue v = checked(call("opensuitegate", "action", "pointLimits", p("max", String.valueOf(limits.maxPerRequest()),
                 "frequentKinds", String.valueOf(engineKinds(limits.frequentKinds())),
                 "frequentAfter", String.valueOf(limits.frequentKinds() == 0 ? 0 : ScanConfig.PointLimits.FREQUENT_AFTER),
-                "firstArrayElement", limits.firstArrayElementOnly() ? "1" : "0")));
+                "firstArrayElement", limits.firstArrayElementOnly() ? "1" : "0",
+                "failChecks", String.valueOf(limits.failChecks()))));
         return "true".equals(str(v, "applicable"));
     }
 

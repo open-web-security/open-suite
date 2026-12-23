@@ -208,6 +208,7 @@ public final class RunTests {
         new opensuite.engine.FailureWatchTest().run();
         new opensuite.engine.PointLimitsTest().run();
         new opensuite.engine.ArrayPointsTest().run();
+        new opensuite.engine.PointFailuresTest().run();
         new opensuite.engine.NameInsertionPointsTest().run();
         new opensuite.engine.NestedJsonTest().run();
         new opensuite.engine.NestedInsertionPointsTest().run();

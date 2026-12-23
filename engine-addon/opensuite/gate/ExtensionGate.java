@@ -122,12 +122,14 @@ public class ExtensionGate extends ExtensionAdaptor implements HttpSenderListene
         } catch (RuntimeException e) {
             // A request is never lost to a fault here: it goes out as it was.
         }
+        if (initiator == HttpSender.ACTIVE_SCANNER_INITIATOR) POINTS.failures().sent(msg);
         if (initiator != HttpSender.AJAX_SPIDER_INITIATOR)
             OUTCOMES.sent(outcomeKey(initiator, site), msg, retryable(msg, url), System.nanoTime(), allowedNanos());
     }
 
     @Override
     public void onHttpResponseReceive(HttpMessage msg, int initiator, HttpSender sender) {
+        if (initiator == HttpSender.ACTIVE_SCANNER_INITIATOR) POINTS.failures().answered(msg);
         if (initiator == HttpSender.ACTIVE_SCANNER_INITIATOR || initiator == HttpSender.SPIDER_INITIATOR) OUTCOMES.answered(msg);
     }
 
