@@ -61,7 +61,8 @@ final class CookieDomains {
                 bytes += data.length;
                 if (data.length > 1024 * 1024 || bytes > 4 * 1024 * 1024) throw new IOException("Oversize suffix list");
                 String text = StandardCharsets.UTF_8.newDecoder().decode(ByteBuffer.wrap(data)).toString();
-                for (String line : text.split("\n")) {
+                // A runtime built on Windows may end its lines with a carriage return: either ending is a line.
+                for (String line : text.split("\r?\n")) {
                     if (line.isEmpty()) continue;
                     if (line.charAt(0) != 0 && line.charAt(0) != 1) throw new IOException("Unknown suffix list format");
                     String rule = line.substring(1);

@@ -169,6 +169,26 @@ public final class CookieHostOnlyTest {
             Expect.isFalse(CookieJar.mayScopeTo("\u03c2.example", "\u03c3.example"), "mapped sigma Domain has no authority");
         });
 
+        Harness.test("a suffix list written with Windows line endings is read, and the runtime's own list is there", () -> {
+            Path crlf = null;
+            try {
+                crlf = Files.createTempFile("crlf-suffixes-", ".dat");
+                try (ZipOutputStream zip = new ZipOutputStream(Files.newOutputStream(crlf))) {
+                    zip.putNextEntry(new ZipEntry("uk"));
+                    zip.write("\u0000uk\r\n\u0000co.uk\r\n".getBytes(StandardCharsets.UTF_8));
+                    zip.closeEntry();
+                }
+                CookieDomains.Rules r = CookieDomains.load(crlf);
+                Expect.isTrue(r.available(), "read whatever the line endings");
+                Expect.isTrue(r.publicSuffix("co.uk"), "co.uk is a suffix");
+                Expect.isFalse(r.publicSuffix("example.co.uk"), "example.co.uk is not");
+                Expect.isFalse(CookieDomains.publicSuffix("example.com"), "the list this runtime ships is found and read");
+            } catch (Exception e) { throw new RuntimeException(e); }
+            finally {
+                try { if (crlf != null) Files.deleteIfExists(crlf); } catch (Exception e) { throw new RuntimeException(e); }
+            }
+        });
+
         Harness.test("unavailable or malformed suffix data cannot broaden cookie scope", () -> {
             Path missing = null, malformed = null;
             try {

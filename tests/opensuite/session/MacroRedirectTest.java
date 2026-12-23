@@ -30,9 +30,10 @@ public final class MacroRedirectTest {
         HttpServer initial = null, destination = null;
         try {
             initial = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 4);
-            destination = HttpServer.create(new InetSocketAddress(crossHost ? "127.0.0.2" : "127.0.0.1", 0), 4);
+            // Another host is "localhost", which every system has; a second loopback address (127.0.0.2) is not there on macOS.
+            destination = HttpServer.create(crossHost ? new InetSocketAddress(0) : new InetSocketAddress("127.0.0.1", 0), 4);
             HttpService from = new HttpService("127.0.0.1", initial.getAddress().getPort(), false);
-            HttpService to = new HttpService(crossHost ? "127.0.0.2" : "127.0.0.1", destination.getAddress().getPort(), false);
+            HttpService to = new HttpService(crossHost ? "localhost" : "127.0.0.1", destination.getAddress().getPort(), false);
             Map<String, String> received = new ConcurrentHashMap<>();
             initial.createContext("/", exchange -> {
                 try {
