@@ -175,6 +175,7 @@ public final class RunTests {
         new opensuite.proxy.h2.H2SessionTest().run();
         new opensuite.proxy.ProxyHttp2Test().run();
         new opensuite.proxy.InvisibleProxyTest().run();
+        new opensuite.core.SocksLoginTest().run();
         new opensuite.proxy.ListenerDialogTest().run();
         new opensuite.engine.YamlToJsonTest().run();
         new opensuite.dashboard.ApiDefinitionYamlTest().run();

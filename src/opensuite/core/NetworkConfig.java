@@ -210,6 +210,21 @@ public final class NetworkConfig {
         return new java.net.PasswordAuthentication(s.get(SOCKS_USER, ""), s.get(SOCKS_PASSWORD, "").toCharArray());
     }
 
+    /**
+     * What the SOCKS proxy is told when it asks for a login: the name and password set for it, or nothing at all. Given no answer, Java
+     * would send the computer's own account name; a name of null makes it give up instead.
+     */
+    public static java.net.Authenticator socksAuthenticator() {
+        return new java.net.Authenticator() {
+            @Override protected java.net.PasswordAuthentication getPasswordAuthentication() {
+                String protocol = getRequestingProtocol();
+                if (protocol == null || !protocol.toUpperCase(java.util.Locale.ROOT).startsWith("SOCKS")) return null;
+                var login = socksLogin(getRequestingHost());
+                return login != null ? login : new java.net.PasswordAuthentication(null, new char[0]);
+            }
+        };
+    }
+
     /** A host against a pattern: the name itself, or with * for any run of characters. */
     public static boolean hostMatches(String pattern, String host) {
         if (pattern == null || host == null) return false;

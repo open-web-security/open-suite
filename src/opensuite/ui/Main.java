@@ -101,15 +101,7 @@ public class Main {
         // Settings > Network > TLS > Java TLS settings, which the runtime reads once.
         opensuite.core.NetworkConfig.applyStartup(new opensuite.core.Settings());
         // The SOCKS proxy's name and password, when it asks for them.
-        java.net.Authenticator.setDefault(new java.net.Authenticator() {
-            @Override protected java.net.PasswordAuthentication getPasswordAuthentication() {
-                String protocol = getRequestingProtocol();
-                if (protocol == null || !protocol.toUpperCase(java.util.Locale.ROOT).startsWith("SOCKS")) return null;
-                var login = opensuite.core.NetworkConfig.socksLogin(getRequestingHost());
-                // A null result makes the JDK send the local username. A null username stops authentication.
-                return login != null ? login : new java.net.PasswordAuthentication(null, new char[0]);
-            }
-        });
+        java.net.Authenticator.setDefault(opensuite.core.NetworkConfig.socksAuthenticator());
 
         Theme.install();
 
