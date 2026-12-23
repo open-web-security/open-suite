@@ -42,7 +42,7 @@ public final class SocksLoginTest {
             java.net.Authenticator before = java.net.Authenticator.getDefault();
             NetworkConfig.bind(s);
             java.net.Authenticator.setDefault(NetworkConfig.socksAuthenticator());
-            try (Socket via = new Socket(new Proxy(Proxy.Type.SOCKS, new InetSocketAddress(InetAddress.getLoopbackAddress(), server.getLocalPort())))) {
+            try (Socket via = new Socket(new Proxy(Proxy.Type.SOCKS, new InetSocketAddress("127.0.0.1", server.getLocalPort())))) {
                 via.connect(InetSocketAddress.createUnresolved("target.example", 80), 5000);
             } catch (Exception expected) {
                 // the stand-in never lets a connection through
@@ -73,7 +73,12 @@ public final class SocksLoginTest {
                 s.set(NetworkConfig.SOCKS_HOST, "127.0.0.1");
                 s.set(NetworkConfig.SOCKS_USER, "tester");
                 s.set(NetworkConfig.SOCKS_PASSWORD, "pw");
-                Expect.equal(userNameSent(s), "tester", "the name set for it");
+                try {
+                    Expect.equal(userNameSent(s), "tester", "the name set for it");
+                } finally {
+                    // Settings are shared between tests: nothing set here is left for the next.
+                    for (String k : new String[]{NetworkConfig.SOCKS_ON, NetworkConfig.SOCKS_HOST, NetworkConfig.SOCKS_USER, NetworkConfig.SOCKS_PASSWORD}) s.remove(k);
+                }
             } catch (Exception e) { throw new RuntimeException(e); }
         });
     }
