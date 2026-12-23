@@ -21,7 +21,7 @@ public final class StateIO {
     /** Whether a file name is a project file's, under the present extension or the old one. */
     public static boolean isProjectName(String name) {
         if (name == null) return false;
-        String n = name.toLowerCase();
+        String n = name.toLowerCase(java.util.Locale.ROOT);
         return n.endsWith(EXT) || n.endsWith(OLD_EXT);
     }
 

@@ -16,7 +16,7 @@ public final class BodyEncoding {
     /** True when the request's body is multipart form data. */
     public static boolean isMultipart(HttpMessage req) {
         String ct = req.header("Content-Type");
-        return ct != null && ct.toLowerCase().startsWith("multipart/form-data");
+        return ct != null && ct.toLowerCase(java.util.Locale.ROOT).startsWith("multipart/form-data");
     }
 
     /**
@@ -147,7 +147,7 @@ public final class BodyEncoding {
 
     static String boundaryOf(String contentType) {
         if (contentType == null) return null;
-        int i = contentType.toLowerCase().indexOf("boundary=");
+        int i = contentType.toLowerCase(java.util.Locale.ROOT).indexOf("boundary=");
         if (i < 0) return null;
         String b = contentType.substring(i + 9).trim();
         int semi = b.indexOf(';');
@@ -188,7 +188,7 @@ public final class BodyEncoding {
     }
 
     private static String attribute(String head, String attr) {
-        String lower = head.toLowerCase();
+        String lower = head.toLowerCase(java.util.Locale.ROOT);
         int i = 0;
         String key = attr + "=\"";
         while ((i = lower.indexOf(key, i)) >= 0) {

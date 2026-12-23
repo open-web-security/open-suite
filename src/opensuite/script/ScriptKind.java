@@ -45,7 +45,7 @@ public enum ScriptKind {
     }
 
     /** The folder name of this kind under the library root. */
-    public String dir() { return name().toLowerCase().replace('_', '-'); }
+    public String dir() { return name().toLowerCase(java.util.Locale.ROOT).replace('_', '-'); }
 
     /** The folder of this kind under {@code root}. */
     public Path dir(Path root) { return root.resolve(dir()); }

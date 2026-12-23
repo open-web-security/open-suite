@@ -55,7 +55,7 @@ final class AttackFilter {
             opensuite.core.GuardedPattern p = opensuite.core.GuardedPattern.forTerm(term, caseSensitive);
             return p != null && p.find(all);
         }
-        return caseSensitive ? all.indexOf(term) >= 0 : all.toString().toLowerCase().contains(term.toLowerCase());
+        return caseSensitive ? all.indexOf(term) >= 0 : all.toString().toLowerCase(java.util.Locale.ROOT).contains(term.toLowerCase(java.util.Locale.ROOT));
     }
 
     /** The filter in words, for the bar it is opened from; {@code nothing} is said when all is wanted. */
