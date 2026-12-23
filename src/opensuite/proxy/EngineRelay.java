@@ -49,6 +49,38 @@ public final class EngineRelay {
     /** The engine's timeout, which the relay keeps to as well: a scan's own request timeout holds on its way through Open Suite. */
     public static void timeoutSecs(int seconds) { timeoutSecs = seconds; }
 
+    /** The server the engine's out-of-band client was given, or null: the Collaborator's, which the tester chose. */
+    private static volatile HttpService outOfBand;
+    private static final java.util.concurrent.atomic.AtomicLong outOfBandAnswers = new java.util.concurrent.atomic.AtomicLong();
+    private static volatile String outOfBandFault = "";
+
+    /**
+     * The server the engine's out-of-band client registers with and asks what has called. What the engine sends there is
+     * Open Suite's own housekeeping, as the Collaborator's polling is, and not a request to what is being tested: it goes
+     * out whatever "Drop all out-of-scope requests" says, or a scan of a scope would hear of no call back. Only the
+     * client's own three addresses on that server are let by; anything else the engine sends there is judged as ever.
+     */
+    public static void outOfBandServer(HttpService svc) {
+        if (!java.util.Objects.equals(outOfBand, svc)) outOfBandFault = "";
+        outOfBand = svc;
+    }
+
+    /** How many of the engine's requests to its out-of-band server have been answered well, since Open Suite started. */
+    public static long outOfBandAnswers() { return outOfBandAnswers.get(); }
+
+    /** Why the engine's last request to its out-of-band server came to nothing, or empty when it was answered well. */
+    public static String outOfBandFault() { return outOfBandFault; }
+
+    static boolean toOutOfBand(HttpService svc, HttpMessage request) {
+        HttpService o = outOfBand;
+        if (o == null || svc == null || o.port() != svc.port() || o.secure() != svc.secure() || !o.host().equalsIgnoreCase(svc.host())) return false;
+        String path = request.path();
+        if (path == null) return false;
+        int q = path.indexOf('?');
+        if (q >= 0) path = path.substring(0, q);
+        return path.equals("/register") || path.equals("/poll") || path.equals("/deregister");
+    }
+
     private final ServerSocket server;
     private final CertificateAuthority ca;
     private final String user = "engine";
@@ -177,7 +209,14 @@ public final class EngineRelay {
         opt.sessionTool = "scanner";
         int secs = timeoutSecs;
         if (secs >= 0) opt.connectTimeoutMs = opt.readTimeoutMs = secs == 0 ? Integer.MAX_VALUE : (int) Math.min(Integer.MAX_VALUE, secs * 1000L);
+        boolean ours = toOutOfBand(svc, request);
+        opt.ungated = ours;
         HttpClient.Result r = new HttpClient().send(svc, request, opt);
+        if (ours) {
+            int status = r.ok() ? r.response.statusCode() : 0;
+            if (status >= 200 && status < 300) { outOfBandAnswers.incrementAndGet(); outOfBandFault = ""; }
+            else outOfBandFault = r.ok() ? "it answered " + status : String.valueOf(r.error);
+        }
         // A server that cannot be reached: the engine sees the connection end, as it would have trying the server itself.
         if (!r.ok()) return false;
         HttpMessage response = r.response;

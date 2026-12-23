@@ -80,6 +80,11 @@ public class HttpClient {
         public StartGate gate;
         /** Lets the caller end this send from another thread; null for a send that cannot be cancelled. */
         public Cancel cancel;
+        /**
+         * The send is not put to the installed gate ("Drop all out-of-scope requests"). Only for what the suite sends to a service
+         * of its own that the tester chose in the settings, never for a request to what is being tested.
+         */
+        public boolean ungated;
         /** A connection held for these sends alone, and the way back to it: for a login that belongs to a connection (see {@link Pin}); null uses the shared pool. */
         public Pin pin;
 
@@ -367,7 +372,7 @@ public class HttpClient {
     }
 
     public Result send(HttpService svc, HttpMessage request, Options opt) {
-        String refused = refusedReason(svc, request);
+        String refused = opt.ungated ? null : refusedReason(svc, request);
         if (refused != null) {
             Result dropped = new Result();
             dropped.error = refused;
@@ -781,7 +786,7 @@ public class HttpClient {
         to.redirectFilter = from.redirectFilter; to.cookiesInRedirects = from.cookiesInRedirects;
         to.modeAcrossHosts = from.modeAcrossHosts; to.h2Reuse = from.h2Reuse;
         to.h2StripConnection = from.h2StripConnection; to.streamTimeoutMs = from.streamTimeoutMs;
-        to.writer = from.writer; to.gate = from.gate; to.cancel = from.cancel;
+        to.writer = from.writer; to.gate = from.gate; to.cancel = from.cancel; to.ungated = from.ungated;
         to.platformAuth = from.platformAuth;
         to.handlers = from.handlers;
         to.keepChunks = from.keepChunks;

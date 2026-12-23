@@ -308,6 +308,7 @@ public final class ZapScanner {
                 task.setItemsDone(Math.min(100, done * 100 / items.size()));
                 ctx.taskChanged(task);
             }
+            if (active) settleOutOfBand(task, seen);
             task.log(task.cancelled() ? "Audit stopped"
                     : (active ? "Audit" : "Passive scan") + " finished: " + seen.size() + " finding(s)");
         } finally {
@@ -690,6 +691,7 @@ public final class ZapScanner {
                 audits.stopAll();
                 crawlTask.log(audits.setUp ? "Audit stopped" : "Crawl stopped");
             } else if (thenAudit && audits.setUp) {
+                settleOutOfBand(auditTask, audits.seen);
                 // The findings as the task lists them, not every alert the engine raised for them.
                 String src = "Scan " + auditTask.number;
                 int finds = 0;
@@ -1120,19 +1122,25 @@ public final class ZapScanner {
         ctx.alert("scanner", "Scan " + task.number + ": " + what);
     }
 
+    /** Whether this scan's audit has the engine's out-of-band checks in use: its end then asks the server what called. */
+    private volatile boolean outOfBand;
+
     /**
      * Give the engine's out-of-band checks the Collaborator's server, or turn them off where the Collaborator is turned off
-     * (an earlier scan may have turned them on). Where that cannot be done, the task's log and its card say so, and the audit
-     * goes on without them.
+     * (an earlier scan may have turned them on). They are said to be in use only when the engine is registered with the
+     * server; where that cannot be done, the task's log and its card say so, and the audit goes on without them.
      */
     void applyOutOfBand(ScanTask task) {
+        outOfBand = false;
         try {
             boolean off = "none".equals(ctx.settings().get("oast.mode", "default"));
-            OutOfBand.Outcome done = OutOfBand.apply(api, off, ctx.collaborator().serverInUse(),
-                    ctx.settings().get(opensuite.oast.Collaborator.TOKEN_KEY, ""));
+            String server = ctx.collaborator().serverInUse();
+            // What the engine sends its out-of-band server is not a request to the target: the scope setting does not drop it.
+            opensuite.proxy.EngineRelay.outOfBandServer(off || server == null || server.isBlank() ? null : HttpService.parse(server));
+            OutOfBand.Outcome done = OutOfBand.apply(api, off, server, ctx.settings().get(opensuite.oast.Collaborator.TOKEN_KEY, ""));
+            outOfBand = done.inUse();
             task.log(done.log());
             if (done.hasCaution()) {
-                task.log(done.caution());
                 task.setCaution(done.cautionShortly(), done.caution());
                 ctx.alert("scanner", "Scan " + task.number + ": " + done.caution());
             }
@@ -1140,6 +1148,30 @@ public final class ZapScanner {
             String what = "Out-of-band checks could not be set up: " + e.getMessage() + ". The audit will not find what only shows by a call back.";
             task.log(what);
             task.setCaution("no out-of-band checks", what);
+        }
+    }
+
+    /**
+     * The audit is over: the engine asks its out-of-band server what called back, now and once more a little later, and
+     * what it raises is taken in as this scan's findings. Where the server could not be asked, the task says so.
+     */
+    private void settleOutOfBand(ScanTask task, Map<String, Issue.Severity> seen) {
+        if (!outOfBand || task.cancelled()) return;
+        try {
+            String missed = OutOfBand.settle(api, opensuite.proxy.EngineRelay::outOfBandAnswers, opensuite.proxy.EngineRelay::outOfBandFault,
+                    task::cancelled, OutOfBand.SETTLE_MS);
+            if (missed != null) {
+                task.log(missed);
+                task.setCaution("out-of-band findings may be missing", missed);
+                ctx.alert("scanner", "Scan " + task.number + ": " + missed);
+            }
+            for (String site : new ArrayList<>(feeds.keySet())) pullAlerts(site, task, seen, true);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        } catch (Exception e) {
+            String what = "The engine could not be asked for its out-of-band findings: " + e.getMessage() + ". Some may be missing.";
+            task.log(what);
+            task.setCaution("out-of-band findings may be missing", what);
         }
     }
 

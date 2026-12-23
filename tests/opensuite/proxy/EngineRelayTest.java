@@ -236,6 +236,54 @@ public final class EngineRelayTest {
             } catch (Exception e) { throw new RuntimeException(e); }
         });
 
+        Harness.test("with out-of-scope requests dropped, the engine still reaches its out-of-band server's own addresses, and nothing else out of scope", () -> {
+            HttpClient.closeIdle();
+            try (Origin o = new Origin(null)) {
+                EngineRelay r = relay();
+                String host = "127.0.0.1:" + o.port();
+                HttpClient.setGate((svc, request) -> "dropped: out of scope");
+                EngineRelay.outOfBandServer(opensuite.core.HttpService.parse("http://" + host));
+                long before = EngineRelay.outOfBandAnswers();
+                try (Socket t = to(r)) {
+                    write(t, "GET http://" + host + "/poll?id=abc&secret=def HTTP/1.1\r\nHost: " + host + "\r\n" + password(r) + "\r\n");
+                    Answer a = read(t.getInputStream());
+                    Expect.isTrue(a != null && a.status() == 200 && a.body().startsWith("GET /poll?id=abc&secret=def HTTP/1.1"), "the poll went out");
+                    Expect.equal(EngineRelay.outOfBandAnswers(), before + 1, "and its answer is counted");
+                    Expect.equal(EngineRelay.outOfBandFault(), "", "no fault");
+                }
+                try (Socket t = to(r)) {
+                    write(t, "GET http://" + host + "/elsewhere HTTP/1.1\r\nHost: " + host + "\r\n" + password(r) + "\r\n");
+                    Expect.isNull(read(t.getInputStream()), "another address on that server is dropped as ever");
+                    Expect.equal(o.heads.size(), 1, "the server saw the poll alone");
+                }
+                EngineRelay.outOfBandServer(null);
+                try (Socket t = to(r)) {
+                    write(t, "GET http://" + host + "/poll HTTP/1.1\r\nHost: " + host + "\r\n" + password(r) + "\r\n");
+                    Expect.isNull(read(t.getInputStream()), "with no out-of-band server set, the same address is dropped");
+                }
+            } catch (Exception e) { throw new RuntimeException(e); }
+            finally { HttpClient.setGate(null); EngineRelay.outOfBandServer(null); }
+        });
+
+        Harness.test("a poll the out-of-band server does not answer well is remembered, with why", () -> {
+            HttpClient.closeIdle();
+            try {
+                EngineRelay r = relay();
+                int dead;
+                try (ServerSocket none = new ServerSocket(0, 1, InetAddress.getLoopbackAddress())) { dead = none.getLocalPort(); }
+                String host = "127.0.0.1:" + dead;
+                EngineRelay.outOfBandServer(opensuite.core.HttpService.parse("http://" + host));
+                long before = EngineRelay.outOfBandAnswers();
+                try (Socket t = to(r)) {
+                    write(t, "GET http://" + host + "/poll HTTP/1.1\r\nHost: " + host + "\r\n" + password(r) + "\r\n");
+                    read(t.getInputStream());
+                }
+                Expect.equal(EngineRelay.outOfBandAnswers(), before, "not counted as an answer");
+                Expect.isFalse(EngineRelay.outOfBandFault().isEmpty(), "the reason is kept");
+            } catch (Exception e) { throw new RuntimeException(e); }
+            finally { EngineRelay.outOfBandServer(null); }
+        });
+
         Harness.test("a DNS override holds for the engine's traffic", () -> {
             HttpClient.closeIdle();
             Settings s = new SuiteContext().settings();

@@ -510,6 +510,25 @@ public final class ZapApi {
                 "authToken", token == null || token.isBlank() ? " " : token)));
     }
 
+    /** Version 13 of Open Suite's add-on says whether the engine's out-of-band client is registered, and has it ask its server at once. */
+    public static final int OUT_OF_BAND_NEEDS_GATE = 13;
+
+    /**
+     * Have the engine's out-of-band client registered with its server now. Empty when it is, or else why not.
+     *
+     * @param fresh the server was changed while the engine ran: the client forgets what it kept for the earlier one
+     */
+    public String outOfBandRegister(boolean fresh) throws Exception {
+        String failed = str(checked(call("opensuitegate", "action", "outOfBandRegister", p("fresh", fresh ? "1" : "0"))), "failed");
+        return failed == null ? "" : failed;
+    }
+
+    /** Have the engine ask its out-of-band server now what has called, and raise what it hears. Empty when asked, or else why not. */
+    public String outOfBandPoll() throws Exception {
+        String failed = str(checked(call("opensuitegate", "action", "outOfBandPoll", p())), "failed");
+        return failed == null ? "" : failed;
+    }
+
     /** Have the active rules that need an out-of-band service use the engine's client, or none. */
     public void setOutOfBandChecks(boolean on) throws Exception {
         checked(call("oast", "action", "setActiveScanService", p("name", on ? OUT_OF_BAND_SERVICE : "None")));

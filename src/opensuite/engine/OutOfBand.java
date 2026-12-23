@@ -1,7 +1,11 @@
 package opensuite.engine;
 
+import java.util.function.BooleanSupplier;
+import java.util.function.LongSupplier;
+import java.util.function.Supplier;
+
 /**
- * Gives the engine's out-of-band checks the Collaborator's server.
+ * Gives the engine's out-of-band checks the Collaborator's server, and sees that they are heard.
  *
  * <p>Some of the engine's active rules find a weakness only by having the target
  * call an address of ours: a blind request forgery, an external entity that is
@@ -15,19 +19,24 @@ package opensuite.engine;
  * back for a scan is reported as that scan's findings and does not appear among
  * the Collaborator tab's interactions.
  *
- * <p>The server is given once to an engine and then left alone: the engine's
- * client keeps the first poll request it makes for as long as the engine runs.
- * Given another server later, it registers there and goes on asking the earlier
- * one, and hears nothing. A change of server is therefore applied and said to
- * be in doubt until the engine starts again.
+ * <p>Nothing here is taken on trust. The checks are said to be in use only once
+ * the engine's client is registered with the server; where it is not, they are
+ * turned off and the task says why. The engine asks its server what has called
+ * on a timer of its own, first up to a minute after it starts, so when an audit
+ * ends the server is asked at once, and again a little later for the calls still
+ * on their way; if the server did not answer, the task says its out-of-band
+ * findings may be missing.
  */
 final class OutOfBand {
 
     /** How often the engine asks the server what has called, in seconds: the engine's own least. */
     static final int POLL_SECS = 10;
 
-    /** What was done, for the task's log, and what the tester should know of it, if anything. */
-    record Outcome(String log, String cautionShortly, String caution) {
+    /** How long an audit that has ended waits for the calls its last probes set off, before the server is asked a last time. */
+    static final long SETTLE_MS = 5_000;
+
+    /** What was done, for the task's log, whether the checks are now in use, and what the tester should know of it, if anything. */
+    record Outcome(boolean inUse, String log, String cautionShortly, String caution) {
         boolean hasCaution() { return caution != null; }
     }
 
@@ -43,19 +52,50 @@ final class OutOfBand {
     static Outcome apply(ZapApi api, boolean off, String server, String token) throws Exception {
         if (off) {
             api.setOutOfBandChecks(false);
-            return new Outcome("Out-of-band checks are off: the Collaborator is turned off under Settings > Project > Collaborator.", null, null);
+            return new Outcome(false, "Out-of-band checks are off: the Collaborator is turned off under Settings > Project > Collaborator.", null, null);
         }
         String wanted = tidy(server);
         if (wanted.isEmpty()) throw new Exception("no Collaborator server is set");
+        if (api.gateVersion() < ZapApi.OUT_OF_BAND_NEEDS_GATE) {
+            api.setOutOfBandChecks(false);
+            return notInUse("the engine's Open Suite add-on is older than version " + ZapApi.OUT_OF_BAND_NEEDS_GATE);
+        }
         String had = tidy(api.outOfBandServer());
+        boolean changed = !had.isEmpty() && !had.equalsIgnoreCase(wanted);
         if (!had.equalsIgnoreCase(wanted)) api.setOutOfBandServer(wanted, token, POLL_SECS);
+        String failed = api.outOfBandRegister(changed);
+        if (!failed.isEmpty()) {
+            api.setOutOfBandChecks(false);
+            return notInUse("the scan engine could not register with the Collaborator server " + shown(wanted) + " (" + failed + ")");
+        }
         api.setOutOfBandChecks(true);
-        String using = "Out-of-band checks use the Collaborator server " + shown(wanted) + ".";
-        if (had.isEmpty() || had.equalsIgnoreCase(wanted)) return new Outcome(using, null, null);
-        return new Outcome(using, "out-of-band server changed",
-                "The Collaborator server was changed after the scan engine started (from " + shown(had) + " to " + shown(wanted)
-                + "). The engine may go on asking the earlier server what has called, and then misses the out-of-band findings of this scan."
-                + " Restart Open Suite to be sure they are reported.");
+        return new Outcome(true, "Out-of-band checks use the Collaborator server " + shown(wanted) + ".", null, null);
+    }
+
+    private static Outcome notInUse(String why) {
+        String what = "Out-of-band checks are not in use: " + why + ". The audit will not find what only shows by a call back.";
+        return new Outcome(false, what, "no out-of-band checks", what);
+    }
+
+    /**
+     * An audit has ended: have the engine ask its server what called, wait for the calls still on their way, and ask again.
+     * Null when the server was asked and answered; or else what the tester should know, since findings may be missing.
+     *
+     * @param answers   how many of the engine's requests to its out-of-band server have been answered well so far
+     * @param fault     why the last of them came to nothing, or empty
+     * @param cancelled the scan was stopped: there is no more waiting
+     */
+    static String settle(ZapApi api, LongSupplier answers, Supplier<String> fault, BooleanSupplier cancelled, long settleMs) throws Exception {
+        long before = answers.getAsLong();
+        String failed = api.outOfBandPoll();
+        for (long waited = 0; failed.isEmpty() && waited < settleMs && !cancelled.getAsBoolean(); waited += 100) Thread.sleep(Math.min(100, settleMs));
+        if (failed.isEmpty() && !cancelled.getAsBoolean()) failed = api.outOfBandPoll();
+        if (failed.isEmpty() && answers.getAsLong() == before) {
+            String why = fault.get();
+            failed = why == null || why.isBlank() ? "the server did not answer" : why;
+        }
+        return failed.isEmpty() ? null
+                : "The Collaborator server could not be asked what called back (" + failed + "). Out-of-band findings of this scan may be missing.";
     }
 
     private static String tidy(String server) {
