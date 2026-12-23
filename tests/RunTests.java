@@ -55,6 +55,7 @@ public final class RunTests {
         new opensuite.core.ScopePrefixTest().run();
         new opensuite.core.ScopeUrlRegexTest().run();
         new opensuite.core.MessageStoreCapTest().run();
+        new opensuite.core.MessageStoreListenerTest().run();
         new opensuite.core.ProjectStoreTest().run();
         new opensuite.core.ProjectStoreMidCorruptionTest().run();
         new opensuite.core.ProjectStoreTornBodyTest().run();

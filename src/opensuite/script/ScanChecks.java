@@ -249,7 +249,7 @@ public final class ScanChecks {
     public synchronized void live(boolean on) {
         if (on && live == null) {
             live = new MessageStore.Listener() {
-                // Runs on the proxy's thread under the store's lock: only a tool test and an offer, nothing that reads a body.
+                // Runs on whichever thread is recording, one event at a time: only a tool test and an offer, nothing that reads a body.
                 @Override public void entryAdded(LogEntry e) {
                     if ("proxy".equals(e.tool())) offer(new Job(e, "Live audit", true, NEVER, generation.get()));
                 }

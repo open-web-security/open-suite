@@ -104,18 +104,21 @@ public class MessageStore {
                 auditBytes += auditCharge(e);
                 evicted = evictAudit();
             }
-            // Notify under the lock so listeners see entries in list order. The
-            // entry still carries its bodies here; the offload below moves them
-            // to disk a moment later, transparently to every getter.
-            for (Listener l : listeners) l.entryAdded(e);
-            if (evicted != null) for (LogEntry x : evicted) for (Listener l : listeners) l.entryRemoved(x);
+            // Line the news up under the lock so listeners hear it in list order.
+            // A listener may hear it after the offload below has moved the
+            // bodies to disk, which is transparent to every getter.
+            announce(e, evicted);
         }
         // Offload non-audit bodies on the writer thread (audit traffic is memory
         // capped and dropped, so writing it would be wasted). Done outside the
         // lock: when the disk cannot keep up this applies back pressure to the
         // recording thread rather than letting the heap grow without bound.
-        Offloader o = offloader;
-        if (o != null && !audit) o.submit(Offloader.ADD, e);
+        // Whatever a listener does, the entry still goes to disk.
+        try { deliver(); }
+        finally {
+            Offloader o = offloader;
+            if (o != null && !audit) o.submit(Offloader.ADD, e);
+        }
     }
 
     /** Drop the oldest audit probes until the audit traffic fits the cap again. */
@@ -134,10 +137,51 @@ public class MessageStore {
     }
 
     /** Audit traffic kept in memory, in bytes; 0 keeps everything. */
-    public synchronized void setAuditCapBytes(long bytes) {
-        auditCapBytes = bytes;
-        List<LogEntry> evicted = evictAudit();
-        if (evicted != null) for (LogEntry x : evicted) for (Listener l : listeners) l.entryRemoved(x);
+    public void setAuditCapBytes(long bytes) {
+        synchronized (this) {
+            auditCapBytes = bytes;
+            announce(null, evictAudit());
+        }
+        deliver();
+    }
+
+    /**
+     * News for the listeners, in the order the list changed. Lined up under the
+     * lock, delivered outside it by {@link #deliver()}, so a slow listener holds
+     * up nobody who only records, reads or counts the history.
+     */
+    private final java.util.Queue<Runnable> news = new java.util.concurrent.ConcurrentLinkedQueue<>();
+    private final java.util.concurrent.atomic.AtomicBoolean delivering = new java.util.concurrent.atomic.AtomicBoolean();
+
+    /** Call with the lock held. */
+    private void announce(LogEntry added, List<LogEntry> removed) {
+        if (added != null) news.add(() -> tell(l -> l.entryAdded(added)));
+        if (removed != null) for (LogEntry x : removed) news.add(() -> tell(l -> l.entryRemoved(x)));
+    }
+
+    private void tell(java.util.function.Consumer<Listener> event) {
+        for (Listener l : listeners) {
+            try { event.accept(l); }
+            // An extension's listener may fail with an Error too (a class it needs
+            // is missing); it must not stop the others or the thread that recorded.
+            catch (RuntimeException | LinkageError | StackOverflowError ex) { Debug.log("A history listener failed: " + ex); }
+        }
+    }
+
+    /**
+     * Hand the lined-up news to the listeners. One thread delivers at a time, so
+     * the order holds; a thread that finds another delivering leaves its news
+     * to it and returns at once. With no one else recording, the news has been
+     * heard when the call that caused it returns.
+     */
+    private void deliver() {
+        do {
+            if (!delivering.compareAndSet(false, true)) return;
+            try {
+                Runnable r;
+                while ((r = news.poll()) != null) r.run();
+            } finally { delivering.set(false); }
+        } while (!news.isEmpty());
     }
 
     public synchronized long auditCapBytes() { return auditCapBytes; }
@@ -148,7 +192,9 @@ public class MessageStore {
     public void updated(LogEntry e) {
         Offloader o = offloader;
         if (o != null && !ProjectOptions.AUDIT_TOOL.equals(e.tool())) o.submit(Offloader.UPDATE, e);
-        for (Listener l : listeners) l.entryUpdated(e);
+        // Behind the news of the add it follows, so no one hears of an update first.
+        news.add(() -> tell(l -> l.entryUpdated(e)));
+        deliver();
     }
 
     public synchronized List<LogEntry> all() { return new ArrayList<>(entries); }
@@ -179,8 +225,11 @@ public class MessageStore {
             auditBytes = 0;
             for (LogEntry e : entries) if (ProjectOptions.AUDIT_TOOL.equals(e.tool())) auditBytes += auditCharge(e);
             copy = new ArrayList<>(entries);
+            // Behind the news of every add before it, so none arrives after the reload.
+            List<LogEntry> all = copy;
+            news.add(() -> tell(l -> l.reloaded(all)));
         }
-        for (Listener l : listeners) l.reloaded(copy);
+        deliver();
     }
 
     /** Be told of entries. A listener registered by an extension is not kept raw: a stand-in is kept that offers each event to the extension's own thread. */
