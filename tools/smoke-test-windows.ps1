@@ -2,7 +2,8 @@
 # runs it: the app starts with a new project, the proxy carries HTTP and HTTPS,
 # a scan through the REST API crawls with the browser and finds a reflected XSS
 # in a small local target, and when the app is killed the engine and every
-# browser it started go with it.
+# browser it started go with it; then the same once more started with
+# --headless.
 #
 # It turns on the REST API (loopback, no key) in this user's settings for as long
 # as it runs, and puts the two settings back as they were when it ends. While it
@@ -175,5 +176,41 @@ $left = $null
 foreach ($i in 1..30) { $left = Ours; if (-not $left) { break }; Start-Sleep -Seconds 1 }
 if ($left) { $left | Select-Object ProcessId, Name, CommandLine | Format-List | Out-Host; Fail 'processes outlived the app' }
 Ok 'engine and browsers ended with the app'
+
+# The same program with no window: --headless. Windows has no stop signal to send it, so it is ended as above; the project
+# file is there from the start and is written as the session goes.
+Start-Sleep -Seconds 2
+Start-Process "$App\OpenSuite.exe" -ArgumentList '--headless', "`"$Work\headless.osuite`"" -RedirectStandardOutput "$Work\headless.log" -RedirectStandardError "$Work\headless.err"
+$ready = $null
+foreach ($i in 1..120) {
+    if (Test-Path "$Work\headless.log") { $ready = Select-String -Path "$Work\headless.log" -Pattern '^opensuite-headless-ready' | Select-Object -First 1 }
+    if ($ready) { break }
+    Start-Sleep -Seconds 1
+}
+function HeadlessOutput { foreach ($f in 'headless.log', 'headless.err') { if (Test-Path "$Work\$f") { Write-Host "--- $f"; Get-Content "$Work\$f" -ErrorAction SilentlyContinue } } }
+if (-not $ready) { HeadlessOutput; Fail 'the headless start did not say it was ready' }
+if ($ready.Line -notmatch 'headless=true') { Fail "the headless start is not headless: $($ready.Line)" }
+Ok 'headless: started with no window'
+if ((Code @("$Rest/")) -ne '200') { Fail 'headless: the REST API does not answer' }
+if ((Code @('-x', 'http://127.0.0.1:8080', 'http://127.0.0.1:8765/')) -ne '200') { Fail 'headless: HTTP through the proxy' }
+if (-not ((& curl.exe -fs "$Rest/history?limit=50") -match '127\.0\.0\.1:8765')) { Fail 'headless: history holds the request' }
+Ok 'headless: proxy and REST API work'
+& curl.exe -fs -X POST "$Rest/scan" -H 'Content-Type: application/json' -d "@$Work\scan.json" -o NUL
+$status = ''
+foreach ($i in 1..120) {
+    $status = [string](& curl.exe -fs "$Rest/scan/1")
+    if ($status -match '"succeeded"|"failed"') { break }
+    Start-Sleep -Seconds 5
+}
+if ($status -notmatch '"succeeded"') { HeadlessOutput; Fail ("headless: scan did not finish: " + $status.Substring(0, [Math]::Min(300, $status.Length))) }
+if (-not ((& curl.exe -fs "$Rest/issues") -match 'Cross Site Scripting')) { Fail 'headless: the reflected XSS was not reported' }
+Ok 'headless: scan finished, reflected XSS found'
+if (-not (Test-Path "$Work\headless.osuite") -or (Get-Item "$Work\headless.osuite").Length -eq 0) { Fail 'the headless start left no project file' }
+Ok 'headless: project file written'
+Get-Process OpenSuite -ErrorAction SilentlyContinue | Stop-Process -Force
+$left = $null
+foreach ($i in 1..30) { $left = Ours; if (-not $left) { break }; Start-Sleep -Seconds 1 }
+if ($left) { $left | Select-Object ProcessId, Name, CommandLine | Format-List | Out-Host; Fail 'processes outlived the headless start' }
+Ok 'headless: engine and browsers ended with it'
 Cleanup
 Write-Host 'smoke test passed'

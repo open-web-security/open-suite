@@ -83,6 +83,7 @@ OpenSuite.exe --headless work.osuite                                         # W
 - **When it is ready** it prints one line, `opensuite-headless-ready`, with the proxy port, the REST API port and the MCP address.
 - **Nobody can answer a question.** A change an agent asks for that would be asked about in the window is refused. A reopened project's scans and live tasks wait to be resumed, as they do after the startup dialog's default.
 - **Stop it with Ctrl+C or the system's stop signal.** The project is saved on the way out, as when the window is closed. Windows ends a process that is killed at once with no chance to save; the project still streams to its file as it is used.
+- **On Windows the program has no console of its own.** Send its output to a file to see the ready line (`OpenSuite.exe --headless work.osuite > opensuite.log`), and end it with `taskkill /IM OpenSuite.exe /F` or from Task Manager.
 - **It does not restart itself.** The window version starts again to apply a memory limit or a display scale; a headless start never does, so a service manager keeps the process it started. Set the memory limit with `JAVA_TOOL_OPTIONS=-Xmx4g`.
 - **A name that is not a project file stops the start** with an error: a project file ends in `.osuite`. A session that saves nowhere would lose its work with no one there to see it.
 - **It is saved as it goes**, every 30 seconds when something changed, as with a window.

@@ -3,7 +3,8 @@
 # runs it: the app starts with a new project, the proxy carries HTTP and HTTPS,
 # a scan through the REST API crawls with the browser and finds a reflected XSS
 # in a small local target, and when the app is killed the engine and every
-# browser it started go with it.
+# browser it started go with it; then the same once more started with
+# --headless, ended with the stop signal.
 #
 # It turns on the REST API (loopback, no key) in this user's settings for as long
 # as it runs, and puts the two settings back as they were when it ends, however
@@ -16,6 +17,7 @@ APP="${1:-$DIR/build/mac/OpenSuite.app}"
 JAVA="$APP/Contents/runtime/Contents/Home/bin/java"
 WORK="$(mktemp -d)"
 APP_PID=""; TARGET_PID=""
+REST=http://127.0.0.1:1337/v0.1
 # What the two REST settings held before the test, or - for nothing; empty until the test has changed them.
 REST_WAS=""
 cleanup() {
@@ -38,6 +40,34 @@ report() {
 }
 fail() { echo "FAIL: $*" >&2; report >&2 || true; exit 1; }
 ok() { echo "ok   $*"; }
+
+# What a start with no window must still do: say it is ready, carry traffic, and scan with the engine and its browser.
+headless_checks() {
+    local ready="" via="" status=""
+    for _ in $(seq 1 120); do
+        ready="$(grep -m1 '^opensuite-headless-ready' "$WORK/headless.log" || true)"
+        [ -n "$ready" ] && break
+        sleep 1
+    done
+    [ -n "$ready" ] || { echo "--- the headless start's own output"; cat "$WORK/headless.log" || true; fail "the headless start did not say it was ready"; }
+    case "$ready" in *headless=true*) ;; *) fail "the headless start is not headless: $ready" ;; esac
+    ok "headless: started with no window"
+    curl -fs "$REST/" >/dev/null || fail "headless: the REST API does not answer"
+    via="$(curl -s -o /dev/null -w '%{http_code}' -x http://127.0.0.1:8080 http://127.0.0.1:8765/ || true)"
+    [ "$via" = 200 ] || fail "headless: HTTP through the proxy (answer: ${via:-none})"
+    curl -fs "$REST/history?limit=50" | grep -q '127.0.0.1:8765' || fail "headless: history holds the request"
+    ok "headless: proxy and REST API work"
+    : > "$WORK/target.log"
+    curl -fs -X POST "$REST/scan" -H 'Content-Type: application/json' -d '{"urls":["http://127.0.0.1:8765/"],"audit":true}' -o /dev/null
+    for _ in $(seq 1 120); do
+        status="$(curl -fs "$REST/scan/1" || true)"
+        case "$status" in *'"succeeded"'*|*'"failed"'*) break ;; esac
+        sleep 5
+    done
+    case "$status" in *'"succeeded"'*) ;; *) echo "--- the headless start's own output"; cat "$WORK/headless.log" || true; fail "headless: scan did not finish: ${status:0:300}" ;; esac
+    curl -fs "$REST/issues" | grep -q 'Cross Site Scripting' || fail "headless: the reflected XSS was not reported"
+    ok "headless: scan finished, reflected XSS found"
+}
 
 [ -x "$APP/Contents/MacOS/OpenSuite" ] || fail "no app at $APP"
 codesign --verify --deep --strict "$APP" && ok "signature verifies"
@@ -90,7 +120,6 @@ REST_WAS="$("$JAVA" "$WORK/Prefs.java" | tail -1)"
 # A project on the command line skips the startup dialog.
 "$APP/Contents/MacOS/OpenSuite" "$WORK/smoke.osuite" >"$WORK/app.log" 2>&1 &
 APP_PID=$!
-REST=http://127.0.0.1:1337/v0.1
 for _ in $(seq 1 90); do curl -fs "$REST/" >/dev/null 2>&1 && break; sleep 2; done
 curl -fs "$REST/" >/dev/null || { cat "$WORK/app.log"; fail "the app did not start its REST API"; }
 ok "app started (pid $APP_PID)"
@@ -140,4 +169,22 @@ for _ in $(seq 1 30); do
 done
 [ -z "$left" ] || { ps -o pid,command -p $left; fail "processes outlived the app"; }
 ok "engine and browsers ended with the app"
+
+# The same program with no window: --headless.
+"$APP/Contents/MacOS/OpenSuite" --headless "$WORK/headless.osuite" >"$WORK/headless.log" 2>&1 &
+APP_PID=$!
+headless_checks
+kill -TERM "$APP_PID"
+for _ in $(seq 1 60); do kill -0 "$APP_PID" 2>/dev/null || break; sleep 1; done
+kill -0 "$APP_PID" 2>/dev/null && fail "the headless start did not end on the stop signal"
+APP_PID=""
+[ -s "$WORK/headless.osuite" ] || fail "the headless start left no project file"
+ok "headless: stopped on the stop signal, project saved"
+for _ in $(seq 1 30); do
+    left="$(pgrep -f "$HOME/.opensuite/engine/zap-|OpenSuite.app/Contents/app/browser" || true)"
+    [ -z "$left" ] && break
+    sleep 1
+done
+[ -z "$left" ] || { ps -o pid,command -p $left; fail "processes outlived the headless start"; }
+ok "headless: engine and browsers ended with it"
 echo "smoke test passed"
