@@ -124,6 +124,20 @@ public final class McpServer implements AutoCloseable {
              "required":["length"],"oneOf":[{"required":["characters"]},{"required":["characterSet"]}],
              "additionalProperties":false}
             """;
+    private static final String SITE_MAP_SCHEMA = """
+            {"type":"object","properties":{
+              "host":{"type":"string","description":"Case-insensitive host substring filter."},
+              "inScopeOnly":{"type":"boolean","default":false,"description":"Include only entries inside Target Scope."},
+              "limit":{"type":"integer","minimum":1,"maximum":500,"default":100,"description":"Maximum paths returned per origin."}},
+             "additionalProperties":false}
+            """;
+    private static final String TARGET_ANALYSIS_SCHEMA = """
+            {"type":"object","properties":{
+              "host":{"type":"string","description":"Case-insensitive host substring filter."},
+              "inScopeOnly":{"type":"boolean","default":false,"description":"Analyse only entries inside Target Scope."},
+              "limit":{"type":"integer","minimum":1,"maximum":500,"default":100,"description":"Maximum URLs and parameters returned per section."}},
+             "additionalProperties":false}
+            """;
 
     private record Tool(String name, String description, String schema, boolean readOnly) {
         String definition() {
@@ -168,7 +182,9 @@ public final class McpServer implements AutoCloseable {
             new Tool("send_http1_request", "Send the supplied HTTP/1.1 request to the target and return the response. Sends traffic to a real server; no cookies, redirects or session rules are applied, and the request goes as written.", REPEATER_TAB_SCHEMA, false),
             new Tool("send_http2_request", "Send the supplied HTTP/2 request to the target and return the response. Sends traffic to a real server; no cookies, redirects or session rules are applied.", REPEATER_HTTP2_SCHEMA, false),
             new Tool("set_proxy_intercept_state", "Switch Proxy message interception on or off. While on, the browser's requests wait in Proxy until the user forwards them; switching off forwards what is held.", INTERCEPT_SCHEMA, false),
-            new Tool("create_repeater_tab_http2", "Open the supplied HTTP/2 request as an unsent HTTP/2 Repeater draft.", REPEATER_HTTP2_SCHEMA, false));
+            new Tool("create_repeater_tab_http2", "Open the supplied HTTP/2 request as an unsent HTTP/2 Repeater draft.", REPEATER_HTTP2_SCHEMA, false),
+            new Tool("get_site_map", "List captured origins, paths, and HTTP methods from the Target site map.", SITE_MAP_SCHEMA, true),
+            new Tool("analyze_target", "Analyse captured traffic for dynamic URLs, static URLs, and parameter names and types.", TARGET_ANALYSIS_SCHEMA, true));
 
     private final HttpServer server;
     private final java.util.concurrent.ExecutorService workers;
@@ -436,6 +452,8 @@ public final class McpServer implements AutoCloseable {
                 case "send_to_intruder" -> createDraft(arguments, "intruder");
                 case "set_proxy_intercept_state" -> setInterceptState(arguments);
                 case "create_repeater_tab_http2" -> createRepeaterHttp2Tab(arguments);
+                case "get_site_map" -> siteMap(arguments);
+                case "analyze_target" -> analyzeTarget(arguments);
                 default -> toolError("Unknown tool.");
             };
         } catch (IllegalArgumentException e) {
@@ -1073,6 +1091,111 @@ public final class McpServer implements AutoCloseable {
         String fullName = pseudo.remove(":" + name);
         if (shortName != null && fullName != null) throw new IllegalArgumentException();
         return fullName != null ? fullName : shortName;
+    }
+
+    private record TargetFilter(String host, boolean inScopeOnly, int limit) {}
+
+    private static TargetFilter targetFilter(JsonValue arguments) {
+        String host = "";
+        boolean inScopeOnly = false;
+        int limit = 100;
+        if (arguments != null) {
+            if (arguments.keys().stream().anyMatch(key -> !Set.of("host", "inScopeOnly", "limit").contains(key))) {
+                throw new IllegalArgumentException();
+            }
+            if (arguments.get("host") != null) {
+                if (!arguments.get("host").isString()) throw new IllegalArgumentException();
+                host = arguments.get("host").asString().toLowerCase(java.util.Locale.ROOT);
+            }
+            if (arguments.get("inScopeOnly") != null) {
+                if (!arguments.get("inScopeOnly").isBoolean()) throw new IllegalArgumentException();
+                inScopeOnly = arguments.get("inScopeOnly").asBoolean();
+            }
+            if (arguments.get("limit") != null) {
+                JsonValue limitVal = arguments.get("limit");
+                if (!limitVal.isNumber()) throw new IllegalArgumentException();
+                limit = Integer.parseInt(limitVal.raw());
+                if (limit < 1 || limit > 500) throw new IllegalArgumentException();
+            }
+        }
+        return new TargetFilter(host, inScopeOnly, limit);
+    }
+
+    private String siteMap(JsonValue arguments) {
+        TargetFilter filter = targetFilter(arguments);
+        var hosts = new java.util.LinkedHashMap<String, java.util.LinkedHashMap<String, java.util.LinkedHashSet<String>>>();
+        for (var entry : context.store().all()) {
+            if (entry.offSiteMap()) continue;
+            if (filter.inScopeOnly() && !context.scope().isInScope(entry)) continue;
+            var service = entry.service();
+            var request = entry.request();
+            if (service == null || request == null) continue;
+            if (!filter.host().isEmpty() && !service.host().toLowerCase(java.util.Locale.ROOT).contains(filter.host())) continue;
+            String path = request.path();
+            if (path == null || path.isEmpty()) path = "/";
+            hosts.computeIfAbsent(service.url(), k -> new java.util.LinkedHashMap<>())
+                    .computeIfAbsent(path, k -> new java.util.LinkedHashSet<>())
+                    .add(request.method());
+        }
+        var hostsJson = new java.util.StringJoiner(",");
+        for (var hostEntry : hosts.entrySet()) {
+            var pathsJson = new java.util.StringJoiner(",");
+            int count = 0;
+            for (var pathEntry : hostEntry.getValue().entrySet()) {
+                if (count++ >= filter.limit()) break;
+                var methodsJson = new java.util.StringJoiner(",");
+                for (String method : pathEntry.getValue()) methodsJson.add(Json.quote(method));
+                pathsJson.add("{\"path\":" + Json.quote(pathEntry.getKey()) + ",\"methods\":[" + methodsJson + "]}");
+            }
+            hostsJson.add("{\"origin\":" + Json.quote(hostEntry.getKey())
+                    + ",\"totalPaths\":" + hostEntry.getValue().size()
+                    + ",\"paths\":[" + pathsJson + "]}");
+        }
+        return toolResult("{\"hostCount\":" + hosts.size() + ",\"hosts\":[" + hostsJson + "]}");
+    }
+
+    private String analyzeTarget(JsonValue arguments) {
+        TargetFilter filter = targetFilter(arguments);
+        var entries = new java.util.ArrayList<opensuite.core.LogEntry>();
+        for (var entry : context.store().all()) {
+            if (filter.inScopeOnly() && !context.scope().isInScope(entry)) continue;
+            if (!filter.host().isEmpty()
+                    && (entry.service() == null || !entry.service().host().toLowerCase(java.util.Locale.ROOT).contains(filter.host()))) {
+                continue;
+            }
+            entries.add(entry);
+        }
+        var analysis = opensuite.engagement.TargetAnalysis.of(entries);
+        var dynJson = new java.util.StringJoiner(",");
+        int count = 0;
+        for (var url : analysis.dynamicUrls()) {
+            if (count++ >= filter.limit()) break;
+            var paramsJson = new java.util.StringJoiner(",");
+            for (String p : url.parameters) paramsJson.add(Json.quote(p));
+            dynJson.add("{\"method\":" + Json.quote(url.method) + ",\"url\":" + Json.quote(url.url)
+                    + ",\"parameters\":[" + paramsJson + "]}");
+        }
+        var staticJson = new java.util.StringJoiner(",");
+        count = 0;
+        for (var url : analysis.staticUrls()) {
+            if (count++ >= filter.limit()) break;
+            staticJson.add("{\"method\":" + Json.quote(url.method) + ",\"url\":" + Json.quote(url.url) + "}");
+        }
+        var paramsJson = new java.util.StringJoiner(",");
+        count = 0;
+        for (var param : analysis.parameters()) {
+            if (count++ >= filter.limit()) break;
+            var typesJson = new java.util.StringJoiner(",");
+            for (String t : param.types) typesJson.add(Json.quote(t));
+            paramsJson.add("{\"name\":" + Json.quote(param.name) + ",\"types\":[" + typesJson + "]"
+                    + ",\"urlCount\":" + param.urls.size() + "}");
+        }
+        return toolResult("""
+                {"entriesAnalyzed":%d,"totalUrls":%d,"dynamicUrlCount":%d,"staticUrlCount":%d,
+                "uniqueParameters":%d,"parameterInstances":%d,"dynamicUrls":[%s],"staticUrls":[%s],"parameters":[%s]}
+                """.formatted(entries.size(), analysis.urlCount(), analysis.dynamicUrls().size(),
+                analysis.staticUrls().size(), analysis.parameters().size(), analysis.parameterInstances(),
+                dynJson, staticJson, paramsJson).strip());
     }
 
     private static String toolResult(String json) {

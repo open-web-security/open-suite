@@ -121,8 +121,8 @@ public final class McpServerTest {
                     "{\"jsonrpc\":\"2.0\",\"method\":\"notifications/initialized\"}"))).statusCode() == 202,
                     "initialization notification");
             check(post(client, server, "{\"jsonrpc\":\"2.0\",\"id\":2,\"method\":\"tools/list\"}")
-                    .get("result").get("tools").asArray().size() == 34, "tool discovery");
-            check(McpServer.toolSummaries().size() == 34
+                    .get("result").get("tools").asArray().size() == 36, "tool discovery");
+            check(McpServer.toolSummaries().size() == 36
                     && McpServer.toolSummaries().stream().anyMatch(s -> s.equals("create_repeater: changes local state"))
                     && McpServer.toolSummaries().stream().anyMatch(s -> s.equals("create_repeater_tab: changes local state"))
                     && McpServer.toolSummaries().stream().anyMatch(s -> s.equals("create_repeater_tab_http2: changes local state"))
@@ -132,6 +132,8 @@ public final class McpServerTest {
                     && McpServer.sends("send_http1_request") && !McpServer.sends("send_to_intruder")
                     && McpServer.toolSummaries().stream().anyMatch(s -> s.equals("send_to_intruder: changes local state"))
                     && McpServer.toolSummaries().stream().anyMatch(s -> s.equals("set_proxy_intercept_state: changes local state"))
+                    && McpServer.toolSummaries().stream().anyMatch(s -> s.equals("get_site_map: read-only"))
+                    && McpServer.toolSummaries().stream().anyMatch(s -> s.equals("analyze_target: read-only"))
                     && McpServer.toolSummaries().stream().anyMatch(s -> s.equals("set_task_execution_engine_state: changes local state")),
                     "UI tool inventory labels local changes");
             JsonValue page = call(client, server, "get_http_traffics", "{\"limit\":1}").get("structuredContent");
@@ -229,6 +231,39 @@ public final class McpServerTest {
             var random = call(client, server, "generate_random_string",
                     "{\"length\":7000,\"characterSet\":\"ab\"}").get("structuredContent").get("text").asString();
             check(random.length() == 7000 && random.matches("[ab]{7000}"), "random string exceeds 5000 characters");
+            var siteMap = call(client, server, "get_site_map", "{}").get("structuredContent");
+            check(siteMap.get("hostCount").asInt() == 1
+                    && "https://example.test".equals(siteMap.get("hosts").at(0).get("origin").asString())
+                    && siteMap.get("hosts").at(0).get("totalPaths").asInt() == 2,
+                    "site map groups captured origins and paths");
+            check(call(client, server, "get_site_map", "{\"host\":\"example\",\"limit\":1}")
+                    .get("structuredContent").get("hosts").at(0).get("paths").asArray().size() == 1,
+                    "site map applies host filter and per-origin limit");
+            check(call(client, server, "get_site_map", "{\"host\":\"other\"}")
+                    .get("structuredContent").get("hostCount").asInt() == 0,
+                    "site map host filter excludes non-matching hosts");
+            check(call(client, server, "get_site_map", "{\"inScopeOnly\":true}")
+                    .get("structuredContent").get("hostCount").asInt() == 0,
+                    "site map respects Target Scope");
+            check(call(client, server, "get_site_map", "{\"extra\":1}").get("isError").asBoolean()
+                    && call(client, server, "get_site_map", "{\"limit\":0}").get("isError").asBoolean(),
+                    "invalid site map arguments are refused");
+            var analysis = call(client, server, "analyze_target", "{}").get("structuredContent");
+            check(analysis.get("entriesAnalyzed").asInt() == 2
+                    && analysis.get("totalUrls").asInt() == 2
+                    && analysis.get("dynamicUrlCount").asInt() == 1
+                    && analysis.get("staticUrlCount").asInt() == 1
+                    && analysis.get("uniqueParameters").asInt() == 1
+                    && "secret".equals(analysis.get("parameters").at(0).get("name").asString()),
+                    "target analysis reports dynamic/static URLs and parameters");
+            check(call(client, server, "analyze_target", "{\"host\":\"other\"}")
+                    .get("structuredContent").get("entriesAnalyzed").asInt() == 0,
+                    "target analysis applies host filter");
+            check(call(client, server, "analyze_target", "{\"inScopeOnly\":true}")
+                    .get("structuredContent").get("entriesAnalyzed").asInt() == 0,
+                    "target analysis respects Target Scope");
+            check(call(client, server, "analyze_target", "{\"limit\":501}").get("isError").asBoolean(),
+                    "target analysis enforces limit bounds");
             check(call(client, server, "get_organizer_items", "{}").get("structuredContent")
                     .get("items").at(0).get("index").asInt() == 0, "Organizer list index");
             var filtered = call(client, server, "get_websocket_traffics", "{\"search\":\"text\",\"limit\":1}")
