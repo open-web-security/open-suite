@@ -39,6 +39,9 @@ public class Main {
     public static volatile String[] launchArgs = new String[0];
 
     public static void main(String[] args) {
+        // --headless: no window at all. Said before any AWT class loads, so nothing asks the desktop for anything.
+        boolean headless = Arrays.asList(args).contains("--headless");
+        if (headless) System.setProperty("java.awt.headless", "true");
         // The name in the macOS menu bar, before anything starts the toolkit.
         if (opensuite.core.Os.MAC) System.setProperty("apple.awt.application.name", "Open Suite");
         // Settings kept under the product's former name come across before anything reads one.
@@ -73,14 +76,18 @@ public class Main {
         // scales uniformly (fonts, columns, borders), then exit.
         // The macOS and Windows launchers cannot read Settings > Suite > Performance >
         // Maximum memory usage, so a custom limit is applied by starting again with it.
+        // With no window the process stays the one that was started, as a service manager expects: no relaunch for the scale
+        // (there is none) or the memory limit (set -Xmx or JAVA_TOOL_OPTIONS instead).
         int limitMb = opensuite.core.Launch.memoryFileMb();
-        if ((opensuite.core.Os.MAC || opensuite.core.Os.WINDOWS) && !UiScale.applied() && limitMb > 0
+        if (!headless && (opensuite.core.Os.MAC || opensuite.core.Os.WINDOWS) && !UiScale.applied() && limitMb > 0
                 && Math.abs(Runtime.getRuntime().maxMemory() / (1024 * 1024) - limitMb) > limitMb / 10
                 && UiScale.relaunchWith(UiScale.desired(), args)) {
             Debug.log("relaunched with the memory limit; parent exiting");
             return;
         }
-        if (!UiScale.applied() && !opensuite.core.Os.MAC) {
+        if (headless) {
+            Debug.log("headless: no scale and no relaunch");
+        } else if (!UiScale.applied() && !opensuite.core.Os.MAC) {
             double want = UiScale.desired();
             Debug.log("scale not yet applied; desired=" + want);
             if (UiScale.chosen()) {
@@ -102,6 +109,11 @@ public class Main {
         opensuite.core.NetworkConfig.applyStartup(new opensuite.core.Settings());
         // The SOCKS proxy's name and password, when it asks for them.
         java.net.Authenticator.setDefault(opensuite.core.NetworkConfig.socksAuthenticator());
+
+        if (headless) {
+            HeadlessMain.run(args);
+            return;
+        }
 
         Theme.install();
 
@@ -242,7 +254,7 @@ public class Main {
     }
 
     /** The first non-flag argument that names a project file, or null. */
-    private static java.io.File projectArg(String[] args) {
+    static java.io.File projectArg(String[] args) {
         for (String a : args) {
             if (a == null || a.startsWith("--")) continue;
             if (StateIO.isProjectName(a)) return new java.io.File(a);

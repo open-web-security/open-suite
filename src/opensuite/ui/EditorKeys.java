@@ -23,7 +23,12 @@ import java.awt.event.KeyEvent;
 public final class EditorKeys {
     private EditorKeys() {}
 
-    private static final int MASK = Toolkit.getDefaultToolkit().getMenuShortcutKeyMaskEx();
+    /** The menu shortcut key (Ctrl, or Command on a Mac), asked of the desktop when a key is first bound. Asking at class load made a start with no display fail. */
+    private static int mask;
+    private static int mask() {
+        if (mask == 0) mask = java.awt.GraphicsEnvironment.isHeadless() ? KeyEvent.CTRL_DOWN_MASK : Toolkit.getDefaultToolkit().getMenuShortcutKeyMaskEx();
+        return mask;
+    }
 
     /** A component's undo history, and while set, the group its edits gather in instead. */
     private static final String UNDO = "opensuite.undo", GROUP = "opensuite.undo.group";
@@ -71,12 +76,12 @@ public final class EditorKeys {
         InputMap im = c.getInputMap();
         ActionMap am = c.getActionMap();
 
-        im.put(KeyStroke.getKeyStroke(KeyEvent.VK_Z, MASK), "opensuite-undo");
+        im.put(KeyStroke.getKeyStroke(KeyEvent.VK_Z, mask()), "opensuite-undo");
         am.put("opensuite-undo", new AbstractAction() {
             @Override public void actionPerformed(ActionEvent e) { if (undo.canUndo()) undo.undo(); }
         });
-        im.put(KeyStroke.getKeyStroke(KeyEvent.VK_Y, MASK), "opensuite-redo");
-        im.put(KeyStroke.getKeyStroke(KeyEvent.VK_Z, MASK | KeyEvent.SHIFT_DOWN_MASK), "opensuite-redo");
+        im.put(KeyStroke.getKeyStroke(KeyEvent.VK_Y, mask()), "opensuite-redo");
+        im.put(KeyStroke.getKeyStroke(KeyEvent.VK_Z, mask() | KeyEvent.SHIFT_DOWN_MASK), "opensuite-redo");
         am.put("opensuite-redo", new AbstractAction() {
             @Override public void actionPerformed(ActionEvent e) { if (undo.canRedo()) undo.redo(); }
         });
@@ -88,7 +93,7 @@ public final class EditorKeys {
             @Override public void actionPerformed(ActionEvent e) { PasteHistory.open(c); }
         });
 
-        im.put(KeyStroke.getKeyStroke(KeyEvent.VK_D, MASK), "opensuite-delete-line");
+        im.put(KeyStroke.getKeyStroke(KeyEvent.VK_D, mask()), "opensuite-delete-line");
         am.put("opensuite-delete-line", new AbstractAction() {
             @Override public void actionPerformed(ActionEvent e) {
                 try {
