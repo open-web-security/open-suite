@@ -379,6 +379,8 @@ public final class RunTests {
         new opensuite.extensions.ScriptRuntimeTest().run();
         new opensuite.extensions.ScanCheckTabTest().run();
         new opensuite.ui.StartupDialogOpenTest().run();
+        // Last: it starts a whole suite in this JVM, which registers a crypto provider and binds settings the suites above never see.
+        new opensuite.ui.HeadlessStartTest().run();
 
         return Harness.report();
     }

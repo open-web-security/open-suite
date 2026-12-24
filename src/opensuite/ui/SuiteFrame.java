@@ -99,11 +99,8 @@ public class SuiteFrame extends JFrame implements ToolHost {
             configLibrary.reload();
             return configLibrary;
         });
-        // The audit traffic and WebSocket frame caps follow their settings,
-        // including ones restored from a project.
-        ctx.store().setAuditCapBytes(opensuite.core.ProjectOptions.auditMemoryBytes(ctx.settings()));
-        ctx.wsStore().setCapBytes(opensuite.core.ProjectOptions.wsMemoryBytes(ctx.settings()));
-        Advisory.bind(ctx.settings());
+        // The audit traffic and WebSocket frame caps and the connection timeouts follow their settings.
+        SuiteWiring.bind(ctx);
         // "Prompt for credentials on platform authentication failure": asked once per host, kept for the session.
         opensuite.core.PlatformAuth.setPrompter((host, schemes) -> {
             opensuite.core.PlatformAuth.Login[] typed = new opensuite.core.PlatformAuth.Login[1];
@@ -124,17 +121,6 @@ public class SuiteFrame extends JFrame implements ToolHost {
             return typed[0];
         });
 
-        // New connections take their timeouts from the Timeouts setting.
-        Runnable timeouts = () -> opensuite.core.HttpClient.setDefaultTimeouts(
-                ctx.settings().getInt("timeout.connect", 120), ctx.settings().getInt("timeout.read", 120));
-        timeouts.run();
-        ctx.settings().addListener(key -> {
-            if (key.startsWith("timeout.")) timeouts.run();
-            if (opensuite.core.ProjectOptions.AUDIT_MEMORY_MB.equals(key))
-                ctx.store().setAuditCapBytes(opensuite.core.ProjectOptions.auditMemoryBytes(ctx.settings()));
-            if (opensuite.core.ProjectOptions.WS_MEMORY_MB.equals(key))
-                ctx.wsStore().setCapBytes(opensuite.core.ProjectOptions.wsMemoryBytes(ctx.settings()));
-        });
         setIconImages(AppIcon.images());
         // The Dock shows no window icon, only the application's.
         if (Taskbar.isTaskbarSupported() && Taskbar.getTaskbar().isSupported(Taskbar.Feature.ICON_IMAGE))
@@ -880,22 +866,7 @@ public class SuiteFrame extends JFrame implements ToolHost {
                     if (again != JOptionPane.YES_OPTION) { setStatus(" "); return; }
                 }
             }
-            // The project's settings go with it; the user's own come back.
-            StateIO.closeProject(ctx);
-            for (ToolModule m : modules) {
-                try { m.shutdown(); }
-                catch (Throwable e) {
-                    // Exit continues regardless, but a tool that failed to shut
-                    // down (a listener still bound, a socket left open, or an
-                    // Error out of its own code) is worth a trace rather than
-                    // silence, and must not keep the tools after it from
-                    // shutting down or hold the window open.
-                    Debug.error("tool '" + m.name() + "' failed to shut down", e);
-                }
-            }
-            try { opensuite.proxy.EmbeddedBrowser.shutdown(); }
-            catch (Throwable e) { Debug.error("the testing browser failed to close", e); }
-            AutoBackup.onCleanExit(ctx);
+            SuiteShutdown.finish(ctx, modules);
             dispose();
             System.exit(0);
         }

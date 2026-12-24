@@ -97,6 +97,11 @@ public final class RestApi {
         }
     }
 
+    /** Stop listening now, whatever the settings say; {@link #sync()} starts it again if they still ask for it. */
+    public synchronized void close() {
+        if (server != null) { try { server.close(); } catch (IOException ignored) { } server = null; }
+    }
+
     /** The port the service is listening on, or -1; a service URL with port 0 gets one from the system. */
     public int port() { ServerSocket s = server; return s == null ? -1 : s.getLocalPort(); }
 

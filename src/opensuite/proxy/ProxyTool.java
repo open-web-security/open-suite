@@ -87,7 +87,8 @@ public class ProxyTool implements ToolModule {
     }
 
     private void askOutOfScope() {
-        if (!server.logOutOfScope) return;
+        // With no window there is no one to ask: the traffic stays recorded, as when the answer is "no".
+        if (java.awt.GraphicsEnvironment.isHeadless() || !server.logOutOfScope) return;
         JTextArea text = Ui.note(
                 "You have added an item to the target scope. Should the Proxy stop sending out-of-scope items to the history and the other tools?\n\nChoosing \"yes\" keeps out-of-scope items from building up in the project.");
         Ui.sizeNote(text, 440);

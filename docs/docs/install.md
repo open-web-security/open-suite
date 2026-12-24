@@ -69,6 +69,25 @@ The program is not signed, so Windows SmartScreen asks once before the first sta
 - **A component seems to be missing.** Release packages are complete: engine, browser, driver and runtime are all bundled, except that the Linux ARM64 AppImage uses the system's Chromium and chromedriver. If you are running a development build from source instead, fetch the pinned engine, browser and JDK with `./fetch-zap.sh`, `./fetch-browser.sh` and `./fetch-jdk.sh`. A plain development jar with no browser installed can offer an in-app browser download the first time you open one.
 - **Your platform is not listed.** There are no 32-bit release builds. Run one of the supported platforms above.
 
+## Running without a window
+
+Start Open Suite with `--headless` to run it with no window, for a server or a build machine. The proxy listeners, the scan engine, the REST API and the MCP server come up as they do with a window, and an agent can do the same things through MCP or REST. Name a project file to open it, or to create it when it is not there yet; with none named the session is a temporary one.
+
+```sh
+./opensuite-linux-x64.appimage --headless work.osuite                        # Linux
+/Applications/OpenSuite.app/Contents/MacOS/OpenSuite --headless work.osuite  # macOS
+OpenSuite.exe --headless work.osuite                                         # Windows
+```
+
+- **Set it up in the app first.** A headless start uses the same settings as the windowed one: turn on the REST API under **Settings > Suite** and add an agent under **Settings > AI** once, in the window. Then start headless.
+- **When it is ready** it prints one line, `opensuite-headless-ready`, with the proxy port, the REST API port and the MCP address.
+- **Nobody can answer a question.** A change an agent asks for that would be asked about in the window is refused. A reopened project's scans and live tasks wait to be resumed, as they do after the startup dialog's default.
+- **Stop it with Ctrl+C or the system's stop signal.** The project is saved on the way out, as when the window is closed. Windows ends a process that is killed at once with no chance to save; the project still streams to its file as it is used.
+- **It does not restart itself.** The window version starts again to apply a memory limit or a display scale; a headless start never does, so a service manager keeps the process it started. Set the memory limit with `JAVA_TOOL_OPTIONS=-Xmx4g`.
+- **A name that is not a project file stops the start** with an error: a project file ends in `.osuite`. A session that saves nowhere would lose its work with no one there to see it.
+- **It is saved as it goes**, every 30 seconds when something changed, as with a window.
+- **Left out because there is no window:** extensions (their tabs and menus have nowhere to go), and the prompt for credentials when a server asks for platform authentication, which is declined.
+
 ## Diagnostics
 
 Uncaught errors are kept in `~/.opensuite/logs/errors.log`, even when the app was started from a desktop icon with no console. For a fuller trace, start the app with the `--debug` flag: each session then writes a dated file such as `~/.opensuite/logs/opensuite-20261203-190612.log` and prints the same lines to the console. The log records the Open Suite version, Java version and operating system at startup.

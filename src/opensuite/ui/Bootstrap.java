@@ -1,8 +1,11 @@
 package opensuite.ui;
 
 import opensuite.core.SuiteContext;
+import opensuite.core.ToolModule;
 import javax.swing.SwingUtilities;
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
 
 /** Registers every tool with the suite shell, in tab order. */
 public final class Bootstrap {
@@ -15,28 +18,44 @@ public final class Bootstrap {
         opensuite.extensions.ExtensionLoader extensions =
                 new opensuite.extensions.ExtensionLoader(ctx, frame, home.resolve("extensions.tsv"));
 
-        // Top-level tabs, one per tool. WebSockets lives
-        // under Proxy; session handling is a window from the menu; CSRF PoC and
-        // content discovery are right-click engagement tools (registered below).
-        frame.register(new opensuite.dashboard.DashboardTool());
-        frame.register(new opensuite.target.TargetTool());
-        frame.register(new opensuite.proxy.ProxyTool());
-        frame.register(new opensuite.scanner.ScannerTool());
-        frame.register(new opensuite.intruder.IntruderTool(ctx));
-        frame.register(new opensuite.repeater.RepeaterTool());
-        frame.register(new opensuite.collaborator.CollaboratorTool());
-        frame.register(new opensuite.sequencer.SequencerTool());
-        frame.register(new opensuite.decoder.DecoderTool());
-        frame.register(new opensuite.comparer.ComparerTool());
-        frame.register(new opensuite.logger.LoggerTool());
-        frame.register(new opensuite.organizer.OrganizerTool());
-        frame.register(new opensuite.mcp.AgentsTool());
-        frame.register(new opensuite.locator.LocatorTool());
-        frame.register(new opensuite.extensions.ExtensionsTool(extensions));
-        frame.register(new opensuite.discover.DiscoverTool());
+        for (ToolModule m : builtInTools(ctx, extensions)) frame.register(m);
 
         registerEngagementActions(ctx);
         return extensions;
+    }
+
+    /** The tools the suite is made of, in the order of their tabs. WebSockets lives under Proxy; session handling is a window from the menu. */
+    private static List<ToolModule> builtInTools(SuiteContext ctx, opensuite.extensions.ExtensionLoader extensions) {
+        List<ToolModule> tools = new ArrayList<>(List.of(
+                new opensuite.dashboard.DashboardTool(),
+                new opensuite.target.TargetTool(),
+                new opensuite.proxy.ProxyTool(),
+                new opensuite.scanner.ScannerTool(),
+                new opensuite.intruder.IntruderTool(ctx),
+                new opensuite.repeater.RepeaterTool(),
+                new opensuite.collaborator.CollaboratorTool(),
+                new opensuite.sequencer.SequencerTool(),
+                new opensuite.decoder.DecoderTool(),
+                new opensuite.comparer.ComparerTool(),
+                new opensuite.logger.LoggerTool(),
+                new opensuite.organizer.OrganizerTool(),
+                new opensuite.mcp.AgentsTool(),
+                new opensuite.locator.LocatorTool()));
+        if (extensions != null) tools.add(new opensuite.extensions.ExtensionsTool(extensions));
+        tools.add(new opensuite.discover.DiscoverTool());
+        return tools;
+    }
+
+    /**
+     * The same tools with no window: each is registered and set up, and none is asked for its tabs.
+     * Extensions are not loaded, for their tabs and menus have no window to join.
+     */
+    static List<ToolModule> registerHeadless(SuiteContext ctx) {
+        List<ToolModule> tools = builtInTools(ctx, null);
+        for (ToolModule m : tools) ctx.registerTool(m);
+        for (ToolModule m : tools) m.init(ctx);
+        registerEngagementActions(ctx);
+        return tools;
     }
 
     /**
