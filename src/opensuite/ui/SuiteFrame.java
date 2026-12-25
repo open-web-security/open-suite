@@ -414,10 +414,7 @@ public class SuiteFrame extends JFrame implements ToolHost {
         if (mt.length == 1 && !m.alwaysTabbed()) {
             comp = mt[0].component();
         } else {
-            JTabbedPane inner = new JTabbedPane();
-            inner.setFont(Ui.PLAIN);
-            inner.setFocusable(false);
-            for (ToolModule.Tab t : mt) inner.addTab(t.title(), t.component());
+            JTabbedPane inner = innerTabs(mt);
             // A settings sub-tab opens the Settings window rather than
             // showing a page with a button on it.
             SettingsDialog.wireLaunchers(inner);
@@ -726,9 +723,21 @@ public class SuiteFrame extends JFrame implements ToolHost {
             selectTool(tool);
             if (sub != null) {
                 if (toolPage(tool) instanceof JTabbedPane inner)
-                    for (int j = 0; j < inner.getTabCount(); j++) if (inner.getTitleAt(j).equals(sub)) inner.setSelectedIndex(j);
+                    for (int j = 0; j < inner.getTabCount(); j++) if (inner.getTitleAt(j).equals(Untrusted.text(sub))) inner.setSelectedIndex(j);
             }
         });
+    }
+
+    /**
+     * A tool's inner tabs. A tool loaded from a jar chooses its titles, and a title that begins
+     * with markup is set back so it shows as written and fetches nothing.
+     */
+    static JTabbedPane innerTabs(ToolModule.Tab[] tabs) {
+        JTabbedPane inner = new JTabbedPane();
+        inner.setFont(Ui.PLAIN);
+        inner.setFocusable(false);
+        for (ToolModule.Tab t : tabs) inner.addTab(Untrusted.text(t.title()), t.component());
+        return inner;
     }
 
     // ---- unread badges: a dot after a tool's name when something was sent to it while it was not showing ----
