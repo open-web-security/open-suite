@@ -86,7 +86,12 @@ public class PayloadProcessor extends JPanel {
     private final JTable table = new JTable(model);
 
     private final JCheckBox encodeOn = Ui.check("URL-encode these characters:", true);
-    private final JTextField urlChars = Ui.field(".\\=<>?+&*;:\"{}|^`#");
+    /**
+     * The characters URL-encoded in a payload unless the list is changed. The space comes first: a payload with a space
+     * in it (most injection word lists have them) would otherwise break the request line it is put into.
+     */
+    static final String DEFAULT_URL_CHARS = " ./\\=<>?+&*;:\"{}|^`#";
+    private final JTextField urlChars = Ui.field(DEFAULT_URL_CHARS);
 
     public PayloadProcessor() {
         super(new BorderLayout());

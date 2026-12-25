@@ -27,6 +27,16 @@ public final class PayloadProcessorTest {
             Expect.equal(PayloadRules.hash("abc", "NOPE-9"), "abc", "unknown algorithm");
         });
 
+        Harness.test("with nothing changed, a payload's spaces and slashes are URL-encoded with the rest", () -> {
+            try { javax.swing.SwingUtilities.invokeAndWait(() -> {
+                PayloadProcessor p = new PayloadProcessor();
+                Expect.equal(p.process("' or 1=1-- x"), "'%20or%201%3D1--%20x", "a payload with spaces fits a request line");
+                Expect.equal(p.process("../etc/passwd"), "%2E%2E%2Fetc%2Fpasswd", "the slash and the dot");
+                Expect.equal(p.process("a\\b<c>#"), "a%5Cb%3Cc%3E%23", "the rest of the list");
+                Expect.equal(p.process("plain-word_1"), "plain-word_1", "what is not on the list goes as it is");
+            }); } catch (Exception e) { throw new RuntimeException(e); }
+        });
+
         Harness.test("URL-decode and base64-decode reverse their encodings", () -> {
             Expect.equal(PayloadProcessor.urlDecode("a%20b%2Fc"), "a b/c", "url decode");
             Expect.equal(PayloadProcessor.b64Decode("aGVsbG8="), "hello", "base64 decode");
