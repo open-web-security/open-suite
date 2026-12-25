@@ -34,8 +34,13 @@ public class ProxyServer {
     private final CertificateAuthority ca;
     private final InterceptQueue intercept = new InterceptQueue();
     /** The most connections handled at once; each holds one or two virtual threads. */
-    static final int MAX_CONNECTIONS = 4096;
-    private final Semaphore connections = new Semaphore(MAX_CONNECTIONS);
+    static volatile int maxConnections = 4096;
+    private final Semaphore connections = new Semaphore(maxConnections);
+    /**
+     * The connections that are waiting for the browser to say something: the start of a request, the rest of its head, or the
+     * TLS hello after a CONNECT. One that is being served (a request read, a tunnel relaying, a WebSocket) is not in it.
+     */
+    private final Set<Connection> waiting = ConcurrentHashMap.newKeySet();
     private static final ThreadFactory CONNECTION_THREADS = Thread.ofVirtual().name("proxy-conn-", 0).factory();
 
     private final List<ProxyListener> listeners = new ArrayList<>();
@@ -378,10 +383,25 @@ public class ProxyServer {
     private void acceptLoop(ProxyListener cfg, ServerSocket ss) {
         while (!ss.isClosed()) {
             try {
-                connections.acquire();
-                Socket client;
-                try { client = ss.accept(); }
-                catch (Throwable t) { connections.release(); throw t; }
+                Socket client = ss.accept();
+                // A place is taken once there is a connection to put in it. At the cap, the connection that has waited longest for its
+                // client to say something makes room: a process that opens the cap's worth of silent sockets must not keep every honest
+                // client out for as long as silence is allowed. Waiting for a place, it looks again every tenth of a second.
+                boolean placed;
+                try {
+                    placed = connections.tryAcquire();
+                    while (!placed && !ss.isClosed()) {
+                        evictLongestWaiting();
+                        placed = connections.tryAcquire(100, TimeUnit.MILLISECONDS);
+                    }
+                } catch (Throwable t) {
+                    try { client.close(); } catch (IOException ignored) { }
+                    throw t;
+                }
+                if (!placed) {   // the listener was stopped while the connection waited for a place
+                    try { client.close(); } catch (IOException ignored) { }
+                    return;
+                }
                 try { HttpClient.tune(client); } catch (IOException ignored) { }
                 Runnable handle = () -> {
                     try { new Connection(cfg, client).run(); }
@@ -418,6 +438,23 @@ public class ProxyServer {
         }
     }
 
+    /** Close the connection that has been waiting longest for its client; the thread serving it ends and gives its place back. */
+    private void evictLongestWaiting() {
+        // A connection that starts to be served between the look and the cut is left alone, and the next longest is tried.
+        for (int tries = 0; tries < 8; tries++) {
+            long now = System.nanoTime();
+            Connection longest = null;
+            long longestFor = -1;
+            for (Connection c : waiting) {
+                long since = c.waitingSince;
+                if (since == 0) continue;
+                long waited = now - since;
+                if (waited > longestFor) { longestFor = waited; longest = c; }
+            }
+            if (longest == null || longest.evict()) return;
+        }
+    }
+
     // ---------------- per-connection handling ----------------
 
     /** What HTTP/1.1 handling writes for a request that came over HTTP/2, handed on whole the first time it is flushed. */
@@ -446,11 +483,39 @@ public class ProxyServer {
         private HttpClient.Pin pin;
         private boolean pinClosed;
 
+        /** When this connection began to wait for its client (nanoTime, never 0); 0 while it is being served. */
+        volatile long waitingSince;
+
         Connection(ProxyListener cfg, Socket client) {
             this.cfg = cfg; this.client = client; this.readSide = client;
         }
 
+        /** The client is to speak: a request, or the rest of one. This connection may give way to a new one at the cap. */
+        private synchronized void awaitClient() {
+            waitingSince = System.nanoTime() | 1;
+            waiting.add(this);
+        }
+
+        /** The client has spoken, or the connection is relaying: it is being served, and is left alone. */
+        private synchronized void serving() {
+            waitingSince = 0;
+            waiting.remove(this);
+        }
+
+        /**
+         * Cut this connection off, from another thread, if it is still waiting for its client: what it was reading fails, and the
+         * connection ends as any dropped one does. A connection that has begun to be served in the meantime is not touched.
+         */
+        synchronized boolean evict() {
+            if (waitingSince == 0) return false;
+            waitingSince = 0;
+            waiting.remove(this);
+            try { client.close(); } catch (IOException ignored) { }
+            return true;
+        }
+
         void run() {
+            awaitClient();
             try {
                 client.setSoTimeout(120000);
                 InputStream raw = client.getInputStream();
@@ -479,6 +544,7 @@ public class ProxyServer {
                 try { head = readHead(in); }
                 catch (HeadTooLarge tooLong) { refuseHead(out); return; }
                 if (head.length == 0) return;
+                serving();
                 HttpMessage first = new HttpMessage(head);
 
                 if ("CONNECT".equalsIgnoreCase(first.method())) {
@@ -491,9 +557,11 @@ public class ProxyServer {
                 boolean keep = handlePlain(first, in, out, false, null);
                 while (keep) {
                     byte[] next;
+                    awaitClient();
                     try { next = readHead(in); }
                     catch (HeadTooLarge tooLong) { refuseHead(out); return; }
                     if (next.length == 0) return;
+                    serving();
                     keep = handlePlain(new HttpMessage(next), in, out, false, null);
                 }
             } catch (Exception e) {
@@ -503,6 +571,7 @@ public class ProxyServer {
                 // level rather than reporting every malformed request.
                 Debug.log("proxy exchange failed: " + e);
             } finally {
+                serving();
                 closePin();
                 try { client.close(); } catch (IOException ignored) {}
             }
@@ -545,7 +614,9 @@ public class ProxyServer {
                 applyProtocols(tls, cfg);
                 offerApplicationProtocols(tls, cfg);
                 tls.setSoTimeout(120000);
+                awaitClient();
                 tls.startHandshake();
+                serving();
             } catch (Exception e) {
                 // The client rejected our certificate, or pins its own. With
                 // auto-add on, its next connection to this host is relayed
@@ -570,6 +641,7 @@ public class ProxyServer {
             OutputStream tout = new BufferedOutputStream(tls.getOutputStream(), 32768);
             tls.setSoTimeout(120000);
             readSide = tls;
+            serving();   // an HTTP/2 session is not waiting for a request; the HTTP/1.1 loop below says when it is
             if (H2_PROTOCOL.equals(tls.getApplicationProtocol())) {
                 new H2Session(tin, tout, client, this::answerOverHttp2, HttpClient.bodyLimit(), h2Bodies, msg -> ctx.alert("proxy", msg)).run();
                 try { tls.close(); } catch (IOException ignored) {}
@@ -577,9 +649,11 @@ public class ProxyServer {
             }
             while (true) {
                 byte[] head;
+                awaitClient();
                 try { head = readHead(tin); }
                 catch (HeadTooLarge tooLong) { refuseHead(tout); break; }
                 if (head.length == 0) break;
+                serving();
                 HttpMessage m = new HttpMessage(head);
                 if (!handlePlain(m, tin, tout, true, known)) break;
             }
@@ -602,6 +676,7 @@ public class ProxyServer {
             if (pointsAtAListener(host, port)) { Debug.log("invisible TLS for this proxy's own listener " + host + ":" + port + " not forwarded"); return; }
             InputStream fromClient = new SequenceInputStream(new ByteArrayInputStream(hello), raw);
             if (TlsPassThrough.matches(TlsPassThrough.entries(ctx.settings()), host, port)) {
+                serving();   // a relay in use is not waiting for the client to speak
                 relay(host, port, fromClient, client.getOutputStream());
                 return;
             }
