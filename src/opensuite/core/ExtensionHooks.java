@@ -91,7 +91,9 @@ public final class ExtensionHooks {
      * Sees each request the suite sends, from any tool, the proxy included, and
      * each response that comes back, and may change them. Returning null leaves
      * the message as it was. The tool is the one that sent it: "proxy",
-     * "repeater", "intruder", "sequencer" and so on.
+     * "repeater", "intruder", "sequencer" and so on. A message a handler
+     * returns is copied, on the extension's thread, as it is returned: the suite
+     * never keeps the buffer the handler built it on.
      */
     public interface TrafficHandler {
         /** The request about to be sent; the one to send instead, or null to send it unchanged. */

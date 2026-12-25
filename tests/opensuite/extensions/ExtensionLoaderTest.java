@@ -119,6 +119,7 @@ public final class ExtensionLoaderTest {
         Harness.test("a file that is not a complete jar is said so, by name and size, each time it is tried", () -> caseNotAJar());
         Harness.test("a jar with no entry point is listed and nothing is installed", () -> caseNoEntryPoint());
         Harness.test("a class entry too large to be a class file is refused by size, not read whole", () -> caseOversizeClassEntry());
+        Harness.test("many class entries that each pass but add up to too much are refused by the total, quickly", () -> caseManyClassEntries());
         Harness.test("a name already taken is refused", () -> caseNameTaken());
         Harness.test("a listener that sleeps does not delay the suite's thread", () -> caseSleepingListener());
         Harness.test("a listener that throws does not stop the listeners after it", () -> caseThrowingListener());
@@ -137,6 +138,8 @@ public final class ExtensionLoaderTest {
         Harness.test("a load that fails after its sink is registered leaves no Send to destination", () -> caseFailedLoadLeavesNoSink());
         Harness.test("the library folder puts its jars on the extension's own class path", () -> caseLibraryFolder());
         Harness.test("an extension's traffic handler changes what any tool sends and gets, on its own thread", () -> caseHookedTraffic());
+        Harness.test("a message a traffic handler returns is the suite's own copy: the handler keeping its buffer changes nothing", () -> caseHandlerKeepsBuffer());
+        Harness.test("a message of a class the extension made is read on its own thread, and what the suite holds is a plain message", () -> caseHandlerSubclass());
         Harness.test("an extension's menu items show under Extensions and run on its own thread", () -> caseHookedMenu());
         Harness.test("an extension's editor tab shows for the messages it takes, and its edits are taken", () -> caseHookedEditor());
         Harness.test("an editor that already showed a message takes up a tab loaded after it, and drops it on unload", () -> caseHookedEditorLate());
@@ -298,6 +301,34 @@ public final class ExtensionLoaderTest {
             Expect.isTrue(x.errors.toString().contains("too large"),
                     "the refusal names the size, errors: " + x.errors);
             Expect.isTrue(rig.host.added.isEmpty(), "nothing was given to the shell");
+        } catch (Exception e) { throw new RuntimeException(e); }
+        finally { rig.close(); }
+    }
+
+    private void caseManyClassEntries() {
+        Rig rig = new Rig(SHORT);
+        try {
+            // Forty class entries of 16 MB of zeros, each under the limit for
+            // one entry: 640 MB expanded by the entry-point scan before any
+            // code runs, from a jar of under a megabyte.
+            Path file = Files.createTempFile("opensuite-ext-many-", ".jar");
+            rig.files.add(file.toFile());
+            byte[] mb = new byte[1 << 20];
+            try (JarOutputStream out = new JarOutputStream(Files.newOutputStream(file))) {
+                for (int i = 0; i < 40; i++) {
+                    out.putNextEntry(new JarEntry("many/C" + i + ".class"));
+                    for (int k = 0; k < 16; k++) out.write(mb);
+                    out.closeEntry();
+                }
+            }
+            Expect.isTrue(file.toFile().length() < (2 << 20), "the jar is small: " + file.toFile().length() + " bytes");
+            long from = System.nanoTime();
+            LoadedExtension x = rig.add(file.toFile());
+            long ms = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - from);
+            Expect.equal(x.status, "No entry point", "status");
+            Expect.isTrue(x.errors.toString().contains("add up to"), "the refusal says the class files add up to too much, errors: " + x.errors);
+            Expect.isTrue(rig.host.added.isEmpty(), "nothing was given to the shell");
+            Expect.isTrue(ms < 6000, "refused before the whole jar was read: " + ms + " ms");
         } catch (Exception e) { throw new RuntimeException(e); }
         finally { rig.close(); }
     }
@@ -812,6 +843,41 @@ public final class ExtensionLoaderTest {
             opensuite.core.HttpClient.Result after = send(srv, "repeater");
             Expect.isFalse(after.response.bodyText().contains("x-hooked-by"), "once removed, the handler sees nothing");
         } finally { srv.stop(0); rig.close(); }
+    }
+
+    private static final Class<?>[] REUSES = { hostile.ReusesBuffer.class, hostile.ReusesBuffer.Handler.class, hostile.ReusesBuffer.Slow.class };
+
+    private void caseHandlerKeepsBuffer() {
+        Rig rig = new Rig(SHORT);
+        try {
+            LoadedExtension x = rig.add(jar(rig, "reuses-buffer", REUSES));
+            Expect.equal(x.status, "Loaded", "status");
+            opensuite.core.HttpMessage got = opensuite.core.HttpClient.handledRequest("repeater", SVC, new opensuite.core.HttpMessage(REQUEST.getBytes(StandardCharsets.ISO_8859_1)));
+            Expect.isTrue(got.startLine().startsWith("GET /changed"), "the handler's request was taken: " + got.startLine());
+            // The extension goes on writing to the buffer it built the message on.
+            x.loader.loadClass("hostile.ReusesBuffer").getMethod("scribble").invoke(null);
+            Expect.isTrue(got.startLine().startsWith("GET /changed"), "what the suite holds did not change under it: " + got.startLine());
+        } catch (ReflectiveOperationException e) {
+            throw new RuntimeException(e);
+        } finally { rig.close(); }
+    }
+
+    private void caseHandlerSubclass() {
+        System.setProperty("hostile.subclass", "true");
+        Rig rig = new Rig(SHORT);
+        try {
+            LoadedExtension x = rig.add(jar(rig, "reuses-buffer", REUSES));
+            Expect.equal(x.status, "Loaded", "status");
+            long from = System.nanoTime();
+            opensuite.core.HttpMessage got = opensuite.core.HttpClient.handledRequest("repeater", SVC, new opensuite.core.HttpMessage(REQUEST.getBytes(StandardCharsets.ISO_8859_1)));
+            long handled = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - from);
+            from = System.nanoTime();
+            got.raw();
+            long asked = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - from);
+            Expect.isTrue(handled < opensuite.core.ExtensionHooks.TRAFFIC_MILLIS + 500, "the suite waited no longer than the hook limit for the slow message: " + handled + " ms");
+            Expect.isTrue(asked < 200, "asking the message the suite holds for its bytes ran no code of the extension's: " + asked + " ms");
+            Expect.isTrue(got.getClass() == opensuite.core.HttpMessage.class, "the suite holds a plain message: " + got.getClass());
+        } finally { System.clearProperty("hostile.subclass"); rig.close(); }
     }
 
     private void caseHookedMenu() {

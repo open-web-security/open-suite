@@ -328,7 +328,7 @@ public class SuiteContext {
         ExtensionHooks.EditorTabFactory waited = r.waitedOn(ExtensionHooks.EditorTabFactory.class, factory, ExtensionHooks.EDITOR_MILLIS);
         ExtensionHooks.EditorTabFactory standIn = (request, editable) -> {
             ExtensionHooks.EditorTab tab = waited.create(request, editable);
-            return tab == null ? null : r.waitedOn(ExtensionHooks.EditorTab.class, tab, ExtensionHooks.EDITOR_MILLIS);
+            return tab == null ? null : r.waitedOn(ExtensionHooks.EditorTab.class, new OwnEdit(tab), ExtensionHooks.EDITOR_MILLIS);
         };
         hookStandIns.put(factory, standIn);
         editorTabFactories.add(standIn);
@@ -396,10 +396,39 @@ public class SuiteContext {
     public void registerTrafficHandler(ExtensionHooks.TrafficHandler handler) {
         ExtensionRunner r = ExtensionCaller.calling();
         if (r == null) { HttpClient.addTrafficHandler(handler); return; }
-        ExtensionHooks.TrafficHandler standIn = r.waitedOn(ExtensionHooks.TrafficHandler.class, handler, ExtensionHooks.TRAFFIC_MILLIS);
+        ExtensionHooks.TrafficHandler own = new ExtensionHooks.TrafficHandler() {
+            @Override public HttpMessage request(String tool, HttpService svc, HttpMessage request) {
+                return ownCopy(handler.request(tool, svc, request));
+            }
+            @Override public HttpMessage response(String tool, HttpService svc, HttpMessage request, HttpMessage response) {
+                return ownCopy(handler.response(tool, svc, request, response));
+            }
+        };
+        ExtensionHooks.TrafficHandler standIn = r.waitedOn(ExtensionHooks.TrafficHandler.class, own, ExtensionHooks.TRAFFIC_MILLIS);
         hookStandIns.put(handler, standIn);
         HttpClient.addTrafficHandler(standIn);
         r.onUnload(() -> HttpClient.removeTrafficHandler(standIn));
+    }
+
+    /**
+     * A message an extension hands back, as the suite's own: a plain message on
+     * a copy of its bytes. Asked on the extension's thread, within the time
+     * limit, so a message of the extension's own class (whose accessors are
+     * the extension's code) is read there and never on a thread of the suite's,
+     * and an extension that goes on writing to the buffer it built the message
+     * on cannot change what the suite is sending or showing.
+     */
+    private static HttpMessage ownCopy(HttpMessage m) {
+        return m == null ? null : new HttpMessage(m.raw().clone());
+    }
+
+    /** An extension's editor tab, with the message it hands back as the suite's own. */
+    private record OwnEdit(ExtensionHooks.EditorTab tab) implements ExtensionHooks.EditorTab {
+        @Override public String caption() { return tab.caption(); }
+        @Override public javax.swing.JComponent component() { return tab.component(); }
+        @Override public boolean enabledFor(HttpService service, HttpMessage message) { return tab.enabledFor(service, message); }
+        @Override public void setMessage(HttpService service, HttpMessage message) { tab.setMessage(service, message); }
+        @Override public HttpMessage edited() { return ownCopy(tab.edited()); }
     }
 
     public void unregisterTrafficHandler(ExtensionHooks.TrafficHandler handler) {

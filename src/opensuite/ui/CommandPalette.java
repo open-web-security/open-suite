@@ -1,5 +1,6 @@
 package opensuite.ui;
 
+import opensuite.core.Escapes;
 import opensuite.core.SuiteContext;
 
 import javax.swing.*;
@@ -47,23 +48,7 @@ public final class CommandPalette {
         JList<Entry> list = new JList<>(model);
         list.setFont(Ui.PLAIN);
         list.setFixedCellHeight(30);
-        list.setCellRenderer(new DefaultListCellRenderer() {
-            { Untrusted.markup(this); }   // the rows are the application's own commands, set in two colours
-            @Override public Component getListCellRendererComponent(JList<?> l, Object v, int i, boolean sel, boolean f) {
-                super.getListCellRendererComponent(l, "", i, sel, f);
-                Entry en = (Entry) v;
-                setIcon(en.settings() ? Glyphs.gear(16, sel ? Color.WHITE : Theme.ICON) : Glyphs.arrow(16, sel ? Color.WHITE : Theme.ICON, 0));
-                setIconTextGap(10);
-                String bold = en.text();
-                int gt = bold.indexOf(" > ");
-                String html = gt < 0 ? bold : bold.substring(0, gt) + " <span style='color:" + (sel ? "#ffffff" : "#6b6b6b") + "'>&gt; " + bold.substring(gt + 3) + "</span>";
-                if (!en.settings() && bold.startsWith("Go to ")) html = "Go to <b>" + html.substring(6) + "</b>";
-                setText("<html><table width='100%' cellpadding='0'><tr><td>" + html + "</td><td align='right' style='color:"
-                        + (sel ? "#ffffff" : "#6b6b6b") + "'>" + (en.hotkey() == null ? "" : en.hotkey()) + "</td></tr></table></html>");
-                setBorder(Ui.pad(2, 10, 2, 10));
-                return this;
-            }
-        });
+        list.setCellRenderer(rowRenderer());
         Consumer<String> filter = q -> {
             model.clear();
             String n = q == null ? "" : q.strip().toLowerCase(java.util.Locale.ROOT);
@@ -126,6 +111,28 @@ public final class CommandPalette {
             case "logger" -> "Ctrl+Shift+L";
             case "organizer" -> "Ctrl+Shift+O";
             default -> null;
+        };
+    }
+
+    /** The row renderer, apart from the palette so it can be tried on its own. */
+    static ListCellRenderer<Object> rowRenderer() {
+        return new DefaultListCellRenderer() {
+            { Untrusted.markup(this); }   // the rows are the application's own commands, set in two colours
+            @Override public Component getListCellRendererComponent(JList<?> l, Object v, int i, boolean sel, boolean f) {
+                super.getListCellRendererComponent(l, "", i, sel, f);
+                Entry en = (Entry) v;
+                setIcon(en.settings() ? Glyphs.gear(16, sel ? Color.WHITE : Theme.ICON) : Glyphs.arrow(16, sel ? Color.WHITE : Theme.ICON, 0));
+                setIconTextGap(10);
+                // The words of a row are a tool's name and its tabs' titles, and a tool loaded from a jar chooses those: they are text here, never markup.
+                String bold = en.text();
+                int gt = bold.indexOf(" > ");
+                String html = gt < 0 ? Escapes.html(bold) : Escapes.html(bold.substring(0, gt)) + " <span style='color:" + (sel ? "#ffffff" : "#6b6b6b") + "'>&gt; " + Escapes.html(bold.substring(gt + 3)) + "</span>";
+                if (!en.settings() && bold.startsWith("Go to ")) html = "Go to <b>" + html.substring(6) + "</b>";
+                setText("<html><table width='100%' cellpadding='0'><tr><td>" + html + "</td><td align='right' style='color:"
+                        + (sel ? "#ffffff" : "#6b6b6b") + "'>" + Escapes.html(en.hotkey()) + "</td></tr></table></html>");
+                setBorder(Ui.pad(2, 10, 2, 10));
+                return this;
+            }
         };
     }
 

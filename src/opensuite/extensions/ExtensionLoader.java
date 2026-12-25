@@ -545,10 +545,13 @@ public final class ExtensionLoader {
      */
     /** The most of one class file the entry-point scan will read. */
     static final int MAX_CLASS_BYTES = 16 << 20;
+    /** The most of all the class files together the entry-point scan will read: far past any jar that is an extension, and a few seconds of reading. */
+    static final long MAX_SCAN_BYTES = 512L << 20;
 
     static Entry findEntryPoint(JarFile jar) throws IOException {
         final String contract = ToolModule.class.getName().replace('.', '/');
         Map<String, ClassModel> classes = new LinkedHashMap<>();
+        long read = 0;
         for (JarEntry entry : Collections.list(jar.entries())) {
             String n = entry.getName();
             if (!n.endsWith(".class") || n.startsWith("META-INF/") || n.endsWith("module-info.class")) continue;
@@ -562,6 +565,12 @@ public final class ExtensionLoader {
             if (bytes.length > MAX_CLASS_BYTES) {
                 return Entry.none("The class file " + n + " is too large to be read as a class file (over "
                         + (MAX_CLASS_BYTES >> 20) + " MB); it was not read.");
+            }
+            // Each entry may pass and a jar of thousands of them still cost minutes: the total is bounded as well.
+            read += bytes.length;
+            if (read > MAX_SCAN_BYTES) {
+                return Entry.none("The class files in the jar add up to more than " + (MAX_SCAN_BYTES >> 20)
+                        + " MB; the rest were not read.");
             }
             ClassModel model;
             try { model = ClassFile.of().parse(bytes); }
