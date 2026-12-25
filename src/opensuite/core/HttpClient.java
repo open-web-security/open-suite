@@ -126,6 +126,8 @@ public class HttpClient {
         public String error = "";
         /** Something the user should be told about how the request was sent; empty when there is nothing. */
         public String note = "";
+        /** The body is shorter than the server's: it was cut at the body limit, so the response is not the whole of what the server sent. */
+        public boolean cut;
         public int redirectsFollowed;
         /** A 100 Continue the server sent before the response, when it is kept rather than removed. */
         public byte[] interim;
@@ -446,6 +448,7 @@ public class HttpClient {
             r.firstByteMillis = one.firstByteMillis;
             r.error = one.error;
             if (!one.note.isEmpty()) r.note = one.note;
+            if (one.cut) r.cut = true;
             r.response = one.response;
             if (one.interim != null) r.interim = one.interim;
             r.finalService = cur;
@@ -861,6 +864,7 @@ public class HttpClient {
             if (Boolean.TRUE.equals(BODY_CUT.get())) {
                 BODY_CUT.remove();
                 r.note = "The response body was larger than " + (bodyLimit() >> 20) + " MB; only the first " + (bodyLimit() >> 20) + " MB were kept.";
+                r.cut = true;
             }
             r.response = resp;
             return r;
