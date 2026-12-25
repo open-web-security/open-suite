@@ -35,6 +35,8 @@ Right-click any request or response to send it between tools. Settings for every
 
 Scan configurations come in tiers from Lightweight through Fast, Balanced and Deep, plus a Custom configuration with its own screen for crawl depth, attack strength and the input points tested. The tiers test the same ground and differ only in how far the crawl reaches and how hard the audit probes; they never differ in what gets checked. Save a configuration you like to the configuration library for next time.
 
+**Server-side parameter pollution.** Besides the engine's own checks, the audit tries each input point for a value that the server puts, without encoding it, into another request of its own. It sends the value with `#` after it (which would end the value early) and with `&` and a parameter of its own after it (which would add one), and compares each response with the page as it was and with the value followed by plain text. It reports "Possible server-side parameter pollution" at low severity and tentative confidence only when the page is steady, plain text leaves it as it was, and both probes change it in the same way. A response of 403, 406 or 429 is taken as a firewall's refusal and not reported, and so is one that a value with a harmless odd character (`!`) after it gets as well. It costs seven requests at each input point, five at the lowest attack strength.
+
 ## Project management
 
 A project holds the crawl's pages, the traffic you captured by hand, and every finding with its full request and response. Audit probe responses are written as headers only by default, which keeps scan-heavy projects small. The Logger still lists every probe while the session is open.
