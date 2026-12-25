@@ -35,6 +35,8 @@ Right-click any request or response to send it between tools. Settings for every
 
 Scan configurations come in tiers from Lightweight through Fast, Balanced and Deep, plus a Custom configuration with its own screen for crawl depth, attack strength and the input points tested. The tiers test the same ground and differ only in how far the crawl reaches and how hard the audit probes; they never differ in what gets checked. Save a configuration you like to the configuration library for next time.
 
+**Suspicious input transformation.** Besides the engine's own checks, the audit looks for input that comes back changed. For each input point whose value the page gives back, it sends the value with a random word, a character written as an escape, and another random word, and looks for the words with the character itself between them. The escapes are a hex escape (`\x41`), a unicode escape (`\u0042`), a second URL encoding (`%43`) and an HTML entity (`&#68;`), and a probe is left out where the value's own format already reads it (a JSON body reads `\u0042`, and many frameworks decode a cookie once). It is reported as "Suspicious input transformation" at information level and tentative confidence: it is not a vulnerability by itself, but what is decoded late is often decoded after it was checked. A value that the page does not give back costs two requests, one that it does costs at most six.
+
 ## Project management
 
 A project holds the crawl's pages, the traffic you captured by hand, and every finding with its full request and response. Audit probe responses are written as headers only by default, which keeps scan-heavy projects small. The Logger still lists every probe while the session is open.
