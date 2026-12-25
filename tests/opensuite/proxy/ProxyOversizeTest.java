@@ -83,9 +83,101 @@ public final class ProxyOversizeTest {
             } catch (IOException e) { throw new java.io.UncheckedIOException(e); }
         });
 
+        Harness.test("a response past the body limit ends honestly: what was kept, then the connection closed, with no framing that says it is whole", () -> {
+            try { cutResponse(); } catch (Exception e) { throw new RuntimeException(e); }
+        });
+
+        Harness.test("a cut response is written as its head with one framing, what was kept as one chunk, and no last chunk", () -> {
+            try {
+                HttpMessage cut = new HttpMessage(bytes("HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Length: 99999\r\n\r\nhello"));
+                ByteArrayOutputStream wire = new ByteArrayOutputStream();
+                ProxyServer.writeCutResponse(wire, cut);
+                String text = wire.toString(StandardCharsets.ISO_8859_1);
+                Expect.isTrue(text.startsWith("HTTP/1.1 200 OK\r\n"), "the status line");
+                Expect.isTrue(text.contains("Transfer-Encoding: chunked\r\n") && text.contains("Connection: close\r\n"), "chunked, and closing: " + text);
+                Expect.isFalse(text.toLowerCase().contains("content-length"), "no length to contradict the chunks");
+                Expect.isTrue(text.endsWith("\r\n\r\n5\r\nhello\r\n"), "the kept bytes as one chunk, with no last chunk: " + text);
+                ByteArrayOutputStream none = new ByteArrayOutputStream();
+                ProxyServer.writeCutResponse(none, new HttpMessage(bytes("HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n")));
+                Expect.isTrue(none.toString(StandardCharsets.ISO_8859_1).endsWith("\r\n\r\n"), "a cut with nothing kept is a head and no chunk");
+            } catch (IOException e) { throw new RuntimeException(e); }
+        });
+
+        Harness.test("a response a rule or an edit has put in place of the server's cut one is not treated as cut", () -> {
+            HttpMessage server = new HttpMessage(bytes("HTTP/1.1 200 OK\r\nContent-Length: 99999\r\n\r\nhello"));
+            Expect.isTrue(ProxyServer.stillCut(true, server, server.copy()), "the server's own, unchanged");
+            Expect.isFalse(ProxyServer.stillCut(true, server, new HttpMessage(bytes("HTTP/1.1 200 OK\r\nContent-Length: 5\r\n\r\nedit!"))), "an edited body");
+            Expect.isFalse(ProxyServer.stillCut(false, server, server.copy()), "not cut at all");
+        });
+
         Harness.test("the proxy answers an oversized head with 431 and closes", () -> {
             try { over(); } catch (Exception e) { throw new RuntimeException(e); }
         });
+    }
+
+    /** A server that sends 3 MB, Content-Length or chunked, to a proxy that keeps 1 MB. */
+    private static void cutResponse() throws Exception {
+        long before = opensuite.core.HttpClient.bodyLimitBytes;
+        opensuite.core.HttpClient.bodyLimitBytes = 1 << 20;
+        Path caDir = Files.createTempDirectory("opensuite-cut-ca");
+        caDir.toFile().deleteOnExit();
+        int port;
+        try (ServerSocket probe = new ServerSocket(0, 1, InetAddress.getLoopbackAddress())) { port = probe.getLocalPort(); }
+        SuiteContext ctx = new SuiteContext();
+        ProxyServer server = new ProxyServer(ctx, caDir);
+        server.listeners().get(0).port = port;
+        server.startAll();
+        try (ServerSocket origin = new ServerSocket(0, 5, InetAddress.getLoopbackAddress())) {
+            Thread t = new Thread(() -> {
+                while (!origin.isClosed()) {
+                    try (Socket c = origin.accept()) {
+                        InputStream in = c.getInputStream();
+                        StringBuilder head = new StringBuilder();
+                        int b;
+                        while ((b = in.read()) >= 0) { head.append((char) b); if (head.toString().endsWith("\r\n\r\n")) break; }
+                        OutputStream out = c.getOutputStream();
+                        byte[] piece = new byte[65536];
+                        java.util.Arrays.fill(piece, (byte) 'h');
+                        if (head.toString().contains("/chunked")) {
+                            out.write(bytes("HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n"));
+                            for (int i = 0; i < 48; i++) { out.write(bytes("10000\r\n")); out.write(piece); out.write(bytes("\r\n")); }
+                            out.write(bytes("0\r\n\r\n"));
+                        } else {
+                            out.write(bytes("HTTP/1.1 200 OK\r\nContent-Length: 3145728\r\n\r\n"));
+                            for (int i = 0; i < 48; i++) out.write(piece);
+                        }
+                        out.flush();
+                    } catch (Exception ignored) { }
+                }
+            });
+            t.setDaemon(true);
+            t.start();
+            for (String path : new String[] { "/length", "/chunked" }) {
+                try (Socket c = new Socket()) {
+                    c.connect(new java.net.InetSocketAddress(InetAddress.getLoopbackAddress(), port), 5000);
+                    c.setSoTimeout(10000);
+                    c.getOutputStream().write(bytes("GET http://127.0.0.1:" + origin.getLocalPort() + path + " HTTP/1.1\r\nHost: 127.0.0.1:" + origin.getLocalPort() + "\r\n\r\n"));
+                    c.getOutputStream().flush();
+                    ByteArrayOutputStream got = new ByteArrayOutputStream();
+                    byte[] buf = new byte[65536];
+                    int n;
+                    boolean closed = false;
+                    try { while ((n = c.getInputStream().read(buf)) >= 0) got.write(buf, 0, n); closed = true; }
+                    catch (java.net.SocketTimeoutException hung) { /* judged below */ }
+                    Expect.isTrue(closed, path + ": the proxy closed the connection, and did not leave the browser waiting for the rest");
+                    String text = got.toString(StandardCharsets.ISO_8859_1);
+                    Expect.isTrue(text.startsWith("HTTP/1.1 200"), path + ": the head came: " + text.lines().findFirst().orElse(""));
+                    Expect.isTrue(got.size() < 2 * 1024 * 1024, path + ": no more than was kept came: " + got.size());
+                    Expect.isTrue(got.size() > 512 * 1024, path + ": what was kept came: " + got.size());
+                    Expect.isFalse(text.endsWith("0\r\n\r\n"), path + ": no last chunk, so the browser does not take it for the whole");
+                    Expect.isFalse(text.toLowerCase().contains("content-length: 3145728") && closed && got.size() < 3145728 && text.toLowerCase().contains("transfer-encoding"),
+                            path + ": one framing, not two");
+                }
+            }
+        } finally {
+            server.stopAll();
+            opensuite.core.HttpClient.bodyLimitBytes = before;
+        }
     }
 
     private static void over() throws Exception {
