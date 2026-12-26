@@ -257,7 +257,11 @@ public final class ZapScanner {
                 if (active) {
                     final String aid;
                     try {
-                        aid = api.ascanScanOne(url, req.method(), req.bodyText(), policy == null ? null : policy.name());
+                        // By the request itself where the add-on can: the engine's own action looks a request up by its
+                        // address, method and body, and misses one whose content type and body disagree.
+                        aid = api.gateVersion() >= ZapApi.AUDIT_REQUEST_NEEDS_GATE
+                                ? api.auditRequest(Bytes.str(req.raw()), policy == null ? null : policy.name())
+                                : api.ascanScanOne(url, req.method(), req.bodyText(), policy == null ? null : policy.name());
                     } catch (Exception e) {
                         task.log("The engine did not audit the request: " + e.getMessage());
                         done++;

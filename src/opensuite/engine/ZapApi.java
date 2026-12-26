@@ -221,6 +221,20 @@ public final class ZapApi {
         return str(checked(call("ascan", "action", "scan", q)), "scan");
     }
 
+    /** The add-on version that audits a request given whole ({@link #auditRequest}). */
+    public static final int AUDIT_REQUEST_NEEDS_GATE = 16;
+
+    /**
+     * Audit one request the engine holds, found by the request itself and not by its address, method and body alone: the
+     * engine's own action does not find a request whose content type and body disagree. The request line must carry the
+     * full URL, as it did when the request was sent. Gives the audit's number.
+     */
+    public String auditRequest(String rawRequest, String policy) throws Exception {
+        Map<String, String> q = p("request", rawRequest);
+        if (policy != null) q.put("scanPolicyName", policy);
+        return str(checked(call("opensuitegate", "action", "auditRequest", q)), "scan");
+    }
+
     /**
      * Have the engine send a request itself, so that it knows the request and
      * passively scans the response. The request line must carry the full URL.
