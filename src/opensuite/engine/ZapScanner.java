@@ -1646,6 +1646,23 @@ public final class ZapScanner {
     static final long AJAX_IDLE_MS = 10 * 60_000L;
 
     /**
+     * How long the browser crawl may go without discovering a new location before it is ended. A page can give the browser
+     * something to click for ever (a button that opens and closes a panel, say) with nothing new behind it, and the crawl
+     * then spends its whole time allowance there. With no time limit this is ten minutes; with one it is a fifth of the
+     * allowance, two minutes at least and ten at most, so a scan type that gives the crawl longer also waits longer.
+     */
+    static long ajaxIdleMs(int limitMin) {
+        if (limitMin <= 0) return AJAX_IDLE_MS;
+        return Math.max(2 * 60_000L, Math.min(AJAX_IDLE_MS, limitMin * 60_000L / 5));
+    }
+
+    /** What the task log says when the browser crawl is ended for finding nothing new. */
+    static String ajaxIdleNote(long idleMs) {
+        long minutes = Math.max(1, idleMs / 60_000);
+        return "AJAX crawl stopped: no new location was discovered in the last " + minutes + (minutes == 1 ? " minute" : " minutes");
+    }
+
+    /**
      * Give the browser crawl its pool of browsers and its way of waiting and clicking, as the configuration's pace says. They are set
      * every time, whatever they are, so that what an earlier scan asked of the engine does not stay.
      */
@@ -1729,13 +1746,14 @@ public final class ZapScanner {
             api.ajaxSpiderScan(seedUrl, contextId == null ? null : scopeContext);
             ScanGate.running(crawlTask.number, "J");
 
-            // The time limit is kept here. With no
-            // time limit the crawl ends when the browser has nothing left to try, or
-            // when it has gone a good while without finding anything new: a
-            // single-page application can be clicked through for ever.
+            // The time limit is kept here. Within it, or with none, the crawl ends when
+            // the browser has nothing left to try, or when it has gone a good while
+            // without finding anything new: a single-page application can be clicked
+            // through for ever.
             boolean limited = cfg.ajaxMaxDurationMin() > 0, atLimit = false;
             long began = System.currentTimeMillis(), lastNew = began;
             long deadline = limited ? began + cfg.ajaxMaxDurationMin() * 60_000L : Long.MAX_VALUE;
+            long idleMs = ajaxIdleMs(cfg.ajaxMaxDurationMin());
             int lastLoc = -1;
             String baseurl = HttpService.parse(seedUrl).url();
             while ("running".equalsIgnoreCase(api.ajaxSpiderStatus())) {
@@ -1764,8 +1782,8 @@ public final class ZapScanner {
                     atLimit = true;
                     break;
                 }
-                if (!limited && now - lastNew > AJAX_IDLE_MS) {
-                    crawlTask.log("AJAX crawl stopped: no new location was discovered in the last " + (AJAX_IDLE_MS / 60_000) + " minutes");
+                if (now - lastNew > idleMs) {
+                    crawlTask.log(ajaxIdleNote(idleMs));
                     try { api.ajaxSpiderStop(); } catch (Exception ignore) { }
                     break;
                 }
