@@ -79,7 +79,7 @@ headless_checks() {
 [ -x "$JAVA" ] || fail "no JDK at $DIR/jdk (run ./fetch-jdk.sh)"
 "$APP" --appimage-version >/dev/null 2>&1 || true
 
-# A target with a reflected parameter and a link only JavaScript creates.
+# A target with a reflected parameter, a link only JavaScript creates, and a form that posts to the address of its own page.
 cat > "$WORK/target.py" <<'EOF'
 import http.server, sys, urllib.parse
 class H(http.server.BaseHTTPRequestHandler):
@@ -87,19 +87,31 @@ class H(http.server.BaseHTTPRequestHandler):
         u = urllib.parse.urlparse(self.path)
         q = urllib.parse.parse_qs(u.query).get('q', [''])[0]
         if u.path == '/':
-            body = ('<html><body><a href="/search?q=hello">search</a><div id="x"></div>'
+            body = ('<html><body><a href="/search?q=hello">search</a> <a href="/contact">contact</a><div id="x"></div>'
                     '<script>var a=document.createElement("a");a.href="/js-only-page";a.textContent="js";'
                     'document.getElementById("x").appendChild(a);</script></body></html>')
         elif u.path == '/search':
             body = '<html><body>Results for: ' + q + '</body></html>'
         elif u.path == '/js-only-page':
             body = '<html><body>reached by script</body></html>'
+        elif u.path == '/contact':
+            body = ('<html><body><form method="post" action="/contact"><input type="text" name="msg">'
+                    '<input type="submit" value="Send"></form></body></html>')
         else:
             self.send_response(404); self.end_headers(); return
         self.send_response(200); self.send_header('Content-Type', 'text/html'); self.end_headers()
         self.wfile.write(body.encode())
+    def do_POST(self):
+        sent = self.rfile.read(int(self.headers.get('Content-Length') or 0)).decode('latin-1')
+        if urllib.parse.urlparse(self.path).path != '/contact':
+            self.send_response(404); self.end_headers(); return
+        body = '<html><body>You wrote: ' + urllib.parse.parse_qs(sent).get('msg', [''])[0] + '</body></html>'
+        self.send_response(200); self.send_header('Content-Type', 'text/html'); self.end_headers()
+        self.wfile.write(body.encode())
     def log_message(self, *a):
-        with open(sys.argv[1], 'a') as f: f.write(getattr(self, 'path', '') + '\n')
+        # A GET is logged as its path alone; any other method goes before it.
+        method = getattr(self, 'command', 'GET')
+        with open(sys.argv[1], 'a') as f: f.write(('' if method == 'GET' else method + ' ') + getattr(self, 'path', '') + '\n')
 http.server.ThreadingHTTPServer(('127.0.0.1', 8765), H).serve_forever()
 EOF
 python3 "$WORK/target.py" "$WORK/target.log" &
@@ -167,6 +179,10 @@ done
 case "$status" in *'"succeeded"'*) ok "scan finished" ;; *) fail "scan did not finish: ${status:0:300}" ;; esac
 curl -fs "$REST/issues" | grep -q 'Cross Site Scripting' || fail "the reflected XSS was not reported"
 ok "reflected XSS found"
+# The page of the form and the form's own request are two requests to one address: an audit attacks both, not whichever came last.
+[ "$(grep -c '^/contact$' "$WORK/target.log")" -ge 15 ] || fail "the page at /contact was not audited ($(grep -c '^/contact$' "$WORK/target.log") requests)"
+[ "$(grep -c '^POST /contact' "$WORK/target.log")" -ge 20 ] || fail "the form posted to /contact was not audited ($(grep -c '^POST /contact' "$WORK/target.log") requests)"
+ok "a page and the form that posts to its address were both audited"
 grep -q '^/js-only-page' "$WORK/target.log" || fail "the browser crawl did not reach the page only script links to"
 ok "browser crawl reached the script-only page"
 
