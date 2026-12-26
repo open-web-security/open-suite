@@ -47,6 +47,8 @@ public class LoggerTool implements ToolModule {
     @Override public Tab[] tabs() {
         table = new JTable(model);
         Ui.styleTable(table);
+        // The rows' right-click menu, as in the history: send to a tool, scan, copy, save the selected items.
+        new opensuite.proxy.HistoryContextMenu(ctx, table, model::at, null).install();
         // #, time, tool, method, host, path, query, params, status, length, timer, comment
         Ui.proportionalWidths(table, 92, 222, 111, 87, 222, 223, 222, 155, 133, 88, 222, 167);
         Ui.centerCells(table);
