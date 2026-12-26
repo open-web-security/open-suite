@@ -220,7 +220,8 @@ public final class EngineRelay {
         // A server that cannot be reached: the engine sees the connection end, as it would have trying the server itself.
         if (!r.ok()) return false;
         HttpMessage response = r.response;
-        boolean keep = keep(request, response);
+        // A body cut at the limit is shorter than its head says: the engine is told so by the connection ending, not left to wait for the rest.
+        boolean keep = !r.cut && keep(request, response);
         if (!keep) {
             response = response.copy();
             response.setHeader("Connection", "close");
