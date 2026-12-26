@@ -570,6 +570,27 @@ public class TargetTool implements ToolModule {
      * Each type expands to its distinct locations (path + parameter); the same
      * location never appears twice, matching how the site map dedups.
      */
+    /**
+     * Whether an issue belongs under a node of the site map: it is of the node's server and, for a node below the host, it
+     * was found at an address under the node's. An issue is held once however many addresses it was found at (a header
+     * that is missing site-wide, say, or a finding several scans raised), with the first address as its own and the rest
+     * as its further locations: every one of them counts, not the first alone, or the issue would show only under the
+     * address where it happened to be seen first.
+     */
+    static boolean issueUnder(Issue i, SiteMap.Node n) {
+        if (i.service() == null || n.service == null) return false;
+        if (!i.host().equalsIgnoreCase(n.service.host()) || i.service().port() != n.service.port() || i.service().secure() != n.service.secure()) return false;
+        if (n.isHost) return true;
+        String prefix = n.path == null ? "" : n.path;
+        if (prefix.isEmpty() || (i.path() != null && i.path().startsWith(prefix))) return true;
+        for (String location : i.locations()) {
+            // A location is written as its path, with the parameter after it in square brackets when there is one.
+            int cut = location.indexOf(" [");
+            if ((cut < 0 ? location : location.substring(0, cut)).startsWith(prefix)) return true;
+        }
+        return false;
+    }
+
     private void refreshIssues() {
         if (issuesTreeModel == null) return;
         // type -> (locationKey -> issue), insertion-ordered and deduped by location.
@@ -589,10 +610,7 @@ public class TargetTool implements ToolModule {
         } else {
             for (Issue i : ctx.issues()) {
                 for (SiteMap.Node n : selectedNodes) {
-                    if (n.service == null) continue;
-                    if (!i.host().equalsIgnoreCase(n.service.host())) continue;
-                    String prefix = n.isHost ? "" : n.path;
-                    if (!prefix.isEmpty() && !i.path().startsWith(prefix)) continue;
+                    if (n.service == null || !issueUnder(i, n)) continue;
                     list.add(i);
                     break;
                 }
@@ -937,10 +955,7 @@ public class TargetTool implements ToolModule {
         });
         menu.addSeparator();
         java.util.function.Predicate<Issue> under = i -> {
-            for (SiteMap.Node n : nodes) {
-                if (!i.host().equalsIgnoreCase(n.service.host())) continue;
-                if (n.isHost || i.path().startsWith(n.path)) return true;
-            }
+            for (SiteMap.Node n : nodes) if (n.service != null && issueUnder(i, n)) return true;
             return false;
         };
         addItem(menu, "Report issues", () -> {
