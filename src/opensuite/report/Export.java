@@ -319,10 +319,16 @@ public final class Export {
     public static void writeItems(Appendable out, List<opensuite.core.LogEntry> entries, boolean base64) throws java.io.IOException {
         SimpleDateFormat fmt = new SimpleDateFormat("EEE MMM dd HH:mm:ss zzz yyyy", Locale.US);
         fmt.setTimeZone(TimeZone.getTimeZone("UTC"));
-        out.append("<?xml version=\"1.1\"?>\n");
-        out.append("<!-- NOTE: NULL bytes in requests and responses are written out as they are, although XML does not strictly allow them. "
-                + "A parser that refuses them needs the bytes removed or replaced first; the option to base64-encode "
-                + "requests and responses avoids the problem. -->\n");
+        // Encoded, a message is plain letters and digits and the file is ordinary XML 1.0. Written as they are, its bytes may
+        // include ones XML 1.0 has no place for, so the file says 1.1 and carries a note about the one byte even that forbids.
+        if (base64) {
+            out.append("<?xml version=\"1.0\"?>\n");
+        } else {
+            out.append("<?xml version=\"1.1\"?>\n");
+            out.append("<!-- NOTE: NULL bytes in requests and responses are written out as they are, although XML does not strictly allow them. "
+                    + "A parser that refuses them needs the bytes removed or replaced first; the option to base64-encode "
+                    + "requests and responses avoids the problem. -->\n");
+        }
         out.append(ITEMS_DOCTYPE);
         out.append("<items exportTool=\"Open Suite\" exportVersion=\"" + Escapes.html(opensuite.ui.Main.VERSION)
                 + "\" exportTime=\"" + fmt.format(new Date()) + "\">\n");
@@ -391,7 +397,8 @@ public final class Export {
         JFileChooser fc = new opensuite.ui.FileChooser();
         fc.setDialogTitle("save items");
         fc.setSelectedFile(new File("items.xml"));
-        JCheckBox b64 = new JCheckBox("Base64-encode requests and responses");
+        // Ticked at first: an encoded file holds any message whole, whatever bytes are in it.
+        JCheckBox b64 = new JCheckBox("Base64-encode requests and responses", true);
         JPanel acc = new JPanel(new BorderLayout());
         acc.add(b64, BorderLayout.NORTH);
         fc.setAccessory(acc);

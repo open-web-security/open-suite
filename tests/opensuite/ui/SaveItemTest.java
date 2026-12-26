@@ -33,6 +33,9 @@ public final class SaveItemTest {
             Expect.isTrue(xml.contains("<request base64=\"false\"><![CDATA[POST /api/v1/payments/search HTTP/1.1") && xml.contains("{\"reference\": \"x\"}]]></request>"), "the request, body and all");
             Expect.isTrue(xml.contains("<response base64=\"false\"><![CDATA[HTTP/1.1 200 OK") && xml.contains("{\"payments\": []}]]></response>"), "the response, body and all");
             String packed = opensuite.report.Export.itemsXml(List.of(item), true);
+            Expect.isTrue(packed.startsWith("<?xml version=\"1.0\"?>\n<!DOCTYPE items ["), "encoded, the file is XML 1.0 and needs no note about its bytes");
+            Expect.isTrue(xml.startsWith("<?xml version=\"1.1\"?>\n<!-- NOTE:"), "as they are, it is XML 1.1 and says why");
+            Expect.isTrue(packed.contains("<response base64=\"true\"><![CDATA[" + java.util.Base64.getEncoder().encodeToString(resp.raw()) + "]]></response>"), "the response encoded too");
             Expect.isTrue(packed.contains("<request base64=\"true\"><![CDATA[" + java.util.Base64.getEncoder().encodeToString(req.raw()) + "]]></request>"), "or Base64-encoded when asked");
         });
 
