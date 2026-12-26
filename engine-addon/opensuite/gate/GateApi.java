@@ -56,6 +56,7 @@ public class GateApi extends ApiImplementor {
     private static final String ACTION_RELOCATE = "relocations";
     private static final String ACTION_OOB_REGISTER = "outOfBandRegister";
     private static final String ACTION_OOB_POLL = "outOfBandPoll";
+    private static final String ACTION_AUDIT_REQUEST = "auditRequest";
     private static final int MOST = 2000;
     /** The most steps given in one answer; the caller asks again for the rest. */
     private static final int STEPS = 50_000;
@@ -75,6 +76,7 @@ public class GateApi extends ApiImplementor {
         addApiAction(new ApiAction(ACTION_RELOCATE, new String[]{"ways"}));
         addApiAction(new ApiAction(ACTION_OOB_REGISTER, new String[]{}, new String[]{"fresh"}));
         addApiAction(new ApiAction(ACTION_OOB_POLL));
+        addApiAction(new ApiAction(ACTION_AUDIT_REQUEST, new String[]{"request"}, new String[]{"scanPolicyName"}));
     }
 
     @Override public String getPrefix() { return PREFIX; }
@@ -93,11 +95,54 @@ public class GateApi extends ApiImplementor {
         // The engine's out-of-band client (see OutOfBandBridge): the answer is empty when it was done, or else says why not.
         if (ACTION_OOB_REGISTER.equals(name)) return new ApiResponseElement("failed", OutOfBandBridge.register("1".equals(params.optString("fresh", "0"))));
         if (ACTION_OOB_POLL.equals(name)) return new ApiResponseElement("failed", OutOfBandBridge.poll());
+        if (ACTION_AUDIT_REQUEST.equals(name)) return auditRequest(params);
         if (!ACTION_RECORD.equals(name)) throw new ApiException(ApiException.Type.BAD_ACTION);
         try {
             return new ApiResponseElement("recorded", String.valueOf(Copies.recordFile(params.getString("file"))));
         } catch (IllegalArgumentException e) {
             throw new ApiException(ApiException.Type.ILLEGAL_PARAMETER, "file");
+        } catch (Exception e) {
+            throw new ApiException(ApiException.Type.INTERNAL_ERROR, String.valueOf(e));
+        }
+    }
+
+    /**
+     * Audit one request the engine already holds, and nothing under it: the request is given whole, as it was sent, and the
+     * audit's number is the answer. The engine's own action is told an address, a method and a body, and looks for the
+     * request by the name it works out from those three alone; a request is filed under a name worked out from all of it,
+     * its content type too, so the two can differ (a JSON body sent as a form, say) and the request is then not found.
+     * Here the name is worked out from the request itself, as it was when the request was filed.
+     */
+    private ApiResponse auditRequest(JSONObject params) throws ApiException {
+        String raw = params.getString("request");
+        String policyName = params.optString("scanPolicyName", "");
+        try {
+            int cut = raw.indexOf("\r\n\r\n");
+            String head = cut < 0 ? raw : raw.substring(0, cut + 4);
+            byte[] body = cut < 0 ? new byte[0] : raw.substring(cut + 4).getBytes(java.nio.charset.StandardCharsets.ISO_8859_1);
+            org.zaproxy.zap.network.HttpRequestBody sent = new org.zaproxy.zap.network.HttpRequestBody();
+            sent.setBody(body);
+            org.parosproxy.paros.network.HttpMessage msg = new org.parosproxy.paros.network.HttpMessage(
+                    new org.parosproxy.paros.network.HttpRequestHeader(head), sent);
+            org.zaproxy.zap.model.StructuralNode node = org.zaproxy.zap.model.SessionStructure.find(Model.getSingleton(), msg);
+            if (node == null) throw new ApiException(ApiException.Type.URL_NOT_FOUND);
+            org.zaproxy.zap.model.Target target = new org.zaproxy.zap.model.Target(node);
+            target.setRecurse(false);
+            target.setInScopeOnly(false);
+            org.zaproxy.zap.extension.ascan.ExtensionActiveScan ascan = org.parosproxy.paros.control.Control.getSingleton()
+                    .getExtensionLoader().getExtension(org.zaproxy.zap.extension.ascan.ExtensionActiveScan.class);
+            if (ascan == null) throw new ApiException(ApiException.Type.INTERNAL_ERROR, "the engine has no active scanner");
+            Object[] with = new Object[0];
+            if (!policyName.isEmpty()) {
+                org.zaproxy.zap.extension.ascan.ScanPolicy policy = ascan.getPolicyManager().getPolicy(policyName);
+                if (policy == null) throw new ApiException(ApiException.Type.ILLEGAL_PARAMETER, "scanPolicyName");
+                with = new Object[]{ policy };
+            }
+            return new ApiResponseElement("scan", String.valueOf(ascan.startScan(target, null, with)));
+        } catch (ApiException e) {
+            throw e;
+        } catch (org.parosproxy.paros.network.HttpMalformedHeaderException e) {
+            throw new ApiException(ApiException.Type.ILLEGAL_PARAMETER, "request");
         } catch (Exception e) {
             throw new ApiException(ApiException.Type.INTERNAL_ERROR, String.valueOf(e));
         }
