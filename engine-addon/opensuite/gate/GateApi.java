@@ -304,24 +304,16 @@ public class GateApi extends ApiImplementor {
         try {
             org.parosproxy.paros.db.TableHistory table = Model.getSingleton().getDb().getTableHistory();
             long session = Model.getSingleton().getSession().getSessionId();
-            List<Integer> ids = new java.util.ArrayList<>(table.getHistoryIdsStartingAt(session, after + 1));
-            java.util.Collections.sort(ids);
+            // By number, one read each: the engine's listing of the numbers left names all of them every time (see RecordWalk).
+            RecordWalk.Walk<ApiResponse> walk = RecordWalk.after(after, table.lastIndex(), most, id -> {
+                org.parosproxy.paros.db.RecordHistory r = table.read(id);
+                if (r == null || r.getSessionId() != session) return null;
+                return org.zaproxy.zap.extension.api.ApiResponseConversionUtils.httpMessageToSet(id, r.getHistoryType(), r.getHttpMessage());
+            });
             org.zaproxy.zap.extension.api.ApiResponseList out = new org.zaproxy.zap.extension.api.ApiResponseList(VIEW_MESSAGES);
-            int next = after, skipped = 0, looked = 0;
-            boolean more = false;
-            for (int id : ids) {
-                if (id <= after) continue;
-                if (looked >= most) { more = true; break; }
-                looked++;
-                next = id;
-                try {
-                    org.parosproxy.paros.db.RecordHistory r = table.read(id);
-                    if (r == null) { skipped++; continue; }
-                    out.addItem(org.zaproxy.zap.extension.api.ApiResponseConversionUtils.httpMessageToSet(id, r.getHistoryType(), r.getHttpMessage()));
-                } catch (Exception | LinkageError e) {
-                    skipped++;   // a record the engine cannot read back: it is passed over, and the rest are still given
-                }
-            }
+            for (ApiResponse item : walk.found()) out.addItem(item);
+            int next = walk.next(), skipped = walk.skipped();
+            boolean more = walk.more();
             Map<String, String> mark = new LinkedHashMap<>();
             mark.put("next", String.valueOf(next));
             mark.put("skipped", String.valueOf(skipped));
