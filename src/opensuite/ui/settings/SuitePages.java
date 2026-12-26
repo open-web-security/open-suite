@@ -83,12 +83,9 @@ public final class SuitePages {
     public static SettingsPage updates(SuiteContext ctx) {
         Settings s = ctx.settings();
         SettingsPage p = new SettingsPage();
-        JButton check = Ui.primaryButton("Check for updates", "open the project's releases page");
-        check.addActionListener(e -> {
-            // Stable looks at the latest full release; early adopters see every release, pre-releases too.
-            String page = "Stable".equals(s.get("updates.channel", "Stable")) ? "/releases/latest" : "/releases";
-            opensuite.ui.AboutDialog.open(opensuite.ui.Unbuilt.PROJECT_URL + page);
-        });
+        JButton check = Ui.primaryButton("Check for updates", "ask whether a newer release is out");
+        check.addActionListener(e -> opensuite.ui.UpdateNotice.checkNow(check, ctx));
+        JCheckBox atStart = SettingsPage.check(s, opensuite.ui.UpdateNotice.AT_START, true, "Check for updates when Open Suite starts");
         JComboBox<String> channel = SettingsPage.combo(s, "updates.channel", new String[]{"Stable", "Early Adopter"}, "Stable");
         Ui.sized(channel, 106);
         JLabel channelLabel = opensuite.ui.Sections.caption("Channel:");
@@ -97,9 +94,9 @@ public final class SuitePages {
         JCheckBox auto = Ui.check("Enable auto-updates (requires restart)", false);
         auto.setEnabled(false);
         p.block("Updates [installer version only]", SettingsPage.Kind.USER,
-                "The update channel Open Suite takes its updates from.",
+                "The update channel Open Suite takes its updates from. A check fetches one small signed file from the project's release page and installs nothing.",
                 () -> SettingsPage.clearPrefix(s, "updates."),
-                auto,
+                auto, opensuite.ui.Sections.gap(4), atStart,
                 opensuite.ui.Sections.gap(6), OptionsPage.indent(SettingsPage.line(22, channelLabel, channel), 10), opensuite.ui.Sections.gap(11),
                 check);
         return p;

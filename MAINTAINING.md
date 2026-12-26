@@ -96,6 +96,16 @@ Test a local build by hand (`./package-appimage.sh` makes
   in, and attaches a `SHA256SUMS` file. It stops without publishing if a file
   or its digest is missing. Each build still prints its file's sha256 in its
   summary, to compare by eye.
+- The second command also signs the release. It writes `release.txt` (a first
+  line `open-suite <tag>`, then the lines of `SHA256SUMS`) and `release.txt.sig`,
+  the project's Ed25519 signature of it in Base64, and attaches both. The
+  application's check for a newer release (`opensuite.core.ReleaseCheck`) fetches
+  these two files and believes nothing in the first until the signature holds
+  against the key it carries. The private key is not kept on GitHub:
+  `OPENSUITE_SIGN_KEY` names its file on the machine that publishes, and a
+  release is never first published without it. A run that has no key (the build
+  that adds a late file) leaves the two files as they are; the next run with the
+  key makes them again.
 - The second command refuses while a file is missing, makes the release public
   and latest, and verifies that the permanent links
   `https://github.com/open-web-security/open-suite/releases/latest/download/<file>`

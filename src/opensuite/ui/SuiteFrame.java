@@ -524,7 +524,7 @@ public class SuiteFrame extends JFrame implements ToolHost {
         });
         help.addSeparator();
         addItem(help, "About", e -> AboutDialog.show(this));
-        addItem(help, "Check for updates", e -> AboutDialog.open(Unbuilt.PROJECT_URL + "/releases/latest"));
+        addItem(help, "Check for updates", e -> UpdateNotice.checkNow(this, ctx));
         addItem(help, "Clean Open Suite from computer", e -> HelpActions.cleanFromComputer(this, ctx));
         menuBar.add(help);
     }

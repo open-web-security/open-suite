@@ -183,6 +183,7 @@ public class Main {
                 frame.toFront();
                 frame.requestFocus();
                 Debug.log("main window is visible");
+                UpdateNotice.atStart(frame, ctx);
             };
 
             // A project path on the command line (as a .osuite file association
