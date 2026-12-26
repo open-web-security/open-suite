@@ -2344,7 +2344,9 @@ public class DashboardTool implements ToolModule {
         { opensuite.proxy.HistoryContextMenu rows = new opensuite.proxy.HistoryContextMenu(ctx, table, scanLogModel::at, null); rows.install(); rowMenus.add(rows); }
         MessageEditor req = newEditor(MessageEditor.REQUEST);
         MessageEditor resp = newEditor(MessageEditor.RESPONSE);
-        table.getSelectionModel().addListSelectionListener(e -> {
+        // Drawn again only when another request is chosen: while a scan runs, each batch of new rows has the sorted
+        // table restore its selection, and redrawing the same request for every batch left the window no time to answer.
+        opensuite.ui.RowSelection.watch(table, scanLogModel::at, () -> {
             int row = table.getSelectedRow();
             if (row < 0) return;
             LogEntry en = scanLogModel.at(table.convertRowIndexToModel(row));

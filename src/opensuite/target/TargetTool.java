@@ -369,7 +369,8 @@ public class TargetTool implements ToolModule {
         respView = new MessageEditor(ctx, MessageEditor.RESPONSE, false);
 
         tree.addTreeSelectionListener(e -> showTreeSelection());
-        itemsTable.getSelectionModel().addListSelectionListener(e -> showItem());
+        // Drawn again only when another request is chosen: the table fills while traffic arrives.
+        opensuite.ui.RowSelection.watch(itemsTable, itemsModel::at, this::showItem);
         installTreeMenu();
         // The Contents table is a history table, so it carries the same right-click
         // menu (send to the tools, engagement tools, add to scope, copy URL, save).

@@ -146,7 +146,8 @@ public class LocatorTool implements ToolModule {
         live.addActionListener(e -> { if (!live.isSelected()) dropLive(); });
         watchButton.addActionListener(e -> watchThis());
         text.addActionListener(e -> { if (!running) start(); });
-        table.getSelectionModel().addListSelectionListener(e -> showSelected());
+        // Drawn again only when another result is chosen: the table fills while a search runs.
+        opensuite.ui.RowSelection.watch(table, r -> r >= 0 && r < hits.size() ? hits.get(r).entry() : null, this::showSelected);
         applyType();
     }
 

@@ -78,7 +78,8 @@ public class SearchWindow extends JFrame {
 
         go.addActionListener(e -> run());
         term.addActionListener(e -> run());
-        table.getSelectionModel().addListSelectionListener(e -> showSelected());
+        // Drawn again only when another result is chosen: the table fills while a search runs.
+        RowSelection.watch(table, r -> r >= 0 && r < results.size() ? results.get(r) : null, this::showSelected);
 
         setContentPane(root);
         // The options and the locations sit side by side above the table; narrower than they need, a tick box loses its text.
