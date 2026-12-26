@@ -20,7 +20,7 @@ import java.util.List;
  */
 public class HistoryContextMenu {
 
-    private final SuiteContext ctx;
+    private SuiteContext ctx;
     private final JTable table;
     private final HistoryModel model;                               // null: a non-history table, driven by the resolver below
     private final java.util.function.IntFunction<LogEntry> resolver;
@@ -55,6 +55,12 @@ public class HistoryContextMenu {
         if (model != null) model.fireTableDataChanged(); else table.repaint();
     }
 
+    /**
+     * Give the menu the suite it acts on, for a table that was built before there was one: until then a right click shows
+     * nothing, since every item of the menu needs it.
+     */
+    public HistoryContextMenu setContext(SuiteContext ctx) { this.ctx = ctx; return this; }
+
     public void install() {
         // A highlighted entry's row shows its colour.
         opensuite.ui.RowTint.install(table, row -> {
@@ -87,7 +93,7 @@ public class HistoryContextMenu {
     private JPopupMenu build() {
         JPopupMenu menu = new JPopupMenu();
         List<LogEntry> sel = selected();
-        if (sel.isEmpty()) return menu;
+        if (sel.isEmpty() || ctx == null) return menu;
         LogEntry first = sel.get(0);
         boolean single = sel.size() == 1;
         String path = first.request() == null ? "/" : first.request().path();

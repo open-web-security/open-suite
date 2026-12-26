@@ -49,6 +49,8 @@ public class DashboardTool implements ToolModule {
     private static final Color FINISHED_GREEN = Theme.OK;
 
     private SuiteContext ctx;
+    /** The right-click menus of the tables of requests, which are built before {@link #init} gives the context. */
+    private final java.util.List<opensuite.proxy.HistoryContextMenu> rowMenus = new java.util.ArrayList<>();
     /** The shared ZAP scan engine (same instance the passive-rules tab uses). */
     private opensuite.engine.ZapEngine zapEngine() {
         return opensuite.engine.ZapEngine.shared();
@@ -191,6 +193,8 @@ public class DashboardTool implements ToolModule {
         // does nothing. Hand the context to every registered viewer now, so an
         // audit-item, scan or logger request reads the same as any other.
         for (MessageEditor m : editors) m.setContext(ctx);
+        // The same for the rows' right-click menus: without the context a right click on a task's request did nothing.
+        for (opensuite.proxy.HistoryContextMenu m : rowMenus) m.setContext(ctx);
         // Let a right-click in the site map or history start a scan through us.
         ctx.setScanLauncher(new SuiteContext.ScanLauncher() {
             @Override public void launch(String url, boolean audit) {
@@ -637,7 +641,7 @@ public class DashboardTool implements ToolModule {
         Ui.newestFirst(scanLogTable, 0);
         // The same right-click menu the proxy history has: send to Repeater,
         // Intruder, add to scope, copy URL. No delete: the scan owns this log.
-        new opensuite.proxy.HistoryContextMenu(ctx, scanLogTable, scanLogModel::at, null).install();
+        { opensuite.proxy.HistoryContextMenu rows = new opensuite.proxy.HistoryContextMenu(ctx, scanLogTable, scanLogModel::at, null); rows.install(); rowMenus.add(rows); }
         scanReq  = newEditor(MessageEditor.REQUEST);
         scanResp = newEditor(MessageEditor.RESPONSE);
         opensuite.ui.RowSelection.watch(scanLogTable, scanLogModel::at, this::showScanSelected);
@@ -2334,7 +2338,7 @@ public class DashboardTool implements ToolModule {
         table.setRowSorter(taskLogSorter);
         Ui.newestFirst(table, 0);
         // The same right-click menu as the history's rows: send to a tool, scan, copy, save the selected items.
-        new opensuite.proxy.HistoryContextMenu(ctx, table, scanLogModel::at, null).install();
+        { opensuite.proxy.HistoryContextMenu rows = new opensuite.proxy.HistoryContextMenu(ctx, table, scanLogModel::at, null); rows.install(); rowMenus.add(rows); }
         MessageEditor req = newEditor(MessageEditor.REQUEST);
         MessageEditor resp = newEditor(MessageEditor.RESPONSE);
         table.getSelectionModel().addListSelectionListener(e -> {
