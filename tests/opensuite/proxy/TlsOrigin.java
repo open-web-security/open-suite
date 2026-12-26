@@ -55,7 +55,23 @@ final class TlsOrigin implements AutoCloseable {
     }
 
     private static void answer(OutputStream out, boolean headRequest, String path, String head, byte[] body) throws Exception {
-        if (path.startsWith("/big")) {
+        if (path.startsWith("/huge-chunked")) {
+            // 3 MB in 64 KB chunks, past a small body limit.
+            out.write("HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n".getBytes(StandardCharsets.ISO_8859_1));
+            byte[] piece = new byte[65536];
+            java.util.Arrays.fill(piece, (byte) 'h');
+            for (int i = 0; i < 48; i++) {
+                out.write(("10000\r\n").getBytes(StandardCharsets.ISO_8859_1));
+                out.write(piece);
+                out.write("\r\n".getBytes(StandardCharsets.ISO_8859_1));
+            }
+            out.write("0\r\n\r\n".getBytes(StandardCharsets.ISO_8859_1));
+            out.flush();
+        } else if (path.startsWith("/huge")) {
+            byte[] huge = new byte[3_000_000];
+            java.util.Arrays.fill(huge, (byte) 'h');
+            write(out, "HTTP/1.1 200 OK\r\nContent-Length: " + huge.length + "\r\n\r\n", huge);
+        } else if (path.startsWith("/big")) {
             byte[] big = new byte[200_000];
             java.util.Arrays.fill(big, (byte) 'b');
             write(out, "HTTP/1.1 200 OK\r\nContent-Length: " + big.length + "\r\n\r\n", big);

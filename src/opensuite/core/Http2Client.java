@@ -164,6 +164,7 @@ public final class Http2Client {
             sb.append("\r\n");
             HttpMessage out = new HttpMessage(Bytes.concat(Bytes.bytes(sb.toString()), got.toByteArray()));
             if (opt.unpackGzip) HttpClient.unpack(out);
+            if (cut) r.cut = true;
             if (cut) r.note = "The response body was larger than " + (HttpClient.bodyLimit() >> 20) + " MB; only the first " + (HttpClient.bodyLimit() >> 20) + " MB were kept.";
             r.response = out;
             // Through the suite's resolver, which keeps the address a while: Java's own cache is off (see NetworkConfig).

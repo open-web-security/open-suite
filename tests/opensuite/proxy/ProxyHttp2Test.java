@@ -184,6 +184,29 @@ public final class ProxyHttp2Test {
             }
         });
 
+        Cases.test("an answer cut at the body limit is not handed on as a whole one: the browser's stream is reset, not ended", () -> {
+            HttpClient.closeIdle();
+            long before = HttpClient.bodyLimitBytes;
+            HttpClient.bodyLimitBytes = 1 << 20;
+            try (ProxyRig rig = new ProxyRig(); TlsOrigin o = origin(); Browser b = new Browser(rig, o.port(), "h2", "http/1.1")) {
+                H2Peer peer = b.peer();
+                int stream = 1;
+                for (String path : new String[] { "/huge", "/huge-chunked" }) {
+                    peer.open(stream, H2Peer.request("GET", path, authority(o)));
+                    H2Peer.Answer a = peer.await(stream, refill(peer));
+                    Expect.isTrue(a.resetCode >= 0, path + ": the stream was reset, not ended as if complete (ended=" + a.ended + ", body " + a.body.size() + ")");
+                    Expect.isTrue(a.body.size() < 3_000_000, path + ": and no pretence of the whole body");
+                    stream += 2;
+                }
+                // The connection is still good for the next request.
+                peer.open(stream, H2Peer.request("GET", "/big", authority(o)));
+                H2Peer.Answer next = peer.await(stream, refill(peer));
+                Expect.equal(next.body.size(), 200_000, "the next request on the connection is answered whole");
+            } finally {
+                HttpClient.bodyLimitBytes = before;
+            }
+        });
+
         Cases.test("a chunked answer, an empty one and a HEAD are each carried in HTTP/2's own framing", () -> {
             HttpClient.closeIdle();
             try (ProxyRig rig = new ProxyRig(); TlsOrigin o = origin(); Browser b = new Browser(rig, o.port(), "h2", "http/1.1")) {

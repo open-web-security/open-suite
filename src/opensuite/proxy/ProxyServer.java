@@ -968,11 +968,25 @@ public class ProxyServer {
             }
 
             entry.setResponse(response);
+            final boolean cut = stillCut(res.cut, serverResponse, response);
+            if (cut) {
+                entry.setNotes(res.note);
+                if (cutReported.add(svc.host())) {
+                    ctx.alert("proxy", "A response from " + svc.host() + " was larger than " + (HttpClient.bodyLimit() >> 20)
+                            + " MB: only the first part was kept, and the browser's download was ended with an error. Later ones from this host are not reported again.");
+                }
+            }
             // The exchange takes its place in the history, then the browser is handed its answer, then every listener is told: none of them can slow a page, and the history keeps the order the answers came in.
             final boolean respondFirst = enabled("opensuite.proxy.respondFirst");
             final boolean kept = record(entry, svc, request);   // in the history in the order the answers arrived, before the browser sees one
             if (kept && !respondFirst) announce(entry);
 
+            // A body cut at the limit is shorter than the head says: not handed on as a whole one, and not left to be waited for.
+            if (cut) {
+                try { writeCutResponse(out, response); }
+                finally { if (kept && respondFirst) announce(entry); }
+                return false;
+            }
             // What the browser is handed may differ in protocol and connection handling from what is recorded.
             if (http10Responses || closeResponses) {
                 response = response.copy();
@@ -1329,6 +1343,35 @@ public class ProxyServer {
         if (status == 204 || status == 304 || (status >= 100 && status < 200)) return true;
         return response.header("Content-Length") != null || response.header("Transfer-Encoding") != null;
     }
+
+    /**
+     * A response whose body was cut at the limit: the head, what was kept as one chunk, and no last chunk, and then the connection is
+     * closed by the caller. A body that ended short under its Content-Length, or under a length made to fit, would be taken by the browser
+     * for the whole file (HTTP/2) or waited for (HTTP/1.1); a chunked body that is not finished is an error to both.
+     */
+    static void writeCutResponse(OutputStream out, HttpMessage response) throws IOException {
+        byte[] kept = response.body();
+        HttpMessage head = response.copy();
+        head.setBody(new byte[0]);
+        head.removeHeader("Content-Length");
+        head.setHeader("Transfer-Encoding", "chunked");
+        head.setHeader("Connection", "close");
+        out.write(head.raw());
+        if (kept.length > 0) {
+            out.write(Bytes.bytes(Integer.toHexString(kept.length) + "\r\n"));
+            out.write(kept);
+            out.write(Bytes.bytes("\r\n"));
+        }
+        out.flush();
+    }
+
+    /** Whether the response about to be handed on is still the server's own cut one, and not one a rule or an edit has put in its place. */
+    static boolean stillCut(boolean cutByServer, HttpMessage fromServer, HttpMessage handedOn) {
+        return cutByServer && Arrays.equals(fromServer.body(), handedOn.body());
+    }
+
+    /** The hosts whose cut responses have been reported, so a page with many large resources raises one alert, not one for each. */
+    private final Set<String> cutReported = ConcurrentHashMap.newKeySet();
 
     /** A head longer than {@link #MAX_HEAD}. */
     static final class HeadTooLarge extends IOException {
