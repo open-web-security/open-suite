@@ -3368,8 +3368,14 @@ public class MessageEditor extends JPanel {
         return new HttpMessage(Bytes.bytes("GET " + path + " HTTP/1.1\r\nHost: " + host + "\r\n\r\n"));
     }
 
-    /** Save the request and, when there is one, the response to a file. */
+    /**
+     * Save the message as an item file, as the history's Save item does: its address, its request and its response each in
+     * their own element. A message with no server to name (a response alone, or text with no target) has no address to
+     * write, and is saved as its bytes.
+     */
     private void saveItem(HttpMessage req, HttpMessage resp) {
+        LogEntry item = asItem(service, req, resp);
+        if (item != null) { opensuite.report.Export.saveItemsDialog(this, java.util.List.of(item)); return; }
         JFileChooser fc = new opensuite.ui.FileChooser();
         fc.setDialogTitle("Save item");
         if (fc.showSaveDialog(this) != JFileChooser.APPROVE_OPTION) return;
@@ -3380,6 +3386,14 @@ public class MessageEditor extends JPanel {
         } catch (java.io.IOException ex) {
             JOptionPane.showMessageDialog(this, "Could not write the file: " + ex.getMessage(), "Save item", JOptionPane.ERROR_MESSAGE);
         }
+    }
+
+    /** The message as an item to save, or null when there is no request or no server to give it an address. */
+    static LogEntry asItem(HttpService service, HttpMessage req, HttpMessage resp) {
+        if (service == null || req == null || req.raw().length == 0) return null;
+        LogEntry item = new LogEntry("", service, req);
+        if (resp != null && resp.raw().length > 0) item.setResponse(resp);
+        return item;
     }
 
     /** While "URL-encode as you type" is on, a typed character that has a special meaning in a URL goes in encoded. */
