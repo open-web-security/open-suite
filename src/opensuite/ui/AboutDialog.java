@@ -6,7 +6,8 @@ import java.awt.*;
 
 /**
  * The about box: the logo, the build, what it runs on, and where the project
- * lives. Links open in the desktop browser.
+ * lives. Links open in the desktop browser. The window does not hold the
+ * application while it is open.
  */
 public final class AboutDialog {
 
@@ -15,7 +16,24 @@ public final class AboutDialog {
     private static final String REPO = "https://github.com/open-web-security/open-suite";
     private static final String SITE = "https://open-web-security.github.io/open-suite/";
 
+    /** The About window that is open, so a second request brings it forward and does not open another. */
+    private static JDialog open;
+
+    /**
+     * Show the About window. It does not hold the application: a window that must be answered before anything else
+     * works leaves the application looking frozen whenever a desktop keeps it underneath the main one, and there is
+     * nothing in About that must be answered.
+     */
     public static void show(Component parent) {
+        if (open != null && open.isDisplayable()) { open.toFront(); open.requestFocus(); return; }
+        Window owner = parent instanceof Window w ? w : parent == null ? null : SwingUtilities.getWindowAncestor(parent);
+        open = build(owner);
+        open.setVisible(true);
+        open.toFront();
+    }
+
+    /** The About window, not yet shown: its content, a Close button, and Escape to close it. */
+    static JDialog build(Window owner) {
         JPanel panel = new JPanel(new BorderLayout(18, 0));
         panel.setOpaque(false);
         panel.setBorder(Ui.pad(6, 6, 6, 10));
@@ -34,7 +52,26 @@ public final class AboutDialog {
         });
         panel.add(text, BorderLayout.CENTER);
 
-        JOptionPane.showMessageDialog(parent, panel, "About Open Suite", JOptionPane.PLAIN_MESSAGE);
+        JDialog d = new JDialog(owner, "About Open Suite", Dialog.ModalityType.MODELESS);
+        d.setIconImages(AppIcon.images());
+        JButton close = Ui.button("Close");
+        close.addActionListener(e -> d.dispose());
+        JPanel south = new JPanel(new FlowLayout(FlowLayout.RIGHT, 0, 0));
+        south.setOpaque(false);
+        south.add(close);
+        JPanel all = new JPanel(new BorderLayout(0, 10));
+        all.setBackground(Theme.BG);
+        all.setBorder(Ui.pad(14, 14, 12, 14));
+        all.add(panel, BorderLayout.CENTER);
+        all.add(south, BorderLayout.SOUTH);
+        d.setContentPane(all);
+        d.setDefaultCloseOperation(WindowConstants.DISPOSE_ON_CLOSE);
+        d.getRootPane().registerKeyboardAction(e -> d.dispose(), KeyStroke.getKeyStroke(java.awt.event.KeyEvent.VK_ESCAPE, 0), JComponent.WHEN_IN_FOCUSED_WINDOW);
+        d.getRootPane().setDefaultButton(close);
+        d.setResizable(false);
+        d.pack();
+        d.setLocationRelativeTo(owner);
+        return d;
     }
 
     private static String html() {
