@@ -285,15 +285,9 @@ public class HistoryContextMenu {
         return out;
     }
 
+    /** One item is saved as several are: as an item file, with its address, its request and its response each in their own element. */
     private void saveItem(LogEntry e) {
-        JFileChooser fc = new opensuite.ui.FileChooser();
-        fc.setSelectedFile(new java.io.File("item-" + e.number() + ".txt"));
-        if (fc.showSaveDialog(table) != JFileChooser.APPROVE_OPTION) return;
-        try (java.io.FileOutputStream out = new java.io.FileOutputStream(fc.getSelectedFile())) {
-            if (e.request() != null) out.write(e.request().raw());
-            out.write("\n\n".getBytes());
-            if (e.response() != null) out.write(e.response().raw());
-        } catch (java.io.IOException ex) { JOptionPane.showMessageDialog(table, "Could not save: " + ex.getMessage()); }
+        opensuite.report.Export.saveItemsDialog(table, java.util.List.of(e));
     }
 
     // ---- helpers ----
