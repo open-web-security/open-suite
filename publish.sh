@@ -122,14 +122,32 @@ PY
     draft="$(python3 -c 'import json,sys; print(str(json.load(open(sys.argv[1])).get("draft")).lower())' "$tmp/release.json")"
     latest="$(gh release view --repo "$REPO" --json tagName --jq '.tagName' 2>/dev/null || true)"
     if [ "$draft" = true ] || [ "$latest" = "$TS" ]; then make_latest=true; else make_latest=false; fi
+    # The release is signed: release.txt names it and lists its files' checksums, and release.txt.sig is the project's
+    # Ed25519 signature of it, which the application checks before it believes a word of the file. The key is not kept
+    # on GitHub: OPENSUITE_SIGN_KEY names its file on the machine that publishes. A release is never first published
+    # unsigned; where the key is not at hand (the build that adds a late file), the two files are left as they are and
+    # are made again by the next run that has it.
+    SIGNED=""
+    if [ -n "${OPENSUITE_SIGN_KEY:-}" ]; then
+        [ -r "$OPENSUITE_SIGN_KEY" ] || { echo "OPENSUITE_SIGN_KEY names no readable file"; exit 1; }
+        { printf 'open-suite %s\n' "$TS"; cat "$tmp/SHA256SUMS"; } > "$tmp/release.txt"
+        openssl pkeyutl -sign -rawin -inkey "$OPENSUITE_SIGN_KEY" -in "$tmp/release.txt" | openssl base64 -A > "$tmp/release.txt.sig"
+        [ "$(wc -c < "$tmp/release.txt.sig")" -eq 88 ] || { echo "the signature was not made"; exit 1; }
+        SIGNED="release.txt release.txt.sig"
+    elif [ "$draft" = true ]; then
+        echo "A release is published signed: set OPENSUITE_SIGN_KEY to the release key's file."; exit 1
+    else
+        echo ">> no release key here: release.txt is left as it is"
+    fi
     gh release upload "$TS" "$tmp/SHA256SUMS" --repo "$REPO" --clobber
+    [ -z "$SIGNED" ] || gh release upload "$TS" "$tmp/release.txt" "$tmp/release.txt.sig" --repo "$REPO" --clobber
     gh release edit "$TS" --repo "$REPO" --notes-file "$tmp/notes.md" --draft=false --latest="$make_latest" >/dev/null
     if [ "$make_latest" = false ]; then
         echo "Updated https://github.com/$REPO/releases/tag/$TS (not the latest release, so its permanent links are not checked)"
         exit 0
     fi
     echo ">> verifying"
-    for name in $ASSETS SHA256SUMS; do
+    for name in $ASSETS SHA256SUMS $SIGNED; do
         case " $WITHOUT " in *" $name "*) echo "   --  $name  (not attached yet)"; continue ;; esac
         target="$(curl -sI "https://github.com/$REPO/releases/latest/download/$name" \
             | grep -i '^location' | grep -o 'releases/download/[^/]*' || true)"
