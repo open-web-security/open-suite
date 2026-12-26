@@ -66,6 +66,24 @@ public final class ScanCheckHookTest {
     public void run() {
         Harness.suite("scan check hooks");
 
+        Harness.test("an audit of chosen requests takes records of their servers only, not what else passed through the proxy meanwhile", () -> {
+            SuiteContext ctx = new SuiteContext();
+            ZapScanner scanner = new ZapScanner(ctx, (ZapApi) null);
+            ScanTask task = new ScanTask(ScanTask.Type.AUDIT, "t", "");
+            opensuite.core.HttpService own = opensuite.core.HttpService.of("example.test", 80, false);
+            scanner.chosenSites(java.util.List.of(new ZapScanner.Item(own, new opensuite.core.HttpMessage("GET /a HTTP/1.1\r\nHost: example.test\r\n\r\n".getBytes(java.nio.charset.StandardCharsets.ISO_8859_1)))));
+            JsonValue browsers = JsonValue.parse("{\"requestHeader\":\"GET https://addons.mozilla.org/firefox/downloads HTTP/1.1\\r\\nHost: addons.mozilla.org\\r\\n\\r\\n\","
+                    + "\"requestBody\":\"\",\"responseHeader\":\"HTTP/1.1 200 OK\\r\\n\\r\\n\",\"responseBody\":\"\"}");
+            int before = ctx.store().all().size();
+            Expect.isFalse(scanner.importMessage(browsers, opensuite.core.ProjectOptions.AUDIT_TOOL, false, task), "a browser's own request to another server is not the audit's");
+            Expect.equal(ctx.store().all().size(), before, "and is not put in the log under it");
+            Expect.isTrue(scanner.importMessage(record("/attack"), opensuite.core.ProjectOptions.AUDIT_TOOL, false, task), "a request to the audited server is");
+            Expect.equal(ctx.store().all().size(), before + 1, "and is logged");
+            // A crawl and audit has a scope of its own and is not told of chosen requests: nothing changes for it.
+            ZapScanner whole = new ZapScanner(ctx, (ZapApi) null);
+            Expect.isTrue(whole.importMessage(record("/page"), "crawl", false, task), "a scan that was given no chosen requests takes what its scope allows");
+        });
+
         Harness.test("a scan's crawl message is checked as that scan; an attack message is not", () -> {
             Expect.equal(ZapScanner.checkSource("crawl", null), "Scan", "no task");
             Expect.isNull(ZapScanner.checkSource(opensuite.core.ProjectOptions.AUDIT_TOOL, null), "the engine's attack requests");
