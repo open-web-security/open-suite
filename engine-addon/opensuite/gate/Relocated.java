@@ -155,7 +155,10 @@ public abstract class Relocated implements Variant {
 
     @Override public void setParameters(HttpMessage m, List<InputVector> vectors) { /* the points here are not vectors of a script */ }
     @Override public String getShortName() { return "parameters moved from " + from.name().toLowerCase(java.util.Locale.ROOT) + " to " + to.name().toLowerCase(java.util.Locale.ROOT); }
-    @Override public String getLeafName(String nodeName, HttpMessage m) { return nodeName; }
+    // Null, not a name: the engine asks every way of taking a request apart to name a request's node in its site tree and takes the first
+    // name it is given. A name here put every request to one path in one node, whatever its method and parameters, and an audit
+    // attacks a node's last request only: the others were never audited.
+    @Override public String getLeafName(String nodeName, HttpMessage m) { return null; }
     @Override public List<String> getTreePath(HttpMessage m) { return null; }
     @Override public void decodeResponseBody(HttpMessage m) { /* nothing is decoded */ }
 }
