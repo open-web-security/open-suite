@@ -24,7 +24,6 @@ public final class UpdateNotice {
 
     static final String OPEN_PAGE = "Open download page";
     static final String CLOSE = "Close";
-    static final String NOT_AGAIN = "Do not tell me about this release again";
 
     /** What a notice says: its kind, its paragraph, and whether it offers the download page. */
     record Words(NoticeDialog.Kind kind, String text, boolean offersPage) {}
@@ -84,14 +83,29 @@ public final class UpdateNotice {
             ctx.alert("suite", "Open Suite " + o.tag() + " is out (Help > Check for updates)");
             if (o.tag().equals(s.get(PASSED_OVER, ""))) return;
             SwingUtilities.invokeLater(() -> {
-                Words w = words(o, Main.VERSION);
-                NoticeDialog.Answer a = NoticeDialog.ask(owner, w.kind(), "Update available", w.text(), null, null, NOT_AGAIN, 0, OPEN_PAGE, CLOSE);
-                if (a.ticked()) s.set(PASSED_OVER, o.tag());
-                if (a.button() == 0) WebLinks.open(ReleaseCheck.DOWNLOAD_PAGE);
+                // Nobody clicked for this notice. A window opened unasked is, to a desktop that guards against windows
+                // pushing themselves forward, kept underneath, and a window that must be answered would then leave the
+                // application looking frozen at its start. So it is drawn inside the main window, which cannot be put
+                // behind itself. It is said once for a release: closing it without the page is remembered.
+                sayAtStart(owner, s, o.tag(), Main.VERSION, () -> WebLinks.open(ReleaseCheck.DOWNLOAD_PAGE));
             });
         }, "update-check");
         t.setDaemon(true);
         t.start();
+    }
+
+    /** Draw the notice of the release {@code tag} inside {@code owner}'s window; {@code openPage} runs when the page is asked for. */
+    static void sayAtStart(Component owner, Settings s, String tag, String mine, Runnable openPage) {
+        if (!(owner instanceof javax.swing.RootPaneContainer frame)) return;
+        ExitPrompt.ask(frame, "Update available", startText(tag, mine), OPEN_PAGE,
+                "Open the page the new release is downloaded from", "Carry on with this release",
+                () -> { s.set(PASSED_OVER, tag); openPage.run(); },
+                () -> s.set(PASSED_OVER, tag));
+    }
+
+    /** What the notice at start says: the two releases, and where the notice can be had again. Only digits and dashes go in from outside. */
+    static String startText(String tag, String mine) {
+        return "Open Suite " + tag + " is out. This is " + mine + ". Help &gt; Check for updates shows this again.";
     }
 
     /** A check at start is made by a released build whose user has not switched it off. */
