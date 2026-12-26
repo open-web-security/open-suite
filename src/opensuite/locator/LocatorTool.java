@@ -123,6 +123,8 @@ public class LocatorTool implements ToolModule {
         root.add(north, BorderLayout.NORTH);
 
         Ui.styleTable(table);
+        // The rows' right-click menu, as in the history: send to a tool, scan, copy, save the selected items.
+        new opensuite.proxy.HistoryContextMenu(ctx, table, r -> r >= 0 && r < hits.size() ? hits.get(r).entry() : null, null).install();
         Ui.distributeWidths(table, 70, 170, 330, 60, 70, 70, 330);
         Ui.centerCells(table);
         JSplitPane views = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, reqView, resView);

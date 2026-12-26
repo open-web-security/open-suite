@@ -58,6 +58,8 @@ public class FindWindow extends JFrame {
         }
 
         Ui.styleTable(table);
+        // The rows' right-click menu, as in the history: send to a tool, scan, copy, save the selected items.
+        new opensuite.proxy.HistoryContextMenu(ctx, table, r -> r >= 0 && r < hits.size() ? hits.get(r).entry() : null, null).install();
         Ui.distributeWidths(table, 200, 60, 420, 60, 60);
         table.setRowSorter(new opensuite.ui.NumberSorter<>(table.getModel()));
         table.getSelectionModel().addListSelectionListener(e -> { if (!e.getValueIsAdjusting()) showSelected(); });

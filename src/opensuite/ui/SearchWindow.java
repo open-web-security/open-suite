@@ -66,6 +66,8 @@ public class SearchWindow extends JFrame {
         root.add(north, BorderLayout.NORTH);
 
         Ui.styleTable(table);
+        // The rows' right-click menu, as in the history: send to a tool, scan, copy, save the selected items.
+        new opensuite.proxy.HistoryContextMenu(ctx, table, r -> r >= 0 && r < results.size() ? results.get(r) : null, null).install();
         Ui.distributeWidths(table, 70, 200, 420, 60, 70);
         Ui.centerCells(table);
         JSplitPane split = new JSplitPane(JSplitPane.VERTICAL_SPLIT, Ui.scroll(table), detailPane());

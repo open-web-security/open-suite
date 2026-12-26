@@ -352,6 +352,7 @@ public final class RunTests {
         new opensuite.ui.UpdateNoticeTest().run();
         new opensuite.ui.SaveItemTest().run();
         new opensuite.dashboard.TaskLoggerTest().run();
+        new opensuite.ui.RequestTableMenuTest().run();
         new opensuite.core.NetworkConfigTest().run();
         new opensuite.core.DnsCacheTest().run();
         new opensuite.core.PlatformAuthTest().run();
