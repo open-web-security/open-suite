@@ -168,6 +168,18 @@ public final class LoopCheckTest {
             Expect.isTrue(quiet != null && quiet.contains("1 minute)") && !quiet.contains("still discovering"), "at the limit with nothing new: " + quiet);
         });
 
+        Harness.test("a browser crawl that finds nothing new is ended after a fifth of its allowance, two minutes at least and ten at most", () -> {
+            Expect.equal(ZapScanner.ajaxIdleMs(0), 10 * 60_000L, "no time limit: ten minutes, as before");
+            Expect.equal(ZapScanner.ajaxIdleMs(ScanConfig.preset("Balanced").ajaxMaxDurationMin()), 2 * 60_000L, "Balanced, ten minutes allowed: two");
+            Expect.equal(ZapScanner.ajaxIdleMs(ScanConfig.preset("Deep").ajaxMaxDurationMin()), 10 * 60_000L, "Deep: ten");
+            Expect.equal(ZapScanner.ajaxIdleMs(30), 6 * 60_000L, "thirty allowed: six");
+            Expect.equal(ZapScanner.ajaxIdleMs(120), 10 * 60_000L, "never more than ten");
+            int lightweight = ScanConfig.preset("Lightweight").ajaxMaxDurationMin();
+            Expect.isTrue(ZapScanner.ajaxIdleMs(lightweight) >= lightweight * 60_000L, "an allowance of two minutes or less ends at its limit, not sooner");
+            Expect.isTrue(ZapScanner.ajaxIdleNote(2 * 60_000L).endsWith("in the last 2 minutes"), "the task log says how long");
+            Expect.isTrue(ZapScanner.ajaxIdleNote(60_000L).endsWith("in the last 1 minute"), "one minute is said as one");
+        });
+
         Harness.test("Deep has no time limit on either crawl", () -> {
             ScanConfig deep = ScanConfig.preset("Deep");
             Expect.equal(deep.crawlDurationMin(), 0, "the crawl");
