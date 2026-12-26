@@ -193,6 +193,7 @@ public final class ZapScanner {
         java.util.List<String> held = new java.util.ArrayList<>();
         for (Item i : items) held.add(i.service().url());
         gateSites = held;
+        chosenSites(items);
         consolidatePassive = cfg.more().consolidatePassive();
         ScanPolicy.Made policy = null;
         try {
@@ -2053,6 +2054,16 @@ public final class ZapScanner {
      *              no type, and the one whose entries count as this task's requests
      */
     private volatile java.util.List<String> gateSites = java.util.List.of();
+
+    /** The servers of the requests an audit of chosen requests was given; null for a scan with a scope of its own. */
+    private volatile java.util.Set<HttpService> chosen;
+
+    /** Say which requests this audit was given: only records of their servers are taken as its own. */
+    void chosenSites(java.util.List<Item> items) {
+        java.util.Set<HttpService> own = new java.util.HashSet<>();
+        for (Item i : items) own.add(i.service());
+        chosen = own;
+    }
     /** Whether a passive finding on many addresses is one issue for the host (the default), or one for each address; the scan's setting. */
     private volatile boolean consolidatePassive = true;
     private int waitingOn;
@@ -2171,9 +2182,14 @@ public final class ZapScanner {
             // scripts call: those are part of what the application talks to, and are kept for the
             // site map as things seen. The browser's own background requests are not.
             if (!scanScope.isInScope(s, req.path())) { seenElsewhere(m, s, req); return false; }
-        } else if (!ctx.scope().isEmpty() && !ctx.scope().isInScope(s, req.path())) {
-            // An audit of chosen requests has no scope of its own: the project's, where one is set.
-            return false;
+        } else {
+            // An audit of chosen requests is of their servers and no other. The engine's record also holds what passes
+            // through the proxy while the audit runs (the tester's own browser, and whatever that browser fetches for
+            // itself), and none of that is the audit's.
+            java.util.Set<HttpService> own = chosen;
+            if (own != null && !own.contains(s)) return false;
+            // It has no scope of its own beyond that: the project's, where one is set.
+            if (!ctx.scope().isEmpty() && !ctx.scope().isInScope(s, req.path())) return false;
         }
         LogEntry e = new LogEntry(tool, s, req);
         HttpMessage res = responseOf(m);
