@@ -82,7 +82,7 @@ class H(http.server.BaseHTTPRequestHandler):
         u = urllib.parse.urlparse(self.path)
         q = urllib.parse.parse_qs(u.query).get('q', [''])[0]
         if u.path == '/':
-            body = ('<html><body><a href="/search?q=hello">search</a> <a href="/contact">contact</a><div id="x"></div>'
+            body = ('<html><body><a href="/search?q=hello">search</a> <a href="/contact?topic=hello">contact</a><div id="x"></div>'
                     '<script>var a=document.createElement("a");a.href="/js-only-page";a.textContent="js";'
                     'document.getElementById("x").appendChild(a);</script></body></html>')
         elif u.path == '/search':
@@ -90,7 +90,8 @@ class H(http.server.BaseHTTPRequestHandler):
         elif u.path == '/js-only-page':
             body = '<html><body>reached by script</body></html>'
         elif u.path == '/contact':
-            body = ('<html><body><form method="post" action="/contact"><input type="text" name="msg">'
+            topic = urllib.parse.parse_qs(u.query).get('topic', [''])[0]
+            body = ('<html><body>About: ' + topic + ' <form method="post" action="/contact"><input type="text" name="msg">'
                     '<input type="submit" value="Send"></form></body></html>')
         else:
             self.send_response(404); self.end_headers(); return
@@ -168,9 +169,12 @@ done
 case "$status" in *'"succeeded"'*) ok "scan finished" ;; *) fail "scan did not finish: ${status:0:300}" ;; esac
 curl -fs "$REST/issues" | grep -q 'Cross Site Scripting' || fail "the reflected XSS was not reported"
 ok "reflected XSS found"
-# The page of the form and the form's own request are two requests to one address: an audit attacks both, not whichever came last.
-[ "$(grep -c '^/contact$' "$WORK/target.log")" -ge 15 ] || fail "the page at /contact was not audited ($(grep -c '^/contact$' "$WORK/target.log") requests)"
-[ "$(grep -c '^POST /contact' "$WORK/target.log")" -ge 20 ] || fail "the form posted to /contact was not audited ($(grep -c '^POST /contact' "$WORK/target.log") requests)"
+# The page of the form, asked for with a parameter, and the form's own request are two requests to one address: an audit
+# attacks both, not whichever came last. An attack on the page is a request for it with something other than the link's own value.
+paged="$(grep '^/contact?topic=' "$WORK/target.log" | grep -vc '^/contact?topic=hello$' || true)"
+posted="$(grep -c '^POST /contact' "$WORK/target.log" || true)"
+[ "$paged" -ge 20 ] || fail "the page at /contact?topic= was not audited ($paged attacking requests)"
+[ "$posted" -ge 20 ] || fail "the form posted to /contact was not audited ($posted requests)"
 ok "a page and the form that posts to its address were both audited"
 grep -q '^/js-only-page' "$WORK/target.log" || fail "the browser crawl did not reach the page only script links to"
 ok "browser crawl reached the script-only page"
