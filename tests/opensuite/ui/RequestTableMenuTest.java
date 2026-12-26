@@ -32,12 +32,43 @@ public final class RequestTableMenuTest {
         return n;
     }
 
+    private static opensuite.core.LogEntry entry() {
+        opensuite.core.LogEntry e = new opensuite.core.LogEntry("proxy", HttpService.of("shop.test", 80, false),
+                new HttpMessage("GET /cart HTTP/1.1\r\nHost: shop.test\r\n\r\n".getBytes(StandardCharsets.ISO_8859_1)));
+        e.setResponse(new HttpMessage("HTTP/1.1 200 OK\r\nContent-Length: 0\r\n\r\n".getBytes(StandardCharsets.ISO_8859_1)));
+        return e;
+    }
+
+    /**
+     * Put one request in the list a table is drawn from, choose its row, and give the items of the menu a right click
+     * brings up for it. The list is the private field {@code field} of {@code owner}; its items are {@code item}.
+     */
+    private static List<String> rightClick(Component root, Object owner, String field, Object item) throws ReflectiveOperationException {
+        java.lang.reflect.Field f = owner.getClass().getDeclaredField(field);
+        f.setAccessible(true);
+        @SuppressWarnings("unchecked") List<Object> rows = (List<Object>) f.get(owner);
+        rows.add(item);
+        List<JTable> tables = new ArrayList<>();
+        walk(root, tables);
+        for (JTable t : tables) {
+            if (t.getClientProperty(Hotkeys.MENU) == null) continue;
+            ((javax.swing.table.AbstractTableModel) t.getModel()).fireTableDataChanged();
+            t.setRowSelectionInterval(0, 0);
+            @SuppressWarnings("unchecked")
+            javax.swing.JPopupMenu menu = ((java.util.function.Supplier<javax.swing.JPopupMenu>) t.getClientProperty(Hotkeys.MENU)).get();
+            List<String> items = new ArrayList<>();
+            for (Component each : menu.getComponents()) if (each instanceof javax.swing.JMenuItem i) items.add(i.getText());
+            return items;
+        }
+        return List.of();
+    }
+
     public void run() {
         Harness.suite("the right-click menu on tables of requests");
 
         Harness.test("the Logger, the Locator, the search window and the find window each give their request rows the menu", () -> {
             try {
-                SwingUtilities.invokeAndWait(() -> {
+                SwingUtilities.invokeAndWait(() -> { try {
                     SuiteContext ctx = new SuiteContext();
                     opensuite.logger.LoggerTool logger = new opensuite.logger.LoggerTool();
                     logger.init(ctx);
@@ -47,14 +78,20 @@ public final class RequestTableMenuTest {
                     locator.init(ctx);
                     Expect.equal(withMenu((Component) locator.tabs()[0].component()), 1, "the Locator's results (its list of watches holds no requests)");
 
-                    Window search = new SearchWindow(ctx);
-                    try { Expect.equal(withMenu(search), 1, "the search window's results"); } finally { search.dispose(); }
+                    Expect.isTrue(rightClick((Component) locator.tabs()[0].component(), locator, "hits", new opensuite.locator.LocatorSearch.Hit(entry(), 1, "x")).contains("Save item"),
+                            "a right click on a Locator result brings up the menu");
+
+                    SearchWindow search = new SearchWindow(ctx);
+                    try {
+                        Expect.equal(withMenu(search), 1, "the search window's results");
+                        Expect.isTrue(rightClick(search, search, "results", entry()).contains("Save item"), "a right click on a search result brings up the menu");
+                    } finally { search.dispose(); }
 
                     HttpService svc = HttpService.of("example.test", 80, false);
                     HttpMessage req = new HttpMessage("GET / HTTP/1.1\r\nHost: example.test\r\n\r\n".getBytes(StandardCharsets.ISO_8859_1));
                     Window find = new opensuite.engagement.FindWindow(ctx, opensuite.engagement.FindWindow.Kind.values()[0], svc, req);
                     try { Expect.equal(withMenu(find), 1, "the find window's results"); } finally { find.dispose(); }
-                });
+                } catch (ReflectiveOperationException e) { throw new RuntimeException(e); } });
             } catch (Exception e) { throw new RuntimeException(e); }
         });
     }

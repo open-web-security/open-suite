@@ -55,7 +55,7 @@ public final class TaskLoggerTest {
 
         Harness.test("the tab's table has the rows' right-click menu, and its view filter bar opens the filter", () -> {
             try {
-                SwingUtilities.invokeAndWait(() -> {
+                SwingUtilities.invokeAndWait(() -> { try {
                     SuiteContext ctx = new SuiteContext();
                     DashboardTool d = new DashboardTool();
                     d.init(ctx);
@@ -72,10 +72,27 @@ public final class TaskLoggerTest {
                             Expect.isTrue(b.getActionListeners().length > 0, "the view filter bar does something when clicked: " + b.getText());
                         }
                     }
+                    // A right click for real: rows in the table, one chosen, and the menu that comes up for it.
+                    java.lang.reflect.Field mf = DashboardTool.class.getDeclaredField("scanLogModel");
+                    mf.setAccessible(true);
+                    Object model = mf.get(d);
+                    java.lang.reflect.Method add = model.getClass().getDeclaredMethod("add", LogEntry.class);
+                    add.setAccessible(true);
+                    add.invoke(model, entry("shop.test", "GET", "/cart?id=1", 200));
+                    for (Component c : all) {
+                        if (!(c instanceof JTable t) || t.getColumnCount() != 9 || !"Tool".equals(t.getColumnName(2)) || !"Length".equals(t.getColumnName(8))) continue;
+                        t.setRowSelectionInterval(0, 0);
+                        @SuppressWarnings("unchecked")
+                        javax.swing.JPopupMenu menu = ((java.util.function.Supplier<javax.swing.JPopupMenu>) t.getClientProperty(opensuite.ui.Hotkeys.MENU)).get();
+                        List<String> items = new ArrayList<>();
+                        for (Component each : menu.getComponents()) if (each instanceof javax.swing.JMenuItem i) items.add(i.getText());
+                        Expect.isTrue(items.contains("Save item"), "a right click on a row brings up the menu, with Save item in it: " + items);
+                        Expect.isTrue(items.contains("Scan") && items.contains("Copy URL"), "with the rest of the rows' menu: " + items);
+                    }
                     Expect.isTrue(tables >= 1, "the task's Logger table was found: " + tables);
                     Expect.isTrue(bars >= 1, "its view filter bar was found: " + bars);
-                });
-            } catch (Exception e) { throw new RuntimeException(e); }
+                } catch (ReflectiveOperationException e) { throw new RuntimeException(e.getCause() == null ? e.toString() : e.getCause() + " at " + java.util.Arrays.toString(java.util.Arrays.copyOf(e.getCause().getStackTrace(), 4)), e); } });
+            } catch (Exception e) { throw new RuntimeException(e.getCause() == null ? e.toString() : String.valueOf(e.getCause().getMessage()), e); }
         });
     }
 }
