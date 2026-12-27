@@ -281,6 +281,7 @@ public class DashboardTool implements ToolModule {
                 "Live audit from Proxy (all traffic)", "Audit checks - passive");
         liveAudit.log("Capturing in-scope traffic from the Proxy; the passive checks run on every exchange");
         ctx.addTask(liveAudit);
+        liveAuditNumber = liveAudit.number;
 
         // Live passive scanning: hand the engine a copy of in-scope proxy traffic
         // and poll its alerts into issues. On by default.
@@ -319,6 +320,18 @@ public class DashboardTool implements ToolModule {
     /** The In-band label's marks: two level arrows, and a chevron after the word drawn by the tab. */
     private static Icon inBandIcon() {
         return opensuite.ui.Glyphs.exchange(14, Theme.MUTED);
+    }
+
+    /** The live audit's task number, for naming its findings' source as the task's. */
+    private static volatile int liveAuditNumber;
+
+    /** A finding's source as the tables name it: the task that found it ("Task 3"); other sources as they are. */
+    static String taskName(String source) {
+        if (source == null) return "";
+        if (source.startsWith("Scan ") && source.substring(5).chars().allMatch(Character::isDigit) && source.length() > 5)
+            return "Task " + source.substring(5);
+        if (opensuite.engine.LivePassiveScanner.SOURCE.equals(source) && liveAuditNumber > 0) return "Task " + liveAuditNumber;
+        return source;
     }
 
     private static String originOf(Issue i) { return "Manual".equals(i.source()) ? "Manually generated" : "Scan checks"; }
@@ -3231,7 +3244,7 @@ public class DashboardTool implements ToolModule {
         issueDetail.setCaretPosition(0);
         issueLogModel.setRowCount(0);
         issueLogModel.addRow(new Object[]{ new java.text.SimpleDateFormat("HH:mm:ss d MMM yyyy").format(new java.util.Date(is.time())),
-                is.source(), "Issue found", is.comment() });
+                taskName(is.source()), "Issue found", is.comment() });
 
         // Findings on the same engine message now share one request/response
         // pair, so hand the viewer its own copy: the editors are read-only here,
@@ -3697,7 +3710,7 @@ public class DashboardTool implements ToolModule {
             if (full) {
                 return switch (c) {
                     case 0 -> dateFmt.format(new java.util.Date(i.time()));
-                    case 1 -> i.source();
+                    case 1 -> taskName(i.source());
                     case 2 -> i.title();
                     case 3 -> site(i);
                     case 4 -> i.path();
@@ -3751,7 +3764,7 @@ public class DashboardTool implements ToolModule {
             return switch (c) {
                 case 0 -> r + 1;
                 case 1 -> fmt.format(new java.util.Date(i.time()));
-                case 2 -> i.source();
+                case 2 -> taskName(i.source());
                 case 3 -> "Issue present";
                 case 4 -> i.title();
                 case 5 -> i.host();

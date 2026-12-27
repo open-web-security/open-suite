@@ -27,6 +27,12 @@ public final class LiveAuditCountTest {
     public void run() {
         Harness.suite("live audit figures");
 
+        Harness.test("a finding's source is named as the task that found it", () -> {
+            Expect.equal(DashboardTool.taskName("Scan 3"), "Task 3", "a scan");
+            Expect.equal(DashboardTool.taskName("Manual"), "Manual", "others as they are");
+            Expect.equal(DashboardTool.taskName("Scan checks"), "Scan checks", "not a task's number");
+        });
+
         Harness.test("an event line is an error by its own words, not by an address it quotes", () -> {
             Expect.equal(DashboardTool.eventType("Passive checks on \"http://shop.test/error\""), "Info", "a page called /error");
             Expect.equal(DashboardTool.eventType("Login failed for \"http://shop.test/login\""), "Error", "a failure");
