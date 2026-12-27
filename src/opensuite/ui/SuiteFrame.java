@@ -451,7 +451,18 @@ public class SuiteFrame extends JFrame implements ToolHost {
         project.add(SettingsDialog.projectSettingsMenu(this, ctx));
         addItem(project, "Rename", e -> renameProject());
         addItem(project, "Save copy", e -> saveProjectCopy());
-        addItem(project, "Import project file", e -> StateIO.restoreDialog(ctx, this));
+        JMenuItem importFile = addItem(project, "Import project file", e -> StateIO.restoreDialog(ctx, this));
+        // Importing joins another project's file into this one's, so it is for a project on disk: a temporary project has no
+        // file of its own to take it in. Told each time the menu opens.
+        project.addMenuListener(new javax.swing.event.MenuListener() {
+            @Override public void menuSelected(javax.swing.event.MenuEvent e) {
+                boolean disk = ctx.projectFile() != null;
+                importFile.setEnabled(disk);
+                importFile.setText(disk ? "Import project file" : "Import project file [disk projects only]");
+            }
+            @Override public void menuDeselected(javax.swing.event.MenuEvent e) { }
+            @Override public void menuCanceled(javax.swing.event.MenuEvent e) { }
+        });
         project.addSeparator();
         addItem(project, "Project size", e -> ProjectSizeDialog.show(this, ctx));
         menuBar.add(project);
@@ -811,11 +822,12 @@ public class SuiteFrame extends JFrame implements ToolHost {
         return s == null || s.isEmpty() ? s : Character.toUpperCase(s.charAt(0)) + s.substring(1);
     }
 
-    private void addItem(JMenu menu, String label, java.awt.event.ActionListener l) {
+    private JMenuItem addItem(JMenu menu, String label, java.awt.event.ActionListener l) {
         JMenuItem mi = new JMenuItem(Ui.sentence(label));
         mi.setFont(Ui.PLAIN);
         mi.addActionListener(l);
         menu.add(mi);
+        return mi;
     }
 
     public SuiteContext context() { return ctx; }
