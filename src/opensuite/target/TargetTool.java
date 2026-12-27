@@ -108,10 +108,28 @@ public class TargetTool implements ToolModule {
         // reached, and a finding the live audit made on a page the filter hides (a background request of the browser that
         // came back as an error, a script or an image) would otherwise have no row to choose it from.
         if (hasIssueUnder(n)) return true;
+        // An item the filter would hide stays in the tree, greyed, so nothing the traffic reached goes out of sight; only a
+        // "not found" answer goes when the filter hides those, and a folder goes when nothing under it is left at all.
+        if (anyShownGreyed(n)) { greyed.add(n); return true; }
         if (n.entry != null) return false;   // a requested item that is filtered out
         if (itemsFilter.hideEmptyFolders) return false;
         return !itemsFilter.inScopeOnly || n.service == null
                 || ctx.scope().isInScope(n.service, n.isHost ? "/" : n.path);
+    }
+
+    /** The tree's items that the filter would hide but that stay in view, greyed. */
+    private final java.util.Set<SiteMap.Node> greyed = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
+
+    /** Whether a node holds a request the filter would hide for anything but a "not found" answer it hides. */
+    private boolean anyShownGreyed(SiteMap.Node n) {
+        java.util.List<LogEntry> all = new ArrayList<>(n.entries());
+        if (n.entry != null) all.add(n.entry);
+        for (LogEntry e : all) {
+            if (siteMap.isLinked(e)) continue;                              // only seen in a link, never requested
+            if (itemsFilter.hideNotFound && e.status() == 404) continue;
+            return true;
+        }
+        return false;
     }
 
     /** Whether any finding belongs under this node of the site map: only its own server's findings are looked at. */
@@ -153,6 +171,7 @@ public class TargetTool implements ToolModule {
         rootTn.removeAllChildren();
         treeNodes.clear();
         crawlLabels.clear();
+        greyed.clear();
         treeNodes.put(siteMap.root(), rootTn);
         buildTree(siteMap.root(), rootTn);
         treeModel.reload();
@@ -198,6 +217,7 @@ public class TargetTool implements ToolModule {
         rootTn.removeAllChildren();
         treeNodes.clear();
         crawlLabels.clear();
+        greyed.clear();
         treeNodes.put(siteMap.root(), rootTn);
         buildTree(siteMap.root(), rootTn);
         selectedNodes = new ArrayList<>();
@@ -385,6 +405,7 @@ public class TargetTool implements ToolModule {
         DefaultMutableTreeNode rootTn = new DefaultMutableTreeNode(siteMap.root());
         treeNodes.clear();
         crawlLabels.clear();
+        greyed.clear();
         treeNodes.put(siteMap.root(), rootTn);
         treeModel = new DefaultTreeModel(rootTn);
         tree = new opensuite.ui.RowTree(treeModel);
@@ -400,7 +421,7 @@ public class TargetTool implements ToolModule {
                     boolean sel, boolean exp, boolean leaf, int row, boolean focus) {
                 super.getTreeCellRendererComponent(t, value, sel, exp, leaf, row, focus);
                 if (value instanceof DefaultMutableTreeNode tn && tn.getUserObject() instanceof SiteMap.Node n) {
-                    boolean muted = !ctx.scope().isEmpty() && n.service != null
+                    boolean muted = greyed.contains(n) || !ctx.scope().isEmpty() && n.service != null
                             && !ctx.scope().isInScope(n.service, n.isHost ? "/" : n.path);
                     if (n.isHost && n.service != null) {
                         setText(n.service.host() + (n.service.defaultPort() ? "" : ":" + n.service.port()));

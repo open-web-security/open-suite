@@ -61,6 +61,34 @@ public final class TargetIssuesTest {
             Expect.isFalse(TargetTool.issueUnder(header, node(shop, "/other")), "not under an address it was never found at");
         });
 
+        Harness.test("with the default filter, a page it hides stays in the tree greyed; a not-found page goes", () -> {
+            try {
+                SuiteContext ctx = new SuiteContext();
+                TargetTool target = new TargetTool();
+                javax.swing.SwingUtilities.invokeAndWait(() -> { opensuite.ui.Theme.install(); target.init(ctx); target.tabs(); });
+                HttpService shop = HttpService.of("shop.test", 80, false);
+                for (String[] r : new String[][]{{"/", "200"}, {"/account", "403"}, {"/gone", "404"}}) {
+                    opensuite.core.LogEntry e = new opensuite.core.LogEntry("proxy", shop, new opensuite.core.HttpMessage(
+                            ("GET " + r[0] + " HTTP/1.1\r\nHost: shop.test\r\n\r\n").getBytes(java.nio.charset.StandardCharsets.ISO_8859_1)));
+                    e.setResponse(new opensuite.core.HttpMessage(("HTTP/1.1 " + r[1] + " X\r\nContent-Type: text/html\r\nContent-Length: 2\r\n\r\nhi").getBytes(java.nio.charset.StandardCharsets.ISO_8859_1)));
+                    ctx.store().add(e);
+                    ctx.siteMapChanged(e);
+                }
+                settle();
+                java.util.List<String> shown = new java.util.ArrayList<>();
+                javax.swing.SwingUtilities.invokeAndWait(() -> { try {
+                    java.lang.reflect.Field tf = TargetTool.class.getDeclaredField("tree");
+                    tf.setAccessible(true);
+                    javax.swing.JTree tree = (javax.swing.JTree) tf.get(target);
+                    javax.swing.tree.DefaultMutableTreeNode host = hostRow(tree, "shop.test");
+                    for (int i = 0; i < host.getChildCount(); i++)
+                        shown.add(((SiteMap.Node) ((javax.swing.tree.DefaultMutableTreeNode) host.getChildAt(i)).getUserObject()).label);
+                } catch (ReflectiveOperationException x) { throw new RuntimeException(x); } });
+                Expect.isTrue(shown.contains("account"), "the 403 page stays in view: " + shown);
+                Expect.isFalse(shown.contains("gone"), "the 404 page goes, as the filter hides not-found items: " + shown);
+            } catch (Exception x) { throw new RuntimeException(String.valueOf(x.getCause() == null ? x : x.getCause().getMessage()), x); }
+        });
+
         Harness.test("a host's menu offers Delete item and Locate, with marks beside scope, delete, copy and save", () -> {
             try {
                 SuiteContext ctx = new SuiteContext();
