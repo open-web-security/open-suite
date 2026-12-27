@@ -1030,6 +1030,7 @@ public class MessageEditor extends JPanel {
         this.message = m == null ? new HttpMessage(new byte[0]) : m;
         this.relatedRequest = related;
         this.marks = List.of();   // marks belong to the message they were set on
+        if ((flags & REQUEST) != 0 && (flags & RESPONSE) != 0) applyViewSettings();   // a request has no Render view
         this.reflected = reflectionsFound();
         binaryNote = binaryNoteOf(this.message);
         showNote();
@@ -1617,8 +1618,13 @@ public class MessageEditor extends JPanel {
         List<String> order = st == null ? List.of(all) : opensuite.ui.settings.InterfacePages.ordered(st, viewPrefix() + "order", all);
         List<String> shown = new ArrayList<>();
         StringBuilder sig = new StringBuilder();
+        // An editor that shows a request now (Intercept's, which shows requests and responses in turn) has no Render view:
+        // a request is not a page.
+        boolean requestShown = message != null && message.raw().length > 0 && message.isRequest() && (flags & REQUEST) != 0;
+        if (requestShown) sig.append("request|");
         for (String v : order) {
             if (headerless && !v.equals("Pretty") && !v.equals("Raw") && !v.equals("Hex")) continue;
+            if (requestShown && v.equals("Render")) continue;
             boolean def = opensuite.ui.settings.InterfacePages.viewShownByDefault(v);
             boolean on = "Raw".equals(v) || (st == null ? def : st.getBool(opensuite.ui.settings.InterfacePages.viewKey(viewPrefix(), v, "show"), def));
             boolean wrap = st != null && st.getBool(opensuite.ui.settings.InterfacePages.viewKey(viewPrefix(), v, "wrap"), false);

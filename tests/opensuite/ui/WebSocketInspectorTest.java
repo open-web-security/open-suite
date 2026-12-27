@@ -19,6 +19,21 @@ public final class WebSocketInspectorTest {
     public void run() {
         Harness.suite("WebSocket Inspector");
 
+        Harness.test("an editor that shows requests and responses in turn has Render only for a response", () -> {
+            try {
+                SwingUtilities.invokeAndWait(() -> { try {
+                    MessageEditor ed = new MessageEditor(new SuiteContext(), MessageEditor.REQUEST | MessageEditor.RESPONSE, true);
+                    java.lang.reflect.Field f = MessageEditor.class.getDeclaredField("views");
+                    f.setAccessible(true);
+                    javax.swing.JTabbedPane views = (javax.swing.JTabbedPane) f.get(ed);
+                    ed.setMessage(new HttpService("example.test", 80, false), new HttpMessage("GET / HTTP/1.1\r\nHost: example.test\r\n\r\n".getBytes()));
+                    Expect.equal(views.indexOfTab("Render"), -1, "a request: no Render");
+                    ed.setMessage(new HttpService("example.test", 80, false), new HttpMessage("HTTP/1.1 200 OK\r\nContent-Type: text/html\r\nContent-Length: 2\r\n\r\nhi".getBytes()));
+                    Expect.isTrue(views.indexOfTab("Render") >= 0, "a response: Render");
+                } catch (ReflectiveOperationException e) { throw new RuntimeException(e); } });
+            } catch (Exception e) { throw new RuntimeException(e); }
+        });
+
         Harness.test("a WebSocket message shows a selection card, never HTTP sections, and Selection once chosen", () -> {
             try {
                 List<?>[] seen = new List<?>[3];
