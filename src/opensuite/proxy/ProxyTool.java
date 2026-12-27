@@ -317,13 +317,41 @@ public class ProxyTool implements ToolModule {
          * painted here rather than assembled from bordered panels, so there is
          * no second box around the chevron.
          */
+        /** The same shape in another colour: what the icon draws, filled with {@code colour}, at the screen's own scale. */
+        static Icon tinted(Icon icon, Color colour) {
+            return new Icon() {
+                @Override public int getIconWidth() { return icon.getIconWidth(); }
+                @Override public int getIconHeight() { return icon.getIconHeight(); }
+                @Override public void paintIcon(Component c, Graphics g, int x, int y) {
+                    Graphics2D g2 = (Graphics2D) g.create();
+                    double scale = Math.max(1, g2.getTransform().getScaleX());
+                    int w = (int) Math.ceil(getIconWidth() * scale), h = (int) Math.ceil(getIconHeight() * scale);
+                    if (w <= 0 || h <= 0) { g2.dispose(); return; }
+                    java.awt.image.BufferedImage img = new java.awt.image.BufferedImage(w, h, java.awt.image.BufferedImage.TYPE_INT_ARGB);
+                    Graphics2D ig = img.createGraphics();
+                    ig.scale(scale, scale);
+                    icon.paintIcon(c, ig, 0, 0);
+                    ig.setTransform(new java.awt.geom.AffineTransform());
+                    ig.setComposite(AlphaComposite.SrcIn);
+                    ig.setColor(colour);
+                    ig.fillRect(0, 0, w, h);
+                    ig.dispose();
+                    g2.translate(x, y);
+                    g2.scale(1 / scale, 1 / scale);
+                    g2.drawImage(img, 0, 0, null);
+                    g2.dispose();
+                }
+            };
+        }
+
         private static JComponent splitButton(JButton main, JButton menu, int width, boolean filled) {
             JPanel p = new JPanel(new BorderLayout(0, 0)) {
                 @Override protected void paintComponent(Graphics g) {
                     Graphics2D g2 = (Graphics2D) g.create();
                     g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
                     int w = getWidth(), h = getHeight(), arc = Theme.RADIUS;
-                    g2.setColor(filled ? Theme.BORDER : Theme.CARD);
+                    // The filled one is the main action: grey while there is nothing to act on, the accent while there is.
+                    g2.setColor(filled ? (main.isEnabled() ? Theme.ACCENT : Theme.BORDER) : Theme.CARD);
                     g2.fillRoundRect(0, 0, w - 1, h - 1, arc, arc);
                     if (!filled) {
                         g2.setColor(Theme.BORDER);
@@ -343,6 +371,19 @@ public class ProxyTool implements ToolModule {
             }
             p.add(main, BorderLayout.CENTER);
             p.add(menu, BorderLayout.EAST);
+            if (filled) {
+                // Its words, arrow and chevron are drawn on the accent in the accent's own text colour while it can be pressed.
+                Color normal = main.getForeground();
+                Icon icon = main.getIcon(), menuIcon = menu.getIcon();
+                java.beans.PropertyChangeListener follow = e -> {
+                    boolean on = main.isEnabled();
+                    main.setForeground(on ? Theme.ON_ACCENT : normal);
+                    if (icon != null) main.setIcon(on ? tinted(icon, Theme.ON_ACCENT) : icon);
+                    if (menuIcon != null) menu.setIcon(on ? tinted(menuIcon, Theme.ON_ACCENT) : menuIcon);
+                    p.repaint();
+                };
+                main.addPropertyChangeListener("enabled", follow);
+            }
             p.setPreferredSize(new Dimension(width, BUTTON_HEIGHT));
             p.setMaximumSize(p.getPreferredSize());
             return p;

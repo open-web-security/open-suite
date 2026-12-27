@@ -154,6 +154,52 @@ public final class InterceptMenuTest {
             finally { pool.shutdownNow(); }
         });
 
+        Harness.test("Forward is filled with the accent while a message is held, and grey when there is none", () -> {
+            ExecutorService pool = Executors.newSingleThreadExecutor();
+            try {
+                java.nio.file.Path dir = Files.createTempDirectory("ot-intercept-forward");
+                SuiteContext ctx = new SuiteContext();
+                ProxyServer server = new ProxyServer(ctx, dir);
+                ProxyTool.InterceptPanel[] panel = new ProxyTool.InterceptPanel[1];
+                SwingUtilities.invokeAndWait(() -> panel[0] = new ProxyTool.InterceptPanel(ctx, server));
+                java.util.function.Supplier<Integer> fill = () -> {
+                    JButton forward = null;
+                    for (JButton b : all(panel[0], JButton.class)) if ("Forward".equals(b.getText())) forward = b;
+                    Component split = forward.getParent();
+                    BufferedImage img = paint(split, split.getPreferredSize().width, split.getPreferredSize().height);
+                    return img.getRGB(4, img.getHeight() / 2) & 0xFFFFFF;
+                };
+                int[] before = new int[1];
+                SwingUtilities.invokeAndWait(() -> before[0] = fill.get());
+                Expect.isTrue(before[0] != (opensuite.ui.Theme.ACCENT.getRGB() & 0xFFFFFF), "nothing held: not the accent");
+                InterceptQueue.Pending held = new InterceptQueue.Pending(new HttpService("example.test", 80, false),
+                        new HttpMessage("GET / HTTP/1.1\r\nHost: example.test\r\n\r\n".getBytes()), true, null);
+                Future<InterceptQueue.Action> answer = pool.submit(() -> server.interceptQueue().submit(held));
+                long end = System.currentTimeMillis() + 20000;
+                int[] during = new int[1];
+                while (System.currentTimeMillis() < end) {
+                    SwingUtilities.invokeAndWait(() -> during[0] = fill.get());
+                    if (during[0] == (opensuite.ui.Theme.ACCENT.getRGB() & 0xFFFFFF)) break;
+                    Thread.sleep(20);
+                }
+                Expect.equal(Integer.toHexString(during[0]), Integer.toHexString(opensuite.ui.Theme.ACCENT.getRGB() & 0xFFFFFF), "held: the accent");
+                server.interceptQueue().releaseAll();
+                answer.get(5, TimeUnit.SECONDS);
+                int[] after = new int[1];
+                end = System.currentTimeMillis() + 5000;
+                while (System.currentTimeMillis() < end) {
+                    SwingUtilities.invokeAndWait(() -> after[0] = fill.get());
+                    if (after[0] == before[0]) break;
+                    Thread.sleep(20);
+                }
+                Expect.equal(Integer.toHexString(after[0]), Integer.toHexString(before[0]), "let go: grey again");
+            } catch (java.lang.reflect.InvocationTargetException e) {
+                if (e.getCause() instanceof Error err) throw err;
+                throw new RuntimeException(e.getCause());
+            } catch (Exception e) { throw new RuntimeException(e); }
+            finally { pool.shutdownNow(); }
+        });
+
         Harness.test("a WebSocket upgrade's response cannot be held from the menu", () -> {
             try {
                 java.nio.file.Path dir = Files.createTempDirectory("ot-intercept-menu-ws");
