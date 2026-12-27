@@ -121,6 +121,12 @@ public final class LiveAuditCountTest {
                     total.setAccessible(true);
                     Expect.equal(((javax.swing.JLabel) cap.get(d)).getText(), "Total audit items:", "the counts' caption");
                     Expect.equal(((javax.swing.JLabel) total.get(d)).getText(), "2", "two addresses");
+                    java.lang.reflect.Field er = DashboardTool.class.getDeclaredField("errorsRow");
+                    er.setAccessible(true);
+                    java.lang.reflect.Field ev = DashboardTool.class.getDeclaredField("progErrors");
+                    ev.setAccessible(true);
+                    Expect.isTrue(((java.awt.Component) er.get(d)).isVisible(), "Network errors shown for a scan");
+                    Expect.equal(((javax.swing.JLabel) ev.get(d)).getText(), "0", "none yet");
                     java.lang.reflect.Field pp = DashboardTool.class.getDeclaredField("playPauseBtn");
                     pp.setAccessible(true);
                     Expect.isTrue(((java.awt.Component) pp.get(d)).isVisible(), "a running scan can be paused from its header");

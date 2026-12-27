@@ -1221,14 +1221,18 @@ public class DashboardTool implements ToolModule {
     /** Task progress: the figures in one aligned column, 144px in. */
     private JPanel progressGrid() {
         requestsRow = kv(capRequests, PROGRESS_COLUMN, progRequests);
+        errorsRow = kv(Ui.bold("Network errors:"), PROGRESS_COLUMN, progErrors);
         return opensuite.ui.Sections.column(0,
                 opensuite.ui.Sections.fill(kv(capTotalItems, PROGRESS_COLUMN, progTotalItems)),
                 opensuite.ui.Sections.fill(kv(capItemsActive, PROGRESS_COLUMN, progItemsActive)),
                 opensuite.ui.Sections.fill(kv(capItemsDone, PROGRESS_COLUMN, progItemsDone)),
+                opensuite.ui.Sections.fill(errorsRow),
                 opensuite.ui.Sections.fill(requestsRow));
     }
 
-    private JPanel requestsRow;
+    private JPanel requestsRow, errorsRow;
+    /** A scan's audit requests that got no answer: the sum of its audit items' errors. */
+    private final JLabel progErrors = Ui.label("");
 
     private static void addKv(JPanel g, int row, String caption, JLabel value) {
         GridBagConstraints c = new GridBagConstraints();
@@ -2212,6 +2216,8 @@ public class DashboardTool implements ToolModule {
         private java.util.Map<String, Integer> issues = java.util.Map.of();
 
         AuditItem at(int r) { return r >= 0 && r < rows.size() ? rows.get(r) : null; }
+        /** The requests to the shown task's addresses that got no answer. */
+        int errors() { int n = 0; for (AuditItem it : rows) n += it.errors; return n; }
         opensuite.core.RuleProgress progress() { return byRules && shown != null ? shown.rules() : null; }
 
         private AuditItem item(String key) {
@@ -3154,6 +3160,10 @@ public class DashboardTool implements ToolModule {
         capItemsActive.setText(crawlTask ? "Responses processed:" : "Audit items in progress:");
         capItemsDone.setText(crawlTask ? "Responses queued:" : "Audit items completed:");
         if (requestsRow != null) requestsRow.setVisible(!crawlTask);
+        // A scan's network errors, from its audit items: only where it reports them, not for the live tasks.
+        boolean counted = !passive && !crawlTask && t.rules().known();
+        if (errorsRow != null) errorsRow.setVisible(counted);
+        if (counted) progErrors.setText(Integer.toString(auditItemsModel.errors()));
         // A scan says how far its audit has got as one rough percentage: a count of checks read as if
         // they were a list of static rules, when each is a set of live requests. The live tasks, which
         // have no end, keep their counts.
