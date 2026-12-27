@@ -69,7 +69,10 @@ public final class FilterDialogListenerTest {
             Expect.isFalse(f.test(entry(8080)), "another listener hidden");
             Expect.isTrue(f.test(entry(8081)), "its own shown");
             Expect.isFalse(f.isEverything(), "a filter in force");
-            Expect.isTrue(f.summary().endsWith("showing only listener 8081"), "the bar says so: " + f.summary());
+            Expect.equal(f.summary(), "Showing only listener 8081", "the bar says so");
+            f.extHideOn = true;
+            Expect.isTrue(f.summary().endsWith("; showing only listener 8081"), "after the other parts: " + f.summary());
+            f.extHideOn = false;
             Expect.equal(f.copy().listenerPort, " 8081 ", "copied");
             f.listenerPort = "ab";
             Expect.isFalse(f.test(entry(8080)), "text that is not a port: nothing came in on it");
@@ -96,7 +99,11 @@ public final class FilterDialogListenerTest {
                 Expect.equal(p.getText(), "", "Show all empties it");
                 p.setText("9");
                 button(d, "Revert changes").doClick(0);
-                Expect.equal(p.getText(), "8082", "Revert puts back what it opened with");
+                Expect.equal(p.getText(), "", "Revert puts back what the window opened with");
+            } finally { d.dispose(); }
+            FilterDialog again = FilterDialog.forProxyHistory(null, f, () -> { });
+            try {
+                Expect.equal(port(again).getText(), "8082", "opened again, it shows the port in force");
             } finally { d.dispose(); }
         }));
 
