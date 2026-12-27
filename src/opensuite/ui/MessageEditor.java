@@ -3172,6 +3172,13 @@ public class MessageEditor extends JPanel {
             addItem(inBrowser, "In current browser session", null, e -> MessageActions.openRequestInBrowser(this, service, req));
             menu.add(inBrowser);
             browser = true;
+            if (ctx != null) {
+                // Locate: what else in the project points at this address.
+                JMenu locate = sub("Locate");
+                String url = service.url() + req.path();
+                addItem(locate, "References", null, e -> opensuite.locator.ReferencesWindow.open(this, ctx, url));
+                menu.add(locate);
+            }
         }
         if (browser) menu.addSeparator();
 

@@ -319,6 +319,13 @@ public class HistoryContextMenu {
         addK(inBrowser, "In original session", null, () -> openInBrowser(first));
         addK(inBrowser, "In current browser session", null, () -> openInBrowser(first));
         menu.add(inBrowser);
+        if (first.service() != null && first.request() != null) {
+            // Locate: what else in the project points at this address.
+            JMenu locate = sub("Locate");
+            String url = first.service().url() + first.request().path();
+            addK(locate, "References", null, () -> opensuite.locator.ReferencesWindow.open(table, ctx, url));
+            menu.add(locate);
+        }
     }
 
     private static void clip(String s) { opensuite.ui.MessageActions.clip(s); }
