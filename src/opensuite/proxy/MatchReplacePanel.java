@@ -102,6 +102,13 @@ public class MatchReplacePanel extends JPanel {
         JTable table = new JTable(model);
         Ui.styleTable(table);
         Ui.exactWidths(table, widths);
+        if (!ws) {
+            // The Item column holds "Request header" and "Response header" whole in the font in use.
+            javax.swing.table.TableColumn item = table.getColumnModel().getColumn(1);
+            int need = Ui.widest(table.getFont(), "Request header", "Response header") + Ui.em(12);
+            item.setMinWidth(Math.max(item.getMinWidth(), need));
+            if (item.getPreferredWidth() < need) item.setPreferredWidth(need);
+        }
         table.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
 
         JButton add = Ui.button("Add", "add a rule");
