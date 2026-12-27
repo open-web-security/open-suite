@@ -115,6 +115,12 @@ public final class LiveAuditCountTest {
                     total.setAccessible(true);
                     Expect.equal(((javax.swing.JLabel) cap.get(d)).getText(), "Total audit items:", "the counts' caption");
                     Expect.equal(((javax.swing.JLabel) total.get(d)).getText(), "2", "two addresses");
+                    java.lang.reflect.Field pp = DashboardTool.class.getDeclaredField("playPauseBtn");
+                    pp.setAccessible(true);
+                    Expect.isTrue(((java.awt.Component) pp.get(d)).isVisible(), "a running scan can be paused from its header");
+                    scan.setState(ScanTask.State.FINISHED);
+                    right.invoke(d);
+                    Expect.isFalse(((java.awt.Component) pp.get(d)).isVisible(), "a finished one offers no play or pause");
                 } catch (ReflectiveOperationException e) { throw new RuntimeException(String.valueOf(e.getCause() == null ? e : e.getCause()), e); } });
             } catch (Exception e) { throw new RuntimeException(String.valueOf(e.getCause() == null ? e : e.getCause()), e); }
         });

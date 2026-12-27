@@ -3043,7 +3043,11 @@ public class DashboardTool implements ToolModule {
         }
 
         rightHeader.setText(t.number + ". " + t.title());
-        if (playPauseBtn != null) playPauseBtn.setKind(t.state() == ScanTask.State.RUNNING ? "pause" : "play");
+        if (playPauseBtn != null) {
+            playPauseBtn.setKind(t.state() == ScanTask.State.RUNNING ? "pause" : "play");
+            // A finished task has nothing to pause or resume, so the header offers neither.
+            playPauseBtn.setVisible(t.state() != ScanTask.State.FINISHED);
+        }
         boolean crawlKind = t.type() == ScanTask.Type.LIVE_ACTIVE;
         // A scan that crawls keeps the Live crawl view when it goes on to audit and when it is done.
         applyTabs(t == liveCrawl ? 0 : crawlKind || crawlScans.contains(t) ? 2 : 1);
