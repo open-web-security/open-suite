@@ -1104,6 +1104,9 @@ public class MessageEditor extends JPanel {
     /** The Pretty view's text component; tests drive it directly. */
     JTextPane prettyPane() { return prettyPane; }
 
+    /** The Raw view's text, for the tests. */
+    JTextArea rawArea() { return rawArea; }
+
     /** The editor holding the request a custom action works on: the paired request editor, or this one. */
     MessageEditor requestSource() { return paired != null ? paired : this; }
 
@@ -1178,18 +1181,31 @@ public class MessageEditor extends JPanel {
     private HeaderHiding.Shown prettyOf(HttpMessage m) {
         String text = textOf(m);
         if (editable || m == null) return new HeaderHiding.Shown(text, null);
+        hiddenAs = hideSignature();
+        return prettyShown(text, m.contentType(), headerless, prettyByDefault(),
+                hidingHeaders() ? HeaderHiding.listFor(settings(), m.isRequest()) : null);
+    }
+
+    private boolean prettyByDefault() { return ctx == null || ctx.settings().getBool("editor.display.prettyByDefault", true); }
+
+    /**
+     * What a read-only Pretty view shows for {@code text}: formatted when {@code pretty}, very long lines broken for display,
+     * the listed headers left out when {@code hide} is not null. It reads nothing of the editor, so a large message can be
+     * worked out away from the event thread.
+     */
+    private static HeaderHiding.Shown prettyShown(String text, String contentType, boolean headerless, boolean pretty,
+                                                  java.util.Set<String> hide) {
         String shown = text;
-        if (ctx == null || ctx.settings().getBool("editor.display.prettyByDefault", true)) {
-            try { shown = headerless ? PrettyPrint.body(text) : PrettyPrint.message(text, m.contentType()); }
+        if (pretty) {
+            try { shown = headerless ? PrettyPrint.body(text) : PrettyPrint.message(text, contentType); }
             catch (RuntimeException | StackOverflowError e) { shown = text; }   // formatting is decoration only
         }
         shown = PrettyPrint.wrapLongLines(shown, MAX_DISPLAY_LINE_CHARS);
         // Lines the formatting added carry no number; the message's own lines keep theirs.
         int[] numbers = PrettyPrint.sourceLines(text, shown);
-        hiddenAs = hideSignature();
         // The listed headers are left out here when hiding is on; Raw shows the message whole, and nothing in the message changes.
-        if (!hidingHeaders()) return new HeaderHiding.Shown(shown, numbers);
-        return HeaderHiding.collapse(shown, numbers, HeaderHiding.listFor(settings(), m.isRequest()));
+        if (hide == null) return new HeaderHiding.Shown(shown, numbers);
+        return HeaderHiding.collapse(shown, numbers, hide);
     }
 
     /** The tip of the mark that leaves the listed headers out of the Pretty view. */
@@ -1804,7 +1820,100 @@ public class MessageEditor extends JPanel {
     private String sideChosen;
     private LineGutter prettyGutter;
 
+    /**
+     * Above this many bytes a read-only message is turned into its documents away from the event thread. Building a Swing
+     * document costs about a second for every 12 MB whatever its kind, so a 100 MB response held the window still for nine
+     * seconds and more. The view shows a line saying it is being laid out, then the whole message, as before.
+     */
+    static final int BACKGROUND_LOAD_BYTES = 1 << 20;
+
+    /** Counts the loads, so a background load finished after another message was set is dropped. */
+    private int loadNumber;
+    /** The message each view holds the whole of, when it was laid out in the background (null when not). */
+    private HttpMessage prettyHolds, rawHolds;
+
+    private boolean loadsInBackground(HttpMessage m) {
+        return !editable && m != null && m.raw().length > BACKGROUND_LOAD_BYTES;
+    }
+
+    /** Fill the view on screen with {@code message}, laid out on a thread of its own; nothing else waits for it. */
+    private void loadInBackground() {
+        HttpMessage m = message;
+        int number = ++loadNumber;
+        Component on = views.getSelectedComponent();
+        boolean pretty = on == prettyView || on == null;
+        if (pretty ? prettyHolds == m : rawHolds == m) return;   // this view already holds the whole of it
+        java.nio.charset.Charset set = charsetOf(m);
+        shownIn = set;
+        String type = m.contentType();
+        boolean noHead = headerless, format = prettyByDefault();
+        java.util.Set<String> hide = hidingHeaders() ? HeaderHiding.listFor(settings(), m.isRequest()) : null;
+        String signature = hideSignature();
+        String waiting = "Laying out " + String.format(java.util.Locale.ROOT, "%.1f", m.raw().length / 1048576.0) + " MB...";
+        updating = true;
+        if (pretty) { prettyHolds = null; showDocument(styledDocument(waiting)); if (prettyGutter != null) prettyGutter.setNumbers(null); }
+        else { rawHolds = null; rawArea.setText(waiting); rawArea.setCaretPosition(0); }
+        updating = false;
+        Thread t = new Thread(() -> {
+            try {
+                String text = new String(m.raw(), set);
+                if (pretty) {
+                    HeaderHiding.Shown shown = prettyShown(text, type, noHead, format, hide);
+                    StyledDocument doc = styledDocument(lf(shown.text()));
+                    SwingUtilities.invokeLater(() -> {
+                        if (number != loadNumber || message != m) return;
+                        updating = true;
+                        hiddenAs = signature;
+                        showDocument(doc);
+                        if (prettyGutter != null) prettyGutter.setNumbers(shown.numbers());
+                        EditorKeys.forgetHistory(prettyPane);
+                        prettyHolds = m;
+                        updating = false;
+                        loaded();
+                    });
+                } else {
+                    javax.swing.text.PlainDocument doc = new javax.swing.text.PlainDocument();
+                    doc.insertString(0, text, null);
+                    SwingUtilities.invokeLater(() -> {
+                        if (number != loadNumber || message != m) return;
+                        updating = true;
+                        Document old = rawArea.getDocument();
+                        rawArea.setDocument(doc);
+                        if (old != doc) old.removeDocumentListener(editListener);
+                        doc.addDocumentListener(editListener);
+                        rawArea.setCaretPosition(0);
+                        EditorKeys.forgetHistory(rawArea);
+                        rawHolds = m;
+                        updating = false;
+                        loaded();
+                    });
+                }
+            } catch (javax.swing.text.BadLocationException | RuntimeException | OutOfMemoryError e) {
+                SwingUtilities.invokeLater(() -> {
+                    if (number != loadNumber || message != m) return;
+                    updating = true;
+                    String why = "This message could not be laid out: " + e;
+                    if (pretty) showDocument(styledDocument(why)); else rawArea.setText(why);
+                    updating = false;
+                });
+            }
+        }, "editor-layout");
+        t.setDaemon(true);
+        t.start();
+    }
+
+    /** A view has the whole of a large message now: the marks and highlights that look at its text run again. */
+    private void loaded() {
+        syncHideButton();
+        refreshViews();
+        if (!marks.isEmpty() || reflectionsOn() || !reflected.isEmpty()) highlightMatches(0);
+    }
+
     private void loadActiveFromMessage() {
+        prettyHolds = null;
+        rawHolds = null;
+        if (loadsInBackground(message)) { loadInBackground(); return; }
+        loadNumber++;   // a background load still under way is for an earlier message
         updating = true;
         String text = textOf(message);
         HeaderHiding.Shown prettyShown = prettyOf(message);
@@ -1875,6 +1984,12 @@ public class MessageEditor extends JPanel {
         if (left != null && left.component != selected) takeExtEdits(left);
         ExtView chosen = extViewOf(selected);
         if (chosen != null) chosen.tab.setMessage(service, message.copy());
+        if ((selected == prettyView || selected == rawView) && loadsInBackground(message)) {
+            loadInBackground();
+            syncHideButton();
+            refreshViews();
+            return;
+        }
         updating = true;
         if (selected == prettyView) {
             HeaderHiding.Shown prettyShown = prettyOf(message);
@@ -1960,6 +2075,7 @@ public class MessageEditor extends JPanel {
     /** Colour the Pretty view's headers and body without changing any bytes. */
     private void applySyntax() {
         StyledDocument doc = prettyPane.getStyledDocument();
+        if (doc.getLength() > MAX_DECORATE_CHARS) return;
         String text = textOf(doc);
         // A very large body is shown plain: colouring it walks every character
         // on the event thread and would freeze the interface.

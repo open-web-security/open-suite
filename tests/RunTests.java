@@ -103,6 +103,7 @@ public final class RunTests {
         new opensuite.extensions.LayoutNitsTest().run();
         new opensuite.extensions.PaneFitTest().run();
         new opensuite.ui.BinaryBodyNoteTest().run();
+        new opensuite.ui.LargeMessageTest().run();
         new opensuite.proxy.LabelFitTest().run();
         new opensuite.dashboard.NarrowDashboardTest().run();
         new opensuite.ui.EditorMenuTest().run();
