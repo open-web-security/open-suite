@@ -433,7 +433,8 @@ public class ProxyTool implements ToolModule {
                     case 3 -> ws ? "" : p.isRequest ? p.message.method() : p.relatedRequest == null ? "" : p.relatedRequest.method();
                     case 4 -> ws ? (p.webSocketUrl == null ? "" : p.webSocketUrl) : url(p);
                     case 5 -> ws || p.isRequest ? "" : String.valueOf(p.message.statusCode());
-                    default -> String.valueOf(drafts.containsKey(p) ? drafts.get(p).length : p.message.raw().length);
+                    // Length is the response's, as Status code is: a held request has neither yet.
+                    default -> !ws && p.isRequest ? "" : String.valueOf(drafts.containsKey(p) ? drafts.get(p).length : p.message.raw().length);
                 };
             }
             private String url(InterceptQueue.Pending p) {

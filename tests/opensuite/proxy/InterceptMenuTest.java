@@ -233,6 +233,12 @@ public final class InterceptMenuTest {
                     Thread.sleep(20);
                 }
                 Expect.equal(title[0], "Intercept \u2022", "held: the Intercept tab is marked, though another tab is on screen");
+                String[] length = new String[1];
+                SwingUtilities.invokeAndWait(() -> {
+                    for (JTable t : all(panel[0], JTable.class))
+                        if (t.getColumnCount() == 7 && "Length".equals(t.getColumnName(6)) && t.getRowCount() > 0) length[0] = String.valueOf(t.getValueAt(0, 6));
+                });
+                Expect.equal(length[0], "", "a held request has no length yet: Length is the response's");
                 Expect.isTrue(told.contains("proxy=true"), "and the Proxy's tab is told: " + told);
                 server.interceptQueue().releaseAll();
                 answer.get(5, TimeUnit.SECONDS);
