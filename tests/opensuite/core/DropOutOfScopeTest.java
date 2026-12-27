@@ -57,6 +57,63 @@ public final class DropOutOfScopeTest {
             } finally { s.remove(SuiteContext.DROP_OUT_OF_SCOPE); HttpClient.setGate(null); }
         });
 
+        Harness.test("a redirect out of the scope is not followed: not to another host, not to an excluded path, and a 307 body stays", () -> {
+            SuiteContext ctx = new SuiteContext();
+            Settings s = ctx.settings();
+            java.util.List<String> excludedSaw = java.util.Collections.synchronizedList(new java.util.ArrayList<>());
+            java.util.List<String> inSaw = java.util.Collections.synchronizedList(new java.util.ArrayList<>());
+            com.sun.net.httpserver.HttpServer out = null, in = null;
+            try {
+                out = com.sun.net.httpserver.HttpServer.create(new java.net.InetSocketAddress("127.0.0.1", 0), 0);
+                out.createContext("/", x -> {
+                    excludedSaw.add(x.getRequestMethod() + " " + x.getRequestURI() + " " + new String(x.getRequestBody().readAllBytes()));
+                    x.sendResponseHeaders(200, -1); x.close();
+                });
+                out.start();
+                int outPort = out.getAddress().getPort();
+                in = com.sun.net.httpserver.HttpServer.create(new java.net.InetSocketAddress("127.0.0.1", 0), 0);
+                in.createContext("/", x -> {
+                    String p = x.getRequestURI().getPath();
+                    inSaw.add(p);
+                    x.getRequestBody().readAllBytes();
+                    if (p.equals("/app/away")) { x.getResponseHeaders().add("Location", "http://127.0.0.1:" + outPort + "/collect"); x.sendResponseHeaders(307, -1); }
+                    else if (p.equals("/app/up")) { x.getResponseHeaders().add("Location", "/admin/secret"); x.sendResponseHeaders(302, -1); }
+                    else if (p.equals("/app/next")) { x.getResponseHeaders().add("Location", "/app/done"); x.sendResponseHeaders(302, -1); }
+                    else x.sendResponseHeaders(200, -1);
+                    x.close();
+                });
+                in.start();
+                int inPort = in.getAddress().getPort();
+                HttpService svc = new HttpService("127.0.0.1", inPort, false);
+                ctx.scope().include().add(Scope.Rule.prefix("http://127.0.0.1:" + inPort + "/app", false));
+                s.setBool(SuiteContext.DROP_OUT_OF_SCOPE, true);
+                HttpClient.Options opt = new HttpClient.Options();
+                opt.followRedirects = true;
+                HttpMessage post = new HttpMessage(("POST /app/away HTTP/1.1\r\nHost: 127.0.0.1:" + inPort
+                        + "\r\nContent-Type: application/x-www-form-urlencoded\r\nContent-Length: 15\r\n\r\npassword=secret").getBytes());
+                HttpClient.Result r = new HttpClient().send(svc, post, opt);
+                Expect.equal(r.response.statusCode(), 307, "the redirect itself is the answer");
+                Expect.equal(r.redirectsFollowed, 0, "not followed");
+                Expect.isTrue(r.note.contains("not followed"), "and it says why: " + r.note);
+                r = new HttpClient().send(svc, get("/app/up"), opt);
+                Expect.equal(r.response.statusCode(), 302, "a redirect to an excluded path on the same host is not followed either");
+                Expect.isTrue(!inSaw.contains("/admin/secret"), "the excluded path was not asked for: " + inSaw);
+                r = new HttpClient().send(svc, get("/app/next"), opt);
+                Expect.equal(r.response.statusCode(), 200, "a redirect inside the scope is followed");
+                Expect.isTrue(inSaw.contains("/app/done"), "to its target");
+                Expect.isTrue(excludedSaw.isEmpty(), "the excluded server was never contacted: " + excludedSaw);
+                s.remove(SuiteContext.DROP_OUT_OF_SCOPE);
+                r = new HttpClient().send(svc, post, opt);
+                Expect.equal(r.redirectsFollowed, 1, "with the option off, the redirect is followed as before");
+            } catch (java.io.IOException e) {
+                throw new RuntimeException(e);
+            } finally {
+                if (out != null) out.stop(0);
+                if (in != null) in.stop(0);
+                s.remove(SuiteContext.DROP_OUT_OF_SCOPE); HttpClient.setGate(null);
+            }
+        });
+
         Harness.test("a custom scope decides instead of the suite's, and is kept in the settings", () -> {
             SuiteContext ctx = new SuiteContext();
             Settings s = ctx.settings();

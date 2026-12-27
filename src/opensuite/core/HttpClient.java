@@ -494,6 +494,13 @@ public class HttpClient {
                     if (opt.session != null) for (String h : opt.session.credentialHeaders()) nr.removeHeader(h);
                 }
                 if (carried != null && !carried.isEmpty()) nr.setHeader("Cookie", carried);
+                // "Drop all out-of-scope requests" holds for every hop, as for the first request: a redirect the gate
+                // refuses is not followed, and the redirect itself is the answer.
+                String refused = opt.ungated ? null : refusedReason(to, nr);
+                if (refused != null) {
+                    r.note = "The redirect to " + to.url() + target + " was not followed: " + refused;
+                    break;
+                }
                 req = nr;
                 r.redirectsFollowed++;
             } catch (Exception e) {
