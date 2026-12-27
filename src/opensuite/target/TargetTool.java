@@ -20,6 +20,8 @@ public class TargetTool implements ToolModule {
     private final java.util.Map<SiteMap.Node, DefaultMutableTreeNode> treeNodes = new java.util.IdentityHashMap<>();
     private ItemsModel itemsModel;
     private JTable itemsTable;
+    /** The Contents table's status code column, by which it is sorted at first. */
+    static final int STATUS_COLUMN = 4;
     // One filter for the tree and the contents table.
     private final opensuite.proxy.HistoryFilter itemsFilter = opensuite.proxy.HistoryFilter.siteMapDefaults();
     private JButton itemsFilterButton;
@@ -278,7 +280,9 @@ public class TargetTool implements ToolModule {
             }
             return;
         }
-        for (SiteMap.Node child : sm.children.values()) {
+        java.util.List<SiteMap.Node> kids = new ArrayList<>(sm.children.values());
+        kids.sort(TargetTool::treeOrder);   // by name, as the tree is kept as it grows
+        for (SiteMap.Node child : kids) {
             if (!nodeVisible(child)) continue;
             DefaultMutableTreeNode c = new DefaultMutableTreeNode(child);
             treeNodes.put(child, c);
@@ -378,7 +382,7 @@ public class TargetTool implements ToolModule {
                         boolean takes = false, under = false;
                         for (SiteMap.Node child : n.children.values()) { if (child.label.startsWith("?")) takes = true; else under = true; }
                         try { if (n.entry != null && n.entry.hasParameters()) takes = true; } catch (RuntimeException ignore) { }
-                        setIcon(crawlPathsView ? SiteIcons.page(muted) : under ? SiteIcons.folder(muted)
+                        setIcon(crawlPathsView ? SiteIcons.page(muted) : under || n.folder ? SiteIcons.folder(muted)
                                 : takes ? SiteIcons.parameters(muted) : SiteIcons.page(muted));
                     }
                     // An item that was only seen, or a host or folder with nothing under it that was requested.
@@ -406,6 +410,11 @@ public class TargetTool implements ToolModule {
         Ui.exactWidths(itemsTable, 186, 73, 186, 73, 121, 73, 111, 186, 186, 113);
         Ui.centerCells(itemsTable);
         itemsTable.getColumnModel().getColumn(3).setCellRenderer(new Ui.TickRenderer());
+        // Sorted by status code at first, the items that were only linked to (no status yet) after those that were requested.
+        opensuite.ui.NumberSorter<ItemsModel> itemsSorter = new opensuite.ui.NumberSorter<>(itemsModel);
+        itemsSorter.setComparator(STATUS_COLUMN, ItemsModel.STATUS_ORDER);
+        itemsSorter.setSortKeys(java.util.List.of(new RowSorter.SortKey(STATUS_COLUMN, SortOrder.ASCENDING)));
+        itemsTable.setRowSorter(itemsSorter);
 
         reqView = new MessageEditor(ctx, MessageEditor.REQUEST, false);
         respView = new MessageEditor(ctx, MessageEditor.RESPONSE, false);
@@ -612,13 +621,24 @@ public class TargetTool implements ToolModule {
         if (!i.host().equalsIgnoreCase(n.service.host()) || i.service().port() != n.service.port() || i.service().secure() != n.service.secure()) return false;
         if (n.isHost) return true;
         String prefix = n.path == null ? "" : n.path;
-        if (prefix.isEmpty() || (i.path() != null && i.path().startsWith(prefix))) return true;
+        if (prefix.isEmpty()) return true;
+        if (at(i.path(), n, prefix)) return true;
         for (String location : i.locations()) {
             // A location is written as its path, with the parameter after it in square brackets when there is one.
             int cut = location.indexOf(" [");
-            if ((cut < 0 ? location : location.substring(0, cut)).startsWith(prefix)) return true;
+            if (at(cut < 0 ? location : location.substring(0, cut), n, prefix)) return true;
         }
         return false;
+    }
+
+    /** Whether an address belongs under a node: anything below a folder; a page's own address, with or without its query. */
+    private static boolean at(String path, SiteMap.Node n, String prefix) {
+        if (path == null) return false;
+        if (n.folder) return path.startsWith(prefix.endsWith("/") ? prefix : prefix + "/") || path.equals(prefix);
+        int q = path.indexOf('?');
+        String bare = q < 0 ? path : path.substring(0, q);
+        // A page that also stands for the folders below it in an older map (a node made before pages and folders were kept apart).
+        return bare.equals(prefix) || (!n.children.isEmpty() && n.children.keySet().stream().anyMatch(k -> !k.startsWith("?")) && bare.startsWith(prefix + "/"));
     }
 
     private void refreshIssues() {
@@ -830,7 +850,7 @@ public class TargetTool implements ToolModule {
                 if (!visible) continue;
                 childTn = new DefaultMutableTreeNode(child);
                 treeNodes.put(child, childTn);
-                treeModel.insertNodeInto(childTn, tn, tn.getChildCount());
+                treeModel.insertNodeInto(childTn, tn, sortedPlace(tn, child));
             } else if (!visible) {
                 // A new exchange can take a node out of view (a folder that is
                 // now all not-found items, say); a later one can bring it back.
@@ -840,6 +860,26 @@ public class TargetTool implements ToolModule {
             }
             sync(child);
         }
+    }
+
+    /** Where a node goes among those already under its parent in the tree: by name, as the site map lists them. */
+    private static int sortedPlace(DefaultMutableTreeNode parent, SiteMap.Node child) {
+        int at = 0;
+        for (; at < parent.getChildCount(); at++) {
+            Object o = ((DefaultMutableTreeNode) parent.getChildAt(at)).getUserObject();
+            if (o instanceof SiteMap.Node n && treeOrder(n, child) > 0) break;
+        }
+        return at;
+    }
+
+    /** The order of two nodes under one parent: hosts by address, then names without regard to case, a page before a folder of the same name. */
+    static int treeOrder(SiteMap.Node a, SiteMap.Node b) {
+        String x = a.isHost && a.service != null ? a.service.url() : a.label, y = b.isHost && b.service != null ? b.service.url() : b.label;
+        int c = x.compareToIgnoreCase(y);
+        if (c != 0) return c;
+        c = x.compareTo(y);
+        if (c != 0) return c;
+        return Boolean.compare(a.folder, b.folder);
     }
 
     private void removeTreeNodes(SiteMap.Node n) {
@@ -1062,6 +1102,8 @@ public class TargetTool implements ToolModule {
         final LogEntry le = node.entry;
         final boolean single = le != null && node.children.isEmpty();
 
+        javax.swing.tree.TreePath here = tree.getSelectionPath();
+        if (here != null && tree.isExpanded(here)) addItem(menu, "Collapse branch", () -> tree.collapsePath(here));
         addItem(menu, "Expand branch", () -> expandBranch(node));
         addItem(menu, "Expand requested items", () -> expandRequested(node));
         menu.addSeparator();
@@ -1294,9 +1336,16 @@ public class TargetTool implements ToolModule {
         return mi;
     }
 
-    private static class ItemsModel extends AbstractTableModel {
+    static class ItemsModel extends AbstractTableModel {
         private final String[] cols = {"Host", "Method", "URL", "Params", "Status code", "Length", "MIME type", "Title",
                 "Notes", "Time requested"};
+
+        /** Status codes in number order, an item with none (only linked to, not requested) after every one that has one. */
+        static final java.util.Comparator<Object> STATUS_ORDER = (a, b) -> {
+            boolean na = a == null || String.valueOf(a).isBlank(), nb = b == null || String.valueOf(b).isBlank();
+            if (na || nb) return na == nb ? 0 : na ? 1 : -1;
+            return opensuite.ui.NumberSorter.NATURAL.compare(a, b);
+        };
         private final java.text.SimpleDateFormat stamp = new java.text.SimpleDateFormat("HH:mm:ss d MMM yyyy");
         private List<LogEntry> all = new ArrayList<>();
         private List<LogEntry> entries = new ArrayList<>();

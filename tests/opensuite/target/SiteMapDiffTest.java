@@ -50,9 +50,9 @@ public final class SiteMapDiffTest {
             m.add(item("GET", "/b", 200, "b"));
             SiteMap.Node host = m.root().children.values().iterator().next();
             Expect.equal(host.entries().size(), 4, "four items to begin with");
-            Expect.isTrue(m.remove(host.children.get("a")), "the folder was in the map");
+            Expect.isTrue(m.remove(host.children.get("a/")), "the folder was in the map");
             Expect.equal(host.entries().size(), 2, "the two under the folder are gone");
-            Expect.isTrue(!host.children.containsKey("a") && host.children.containsKey("b"), "its neighbour stays");
+            Expect.isTrue(!host.children.containsKey("a/") && host.children.containsKey("b"), "its neighbour stays");
             Expect.isTrue(m.remove(host) && m.root().children.isEmpty(), "a host goes whole");
             LogEntry old = item("GET", "/gone", 200, "g");
             old.setOffSiteMap(true);

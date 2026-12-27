@@ -23,7 +23,10 @@ public final class TargetIssuesTest {
     private static SiteMap.Node node(HttpService service, String path) {
         SiteMap.Node n = new SiteMap.Node(path == null ? service.host() : path, path == null);
         n.service = service;
-        n.path = path == null ? "" : path;
+        // A path ending in a slash stands for a folder, as the site map makes one.
+        boolean folder = path != null && path.length() > 1 && path.endsWith("/");
+        n.folder = folder;
+        n.path = path == null ? "" : folder ? path.substring(0, path.length() - 1) : path;
         return n;
     }
 
@@ -104,6 +107,45 @@ public final class TargetIssuesTest {
                 } catch (ReflectiveOperationException x) { throw new RuntimeException(x); } });
                 Expect.isTrue(after[0], "with a finding, its host is in the site map");
                 Expect.equal(shown[0], 1, "and chosen, it shows its finding");
+            } catch (Exception x) { throw new RuntimeException(String.valueOf(x.getCause() == null ? x : x.getCause().getMessage()), x); }
+        });
+
+        Harness.test("the site map lists / as a page, keeps a page and a folder of one name apart, and sorts by name", () -> {
+            SiteMap m = new SiteMap();
+            HttpService shop = HttpService.of("shop.test", 80, false);
+            for (String p : new String[] { "/search?q=x", "/products?cat=1", "/products/item?id=7", "/", "/Admin/", "/api/items", "/login" }) {
+                m.add(new opensuite.core.LogEntry("proxy", shop, new opensuite.core.HttpMessage(("GET " + p + " HTTP/1.1\r\nHost: shop.test\r\n\r\n").getBytes(java.nio.charset.StandardCharsets.ISO_8859_1))));
+            }
+            SiteMap.Node host = m.root().children.values().iterator().next();
+            Expect.isTrue(host.children.containsKey("/") && !host.children.get("/").folder, "/ is a page under the host");
+            SiteMap.Node page = host.children.get("products"), folder = host.children.get("products/");
+            Expect.isTrue(page != null && !page.folder && page.children.keySet().stream().allMatch(k -> k.startsWith("?")), "products the page, with its queries under it");
+            Expect.isTrue(folder != null && folder.folder && folder.children.containsKey("item"), "products the folder, with item under it");
+            Expect.isTrue(host.children.get("Admin/").folder, "a path ending in a slash is a folder");
+            java.util.List<SiteMap.Node> kids = new java.util.ArrayList<>(host.children.values());
+            kids.sort(TargetTool::treeOrder);
+            java.util.List<String> names = new java.util.ArrayList<>();
+            for (SiteMap.Node k : kids) names.add(k.label + (k.folder ? "/" : ""));
+            Expect.equal(names, java.util.List.of("/", "Admin/", "api/", "login", "products", "products/", "search"), "by name, whatever the case, the page before the folder");
+            // A finding at the page is under the page and not under the folder of the same name, and the other way round.
+            Issue atPage = issue("X", shop, "/products?cat=1", "Live audit"), atItem = issue("Y", shop, "/products/item?id=7", "Live audit"), atRoot = issue("Z", shop, "/", "Live audit");
+            Expect.isTrue(TargetTool.issueUnder(atPage, page) && !TargetTool.issueUnder(atPage, folder), "the page's finding");
+            Expect.isTrue(TargetTool.issueUnder(atItem, folder) && !TargetTool.issueUnder(atItem, page), "the folder's finding");
+            Expect.isTrue(TargetTool.issueUnder(atRoot, host.children.get("/")) && !TargetTool.issueUnder(atItem, host.children.get("/")), "/ has its own findings only");
+        });
+
+        Harness.test("the contents are sorted by status code at first, an item never requested after the rest", () -> {
+            java.util.List<Object> codes = new java.util.ArrayList<>(java.util.List.of("302", "", "200", "500", "404", "200"));
+            codes.sort(TargetTool.ItemsModel.STATUS_ORDER);
+            Expect.equal(codes, java.util.List.of("200", "200", "302", "404", "500", ""), "numbers in order, the blank last");
+            try {
+                TargetTool target = new TargetTool();
+                javax.swing.SwingUtilities.invokeAndWait(() -> { opensuite.ui.Theme.install(); target.init(new SuiteContext()); target.tabs(); });
+                java.lang.reflect.Field it = TargetTool.class.getDeclaredField("itemsTable");
+                it.setAccessible(true);
+                java.util.List<? extends javax.swing.RowSorter.SortKey> keys = ((javax.swing.JTable) it.get(target)).getRowSorter().getSortKeys();
+                Expect.isTrue(!keys.isEmpty() && keys.get(0).getColumn() == TargetTool.STATUS_COLUMN && keys.get(0).getSortOrder() == javax.swing.SortOrder.ASCENDING,
+                        "the table starts sorted by status code, low to high: " + keys);
             } catch (Exception x) { throw new RuntimeException(String.valueOf(x.getCause() == null ? x : x.getCause().getMessage()), x); }
         });
 

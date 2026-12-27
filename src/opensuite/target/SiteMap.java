@@ -18,6 +18,8 @@ public class SiteMap {
     public static class Node {
         public final String label;
         public final boolean isHost;
+        /** A folder: a path with pages under it. A page of the same name beside it is a node of its own. */
+        public boolean folder;
         public HttpService service;
         public String path = "";
         public LogEntry entry;              // representative leaf request, if any
@@ -114,12 +116,27 @@ public class SiteMap {
 
         String path = e.requestPath();
         String[] parts = path.split("/");
+        // The last name of a path is a page, the ones before it folders, so /products and /products/item are two nodes
+        // named products: a page and a folder. A path ending in a slash is a folder of its own, and / is a page under the host.
+        int last = parts.length - 1;
+        while (last >= 0 && parts[last].isEmpty()) last--;
+        boolean endsAsFolder = path.endsWith("/") && last >= 0;
         Node cur = host;
+        if (last < 0) {
+            cur = host.children.computeIfAbsent("/", k -> {
+                Node n = new Node("/", false);
+                n.service = e.service();
+                n.path = "/";
+                return n;
+            });
+            cur.put(e);
+        }
         StringBuilder acc = new StringBuilder();
         int depth = 0;
         for (int i = 0; i < parts.length; i++) {
             String p = parts[i];
             if (p.isEmpty()) continue;
+            boolean folderHere = i < last || endsAsFolder;
             if (++depth == MAX_DEPTH) {
                 // A path this deep is folded into one last node named by the rest of the path,
                 // so the tree stays shallow (the tree code recurses once per level).
@@ -130,11 +147,14 @@ public class SiteMap {
                 }
                 p = rest.toString();
                 i = parts.length;
+                folderHere = endsAsFolder;
             }
             acc.append('/').append(p);
             final String seg = p;
-            Node child = cur.children.computeIfAbsent(seg, k -> {
+            final boolean isFolder = folderHere;
+            Node child = cur.children.computeIfAbsent(isFolder ? seg + "/" : seg, k -> {
                 Node n = new Node(seg, false);
+                n.folder = isFolder;
                 n.service = e.service();
                 n.path = acc.toString();
                 return n;
