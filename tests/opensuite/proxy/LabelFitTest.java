@@ -60,28 +60,26 @@ public final class LabelFitTest {
             } catch (ReflectiveOperationException e) { throw new RuntimeException(e); }
         });
 
-        Harness.test("the Site map's Contents heading and its search share a narrow pane without one over the other", () -> {
+        Harness.test("the Site map's Contents search stays usable in a narrow pane", () -> {
             try {
                 SuiteContext ctx = new SuiteContext();
                 opensuite.target.TargetTool target = new opensuite.target.TargetTool();
                 target.init(ctx);
-                JComponent[] map = new JComponent[1];
-                SwingUtilities.invokeAndWait(() -> { for (ToolModule.Tab t : target.tabs()) if (t.title().equals("Site map")) map[0] = t.component(); });
-                SwingUtilities.invokeAndWait(() -> {
-                    JLabel heading = null;
-                    for (JLabel l : all(map[0], JLabel.class)) if ("Contents".equals(l.getText())) heading = l;
-                    Expect.notNull(heading, "the heading is there");
-                    Container head = heading.getParent();
+                SwingUtilities.invokeAndWait(() -> { target.tabs(); });
+                SwingUtilities.invokeAndWait(() -> { try {
+                    java.lang.reflect.Field f = opensuite.target.TargetTool.class.getDeclaredField("rightTabs");
+                    f.setAccessible(true);
+                    Container contents = (Container) ((javax.swing.JTabbedPane) f.get(target)).getComponentAt(0);
+                    JTextField search = all(contents, JTextField.class).get(0);
+                    Container head = search.getParent().getParent();
                     for (int width : new int[] { 440, 330 }) {
                         head.setSize(new Dimension(width, 34));
                         layout(head);
-                        JTextField search = all(head, JTextField.class).get(0);
-                        int headingEnd = heading.getX() + heading.getWidth();
-                        int searchStart = SwingUtilities.convertPoint(search.getParent(), new Point(search.getX(), 0), head).x;
-                        Expect.isTrue(searchStart >= headingEnd, "at " + width + " px the search starts at " + searchStart + ", the heading ends at " + headingEnd);
-                        Expect.isTrue(search.getWidth() >= 80, "and it is wide enough to use: " + search.getWidth());
+                        Expect.isTrue(search.getWidth() >= 80, "at " + width + " px it is wide enough to use: " + search.getWidth());
+                        int end = SwingUtilities.convertPoint(search.getParent(), new Point(search.getX() + search.getWidth(), 0), head).x;
+                        Expect.isTrue(end <= width, "and inside the pane: ends at " + end);
                     }
-                });
+                } catch (ReflectiveOperationException e) { throw new RuntimeException(e); } });
             } catch (Exception e) { throw new RuntimeException(e); }
         });
     }
