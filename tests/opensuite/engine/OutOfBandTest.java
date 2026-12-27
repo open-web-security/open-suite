@@ -76,6 +76,17 @@ public final class OutOfBandTest {
     public void run() {
         Harness.suite("Out-of-band checks");
 
+        Harness.test("silences of the server during the audit are told with their times; none, nothing is said", () -> {
+            Expect.isTrue(OutOfBand.gaps(java.util.List.of()) == null, "none");
+            java.time.ZonedDateTime t = java.time.ZonedDateTime.of(2026, 12, 27, 11, 2, 10, 0, java.time.ZoneId.systemDefault());
+            long a = t.toInstant().toEpochMilli();
+            String said = OutOfBand.gaps(java.util.List.of(new opensuite.proxy.EngineRelay.Outage(a, a + 24_000)));
+            Expect.isTrue(said.contains("from 11:02:10 until 11:02:34, when it answered again"), "from when to when: " + said);
+            Expect.isTrue(said.contains("may be missing"), "and that findings may be missing");
+            String two = OutOfBand.gaps(java.util.List.of(new opensuite.proxy.EngineRelay.Outage(a, a + 1000), new opensuite.proxy.EngineRelay.Outage(a + 60_000, a + 70_000)));
+            Expect.isTrue(two.contains("11:02:10 until 11:02:11 and from 11:03:10 until 11:03:20"), "each silence: " + two);
+        });
+
         Harness.test("an engine with no server is given the Collaborator's, registers, and only then are its active rules told to use it", () -> {
             try (Engine e = new Engine("")) {
                 OutOfBand.Outcome done = apply(e, false, "https://oast.example/", "s3cret");

@@ -1130,6 +1130,9 @@ public final class ZapScanner {
     /** Whether this scan's audit has the engine's out-of-band checks in use: its end then asks the server what called. */
     private volatile boolean outOfBand;
 
+    /** When this scan's audit set up its out-of-band checks: the server's silences from then on are its own. */
+    private volatile long outOfBandFrom;
+
     /**
      * Give the engine's out-of-band checks the Collaborator's server, or turn them off where the Collaborator is turned off
      * (an earlier scan may have turned them on). They are said to be in use only when the engine is registered with the
@@ -1137,6 +1140,7 @@ public final class ZapScanner {
      */
     void applyOutOfBand(ScanTask task) {
         outOfBand = false;
+        outOfBandFrom = System.currentTimeMillis();
         try {
             boolean off = "none".equals(ctx.settings().get("oast.mode", "default"));
             String server = ctx.collaborator().serverInUse();
@@ -1165,6 +1169,12 @@ public final class ZapScanner {
         try {
             String missed = OutOfBand.settle(api, opensuite.proxy.EngineRelay::outOfBandAnswers, opensuite.proxy.EngineRelay::outOfBandFault,
                     task::cancelled, OutOfBand.SETTLE_MS);
+            String gaps = OutOfBand.gaps(opensuite.proxy.EngineRelay.outOfBandOutages(outOfBandFrom));
+            if (gaps != null) {
+                task.log(gaps);
+                task.setCaution("out-of-band findings may be missing", gaps);
+                ctx.alert("scanner", "Scan " + task.number + ": " + gaps);
+            }
             if (missed != null) {
                 task.log(missed);
                 task.setCaution("out-of-band findings may be missing", missed);

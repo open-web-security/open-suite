@@ -296,6 +296,38 @@ public final class EngineRelayTest {
             finally { EngineRelay.outOfBandServer(null); }
         });
 
+        Harness.test("a time the out-of-band server stopped answering and came back is remembered, from when to when", () -> {
+            HttpClient.closeIdle();
+            com.sun.net.httpserver.HttpServer back = null;
+            try {
+                EngineRelay r = relay();
+                int port;
+                try (ServerSocket none = new ServerSocket(0, 1, InetAddress.getLoopbackAddress())) { port = none.getLocalPort(); }
+                String host = "127.0.0.1:" + port;
+                EngineRelay.outOfBandServer(opensuite.core.HttpService.parse("http://" + host));
+                long from = System.currentTimeMillis();
+                try (Socket t = to(r)) {
+                    write(t, "GET http://" + host + "/poll HTTP/1.1\r\nHost: " + host + "\r\n" + password(r) + "\r\n");
+                    read(t.getInputStream());
+                }
+                Expect.isTrue(EngineRelay.outOfBandOutages(from).isEmpty(), "while it is still down, nothing is told yet");
+                back = com.sun.net.httpserver.HttpServer.create(new java.net.InetSocketAddress("127.0.0.1", port), 0);
+                back.createContext("/", x -> { byte[] b = "{}".getBytes(); x.sendResponseHeaders(200, b.length); x.getResponseBody().write(b); x.close(); });
+                back.start();
+                try (Socket t = to(r)) {
+                    write(t, "GET http://" + host + "/poll HTTP/1.1\r\nHost: " + host + "\r\n" + password(r) + "\r\n");
+                    read(t.getInputStream());
+                }
+                java.util.List<EngineRelay.Outage> gaps = EngineRelay.outOfBandOutages(from);
+                Expect.equal(gaps.size(), 1, "back again: the silence is told");
+                Expect.isTrue(gaps.get(0).from() >= from && gaps.get(0).to() >= gaps.get(0).from(), "from when to when");
+                long later = System.currentTimeMillis() + 1;
+                Thread.sleep(5);
+                Expect.isTrue(EngineRelay.outOfBandOutages(later).isEmpty(), "and not to a scan that starts after its last unanswered request");
+            } catch (Exception e) { throw new RuntimeException(e); }
+            finally { if (back != null) back.stop(0); EngineRelay.outOfBandServer(null); }
+        });
+
         Harness.test("a DNS override holds for the engine's traffic", () -> {
             HttpClient.closeIdle();
             Settings s = new SuiteContext().settings();

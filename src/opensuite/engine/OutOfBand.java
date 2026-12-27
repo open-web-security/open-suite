@@ -98,6 +98,23 @@ final class OutOfBand {
                 : "The Collaborator server could not be asked what called back (" + failed + "). Out-of-band findings of this scan may be missing.";
     }
 
+    /**
+     * What the tester should know of the times the server stopped answering while the audit ran and came back before its end,
+     * or null when there were none. A call back that came meanwhile was not heard, so findings may be missing.
+     */
+    static String gaps(java.util.List<opensuite.proxy.EngineRelay.Outage> outages) {
+        if (outages == null || outages.isEmpty()) return null;
+        java.time.format.DateTimeFormatter clock = java.time.format.DateTimeFormatter.ofPattern("HH:mm:ss").withZone(java.time.ZoneId.systemDefault());
+        StringBuilder b = new StringBuilder("The Collaborator server did not answer ");
+        for (int i = 0; i < outages.size(); i++) {
+            opensuite.proxy.EngineRelay.Outage o = outages.get(i);
+            if (i > 0) b.append(i == outages.size() - 1 ? " and " : ", ");
+            b.append("from ").append(clock.format(java.time.Instant.ofEpochMilli(o.from())))
+             .append(" until ").append(clock.format(java.time.Instant.ofEpochMilli(o.to())));
+        }
+        return b.append(", when it answered again. A call back in that time was not heard: out-of-band findings of this scan may be missing.").toString();
+    }
+
     private static String tidy(String server) {
         String s = server == null ? "" : server.strip();
         while (s.endsWith("/")) s = s.substring(0, s.length() - 1);

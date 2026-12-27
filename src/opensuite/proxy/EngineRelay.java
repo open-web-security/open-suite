@@ -61,15 +61,49 @@ public final class EngineRelay {
      * client's own three addresses on that server are let by; anything else the engine sends there is judged as ever.
      */
     public static void outOfBandServer(HttpService svc) {
-        if (!java.util.Objects.equals(outOfBand, svc)) outOfBandFault = "";
+        if (!java.util.Objects.equals(outOfBand, svc)) { outOfBandFault = ""; forgetSilence(); }
         outOfBand = svc;
     }
+
+    /** Another server: a silence of the one before is not this one's. */
+    private static synchronized void forgetSilence() { downSince = 0; lastUnanswered = 0; }
 
     /** How many of the engine's requests to its out-of-band server have been answered well, since Open Suite started. */
     public static long outOfBandAnswers() { return outOfBandAnswers.get(); }
 
     /** Why the engine's last request to its out-of-band server came to nothing, or empty when it was answered well. */
     public static String outOfBandFault() { return outOfBandFault; }
+
+    /**
+     * A time the engine's out-of-band server did not answer: from its first unanswered request to the request it answered
+     * again, and when the last unanswered one was, which tells which scan it belongs to.
+     */
+    public record Outage(long from, long to, long lastUnanswered) {
+        public Outage(long from, long to) { this(from, to, to); }
+    }
+
+    private static final java.util.List<Outage> outages = new java.util.ArrayList<>();
+    private static long downSince, lastUnanswered;
+
+    /** Note how the engine's request to its out-of-band server went, at {@code now}: when it stopped answering, and when it was back. */
+    public static synchronized void outOfBandAnswered(boolean answered, long now) {
+        if (!answered) { if (downSince == 0) downSince = now; lastUnanswered = now; return; }
+        if (downSince != 0) {
+            outages.add(new Outage(downSince, now, lastUnanswered));
+            if (outages.size() > 100) outages.remove(0);
+            downSince = 0;
+        }
+    }
+
+    /**
+     * The times the out-of-band server stopped answering and came back, with a request unanswered at {@code since} or later;
+     * one still going is not among them.
+     */
+    public static synchronized java.util.List<Outage> outOfBandOutages(long since) {
+        java.util.List<Outage> out = new java.util.ArrayList<>();
+        for (Outage o : outages) if (o.lastUnanswered() >= since) out.add(o);
+        return out;
+    }
 
     static boolean toOutOfBand(HttpService svc, HttpMessage request) {
         HttpService o = outOfBand;
@@ -216,6 +250,7 @@ public final class EngineRelay {
             int status = r.ok() ? r.response.statusCode() : 0;
             if (status >= 200 && status < 300) { outOfBandAnswers.incrementAndGet(); outOfBandFault = ""; }
             else outOfBandFault = r.ok() ? "it answered " + status : String.valueOf(r.error);
+            outOfBandAnswered(status >= 200 && status < 300, System.currentTimeMillis());
         }
         // A server that cannot be reached: the engine sees the connection end, as it would have trying the server itself.
         if (!r.ok()) return false;
