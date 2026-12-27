@@ -135,7 +135,7 @@ public final class EngineLogin {
                 ZapApi.History h = api.messagesAfter(from, 500);
                 for (JsonValue m : h.messages()) {
                     if (!ZapApi.LOGIN_TRAFFIC.equals(ZapApi.str(m, "type"))) continue;
-                    Seen s = seen(new ZapApi.Recorded(ZapApi.str(m, "type"), ZapApi.str(m, "requestHeader"), ZapApi.str(m, "requestBody"),
+                    Seen s = seen(new ZapApi.Recorded(ZapApi.str(m, "type"), opensuite.proxy.EngineRelay.withoutOwnCredential(ZapApi.str(m, "requestHeader")), ZapApi.str(m, "requestBody"),
                             ZapApi.str(m, "responseHeader"), ZapApi.str(m, "responseBody")));
                     if (s != null && sites.contains(s.service().url())) seen.add(s);
                 }

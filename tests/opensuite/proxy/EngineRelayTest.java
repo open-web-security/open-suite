@@ -192,6 +192,18 @@ public final class EngineRelayTest {
     public void run() {
         Harness.suite("engine relay");
 
+        Harness.test("a recorded request loses the relay's own password, and keeps a Proxy-Authorization the tester set", () -> {
+            try {
+                EngineRelay r = EngineRelay.shared();
+                String own = "Basic " + java.util.Base64.getEncoder().encodeToString((r.user() + ":" + r.password()).getBytes(java.nio.charset.StandardCharsets.ISO_8859_1));
+                String headers = "GET http://shop.test/ HTTP/1.1\r\nHost: shop.test\r\nProxy-Authorization: " + own + "\r\nAccept: */*\r\n\r\n";
+                String cleaned = EngineRelay.withoutOwnCredential(headers);
+                Expect.isFalse(cleaned.contains("Proxy-Authorization"), "the relay's own is gone: " + cleaned);
+                Expect.isTrue(cleaned.contains("Host: shop.test\r\nAccept: */*\r\n\r\n"), "the rest as it was");
+                String users = "GET / HTTP/1.1\r\nHost: shop.test\r\nProxy-Authorization: Basic dGVzdGVyOnNlY3JldA==\r\n\r\n";
+                Expect.equal(EngineRelay.withoutOwnCredential(users), users, "the tester's own stays");
+            } catch (Exception e) { throw new RuntimeException(e); }
+        });
         Harness.test("without its password the relay sends nothing on, and asks for it on the same connection", () -> {
             HttpClient.closeIdle();
             try (Origin o = new Origin(null)) {

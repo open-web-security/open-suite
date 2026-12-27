@@ -41,7 +41,7 @@ public final class EngineRelay {
     public static final String REALM = "Open Suite engine";
     private static final int IDLE_MS = 120_000;
 
-    private static EngineRelay shared;
+    private static volatile EngineRelay shared;
 
     /** How long a request the relay sends on may take, in seconds, as the engine was told; 0 is for ever, below 0 Open Suite's own timeouts. */
     private static volatile int timeoutSecs = -1;
@@ -261,6 +261,26 @@ public final class EngineRelay {
         } catch (IOException ignored) {
             // Either side closing ends it.
         }
+    }
+
+    /**
+     * A request's header block as the engine recorded it, without the line that gives this relay's password: the engine adds it
+     * for the relay alone, and it must not travel on with a copy of the request (to Repeater, an export, an outside fetch). Any
+     * other Proxy-Authorization, one the tester set, is left as it is.
+     */
+    public static String withoutOwnCredential(String headers) {
+        EngineRelay r = shared;
+        if (headers == null || r == null) return headers;
+        String own = new String(r.expected, StandardCharsets.ISO_8859_1);
+        StringBuilder out = new StringBuilder(headers.length());
+        for (String line : headers.split("(?<=\n)")) {
+            String bare = line.strip();
+            int colon = bare.indexOf(':');
+            if (colon > 0 && bare.substring(0, colon).trim().equalsIgnoreCase("Proxy-Authorization")
+                    && bare.substring(colon + 1).trim().equals(own)) continue;
+            out.append(line);
+        }
+        return out.toString();
     }
 
     /** Whether the request gives the relay's password, compared in constant time. */

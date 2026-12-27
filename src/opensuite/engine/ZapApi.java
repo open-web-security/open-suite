@@ -330,7 +330,8 @@ public final class ZapApi {
                 "start", String.valueOf(skip + 1), "count", String.valueOf(count)));
         JsonValue ms = r == null ? null : r.get("messages");
         if (ms != null && ms.isArray()) for (JsonValue m : ms.asArray())
-            out.add(new Recorded(str(m, "type"), str(m, "requestHeader"), str(m, "requestBody"), str(m, "responseHeader"), str(m, "responseBody")));
+            out.add(new Recorded(str(m, "type"), opensuite.proxy.EngineRelay.withoutOwnCredential(str(m, "requestHeader")), str(m, "requestBody"),
+                    str(m, "responseHeader"), str(m, "responseBody")));
         return out;
     }
 

@@ -2024,7 +2024,7 @@ public final class ZapScanner {
 
     /** An engine record's request as our message model, or null when it holds none. */
     private static HttpMessage requestOf(JsonValue m) {
-        String h = ZapApi.str(m, "requestHeader");
+        String h = opensuite.proxy.EngineRelay.withoutOwnCredential(ZapApi.str(m, "requestHeader"));
         if (h == null || h.isEmpty()) return null;
         return new HttpMessage(Bytes.bytes(norm(toOriginForm(h)) + nz(ZapApi.str(m, "requestBody"))));
     }
