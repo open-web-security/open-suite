@@ -103,6 +103,13 @@ public final class TargetIssuesTest {
                     Expect.isTrue(((java.awt.Component) dl.get(target)).isVisible(), "the crawl paths view shows the destination line");
                     Expect.equal(((javax.swing.JLabel) du.get(target)).getText(), "http://shop.test/", "the chosen page's address");
                 } catch (ReflectiveOperationException x) { throw new RuntimeException(x); } });
+                javax.swing.SwingUtilities.invokeAndWait(() -> { try {
+                    java.lang.reflect.Field rt = TargetTool.class.getDeclaredField("rightTabs");
+                    rt.setAccessible(true);
+                    javax.swing.JTabbedPane tabs = (javax.swing.JTabbedPane) rt.get(target);
+                    Expect.equal(tabs.getTitleAt(0), "Contents", "the first tab");
+                    Expect.isTrue(tabs.getTitleAt(1).startsWith("Issues ("), "the second tab counts the issues: " + tabs.getTitleAt(1));
+                } catch (ReflectiveOperationException x) { throw new RuntimeException(x); } });
                 Expect.isTrue(shown.contains("account"), "the 403 page stays in view: " + shown);
                 Expect.isFalse(shown.contains("gone"), "the 404 page goes, as the filter hides not-found items: " + shown);
             } catch (Exception x) { throw new RuntimeException(String.valueOf(x.getCause() == null ? x : x.getCause().getMessage()), x); }

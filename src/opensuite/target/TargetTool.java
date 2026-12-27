@@ -520,7 +520,6 @@ public class TargetTool implements ToolModule {
         JPanel contentsHead = new JPanel(new BorderLayout());
         contentsHead.setOpaque(false);
         contentsHead.setBorder(Ui.pad(5, 10, 5, 6));
-        contentsHead.add(Ui.bold("Contents"), BorderLayout.WEST);
         contentsHead.add(contentsTools, BorderLayout.CENTER);
         // In the crawl paths view, the chosen page's address and title stand above its contents.
         destinationLine.setBorder(Ui.pad(8, 10, 2, 6));
@@ -548,34 +547,25 @@ public class TargetTool implements ToolModule {
 
         JComponent issuesPanel = buildIssuesPanel();
 
-        final JSplitPane rightmost = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, center, issuesPanel);
-        rightmost.setDividerSize(1);
-        Ui.balance(rightmost, 0.7);
+        // The chosen node's contents and its issues are two tabs, the issues tab saying how many there are.
+        rightTabs.setFont(Ui.PLAIN);
+        rightTabs.addTab("Contents", center);
+        rightTabs.addTab("Issues", issuesPanel);
         JScrollPane treeScroll = new JScrollPane(tree);
         treeScroll.setBorder(null);
         treeScroll.getViewport().setBackground(Theme.BG);
         treeScroll.getVerticalScrollBar().setUnitIncrement(16);
-        JSplitPane split = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, treeScroll, rightmost);
+        JSplitPane split = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, treeScroll, rightTabs);
         split.setDividerSize(1);
         split.setDividerLocation(291 + 23 * Ui.fontGrowth());   // 337 at 13px, as measured
 
-        // The contents table's heading carries its layout menu, and with it the
-        // choice of showing the issues pane beside the contents or not.
+        // The contents table's heading carries its layout menu.
         itemsTable.getTableHeader().addMouseListener(new java.awt.event.MouseAdapter() {
             @Override public void mousePressed(java.awt.event.MouseEvent e) { pop(e); }
             @Override public void mouseReleased(java.awt.event.MouseEvent e) { pop(e); }
             private void pop(java.awt.event.MouseEvent e) {
                 if (!e.isPopupTrigger()) return;
-                JPopupMenu m = opensuite.ui.TableLayoutMenu.build(itemsTable);
-                JCheckBoxMenuItem show = new JCheckBoxMenuItem("Show issues pane", rightmost.getRightComponent() != null);
-                show.setFont(Ui.PLAIN);
-                show.addActionListener(a -> {
-                    if (show.isSelected()) { rightmost.setRightComponent(issuesPanel); rightmost.setDividerSize(1); Ui.balance(rightmost, 0.7); }
-                    else { rightmost.setRightComponent(null); rightmost.setDividerSize(0); }
-                });
-                m.addSeparator();
-                m.add(show);
-                m.show(e.getComponent(), e.getX(), e.getY());
+                opensuite.ui.TableLayoutMenu.build(itemsTable).show(e.getComponent(), e.getX(), e.getY());
             }
         });
 
@@ -656,10 +646,7 @@ public class TargetTool implements ToolModule {
             }
         });
 
-        JLabel header = Ui.bold(" Issues");
-        header.setBorder(Ui.pad(3, 2, 3, 2));
         JPanel top = new JPanel(new BorderLayout());
-        top.add(header, BorderLayout.NORTH);
         top.add(Ui.scroll(issuesTree), BorderLayout.CENTER);
 
         // One tabbed detail pane: Advisory, Request, Response, Path to issue, Log.
@@ -748,6 +735,10 @@ public class TargetTool implements ToolModule {
             grouped.computeIfAbsent(i.title(), k -> new java.util.LinkedHashMap<>())
                    .putIfAbsent(locKey, i);
         }
+        int shown = 0;
+        for (var g : grouped.values()) shown += g.size();
+        int issuesTab = rightTabs.indexOfComponent(rightTabs.getComponentCount() > 1 ? rightTabs.getComponentAt(1) : null);
+        if (issuesTab >= 0) rightTabs.setTitleAt(issuesTab, "Issues (" + shown + ")");
         DefaultMutableTreeNode root = (DefaultMutableTreeNode) issuesTreeModel.getRoot();
         root.removeAllChildren();
         for (var typeEntry : grouped.entrySet()) {
@@ -1023,6 +1014,9 @@ public class TargetTool implements ToolModule {
             itemsTable.setRowSelectionInterval(sel, sel);
         }
     }
+
+    /** The right side: the chosen node's Contents, and its Issues with their count. */
+    private final JTabbedPane rightTabs = new JTabbedPane();
 
     private final JPanel destinationLine = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
     private final JLabel destinationUrl = Ui.label("Unknown"), pageTitle = Ui.label("");
