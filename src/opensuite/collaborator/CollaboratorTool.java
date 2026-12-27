@@ -71,8 +71,42 @@ public class CollaboratorTool implements ToolModule {
 
     @Override public Tab[] tabs() {
         return new Tab[]{
-            new Tab("1", buildMain())
+            new Tab("1", withIntroduction(buildMain()))
         };
+    }
+
+    /** The setting that keeps the introduction away once the user has said so. */
+    static final String INTRO_HIDDEN = "collaborator.introHidden";
+
+    /**
+     * On a first visit the tab opens with an introduction to what Collaborator is for; Get started goes on to the tab itself,
+     * and "Don't show this again" keeps the introduction away for good.
+     */
+    JComponent withIntroduction(JComponent main) {
+        CardLayout cards = new CardLayout();
+        JPanel holder = new JPanel(cards);
+        JButton more = Ui.button("Learn more", "Open the project documentation");
+        more.addActionListener(e -> opensuite.ui.EmptyState.openDocs());
+        JButton start = Ui.primaryButton("Get started", "Go on to the Collaborator tab");
+        start.addActionListener(e -> cards.show(holder, "main"));
+        JLabel never = new JLabel("Don't show this again");
+        never.setFont(Ui.PLAIN);
+        never.setForeground(opensuite.ui.Theme.ACCENT);
+        never.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        never.addMouseListener(new java.awt.event.MouseAdapter() {
+            @Override public void mouseClicked(java.awt.event.MouseEvent e) {
+                if (ctx != null) ctx.settings().setBool(INTRO_HIDDEN, true);
+                cards.show(holder, "main");
+            }
+        });
+        JPanel intro = opensuite.ui.EmptyState.of(opensuite.ui.EmptyState.art(0.85), 33, "Collaborator",
+                "Collaborator gives you addresses on a server of its own. A payload that makes the target contact one of them, "
+                + "by DNS, HTTP or SMTP, shows a flaw that leaves no trace in the response itself, such as a blind injection.",
+                300, opensuite.ui.Theme.BG, more, start);
+        holder.add(opensuite.ui.EmptyState.withFooter(intro, never, 30), "intro");
+        holder.add(main, "main");
+        cards.show(holder, ctx != null && ctx.settings().getBool(INTRO_HIDDEN, false) ? "main" : "intro");
+        return holder;
     }
 
     // ---------------------------------------------------------------- main tab
