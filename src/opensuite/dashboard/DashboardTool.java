@@ -80,6 +80,8 @@ public class DashboardTool implements ToolModule {
     private final opensuite.ui.Coalescer issuesRefresh = new opensuite.ui.Coalescer(200, this::onIssuesChanged);
     private final opensuite.ui.Coalescer logRefresh     = new opensuite.ui.Coalescer(200, this::flushScanLog);
     private final java.util.Queue<LogEntry> logAddQueue = new java.util.concurrent.ConcurrentLinkedQueue<>();
+    /** The Proxy exchanges the live audit was handed, waiting to be listed as its audit items. */
+    private final java.util.Queue<LogEntry> liveItemQueue = new java.util.concurrent.ConcurrentLinkedQueue<>();
     private volatile boolean logHasUpdates;
 
     // ---- right ----
@@ -706,6 +708,8 @@ public class DashboardTool implements ToolModule {
         liveAudit.addRequests(1);
         liveLocations.add(e.request().method() + " " + e.url());
         liveAudit.setDiscoveredLocations(liveLocations.size());
+        liveItemQueue.add(e);
+        logRefresh.request();
         ctx.taskChanged(liveAudit);
     }
 
@@ -1864,6 +1868,7 @@ public class DashboardTool implements ToolModule {
         List<LogEntry> batch = new ArrayList<>();
         for (LogEntry e; (e = logAddQueue.poll()) != null; ) batch.add(e);
         if (!batch.isEmpty()) { scanLogModel.addAll(batch); for (LogEntry e : batch) auditItemsModel.add(e); }
+        for (LogEntry e; (e = liveItemQueue.poll()) != null; ) auditItemsModel.addLive(e);
         if (logHasUpdates) { logHasUpdates = false; scanLogModel.refreshRows(); }
     }
 
@@ -2152,6 +2157,7 @@ public class DashboardTool implements ToolModule {
         final String host, url;
         LogEntry first;
         int requests, errors;
+        boolean passive;           // one the live audit checked: passive checks only, done once it is handed over
         int row = -1;              // where it is in the table now, or -1
         java.util.Date start, end;
         AuditItem(String host, String url) { this.host = host; this.url = url; }
@@ -2175,6 +2181,9 @@ public class DashboardTool implements ToolModule {
                 "Issues", "Requests", "Errors", "Parameters", "Start time", "End time", "Comment"};
         private final List<AuditItem> all = new ArrayList<>();       // every address audit traffic was seen for, in order
         private final java.util.Map<String, AuditItem> byKey = new java.util.HashMap<>();
+        private final List<AuditItem> live = new ArrayList<>();      // the live audit's addresses, in the order it was handed them
+        private final java.util.Map<String, AuditItem> liveByKey = new java.util.HashMap<>();
+        private boolean liveShown;
         private List<AuditItem> rows = new ArrayList<>();            // the selected task's own addresses
         private final java.text.DateFormat fmt = new java.text.SimpleDateFormat("HH:mm:ss d MMM yyyy");
         private ScanTask shown;
@@ -2211,11 +2220,30 @@ public class DashboardTool implements ToolModule {
             }
         }
 
+        /** A Proxy exchange the live audit was handed: a row for its address the first time, its times after. */
+        void addLive(LogEntry e) {
+            if (e.service() == null || e.request() == null) return;
+            String key = opensuite.core.RuleProgress.key(e.service().url() + e.request().path());
+            AuditItem it = liveByKey.get(key);
+            if (it == null) {
+                it = new AuditItem(e.service().host(), key);
+                it.passive = true;
+                it.first = e;
+                it.start = e.time();
+                liveByKey.put(key, it);
+                live.add(it);
+            }
+            it.end = e.time();
+            if (it.row >= 0 && it.row < rows.size() && rows.get(it.row) == it) fireTableRowsUpdated(it.row, it.row);
+        }
+
         /** Bring the table in line with the selected task: its rows, and whatever has changed in them. */
         void sync(ScanTask t, List<Issue> allIssues, int issuesStamp) {
             opensuite.core.RuleProgress p = t == null ? null : t.rules();
             boolean now = p != null && p.known();
-            if (t != shown || now != byRules) {
+            boolean liveNow = t != null && t == liveAudit;
+            if (t != shown || now != byRules || liveNow != liveShown) {
+                liveShown = liveNow;
                 for (AuditItem it : rows) it.row = -1;
                 shown = t;
                 byRules = now;
@@ -2225,6 +2253,12 @@ public class DashboardTool implements ToolModule {
                 // the addresses other tasks audited are theirs, not this one's.
                 rows = new ArrayList<>();
                 fireTableDataChanged();
+            }
+            if (liveShown && listed < live.size()) {
+                int from = rows.size();
+                for (int i = listed; i < live.size(); i++) { AuditItem it = live.get(i); it.row = rows.size(); rows.add(it); }
+                listed = live.size();
+                fireTableRowsInserted(from, rows.size() - 1);
             }
             if (byRules) {
                 List<String> more = p.addresses(listed);
@@ -2239,7 +2273,12 @@ public class DashboardTool implements ToolModule {
             if (issuesDrawn != issuesStamp) {
                 issuesDrawn = issuesStamp;
                 java.util.Map<String, Integer> counts = new java.util.HashMap<>();
-                if (byRules) {
+                if (liveShown) {
+                    for (Issue is : allIssues) {
+                        if (is.service() == null || !is.foundBy(opensuite.engine.LivePassiveScanner.SOURCE)) continue;
+                        counts.merge(opensuite.core.RuleProgress.key(is.service().url() + (is.path() == null ? "/" : is.path())), 1, Integer::sum);
+                    }
+                } else if (byRules) {
                     String source = "Scan " + t.number;
                     for (Issue is : allIssues) {
                         if (is.service() == null || !is.foundBy(source)) continue;
@@ -2256,6 +2295,7 @@ public class DashboardTool implements ToolModule {
 
         /** Where an address stands: every rule run on it, or what the scan is doing while some are not. */
         private String status(AuditItem it) {
+            if (it.passive) return "Done";   // the passive checks run on the copy as soon as the engine has it
             opensuite.core.RuleProgress p = progress();
             if (p == null) return "";
             opensuite.core.RuleProgress.Count c = p.count(it.url);
@@ -2275,9 +2315,9 @@ public class DashboardTool implements ToolModule {
                 case 2 -> it.url;
                 case STATUS -> status(it);
                 case RULES -> progress() == null ? null : progress().count(it.url);
-                case ISSUES -> progress() == null ? "" : issues.getOrDefault(it.url, 0);
-                case 6 -> it.requests;
-                case 7 -> it.errors;
+                case ISSUES -> progress() == null && !liveShown ? "" : issues.getOrDefault(it.url, 0);
+                case 6 -> it.passive ? "" : it.requests;   // passive checks send nothing
+                case 7 -> it.passive ? "" : it.errors;
                 case 8 -> it.first == null ? "" : it.first.request().parameters().size();
                 case 9 -> it.start == null ? "" : fmt.format(it.start);
                 case 10 -> it.end == null ? "" : fmt.format(it.end);

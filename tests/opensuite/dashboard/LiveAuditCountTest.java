@@ -48,6 +48,43 @@ public final class LiveAuditCountTest {
             } catch (Exception e) { throw new RuntimeException(String.valueOf(e.getCause() == null ? e : e.getCause()), e); }
         });
 
+        Harness.test("the live audit's Audit items list each address it checked, Done, with the request behind it", () -> {
+            try {
+                SwingUtilities.invokeAndWait(() -> { try {
+                    SuiteContext ctx = new SuiteContext();
+                    DashboardTool d = new DashboardTool();
+                    d.init(ctx);
+                    ScanTask live = liveAudit(ctx);
+                    d.countLiveRequest(entry("proxy", "shop.test", "/a?x=1"));
+                    d.countLiveRequest(entry("proxy", "shop.test", "/b"));
+                    d.countLiveRequest(entry("proxy", "shop.test", "/a?x=1"));
+                    d.countLiveRequest(entry("repeater", "shop.test", "/c"));
+                    java.lang.reflect.Method flush = DashboardTool.class.getDeclaredMethod("flushScanLog");
+                    flush.setAccessible(true);
+                    flush.invoke(d);
+                    java.lang.reflect.Method select = DashboardTool.class.getDeclaredMethod("selectTask", ScanTask.class);
+                    select.setAccessible(true);
+                    select.invoke(d, live);
+                    java.lang.reflect.Method right = DashboardTool.class.getDeclaredMethod("refreshRight");
+                    right.setAccessible(true);
+                    right.invoke(d);
+                    java.lang.reflect.Field mf = DashboardTool.class.getDeclaredField("auditItemsModel");
+                    mf.setAccessible(true);
+                    javax.swing.table.TableModel m = (javax.swing.table.TableModel) mf.get(d);
+                    Expect.equal(m.getRowCount(), 2, "two addresses, the repeat and Repeater's not listed again");
+                    Expect.equal(String.valueOf(m.getValueAt(0, 2)), "http://shop.test/a", "the first address, without its query");
+                    Expect.equal(String.valueOf(m.getValueAt(0, 3)), "Done", "its status");
+                    Expect.equal(String.valueOf(m.getValueAt(1, 2)), "http://shop.test/b", "the second, in order");
+                    Expect.equal(String.valueOf(m.getValueAt(0, 6)), "", "no requests of its own: passive checks send none");
+                    for (ScanTask t : ctx.tasks()) if (t != live && t.title().startsWith("Live passive crawl")) {
+                        select.invoke(d, t);
+                        right.invoke(d);
+                        Expect.equal(m.getRowCount(), 0, "another task does not show them");
+                    }
+                } catch (ReflectiveOperationException e) { throw new RuntimeException(String.valueOf(e.getCause() == null ? e : e.getCause()), e); } });
+            } catch (Exception e) { throw new RuntimeException(String.valueOf(e.getCause() == null ? e : e.getCause()), e); }
+        });
+
         Harness.test("with a scope set, only what is in it counts", () -> {
             try {
                 SwingUtilities.invokeAndWait(() -> {
