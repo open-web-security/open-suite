@@ -3140,7 +3140,9 @@ public class DashboardTool implements ToolModule {
         // A scan says how far its audit has got as one rough percentage: a count of checks read as if
         // they were a list of static rules, when each is a set of live requests. The live tasks, which
         // have no end, keep their counts.
-        boolean scan = !passive && !crawlTask;
+        // An audit that reported its rule starts shows its real counts of items, as the live tasks do; only one that did not
+        // falls back to the rough percentage.
+        boolean scan = !passive && !crawlTask && !t.rules().known();
         if (scan) {
             capTotalItems.setText("Audit progress:");
             int pct = (int) Math.max(0, Math.min(100, Math.round(frac * 100)));

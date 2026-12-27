@@ -93,6 +93,32 @@ public final class LiveAuditCountTest {
             } catch (Exception e) { throw new RuntimeException(String.valueOf(e.getCause() == null ? e : e.getCause()), e); }
         });
 
+        Harness.test("a scan whose audit reported its items shows their counts, not a percentage", () -> {
+            try {
+                SwingUtilities.invokeAndWait(() -> { try {
+                    SuiteContext ctx = new SuiteContext();
+                    DashboardTool d = new DashboardTool();
+                    d.init(ctx);
+                    ScanTask scan = new ScanTask(ScanTask.Type.AUDIT, "Crawl and audit of shop.test", "Crawl and audit - Lightweight");
+                    ctx.addTask(scan);
+                    scan.rules().started("Cross Site Scripting (Reflected)", "http://shop.test/a");
+                    scan.rules().started("Cross Site Scripting (Reflected)", "http://shop.test/b");
+                    java.lang.reflect.Method select = DashboardTool.class.getDeclaredMethod("selectTask", ScanTask.class);
+                    select.setAccessible(true);
+                    select.invoke(d, scan);
+                    java.lang.reflect.Method right = DashboardTool.class.getDeclaredMethod("refreshRight");
+                    right.setAccessible(true);
+                    right.invoke(d);
+                    java.lang.reflect.Field cap = DashboardTool.class.getDeclaredField("capTotalItems");
+                    cap.setAccessible(true);
+                    java.lang.reflect.Field total = DashboardTool.class.getDeclaredField("progTotalItems");
+                    total.setAccessible(true);
+                    Expect.equal(((javax.swing.JLabel) cap.get(d)).getText(), "Total audit items:", "the counts' caption");
+                    Expect.equal(((javax.swing.JLabel) total.get(d)).getText(), "2", "two addresses");
+                } catch (ReflectiveOperationException e) { throw new RuntimeException(String.valueOf(e.getCause() == null ? e : e.getCause()), e); } });
+            } catch (Exception e) { throw new RuntimeException(String.valueOf(e.getCause() == null ? e : e.getCause()), e); }
+        });
+
         Harness.test("with a scope set, only what is in it counts", () -> {
             try {
                 SwingUtilities.invokeAndWait(() -> {
