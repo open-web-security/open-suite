@@ -38,6 +38,9 @@ public final class FilterDialog extends JDialog {
     private final JCheckBox notes, highlighted, emptyFolders;
     private final JTextField term;
     private final JCheckBox regex, caseSensitive, negative;
+    /** The listener's port: the Proxy's own history only, as only it knows which listener an item came in on. */
+    private final boolean withListener;
+    private final JTextField listenerPort;
 
     /** Script mode: a filter script decides what is shown, in place of the settings. */
     private final JTextArea scriptArea = new JTextArea(14, 72);
@@ -69,7 +72,18 @@ public final class FilterDialog extends JDialog {
 
     public FilterDialog(Window owner, String title, HistoryFilter filter, boolean siteMap,
                         java.util.Map<String, java.util.Map<String, Boolean>> groups, Runnable onApply) {
+        this(owner, title, filter, siteMap, groups, false, onApply);
+    }
+
+    /** The Proxy's HTTP history filter, which also offers "Filter by listener". */
+    public static FilterDialog forProxyHistory(Window owner, HistoryFilter filter, Runnable onApply) {
+        return new FilterDialog(owner, "HTTP history filter", filter, false, null, true, onApply);
+    }
+
+    private FilterDialog(Window owner, String title, HistoryFilter filter, boolean siteMap,
+                        java.util.Map<String, java.util.Map<String, Boolean>> groups, boolean withListener, Runnable onApply) {
         super(owner, title, ModalityType.APPLICATION_MODAL);
+        this.withListener = withListener;
         this.groups = groups == null ? new java.util.LinkedHashMap<>() : groups;
         for (var g : this.groups.entrySet()) {
             groupsOpened.put(g.getKey(), new java.util.LinkedHashMap<>(g.getValue()));
@@ -110,6 +124,11 @@ public final class FilterDialog extends JDialog {
         extHideOn = Ui.check("Hide:", f.extHideOn);
         extOnly = Ui.field(f.extShowOnly);
         extHide = Ui.field(f.extHide);
+        // One or the other: ticking either greys the other until it is unticked.
+        extOnlyOn.addItemListener(e -> oneExtensionRule());
+        extHideOn.addItemListener(e -> oneExtensionRule());
+        oneExtensionRule();
+        listenerPort = Ui.field(f.listenerPort == null ? "" : f.listenerPort, 6);
 
         notes = Ui.check("Show only items with notes", f.notesOnly);
         highlighted = Ui.check("Show only highlighted items", f.highlightedOnly);
@@ -164,7 +183,19 @@ public final class FilterDialog extends JDialog {
         c.gridx = 1; c.gridwidth = withMethods ? 2 : 1;
         grid.add(section("Filter by file extension", Ui.form(extOnlyOn, extOnly, extHideOn, extHide)), c);
         c.gridx = status; c.gridwidth = siteMap ? 2 : 1;
-        grid.add(section("Filter by annotation", stack(notes, highlighted)), c);
+        JComponent annotation = section("Filter by annotation", stack(notes, highlighted));
+        if (withListener) {
+            JPanel pair = new JPanel(new BorderLayout(12, 0));
+            pair.add(annotation, BorderLayout.CENTER);
+            JPanel port = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 0));
+            port.add(new JLabel("Port"));
+            port.add(listenerPort);
+            JPanel middle = new JPanel(new GridBagLayout());   // the field stands in the middle of its box's height
+            middle.add(port);
+            pair.add(section("Filter by listener", middle), BorderLayout.EAST);
+            annotation = pair;
+        }
+        grid.add(annotation, c);
         c.gridwidth = 1;
         if (extra.size() > 1) {
             c.gridx = next;
@@ -203,6 +234,9 @@ public final class FilterDialog extends JDialog {
         apply.addActionListener(e -> commit());
         applyClose.addActionListener(e -> { if (commit()) dispose(); });
         cancel.addActionListener(e -> dispose());
+        // Escape is Cancel: the window closes and nothing typed in it is applied.
+        getRootPane().registerKeyboardAction(e -> cancel.doClick(0), KeyStroke.getKeyStroke(java.awt.event.KeyEvent.VK_ESCAPE, 0),
+                JComponent.WHEN_IN_FOCUSED_WINDOW);
 
         JPanel buttons = new JPanel(new FlowLayout(FlowLayout.RIGHT, 6, 6));
         buttons.add(showAll); buttons.add(hideAll); buttons.add(revert);
@@ -322,6 +356,7 @@ public final class FilterDialog extends JDialog {
         extOnlyOn.setSelected(o.extShowOnlyOn); extHideOn.setSelected(o.extHideOn);
         extOnly.setText(o.extShowOnly); extHide.setText(o.extHide);
         notes.setSelected(o.notesOnly); highlighted.setSelected(o.highlightedOnly);
+        listenerPort.setText(o.listenerPort == null ? "" : o.listenerPort);
         emptyFolders.setSelected(o.hideEmptyFolders);
         term.setText(o.searchTerm); regex.setSelected(o.searchRegex);
         caseSensitive.setSelected(o.searchCaseSensitive); negative.setSelected(o.searchNegative);
@@ -369,11 +404,22 @@ public final class FilterDialog extends JDialog {
         f.extHide = extHide.getText().trim();
         f.notesOnly = notes.isSelected();
         f.highlightedOnly = highlighted.isSelected();
+        if (withListener) f.listenerPort = listenerPort.getText().trim();
         f.hideEmptyFolders = emptyFolders.isSelected();
         f.searchTerm = term.getText();
         f.searchRegex = regex.isSelected();
         f.searchCaseSensitive = caseSensitive.isSelected();
         f.searchNegative = negative.isSelected();
+    }
+
+    /**
+     * "Show only" and "Hide" for extensions are one rule or the other: the one not ticked is greyed while the other is. A filter
+     * saved with both ticked keeps both open, so neither can be stuck.
+     */
+    private void oneExtensionRule() {
+        boolean only = extOnlyOn.isSelected(), hide = extHideOn.isSelected();
+        extOnlyOn.setEnabled(!hide || only);
+        extHideOn.setEnabled(!only || hide);
     }
 
     // ---- small layout helpers ----------------------------------------------

@@ -51,6 +51,11 @@ public class HistoryFilter implements Serializable {
     public boolean notesOnly = false;
     public boolean highlightedOnly = false;
     public boolean hideEmptyFolders = false;
+    /**
+     * The Proxy listener's port to show alone, as typed; blank shows every listener. Text that is not a port shows nothing, as
+     * no item came in on it. A filter saved before this existed reads back with it null, which shows every listener.
+     */
+    public String listenerPort = "";
 
     // Fast URL search (the quick box).
     public String urlSearch = "";
@@ -121,6 +126,7 @@ public class HistoryFilter implements Serializable {
         if (parameterisedOnly && !e.hasParameters()) return false;
         if (notesOnly && (e.notes() == null || e.notes().isBlank())) return false;
         if (highlightedOnly && (e.highlight() == null || e.highlight().isBlank())) return false;
+        if (listenerChosen() && !listenerPort.trim().equals(String.valueOf(e.listenerPort()))) return false;
 
         int sc = e.status();
         if (sc >= 200 && sc < 300 && !show2xx) return false;
@@ -207,7 +213,7 @@ public class HistoryFilter implements Serializable {
     /** True when no structural filter and no search is active. */
     public boolean isEverything() {
         return !inScopeOnly && !hideWithoutResponses && !hideNotFound && !parameterisedOnly
-                && hidden().isEmpty() && !notesOnly && !highlightedOnly
+                && hidden().isEmpty() && !notesOnly && !highlightedOnly && !listenerChosen()
                 && allMimeShown() && allStatusShown()
                 && !(extShowOnlyOn && !extShowOnly.isBlank()) && !(extHideOn && !extHide.isBlank())
                 && (searchTerm == null || searchTerm.isBlank());
@@ -257,6 +263,7 @@ public class HistoryFilter implements Serializable {
         if (extHideOn && !extHide.isBlank()) parts.add("hiding specific extensions");
         if (notesOnly) parts.add("showing only items with notes");
         if (highlightedOnly) parts.add("showing only highlighted items");
+        if (listenerChosen()) parts.add("showing only listener " + listenerPort.trim());
         if (searchTerm != null && !searchTerm.isBlank())
             parts.add((searchNegative ? "hiding items matching \"" : "showing only items matching \"") + searchTerm + "\"");
         if (hideEmptyFolders) parts.add("hiding empty folders");
@@ -271,6 +278,11 @@ public class HistoryFilter implements Serializable {
         return String.join(", ", words.subList(0, words.size() - 1)) + " and " + words.get(words.size() - 1);
     }
 
+    /** Whether one listener is chosen. */
+    public boolean listenerChosen() {
+        return listenerPort != null && !listenerPort.isBlank();
+    }
+
     private boolean allMimeShown() {
         return showHtml && showScript && showXml && showJson && showCss
                 && showImages && showOtherText && showOtherBinary;
@@ -283,6 +295,7 @@ public class HistoryFilter implements Serializable {
     public void showAll() {
         inScopeOnly = hideWithoutResponses = hideNotFound = parameterisedOnly = false;
         notesOnly = highlightedOnly = false;
+        listenerPort = "";
         if (hiddenMethods != null) hiddenMethods.clear();
         showHtml = showScript = showXml = showJson = showCss = showImages = showOtherText = showOtherBinary = true;
         show2xx = show3xx = show4xx = show5xx = true;
@@ -334,6 +347,7 @@ public class HistoryFilter implements Serializable {
         if (inScopeOnly) b.append("// \"Show only in-scope items\" cannot be written as a script; it is not applied here.\n");
         if (notesOnly) b.append("// \"Show only items with notes\" cannot be written as a script; it is not applied here.\n");
         if (highlightedOnly) b.append("// \"Show only highlighted items\" cannot be written as a script; it is not applied here.\n");
+        if (listenerChosen()) b.append("// \"Filter by listener\" cannot be written as a script; it is not applied here.\n");
         if (hideWithoutResponses) b.append("if (response == null) return false;\n");
         if (parameterisedOnly) b.append("if (request.parameters().isEmpty()) return false;\n");
         java.util.List<String> methodsHidden = hiddenInOrder();
@@ -428,6 +442,7 @@ public class HistoryFilter implements Serializable {
         extShowOnlyOn = o.extShowOnlyOn; extHideOn = o.extHideOn;
         extShowOnly = o.extShowOnly; extHide = o.extHide;
         notesOnly = o.notesOnly; highlightedOnly = o.highlightedOnly; hideEmptyFolders = o.hideEmptyFolders;
+        listenerPort = o.listenerPort;
         urlSearch = o.urlSearch;
         searchTerm = o.searchTerm; searchRegex = o.searchRegex;
         searchCaseSensitive = o.searchCaseSensitive; searchNegative = o.searchNegative;

@@ -1004,7 +1004,7 @@ public class ProxyTool implements ToolModule {
 
         private void openFilter() {
             Window owner = SwingUtilities.getWindowAncestor(this);
-            new FilterDialog(owner, "HTTP history filter", filter, false, this::applyFilter).setVisible(true);
+            FilterDialog.forProxyHistory(owner, filter, this::applyFilter).setVisible(true);
         }
 
         void applyFilter() {

@@ -184,6 +184,7 @@ public final class RunTests {
         new opensuite.proxy.WebSocketIdleBrowserTest().run();
         new opensuite.proxy.HistoryFilterTest().run();
         new opensuite.proxy.FilterDialogMethodTest().run();
+        new opensuite.proxy.FilterDialogListenerTest().run();
         new opensuite.proxy.HistoryCurlTest().run();
         new opensuite.proxy.HistorySaveTest().run();
         new opensuite.proxy.HistoryScopeThreadTest().run();
