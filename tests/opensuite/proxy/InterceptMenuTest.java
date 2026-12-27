@@ -136,6 +136,11 @@ public final class InterceptMenuTest {
                     Expect.equal(String.join("|", top.subList(0, 5)), "http://example.test/one?x=1|Forward|Drop|Don't intercept requests|Do intercept",
                             "the menu begins as the held message's own: " + top);
                     Expect.isTrue(top.contains("Send to Repeater"), "and goes on with what the editor offers: " + top);
+                    Expect.isTrue(top.contains("Add to scope") && top.indexOf("Add to scope") < top.indexOf("Send to Repeater"), "with the request's scope first: " + top);
+                    for (String editing : List.of("Cut", "Paste", "Convert selection", "Change request method", "Paste from history"))
+                        Expect.isFalse(top.contains(editing), "but not the editor's text items (" + editing + "): " + top);
+                    for (int k = 1; k < m.getComponentCount(); k++)
+                        Expect.isFalse(m.getComponent(k) instanceof JSeparator && m.getComponent(k - 1) instanceof JSeparator, "no two rules in a row");
                     JMenuItem response = item(m, "Response to this request");
                     Expect.isTrue(response != null && response.isEnabled(), "Do intercept offers the response");
                     response.doClick();

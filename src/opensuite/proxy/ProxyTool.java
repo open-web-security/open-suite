@@ -844,13 +844,39 @@ public class ProxyTool implements ToolModule {
                 doIntercept.add(response);
                 m.add(doIntercept);
             }
-            JPopupMenu more = (p.frame != null ? wsEditor : editor).buildMenu();
-            if (more.getComponentCount() > 0) {
+            if (p.isRequest && p.frame == null && p.service != null) {
+                // The held request's scope, as the history's row menu offers it.
                 m.addSeparator();
-                for (Component c : more.getComponents()) m.add(c);
+                String path = p.message.path();
+                boolean in = context.scope().isInScope(p.service, path);
+                JMenuItem scope = new JMenuItem(in ? "Remove from scope" : "Add to scope");
+                scope.setFont(Ui.PLAIN);
+                scope.addActionListener(x -> {
+                    if (in) context.scope().removeUrl(p.service, path, false); else context.scope().includeUrl(p.service, path, false);
+                    context.scopeChanged();
+                });
+                m.add(scope);
             }
+            // Then what can be done with the message itself. Editing its text (cut, paste, convert, and the like) is offered
+            // where the text is, by a right click in the editor, not on the row.
+            JPopupMenu more = (p.frame != null ? wsEditor : editor).buildMenu();
+            m.addSeparator();
+            boolean rule = true;
+            for (Component c : more.getComponents()) {
+                if (c instanceof JMenuItem mi && TEXT_EDITING.contains(mi.getText())) continue;
+                boolean separator = c instanceof JSeparator;
+                if (separator && rule) continue;           // never two rules in a row, nor one at the top
+                m.add(separator ? new JPopupMenu.Separator() : c);
+                rule = separator;
+            }
+            if (rule && m.getComponentCount() > 0 && m.getComponent(m.getComponentCount() - 1) instanceof JSeparator) m.remove(m.getComponentCount() - 1);
             return m;
         }
+
+        /** The editor's items for its text, left out of a held row's menu. */
+        static final java.util.Set<String> TEXT_EDITING = java.util.Set.of("Insert Collaborator payload", "Change request method", "Cut",
+                "Paste host / URL as request", "Copy", "Copy prettified", "Save selected text to file", "Paste", "Paste text from file",
+                "URL-encode as you type", "Paste from history", "Convert selection", "Change body encoding");
 
         /** The address a held message is about, as its menu names it. */
         private static String menuTitle(InterceptQueue.Pending p) {
