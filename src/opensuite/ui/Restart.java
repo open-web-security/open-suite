@@ -22,7 +22,8 @@ public final class Restart {
 
     /** What the restart means for the work that is open, as the sentences of the question. */
     static String cost(String change, boolean temporary, boolean hasContents, boolean scanning) {
-        StringBuilder b = new StringBuilder("Open Suite restarts to apply ").append(change).append(".");
+        StringBuilder b = new StringBuilder(change == null ? "Open Suite closes and starts again."
+                : "Open Suite restarts to apply " + change + ".");
         if (!temporary) b.append(" The project is saved first and opened again.");
         else if (hasContents) b.append(" This project is temporary and not saved to a file, so its contents will be lost.");
         else b.append(" It comes back with a new temporary project.");
@@ -45,7 +46,8 @@ public final class Restart {
     }
 
     /**
-     * Ask whether to restart for {@code change} ("the new text size"). Agreed to, the project is
+     * Ask whether to restart for {@code change} ("the new text size"), or for no change at all when it is null (Restart in the
+     * first menu). Agreed to, the project is
      * saved and {@code apply} runs, which stores the setting and starts the application again;
      * refused, {@code refused} runs, to put a control back to what it showed.
      */
@@ -59,7 +61,8 @@ public final class Restart {
         Runnable go = () -> { StateIO.saveBeforeRestart(ctx); apply.run(); };
         Window w = from instanceof Window ? (Window) from : SwingUtilities.getWindowAncestor(from);
         if (!(w instanceof RootPaneContainer)) { go.run(); return; }
-        ExitPrompt.ask((RootPaneContainer) w, "Restart Open Suite?", cost, "Restart", "Apply the change and start Open Suite again",
+        ExitPrompt.ask((RootPaneContainer) w, "Restart Open Suite?", cost, "Restart",
+                change == null ? "Close Open Suite and start it again" : "Apply the change and start Open Suite again",
                 "Leave the setting as it is", go, refused);
     }
 }

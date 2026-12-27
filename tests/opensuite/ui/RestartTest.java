@@ -21,6 +21,10 @@ public final class RestartTest {
             String disk = Restart.cost("the dark theme", false, true, false);
             Expect.isTrue(disk.contains("saved first and opened again") && !disk.contains("lost"), "a project in a file: " + disk);
             Expect.isTrue(Restart.cost("x", false, true, true).contains("scan is running"), "a running scan is named");
+            String plain = Restart.cost(null, false, true, false);
+            Expect.isTrue(plain.startsWith("Open Suite closes and starts again.") && plain.contains("saved first and opened again"),
+                    "Restart from the menu, with no change to apply: " + plain);
+            Expect.isTrue(Restart.cost(null, true, true, false).contains("will be lost"), "and the same warning for a temporary project");
         });
 
         Harness.test("the project in a file is handed to the next start", () -> {

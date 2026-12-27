@@ -441,6 +441,7 @@ public class SuiteFrame extends JFrame implements ToolHost {
         addItem(suite, "Clickjacking proof of concept", e -> new opensuite.clickjack.ClickjackWindow(ctx, null, null).setVisible(true));
         addItem(suite, "Collaborator client", e -> selectTool("collaborator"));
         suite.addSeparator();
+        addItem(suite, "Restart", e -> restart());
         addItem(suite, "Exit", e -> confirmExit());
         menuBar.add(suite);
 
@@ -816,6 +817,11 @@ public class SuiteFrame extends JFrame implements ToolHost {
         for (int i = 0; i < tabs.getTabCount(); i++) {
             if (plainTitle(tabs.getTitleAt(i)).equals(name)) { tabs.setSelectedIndex(i); return; }
         }
+    }
+
+    /** Restart in the first menu: asked first, with what it costs, then the project saved and opened again as on a change of text size. */
+    void restart() {
+        Restart.ask(this, ctx, null, () -> { if (UiScale.relaunchWith(currentScale(), Restart.arguments(ctx))) System.exit(0); }, null);
     }
 
     private double currentScale() {
