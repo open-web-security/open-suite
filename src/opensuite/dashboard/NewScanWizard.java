@@ -242,7 +242,8 @@ public class NewScanWizard extends JDialog {
                 g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
                 g.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_PURE);
                 boolean on = radio.isSelected();
-                g.setColor(on ? Theme.CARD : Theme.SURFACE);
+                // The chosen card is a shade darker than the others, with the accent's edge.
+                g.setColor(on ? Theme.SURFACE_2 : Theme.SURFACE);
                 g.fill(new java.awt.geom.RoundRectangle2D.Double(0.5, 0.5, getWidth() - 1, getHeight() - 1, 12, 12));
                 if (on) {
                     g.setColor(Theme.CONTROL);
