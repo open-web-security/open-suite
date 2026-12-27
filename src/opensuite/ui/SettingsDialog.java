@@ -431,9 +431,10 @@ public final class SettingsDialog {
         d.getRootPane().registerKeyboardAction(e -> d.dispose(),
                 KeyStroke.getKeyStroke(java.awt.event.KeyEvent.VK_ESCAPE, 0), JComponent.WHEN_IN_FOCUSED_WINDOW);
         d.getContentPane().add(split, BorderLayout.CENTER);
-        // 1231 by 800 at the smallest font, 1425 by 900 at the usual 13px, never larger than the screen.
+        // 1231 by 800 at the smallest font, 1425 by 900 at the usual 13px, and on a small screen nine tenths of it, so the
+        // main window still shows round it.
         Rectangle screen = GraphicsEnvironment.getLocalGraphicsEnvironment().getMaximumWindowBounds();
-        d.setSize(Math.min(screen.width, 1231 + 97 * Ui.fontGrowth()), Math.min(screen.height, 800 + 50 * Ui.fontGrowth()));
+        d.setSize(Math.min(screen.width * 9 / 10, 1231 + 97 * Ui.fontGrowth()), Math.min(screen.height * 9 / 10, 800 + 50 * Ui.fontGrowth()));
         d.setMinimumSize(new Dimension(900, 600));
         // On opening, only the group of the page in front is unfolded.
         javax.swing.tree.TreePath chosen = tree.getSelectionPath();
