@@ -53,7 +53,8 @@ public final class MacroRecorderTest {
                         Graphics2D g = img.createGraphics();
                         r.getRootPane().paint(g);
                         g.dispose();
-                        // Choose the last row first and the first after it: the macro still goes in history order.
+                        // Newest first in the table, and the last row chosen first: the macro still goes in history order.
+                        t.getRowSorter().setSortKeys(java.util.List.of(new RowSorter.SortKey(0, SortOrder.DESCENDING)));
                         int last = -1, first = -1;
                         for (int i = 0; i < t.getRowCount(); i++) {
                             Object url = t.getValueAt(i, 3);
