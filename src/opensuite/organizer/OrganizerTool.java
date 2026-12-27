@@ -183,7 +183,7 @@ public class OrganizerTool implements ToolModule {
         filled.add(buildCollectionHeader(), BorderLayout.NORTH);
         filled.add(sub, BorderLayout.CENTER);
 
-        // An empty collection is the hint alone on white, with no heading or tab above it.
+        // The hint alone, with no heading, is kept for a layout without the collection's heading.
         rightArea = new JPanel(rightCards);
         rightArea.add(filled, "filled");
         rightArea.add(emptyState(), "empty");
@@ -415,7 +415,8 @@ public class OrganizerTool implements ToolModule {
     private void updateEmpty() {
         boolean empty = model.getRowCount() == 0;
         if (tableArea != null) tableCards.show(tableArea, empty ? "empty" : "table");
-        if (rightArea != null) rightCards.show(rightArea, empty ? "empty" : "filled");
+        // Empty or not, the chosen collection keeps its heading and Contents tab; the hint stands under them.
+        if (rightArea != null) rightCards.show(rightArea, "filled");
         if (contentsArea != null) contentsCards.show(contentsArea, empty ? "collection-empty" : "full");
     }
 

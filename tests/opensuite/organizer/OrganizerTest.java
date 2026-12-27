@@ -23,6 +23,30 @@ public final class OrganizerTest {
     public void run() {
         Harness.suite("organizer");
 
+        Harness.test("an empty Organizer keeps the collection's heading and Contents tab above its hint", () -> {
+            if (java.awt.GraphicsEnvironment.isHeadless()) return;
+            try {
+                javax.swing.SwingUtilities.invokeAndWait(() -> { try {
+                    OrganizerTool t = new OrganizerTool();
+                    t.init(new opensuite.core.SuiteContext());
+                    t.tabs();
+                    java.lang.reflect.Field f = OrganizerTool.class.getDeclaredField("rightArea");
+                    f.setAccessible(true);
+                    javax.swing.JPanel right = (javax.swing.JPanel) f.get(t);
+                    java.awt.Component shown = null;
+                    for (java.awt.Component c : right.getComponents()) if (c.isVisible()) shown = c;
+                    boolean tab = false;
+                    java.util.ArrayDeque<java.awt.Component> walk = new java.util.ArrayDeque<>(List.of(shown));
+                    while (!walk.isEmpty()) {
+                        java.awt.Component c = walk.pop();
+                        if (c instanceof javax.swing.JTabbedPane tp && tp.getTabCount() > 0 && "Contents".equals(tp.getTitleAt(0))) tab = true;
+                        if (c instanceof java.awt.Container k) for (java.awt.Component x : k.getComponents()) walk.push(x);
+                    }
+                    Expect.isTrue(tab, "the Contents tab is on show though the Organizer is empty");
+                } catch (ReflectiveOperationException e) { throw new RuntimeException(e); } });
+            } catch (Exception e) { throw new RuntimeException(String.valueOf(e.getCause() == null ? e : e.getCause()), e); }
+        });
+
         Harness.test("items can be added, restored and cleared", () -> {
             OrganizerStore store = new OrganizerStore();
             OrganizerItem it = new OrganizerItem(new HttpService("x.example", 443, true),
