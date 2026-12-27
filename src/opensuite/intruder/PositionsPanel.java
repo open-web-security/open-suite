@@ -37,6 +37,12 @@ public class PositionsPanel extends JPanel {
      * so the positions are painted over after the text itself.
      */
     private final JTextArea area = new JTextArea(DEFAULT_REQUEST) {
+        // The request is drawn in the colours the message editors give a request; the text itself stays plain.
+        @Override public void updateUI() {
+            setUI(new javax.swing.plaf.basic.BasicTextAreaUI() {
+                @Override public javax.swing.text.View create(javax.swing.text.Element e) { return RequestColours.view(e, getLineWrap()); }
+            });
+        }
         @Override protected void paintComponent(Graphics g) {
             super.paintComponent(g);
             paintMarkerText((Graphics2D) g);

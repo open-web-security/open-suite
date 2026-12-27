@@ -188,6 +188,7 @@ public final class RunTests {
         new opensuite.intruder.PositionsArrivalTest().run();
         new opensuite.intruder.AttackCloseChoicesTest().run();
         new opensuite.intruder.PayloadLabelsTest().run();
+        new opensuite.intruder.RequestColoursTest().run();
         new opensuite.locator.ReferencesWindowTest().run();
         new opensuite.proxy.ListenerButtonsTest().run();
         new opensuite.ui.WholeWordsTest().run();
