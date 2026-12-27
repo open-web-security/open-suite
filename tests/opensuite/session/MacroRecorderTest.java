@@ -74,6 +74,24 @@ public final class MacroRecorderTest {
             } catch (Exception e) { throw new RuntimeException(String.valueOf(e.getCause() == null ? e : e.getCause()), e); }
         });
 
+        Harness.test("Cancel in the macro editor takes a new macro away, and gives an edited one back what it had", () -> {
+            java.util.List<Macro> macros = new ArrayList<>();
+            Macro fresh = new Macro("Macro 1");
+            macros.add(fresh);
+            fresh.items.add(new Macro.Item(new HttpService("a.test", 80, false), new HttpMessage("GET / HTTP/1.1\r\nHost: a.test\r\n\r\n".getBytes())));
+            SessionPanel.undoEdit(macros, fresh, true, List.of(), List.of());
+            Expect.isTrue(macros.isEmpty(), "the new macro is gone");
+            Macro kept = new Macro("login");
+            Macro.Item first = new Macro.Item(new HttpService("a.test", 80, false), new HttpMessage("GET /a HTTP/1.1\r\nHost: a.test\r\n\r\n".getBytes()));
+            kept.items.add(first);
+            macros.add(kept);
+            List<Macro.Item> before = new ArrayList<>(kept.items);
+            kept.items.clear();
+            kept.items.add(new Macro.Item(new HttpService("b.test", 80, false), new HttpMessage("GET /b HTTP/1.1\r\nHost: b.test\r\n\r\n".getBytes())));
+            SessionPanel.undoEdit(macros, kept, false, before, List.of());
+            Expect.isTrue(macros.contains(kept) && kept.items.size() == 1 && kept.items.get(0) == first, "the edited one has its own item back");
+        });
+
         Harness.test("a message editor's menu no longer offers Send to Session macro", () -> {
             try {
                 SwingUtilities.invokeAndWait(() -> { try {

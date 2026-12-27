@@ -456,6 +456,13 @@ public class SessionPanel extends SettingsPage {
                 Sections.withArrow(Ui.scroll(table), 360, Ui.buttonBlock(6).height));   // as tall as its six buttons
     }
 
+    /** A cancelled edit: a new macro is taken out of the list; one that was there gets back the items and extractions it had. */
+    static void undoEdit(java.util.List<Macro> macros, Macro m, boolean isNew, java.util.List<Macro.Item> items, java.util.List<Extraction> extractions) {
+        if (isNew) { macros.remove(m); return; }
+        m.items.clear(); m.items.addAll(items);
+        m.extractions.clear(); m.extractions.addAll(extractions);
+    }
+
     /** Choose the macro's requests in the recorder; on OK they replace its items, on Cancel nothing changes. */
     private void recordInto(Macro m, Window over) {
         java.util.List<opensuite.core.LogEntry> picked = MacroRecorder.choose(over, ctx, m.name);
@@ -516,10 +523,24 @@ public class SessionPanel extends SettingsPage {
         split.setDividerSize(1);
         Ui.balance(split, 0.65);
 
+        // What the macro held when the editor opened, so Cancel can put it back.
+        java.util.List<Macro.Item> itemsBefore = new java.util.ArrayList<>(m.items);
+        java.util.List<Extraction> extractionsBefore = new java.util.ArrayList<>(m.extractions);
+        boolean[] cancelled = { false };
         JButton ok = Ui.primaryButton("OK", "");
         ok.addActionListener(e -> d.dispose());
+        JButton cancel = Ui.button("Cancel");
+        cancel.addActionListener(e -> {
+            opensuite.ui.NoticeDialog.Answer a = opensuite.ui.NoticeDialog.ask(d, opensuite.ui.NoticeDialog.Kind.INFO, "Cancel macro",
+                    "Are you sure you want to cancel this macro?", null, null, null, 1, "No", "Yes");
+            if (a.button() != 1) return;
+            cancelled[0] = true;
+            d.dispose();
+        });
+        Ui.sameSize(ok, cancel);
         JPanel foot = new JPanel(new FlowLayout(FlowLayout.RIGHT, 10, 8));
         foot.add(ok);
+        foot.add(cancel);
 
         JPanel root = new JPanel(new BorderLayout());
         root.add(top, BorderLayout.NORTH);
@@ -532,6 +553,14 @@ public class SessionPanel extends SettingsPage {
         // A new macro starts with the recorder over its editor, to choose its requests from the Proxy history.
         if (record) SwingUtilities.invokeLater(() -> recordInto(m, d));
         d.setVisible(true);
+
+        if (cancelled[0]) {
+            // Cancelled: a new macro goes; one being edited keeps what it had.
+            undoEdit(sm.macros(), m, record, itemsBefore, extractionsBefore);
+            editing = null;
+            refreshAll();
+            return;
+        }
 
         // Rules that named the macro follow it to its new name.
         String renamed = name.getText().trim();
