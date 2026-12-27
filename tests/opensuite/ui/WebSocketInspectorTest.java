@@ -37,6 +37,8 @@ public final class WebSocketInspectorTest {
                 });
                 Expect.equal(seen[0], List.of("emptyWebSocket"), "the WebSocket card");
                 Expect.isTrue(seen[1].contains("Request attributes"), "an HTTP request still has its sections: " + seen[1]);
+                Expect.isTrue(seen[1].contains("Request cookies") && seen[1].contains("Request body parameters"),
+                        "an editable request on its own lists its empty sections too, as rows can be added: " + seen[1]);
             } catch (Exception e) { throw new RuntimeException(e); }
         });
     

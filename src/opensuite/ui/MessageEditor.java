@@ -2548,7 +2548,8 @@ public class MessageEditor extends JPanel {
             // Beside a request that can be edited every request
             // section is listed, an empty one with a count of 0, since rows can be
             // added to it; elsewhere a section appears only when it has rows.
-            listEmpty = paired != null && paired.editable;
+            // An editable request on its own (a held one in Intercept) is listed the same way.
+            listEmpty = paired != null ? paired.editable : editable && message.isRequest();
             // Settings > Side panel > Inspector widgets: which are shown, and in what order.
             Settings st = settings();
             String[] all = opensuite.ui.settings.InterfacePages.INSPECTOR_WIDGETS;
