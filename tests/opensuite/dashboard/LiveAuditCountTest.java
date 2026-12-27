@@ -44,6 +44,8 @@ public final class LiveAuditCountTest {
                     d.countLiveRequest(entry("intruder", "shop.test", "/d"));
                     Expect.equal(live.requests(), 3, "three Proxy requests");
                     Expect.equal(live.discoveredLocations(), 2, "at two addresses");
+                    long lines = live.logLines().stream().filter(l -> l.startsWith("Passive checks on \"http://shop.test/")).count();
+                    Expect.equal((int) lines, 2, "a line in its log for each address, once: " + live.logLines());
                 });
             } catch (Exception e) { throw new RuntimeException(String.valueOf(e.getCause() == null ? e : e.getCause()), e); }
         });

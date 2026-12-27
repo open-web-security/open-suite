@@ -706,7 +706,8 @@ public class DashboardTool implements ToolModule {
         if (!"proxy".equals(e.tool()) || e.service() == null || e.request() == null) return;
         if (!ctx.scope().isEmpty() && !ctx.scope().isInScope(e)) return;
         liveAudit.addRequests(1);
-        liveLocations.add(e.request().method() + " " + e.url());
+        // A line in the task's log for each address it takes for the first time, as the passive checks run on it.
+        if (liveLocations.add(e.request().method() + " " + e.url())) liveAudit.log("Passive checks on \"" + e.url() + "\"");
         liveAudit.setDiscoveredLocations(liveLocations.size());
         liveItemQueue.add(e);
         logRefresh.request();
