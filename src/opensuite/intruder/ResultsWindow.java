@@ -732,15 +732,24 @@ public class ResultsWindow extends JFrame {
         }
         String how = s == null ? "ask" : s.get(IntruderSettingsPanel.CLOSE_FINISHED, "ask");
         if ("ask".equals(how)) {
+            // Saving with the project is offered only when the project has a file to save into: a temporary project has none.
+            String[] choices = closeChoices(suite != null && suite.projectFile() != null);
             opensuite.ui.NoticeDialog.Answer a = opensuite.ui.NoticeDialog.ask(this, opensuite.ui.NoticeDialog.Kind.INFO,
-                    "Save attack?", "An attack kept in memory can be opened again from Intruder > Attack results until Open Suite is closed.", null, null, "Remember my choice", 2,
-                    "Save to project file", "Keep in memory", "Discard");
-            how = a.button() == 0 ? "save" : a.button() == 1 ? "memory" : a.button() == 2 ? "delete" : "cancel";
+                    "Save attack?", "An attack kept in memory can be opened again from Intruder > Attack results until Open Suite is closed.", null, null, "Remember my choice",
+                    choices.length - 1, choices);
+            int b = a.button();
+            how = b < 0 || b >= choices.length ? "cancel"
+                    : switch (choices[b]) { case "Save to project file" -> "save"; case "Keep in memory" -> "memory"; default -> "delete"; };
             if (a.ticked() && !a.dismissed() && s != null) s.set(IntruderSettingsPanel.CLOSE_FINISHED, how);
         }
         if ("save".equals(how)) { if (saveWithProject()) discard(); }
         else if ("memory".equals(how)) setVisible(false);
         else if ("delete".equals(how)) discard();
+    }
+
+    /** The answers offered when a finished attack's window is closed: saving with the project only when it has a file. */
+    static String[] closeChoices(boolean projectHasFile) {
+        return projectHasFile ? new String[]{"Save to project file", "Keep in memory", "Discard"} : new String[]{"Keep in memory", "Discard"};
     }
 
     /** Stop the attack if it is running and let the window go. */
