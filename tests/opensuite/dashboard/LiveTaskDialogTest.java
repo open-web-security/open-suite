@@ -36,8 +36,11 @@ public final class LiveTaskDialogTest {
                 SwingUtilities.invokeAndWait(() -> {
                     LiveTaskDialog d = new LiveTaskDialog(new SuiteContext(), null, null);
                     try {
+                        d.pack();
                         d.setSize(800, 610);
                         d.validate();
+                        d.getContentPane().doLayout();
+                        for (Component c : all(d.getContentPane(), Component.class)) if (c instanceof Container k) k.doLayout();
                         Container root = d.getContentPane();
                         JComboBox<?> predefined = null;
                         for (JComboBox<?> b : all(root, JComboBox.class)) if ("Choose predefined task...".equals(String.valueOf(b.getItemAt(0)))) predefined = b;
