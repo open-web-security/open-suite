@@ -26,6 +26,12 @@ public final class LiveAuditCountTest {
 
     public void run() {
         Harness.suite("live audit figures");
+
+        Harness.test("an event line is an error by its own words, not by an address it quotes", () -> {
+            Expect.equal(DashboardTool.eventType("Passive checks on \"http://shop.test/error\""), "Info", "a page called /error");
+            Expect.equal(DashboardTool.eventType("Login failed for \"http://shop.test/login\""), "Error", "a failure");
+            Expect.equal(DashboardTool.eventType("Could not reach the engine"), "Error", "no quotes");
+        });
         if (java.awt.GraphicsEnvironment.isHeadless()) return;   // the Dashboard is a window's
 
         Harness.test("with no scope set, every Proxy request counts and each new address is a location; other tools' do not", () -> {

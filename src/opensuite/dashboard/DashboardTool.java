@@ -1671,10 +1671,15 @@ public class DashboardTool implements ToolModule {
     }
     private String eventsShown = "";
 
-    /** A line that reports something going wrong is an error; every other line is information. */
+    /**
+     * A line that reports something going wrong is an error; every other line is information. Only the line's own words are
+     * read: what it quotes (an address such as /error, a page's text) says nothing about how the task went.
+     */
     static String eventType(String line) {
-        return java.util.regex.Pattern.compile("(?i)\\b(error|failed|could not|was not accepted)\\b").matcher(line).find() ? "Error" : "Info";
+        String own = line == null ? "" : line.replaceAll("\"[^\"]*\"", "\"\"");
+        return ERROR_WORDS.matcher(own).find() ? "Error" : "Info";
     }
+    private static final java.util.regex.Pattern ERROR_WORDS = java.util.regex.Pattern.compile("(?i)\\b(error|failed|could not|was not accepted)\\b");
 
     /** A chronological log of findings as they were detected. */
     private JComponent buildAuditLogTab() {
