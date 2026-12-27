@@ -148,6 +148,53 @@ public final class LiveCopiesTest {
             }
         });
 
+        Harness.test("traffic that comes while the engine is still starting is kept, and handed over in order once it is up", () -> {
+            SuiteContext ctx = new SuiteContext();
+            try (Engine e = new Engine()) {
+                LivePassiveScanner live = new LivePassiveScanner(ctx);
+                live.everyMs = 600_000;
+                live.engineStarter = () -> { };   // the engine is not up yet
+                live.setEnabled(true);
+                HttpService app = new HttpService("app.test", 80, false);
+                Expect.isTrue(live.wants(app), "copied before the engine is up");
+                live.offer(app, msg("GET /early1 HTTP/1.1\r\nHost: app.test\r\n\r\n"), msg("HTTP/1.1 200 OK\r\nContent-Length: 0\r\n\r\n"), 0, 0);
+                live.offer(app, msg("GET /early2 HTTP/1.1\r\nHost: app.test\r\n\r\n"), msg("HTTP/1.1 200 OK\r\nContent-Length: 0\r\n\r\n"), 0, 0);
+                Thread.sleep(300);
+                Expect.equal(e.got.size(), 0, "nothing can be handed over yet");
+                ZapApi api = e.api();
+                live.attach(() -> api);
+                Expect.isTrue(await(() -> e.got.size() == 2, 10_000), "both reached the engine once it was up: " + e.got.size());
+                Expect.equal(e.got.get(0).url() + " " + e.got.get(1).url(), "http://app.test/early1 http://app.test/early2", "in order");
+                live.setEnabled(false);
+            } catch (Exception ex) {
+                throw new RuntimeException(ex);
+            } finally {
+                ctx.scanChecks().close();
+            }
+        });
+
+        Harness.test("while the engine is starting, the proxy is never held: past the limit a copy is let go at once", () -> {
+            SuiteContext ctx = new SuiteContext();
+            try {
+                LivePassiveScanner live = new LivePassiveScanner(ctx);
+                live.everyMs = 600_000;
+                live.engineStarter = () -> { };
+                live.waitingLimit = 64;
+                live.roomMs = 20_000;
+                live.setEnabled(true);
+                HttpService app = new HttpService("app.test", 80, false);
+                HttpMessage ok = msg("HTTP/1.1 200 OK\r\nContent-Length: 0\r\n\r\n");
+                live.offer(app, msg("GET /first-of-many-bytes-so-it-fills-the-limit HTTP/1.1\r\nHost: app.test\r\n\r\n"), ok, 0, 0);
+                long t0 = System.nanoTime();
+                live.offer(app, msg("GET /second HTTP/1.1\r\nHost: app.test\r\n\r\n"), ok, 0, 0);
+                long ms = (System.nanoTime() - t0) / 1_000_000;
+                Expect.isTrue(ms < 2_000, "returned at once, not after the wait: " + ms + " ms");
+                live.setEnabled(false);
+            } finally {
+                ctx.scanChecks().close();
+            }
+        });
+
         Harness.test("out of scope, or with the audit off, nothing is handed over", () -> {
             SuiteContext ctx = new SuiteContext();
             try (Engine e = new Engine()) {

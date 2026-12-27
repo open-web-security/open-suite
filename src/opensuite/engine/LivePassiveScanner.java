@@ -48,9 +48,12 @@ public final class LivePassiveScanner {
 
     public boolean isEnabled() { return enabled; }
 
-    /** Whether an exchange with this service is copied to the engine: the audit is on, the engine is up, and the host is in scope (or nothing is). */
+    /**
+     * Whether an exchange with this service is copied to the engine: the audit is on and the host is in scope (or nothing is).
+     * While the engine is still starting the copies wait for it, so the traffic of the first moments is audited too.
+     */
     public boolean wants(HttpService svc) {
-        if (!enabled || svc == null || engineApi == null) return false;
+        if (!enabled || svc == null) return false;
         try {
             if (!ctx.scope().isEmpty() && !ctx.scope().isInScope(svc, "/")) return false;
         } catch (Exception ignored) {}
@@ -72,7 +75,8 @@ public final class LivePassiveScanner {
                 long until = System.currentTimeMillis() + roomMs;
                 while (waitingBytes + sendingBytes > 0 && waitingBytes + sendingBytes + c.size() > waitingLimit) {
                     long left = until - System.currentTimeMillis();
-                    if (left <= 0 || !enabled) { Debug.log("live audit: the engine is behind; a copy of " + url + " was let go"); return; }
+                    // While the engine is starting nothing makes room, so the proxy is not held for it: the copy is let go at once.
+                    if (left <= 0 || !enabled || engineApi == null) { Debug.log("live audit: the engine is behind; a copy of " + url + " was let go"); return; }
                     waiting.wait(left);
                 }
                 waiting.addLast(c);
@@ -93,7 +97,7 @@ public final class LivePassiveScanner {
         // The custom scan checks read the proxy's traffic themselves, so they do not wait for the engine
         // and are not turned off when it cannot start.
         ctx.scanChecks().live(on);
-        if (on && engineApi == null) startEngine();
+        if (on && engineApi == null) engineStarter.run();
         // Turned on again once the engine is up: the poller the last turn-off
         // stopped is started afresh. Without this a paused and resumed Live
         // audit went on handing the engine traffic but never read its
@@ -122,12 +126,25 @@ public final class LivePassiveScanner {
         }
     }
 
+    /** Starts the engine when the audit is first turned on; a test gives one that does nothing, to hold the engine back. */
+    Runnable engineStarter = this::startEngine;
+
+    /** The engine cannot be had: the copies kept for it are let go. */
+    private void noEngine() {
+        enabled = false;
+        synchronized (waiting) {
+            waiting.clear();
+            waitingBytes = 0;
+            waiting.notifyAll();
+        }
+    }
+
     private void startEngine() {
         Thread t = new Thread(() -> {
             ZapEngine ze = ZapEngine.shared();
             if (ze == null || !ze.available()) {
                 ctx.alert("scanner", "Live passive scanning requires the scan engine (run ./fetch-zap.sh); custom scan checks still run");
-                enabled = false;
+                noEngine();
                 return;
             }
             try {
@@ -136,7 +153,7 @@ public final class LivePassiveScanner {
                 ctx.alert("scanner", "Live passive scanning is active (the engine checks a copy of the proxy's traffic)");
             } catch (Exception e) {
                 ctx.alert("scanner", "Could not start live passive scanning: " + e.getMessage() + "; custom scan checks still run");
-                enabled = false;
+                noEngine();
             }
         }, "live-passive-start");
         t.setDaemon(true);
