@@ -697,6 +697,15 @@ public final class Glyphs {
     }
 
     /** Reflections: an arrow that rises and turns back to the left. */
+    /** A plus over a minus: the mark of the Diff view, which shows what changed. */
+    public static Icon plusMinus(int size, Color c) {
+        return make(size, c, (g, s) -> {
+            g.draw(new java.awt.geom.Line2D.Double(s * 0.22, s * 0.36, s * 0.78, s * 0.36));
+            g.draw(new java.awt.geom.Line2D.Double(s * 0.5, s * 0.1, s * 0.5, s * 0.62));
+            g.draw(new java.awt.geom.Line2D.Double(s * 0.22, s * 0.86, s * 0.78, s * 0.86));
+        });
+    }
+
     public static Icon reflect(int size, Color c) {
         return make(size, c, (g, s) -> {
             g.draw(new Path2D.Double() {{

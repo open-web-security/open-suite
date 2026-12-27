@@ -1775,8 +1775,7 @@ public class RepeaterTool implements ToolModule {
             left.add(Box.createHorizontalStrut(5));
             left.add(next);
             left.add(Box.createHorizontalStrut(10));
-            histLabel.setPreferredSize(new Dimension(60, Ui.tall(23)));
-            left.add(histLabel);
+            // Where in the history the tab stands is told by the arrows' own lists, not by a count beside them.
 
             targetLabel = Ui.bold("");
             refreshTarget();

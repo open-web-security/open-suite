@@ -484,16 +484,20 @@ public class MessageEditor extends JPanel {
      */
     public void setExtraView(String caption, JComponent view, Runnable shown) {
         if (extraView != null) viewCards.remove(extraView);
-        if (extraToggle != null) titleTools.remove(extraToggle);
+        if (extraToggle != null) { titleTools.remove(extraToggle); if (viewBar != null) viewBar.remove(extraToggle); }
         extraView = view;
         extraShown = shown;
         extraToggle = null;
         if (view != null) {
             viewCards.add(view, "extra");
-            extraToggle = markToggle(caption);
+            // A "Diff" view has its mark among the views' tools, beside the reflections mark; another keeps its word on the heading.
+            boolean diff = "Diff".equals(caption) && viewBar != null;
+            extraToggle = diff ? Glyphs.markToggle(c -> Glyphs.plusMinus(14, c), "Show what changed from the previous response", false)
+                               : markToggle(caption);
             extraToggle.addActionListener(e -> showExtra(extraToggle.isSelected()));
             extraToggle.setVisible(!headerless);
-            titleTools.add(extraToggle, toolGap(), 0);
+            if (diff) viewBar.add(extraToggle, Math.max(0, java.util.Arrays.asList(viewBar.getComponents()).indexOf(reflectToggle) + 1));
+            else titleTools.add(extraToggle, toolGap(), 0);
         }
         viewCardLayout.show(viewCards, "views");
         titleBar.revalidate();
@@ -563,6 +567,8 @@ public class MessageEditor extends JPanel {
     private boolean showNewlines;
     /** Reflections, in a Repeater response: on while the request's values are marked where the response prints them. */
     private JToggleButton reflectToggle;
+    /** The views' toolbar, where an extra view's mark (Repeater's Diff) sits beside the reflections mark. */
+    private JPanel viewBar;
     static final String REFLECT_TIP = "Show where the request's parameters and selected text are reflected";
 
 
@@ -574,6 +580,7 @@ public class MessageEditor extends JPanel {
      */
     private JComponent buildToolbar() {
         JPanel bar = new JPanel(new FlowLayout(FlowLayout.RIGHT, 0, 0));
+        viewBar = bar;
         bar.setOpaque(false);
         reflectToggle = Glyphs.markToggle(c -> Glyphs.reflect(14, c), REFLECT_TIP, false);
         reflectToggle.setVisible(false);

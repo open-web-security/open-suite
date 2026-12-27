@@ -82,7 +82,7 @@ public final class ResponseDiffTest {
             });
         });
 
-        Harness.test("the Diff toggle on the response heading shows the view in place of the others, and is not offered for a headerless message", () -> {
+        Harness.test("the Diff mark in the response toolbar shows the view in place of the others, and is not offered for a headerless message", () -> {
             if (java.awt.GraphicsEnvironment.isHeadless()) return;
             onEdt(() -> {
                 int[] shown = {0};
@@ -90,8 +90,8 @@ public final class ResponseDiffTest {
                 JPanel view = new JPanel();
                 ed.setExtraView("Diff", view, () -> shown[0]++);
                 JToggleButton toggle = null;
-                for (JToggleButton t : find(ed, JToggleButton.class)) if ("Diff".equals(t.getText())) toggle = t;
-                Expect.notNull(toggle, "a Diff toggle on the heading row");
+                for (JToggleButton t : find(ed, JToggleButton.class)) if ("Show what changed from the previous response".equals(t.getToolTipText())) toggle = t;
+                Expect.notNull(toggle, "a Diff mark among the response view tools");
                 JTabbedPane views = find(ed, JTabbedPane.class).get(0);
                 Expect.equal(views.indexOfTab("Diff"), -1, "not one of the view tabs");
                 toggle.doClick();
@@ -104,7 +104,7 @@ public final class ResponseDiffTest {
                 Expect.equal(shown[0], 2, "still works after it was set again");
                 ed.setHeaderless();
                 Expect.isFalse(ed.extraShowing(), "a headerless message turns it off");
-                for (JToggleButton t : find(ed, JToggleButton.class)) if ("Diff".equals(t.getText())) Expect.isFalse(t.isVisible(), "and hides the toggle");
+                for (JToggleButton t : find(ed, JToggleButton.class)) if ("Show what changed from the previous response".equals(t.getToolTipText())) Expect.isFalse(t.isVisible(), "and hides the toggle");
             });
         });
 
