@@ -31,7 +31,9 @@ public class PayloadsPanel extends JPanel {
     private int summaryAt = -1;
 
     /** The width of the label column: the controls beside it all start 96px in. */
-    static final int LABEL_WIDTH = Ui.column(96, Ui.PLAIN, "Payload position:");
+    /** The label column: its measured width, or what its longest label needs in the font in use when that is more. */
+    static final int LABEL_WIDTH = Math.max(Ui.column(96, Ui.PLAIN, "Payload position:"),
+            Ui.widest(Ui.PLAIN, "Payload position:", "Payload type:", "Payload count:", "Request count:") + 6);
 
     public PayloadsPanel() {
         super(new BorderLayout());
