@@ -24,10 +24,12 @@ import java.util.List;
  */
 public final class SiteMapContentsFilterTest {
 
-    private static LogEntry entry(String host, String path) {
+    private static LogEntry entry(String host, String path) { return entry(host, path, "200 OK"); }
+
+    private static LogEntry entry(String host, String path, String status) {
         HttpService svc = new HttpService(host, 443, true);
         LogEntry e = new LogEntry("proxy", svc, new HttpMessage(Bytes.bytes("GET " + path + " HTTP/1.1\r\nHost: " + host + "\r\n\r\n")));
-        e.setResponse(new HttpMessage(Bytes.bytes("HTTP/1.1 200 OK\r\nContent-Type: text/html\r\n\r\n<p>")));
+        e.setResponse(new HttpMessage(Bytes.bytes("HTTP/1.1 " + status + "\r\nContent-Type: text/html\r\n\r\n<p>")));
         return e;
     }
 
@@ -97,6 +99,69 @@ public final class SiteMapContentsFilterTest {
                     path[0] = pair.request().message().path();
                 });
                 Expect.equal(path[0], "/page2", "the request shown is the row's own");
+            } catch (Exception e) { throw new RuntimeException(e); }
+        });
+        newTrafficKeepsTheChosenItem();
+    }
+
+    /** The table of a node's contents. */
+    private static JTable itemsOf(JComponent map) {
+        for (JTable t : all(map, JTable.class)) if (t.getColumnCount() == 10 && "Host".equals(t.getColumnName(0))) return t;
+        return null;
+    }
+
+    private static String chosenPath(JComponent map) {
+        JTable items = itemsOf(map);
+        int r = items.getSelectedRow();
+        return r < 0 ? null : String.valueOf(items.getValueAt(r, 2));
+    }
+
+    void newTrafficKeepsTheChosenItem() {
+        Harness.test("an item chosen in the contents stays chosen, and shown, when new traffic sorts in above it", () -> {
+            try {
+                SuiteContext ctx = new SuiteContext();
+                TargetTool target = new TargetTool();
+                target.init(ctx);
+                JComponent[] map = new JComponent[1];
+                SwingUtilities.invokeAndWait(() -> {
+                    for (ToolModule.Tab t : target.tabs()) if (t.title().equals("Site map")) map[0] = t.component();
+                });
+                List<LogEntry> entries = new ArrayList<>();
+                entries.add(entry("a.test", "/a", "302 Found"));
+                entries.add(entry("a.test", "/b", "302 Found"));
+                ctx.siteMapReloaded(entries);
+                SwingUtilities.invokeAndWait(() -> {
+                    JTree tree = all(map[0], JTree.class).get(0);
+                    for (int r = 0; r < tree.getRowCount(); r++)
+                        if (tree.getPathForRow(r).getLastPathComponent().toString().contains("a.test")) tree.setSelectionRow(r);
+                    JTable items = itemsOf(map[0]);
+                    for (int r = 0; r < items.getRowCount(); r++)
+                        if ("/b".equals(items.getValueAt(r, 2))) items.setRowSelectionInterval(r, r);
+                });
+                String[] before = {null};
+                SwingUtilities.invokeAndWait(() -> {
+                    JTable items = itemsOf(map[0]);
+                    JTree tree = all(map[0], JTree.class).get(0);
+                    StringBuilder seen = new StringBuilder();
+                    for (int r = 0; r < tree.getRowCount(); r++) seen.append(tree.getPathForRow(r).getLastPathComponent()).append(';');
+                    for (int r = 0; r < items.getRowCount(); r++) seen.append('[').append(items.getValueAt(r, 2)).append(']');
+                    before[0] = chosenPath(map[0]) + " " + seen;
+                });
+                Expect.isTrue(before[0].startsWith("/b "), "the item is chosen: " + before[0]);
+                // New traffic to the same host with a lower status code: it sorts in above the chosen row.
+                for (String p : new String[]{"/c", "/d", "/e"}) { LogEntry e = entry("a.test", p, "200 OK"); ctx.store().add(e); ctx.siteMapChanged(e); }
+                for (int i = 0; i < 6; i++) { SwingUtilities.invokeAndWait(() -> { }); Thread.sleep(150); }
+                String[] after = {null, null};
+                int[] rows = {0};
+                SwingUtilities.invokeAndWait(() -> {
+                    after[0] = chosenPath(map[0]);
+                    opensuite.ui.MessagePair pair = all(map[0], opensuite.ui.MessagePair.class).get(0);
+                    after[1] = pair.request().message() == null ? null : pair.request().message().path();
+                    rows[0] = itemsOf(map[0]).getRowCount();
+                });
+                Expect.equal(rows[0], 5, "the new items are listed");
+                Expect.equal(after[0], "/b", "the chosen item stays chosen");
+                Expect.equal(after[1], "/b", "and its request is the one shown");
             } catch (Exception e) { throw new RuntimeException(e); }
         });
     }

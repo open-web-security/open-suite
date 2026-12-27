@@ -1008,9 +1008,11 @@ public class TargetTool implements ToolModule {
         if (tree == null || itemsModel == null) return;
         if (selectedNodes == null || selectedNodes.isEmpty()) return;
         int sel = itemsTable.getSelectedRow();
+        LogEntry chosen = chosenItem();
         itemsModel.setEntries(unionEntries(selectedNodes));
-        // Rows of the table as drawn: the Contents search can hide some of the model's.
-        if (sel >= 0 && sel < itemsTable.getRowCount()) {
+        // The chosen item stays chosen where the sort puts it; if it has gone, the row in its place. Rows of the table as
+        // drawn: the Contents search can hide some of the model's.
+        if (!choose(chosen) && sel >= 0 && sel < itemsTable.getRowCount()) {
             itemsTable.setRowSelectionInterval(sel, sel);
         }
     }
@@ -1032,6 +1034,8 @@ public class TargetTool implements ToolModule {
 
     private void showTreeSelection() {
         TreePath[] paths = tree.getSelectionPaths();
+        java.util.List<SiteMap.Node> before = selectedNodes;
+        LogEntry chosen = chosenItem();
         selectedNodes = new java.util.ArrayList<>();
         if (paths != null) {
             for (TreePath p : paths) {
@@ -1042,10 +1046,33 @@ public class TargetTool implements ToolModule {
         selectedNode = selectedNodes.isEmpty() ? null : selectedNodes.get(selectedNodes.size() - 1);
         showDestination();
         itemsModel.setEntries(unionEntries(selectedNodes));
-        // The table's own count, not the model's: with the Contents search hiding
-        // every row of this node there is no first row to select.
-        if (itemsTable.getRowCount() > 0) itemsTable.setRowSelectionInterval(0, 0);
+        // The same nodes again (the tree was refreshed by new traffic): the item the user chose stays chosen. Otherwise the
+        // first row; the table's own count, not the model's, as the Contents search can hide every row of this node.
+        boolean same = before != null && before.size() == selectedNodes.size() && before.containsAll(selectedNodes);
+        if (!(same && choose(chosen)) && itemsTable.getRowCount() > 0) itemsTable.setRowSelectionInterval(0, 0);
         refreshIssues();
+    }
+
+    /** The item of the contents row that is chosen, or null. */
+    private LogEntry chosenItem() {
+        int row = itemsTable == null ? -1 : itemsTable.getSelectedRow();
+        return row < 0 ? null : itemsModel.at(itemsTable.convertRowIndexToModel(row));
+    }
+
+    /**
+     * Choose {@code e}'s row again, wherever the sort has put it now; false when it is not listed. The contents are sorted
+     * by status code, so new traffic can come in above it: keeping the row's place would choose, and load, another item.
+     */
+    private boolean choose(LogEntry e) {
+        if (e == null) return false;
+        for (int m = 0; m < itemsModel.getRowCount(); m++) {
+            if (itemsModel.at(m) != e) continue;
+            int v = itemsTable.convertRowIndexToView(m);
+            if (v < 0) return false;
+            itemsTable.setRowSelectionInterval(v, v);
+            return true;
+        }
+        return false;
     }
 
     /** Deduplicated union of the request entries under all the given nodes. */
