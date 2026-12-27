@@ -191,6 +191,7 @@ public final class RunTests {
         new opensuite.locator.ReferencesWindowTest().run();
         new opensuite.proxy.ListenerButtonsTest().run();
         new opensuite.ui.WholeWordsTest().run();
+        new opensuite.ui.AdvisoryLabelsTest().run();
         new opensuite.proxy.MatchReplaceItemTest().run();
         new opensuite.session.MacroRecorderTest().run();
         new opensuite.collaborator.CollaboratorIntroTest().run();

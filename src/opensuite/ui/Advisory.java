@@ -183,7 +183,8 @@ public final class Advisory {
     }
 
     private static void row(StringBuilder b, String label, String value) {
-        b.append("<tr><td valign='top' style='padding:1px 22px 1px 0'>").append(label).append(":</td><td style='padding:1px 0'>")
+        // The label never breaks: a narrow pane wraps the value, not "Confidence".
+        b.append("<tr><td valign='top' nowrap style='padding:1px 22px 1px 0'>").append(label).append(":</td><td style='padding:1px 0'>")
          .append(value).append("</td></tr>");
     }
 
