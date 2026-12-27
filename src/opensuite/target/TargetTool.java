@@ -349,7 +349,7 @@ public class TargetTool implements ToolModule {
 
     /** The "URL view" / "Crawl paths view" switch above the filter bar. */
     private JComponent buildViewSwitch() {
-        return Ui.segmented(i -> { crawlPathsView = i == 1; rebuildTree(); showCrawlPathsState(); },
+        return Ui.segmented(i -> { crawlPathsView = i == 1; rebuildTree(); showCrawlPathsState(); showDestination(); },
                 "URL view", "Crawl paths view");
     }
 
@@ -522,9 +522,22 @@ public class TargetTool implements ToolModule {
         contentsHead.setBorder(Ui.pad(5, 10, 5, 6));
         contentsHead.add(Ui.bold("Contents"), BorderLayout.WEST);
         contentsHead.add(contentsTools, BorderLayout.CENTER);
+        // In the crawl paths view, the chosen page's address and title stand above its contents.
+        destinationLine.setBorder(Ui.pad(8, 10, 2, 6));
+        destinationLine.setOpaque(false);
+        destinationLine.add(Ui.label("Destination URL:"));
+        destinationLine.add(destinationUrl);
+        destinationLine.add(Box.createHorizontalStrut(Ui.em(40)));
+        destinationLine.add(Ui.label("Page title:"));
+        destinationLine.add(pageTitle);
+        destinationLine.setVisible(false);
+        JPanel heads = new JPanel(new BorderLayout());
+        heads.setOpaque(false);
+        heads.add(destinationLine, BorderLayout.NORTH);
+        heads.add(contentsHead, BorderLayout.CENTER);
         JPanel contents = new JPanel(new BorderLayout());
         contents.setOpaque(false);
-        contents.add(contentsHead, BorderLayout.NORTH);
+        contents.add(heads, BorderLayout.NORTH);
         contents.add(contentsTable, BorderLayout.CENTER);
 
         opensuite.ui.MessagePair detail = new opensuite.ui.MessagePair(reqView, respView);
@@ -1011,6 +1024,18 @@ public class TargetTool implements ToolModule {
         }
     }
 
+    private final JPanel destinationLine = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
+    private final JLabel destinationUrl = Ui.label("Unknown"), pageTitle = Ui.label("");
+
+    /** The crawl paths view's line above the contents: the chosen page's address and title. */
+    private void showDestination() {
+        destinationLine.setVisible(crawlPathsView);
+        LogEntry e = selectedNode == null ? null : selectedNode.entry;
+        destinationUrl.setText(e == null ? "Unknown" : Untrusted.text(e.url()));
+        String title = e == null ? "" : e.title();
+        pageTitle.setText(title == null ? "" : Untrusted.text(title));
+    }
+
     private void showTreeSelection() {
         TreePath[] paths = tree.getSelectionPaths();
         selectedNodes = new java.util.ArrayList<>();
@@ -1021,6 +1046,7 @@ public class TargetTool implements ToolModule {
             }
         }
         selectedNode = selectedNodes.isEmpty() ? null : selectedNodes.get(selectedNodes.size() - 1);
+        showDestination();
         itemsModel.setEntries(unionEntries(selectedNodes));
         // The table's own count, not the model's: with the Contents search hiding
         // every row of this node there is no first row to select.

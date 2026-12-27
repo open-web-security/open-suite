@@ -84,6 +84,25 @@ public final class TargetIssuesTest {
                     for (int i = 0; i < host.getChildCount(); i++)
                         shown.add(((SiteMap.Node) ((javax.swing.tree.DefaultMutableTreeNode) host.getChildAt(i)).getUserObject()).label);
                 } catch (ReflectiveOperationException x) { throw new RuntimeException(x); } });
+                javax.swing.SwingUtilities.invokeAndWait(() -> { try {
+                    java.lang.reflect.Field cp = TargetTool.class.getDeclaredField("crawlPathsView");
+                    cp.setAccessible(true);
+                    cp.setBoolean(target, true);
+                    java.lang.reflect.Field tf = TargetTool.class.getDeclaredField("tree");
+                    tf.setAccessible(true);
+                    javax.swing.JTree tree = (javax.swing.JTree) tf.get(target);
+                    javax.swing.tree.DefaultMutableTreeNode host = hostRow(tree, "shop.test");
+                    javax.swing.tree.DefaultMutableTreeNode home = null;
+                    for (int i = 0; i < host.getChildCount(); i++)
+                        if ("/".equals(((SiteMap.Node) ((javax.swing.tree.DefaultMutableTreeNode) host.getChildAt(i)).getUserObject()).path)) home = (javax.swing.tree.DefaultMutableTreeNode) host.getChildAt(i);
+                    tree.setSelectionPath(new javax.swing.tree.TreePath(home.getPath()));
+                    java.lang.reflect.Field du = TargetTool.class.getDeclaredField("destinationUrl");
+                    du.setAccessible(true);
+                    java.lang.reflect.Field dl = TargetTool.class.getDeclaredField("destinationLine");
+                    dl.setAccessible(true);
+                    Expect.isTrue(((java.awt.Component) dl.get(target)).isVisible(), "the crawl paths view shows the destination line");
+                    Expect.equal(((javax.swing.JLabel) du.get(target)).getText(), "http://shop.test/", "the chosen page's address");
+                } catch (ReflectiveOperationException x) { throw new RuntimeException(x); } });
                 Expect.isTrue(shown.contains("account"), "the 403 page stays in view: " + shown);
                 Expect.isFalse(shown.contains("gone"), "the 404 page goes, as the filter hides not-found items: " + shown);
             } catch (Exception x) { throw new RuntimeException(String.valueOf(x.getCause() == null ? x : x.getCause().getMessage()), x); }
