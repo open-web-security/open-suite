@@ -16,6 +16,7 @@ public final class ProjectMenuTest {
                 SwingUtilities.invokeAndWait(() -> {
                     SuiteContext ctx = new SuiteContext();
                     SuiteFrame f = new SuiteFrame(ctx, "Open Suite");
+                    f.buildUi();
                     try {
                         JMenu project = null;
                         for (int i = 0; i < f.menuBar().getMenuCount(); i++)
