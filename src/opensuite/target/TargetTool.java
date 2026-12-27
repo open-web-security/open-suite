@@ -356,8 +356,8 @@ public class TargetTool implements ToolModule {
         void show(Issue i) {
             rows = new ArrayList<>();
             if (i != null) {
-                rows.add(new Object[]{fmt.format(new java.util.Date(i.time())), i.source(), "Issue recorded", i.path()});
-                if (i.request() != null) rows.add(new Object[]{fmt.format(new java.util.Date(i.time())), i.source(), "Request sent", i.request().startLine()});
+                rows.add(new Object[]{fmt.format(new java.util.Date(i.time())), opensuite.dashboard.DashboardTool.taskName(i.source()), "Issue recorded", i.path()});
+                if (i.request() != null) rows.add(new Object[]{fmt.format(new java.util.Date(i.time())), opensuite.dashboard.DashboardTool.taskName(i.source()), "Request sent", i.request().startLine()});
             }
             fireTableDataChanged();
         }

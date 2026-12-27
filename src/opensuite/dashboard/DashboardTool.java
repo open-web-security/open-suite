@@ -326,7 +326,7 @@ public class DashboardTool implements ToolModule {
     private static volatile int liveAuditNumber;
 
     /** A finding's source as the tables name it: the task that found it ("Task 3"); other sources as they are. */
-    static String taskName(String source) {
+    public static String taskName(String source) {
         if (source == null) return "";
         if (source.startsWith("Scan ") && source.substring(5).chars().allMatch(Character::isDigit) && source.length() > 5)
             return "Task " + source.substring(5);
