@@ -25,6 +25,21 @@ public final class TargetIssuesTest {
         return n;
     }
 
+    /** Let what the window was handed, and what that in turn hands it, run. */
+    private static void settle() throws Exception {
+        for (int i = 0; i < 4; i++) { javax.swing.SwingUtilities.invokeAndWait(() -> { }); Thread.sleep(150); }
+    }
+
+    /** The site map's row for a host, or null when it is not in view. */
+    private static javax.swing.tree.DefaultMutableTreeNode hostRow(javax.swing.JTree tree, String host) {
+        javax.swing.tree.DefaultMutableTreeNode root = (javax.swing.tree.DefaultMutableTreeNode) tree.getModel().getRoot();
+        for (int i = 0; i < root.getChildCount(); i++) {
+            javax.swing.tree.DefaultMutableTreeNode n = (javax.swing.tree.DefaultMutableTreeNode) root.getChildAt(i);
+            if (n.getUserObject() instanceof SiteMap.Node sn && sn.service != null && sn.service.host().equals(host)) return n;
+        }
+        return null;
+    }
+
     public void run() {
         Harness.suite("the Target tab's issues");
 
@@ -48,6 +63,46 @@ public final class TargetIssuesTest {
             Expect.isFalse(TargetTool.issueUnder(one, node(HttpService.of("shop.test", 8443, true), null)), "another port");
             Expect.isFalse(TargetTool.issueUnder(one, node(HttpService.of("shop.test", 443, false), null)), "the other scheme");
             Expect.isTrue(TargetTool.issueUnder(one, node(HttpService.of("SHOP.test", 443, true), "/a")), "its own, whatever the case of the name");
+        });
+
+        Harness.test("a host whose every page the filter hides is still listed, and shows its findings when chosen", () -> {
+            try {
+                SuiteContext ctx = new SuiteContext();
+                TargetTool target = new TargetTool();
+                javax.swing.SwingUtilities.invokeAndWait(() -> { opensuite.ui.Theme.install(); target.init(ctx); target.tabs(); });
+                HttpService addons = HttpService.of("addons.test", 443, true);
+                // Its only exchange is one the default filter hides: an error page. Told as the proxy tells it, off the window's thread.
+                opensuite.core.LogEntry e = new opensuite.core.LogEntry("proxy", addons, new opensuite.core.HttpMessage(
+                        "GET /firefox/downloads HTTP/1.1\r\nHost: addons.test\r\n\r\n".getBytes(java.nio.charset.StandardCharsets.ISO_8859_1)));
+                e.setResponse(new opensuite.core.HttpMessage("HTTP/1.1 403 Forbidden\r\nContent-Length: 0\r\n\r\n".getBytes(java.nio.charset.StandardCharsets.ISO_8859_1)));
+                ctx.store().add(e);
+                ctx.siteMapChanged(e);
+                settle();
+                java.lang.reflect.Field tf = TargetTool.class.getDeclaredField("tree");
+                tf.setAccessible(true);
+                javax.swing.JTree tree = (javax.swing.JTree) tf.get(target);
+                boolean[] before = { false };
+                javax.swing.SwingUtilities.invokeAndWait(() -> before[0] = hostRow(tree, "addons.test") != null);
+                Expect.isTrue(before[0], "a host the traffic went to is listed even when the filter hides every page of it");
+                ctx.addIssue(issue("Cross-Domain Misconfiguration", addons, "/firefox/downloads", "Live audit"));
+                settle();
+                int[] shown = { -1 };
+                boolean[] after = { false };
+                javax.swing.SwingUtilities.invokeAndWait(() -> { try {
+                    javax.swing.tree.DefaultMutableTreeNode row = hostRow(tree, "addons.test");
+                    after[0] = row != null;
+                    if (row == null) return;
+                    tree.setSelectionPath(new javax.swing.tree.TreePath(row.getPath()));
+                    java.lang.reflect.Method refresh = TargetTool.class.getDeclaredMethod("refreshIssues");
+                    refresh.setAccessible(true);
+                    refresh.invoke(target);
+                    java.lang.reflect.Field mf = TargetTool.class.getDeclaredField("issuesTreeModel");
+                    mf.setAccessible(true);
+                    shown[0] = ((javax.swing.tree.DefaultMutableTreeNode) ((javax.swing.tree.DefaultTreeModel) mf.get(target)).getRoot()).getChildCount();
+                } catch (ReflectiveOperationException x) { throw new RuntimeException(x); } });
+                Expect.isTrue(after[0], "with a finding, its host is in the site map");
+                Expect.equal(shown[0], 1, "and chosen, it shows its finding");
+            } catch (Exception x) { throw new RuntimeException(String.valueOf(x.getCause() == null ? x : x.getCause().getMessage()), x); }
         });
 
         Harness.test("what the live audit and several scans find is one list, each finding kept once with everyone who found it", () -> {

@@ -64,8 +64,18 @@ public class TargetTool implements ToolModule {
         // findings stop the window answering; a coalescer makes a burst cost
         // one rebuild.
         ctx.addIssueListener(new SuiteContext.IssueListener() {
-            @Override public void issueAdded(Issue i) { issuesRefresh.request(); }
-            @Override public void issuesReloaded()    { issuesRefresh.request(); }
+            @Override public void issueAdded(Issue i) {
+                issuesByServer = null;
+                issuesRefresh.request();
+                // A host the filter hides may now have a finding, and is then brought into view.
+                if (i.service() != null && !itemsFilter.isEverything()) SwingUtilities.invokeLater(() -> {
+                    if (hostsWithIssues.add(i.service().url())) rebuildTree();
+                });
+            }
+            // A finding raised again, by the live audit or another scan, at an address it was not known at: it now
+            // belongs under that address too, so the list is drawn again as for a new finding.
+            @Override public void issueUpdated(Issue i) { issuesByServer = null; issuesRefresh.request(); }
+            @Override public void issuesReloaded()    { issuesByServer = null; issuesRefresh.request(); SwingUtilities.invokeLater(() -> rebuildTree()); }
         });
         // "Show only in-scope items" depends on the scope, so a scope edit
         // re-filters the tree and the table.
@@ -85,13 +95,45 @@ public class TargetTool implements ToolModule {
      */
     private boolean nodeVisible(SiteMap.Node n) {
         if (itemsFilter.isEverything() && !itemsFilter.hideEmptyFolders) return true;
+        // Every host the traffic went to is listed, whatever the filter hides of its pages: the filter narrows what is
+        // shown under a host, it never makes a host that was reached disappear.
+        if (n.isHost) return true;
         if (n.entry != null && itemsFilter.test(n.entry)) return true;
         for (LogEntry e : n.entries()) if (itemsFilter.test(e)) return true;
+        // A node with findings under it stays in view whatever the filter hides: the site map is how the Issues pane is
+        // reached, and a finding the live audit made on a page the filter hides (a background request of the browser that
+        // came back as an error, a script or an image) would otherwise have no row to choose it from.
+        if (hasIssueUnder(n)) return true;
         if (n.entry != null) return false;   // a requested item that is filtered out
         if (itemsFilter.hideEmptyFolders) return false;
         return !itemsFilter.inScopeOnly || n.service == null
                 || ctx.scope().isInScope(n.service, n.isHost ? "/" : n.path);
     }
+
+    /** Whether any finding belongs under this node of the site map: only its own server's findings are looked at. */
+    private boolean hasIssueUnder(SiteMap.Node n) {
+        if (n.service == null) return false;
+        java.util.List<Issue> own = issuesByServer().get(n.service.url());
+        if (own == null) return false;
+        for (Issue i : own) if (issueUnder(i, n)) return true;
+        return false;
+    }
+
+    /** The findings by the server they are of, made again only after the findings have changed. */
+    private java.util.Map<String, java.util.List<Issue>> issuesByServer;
+
+    private java.util.Map<String, java.util.List<Issue>> issuesByServer() {
+        java.util.Map<String, java.util.List<Issue>> index = issuesByServer;
+        if (index == null) {
+            index = new java.util.HashMap<>();
+            for (Issue i : ctx.issues()) if (i.service() != null) index.computeIfAbsent(i.service().url(), k -> new java.util.ArrayList<>()).add(i);
+            issuesByServer = index;
+        }
+        return index;
+    }
+
+    /** The hosts that held findings when the tree was last brought up to date, to tell when one gains its first. */
+    private final java.util.Set<String> hostsWithIssues = new java.util.HashSet<>();
 
     /** Rebuild the whole tree under the current filter, keeping what was expanded and selected. */
     private void rebuildTree() {
