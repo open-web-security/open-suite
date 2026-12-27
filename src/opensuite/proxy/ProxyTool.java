@@ -616,6 +616,7 @@ public class ProxyTool implements ToolModule {
                 opensuite.ui.Hotkeys.act(root, "Toggle interception on/off", toggle::doClick);
             });
             // The MCP server's switch works through the same button, so the two cannot disagree.
+            ctx.setInterceptState(toggle::isSelected);
             ctx.setInterceptSwitch(on -> {
                 Runnable set = () -> { if (toggle.isSelected() != on) toggle.doClick(); };
                 try {

@@ -12,8 +12,8 @@ import java.util.Map;
 
 /**
  * Settings &gt; Sessions: the session handling rules, which tools feed the
- * cookie jar, and the macros the rules can run. Requests join a macro through
- * the right-click "send to session macro" of any other tool.
+ * cookie jar, and the macros the rules can run. A macro's requests are chosen
+ * from the Proxy history in the macro recorder.
  */
 public class SessionPanel extends SettingsPage {
 
@@ -82,7 +82,7 @@ public class SessionPanel extends SettingsPage {
                 () -> { sm.macros().clear(); macroModel.fireTableDataChanged(); },
                 underDescription(), buildMacros());
 
-        // Refresh when traffic is recorded into a macro via "send to session macro".
+        // Refresh when the manager's state changes from elsewhere, a project opened for instance.
         sm.addChangeListener(() -> SwingUtilities.invokeLater(this::refreshAll));
     }
 
@@ -426,11 +426,11 @@ public class SessionPanel extends SettingsPage {
             Macro m = new Macro(freeName("Macro " + (sm.macros().size() + 1)));
             sm.macros().add(m);
             macroModel.fireTableDataChanged();
-            editMacro(m);
+            editMacro(m, true);
         });
         Runnable editSelected = () -> {
             int i = table.getSelectedRow();
-            if (i >= 0) editMacro(sm.macros().get(i));
+            if (i >= 0) editMacro(sm.macros().get(i), false);
         };
         edit.addActionListener(e -> editSelected.run());
         table.addMouseListener(new java.awt.event.MouseAdapter() {
@@ -455,6 +455,15 @@ public class SessionPanel extends SettingsPage {
                 Sections.withArrow(Ui.scroll(table), 360, Ui.buttonBlock(6).height));   // as tall as its six buttons
     }
 
+    /** Choose the macro's requests in the recorder; on OK they replace its items, on Cancel nothing changes. */
+    private void recordInto(Macro m, Window over) {
+        java.util.List<opensuite.core.LogEntry> picked = MacroRecorder.choose(over, ctx, m.name);
+        if (picked == null) return;
+        m.items.clear();
+        for (opensuite.core.LogEntry e : picked) if (e.request() != null) m.items.add(new Macro.Item(e.service(), e.request().copy()));
+        if (itemModel != null) itemModel.fireTableDataChanged();
+    }
+
     /** Rules name their macro, so two macros may not share a name. */
     private String freeName(String wanted) {
         String name = wanted;
@@ -463,7 +472,7 @@ public class SessionPanel extends SettingsPage {
     }
 
     /** The macro editor: the macro's name, its requests in order, and the values taken from its responses. */
-    private void editMacro(Macro m) {
+    private void editMacro(Macro m, boolean record) {
         editing = m;
         JDialog d = new JDialog(window(), "Macro editor", Dialog.ModalityType.APPLICATION_MODAL);
         JTextField name = Ui.field(m.name);
@@ -484,16 +493,18 @@ public class SessionPanel extends SettingsPage {
             int i = itemTable.getSelectedRow();
             if (i >= 0 && i < m.items.size()) { m.items.remove(i); itemModel.fireTableDataChanged(); }
         });
+        JButton rerecord = Ui.button("Re-record macro", "Choose the macro's requests from the Proxy history again");
+        rerecord.addActionListener(e -> recordInto(m, d));
         JButton run = Ui.primaryButton("Test macro", "Replay this macro and capture cookies");
         runStatus = Ui.label("");
         run.addActionListener(e -> runSelectedMacro());
 
         JPanel itemBar = new JPanel(new FlowLayout(FlowLayout.LEFT, 4, 4));
         itemBar.add(up); itemBar.add(down); itemBar.add(rm);
-        itemBar.add(run); itemBar.add(runStatus);
+        itemBar.add(rerecord); itemBar.add(run); itemBar.add(runStatus);
 
         JPanel itemsPanel = new JPanel(new BorderLayout());
-        itemsPanel.add(Ui.bold(" Macro items (add requests with \u201csend to session macro\u201d; they are appended to the last macro in the list)"), BorderLayout.NORTH);
+        itemsPanel.add(Ui.label(" Macro items:"), BorderLayout.NORTH);
         JSplitPane itemSplit = new JSplitPane(JSplitPane.VERTICAL_SPLIT, Ui.scroll(itemTable), itemPreview);
         itemSplit.setDividerSize(1);
         Ui.balance(itemSplit, 0.4);
@@ -517,6 +528,8 @@ public class SessionPanel extends SettingsPage {
         d.setSize(860, 680);
         d.setLocationRelativeTo(window());
         refreshMacroDetail();
+        // A new macro starts with the recorder over its editor, to choose its requests from the Proxy history.
+        if (record) SwingUtilities.invokeLater(() -> recordInto(m, d));
         d.setVisible(true);
 
         // Rules that named the macro follow it to its new name.

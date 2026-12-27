@@ -60,8 +60,7 @@ public final class Bootstrap {
 
     /**
      * Right-click actions that open their own window (engagement tools),
-     * plus the session-macro recorder, all surfaced through the "send to ..."
-     * context menu rather than as main tabs.
+     * surfaced through the context menu rather than as main tabs.
      */
     private static void registerEngagementActions(SuiteContext ctx) {
         // Registered in the order the submenu lists them.
@@ -81,7 +80,5 @@ public final class Bootstrap {
                 SwingUtilities.invokeLater(() -> new opensuite.clickjack.ClickjackWindow(ctx, svc, req).setVisible(true)));
         ctx.registerSink("content discovery", (svc, req, resp, cap) ->
                 SwingUtilities.invokeLater(() -> new opensuite.discovery.DiscoveryWindow(ctx, svc).setVisible(true)));
-        ctx.registerSink("session macro", (svc, req, resp, cap) ->
-                ctx.sessions().recordToMacro(svc, req));
     }
 }

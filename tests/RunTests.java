@@ -189,6 +189,7 @@ public final class RunTests {
         new opensuite.intruder.AttackCloseChoicesTest().run();
         new opensuite.locator.ReferencesWindowTest().run();
         new opensuite.proxy.ListenerButtonsTest().run();
+        new opensuite.session.MacroRecorderTest().run();
         new opensuite.proxy.HistoryCurlTest().run();
         new opensuite.proxy.HistorySaveTest().run();
         new opensuite.proxy.HistoryScopeThreadTest().run();

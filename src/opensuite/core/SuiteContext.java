@@ -544,6 +544,15 @@ public class SuiteContext {
         return true;
     }
 
+    private volatile java.util.function.BooleanSupplier interceptState;
+    /** The Proxy tool says how to read whether interception is on. */
+    public void setInterceptState(java.util.function.BooleanSupplier s) { this.interceptState = s; }
+    /** Whether Proxy interception is on, or null when the Proxy tool is not there to say. */
+    public Boolean interceptOn() {
+        java.util.function.BooleanSupplier s = interceptState;
+        return s == null ? null : s.getAsBoolean();
+    }
+
     private volatile java.util.function.UnaryOperator<Boolean> interceptSwitch;
     /** The Proxy tool says how interception is switched: given the wanted state, it sets it and returns the state it ended in. */
     public void setInterceptSwitch(java.util.function.UnaryOperator<Boolean> s) { this.interceptSwitch = s; }

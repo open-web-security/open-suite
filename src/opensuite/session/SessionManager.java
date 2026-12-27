@@ -90,20 +90,6 @@ public final class SessionManager implements SessionHook {
     public void addChangeListener(Runnable r) { changeListeners.add(r); }
     private void fireChanged() { for (Runnable r : changeListeners) r.run(); }
 
-    /**
-     * Append a request to a macro, used by the "send to session macro" action.
-     * Adds to the last macro, creating a "login" macro if there are none, so the
-     * action works whether or not the session-handling window is open.
-     */
-    public void recordToMacro(HttpService svc, HttpMessage req) {
-        if (svc == null || req == null) return;
-        Macro m = macros.isEmpty() ? null : macros.get(macros.size() - 1);
-        if (m == null) { m = new Macro("login"); macros.add(m); }
-        m.items.add(new Macro.Item(svc, req.copy()));
-        if (ctx != null) ctx.alert("session", "added a request to macro '" + m.name + "'");
-        fireChanged();
-    }
-
     public Macro macro(String name) {
         if (name == null) return null;
         for (Macro m : macros) if (name.equals(m.name)) return m;
