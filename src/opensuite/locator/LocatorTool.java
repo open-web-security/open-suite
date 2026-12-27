@@ -66,8 +66,27 @@ public class LocatorTool implements ToolModule {
     @Override public String name() { return "locator"; }
     @Override public Tab[] tabs() { return new Tab[]{ new Tab("locator", root) }; }
 
+    /** The Locator of this session, for the windows that hand it a search. */
+    private static volatile LocatorTool current;
+
+    /**
+     * Put a search into the Locator from elsewhere (Locate > References) and run it, or keep it as a watch. False when there is
+     * no Locator to take it.
+     */
+    public static boolean take(LocatorSearch.Type kind, String what, boolean inSuiteScope, boolean asWatch) {
+        LocatorTool l = current;
+        if (l == null) return false;
+        l.type.setSelectedItem(kind);
+        l.text.setText(what == null ? "" : what);
+        l.regex.setSelected(false); l.matchCase.setSelected(false); l.invert.setSelected(false);
+        l.scope.setSelectedItem(inSuiteScope ? SUITE_SCOPE : FULL);
+        if (asWatch) l.watchThis(); else if (!l.running) l.start();
+        return true;
+    }
+
     @Override public void init(SuiteContext ctx) {
         this.ctx = ctx;
+        current = this;
         watcher = new LocatorWatcher(e -> ctx.scope().isInScope(e), (w, h) -> SwingUtilities.invokeLater(() -> found(w, h)),
                 e -> SwingUtilities.invokeLater(() -> forgotten(e)));
         for (Watch w : watchList) watcher.add(w);                    // restored before the tool was started

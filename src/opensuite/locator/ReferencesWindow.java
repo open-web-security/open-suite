@@ -28,6 +28,9 @@ public final class ReferencesWindow extends JFrame {
     private final JTextField address = Ui.field("", 48);
     private final JComboBox<String> scope = Ui.combo(new String[]{FULL, SUITE_SCOPE});
     private final JButton search = Ui.primaryButton("Search", "List the responses that link to this address or beneath it");
+    private final JButton inLocator = Ui.button("Open in Locator", "Run this search in the Locator tool");
+    private final JButton watch = Ui.button("Watch", "Keep this search running in the Locator on new traffic");
+    private final JComboBox<String> tools = Ui.combo(new String[]{"All", "Proxy", "Repeater", "Intruder", "Scanner", "Extensions"});
     private final JLabel count = Ui.label(" ");
     private final List<LocatorSearch.Hit> hits = new ArrayList<>();
     private final Model model = new Model();
@@ -63,9 +66,17 @@ public final class ReferencesWindow extends JFrame {
         JPanel field = new JPanel(new BorderLayout(8, 0));
         field.setOpaque(false);
         field.add(address, BorderLayout.CENTER);
-        field.add(search, BorderLayout.EAST);
+        JPanel actions = new JPanel(new FlowLayout(FlowLayout.RIGHT, 6, 0));
+        actions.setOpaque(false);
+        actions.add(inLocator);
+        actions.add(watch);
+        actions.add(search);
+        field.add(actions, BorderLayout.EAST);
         JPanel options = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 0));
         options.setOpaque(false);
+        options.add(Ui.label("Tools:"));
+        options.add(tools);
+        options.add(Box.createHorizontalStrut(8));
         options.add(Ui.label("Scope:"));
         options.add(scope);
         JLabel results = new JLabel("Results");
@@ -96,6 +107,9 @@ public final class ReferencesWindow extends JFrame {
         search.addActionListener(e -> run());
         address.addActionListener(e -> run());
         scope.addActionListener(e -> run());
+        tools.addActionListener(e -> run());
+        inLocator.addActionListener(e -> toLocator(false));
+        watch.addActionListener(e -> toLocator(true));
         getRootPane().setDefaultButton(search);
         setSize(Ui.em(1080), Ui.em(610));
         addWindowListener(new java.awt.event.WindowAdapter() {
@@ -115,13 +129,14 @@ public final class ReferencesWindow extends JFrame {
     void run() {
         String url = address.getText().strip();
         boolean inScope = SUITE_SCOPE.equals(scope.getSelectedItem());
+        String tool = String.valueOf(tools.getSelectedItem());
         int run = ++runs;
         count.setText("Searching...");
         LocatorSearch.Options o = new LocatorSearch.Options(LocatorSearch.Type.REFERENCES, url, false, false, false, LocatorSearch.Parts.ALL);
         Thread t = new Thread(() -> {
             List<LogEntry> items = ctx.store().all();
             List<LocatorSearch.Hit> found = LocatorSearch.search(items, o,
-                    e -> e != null && (!inScope || ctx.scope().isInScope(e)), () -> closed);
+                    e -> e != null && (!inScope || ctx.scope().isInScope(e)) && fromTool(e, tool), () -> closed);
             SwingUtilities.invokeLater(() -> {
                 if (run != runs || closed) return;
                 hits.clear();
@@ -133,6 +148,21 @@ public final class ReferencesWindow extends JFrame {
         }, "locate-references");
         t.setDaemon(true);
         t.start();
+    }
+
+    /** Whether an item came from the tool chosen; "Scanner" is the scan's crawl and audit. */
+    static boolean fromTool(LogEntry e, String tool) {
+        if (tool == null || "All".equals(tool)) return true;
+        String t = e.tool() == null ? "" : e.tool().toLowerCase(Locale.ROOT);
+        return "Scanner".equals(tool) ? t.equals("crawl") || t.equals("audit") || t.equals("scanner") : t.equals(tool.toLowerCase(Locale.ROOT));
+    }
+
+    /** Hand the search to the Locator, to run there or to keep as a watch, and bring the Locator forward. */
+    private void toLocator(boolean asWatch) {
+        boolean inScope = SUITE_SCOPE.equals(scope.getSelectedItem());
+        if (!LocatorTool.take(LocatorSearch.Type.REFERENCES, address.getText().strip(), inScope, asWatch)) return;
+        if (ctx.frame() instanceof opensuite.ui.SuiteFrame f) { f.selectTool("locator"); f.toFront(); }
+        count.setText(asWatch ? "Kept as a watch in the Locator." : count.getText());
     }
 
     /** The rows found, for tests. */

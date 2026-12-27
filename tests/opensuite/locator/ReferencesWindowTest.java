@@ -59,6 +59,23 @@ public final class ReferencesWindowTest {
             finally { if (w[0] != null) SwingUtilities.invokeLater(w[0]::dispose); }
         });
 
+        Harness.test("Tools narrows the items searched, and the search can be handed to the Locator as a watch", () -> {
+            LogEntry fromRepeater = new LogEntry("repeater", new HttpService("shop.test", 80, false), new HttpMessage("GET / HTTP/1.1\r\nHost: shop.test\r\n\r\n".getBytes()));
+            Expect.isTrue(ReferencesWindow.fromTool(fromRepeater, "All"), "All takes everything");
+            Expect.isTrue(ReferencesWindow.fromTool(fromRepeater, "Repeater"), "Repeater takes Repeater's");
+            Expect.isFalse(ReferencesWindow.fromTool(fromRepeater, "Proxy"), "Proxy does not");
+            try {
+                SwingUtilities.invokeAndWait(() -> {
+                    SuiteContext ctx = new SuiteContext();
+                    LocatorTool l = new LocatorTool();
+                    l.init(ctx);
+                    Expect.isTrue(LocatorTool.take(LocatorSearch.Type.REFERENCES, "http://shop.test/x", false, true), "taken");
+                    Expect.equal(l.watches().size(), 1, "kept as a watch");
+                    l.shutdown();
+                });
+            } catch (Exception e) { throw new RuntimeException(String.valueOf(e.getCause() == null ? e : e.getCause()), e); }
+        });
+
         Harness.test("the history's row menu and a message editor's menu offer Locate > References", () -> {
             try {
                 SwingUtilities.invokeAndWait(() -> {
