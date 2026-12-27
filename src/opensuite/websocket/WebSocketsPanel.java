@@ -248,6 +248,11 @@ public class WebSocketsPanel extends JPanel {
         item(menu, "Send to Decoder", null, null, () -> ctx.sendTo("decoder", svc, new HttpMessage(first.payload()), null, null));
         menu.addSeparator();
 
+        // Locate: what else in the project points at the address the WebSocket was opened on.
+        JMenu locate = sub("Locate");
+        item(locate, "References", null, null, () -> opensuite.locator.ReferencesWindow.open(table, ctx, svc.url() + path(first))).setEnabled(svc != null);
+        menu.add(locate);
+
         JMenu eng = sub("Engagement tools");
         for (String t : ctx.sinkNames()) if (Engagement.isEngagement(t)) {
             WebSocketConnection c = connection(first);

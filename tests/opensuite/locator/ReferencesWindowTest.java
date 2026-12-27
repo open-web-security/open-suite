@@ -76,6 +76,24 @@ public final class ReferencesWindowTest {
             } catch (Exception e) { throw new RuntimeException(String.valueOf(e.getCause() == null ? e : e.getCause()), e); }
         });
 
+        Harness.test("a WebSocket message's row menu offers Locate > References", () -> {
+            try {
+                SwingUtilities.invokeAndWait(() -> {
+                    SuiteContext ctx = new SuiteContext();
+                    ctx.wsStore().add(new opensuite.core.WebSocketMessage(1, "shop.test", opensuite.core.WebSocketMessage.Direction.C2S,
+                            opensuite.core.WebSocketMessage.Op.TEXT, "{}".getBytes(), false).from("http://shop.test/chat", false, 8080));
+                    opensuite.websocket.WebSocketsPanel p = new opensuite.websocket.WebSocketsPanel(ctx);
+                    p.table().setRowSelectionInterval(0, 0);
+                    try {
+                        java.lang.reflect.Method m = opensuite.websocket.WebSocketsPanel.class.getDeclaredMethod("rowMenu");
+                        m.setAccessible(true);
+                        List<String> t = texts((JPopupMenu) m.invoke(p));
+                        Expect.isTrue(t.contains("Locate") && t.contains("References"), "Locate in the menu: " + t);
+                    } catch (ReflectiveOperationException e) { throw new RuntimeException(e); }
+                });
+            } catch (Exception e) { throw new RuntimeException(String.valueOf(e.getCause() == null ? e : e.getCause()), e); }
+        });
+
         Harness.test("the history's row menu and a message editor's menu offer Locate > References", () -> {
             try {
                 SwingUtilities.invokeAndWait(() -> {
