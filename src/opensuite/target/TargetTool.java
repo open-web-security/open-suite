@@ -1171,6 +1171,17 @@ public class TargetTool implements ToolModule {
             active.setEnabled(!requested.isEmpty());
             menu.addSeparator();
         }
+        if (node.service != null) {
+            // Locate: what else in the project points at this host, folder or page.
+            JMenu locate = new JMenu("Locate");
+            locate.setFont(Ui.PLAIN);
+            String where = node.service.url() + (node.isHost ? "/" : node.path);
+            JMenuItem refs = new JMenuItem("References");
+            refs.setFont(Ui.PLAIN);
+            refs.addActionListener(e -> opensuite.locator.ReferencesWindow.open(tree, ctx, where));
+            locate.add(refs);
+            menu.add(locate);
+        }
 
         if (single) {
             // One request: the send-to tools for an item.
@@ -1199,7 +1210,7 @@ public class TargetTool implements ToolModule {
         addEngagementSubmenu(menu, rep, single);
         menu.addSeparator();
 
-        addItem(menu, "Delete " + (single ? "item" : word), () -> deleteNode(node));
+        addItem(menu, "Delete item", () -> deleteNode(node));
         if (single) {
             addItem(menu, "Copy URL", () -> opensuite.ui.MessageActions.clip(le.url()));
             if (le.request() != null) {
@@ -1232,7 +1243,22 @@ public class TargetTool implements ToolModule {
         menu.addSeparator();
 
         siteMapTail(menu);
+        withIcons(menu);
         return menu;
+    }
+
+    /** The marks beside a node menu's scope, delete, copy and save rows, as the history's menu has them. */
+    static void withIcons(JPopupMenu menu) {
+        for (java.awt.Component c : menu.getComponents()) {
+            if (!(c instanceof JMenuItem mi) || c instanceof JMenu || mi.getText() == null) continue;
+            String t = mi.getText();
+            Icon icon = t.startsWith("Add to scope") || t.startsWith("Add selection to scope") ? Glyphs.plusRing(17, Theme.TEXT)
+                    : t.startsWith("Remove from scope") ? Glyphs.minusRing(17, Theme.TEXT)
+                    : t.startsWith("Delete item") || t.startsWith("Delete selected") ? Glyphs.trash(17, Theme.TEXT)
+                    : t.startsWith("Copy ") ? Glyphs.copy(17, Theme.TEXT)
+                    : t.startsWith("Save item") ? Glyphs.save(17, Theme.TEXT) : null;
+            if (icon != null) mi.setIcon(icon);
+        }
     }
 
     /** The right-click menu of the contents table's rows: a request's own menu, ending as the tree's does. */

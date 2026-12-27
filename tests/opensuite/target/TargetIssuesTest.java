@@ -61,6 +61,36 @@ public final class TargetIssuesTest {
             Expect.isFalse(TargetTool.issueUnder(header, node(shop, "/other")), "not under an address it was never found at");
         });
 
+        Harness.test("a host's menu offers Delete item and Locate, with marks beside scope, delete, copy and save", () -> {
+            try {
+                SuiteContext ctx = new SuiteContext();
+                TargetTool target = new TargetTool();
+                javax.swing.SwingUtilities.invokeAndWait(() -> { opensuite.ui.Theme.install(); target.init(ctx); target.tabs(); });
+                HttpService shop = HttpService.of("shop.test", 80, false);
+                opensuite.core.LogEntry e = new opensuite.core.LogEntry("proxy", shop, new opensuite.core.HttpMessage(
+                        "GET /cart HTTP/1.1\r\nHost: shop.test\r\n\r\n".getBytes(java.nio.charset.StandardCharsets.ISO_8859_1)));
+                e.setResponse(new opensuite.core.HttpMessage("HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\nhi".getBytes(java.nio.charset.StandardCharsets.ISO_8859_1)));
+                ctx.store().add(e);
+                ctx.siteMapChanged(e);
+                settle();
+                javax.swing.SwingUtilities.invokeAndWait(() -> { try {
+                    java.lang.reflect.Field tf = TargetTool.class.getDeclaredField("tree");
+                    tf.setAccessible(true);
+                    javax.swing.JTree tree = (javax.swing.JTree) tf.get(target);
+                    SiteMap.Node host = (SiteMap.Node) hostRow(tree, "shop.test").getUserObject();
+                    java.lang.reflect.Method build = TargetTool.class.getDeclaredMethod("buildNodeMenu", SiteMap.Node.class);
+                    build.setAccessible(true);
+                    javax.swing.JPopupMenu menu = (javax.swing.JPopupMenu) build.invoke(target, host);
+                    java.util.Map<String, javax.swing.JMenuItem> rows = new java.util.HashMap<>();
+                    for (Component c : menu.getComponents()) if (c instanceof javax.swing.JMenuItem m) rows.put(m.getText(), m);
+                    Expect.isTrue(rows.containsKey("Delete item") && !rows.containsKey("Delete host"), "Delete item: " + rows.keySet());
+                    Expect.isTrue(rows.containsKey("Locate"), "Locate: " + rows.keySet());
+                    for (String marked : new String[]{"Add to scope", "Delete item", "Save items"})
+                        Expect.isTrue(rows.get(marked) != null && rows.get(marked).getIcon() != null, marked + " has its mark");
+                } catch (ReflectiveOperationException x) { throw new RuntimeException(x); } });
+            } catch (Exception x) { throw new RuntimeException(String.valueOf(x.getCause() == null ? x : x.getCause().getMessage()), x); }
+        });
+
         Harness.test("an issue is of its own server: not another host's, another port's, or the same host over the other scheme", () -> {
             HttpService shop = HttpService.of("shop.test", 443, true);
             Issue one = issue("X", shop, "/a", "Scan 1");
@@ -190,7 +220,7 @@ public final class TargetIssuesTest {
                 Expect.isTrue(items.contains("Save item") && items.contains("Copy URL") && items.contains("Highlight"), "the request's own items: " + items);
                 Expect.isTrue(items.contains("Compare site maps") && items.contains("Site map documentation"), "ending as the site map's menu does: " + items);
                 Expect.isFalse(items.contains("Add to site map") || items.contains("Proxy history documentation"), "not the history's last items");
-                Expect.isFalse(items.contains("Expand branch") || items.contains("Delete host"), "and not the tree's host menu");
+                Expect.isFalse(items.contains("Expand branch"), "and not the tree's host menu");
                 Expect.equal(own[0], 0, "no other handler of the site map's opens a second menu on the same click");
             } catch (Exception x) { throw new RuntimeException(String.valueOf(x.getCause() == null ? x : x.getCause().getMessage()), x); }
         });
