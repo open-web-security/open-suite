@@ -695,13 +695,14 @@ public class DashboardTool implements ToolModule {
     private final java.util.Set<String> liveLocations = java.util.concurrent.ConcurrentHashMap.newKeySet();
 
     /**
-     * The live passive audit's figures: every in-scope exchange that reaches the
-     * engine while capture is on counts as a request, and each distinct method
-     * and URL as a discovered location.
+     * The live passive audit's figures: every Proxy exchange it is handed while capture is on counts as a request, and each
+     * distinct method and URL as a discovered location. It is handed what is in scope, or everything when no scope is set,
+     * and only the Proxy's traffic: Repeater, Intruder and the other tools are not part of it.
      */
-    private void countLiveRequest(LogEntry e) {
+    void countLiveRequest(LogEntry e) {
         if (liveAudit == null || liveAudit.state() != ScanTask.State.RUNNING) return;
-        if (e.service() == null || e.request() == null || !ctx.scope().isInScope(e)) return;
+        if (!"proxy".equals(e.tool()) || e.service() == null || e.request() == null) return;
+        if (!ctx.scope().isEmpty() && !ctx.scope().isInScope(e)) return;
         liveAudit.addRequests(1);
         liveLocations.add(e.request().method() + " " + e.url());
         liveAudit.setDiscoveredLocations(liveLocations.size());
