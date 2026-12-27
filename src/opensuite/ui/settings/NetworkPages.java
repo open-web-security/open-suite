@@ -129,6 +129,7 @@ public final class NetworkPages {
 
         Dimension button = new Dimension(Ui.buttonBlock(1).width, Ui.tall(22));
         for (JButton b : new JButton[] { paste, load, remove, clear, add }) b.setPreferredSize(button);
+        Ui.wholeWords(paste, load, remove, clear, add);
         JScrollPane box = Ui.scroll(list);
         box.setPreferredSize(new Dimension(200, 150));
         JPanel top = new JPanel(new BorderLayout(5, 0));

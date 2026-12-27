@@ -156,6 +156,7 @@ public final class ProjectPages {
             del.addActionListener(e -> { int i = t.getSelectedRow(); if (i >= 0) ResourcePool.remove(ResourcePool.all().get(i)); });
             ResourcePool.addListener(() -> SwingUtilities.invokeLater(model::fireTableDataChanged));
             Ui.sizedAlike(79, neu, edit, del);
+            Ui.wholeWords(neu, edit, del);
             add(Ui.buttonColumn(neu, edit, del), BorderLayout.WEST);
             add(opensuite.ui.Sections.withArrow(Ui.scroll(t), 660, 150), BorderLayout.CENTER);
         }

@@ -190,6 +190,7 @@ public final class RunTests {
         new opensuite.intruder.PayloadLabelsTest().run();
         new opensuite.locator.ReferencesWindowTest().run();
         new opensuite.proxy.ListenerButtonsTest().run();
+        new opensuite.ui.WholeWordsTest().run();
         new opensuite.session.MacroRecorderTest().run();
         new opensuite.collaborator.CollaboratorIntroTest().run();
         new opensuite.proxy.HistoryCurlTest().run();

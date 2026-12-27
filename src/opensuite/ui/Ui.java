@@ -1106,6 +1106,25 @@ public final class Ui {
         c.setPreferredSize(new Dimension(widthAt11 + widthGrowth(c, widthAt11), tall(22)));
     }
 
+    /**
+     * Widen buttons that share a width to what the longest of their words needs, when that is more than they were given. A width
+     * is measured for one font; in a wider one of the same size the words would be cut. Only ever widens.
+     */
+    public static void wholeWords(JComponent... cs) {
+        int need = 0;
+        for (JComponent c : cs) {
+            if (!(c instanceof AbstractButton)) continue;
+            Dimension set = c.isPreferredSizeSet() ? c.getPreferredSize() : null;
+            c.setPreferredSize(null);
+            need = Math.max(need, c.getPreferredSize().width);
+            c.setPreferredSize(set);
+        }
+        for (JComponent c : cs) {
+            Dimension d = c.getPreferredSize();
+            if (d.width < need) c.setPreferredSize(new Dimension(need, d.height));
+        }
+    }
+
     /** The same for several buttons that share one width: all as wide as the one that grew most. */
     public static void sizedAlike(int widthAt11, JComponent... cs) {
         int grow = 0;

@@ -50,6 +50,7 @@ class TlsPassThroughPanel extends JPanel {
         auto.addActionListener(e -> ctx.settings().setBool(TlsPassThrough.AUTO_ADD_KEY, auto.isSelected()));
 
         Ui.sizedAlike(87, add, edit, remove, paste);
+        Ui.wholeWords(add, edit, remove, paste);
         auto.setBorder(Ui.pad(0, 2, 0, 0));
         auto.setPreferredSize(new Dimension(auto.getPreferredSize().width + 2, 20));
         add(opensuite.ui.Sections.column(0,
