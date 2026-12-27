@@ -494,7 +494,7 @@ public class SessionPanel extends SettingsPage {
         itemTable.getSelectionModel().addListSelectionListener(e -> showSelectedItem());
         itemPreview = new MessageEditor(ctx, MessageEditor.REQUEST, false);
 
-        JButton up = Ui.button("Up"); JButton down = Ui.button("Down"); JButton rm = Ui.button("Remove");
+        JButton up = Ui.button("Move up"); JButton down = Ui.button("Move down"); JButton rm = Ui.button("Remove item");
         up.addActionListener(e -> moveItem(-1));
         down.addActionListener(e -> moveItem(1));
         rm.addActionListener(e -> {
