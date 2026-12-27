@@ -20,6 +20,8 @@ public class SiteMap {
         public final boolean isHost;
         /** A folder: a path with pages under it. A page of the same name beside it is a node of its own. */
         public boolean folder;
+        /** Requested by a scan's crawl: what the crawl paths view lists. */
+        public boolean crawled;
         public HttpService service;
         public String path = "";
         public LogEntry entry;              // representative leaf request, if any
@@ -163,6 +165,8 @@ public class SiteMap {
             cur = child;
         }
         cur.entry = e;   // latest representative for the leaf
+        boolean byCrawl = "crawl".equals(e.tool());
+        if (byCrawl) cur.crawled = true;
 
         // Parameterised requests branch under the endpoint, so /x?a=1 and
         // /x?a=2 are distinct children of x (each query variant is its own node).
@@ -178,6 +182,7 @@ public class SiteMap {
             });
             pchild.put(e);
             pchild.entry = e;
+            if (byCrawl) pchild.crawled = true;
         }
     }
 

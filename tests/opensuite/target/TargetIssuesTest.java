@@ -134,6 +134,18 @@ public final class TargetIssuesTest {
             Expect.isTrue(TargetTool.issueUnder(atRoot, host.children.get("/")) && !TargetTool.issueUnder(atItem, host.children.get("/")), "/ has its own findings only");
         });
 
+        Harness.test("the crawl paths view lists what a scan's crawl requested, not what was browsed, and is empty until a crawl", () -> {
+            SiteMap m = new SiteMap();
+            HttpService shop = HttpService.of("shop.test", 80, false);
+            m.add(new opensuite.core.LogEntry("proxy", shop, new opensuite.core.HttpMessage("GET /browsed HTTP/1.1\r\nHost: shop.test\r\n\r\n".getBytes(java.nio.charset.StandardCharsets.ISO_8859_1))));
+            Expect.isFalse(TargetTool.anyCrawled(m.root()), "browsing alone leaves it empty");
+            m.add(new opensuite.core.LogEntry("crawl", shop, new opensuite.core.HttpMessage("GET /found?x=1 HTTP/1.1\r\nHost: shop.test\r\n\r\n".getBytes(java.nio.charset.StandardCharsets.ISO_8859_1))));
+            Expect.isTrue(TargetTool.anyCrawled(m.root()), "a scan's crawl fills it");
+            SiteMap.Node host = m.root().children.values().iterator().next();
+            Expect.isFalse(host.children.get("browsed").crawled, "what was browsed is not a crawl path");
+            Expect.isTrue(host.children.get("found").crawled, "what the crawl requested is");
+        });
+
         Harness.test("the contents are sorted by status code at first, an item never requested after the rest", () -> {
             java.util.List<Object> codes = new java.util.ArrayList<>(java.util.List.of("302", "", "200", "500", "404", "200"));
             codes.sort(TargetTool.ItemsModel.STATUS_ORDER);

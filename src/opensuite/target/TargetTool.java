@@ -177,7 +177,7 @@ public class TargetTool implements ToolModule {
         LogEntry le;
         boolean any = false;
         while ((le = pendingEntries.poll()) != null) { siteMap.add(le); passiveCrawl(le, true); any = true; }
-        if (any) syncTree();
+        if (any) { syncTree(); showCrawlPathsState(); }
         if (pendingEntries.isEmpty()) ((javax.swing.Timer) e.getSource()).stop();
     });
 
@@ -294,14 +294,37 @@ public class TargetTool implements ToolModule {
     /** Every node at or below {@code n} that stands for a request that was made. */
     private void collectRequested(SiteMap.Node n, java.util.List<SiteMap.Node> out) {
         for (SiteMap.Node c : n.children.values()) {
-            if (c.entry != null && !siteMap.isLinked(c.entry)) out.add(c);
+            // The crawl paths view is the scanner's crawl: what a scan's crawl requested, not what was browsed through the proxy.
+            if (c.entry != null && c.crawled && !siteMap.isLinked(c.entry)) out.add(c);
             collectRequested(c, out);
         }
     }
 
+    /** Whether any scan's crawl has requested anything, so the crawl paths view has something to list. */
+    static boolean anyCrawled(SiteMap.Node n) {
+        for (SiteMap.Node c : n.children.values()) if (c.crawled || anyCrawled(c)) return true;
+        return false;
+    }
+
+    private JPanel crawlPathsCards;
+    private JComponent filterRow;
+
+    /** The filter bar under the view switch: hidden with the map while the crawl paths view has nothing to show. */
+    private static JComponent buildItemsFilterBarHolder(JPanel stacked) {
+        return (JComponent) ((BorderLayout) stacked.getLayout()).getLayoutComponent(BorderLayout.CENTER);
+    }
+
+    /** Show the map, or the note that the crawl paths view is empty. */
+    private void showCrawlPathsState() {
+        if (crawlPathsCards == null) return;
+        boolean empty = crawlPathsView && !anyCrawled(siteMap.root());
+        ((java.awt.CardLayout) crawlPathsCards.getLayout()).show(crawlPathsCards, empty ? "empty" : "map");
+        if (filterRow != null) filterRow.setVisible(!empty);
+    }
+
     /** The "URL view" / "Crawl paths view" switch above the filter bar. */
     private JComponent buildViewSwitch() {
-        return Ui.segmented(i -> { crawlPathsView = i == 1; rebuildTree(); },
+        return Ui.segmented(i -> { crawlPathsView = i == 1; rebuildTree(); showCrawlPathsState(); },
                 "URL view", "Crawl paths view");
     }
 
@@ -526,9 +549,18 @@ public class TargetTool implements ToolModule {
         stacked.add(viewRow, BorderLayout.NORTH);
         stacked.add(buildItemsFilterBar(), BorderLayout.CENTER);
         top.add(stacked, BorderLayout.CENTER);
+        // In the crawl paths view, until a scan has crawled, the map and its filter give way to a note on how to fill it.
+        filterRow = buildItemsFilterBarHolder(stacked);
+        crawlPathsCards = new JPanel(new java.awt.CardLayout());
+        crawlPathsCards.add(split, "map");
+        JButton newScan = Ui.primaryButton("New scan", "Start a scan; its crawl fills this view");
+        newScan.addActionListener(e -> ctx.openScan(null));
+        crawlPathsCards.add(opensuite.ui.EmptyState.of(opensuite.ui.EmptyState.art(), 26, "Site map crawl paths view is empty",
+                "This view lists what a scan's crawl requested, page by page. Run a scan to fill it.", 300, Theme.CONTENT,
+                opensuite.ui.EmptyState.learnMore(), newScan), "empty");
         JPanel page = new JPanel(new BorderLayout());
         page.add(top, BorderLayout.NORTH);
-        page.add(split, BorderLayout.CENTER);
+        page.add(crawlPathsCards, BorderLayout.CENTER);
         applyItemsFilter();
         return page;
     }
