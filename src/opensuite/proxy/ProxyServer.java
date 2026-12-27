@@ -872,6 +872,7 @@ public class ProxyServer {
 
             boolean wasIntercepted = false;
             boolean holdResponse = false;
+            String heldNotes = "", heldHighlight = "";
             boolean wasModified = !Arrays.equals(original.raw(), request.raw());
 
             if (interceptingEnabled && interceptRequests
@@ -894,6 +895,8 @@ public class ProxyServer {
                 // filed under the server it is really sent to, with the Host header as it was.
                 if (p.target() != null) svc = p.target();
                 holdResponse = p.holdsResponse();
+                heldNotes = p.notes();
+                heldHighlight = p.highlight();
                 intercept.completed(p);
             }
 
@@ -906,6 +909,9 @@ public class ProxyServer {
 
             LogEntry entry = new LogEntry("proxy", svc, request);
             entry.setListenerPort(client.getLocalPort());
+            // What the tester noted or marked on the request while it was held.
+            if (!heldNotes.isEmpty()) entry.setNotes(heldNotes);
+            if (!heldHighlight.isEmpty()) entry.setHighlight(heldHighlight);
             // The pre-edit request is kept only when something changed it, as
             // the response side does below: an unmodified original would just
             // duplicate the bytes the entry already holds, for every entry.

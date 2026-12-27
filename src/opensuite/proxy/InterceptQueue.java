@@ -33,6 +33,12 @@ public class InterceptQueue {
         private volatile byte[] edited;
         private volatile HttpService target;
         private volatile boolean holdResponse;
+        /** Notes and a highlight given while the message is held, put on its history row when it is logged. */
+        private volatile String notes = "", highlight = "";
+        public String notes() { return notes; }
+        public void setNotes(String s) { notes = s == null ? "" : s; }
+        public String highlight() { return highlight; }
+        public void setHighlight(String s) { highlight = s == null ? "" : s; }
 
         public Pending(HttpService service, HttpMessage message, boolean isRequest, HttpMessage relatedRequest) {
             this.service = service; this.message = message;

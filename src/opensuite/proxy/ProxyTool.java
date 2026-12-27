@@ -845,6 +845,27 @@ public class ProxyTool implements ToolModule {
                 doIntercept.add(response);
                 m.add(doIntercept);
             }
+            JMenuItem notes = null;
+            JMenu highlight = null;
+            if (p.isRequest && p.frame == null) {
+                // Notes and a highlight for the request, kept with it until it is logged and then on its history row.
+                notes = new JMenuItem("Add notes", Glyphs.note(17, Theme.TEXT));
+                notes.setFont(Ui.PLAIN);
+                notes.addActionListener(x -> {
+                    String v = JOptionPane.showInputDialog(this, "Notes:", p.notes());
+                    if (v != null) p.setNotes(v);
+                });
+                highlight = new JMenu("Highlight");
+                highlight.setFont(Ui.PLAIN);
+                for (String[] c : Theme.HIGHLIGHTS) {
+                    JMenuItem mi = new JMenuItem(p.service == null ? " " : opensuite.ui.Untrusted.text(p.service.host()));
+                    mi.setFont(Ui.PLAIN);
+                    if (!c[0].isEmpty()) { mi.setOpaque(true); mi.setBackground(Color.decode(c[0])); }
+                    else mi.setBorder(BorderFactory.createDashedBorder(Theme.BORDER));
+                    mi.addActionListener(x -> p.setHighlight(c[1].equals("none") ? "" : c[1]));
+                    highlight.add(mi);
+                }
+            }
             if (p.isRequest && p.frame == null && p.service != null) {
                 // The held request's scope, as the history's row menu offers it.
                 m.addSeparator();
@@ -871,6 +892,14 @@ public class ProxyTool implements ToolModule {
                 rule = separator;
             }
             if (rule && m.getComponentCount() > 0 && m.getComponent(m.getComponentCount() - 1) instanceof JSeparator) m.remove(m.getComponentCount() - 1);
+            if (notes != null) {
+                // After Engagement tools, as the history's row menu has them; at the end when there is no such row.
+                int at = m.getComponentCount();
+                for (int k = 0; k < m.getComponentCount(); k++)
+                    if (m.getComponent(k) instanceof JMenuItem mi && "Engagement tools".equals(mi.getText())) at = k + 1;
+                m.insert(notes, at);
+                m.insert(highlight, at + 1);
+            }
             return m;
         }
 

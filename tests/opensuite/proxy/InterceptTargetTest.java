@@ -232,6 +232,24 @@ public final class InterceptTargetTest {
             } catch (Exception e) { throw new RuntimeException(e); }
         });
 
+        Harness.test("notes and a highlight given while a request is held are on its history row once it is logged", () -> {
+            HttpClient.closeIdle();
+            try (ProxyRig rig = new ProxyRig(); FakeOrigin o = new FakeOrigin(); ProxyRig.Browser b = rig.browser()) {
+                intercept(rig, true, false);
+                AtomicReference<ProxyRig.Response> got = new AtomicReference<>();
+                Thread t = async(() -> b.send("GET", o.port(), "/echo/noted", ""), got);
+                InterceptQueue.Pending req = awaitHeld(rig, true);
+                req.setNotes("login form");
+                req.setHighlight("red");
+                req.resolve(InterceptQueue.Action.FORWARD, null);
+                t.join(10_000);
+                Expect.isTrue(rig.awaitLogged(1), "logged");
+                opensuite.core.LogEntry e = rig.ctx.store().all().get(0);
+                Expect.equal(e.notes(), "login form", "the notes");
+                Expect.equal(e.highlight(), "red", "the highlight");
+            } catch (Exception e) { throw new RuntimeException(e); }
+        });
+
         Harness.test("the held response can be dropped, and the browser gets no answer", () -> {
             HttpClient.closeIdle();
             try (ProxyRig rig = new ProxyRig(); FakeOrigin o = new FakeOrigin(); ProxyRig.Browser b = rig.browser()) {
