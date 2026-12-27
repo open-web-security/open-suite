@@ -416,7 +416,9 @@ public class TargetTool implements ToolModule {
         installTreeMenu();
         // The Contents table is a history table, so it carries the same right-click
         // menu (send to the tools, engagement tools, add to scope, copy URL, save).
-        new opensuite.proxy.HistoryContextMenu(ctx, itemsTable, itemsModel::at, null).install();
+        // Its last items are the site map's own, as in the tree's menu.
+        contentsMenu = new opensuite.proxy.HistoryContextMenu(ctx, itemsTable, itemsModel::at, null).setTail(this::siteMapTail);
+        contentsMenu.install();
 
         itemsFilter.scope = ctx.scope();
         JScrollPane contentsTable = Ui.scroll(itemsTable);
@@ -481,21 +483,6 @@ public class TargetTool implements ToolModule {
         JSplitPane split = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, treeScroll, rightmost);
         split.setDividerSize(1);
         split.setDividerLocation(291 + 23 * Ui.fontGrowth());   // 337 at 13px, as measured
-
-        // A row of the contents table offers what its item offers in the tree.
-        itemsTable.addMouseListener(new java.awt.event.MouseAdapter() {
-            @Override public void mousePressed(java.awt.event.MouseEvent e) { pop(e); }
-            @Override public void mouseReleased(java.awt.event.MouseEvent e) { pop(e); }
-            private void pop(java.awt.event.MouseEvent e) {
-                if (!e.isPopupTrigger()) return;
-                int row = itemsTable.rowAtPoint(e.getPoint());
-                if (row < 0) return;
-                if (!itemsTable.isRowSelected(row)) itemsTable.setRowSelectionInterval(row, row);
-                LogEntry le = itemsModel.at(itemsTable.convertRowIndexToModel(row));
-                SiteMap.Node node = le == null ? null : nodeOf(siteMap.root(), le);
-                if (node != null) buildNodeMenu(node).show(itemsTable, e.getX(), e.getY());
-            }
-        });
 
         // The contents table's heading carries its layout menu, and with it the
         // choice of showing the issues pane beside the contents or not.
@@ -1161,6 +1148,15 @@ public class TargetTool implements ToolModule {
         }
         menu.addSeparator();
 
+        siteMapTail(menu);
+        return menu;
+    }
+
+    /** The right-click menu of the contents table's rows: a request's own menu, ending as the tree's does. */
+    opensuite.proxy.HistoryContextMenu contentsMenu;
+
+    /** The site map's last items, under the tree's menu and under a contents row's: compare, view, a new window, the documentation. */
+    private void siteMapTail(JPopupMenu menu) {
         addItem(menu, "Compare site maps", () -> CompareSiteMaps.open(ctx, siteMap));
         menu.addSeparator();
 
@@ -1179,7 +1175,6 @@ public class TargetTool implements ToolModule {
         addItem(menu, "Show new site map window", this::newWindow);
         menu.addSeparator();
         addItem(menu, "Site map documentation", () -> opensuite.ui.AboutDialog.open(opensuite.ui.Unbuilt.DOCS_URL));
-        return menu;
     }
 
     /** The deepest node that stands for exactly this item. */

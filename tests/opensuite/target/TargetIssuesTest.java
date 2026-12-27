@@ -6,6 +6,8 @@ import opensuite.core.SuiteContext;
 import opensuite.testkit.Expect;
 import opensuite.testkit.Harness;
 
+import java.awt.Component;
+
 /**
  * The Target tab's Issues pane is the one place every finding shows, from the live audit and from every scan: an issue shows
  * under each address it was found at, not only the first.
@@ -102,6 +104,40 @@ public final class TargetIssuesTest {
                 } catch (ReflectiveOperationException x) { throw new RuntimeException(x); } });
                 Expect.isTrue(after[0], "with a finding, its host is in the site map");
                 Expect.equal(shown[0], 1, "and chosen, it shows its finding");
+            } catch (Exception x) { throw new RuntimeException(String.valueOf(x.getCause() == null ? x : x.getCause().getMessage()), x); }
+        });
+
+        Harness.test("a row of the site map's contents has the request's own menu, ending with the site map's items, and nothing else opens on the click", () -> {
+            try {
+                SuiteContext ctx = new SuiteContext();
+                TargetTool target = new TargetTool();
+                javax.swing.SwingUtilities.invokeAndWait(() -> { opensuite.ui.Theme.install(); target.init(ctx); target.tabs(); });
+                HttpService shop = HttpService.of("shop.test", 80, false);
+                opensuite.core.LogEntry e = new opensuite.core.LogEntry("proxy", shop, new opensuite.core.HttpMessage(
+                        "GET /cart?id=1 HTTP/1.1\r\nHost: shop.test\r\n\r\n".getBytes(java.nio.charset.StandardCharsets.ISO_8859_1)));
+                e.setResponse(new opensuite.core.HttpMessage("HTTP/1.1 200 OK\r\nContent-Type: text/html\r\nContent-Length: 2\r\n\r\nhi".getBytes(java.nio.charset.StandardCharsets.ISO_8859_1)));
+                ctx.store().add(e);
+                ctx.siteMapChanged(e);
+                settle();
+                java.util.List<String> items = new java.util.ArrayList<>();
+                int[] own = { 0 };
+                javax.swing.SwingUtilities.invokeAndWait(() -> { try {
+                    java.lang.reflect.Field tf = TargetTool.class.getDeclaredField("tree");
+                    tf.setAccessible(true);
+                    javax.swing.JTree tree = (javax.swing.JTree) tf.get(target);
+                    tree.setSelectionPath(new javax.swing.tree.TreePath(hostRow(tree, "shop.test").getPath()));
+                    java.lang.reflect.Field it = TargetTool.class.getDeclaredField("itemsTable");
+                    it.setAccessible(true);
+                    javax.swing.JTable table = (javax.swing.JTable) it.get(target);
+                    table.setRowSelectionInterval(0, 0);
+                    for (Component c : target.contentsMenu.menuForSelection().getComponents()) if (c instanceof javax.swing.JMenuItem m) items.add(m.getText());
+                    for (java.awt.event.MouseListener l : table.getMouseListeners()) if (l.getClass().getName().startsWith(TargetTool.class.getName())) own[0]++;
+                } catch (ReflectiveOperationException x) { throw new RuntimeException(x); } });
+                Expect.isTrue(items.contains("Save item") && items.contains("Copy URL") && items.contains("Highlight"), "the request's own items: " + items);
+                Expect.isTrue(items.contains("Compare site maps") && items.contains("Site map documentation"), "ending as the site map's menu does: " + items);
+                Expect.isFalse(items.contains("Add to site map") || items.contains("Proxy history documentation"), "not the history's last items");
+                Expect.isFalse(items.contains("Expand branch") || items.contains("Delete host"), "and not the tree's host menu");
+                Expect.equal(own[0], 0, "no other handler of the site map's opens a second menu on the same click");
             } catch (Exception x) { throw new RuntimeException(String.valueOf(x.getCause() == null ? x : x.getCause().getMessage()), x); }
         });
 

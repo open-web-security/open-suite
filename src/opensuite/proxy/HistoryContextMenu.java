@@ -208,11 +208,21 @@ public class HistoryContextMenu {
             else opensuite.report.Export.saveItemsDialog(table, sel);
         }, Glyphs.save(17, Theme.TEXT));
         menu.addSeparator();
+        if (tail != null) { tail.accept(menu); return menu; }
         addK(menu, "Add to site map", null, () -> { for (LogEntry e : sel) ctx.siteMapChanged(e); }, Glyphs.siteMap(17, Theme.TEXT));
         menu.addSeparator();
         addK(menu, "Proxy history documentation", null, () -> opensuite.ui.Unbuilt.openProject(table));
         return menu;
     }
+
+    /** What ends the menu in place of the history's own last items, for a table shown somewhere else (the site map's contents). */
+    private java.util.function.Consumer<JPopupMenu> tail;
+
+    /** End the menu with these items instead of "Add to site map" and the history's documentation. */
+    public HistoryContextMenu setTail(java.util.function.Consumer<JPopupMenu> tail) { this.tail = tail; return this; }
+
+    /** The menu a right click on the selected rows brings up, for tests. */
+    public JPopupMenu menuForSelection() { return build(); }
 
     // ---- actions ----
 
