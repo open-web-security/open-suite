@@ -174,12 +174,15 @@ public class PositionsPanel extends JPanel {
 
     private void fire() { if (onChange != null) onChange.run(); }
 
-    /** Load a request, replacing the text and auto-placing markers. */
+    /**
+     * Load a request, replacing the text. It comes with no payload positions of its own: the tester marks them with Add \u00a7,
+     * or with Auto \u00a7 for every parameter. Markers already in the text, as an agent may send them, are kept as they are.
+     */
     public void setRequest(HttpService svc, HttpMessage req) {
         if (req == null) return;
         area.setText(Bytes.str(req.raw()));
         area.setCaretPosition(0);
-        autoPlace();
+        counts();
     }
 
     public AttackType attackType() {
