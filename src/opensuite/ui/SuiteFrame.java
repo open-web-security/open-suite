@@ -441,9 +441,6 @@ public class SuiteFrame extends JFrame implements ToolHost {
         addItem(suite, "Clickjacking proof of concept", e -> new opensuite.clickjack.ClickjackWindow(ctx, null, null).setVisible(true));
         addItem(suite, "Collaborator client", e -> selectTool("collaborator"));
         suite.addSeparator();
-        addItem(suite, "Save state", e -> StateIO.saveDialog(ctx, this));
-        addItem(suite, "Restore state", e -> StateIO.restoreDialog(ctx, this));
-        suite.addSeparator();
         addItem(suite, "Exit", e -> confirmExit());
         menuBar.add(suite);
 
