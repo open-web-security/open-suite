@@ -1103,14 +1103,27 @@ public final class Ui {
      * text has grown, a field in proportion, and a chooser keeps its width.
      */
     public static void sized(JComponent c, int widthAt11) {
-        c.setPreferredSize(new Dimension(widthAt11 + widthGrowth(c, widthAt11), tall(22)));
+        c.setPreferredSize(new Dimension(Math.max(widthAt11 + widthGrowth(c, widthAt11), wordsNeed(c)), tall(22)));
     }
 
     /** The same for several buttons that share one width: all as wide as the one that grew most. */
     public static void sizedAlike(int widthAt11, JComponent... cs) {
-        int grow = 0;
-        for (JComponent c : cs) grow = Math.max(grow, widthGrowth(c, widthAt11));
-        for (JComponent c : cs) c.setPreferredSize(new Dimension(widthAt11 + grow, tall(22)));
+        int grow = 0, need = 0;
+        for (JComponent c : cs) { grow = Math.max(grow, widthGrowth(c, widthAt11)); need = Math.max(need, wordsNeed(c)); }
+        for (JComponent c : cs) c.setPreferredSize(new Dimension(Math.max(widthAt11 + grow, need), tall(22)));
+    }
+
+    /**
+     * The least width a button's own words need, so a width set for one font never cuts them in a wider one (a font of the
+     * same size can be a tenth wider on another desktop). 0 for anything else, which keeps the width given.
+     */
+    private static int wordsNeed(JComponent c) {
+        if (!(c instanceof AbstractButton b) || b.getText() == null || b.getText().isEmpty()) return 0;
+        Dimension set = c.isPreferredSizeSet() ? c.getPreferredSize() : null;
+        c.setPreferredSize(null);
+        int natural = c.getPreferredSize().width;
+        c.setPreferredSize(set);
+        return natural;
     }
 
     private static int widthGrowth(JComponent c, int widthAt11) {

@@ -186,6 +186,7 @@ public final class RunTests {
         new opensuite.proxy.FilterDialogMethodTest().run();
         new opensuite.proxy.FilterDialogListenerTest().run();
         new opensuite.intruder.PositionsArrivalTest().run();
+        new opensuite.ui.ButtonWordsTest().run();
         new opensuite.proxy.HistoryCurlTest().run();
         new opensuite.proxy.HistorySaveTest().run();
         new opensuite.proxy.HistoryScopeThreadTest().run();
