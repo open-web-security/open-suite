@@ -697,6 +697,7 @@ public class ProxyTool implements ToolModule {
                 still.addAll(held);
                 drafts.keySet().retainAll(still);
                 queueModel.fireTableDataChanged();
+                markWaiting(!rows.isEmpty());
                 if (rows.isEmpty()) { refilling = false; showIdle(); return; }
                 int i = keep == null ? -1 : indexOf(keep);
                 if (i < 0) { i = 0; current = null; }
@@ -704,6 +705,23 @@ public class ProxyTool implements ToolModule {
                 refilling = false;
                 show(rows.get(i));
             });
+        }
+
+        /**
+         * While a message is held the Intercept tab and the Proxy's own tab carry a dot, whichever tab is on screen, so a
+         * browser waiting on the proxy is never a mystery; the dots go when nothing is held.
+         */
+        private void markWaiting(boolean held) {
+            context.setToolWaiting("proxy", held);
+            JTabbedPane inner = (JTabbedPane) SwingUtilities.getAncestorOfClass(JTabbedPane.class, this);
+            if (inner == null) return;
+            int i = inner.indexOfComponent(this);
+            if (i < 0) {
+                for (int k = 0; k < inner.getTabCount(); k++) if (SwingUtilities.isDescendingFrom(this, inner.getComponentAt(k))) i = k;
+            }
+            if (i < 0) return;
+            String title = "Intercept" + (held ? " \u2022" : "");
+            if (!title.equals(inner.getTitleAt(i))) inner.setTitleAt(i, title);
         }
 
         private int indexOf(InterceptQueue.Pending p) {

@@ -356,6 +356,7 @@ public class SuiteFrame extends JFrame implements ToolHost {
         // A count of what has not been looked at yet, as in "Collaborator (3)": it stays, on
         // whichever tab the user is, until each item has been looked at.
         ctx.addCountListener((tool, n) -> SwingUtilities.invokeLater(() -> countTool(tool, n)));
+        ctx.addWaitingListener((tool, on) -> SwingUtilities.invokeLater(() -> waitingTool(tool, on)));
         built = true;
     }
 
@@ -780,7 +781,20 @@ public class SuiteFrame extends JFrame implements ToolHost {
         tabs.setTitleAt(i, tabs.getTitleAt(i) + DOT);
     }
     private void clearBadge(int i) {
-        if (i >= 0 && i < tabs.getTabCount() && tabs.getTitleAt(i).endsWith(DOT)) tabs.setTitleAt(i, countedTitle(plainTitle(tabs.getTitleAt(i))));
+        if (i < 0 || i >= tabs.getTabCount() || !tabs.getTitleAt(i).endsWith(DOT)) return;
+        String name = plainTitle(tabs.getTitleAt(i));
+        if (!waiting.contains(name)) tabs.setTitleAt(i, countedTitle(name));   // a tool with something waiting keeps its dot
+    }
+
+    /** The tools with something waiting for the user: their tab keeps its dot, also while it is on screen. */
+    private final java.util.Set<String> waiting = new java.util.HashSet<>();
+    /** Mark a tool's tab while something in it waits for the user, a held message in Intercept for one. */
+    public void waitingTool(String name, boolean on) {
+        if (on) waiting.add(name); else waiting.remove(name);
+        int i = indexOfTool(name);
+        if (i < 0) return;
+        String title = countedTitle(name) + (on ? DOT : "");
+        if (!title.equals(tabs.getTitleAt(i))) tabs.setTitleAt(i, title);
     }
 
     private void showProxyHelp() {

@@ -200,6 +200,52 @@ public final class InterceptMenuTest {
             finally { pool.shutdownNow(); }
         });
 
+        Harness.test("while a message is held the Intercept tab and the Proxy's tab are marked, and the marks go when it is let go", () -> {
+            ExecutorService pool = Executors.newSingleThreadExecutor();
+            try {
+                java.nio.file.Path dir = Files.createTempDirectory("ot-intercept-dot");
+                SuiteContext ctx = new SuiteContext();
+                List<String> told = new java.util.concurrent.CopyOnWriteArrayList<>();
+                ctx.addWaitingListener((tool, on) -> told.add(tool + "=" + on));
+                ProxyServer server = new ProxyServer(ctx, dir);
+                ProxyTool.InterceptPanel[] panel = new ProxyTool.InterceptPanel[1];
+                JTabbedPane[] tabs = new JTabbedPane[1];
+                SwingUtilities.invokeAndWait(() -> {
+                    panel[0] = new ProxyTool.InterceptPanel(ctx, server);
+                    tabs[0] = new JTabbedPane();
+                    tabs[0].addTab("Intercept", panel[0]);
+                    tabs[0].addTab("HTTP history", new JPanel());
+                    tabs[0].setSelectedIndex(1);
+                });
+                InterceptQueue.Pending held = new InterceptQueue.Pending(new HttpService("example.test", 80, false),
+                        new HttpMessage("GET / HTTP/1.1\r\nHost: example.test\r\n\r\n".getBytes()), true, null);
+                Future<InterceptQueue.Action> answer = pool.submit(() -> server.interceptQueue().submit(held));
+                long end = System.currentTimeMillis() + 20000;
+                String[] title = new String[1];
+                while (System.currentTimeMillis() < end) {
+                    SwingUtilities.invokeAndWait(() -> title[0] = tabs[0].getTitleAt(0));
+                    if (title[0].endsWith("\u2022")) break;
+                    Thread.sleep(20);
+                }
+                Expect.equal(title[0], "Intercept \u2022", "held: the Intercept tab is marked, though another tab is on screen");
+                Expect.isTrue(told.contains("proxy=true"), "and the Proxy's tab is told: " + told);
+                server.interceptQueue().releaseAll();
+                answer.get(5, TimeUnit.SECONDS);
+                end = System.currentTimeMillis() + 5000;
+                while (System.currentTimeMillis() < end) {
+                    SwingUtilities.invokeAndWait(() -> title[0] = tabs[0].getTitleAt(0));
+                    if (title[0].equals("Intercept")) break;
+                    Thread.sleep(20);
+                }
+                Expect.equal(title[0], "Intercept", "let go: no mark");
+                Expect.equal(told.get(told.size() - 1), "proxy=false", "and the Proxy's tab is told");
+            } catch (java.lang.reflect.InvocationTargetException e) {
+                if (e.getCause() instanceof Error err) throw err;
+                throw new RuntimeException(e.getCause());
+            } catch (Exception e) { throw new RuntimeException(e); }
+            finally { pool.shutdownNow(); }
+        });
+
         Harness.test("a WebSocket upgrade's response cannot be held from the menu", () -> {
             try {
                 java.nio.file.Path dir = Files.createTempDirectory("ot-intercept-menu-ws");

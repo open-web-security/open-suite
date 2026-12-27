@@ -492,6 +492,14 @@ public class SuiteContext {
     /** Stop being told what is sent; a tool that leaves takes its listener with it. */
     public void removeSendListener(java.util.function.Consumer<String> l) { ExtensionCaller.withdraw(sendListeners, l); }
 
+    private final List<java.util.function.BiConsumer<String, Boolean>> waitingListeners = new java.util.concurrent.CopyOnWriteArrayList<>();
+    /** Be told when a tool has something waiting for the user, such as a message held in Intercept, and when it no longer has. */
+    public void addWaitingListener(java.util.function.BiConsumer<String, Boolean> l) { waitingListeners.add(l); }
+    /** Say whether a tool has something waiting for the user; its tab is marked for as long as it has. */
+    public void setToolWaiting(String toolName, boolean waiting) {
+        for (java.util.function.BiConsumer<String, Boolean> l : waitingListeners) l.accept(toolName, waiting);
+    }
+
     private final List<java.util.function.BiConsumer<String, Integer>> countListeners = new java.util.concurrent.CopyOnWriteArrayList<>();
     /** Be told a tool's count of things not yet looked at, so the shell can show it on the tool's tab. */
     public void addCountListener(java.util.function.BiConsumer<String, Integer> l) { countListeners.add(l); }
