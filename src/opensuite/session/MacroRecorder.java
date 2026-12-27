@@ -24,8 +24,8 @@ public final class MacroRecorder extends JDialog {
     private final HistoryModel model = new HistoryModel("proxy");
     private final JTable table = new JTable(model);
     private final HistoryFilter filter = HistoryFilter.proxyDefaults();
-    private final JButton filterBar = Ui.button("");
-    private final JTextField search = Ui.field("", 18);
+    private final JButton filterBar = Ui.filterButton();
+    private final JTextField search = Ui.searchField(18);
     private final JButton intercept = Ui.button("Intercept is off");
     private final MessageEditor request = new MessageEditor(null, MessageEditor.REQUEST, false);
     private final MessageEditor response = new MessageEditor(null, MessageEditor.RESPONSE, false);
@@ -44,9 +44,9 @@ public final class MacroRecorder extends JDialog {
         setDefaultCloseOperation(DISPOSE_ON_CLOSE);
 
         JLabel heading = Ui.heading("Macro recorder");
-        JTextArea what = Ui.note("Choose the requests in the Proxy history that the macro sends, then click OK. They are sent in the "
-                + "order the history holds them. To make new ones with the browser now, interception must be off.");
-        Ui.sizeNote(what, 640);
+        JTextArea what = Ui.note("Choose the requests the macro sends from the Proxy history, then click OK. "
+                + "To make new ones with the browser now, interception must be off.");
+        Ui.sizeNote(what, Ui.em(560));
         intercept.addActionListener(e -> {
             Boolean on = ctx.interceptOn();
             if (on != null) ctx.switchIntercept(!on);
@@ -63,29 +63,33 @@ public final class MacroRecorder extends JDialog {
         head.add(side, BorderLayout.EAST);
 
         filter.scope = ctx.scope();
-        filterBar.setHorizontalAlignment(SwingConstants.LEFT);
         filterBar.addActionListener(e -> opensuite.proxy.FilterDialog.forProxyHistory(this, filter, this::refilter).setVisible(true));
-        search.putClientProperty("JTextField.placeholderText", "Search");
         Ui.onEdit(search, this::refilter);
-        JPanel bar = new JPanel(new BorderLayout(10, 0));
-        bar.setOpaque(false);
-        bar.add(filterBar, BorderLayout.CENTER);
-        bar.add(search, BorderLayout.EAST);
+        JPanel bar = Ui.filterBar(filterBar, search);
 
         Ui.styleTable(table);
         table.setSelectionMode(ListSelectionModel.MULTIPLE_INTERVAL_SELECTION);
         table.setRowSorter(new opensuite.ui.NumberSorter<>(model));
+        // The columns that tell requests apart get the room; the rest stay narrow, as the table fits the window.
+        int[] widths = {40, 170, 60, 240, 50, 50, 80, 60, 70, 60, 120, 60, 40, 60, 60, 60, 60, 60};
+        for (int i = 0; i < widths.length && i < table.getColumnCount(); i++) table.getColumnModel().getColumn(i).setPreferredWidth(widths[i]);
         model.reload(ctx.store().all());
         refilter();
         opensuite.ui.RowSelection.watch(table, r -> model.at(r), this::showChosen);
 
-        JTabbedPane message = new JTabbedPane();
-        message.addTab("Request", request);
-        message.addTab("Response", response);
+        // The chosen row's request and response side by side.
+        JSplitPane message = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, request, response);
+        message.setDividerSize(1);
+        Ui.balance(message, 0.5);
 
-        JPanel top = opensuite.ui.Sections.column(12, head, bar);
-        top.setBorder(Ui.pad(14, 16, 8, 16));
-        JSplitPane split = new JSplitPane(JSplitPane.VERTICAL_SPLIT, Ui.scroll(table), message);
+        JPanel top = new JPanel(new BorderLayout(0, 10));
+        top.setOpaque(false);
+        top.add(head, BorderLayout.NORTH);
+        top.add(bar, BorderLayout.CENTER);
+        top.setBorder(Ui.pad(14, 16, 4, 16));
+        JScrollPane rows = Ui.scrollPlain(table);
+        rows.setBorder(BorderFactory.createMatteBorder(1, 0, 1, 0, Theme.BORDER));
+        JSplitPane split = new JSplitPane(JSplitPane.VERTICAL_SPLIT, rows, message);
         split.setDividerSize(1);
         Ui.balance(split, 0.5);
 
