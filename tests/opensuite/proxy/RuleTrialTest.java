@@ -26,6 +26,19 @@ public final class RuleTrialTest {
             Expect.equal(o.note(), "Changed.", "the note");
         });
 
+        Harness.test("the stock browser rules are Edge, iOS and Android of today, all off, and each rewrites the User-Agent", () -> {
+            List<MatchReplaceRule> stock = MatchReplaceRule.defaults();
+            Expect.equal(stock.get(0).comment + "|" + stock.get(1).comment + "|" + stock.get(2).comment, "Emulate Edge|Emulate iOS|Emulate Android", "names");
+            Expect.isTrue(stock.get(0).replace.endsWith("Chrome/145.0.0.0 Safari/537.36 Edg/145.0.0.0"), "Edge: " + stock.get(0).replace);
+            Expect.isTrue(stock.get(1).replace.contains("iPhone OS 18_6") && stock.get(1).replace.contains("Version/26.0"), "iOS: " + stock.get(1).replace);
+            Expect.isTrue(stock.get(2).replace.endsWith("Chrome/145.0.0.0 Mobile Safari/537.36"), "Android: " + stock.get(2).replace);
+            for (MatchReplaceRule r : stock) Expect.isFalse(r.enabled, "off until wanted: " + r.comment);
+            for (int i = 0; i < 3; i++) {
+                RuleTrial.Outcome o = RuleTrial.run(stock.get(i), REQ);
+                Expect.isTrue(o.output().contains(stock.get(i).replace + "\n"), "rewrites the header: " + o.output());
+            }
+        });
+
         Harness.test("a rule that does not match says so, and leaves the sample as typed", () -> {
             RuleTrial.Outcome o = RuleTrial.run(rule(MatchReplaceRule.REQ_HEADER, "^X-Nope.*$", ""), REQ);
             Expect.isFalse(o.changed(), "unchanged");

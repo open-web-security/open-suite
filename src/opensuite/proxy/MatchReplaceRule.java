@@ -142,13 +142,14 @@ public class MatchReplaceRule implements Serializable {
     public static java.util.List<MatchReplaceRule> defaults() {
         java.util.List<MatchReplaceRule> l = new java.util.ArrayList<>();
         l.add(new MatchReplaceRule(false, REQ_HEADER, "^User-Agent.*$",
-                "User-Agent: Mozilla/4.0 (compatible; MSIE 9.0; Windows NT 6.1; Win64; x64; Trident/5.0)", "Emulate IE"));
+                "User-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) "
+                + "Chrome/145.0.0.0 Safari/537.36 Edg/145.0.0.0", "Emulate Edge"));
         l.add(new MatchReplaceRule(false, REQ_HEADER, "^User-Agent.*$",
-                "User-Agent: Mozilla/5.0 (iPhone; CPU iPhone OS 14_0_1 like Mac OS X) AppleWebKit/605.1.15 "
-                + "(KHTML, like Gecko) Version/14.0 Mobile/15E148 Safari/604.1", "Emulate iOS"));
+                "User-Agent: Mozilla/5.0 (iPhone; CPU iPhone OS 18_6 like Mac OS X) AppleWebKit/605.1.15 "
+                + "(KHTML, like Gecko) Version/26.0 Mobile/15E148 Safari/604.1", "Emulate iOS"));
         l.add(new MatchReplaceRule(false, REQ_HEADER, "^User-Agent.*$",
-                "User-Agent: Mozilla/5.0 (Linux; Android 10; Mobile) AppleWebKit/537.36 (KHTML, like Gecko) "
-                + "Chrome/120.0 Mobile Safari/537.36", "Emulate Android"));
+                "User-Agent: Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) "
+                + "Chrome/145.0.0.0 Mobile Safari/537.36", "Emulate Android"));
         l.add(new MatchReplaceRule(false, REQ_HEADER, "^If-Modified-Since.*$", "", "Require non-cached response"));
         l.add(new MatchReplaceRule(false, REQ_HEADER, "^If-None-Match.*$", "", "Require non-cached response"));
         l.add(new MatchReplaceRule(false, REQ_HEADER, "^Referer.*$", "", "Hide Referer header"));
