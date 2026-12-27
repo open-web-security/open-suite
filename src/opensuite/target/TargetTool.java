@@ -18,6 +18,8 @@ public class TargetTool implements ToolModule {
     private JTree tree;
     private DefaultTreeModel treeModel;
     private final java.util.Map<SiteMap.Node, DefaultMutableTreeNode> treeNodes = new java.util.IdentityHashMap<>();
+    /** In the crawl paths view, the words of the link that first led to each page. */
+    private final java.util.Map<SiteMap.Node, String> crawlLabels = new java.util.IdentityHashMap<>();
     private ItemsModel itemsModel;
     private JTable itemsTable;
     /** The Contents table's status code column, by which it is sorted at first. */
@@ -150,6 +152,7 @@ public class TargetTool implements ToolModule {
         DefaultMutableTreeNode rootTn = (DefaultMutableTreeNode) treeModel.getRoot();
         rootTn.removeAllChildren();
         treeNodes.clear();
+        crawlLabels.clear();
         treeNodes.put(siteMap.root(), rootTn);
         buildTree(siteMap.root(), rootTn);
         treeModel.reload();
@@ -194,6 +197,7 @@ public class TargetTool implements ToolModule {
         DefaultMutableTreeNode rootTn = (DefaultMutableTreeNode) treeModel.getRoot();
         rootTn.removeAllChildren();
         treeNodes.clear();
+        crawlLabels.clear();
         treeNodes.put(siteMap.root(), rootTn);
         buildTree(siteMap.root(), rootTn);
         selectedNodes = new ArrayList<>();
@@ -266,17 +270,18 @@ public class TargetTool implements ToolModule {
     }
 
     private void buildTree(SiteMap.Node sm, DefaultMutableTreeNode tn) {
-        // Crawl paths view drops the folder hierarchy: under each host every
-        // requested item hangs directly off the host, labelled by its full
-        // path, so the paths that were actually reached read as one list.
+        // Crawl paths view drops the folder hierarchy: under each host every page the crawl requested sits under the page
+        // whose link first led to it, named by that link's words, so the tree reads as the crawl's way through the site.
         if (crawlPathsView && sm.isHost) {
             java.util.List<SiteMap.Node> leaves = new ArrayList<>();
             collectRequested(sm, leaves);
-            for (SiteMap.Node leaf : leaves) {
-                if (!nodeVisible(leaf)) continue;
-                DefaultMutableTreeNode c = new DefaultMutableTreeNode(leaf);
-                treeNodes.put(leaf, c);
-                tn.add(c);
+            for (CrawlPaths.Step step : CrawlPaths.of(leaves)) {
+                if (!nodeVisible(step.node())) continue;
+                DefaultMutableTreeNode parent = step.from() == null ? tn : treeNodes.getOrDefault(step.from(), tn);
+                DefaultMutableTreeNode c = new DefaultMutableTreeNode(step.node());
+                treeNodes.put(step.node(), c);
+                if (step.linkText() != null) crawlLabels.put(step.node(), step.linkText());
+                parent.add(c);
             }
             return;
         }
@@ -379,6 +384,7 @@ public class TargetTool implements ToolModule {
     private JComponent buildSiteMap() {
         DefaultMutableTreeNode rootTn = new DefaultMutableTreeNode(siteMap.root());
         treeNodes.clear();
+        crawlLabels.clear();
         treeNodes.put(siteMap.root(), rootTn);
         treeModel = new DefaultTreeModel(rootTn);
         tree = new opensuite.ui.RowTree(treeModel);
@@ -400,7 +406,10 @@ public class TargetTool implements ToolModule {
                         setText(n.service.host() + (n.service.defaultPort() ? "" : ":" + n.service.port()));
                         setIcon(SiteIcons.host(n.service.secure(), muted));
                     } else {
-                        if (crawlPathsView) setText(n.label.startsWith("?") ? n.path + n.label : n.path);
+                        if (crawlPathsView) {
+                            String words = crawlLabels.get(n);
+                            setText(words != null ? "\"" + words + "\"" : n.label.startsWith("?") ? n.path + n.label : n.path);
+                        }
                         // A cog for a request that takes parameters, a folder for a path with pages under it.
                         boolean takes = false, under = false;
                         for (SiteMap.Node child : n.children.values()) { if (child.label.startsWith("?")) takes = true; else under = true; }
