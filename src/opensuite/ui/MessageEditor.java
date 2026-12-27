@@ -1172,7 +1172,7 @@ public class MessageEditor extends JPanel {
         if (editable || m == null) return new HeaderHiding.Shown(text, null);
         String shown = text;
         if (ctx == null || ctx.settings().getBool("editor.display.prettyByDefault", true)) {
-            try { shown = PrettyPrint.message(text, m.contentType()); }
+            try { shown = headerless ? PrettyPrint.body(text) : PrettyPrint.message(text, m.contentType()); }
             catch (RuntimeException | StackOverflowError e) { shown = text; }   // formatting is decoration only
         }
         shown = PrettyPrint.wrapLongLines(shown, MAX_DISPLAY_LINE_CHARS);

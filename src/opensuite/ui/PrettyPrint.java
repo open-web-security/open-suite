@@ -47,6 +47,20 @@ public final class PrettyPrint {
     private static final String INDENT = "  ";
 
     /** Reformat a whole message: the head is kept, the body is pretty-printed by content type. */
+    /**
+     * A body on its own, with no headers before it (a WebSocket message): JSON re-indented, HTML or XML laid out, anything else
+     * as it is.
+     */
+    public static String body(String text) {
+        if (text == null || text.length() > MAX_CHARS || text.isBlank()) return text;
+        String trimmed = text.trim();
+        String out;
+        if (trimmed.startsWith("{") || trimmed.startsWith("[")) out = json(text);
+        else if (trimmed.startsWith("<")) out = markup(text);
+        else return text;
+        return out == null ? text : out;
+    }
+
     public static String message(String text, String contentType) {
         if (text == null || text.length() > MAX_CHARS) return text;
         int sep = text.indexOf("\r\n\r\n");

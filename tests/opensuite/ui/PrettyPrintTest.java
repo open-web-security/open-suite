@@ -9,6 +9,10 @@ public final class PrettyPrintTest {
     public void run() {
         Harness.suite("pretty print");
 
+        Harness.test("a body with no headers before it, as a WebSocket message is, is laid out too", () -> {
+            Expect.equal(PrettyPrint.body("{\"type\":\"hello\",\"user\":\"alice\"}"), "{\n  \"type\":\"hello\",\n  \"user\":\"alice\"\n}", "JSON re-indented");
+            Expect.equal(PrettyPrint.body("plain text"), "plain text", "anything else as it is");
+        });
         Harness.test("pretty lines are numbered by the message's own lines", () -> {
             String raw = "HTTP/1.0 200 OK\r\nContent-type: text/html\r\n\r\n<html><body>hello</body></html>\n";
             String pretty = PrettyPrint.message(raw, "text/html");
