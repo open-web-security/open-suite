@@ -121,31 +121,48 @@ public final class LiveTaskDialog extends JDialog {
         });
         typeAudit.addItemListener(e -> syncType());
 
-        JPanel typeRow = new JPanel(new BorderLayout());
+        // Task type: the two kinds stacked, the predefined tasks at the right of the first line.
+        JPanel kinds = opensuite.ui.Sections.column(6, typeAudit, typeCrawl);
+        JPanel typeRow = new JPanel(new BorderLayout(20, 0));
         typeRow.setOpaque(false);
-        typeRow.add(Ui.row(typeAudit, Box.createHorizontalStrut(18), typeCrawl), BorderLayout.WEST);
-        typeRow.add(predefined, BorderLayout.EAST);
+        typeRow.add(kinds, BorderLayout.WEST);
+        JPanel chooser = new JPanel(new BorderLayout());
+        chooser.setOpaque(false);
+        predefined.setPreferredSize(new Dimension(Ui.em(308), predefined.getPreferredSize().height));
+        chooser.add(predefined, BorderLayout.NORTH);
+        typeRow.add(chooser, BorderLayout.EAST);
 
         customScope.setVisible(false);
         scopeCustom.addItemListener(e -> { customScope.setVisible(scopeCustom.isSelected()); content.revalidate(); });
 
-        JPanel body = new JPanel();
-        body.setLayout(new BoxLayout(body, BoxLayout.Y_AXIS));
-        body.setOpaque(false);
-        left(body, Ui.bold("Task type"));
-        left(body, typeRow);
-        body.add(Box.createVerticalStrut(14));
-        left(body, Ui.bold("Tools scope"));
-        left(body, Ui.note("Monitor traffic from these tools."));
-        left(body, Ui.row(toolProxy, toolRepeater, toolIntruder));
-        body.add(Box.createVerticalStrut(14));
-        left(body, Ui.bold("URL scope"));
-        left(body, Ui.row(scopeEverything, scopeSuite, scopeCustom));
-        left(body, customScope);
-        body.add(Box.createVerticalStrut(14));
-        left(body, Ui.bold("Deduplication"));
-        left(body, dedupe);
-        return stepPanel("Scan details", "Select the tools and URL scope the live task monitors.", Ui.scroll(body));
+        // Each section: its heading, a line saying what it is for, then its choices; nothing stretches to fill the height.
+        JPanel body = opensuite.ui.Sections.column(0,
+                section("Task type", null, typeRow),
+                section("Tools scope", "The tools whose traffic the live task looks at.",
+                        Ui.row(toolProxy, Box.createHorizontalStrut(24), toolRepeater, Box.createHorizontalStrut(24), toolIntruder)),
+                section("URL scope", "Which of those items the live task takes, by their URL.",
+                        opensuite.ui.Sections.column(6, scopeEverything, scopeSuite, scopeCustom, customScope)),
+                section("Deduplication", "Take an item only once, judged by its URL and parameter names, so the same item is not processed again.",
+                        dedupe));
+        body.setBorder(Ui.pad(4, 0, 0, 0));
+        JPanel top = new JPanel(new BorderLayout());
+        top.setOpaque(false);
+        top.add(body, BorderLayout.NORTH);
+        JPanel p = new JPanel(new BorderLayout());
+        p.setBackground(Theme.BG);
+        p.setBorder(Ui.pad(16, 20, 16, 20));
+        p.add(Ui.scroll(top), BorderLayout.CENTER);
+        return p;
+    }
+
+    /** A section of the Scan details page: a heading, a sentence when there is one, and the controls under them. */
+    private static JComponent section(String title, String sentence, JComponent controls) {
+        JLabel heading = Ui.heading(title);
+        JComponent words = sentence == null ? null : Ui.note(sentence);
+        if (words instanceof JTextArea ta) Ui.sizeNote(ta, 660);
+        JPanel s = opensuite.ui.Sections.column(10, heading, words, controls);
+        s.setBorder(Ui.pad(0, 0, 26, 0));
+        return s;
     }
 
     private void syncType() {
@@ -157,12 +174,6 @@ public final class LiveTaskDialog extends JDialog {
         configBody.add(auditConfig, "audit");
         configBody.add(crawlConfig, "crawl");
         return stepPanel("Scan configuration", "Select the configuration the live task runs with.", configBody);
-    }
-
-    private static void left(JPanel body, JComponent c) {
-        c.setAlignmentX(Component.LEFT_ALIGNMENT);
-        if (c instanceof JTextArea ta) Ui.sizeNote(ta, 600);
-        body.add(c);
     }
 
     private JComponent stepPanel(String title, String subtitle, JComponent body) {
