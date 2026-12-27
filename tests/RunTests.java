@@ -364,6 +364,7 @@ public final class RunTests {
         new opensuite.dashboard.TaskLoggerTest().run();
         new opensuite.dashboard.LiveAuditCountTest().run();
         new opensuite.dashboard.LiveTaskDialogTest().run();
+        new opensuite.dashboard.NewScanProblemTest().run();
         new opensuite.target.TargetIssuesTest().run();
         new opensuite.ui.RequestTableMenuTest().run();
         new opensuite.core.NetworkConfigTest().run();

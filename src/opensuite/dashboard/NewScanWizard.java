@@ -485,13 +485,27 @@ public class NewScanWizard extends JDialog {
         l.add(help);
         JPanel r = new JPanel(new FlowLayout(FlowLayout.RIGHT, 6, 6));
         Ui.sameSize(cancel, prevButton, nextButton, scanButton);
+        problem.setFont(Ui.PLAIN.deriveFont(Font.ITALIC));
+        problem.setForeground(Ui.ERROR_RED);
+        r.add(problem);
+        r.add(Box.createHorizontalStrut(8));
         r.add(cancel); r.add(prevButton); r.add(nextButton); r.add(scanButton);
         bar.add(l, BorderLayout.WEST);
         bar.add(r, BorderLayout.EAST);
         return bar;
     }
 
+    /** What stops the scan from starting, said in red beside the buttons; empty when nothing does. */
+    private final JLabel problem = new JLabel(" ");
+
+    /** Say what stops the scan, beside the buttons, in place of a box to dismiss. */
+    private void say(String why) { problem.setText(why); }
+
+    /** For tests: what the wizard says stops the scan. */
+    String problem() { return problem.getText().strip(); }
+
     private void updateButtons() {
+        problem.setText(" ");
         prevButton.setEnabled(step > 0);
         nextButton.setEnabled(typeChosen && step < steps.length - 1);
         scanButton.setEnabled(typeChosen);
@@ -503,35 +517,34 @@ public class NewScanWizard extends JDialog {
         if (typeApiOnly.isSelected()) {
             if (apiDefinition.endpoints().isEmpty()) {
                 selectStepNamed("API definition");
-                JOptionPane.showMessageDialog(this, "Upload an API definition first.", "New scan", JOptionPane.WARNING_MESSAGE);
+                say("Upload an API definition first.");
                 return;
             }
             if (targetUrls().isEmpty()) {
                 selectStepNamed("API definition");
-                JOptionPane.showMessageDialog(this, "The definition has no base URL. Enter the definition's URL so that the server can be identified.",
-                        "New scan", JOptionPane.WARNING_MESSAGE);
+                say("The definition has no base URL. Enter the definition's URL so that the server can be identified.");
                 return;
             }
         } else {
             if (!webConfig.chosen()) {
                 selectStepNamed("Scan configuration");
-                JOptionPane.showMessageDialog(this, "Select a scan configuration.", "New scan", JOptionPane.WARNING_MESSAGE);
+                say("Select a scan configuration.");
                 return;
             }
             if (targetUrl().isEmpty()) {
                 selectStep(1);
-                JOptionPane.showMessageDialog(this, "Enter at least one URL to scan.", "New scan", JOptionPane.WARNING_MESSAGE);
+                say("Enter at least one URL to scan.");
                 return;
             }
             if (opensuite.core.HttpService.parse(targetUrl()) == null) {
                 selectStep(1);
-                JOptionPane.showMessageDialog(this, "Could not parse that URL. Use the form https://host/path.", "New scan", JOptionPane.WARNING_MESSAGE);
+                say("Could not parse that URL. Use the form https://host/path.");
                 return;
             }
         }
         if (typeApiOnly.isSelected() && !apiConfig.chosen()) {
             selectStepNamed("Scan configuration");
-            JOptionPane.showMessageDialog(this, "Select a scan configuration.", "New scan", JOptionPane.WARNING_MESSAGE);
+            say("Select a scan configuration.");
             return;
         }
         started = true;
