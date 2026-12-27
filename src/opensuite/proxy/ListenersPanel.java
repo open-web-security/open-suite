@@ -52,6 +52,10 @@ public class ListenersPanel extends JPanel {
         regenerate.addActionListener(e -> CertificateActions.regenerate(this, ctx, server));
         Ui.sized(importExport, 208);
         Ui.sized(regenerate, 187);
+        // The widths above are for one font; in a wider one of the same size they would cut the words.
+        wholeWords(add, edit, remove);
+        wholeWords(importExport);
+        wholeWords(regenerate);
         JPanel caRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
         caRow.setOpaque(false);
         caRow.add(importExport);
@@ -67,6 +71,18 @@ public class ListenersPanel extends JPanel {
 
         server.onListenersChanged(() -> model.fireTableDataChanged());
 
+    }
+
+    /** Widen buttons that share a width to the most any of their words need, when that is more than they were given. */
+    static void wholeWords(JButton... bs) {
+        int need = 0;
+        for (JButton b : bs) {
+            Dimension set = b.getPreferredSize();
+            b.setPreferredSize(null);
+            need = Math.max(need, b.getPreferredSize().width);
+            b.setPreferredSize(set);
+        }
+        for (JButton b : bs) if (b.getPreferredSize().width < need) b.setPreferredSize(new Dimension(need, b.getPreferredSize().height));
     }
 
     private void addListener() {
