@@ -795,6 +795,7 @@ public class ProxyServer {
                 return false;
             }
             HttpMessage request = new HttpMessage(Bytes.concat(headMsg.raw(), requestBody));
+            final boolean clientEnds = clientEndsConnection(request);   // before the proxy edits the connection headers
 
             HttpService svc = known;
             if (svc == null) {
@@ -1008,7 +1009,7 @@ public class ProxyServer {
             // by the connection closing. Handing it on over a kept connection leaves
             // the browser unable to tell where the body ended, and the next response
             // is read as part of it. So say so, and let the connection close with it.
-            boolean keep = keepConnectionAfter(request, response);
+            boolean keep = !clientEnds && keepConnectionAfter(request, response);
             if (!keep) {
                 response = response.copy();
                 response.setHeader("Connection", "close");
@@ -1326,6 +1327,23 @@ public class ProxyServer {
 
     /** How long one head may take to arrive in all, from its first byte, however steadily it trickles. */
     static volatile long headDeadlineMs = 120_000;
+
+    /**
+     * Whether the client asked for its connection to end after this exchange: "Connection: close" (or "Proxy-Connection: close"),
+     * or HTTP/1.0 without a keep-alive. A client that reads to the end of the stream waits for that end, and the connection and its
+     * thread are held until the idle timeout otherwise. Read before the proxy edits the request's connection headers.
+     */
+    static boolean clientEndsConnection(HttpMessage request) {
+        String direct = request.header("Connection");
+        String viaProxy = request.header("Proxy-Connection");
+        java.util.Set<String> asked = new java.util.HashSet<>();
+        for (String field : new String[] { direct, viaProxy }) {
+            if (field == null) continue;
+            for (String token : field.toLowerCase(Locale.ROOT).split(",")) asked.add(token.trim());
+        }
+        if (asked.contains("close")) return true;
+        return request.startLine().trim().endsWith("HTTP/1.0") && !asked.contains("keep-alive");
+    }
 
     /**
      * Whether the browser's connection may carry another exchange after this
