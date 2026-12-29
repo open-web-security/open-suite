@@ -484,6 +484,11 @@ public class SuiteContext {
         for (java.util.function.Consumer<String> l : sendListeners) l.accept(toolName);
     }
 
+    /** Something was put in a tool without its sink, as an agent opening a Repeater tab does: its tab is badged like any other send. */
+    public void arrived(String toolName) {
+        for (java.util.function.Consumer<String> l : sendListeners) l.accept(toolName);
+    }
+
     private final List<java.util.function.Consumer<String>> sendListeners = new java.util.concurrent.CopyOnWriteArrayList<>();
     /** Be told the tool name whenever something is sent to a tool, so the shell can badge its tab. */
     public void addSendListener(java.util.function.Consumer<String> l) {
@@ -573,6 +578,12 @@ public class SuiteContext {
         java.util.function.UnaryOperator<Boolean> s = interceptSwitch;
         return s == null ? null : s.apply(on);
     }
+
+    private volatile RepeaterControl repeaterControl;
+    /** The Repeater tool says how its tabs are listed, changed and sent. */
+    public void setRepeaterControl(RepeaterControl c) { this.repeaterControl = c; }
+    /** Repeater's tabs, or null when the Repeater tool is not there. */
+    public RepeaterControl repeaterControl() { return repeaterControl; }
 
     private volatile java.util.function.Consumer<String> scanWindow;
     /** The scan owner says how the new scan window is opened on an address. */

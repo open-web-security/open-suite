@@ -121,8 +121,8 @@ public final class McpServerTest {
                     "{\"jsonrpc\":\"2.0\",\"method\":\"notifications/initialized\"}"))).statusCode() == 202,
                     "initialization notification");
             check(post(client, server, "{\"jsonrpc\":\"2.0\",\"id\":2,\"method\":\"tools/list\"}")
-                    .get("result").get("tools").asArray().size() == 34, "tool discovery");
-            check(McpServer.toolSummaries().size() == 34
+                    .get("result").get("tools").asArray().size() == 41, "tool discovery");
+            check(McpServer.toolSummaries().size() == 41
                     && McpServer.toolSummaries().stream().anyMatch(s -> s.equals("create_repeater: changes local state"))
                     && McpServer.toolSummaries().stream().anyMatch(s -> s.equals("create_repeater_tab: changes local state"))
                     && McpServer.toolSummaries().stream().anyMatch(s -> s.equals("create_repeater_tab_http2: changes local state"))
