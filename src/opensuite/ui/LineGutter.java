@@ -27,17 +27,22 @@ public final class LineGutter extends JComponent {
         setOpaque(true);
         setBackground(Theme.CONTENT);
         text.getDocument().addDocumentListener(new javax.swing.event.DocumentListener() {
-            public void insertUpdate(javax.swing.event.DocumentEvent e) { revalidate(); repaint(); }
-            public void removeUpdate(javax.swing.event.DocumentEvent e) { revalidate(); repaint(); }
+            public void insertUpdate(javax.swing.event.DocumentEvent e) { top = -1; revalidate(); repaint(); }
+            public void removeUpdate(javax.swing.event.DocumentEvent e) { top = -1; revalidate(); repaint(); }
             public void changedUpdate(javax.swing.event.DocumentEvent e) { repaint(); }
+        });
+        // The gutter is as tall as the text is once laid out; it follows when the text's size changes.
+        text.addComponentListener(new java.awt.event.ComponentAdapter() {
+            @Override public void componentResized(java.awt.event.ComponentEvent e) { revalidate(); repaint(); }
         });
         text.addPropertyChangeListener("font", e -> { setFont(text.getFont()); revalidate(); repaint(); });
         text.addPropertyChangeListener("document", e -> {
             ((javax.swing.text.Document) e.getNewValue()).addDocumentListener(new javax.swing.event.DocumentListener() {
-                public void insertUpdate(javax.swing.event.DocumentEvent ev) { revalidate(); repaint(); }
-                public void removeUpdate(javax.swing.event.DocumentEvent ev) { revalidate(); repaint(); }
+                public void insertUpdate(javax.swing.event.DocumentEvent ev) { top = -1; revalidate(); repaint(); }
+                public void removeUpdate(javax.swing.event.DocumentEvent ev) { top = -1; revalidate(); repaint(); }
                 public void changedUpdate(javax.swing.event.DocumentEvent ev) { repaint(); }
             });
+            top = -1;
             revalidate(); repaint();
         });
     }
@@ -56,23 +61,32 @@ public final class LineGutter extends JComponent {
      */
     public void setNumbers(int[] numbers) {
         this.numbers = numbers;
+        top = -1;
         revalidate();
         repaint();
     }
 
+    /** The highest number shown, worked out again only when the text or the numbers change; -1 until then. */
+    private int top = -1;
+
     private int highest() {
+        if (top >= 0) return top;
         int n = lines();
-        if (numbers == null || numbers.length != n) return n;
-        int top = 1;
-        for (int v : numbers) top = Math.max(top, v);
-        return top;
+        if (numbers == null || numbers.length != n) return top = n;
+        int most = 1;
+        for (int v : numbers) most = Math.max(most, v);
+        return top = most;
     }
 
     @Override public Dimension getPreferredSize() {
         FontMetrics fm = getFontMetrics(getFont());
         int digits = Math.max(2, String.valueOf(highest()).length());
-        // Two digits of room at least, then 7px that end in the rule.
-        return new Dimension(fm.charWidth('0') * digits + 7, text.getPreferredSize().height);
+        // Two digits of room at least, then 7px that end in the rule. As tall as the text as it is laid out: asking the
+        // text for the height it would like makes it measure every line again, and Swing asks the gutter at each layout of
+        // the window, which held the window for as long as a long message took to measure.
+        int high = text.getHeight();
+        if (high <= 0) high = text.getPreferredSize().height;   // not laid out yet
+        return new Dimension(fm.charWidth('0') * digits + 7, high);
     }
 
     @Override protected void paintComponent(Graphics g) {

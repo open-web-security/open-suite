@@ -374,6 +374,7 @@ public final class RunTests {
         new opensuite.ui.RequestTableMenuTest().run();
         new opensuite.logger.LoggerBatchTest().run();
         new opensuite.dashboard.ScanLogTrimTest().run();
+        new opensuite.ui.LineGutterTest().run();
         new opensuite.core.NetworkConfigTest().run();
         new opensuite.core.DnsCacheTest().run();
         new opensuite.core.PlatformAuthTest().run();
