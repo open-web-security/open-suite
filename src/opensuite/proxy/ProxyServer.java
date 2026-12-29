@@ -1459,7 +1459,7 @@ public class ProxyServer {
             if (deadline != 0 && in.available() == 0 && System.nanoTime() > deadline) return new byte[0];
             int b;
             try { b = in.read(); } catch (SocketTimeoutException e) { return new byte[0]; }
-            if (b < 0) break;
+            if (b < 0) return new byte[0];   // gone before the blank line: not a request (the loop ends at the blank line, so none came)
             if (deadline == 0) deadline = System.nanoTime() + headDeadlineMs * 1_000_000L;
             buf.write(b);
             if (b == 10) {
@@ -1485,7 +1485,7 @@ public class ProxyServer {
             byte[] buf = new byte[8192];
             while (true) {
                 String sz = HttpClient.readChunkLine(in);
-                if (sz == null) break;
+                if (sz == null) throw new EOFException("request body ended before its last chunk");
                 sz = sz.trim();
                 int semi = sz.indexOf(';');
                 if (semi >= 0) sz = sz.substring(0, semi);
@@ -1516,7 +1516,7 @@ public class ProxyServer {
                 int remaining = n;
                 while (remaining > 0) {
                     int k = in.read(buf, 0, Math.min(buf.length, remaining));
-                    if (k < 0) break;
+                    if (k < 0) throw new EOFException("request body ended inside a chunk");
                     out.write(buf, 0, k);
                     remaining -= k;
                 }
@@ -1535,7 +1535,7 @@ public class ProxyServer {
         int remaining = n;
         while (remaining > 0) {
             int k = in.read(buf, 0, Math.min(buf.length, remaining));
-            if (k < 0) break;
+            if (k < 0) throw new EOFException("request body ended " + remaining + " bytes before its Content-Length");
             out.write(buf, 0, k);
             remaining -= k;
         }
