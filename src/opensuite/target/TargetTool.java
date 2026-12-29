@@ -166,8 +166,66 @@ public class TargetTool implements ToolModule {
     private boolean findIssueUnder(SiteMap.Node n) {
         java.util.List<Issue> own = issuesByServer().get(n.service.url());
         if (own == null) return false;
-        for (Issue i : own) if (issueUnder(i, n)) return true;
-        return false;
+        // A page that also stands for the folders below it (an older map) is asked the long way, as issueUnder does.
+        if (!n.isHost && !n.folder && n.path != null && !n.path.isEmpty()
+                && n.children.keySet().stream().anyMatch(k -> !k.startsWith("?"))) {
+            for (Issue i : own) if (issueUnder(i, n)) return true;
+            return false;
+        }
+        return addressesOf(n.service).under(n);
+    }
+
+    /**
+     * Every address a server's findings were found at, put so that a node of the site map is answered at once: by its
+     * own address, and by each folder above an address. Made once for each server after the findings change, where
+     * asking every node about every finding cost the window a second and more a minute while a scan raised findings.
+     * It answers as {@link #issueUnder} does.
+     */
+    static final class Addresses {
+        private boolean any;
+        /** Each address, whole and without its query. */
+        private final java.util.Set<String> whole = new java.util.HashSet<>(), bare = new java.util.HashSet<>();
+        /** Each address cut after each of its slashes: what a folder's address with a slash on the end is the start of. */
+        private final java.util.Set<String> folders = new java.util.HashSet<>();
+
+        Addresses(HttpService server, java.util.List<Issue> issues) {
+            for (Issue i : issues) {
+                if (i.service() == null || !i.host().equalsIgnoreCase(server.host()) || i.service().port() != server.port()
+                        || i.service().secure() != server.secure()) continue;
+                any = true;
+                take(i.path());
+                for (String location : i.locations()) {
+                    int cut = location.indexOf(" [");
+                    take(cut < 0 ? location : location.substring(0, cut));
+                }
+            }
+        }
+
+        private void take(String path) {
+            if (path == null) return;
+            whole.add(path);
+            int q = path.indexOf('?');
+            bare.add(q < 0 ? path : path.substring(0, q));
+            for (int j = path.indexOf('/'); j >= 0; j = path.indexOf('/', j + 1)) folders.add(path.substring(0, j + 1));
+        }
+
+        boolean under(SiteMap.Node n) {
+            if (!any) return false;
+            String prefix = n.path == null ? "" : n.path;
+            if (n.isHost || prefix.isEmpty()) return true;
+            if (n.folder) return folders.contains(prefix.endsWith("/") ? prefix : prefix + "/") || whole.contains(prefix);
+            return bare.contains(prefix);
+        }
+    }
+
+    /** The addresses of each server's findings, made again after the findings change. */
+    private final java.util.Map<String, Addresses> addresses = new java.util.HashMap<>();
+    private int addressesGeneration = -1;
+
+    private Addresses addressesOf(HttpService server) {
+        int gen = issuesGeneration.get();
+        if (gen != addressesGeneration) { addresses.clear(); addressesGeneration = gen; }
+        return addresses.computeIfAbsent(server.url(), k -> new Addresses(server, issuesByServer().getOrDefault(k, java.util.List.of())));
     }
 
     /** The findings by the server they are of, made again only after the findings have changed. */

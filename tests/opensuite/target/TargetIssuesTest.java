@@ -30,6 +30,16 @@ public final class TargetIssuesTest {
         return n;
     }
 
+    private static String path(java.util.Random r, String[] parts) {
+        StringBuilder b = new StringBuilder();
+        for (int k = 1 + r.nextInt(4); k > 0; k--) {
+            String part = parts[r.nextInt(parts.length)];
+            if (part.startsWith("?")) { b.append(part); break; }
+            b.append('/').append(part);
+        }
+        return b.toString();
+    }
+
     /** Let what the window was handed, and what that in turn hands it, run. */
     private static void settle() throws Exception {
         for (int i = 0; i < 4; i++) { javax.swing.SwingUtilities.invokeAndWait(() -> { }); Thread.sleep(150); }
@@ -47,6 +57,28 @@ public final class TargetIssuesTest {
 
     public void run() {
         Harness.suite("the Target tab's issues");
+
+        Harness.test("the site map's answer to 'any finding under here?' from the findings' addresses is the same as asking each finding", () -> {
+            java.util.Random r = new java.util.Random(5);
+            String[] parts = {"a", "b", "api", "v1", "x.php", "?q=1", "?q=/x", "c d", ""};
+            HttpService shop = HttpService.of("shop.test", 443, true), other = HttpService.of("shop.test", 80, false);
+            for (int round = 0; round < 300; round++) {
+                java.util.List<Issue> issues = new java.util.ArrayList<>();
+                for (int k = r.nextInt(6); k > 0; k--) {
+                    Issue i = issue("t" + k, r.nextInt(5) == 0 ? other : shop, path(r, parts), "Scan");
+                    for (int m = r.nextInt(3); m > 0; m--) i.addLocation(path(r, parts), r.nextBoolean() ? "" : "p");
+                    issues.add(i);
+                }
+                TargetTool.Addresses index = new TargetTool.Addresses(shop, issues);
+                for (int k = 0; k < 20; k++) {
+                    String p = r.nextInt(8) == 0 ? null : path(r, parts) + (r.nextInt(3) == 0 ? "/" : "");
+                    SiteMap.Node n = node(shop, p);
+                    boolean asked = false;
+                    for (Issue i : issues) asked |= TargetTool.issueUnder(i, n);
+                    Expect.equal(index.under(n), asked, "round " + round + ", " + (n.folder ? "folder " : "page ") + n.path + " over " + issues.stream().map(i -> i.service().port() + i.path() + i.locations()).toList());
+                }
+            }
+        });
 
         Harness.test("an issue found at several addresses shows under each of them, not only where it was seen first", () -> {
             HttpService shop = HttpService.of("shop.test", 443, true);
