@@ -43,6 +43,7 @@ public class RepeaterTool implements ToolModule {
                 SwingUtilities.invokeLater(() -> sendFrameToTab(frame, conn));
             }
         });
+        ctx.setRepeaterControl(new Control());
         SettingsDialog.register("Repeater", () -> new RepeaterSettingsPanel(ctx.settings()));
         opensuite.ui.TabStrip.tabMenu(tabs, this::tabMenu, c -> renameTab(tabs.indexOfComponent(c)));
         // Remember a closed tab's request so it can be reopened.
@@ -1490,6 +1491,85 @@ public class RepeaterTool implements ToolModule {
         return "ws://";
     }
 
+    /** The numbers tabs are known by outside Repeater; one is given to a tab the first time it is asked for. */
+    private final java.util.Map<Component, Integer> tabIds = new java.util.WeakHashMap<>();
+    private int lastTabId;
+
+    private int idOf(Component tab) { return tabIds.computeIfAbsent(tab, t -> ++lastTabId); }
+
+    /** Repeater's tabs for the rest of the suite: what an agent's calls work on. */
+    private final class Control implements RepeaterControl {
+        private Component find(int id) {
+            for (Object[] row : logicalTabs()) if (idOf((Component) row[0]) == id) return (Component) row[0];
+            return null;
+        }
+
+        private RepeaterTab request(int id) { return find(id) instanceof RepeaterTab t ? t : null; }
+
+        @Override public java.util.List<TabInfo> tabs() {
+            java.util.List<TabInfo> out = new java.util.ArrayList<>();
+            for (Object[] row : logicalTabs()) {
+                Component c = (Component) row[0];
+                String title = (String) row[1], group = row[2] == null ? null : ((TabGroup) row[2]).name;
+                boolean front = tabs.getSelectedComponent() == c;
+                if (c instanceof RepeaterTab t) {
+                    out.add(new TabInfo(idOf(c), title, group, false, front, t.service(), (HttpMode) t.modeCombo.getSelectedItem(),
+                            t.reqEditor.message().copy(), t.respEditor.message(), t.statusText(), t.sending(), t.history.size()));
+                } else if (c instanceof WebSocketTab w) {
+                    out.add(new TabInfo(idOf(c), title, group, true, front, null, null, null, null, w.url(), false, 0));
+                }
+            }
+            return out;
+        }
+
+        @Override public int open(HttpService service, HttpMessage request, String title, HttpMode mode) {
+            return idOf(receiveRequest(service, request, title, mode));
+        }
+
+        @Override public boolean edit(int id, HttpService service, String request, HttpMode mode, String title) {
+            RepeaterTab t = request(id);
+            if (t == null || t.sending()) return false;
+            if (service != null) t.useTarget(service);
+            if (request != null) t.reqEditor.replaceMessageText(request);
+            t.setMode(mode);
+            if (title != null && !title.isBlank()) {
+                TabGroup g = groupOf.get(t);
+                if (g != null && g.collapsed) setGroupCollapsed(g, false);   // a folded-away tab has no header to rename
+                TabStrip.rename(tabs, tabs.indexOfComponent(t), title);
+            }
+            return true;
+        }
+
+        @Override public boolean select(int id) {
+            Component c = find(id);
+            if (c == null) return false;
+            TabGroup g = groupOf.get(c);
+            if (g != null && g.collapsed) setGroupCollapsed(g, false);
+            closeIntro();
+            tabs.setSelectedComponent(c);
+            return true;
+        }
+
+        @Override public boolean close(int id) {
+            Component c = find(id);
+            if (c == null || TabStrip.count(tabs) < 2 || !select(id)) return false;
+            tabs.remove(c);
+            return true;
+        }
+
+        @Override public java.util.concurrent.CompletableFuture<Sent> send(int id) {
+            RepeaterTab t = request(id);
+            return t == null || t.sending() ? null : t.sendAndTell();
+        }
+
+        @Override public boolean cancel(int id) {
+            RepeaterTab t = request(id);
+            if (t == null || !t.sending()) return false;
+            t.cancel.doClick(0);
+            return true;
+        }
+    }
+
     class RepeaterTab extends JPanel {
         private final MessageEditor reqEditor;
         private final MessageEditor respEditor;
@@ -1939,6 +2019,24 @@ public class RepeaterTool implements ToolModule {
             worker.start();
         }
 
+        /** Told when the send now out has ended, however it ended; set and cleared on the event thread. */
+        private java.util.concurrent.CompletableFuture<RepeaterControl.Sent> told;
+
+        /** Send this tab's request as its Send does, and tell what became of it. A tab that cannot be sent says why at once. */
+        java.util.concurrent.CompletableFuture<RepeaterControl.Sent> sendAndTell() {
+            java.util.concurrent.CompletableFuture<RepeaterControl.Sent> answer = new java.util.concurrent.CompletableFuture<>();
+            told = answer;
+            sendNow(null, false);
+            if (!sending()) tell(false, 0, null, 0);
+            return answer;
+        }
+
+        private void tell(boolean answered, int historyId, HttpMessage response, long ms) {
+            java.util.concurrent.CompletableFuture<RepeaterControl.Sent> waiting = told;
+            told = null;
+            if (waiting != null) waiting.complete(new RepeaterControl.Sent(answered, historyId, status.getText(), response, ms));
+        }
+
         /** Never used: no target, nothing typed and nothing sent, as the tab Repeater starts with. */
         boolean unused() {
             return hostField.getText().trim().isEmpty() && reqEditor.bytes().length == 0 && history.isEmpty();
@@ -2051,6 +2149,7 @@ public class RepeaterTool implements ToolModule {
             cancel.setEnabled(false);
             if (!r.ok()) {
                 status.setText(r.error);
+                tell(false, 0, null, ms);
                 return;
             }
             HttpService svc = p.svc();
@@ -2072,12 +2171,14 @@ public class RepeaterTool implements ToolModule {
             entry.setDurationMillis(ms);
             ctx.store().add(entry);
             ctx.siteMapChanged(entry);
+            tell(true, entry.number(), r.response, ms);
         }
 
         void showFailure(String message) {
             go.setEnabled(true);
             cancel.setEnabled(false);
             status.setText("Failed: " + message);
+            tell(false, 0, null, 0);
         }
 
         /** The status line, for tests and for the results window. */
@@ -2089,6 +2190,7 @@ public class RepeaterTool implements ToolModule {
             go.setEnabled(true);
             cancel.setEnabled(false);
             status.setText("Not sent");
+            tell(false, 0, null, 0);
         }
 
         /** Append a send to this tab's history, truncating any forward entries. */

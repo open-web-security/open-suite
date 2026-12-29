@@ -26,7 +26,8 @@ public final class McpServer implements AutoCloseable {
     private static final String SUPPORTED_VERSIONS = "[\"2026-07-28\",\"2025-11-25\",\"2025-06-18\",\"2025-03-26\"]";
     private static final String SERVER_INFO = "{\"name\":\"open-suite\",\"version\":\"1.0.0\"}";
     private static final String CACHE_HINTS = "\"ttlMs\":0,\"cacheScope\":\"private\"";
-    private static final int REQUEST_LIMIT = 16 * 1024;
+    /** Room for a request with a large body or long cookies, which an agent sends whole. */
+    private static final int REQUEST_LIMIT = 4 * 1024 * 1024;
     private static final String EMPTY_SCHEMA = """
             {"type":"object","properties":{},"additionalProperties":false}
             """;
@@ -81,6 +82,33 @@ public final class McpServer implements AutoCloseable {
               "tabName":{"type":"string"}},
              "required":["content","targetHostname","targetPort","usesHttps"],"additionalProperties":false}
             """;
+    /** The two choices every tool that opens a Repeater tab has besides its own. */
+    private static final String SEND_FIELDS = """
+            "send":{"type":"boolean","default":false,"description":"Press Send in the new tab and return the response."},
+              "timeoutSeconds":{"type":"integer","minimum":1,"maximum":600,"default":60}""";
+    private static final String HISTORY_REPEATER_SCHEMA = """
+            {"type":"object","properties":{"id":{"type":"integer","minimum":1},
+              %s},"required":["id"],"additionalProperties":false}
+            """.formatted(SEND_FIELDS);
+    private static final String REPEATER_OPEN_SCHEMA = REPEATER_TAB_SCHEMA.replace("\"tabName\":{\"type\":\"string\"}},",
+            "\"tabName\":{\"type\":\"string\"}," + SEND_FIELDS + "},");
+    private static final String TAB_ID_SCHEMA = """
+            {"type":"object","properties":{"tabId":{"type":"integer","minimum":1}},
+             "required":["tabId"],"additionalProperties":false}
+            """;
+    private static final String REPEATER_EDIT_SCHEMA = """
+            {"type":"object","properties":{"tabId":{"type":"integer","minimum":1},
+              "content":{"type":"string","description":"The whole new request."},
+              "targetHostname":{"type":"string","minLength":1},"targetPort":{"type":"integer","minimum":1,"maximum":65535},
+              "usesHttps":{"type":"boolean"},"mode":{"type":"string","enum":["HTTP_1","HTTP_2","HTTP_2_IGNORE_ALPN","AUTO"]},
+              "tabName":{"type":"string","minLength":1}},"required":["tabId"],"minProperties":2,"additionalProperties":false}
+            """;
+    private static final String REPEATER_SEND_SCHEMA = """
+            {"type":"object","properties":{"tabId":{"type":"integer","minimum":1},
+              "content":{"type":"string","description":"Put this whole request in the tab first."},
+              "timeoutSeconds":{"type":"integer","minimum":1,"maximum":600,"default":60}},
+             "required":["tabId"],"additionalProperties":false}
+            """;
     private static final String EDITOR_CONTENT_SCHEMA = """
             {"type":"object","properties":{"text":{"type":"string"}},
              "required":["text"],"additionalProperties":false}
@@ -95,6 +123,8 @@ public final class McpServer implements AutoCloseable {
              "required":["pseudoHeaders","headers","requestBody","targetHostname","targetPort","usesHttps"],
              "additionalProperties":false}
             """;
+    private static final String REPEATER_HTTP2_OPEN_SCHEMA = REPEATER_HTTP2_SCHEMA.replace("\"tabName\":{\"type\":\"string\"}},",
+            "\"tabName\":{\"type\":\"string\"}," + SEND_FIELDS + "},");
     private static final String COLLABORATOR_PAYLOAD_SCHEMA = """
             {"type":"object","properties":{"customData":{"type":"string","maxLength":29,
              "pattern":"^[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?$"}},"additionalProperties":false}
@@ -162,13 +192,20 @@ public final class McpServer implements AutoCloseable {
             new Tool("base64_encode", "Base64 encode UTF-8 text.", TEXT_SCHEMA, true),
             new Tool("base64_decode", "Decode Base64 as UTF-8 text, preserving binary as Base64.", TEXT_SCHEMA, true),
             new Tool("generate_random_string", "Generate random text from the supplied characters.", RANDOM_SCHEMA, true),
-            new Tool("create_repeater", "Open an existing HTTP history entry as an unsent Repeater draft.", ID_SCHEMA, false),
-            new Tool("create_repeater_tab", "Open the supplied HTTP/1.1 request as an unsent Repeater draft.", REPEATER_TAB_SCHEMA, false),
+            new Tool("create_repeater", "Open an existing HTTP history entry in a new Repeater tab. With send, press Send there and return the response.", HISTORY_REPEATER_SCHEMA, false),
+            new Tool("create_repeater_tab", "Open the supplied HTTP/1.1 request in a new Repeater tab. With send, press Send there and return the response.", REPEATER_OPEN_SCHEMA, false),
             new Tool("send_to_intruder", "Open the supplied HTTP/1.1 request as an unsent Intruder tab.", REPEATER_TAB_SCHEMA, false),
             new Tool("send_http1_request", "Send the supplied HTTP/1.1 request to the target and return the response. Sends traffic to a real server; no cookies, redirects or session rules are applied, and the request goes as written.", REPEATER_TAB_SCHEMA, false),
             new Tool("send_http2_request", "Send the supplied HTTP/2 request to the target and return the response. Sends traffic to a real server; no cookies, redirects or session rules are applied.", REPEATER_HTTP2_SCHEMA, false),
             new Tool("set_proxy_intercept_state", "Switch Proxy message interception on or off. While on, the browser's requests wait in Proxy until the user forwards them; switching off forwards what is held.", INTERCEPT_SCHEMA, false),
-            new Tool("create_repeater_tab_http2", "Open the supplied HTTP/2 request as an unsent HTTP/2 Repeater draft.", REPEATER_HTTP2_SCHEMA, false));
+            new Tool("create_repeater_tab_http2", "Open the supplied HTTP/2 request in a new HTTP/2 Repeater tab. With send, press Send there and return the response.", REPEATER_HTTP2_OPEN_SCHEMA, false),
+            new Tool("repeater_list_tabs", "List Repeater's tabs: id, title, group, target, request line, status and how many times each was sent.", EMPTY_SCHEMA, true),
+            new Tool("repeater_get_tab", "Read a Repeater tab: its request, its latest response and its status.", TAB_ID_SCHEMA, true),
+            new Tool("repeater_send", "Press Send in a Repeater tab, optionally putting a new request in it first, and return the response. Sends traffic to a real server, as the tab's own settings say.", REPEATER_SEND_SCHEMA, false),
+            new Tool("repeater_edit_tab", "Change a Repeater tab without sending it: its request, target, protocol or name.", REPEATER_EDIT_SCHEMA, false),
+            new Tool("repeater_select_tab", "Open Repeater on this tab.", TAB_ID_SCHEMA, false),
+            new Tool("repeater_close_tab", "Close a Repeater tab. The last one stays.", TAB_ID_SCHEMA, false),
+            new Tool("repeater_cancel", "Press Cancel in a Repeater tab whose request is still out.", TAB_ID_SCHEMA, false));
 
     private final HttpServer server;
     private final java.util.concurrent.ExecutorService workers;
@@ -203,7 +240,9 @@ public final class McpServer implements AutoCloseable {
     }
 
     /** Whether a tool sends a request to a server outside Open Suite, as opposed to reading or changing what is held here. */
-    public static boolean sends(String tool) { return tool.equals("send_http1_request") || tool.equals("send_http2_request"); }
+    public static boolean sends(String tool) {
+        return tool.equals("send_http1_request") || tool.equals("send_http2_request") || tool.equals("repeater_send");
+    }
 
     public static List<String> toolSummaries() {
         return TOOLS.stream().map(tool -> tool.name() + (sends(tool.name()) ? ": sends a request to the target"
@@ -375,10 +414,23 @@ public final class McpServer implements AutoCloseable {
             agents.record(agent, name, "Refused: tool switched off");
             return toolError("This tool is switched off for this agent in Open Suite.");
         }
+        // A tab is read before the person is asked, and only worked on after a yes while it still is as they were shown it.
+        opensuite.core.RepeaterControl.TabInfo tab = null;
         if (!definition.readOnly()) {
+            String about;
+            try {
+                if (opensToSend(name, arguments) && !agent.mayUse("repeater_send"))
+                    throw new Refused("repeater_send is switched off for this agent in Open Suite, so a tab can only be opened without send.");
+                tab = askedTab(name, arguments);
+                about = tab == null ? detail(name, arguments) : aboutTab(name, arguments, tab);
+            } catch (Refused | IllegalArgumentException e) {
+                String why = e instanceof Refused ? e.getMessage() : "Invalid tool arguments.";
+                agents.record(agent, name, "Refused: " + why);
+                return toolError(why);
+            }
             boolean allowed;
             try {
-                allowed = toolCallAuthorizer.allow(agent.name(), name, detail(name, arguments));
+                allowed = toolCallAuthorizer.allow(agent.name(), name, about);
             } catch (RuntimeException e) {
                 allowed = false;
             }
@@ -430,7 +482,14 @@ public final class McpServer implements AutoCloseable {
                 case "base64_decode" -> toolResult(McpContent.payload(Base64.getDecoder().decode(textArgument(arguments)), StandardCharsets.UTF_8));
                 case "generate_random_string" -> randomString(arguments);
                 case "create_repeater" -> createRepeater(arguments);
-                case "create_repeater_tab" -> createDraft(arguments, "repeater");
+                case "create_repeater_tab" -> createRepeaterTab(arguments);
+                case "repeater_list_tabs" -> repeaterTabs(arguments);
+                case "repeater_get_tab" -> repeaterTab(arguments);
+                case "repeater_send" -> repeaterSend(arguments, tab);
+                case "repeater_edit_tab" -> repeaterEdit(arguments, tab);
+                case "repeater_select_tab" -> repeaterStep(arguments, (c, id) -> { openRepeater(); return c.select(id); }, "selected");
+                case "repeater_close_tab" -> repeaterStep(arguments, opensuite.core.RepeaterControl::close, "closed");
+                case "repeater_cancel" -> repeaterStep(arguments, opensuite.core.RepeaterControl::cancel, "cancelled");
                 case "send_http1_request" -> sendRequest(http1Target(arguments), opensuite.core.HttpMode.HTTP_1);
                 case "send_http2_request" -> sendRequest(http2Target(arguments), opensuite.core.HttpMode.HTTP_2);
                 case "send_to_intruder" -> createDraft(arguments, "intruder");
@@ -438,6 +497,8 @@ public final class McpServer implements AutoCloseable {
                 case "create_repeater_tab_http2" -> createRepeaterHttp2Tab(arguments);
                 default -> toolError("Unknown tool.");
             };
+        } catch (Refused e) {
+            return toolError(e.getMessage());
         } catch (IllegalArgumentException e) {
             return toolError("Invalid tool arguments.");
         }
@@ -900,15 +961,25 @@ public final class McpServer implements AutoCloseable {
     }
 
     private String createRepeater(JsonValue arguments) {
-        int id = requiredInteger(arguments, "id", 1);
+        int id = integer(arguments, "id", -1);
+        if (id < 1) throw new IllegalArgumentException();
+        only(arguments, "id", "send", "timeoutSeconds");
+        Target t = historyTarget(id);
+        if (t == null) return toolError("No HTTP request found for this history ID.");
+        return openInRepeater(t, null, arguments, "\"historyId\":" + id);
+    }
+
+    /** The request of a history entry, or null when there is none. */
+    private Target historyTarget(int id) {
         for (var entry : context.store().all()) {
-            if (entry.number() != id) continue;
-            var request = entry.request();
-            if (request == null || entry.service() == null) break;
-            context.sendTo("repeater", entry.service(), request, null, "History #" + id);
-            return toolResult("{\"historyId\":" + id + ",\"status\":\"queued\"}");
+            if (entry.number() == id)
+                return entry.request() == null || entry.service() == null ? null : new Target(entry.service(), entry.request(), "History #" + id);
         }
-        return toolError("No HTTP request found for this history ID.");
+        return null;
+    }
+
+    private String createRepeaterTab(JsonValue arguments) {
+        return openInRepeater(http1Target(without(arguments, "send", "timeoutSeconds")), null, arguments, null);
     }
 
     /** A request to open or send: where, what, and the name a tab for it is given. */
@@ -948,34 +1019,48 @@ public final class McpServer implements AutoCloseable {
     static final int MOST_SHOWN = 4000;
 
     /**
-     * For a send, where it goes and the whole request (its headers and body, cut at {@link #MOST_SHOWN} with the rest counted), and a note
-     * when its Host header names somewhere other than the target, so the person asked sees what they allow; "" for any other tool.
+     * For a send, and for a Repeater tab that is opened to be sent, where it goes and the whole request (its headers and body, cut at
+     * {@link #MOST_SHOWN} with the rest counted), and a note when its Host header names somewhere other than the target, so the person
+     * asked sees what they allow; "" for any other tool. A call on a tab that is there already is told by {@link #aboutTab}.
      */
     private String detail(String tool, JsonValue arguments) {
-        if (!sends(tool)) return "";
+        boolean opens = opensToSend(tool, arguments);
+        if (!sends(tool) && !opens) return "";
         try {
-            Target t = tool.equals("send_http1_request") ? http1Target(arguments) : http2Target(arguments);
-            return describe(t.service(), t.request());
+            JsonValue bare = without(arguments, "send", "timeoutSeconds");
+            Target t = switch (tool) {
+                case "send_http1_request", "create_repeater_tab" -> http1Target(bare);
+                case "create_repeater" -> historyTarget(integer(arguments, "id", -1));
+                default -> http2Target(bare);
+            };
+            if (t == null) throw new Refused("No HTTP request found for this history ID.");
+            return (opens ? "The new tab is sent at once:\n" : "") + describe(t.service(), t.request());
+        } catch (Refused e) {
+            throw e;
         } catch (RuntimeException e) {
             return "";   // the call itself will be refused as invalid
         }
     }
 
+    /** Whether this call opens a Repeater tab and presses its Send. */
+    private static boolean opensToSend(String tool, JsonValue arguments) {
+        return tool.startsWith("create_repeater") && Boolean.TRUE.equals(flag(arguments, "send"));
+    }
+
     static String describe(opensuite.core.HttpService service, opensuite.core.HttpMessage request) {
         String text = new String(request.raw(), StandardCharsets.UTF_8).replace("\r\n", "\n");
-        StringBuilder out = new StringBuilder(service.url()).append('\n');
+        boolean nowhere = service.host().isEmpty();   // a tab whose target is not filled in yet
+        StringBuilder out = new StringBuilder(nowhere ? "No target yet" : service.url()).append('\n');
         if (text.length() > MOST_SHOWN) out.append(text, 0, MOST_SHOWN).append("\n[").append(text.length() - MOST_SHOWN).append(" more characters not shown]");
         else out.append(text);
         String host = request.header("Host");
-        if (host != null && !host.strip().equalsIgnoreCase(service.host()) && !host.strip().equalsIgnoreCase(service.host() + ":" + service.port()))
+        if (!nowhere && host != null && !host.strip().equalsIgnoreCase(service.host()) && !host.strip().equalsIgnoreCase(service.host() + ":" + service.port()))
             out.append("\n\nNote: the Host header says ").append(host.strip()).append(", but the request goes to ").append(service.host()).append(':').append(service.port());
         return out.toString();
     }
 
     private String createRepeaterHttp2Tab(JsonValue arguments) {
-        Target t = http2Target(arguments);
-        context.sendTo("repeater", t.service(), t.request(), null, t.caption(), opensuite.core.HttpMode.HTTP_2);
-        return toolResult("{\"status\":\"queued\",\"target\":" + Json.quote(t.service().url()) + ",\"mode\":\"HTTP/2\"}");
+        return openInRepeater(http2Target(without(arguments, "send", "timeoutSeconds")), opensuite.core.HttpMode.HTTP_2, arguments, null);
     }
 
     /** The most of a response body returned to the agent; the history keeps what was received. */
@@ -1075,12 +1160,246 @@ public final class McpServer implements AutoCloseable {
         return fullName != null ? fullName : shortName;
     }
 
+    // ---- Repeater's tabs ----
+
+    /** Why a step on a tab could not be made, in words for the agent. */
+    private static final class Refused extends RuntimeException {
+        Refused(String why) { super(why); }
+    }
+
+    /** How long a step on the event thread may take before the agent is told that Open Suite is busy. */
+    private static final int STEP_SECONDS = 5;
+
+    private opensuite.core.RepeaterControl repeater() {
+        var control = context.repeaterControl();
+        if (control == null) throw new Refused("The Repeater tool is not available in this session.");
+        return control;
+    }
+
+    /** A step on Repeater's tabs, made on the event thread. */
+    private <T> T inRepeater(java.util.function.Function<opensuite.core.RepeaterControl, T> step) {
+        var control = repeater();
+        var task = new java.util.concurrent.FutureTask<>(() -> step.apply(control));
+        javax.swing.SwingUtilities.invokeLater(task);
+        try {
+            return task.get(STEP_SECONDS, java.util.concurrent.TimeUnit.SECONDS);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new Refused("Interrupted.");
+        } catch (java.util.concurrent.TimeoutException e) {
+            task.cancel(false);   // a step that has not begun is not made later, after the agent was told it was not
+            throw new Refused("Open Suite was too busy to answer. Try again.");
+        } catch (java.util.concurrent.ExecutionException e) {
+            if (e.getCause() instanceof Refused r) throw r;
+            throw new Refused("Open Suite could not do that: " + e.getCause());
+        }
+    }
+
+    private void openRepeater() {
+        if (context.frame() instanceof opensuite.ui.SuiteFrame f) f.selectTool("repeater");
+    }
+
+    private static opensuite.core.RepeaterControl.TabInfo tab(opensuite.core.RepeaterControl control, int id) {
+        return control.tabs().stream().filter(t -> t.id() == id).findFirst()
+                .orElseThrow(() -> new Refused("No Repeater tab has the number " + id + ". repeater_list_tabs lists them."));
+    }
+
+    private opensuite.core.RepeaterControl.TabInfo tab(int id) { return inRepeater(c -> tab(c, id)); }
+
+    private opensuite.core.RepeaterControl.TabInfo requestTab(int id) {
+        var t = tab(id);
+        if (t.webSocket()) throw new Refused("That is a WebSocket tab. Only a request tab can be read, changed or sent here.");
+        return t;
+    }
+
+    /** The tab a changing call works on, as it stands before the person is asked; null for a call that works on none. */
+    private opensuite.core.RepeaterControl.TabInfo askedTab(String tool, JsonValue arguments) {
+        return switch (tool) {
+            case "repeater_send", "repeater_edit_tab" -> {
+                int id = integer(arguments, "tabId", -1);
+                if (id < 1) throw new IllegalArgumentException();
+                yield requestTab(id);
+            }
+            case "repeater_select_tab", "repeater_close_tab", "repeater_cancel" -> tab(requiredInteger(arguments, "tabId", 1));
+            default -> null;
+        };
+    }
+
+    /** What a call does to a tab, for the person asked: which tab it is, and for a send or a change the request it will then hold. */
+    private static String aboutTab(String tool, JsonValue arguments, opensuite.core.RepeaterControl.TabInfo tab) {
+        String which = "Repeater tab " + tab.id() + ", " + Json.quote(tab.title());
+        boolean send = tool.equals("repeater_send");
+        if (!send && !tool.equals("repeater_edit_tab")) return which;
+        Change change = send ? sendChange(arguments) : editChange(arguments, tab);
+        return which + (send ? ", is sent:\n" : ", is changed and not sent. It will hold:\n")
+                + (change.title() == null ? "" : "Name: " + Json.quote(change.title()) + "\n")
+                + (change.mode() == null ? "" : "Protocol: " + change.mode() + "\n")
+                + describe(change.service() == null ? tab.service() : change.service(), change.content() == null ? tab.request()
+                        : new opensuite.core.HttpMessage(change.content().getBytes(StandardCharsets.UTF_8)));
+    }
+
+    /** What a call puts in a tab; null where the tab keeps what it has. */
+    private record Change(opensuite.core.HttpService service, String content, opensuite.core.HttpMode mode, String title) {}
+
+    private static Change sendChange(JsonValue arguments) {
+        only(arguments, "tabId", "content", "timeoutSeconds");
+        timeout(arguments);
+        return new Change(null, optionalText(arguments, "content"), null, null);
+    }
+
+    private static Change editChange(JsonValue arguments, opensuite.core.RepeaterControl.TabInfo tab) {
+        only(arguments, "tabId", "content", "targetHostname", "targetPort", "usesHttps", "mode", "tabName");
+        if (arguments.keys().size() < 2) throw new IllegalArgumentException();
+        String host = optionalText(arguments, "targetHostname"), mode = optionalText(arguments, "mode"), title = optionalText(arguments, "tabName");
+        int port = integer(arguments, "targetPort", 0);
+        Boolean secure = flag(arguments, "usesHttps");
+        if (arguments.get("targetPort") != null && (port < 1 || port > 65535) || title != null && title.isBlank()) throw new IllegalArgumentException();
+        if (host != null && (host.isBlank() || host.contains("/") || host.contains("\\") || host.chars().anyMatch(Character::isWhitespace)))
+            throw new IllegalArgumentException();
+        opensuite.core.HttpService service = null;
+        if (host != null || port > 0 || secure != null) {
+            var now = tab.service();
+            boolean tls = secure != null ? secure : now.secure();
+            // A change of scheme alone moves a default port with it.
+            int to = port > 0 ? port : now.defaultPort() && tls != now.secure() ? (tls ? 443 : 80) : now.port();
+            service = new opensuite.core.HttpService(host != null ? host : now.host(), to, tls);
+        }
+        return new Change(service, optionalText(arguments, "content"), mode == null ? null : opensuite.core.HttpMode.valueOf(mode), title);
+    }
+
+    /**
+     * Put a change in a tab, on the event thread and in one step with what is done next, and only while the tab still is as the person
+     * was shown it: another call, allowed in between, may have put something else there.
+     */
+    private static void change(opensuite.core.RepeaterControl control, opensuite.core.RepeaterControl.TabInfo shown, Change change) {
+        var now = tab(control, shown.id());
+        if (now.sending()) throw new Refused("That tab is still sending. Wait for it, or use repeater_cancel.");
+        if (!now.service().equals(shown.service()) || now.mode() != shown.mode() || !java.util.Arrays.equals(now.request().raw(), shown.request().raw()))
+            throw new Refused("The tab was changed while this call waited for an answer, so nothing was done. Read it with repeater_get_tab and ask again.");
+        control.edit(shown.id(), change.service(), change.content(), change.mode(), change.title());
+    }
+
+    private static String tabRow(opensuite.core.RepeaterControl.TabInfo t) {
+        String row = "\"tabId\":" + t.id() + ",\"title\":" + Json.quote(t.title()) + ",\"group\":" + (t.group() == null ? "null" : Json.quote(t.group()))
+                + ",\"selected\":" + t.selected() + ",\"status\":" + Json.quote(t.status());
+        if (t.webSocket()) return row + ",\"kind\":\"websocket\"";
+        return row + ",\"kind\":\"http\",\"target\":" + Json.quote(t.service().host().isEmpty() ? "" : t.service().url()) + ",\"mode\":\"" + t.mode().name()
+                + "\",\"requestLine\":" + Json.quote(t.request().startLine()) + ",\"sending\":" + t.sending() + ",\"sends\":" + t.sends();
+    }
+
+    private String repeaterTabs(JsonValue arguments) {
+        requireEmpty(arguments);
+        return toolResult("{\"tabs\":[" + String.join(",", inRepeater(opensuite.core.RepeaterControl::tabs).stream()
+                .map(t -> "{" + tabRow(t) + "}").toList()) + "]}");
+    }
+
+    private String repeaterTab(JsonValue arguments) {
+        var t = requestTab(requiredInteger(arguments, "tabId", 1));
+        boolean answered = t.response() != null && t.response().raw().length > 0;
+        var reply = answered ? shortened(t.response()) : null;
+        return toolResult("{" + tabRow(t) + ",\"request\":" + McpContent.message(t.request()) + ",\"response\":" + McpContent.message(reply)
+                + ",\"bodyTruncated\":" + (reply != t.response() && answered) + "}");
+    }
+
+    private String repeaterStep(JsonValue arguments, java.util.function.BiFunction<opensuite.core.RepeaterControl, Integer, Boolean> step, String done) {
+        int id = requiredInteger(arguments, "tabId", 1);
+        if (!inRepeater(c -> step.apply(c, tab(c, id).id()))) return toolError(switch (done) {
+            case "closed" -> "The last tab cannot be closed.";
+            case "cancelled" -> "Nothing is being sent in that tab.";
+            default -> "That tab could not be " + done + ".";
+        });
+        return toolResult("{\"tabId\":" + id + ",\"status\":\"" + done + "\"}");
+    }
+
+    private String repeaterEdit(JsonValue arguments, opensuite.core.RepeaterControl.TabInfo shown) {
+        Change change = editChange(arguments, shown);
+        return toolResult("{" + tabRow(inRepeater(c -> { change(c, shown, change); return tab(c, shown.id()); })) + "}");
+    }
+
+    private String repeaterSend(JsonValue arguments, opensuite.core.RepeaterControl.TabInfo shown) {
+        Change change = sendChange(arguments);
+        return answer(shown.id(), timeout(arguments), null, inRepeater(c -> { change(c, shown, change); return c.send(shown.id()); }));
+    }
+
+    /** Open a request in Repeater and, when asked, send it there. Without Repeater's own control it is handed over as "Send to Repeater" does. */
+    private String openInRepeater(Target t, opensuite.core.HttpMode mode, JsonValue arguments, String more) {
+        boolean send = Boolean.TRUE.equals(flag(arguments, "send"));
+        int seconds = timeout(arguments);
+        String extra = (more == null ? "" : more + ",") + "\"target\":" + Json.quote(t.service().url()) + (mode == null ? "" : ",\"mode\":\"HTTP/2\"");
+        if (context.repeaterControl() == null) {
+            if (send) return toolError("The Repeater tool is not available in this session.");
+            if (mode == null) context.sendTo("repeater", t.service(), t.request(), null, t.caption());
+            else context.sendTo("repeater", t.service(), t.request(), null, t.caption(), mode);
+            return toolResult("{\"status\":\"queued\"," + extra + "}");
+        }
+        int id = inRepeater(c -> c.open(t.service(), t.request(), t.caption(), mode));
+        context.arrived("repeater");
+        return send ? answer(id, seconds, extra, inRepeater(c -> c.send(id))) : toolResult("{\"status\":\"opened\",\"tabId\":" + id + "," + extra + "}");
+    }
+
+    /** Wait for what comes back to a tab whose Send was pressed; {@code sent} is null when it was still sending. */
+    private static String answer(int id, int seconds, String more, java.util.concurrent.CompletableFuture<opensuite.core.RepeaterControl.Sent> sent) {
+        String head = "{\"tabId\":" + id + "," + (more == null ? "" : more + ",");
+        if (sent == null) return toolError("That tab is still sending. Wait for it, or use repeater_cancel.");
+        opensuite.core.RepeaterControl.Sent done;
+        try {
+            done = sent.get(seconds, java.util.concurrent.TimeUnit.SECONDS);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            return toolError("Interrupted while waiting for the response.");
+        } catch (java.util.concurrent.TimeoutException e) {
+            return toolResult(head + "\"status\":\"sending\",\"note\":\"No response after " + seconds
+                    + " seconds; the tab is still waiting. repeater_get_tab reads it later, repeater_cancel stops it.\"}");
+        } catch (java.util.concurrent.ExecutionException e) {
+            return toolError("The request failed: " + e.getCause());
+        }
+        if (!done.answered()) return toolError("The request in tab " + id + " got no response: " + done.status());
+        var reply = shortened(done.response());
+        return toolResult(head + "\"status\":" + done.response().statusCode() + ",\"historyId\":" + done.historyId() + ",\"millis\":" + done.millis()
+                + ",\"tabStatus\":" + Json.quote(done.status()) + ",\"bodyTruncated\":" + (reply != done.response()) + ",\"response\":" + McpContent.message(reply) + "}");
+    }
+
+    private static int timeout(JsonValue arguments) {
+        int seconds = integer(arguments, "timeoutSeconds", 60);
+        if (seconds < 1 || seconds > 600) throw new IllegalArgumentException();
+        return seconds;
+    }
+
+    /** The message itself, or a copy with its body cut at what is returned to an agent. */
+    private static opensuite.core.HttpMessage shortened(opensuite.core.HttpMessage message) {
+        if (message.body().length <= MAX_REPLY_BODY) return message;
+        return new opensuite.core.HttpMessage(java.util.Arrays.copyOf(message.raw(), message.bodyOffset() + MAX_REPLY_BODY));
+    }
+
+    // ---- arguments ----
+
+    private static void only(JsonValue arguments, String... allowed) {
+        if (arguments == null || !Set.of(allowed).containsAll(arguments.keys())) throw new IllegalArgumentException();
+    }
+
+    private static Boolean flag(JsonValue arguments, String field) { return arguments == null ? null : optionalBoolean(arguments, field); }
+
+    private static String optionalText(JsonValue arguments, String field) {
+        JsonValue value = arguments == null ? null : arguments.get(field);
+        if (value == null) return null;
+        if (!value.isString()) throw new IllegalArgumentException();
+        return value.asString();
+    }
+
+    /** The arguments without these fields. */
+    private static JsonValue without(JsonValue arguments, String... fields) {
+        if (arguments == null) return null;
+        var kept = new java.util.StringJoiner(",", "{", "}");
+        for (String key : arguments.keys()) if (!Set.of(fields).contains(key)) kept.add(Json.quote(key) + ":" + arguments.get(key).raw());
+        return JsonValue.parse(kept.toString());
+    }
+
     private static String toolResult(String json) {
         return "{\"content\":[{\"type\":\"text\",\"text\":" + Json.quote(json) + "}],\"structuredContent\":" + json + "}";
     }
 
     private static String toolError(String message) {
-        return "{\"isError\":true,\"content\":[{\"type\":\"text\",\"text\":\"" + message + "\"}]}";
+        return "{\"isError\":true,\"content\":[{\"type\":\"text\",\"text\":" + Json.quote(message) + "}]}";
     }
 
     private static String error(String id, int code, String message) {
