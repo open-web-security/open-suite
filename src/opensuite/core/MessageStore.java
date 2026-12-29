@@ -118,18 +118,29 @@ public class MessageStore {
         if (o != null && !audit) o.submit(Offloader.ADD, e);
     }
 
-    /** Drop the oldest audit probes until the audit traffic fits the cap again. */
+    /**
+     * Drop the oldest audit probes until the audit traffic fits the cap again,
+     * and a twentieth of the cap below it, so that the walk over the history
+     * (which starts with the proxy's and the crawl's traffic) is made once for
+     * every few hundred probes a scan adds, not once for each. Done in one pass
+     * that closes the gaps as it goes.
+     */
     private List<LogEntry> evictAudit() {
         if (auditCapBytes <= 0 || auditBytes <= auditCapBytes) return null;
+        long goal = auditCapBytes - auditCapBytes / 20;
         List<LogEntry> out = new ArrayList<>();
-        java.util.Iterator<LogEntry> it = entries.iterator();
-        while (it.hasNext() && auditBytes > auditCapBytes) {
-            LogEntry x = it.next();
-            if (!ProjectOptions.AUDIT_TOOL.equals(x.tool())) continue;
-            it.remove();
-            auditBytes -= auditCharge(x);
-            out.add(x);
+        int n = entries.size(), w = 0;
+        for (int r = 0; r < n; r++) {
+            LogEntry x = entries.get(r);
+            if (auditBytes > goal && ProjectOptions.AUDIT_TOOL.equals(x.tool())) {
+                auditBytes -= auditCharge(x);
+                out.add(x);
+                continue;
+            }
+            if (w != r) entries.set(w, x);
+            w++;
         }
+        if (w < n) entries.subList(w, n).clear();
         return out.isEmpty() ? null : out;
     }
 

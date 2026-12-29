@@ -65,6 +65,33 @@ public final class MessageStoreCapTest {
             Expect.isTrue(store.size() > 0, "some probes fit");
         });
 
+        Harness.test("a long scan behind other traffic drops its oldest probes in steps, not one at every request", () -> {
+            MessageStore store = new MessageStore();
+            int[] dropped = {0};
+            store.addListener(new MessageStore.Listener() {
+                @Override public void entryAdded(LogEntry e) {}
+                @Override public void entryUpdated(LogEntry e) {}
+                @Override public void entryRemoved(LogEntry e) { dropped[0]++; }
+            });
+            long cap = 1000L * 1100;   // about a thousand probes of 1000 bytes
+            store.setAuditCapBytes(cap);
+            List<LogEntry> others = new ArrayList<>();
+            for (int i = 0; i < 2000; i++) { LogEntry p = entry("proxy", 10); others.add(p); store.add(p); }
+            int steps = 0, adds = 0;
+            for (int i = 0; i < 20000; i++) {
+                int before = dropped[0];
+                store.add(entry("audit", 1000));
+                adds++;
+                if (dropped[0] != before) steps++;
+                Expect.isTrue(store.auditBytes() <= cap, "within the cap after every request");
+            }
+            Expect.isTrue(dropped[0] > 18000, "the oldest probes went, dropped " + dropped[0]);
+            Expect.isTrue(steps * 20 < adds, "dropped in steps: " + steps + " of " + adds + " requests dropped any");
+            List<LogEntry> all = store.all();
+            Expect.isTrue(all.subList(0, 2000).equals(others), "the other traffic is all there, first and in order");
+            Expect.isTrue(store.auditBytes() >= cap - cap / 10, "most of the cap still holds probes: " + store.auditBytes());
+        });
+
         Harness.test("a restored history counts its audit bytes", () -> {
             MessageStore store = new MessageStore();
             List<LogEntry> list = new ArrayList<>();
