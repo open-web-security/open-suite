@@ -31,7 +31,7 @@ public final class MessageStoreCapTest {
                 @Override public void entryUpdated(LogEntry e) {}
                 @Override public void entryRemoved(LogEntry e) { removed.add(e); }
             });
-            store.setAuditCapBytes(3500);   // three probes of about 1060 bytes fit, four do not
+            store.setAuditCapBytes(3600);   // three probes of about 1120 bytes fit, also a twentieth below the cap; four do not
             LogEntry proxy = entry("proxy", 5000);     // bigger than the cap, not audit
             store.add(proxy);
             LogEntry a1 = entry("audit", 1000), a2 = entry("audit", 1000), a3 = entry("audit", 1000), a4 = entry("audit", 1000);
@@ -44,7 +44,7 @@ public final class MessageStoreCapTest {
             Expect.isTrue(all.contains(proxy), "the proxy entry stays");
             Expect.isFalse(all.contains(a1), "the dropped probe is gone");
             Expect.isTrue(all.contains(a4), "the newest probe stays");
-            Expect.isTrue(store.auditBytes() <= 3500, "audit bytes within the cap");
+            Expect.isTrue(store.auditBytes() <= 3600, "audit bytes within the cap");
         });
 
         Harness.test("lowering the cap trims at once; zero means no cap", () -> {
