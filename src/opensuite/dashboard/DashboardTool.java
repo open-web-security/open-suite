@@ -3089,7 +3089,7 @@ public class DashboardTool implements ToolModule {
             List<LogEntry> latest = new ArrayList<>();
             for (int i = scanLogModel.getRowCount() - 1; i >= 0 && latest.size() < CrawlGraph.HISTORY; i--) {
                 LogEntry en = scanLogModel.at(i);
-                if (en == null || en.request() == null || en.service() == null || !atShownSite(en.service())
+                if (en == null || !en.hasRequest() || en.service() == null || !atShownSite(en.service())
                         || (en.time() != null && en.time().getTime() < t.startedAt())) continue;
                 latest.add(en);
             }

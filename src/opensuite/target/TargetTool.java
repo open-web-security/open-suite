@@ -1140,8 +1140,9 @@ public class TargetTool implements ToolModule {
         java.util.LinkedHashMap<String, LogEntry> union = new java.util.LinkedHashMap<>();
         for (SiteMap.Node n : nodes) {
             for (LogEntry e : n.entries()) {
-                if (e.service() == null || e.request() == null) continue;
-                String k = e.service().url() + "|" + e.request().method() + " " + e.pathAndQuery();
+                // Read from what the entry keeps in memory: the request itself may be in the project file on disk.
+                if (e.service() == null || !e.hasRequest()) continue;
+                String k = e.service().url() + "|" + e.method() + " " + e.pathAndQuery();
                 union.putIfAbsent(k, e);
             }
         }
