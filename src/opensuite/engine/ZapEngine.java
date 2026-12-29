@@ -127,16 +127,17 @@ public final class ZapEngine {
     }
 
     /**
-     * How far into the engine's message history the suite has read, shared by
-     * every scan driven on this engine, so a second scan carries on from where
-     * the first stopped instead of importing the whole history again.
+     * How far into the engine's message history the suite has read, and the
+     * scans it is read for, shared by every scan driven on this engine, so a
+     * second scan carries on from where the first stopped instead of importing
+     * the whole history again, and each record reaches every scan running.
      */
-    private final java.util.concurrent.atomic.AtomicInteger imported = new java.util.concurrent.atomic.AtomicInteger();
+    private final EngineHistory history = new EngineHistory();
 
     private ZapEngine(String jar, boolean bundled) { this.jar = jar; this.bundled = bundled; }
 
-    /** The shared read position into this engine's message history. */
-    public java.util.concurrent.atomic.AtomicInteger importedMessages() { return imported; }
+    /** The shared reading of this engine's message history. */
+    EngineHistory history() { return history; }
 
     private static ZapEngine shared;
     private static boolean sharedResolved;
@@ -427,7 +428,7 @@ public final class ZapEngine {
         if (jar == null) throw new IOException("No scan engine available");
 
         int port = freePort();
-        imported.set(0);   // a fresh engine process starts with an empty history
+        history.cursor.set(0);   // a fresh engine process starts with an empty history
         apiKey = newApiKey();
         Path home = this.home = workFolder();
         // The key reaches the engine in a file only this user can read, never on its command line.

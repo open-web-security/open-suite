@@ -37,24 +37,24 @@ public final class ZapScanner {
     private final ZapApi api;
     /** The time the crawl's clocks are read from: the system's, except in tests that must move time without waiting for it. */
     private java.util.function.LongSupplier clock = System::currentTimeMillis;
-    private final java.util.concurrent.atomic.AtomicInteger imported;
+    private final EngineHistory history;
 
-    /** Drive the shared engine; the message-history cursor is the engine's. */
+    /** Drive the shared engine; the reading of its message history is the engine's. */
     public ZapScanner(SuiteContext ctx, ZapEngine engine) {
-        this(ctx, engine.api(), engine.importedMessages());
+        this(ctx, engine.api(), engine.history());
     }
 
     public ZapScanner(SuiteContext ctx, ZapApi api) {
-        this(ctx, api, new java.util.concurrent.atomic.AtomicInteger());
+        this(ctx, api, new EngineHistory());
     }
 
     /** For tests: read the crawl's time limit from this clock. */
     void useClock(java.util.function.LongSupplier clock) { this.clock = clock; }
 
-    private ZapScanner(SuiteContext ctx, ZapApi api, java.util.concurrent.atomic.AtomicInteger imported) {
+    ZapScanner(SuiteContext ctx, ZapApi api, EngineHistory history) {
         this.ctx = ctx;
         this.api = api;
-        this.imported = imported;
+        this.history = history;
     }
 
     private java.util.List<String> avoid = java.util.List.of();
@@ -194,6 +194,11 @@ public final class ZapScanner {
         for (Item i : items) held.add(i.service().url());
         gateSites = held;
         chosenSites(items);
+        reading("audit", task);
+        try { auditChosen(items, active, cfg, task); } finally { history.readers.remove(this); }
+    }
+
+    private void auditChosen(java.util.List<Item> items, boolean active, ScanConfig cfg, ScanTask task) throws Exception {
         consolidatePassive = cfg.more().consolidatePassive();
         ScanPolicy.Made policy = null;
         try {
@@ -395,6 +400,13 @@ public final class ZapScanner {
      */
     public void crawlAndAudit(java.util.List<Seed> seeds, boolean thenAudit,
                               ScanConfig cfg, ScanTask crawlTask) throws Exception {
+        scopeOf(seeds);   // which records are the scan's is known before any is read
+        reading("crawl", crawlTask);
+        try { crawlThenAudit(seeds, thenAudit, cfg, crawlTask); } finally { history.readers.remove(this); }
+    }
+
+    private void crawlThenAudit(java.util.List<Seed> seeds, boolean thenAudit,
+                                ScanConfig cfg, ScanTask crawlTask) throws Exception {
         // The checks chosen for the scan are made into a policy before anything is sent: a scan told to leave a check out that cannot be
         // made to does not crawl for hours to say so.
         ScanPolicy.Made policy = null;
@@ -2116,28 +2128,80 @@ public final class ZapScanner {
      */
     private void drain(String phase, boolean toSiteMap, ScanTask task, long budgetMs) {
         noteWaiting(task);
+        phaseNow = phase;
+        taskNow = task;
+        // A polling pass that finds another scan reading leaves it to that scan, which offers this one
+        // its records too; a last pass waits its turn, so the scan has everything before it ends.
+        if (budgetMs > 0) { if (!history.reading.tryLock()) return; }
+        else history.reading.lock();
         try {
-            if (api.gateVersion() >= ZapApi.HISTORY_NEEDS_GATE) { drainAfter(phase, task, budgetMs); return; }
+            if (api.gateVersion() >= ZapApi.HISTORY_NEEDS_GATE) { drainAfter(budgetMs); return; }
             int total = api.numberOfMessages();
-            int added = 0;
-            while (imported.get() < total) {
-                int from = imported.get();
+            while (history.cursor.get() < total) {
+                int from = history.cursor.get();
                 int want = Math.min(total - from, 500);
                 java.util.List<JsonValue> batch = api.messages(from, want);
                 if (batch.isEmpty()) break;
-                for (JsonValue m : batch) {
-                    String tool = toolFor(ZapApi.str(m, "type"), phase);
-                    if (tool == null) continue;
-                    if (importMessage(m, tool, "crawl".equals(tool), task) && tool.equals(phase)) added++;
-                }
-                imported.addAndGet(batch.size());
+                offerRound(batch);
+                history.cursor.addAndGet(batch.size());
             }
-            if (added > 0 && task != null) task.addRequests(added);
         } catch (Exception e) {
             // The scan itself already finished; this only imports the engine's
             // history into the Logger, so a failure degrades the log, not the
             // scan. Trace it so the history is not quietly incomplete.
             Debug.log("engine history import failed: " + e);
+        } finally {
+            history.reading.unlock();
+        }
+    }
+
+    /** The phase this scan is in and the task its requests count to, as of its last pass; read by whichever scan offers it records. */
+    private volatile String phaseNow = "crawl";
+    private volatile ScanTask taskNow;
+
+    /** Join the scans offered the engine's records, from now until the scan ends. */
+    void reading(String phase, ScanTask task) {
+        phaseNow = phase;
+        taskNow = task;
+        history.readers.addIfAbsent(this);
+    }
+
+    /**
+     * Offer each record of a batch to every scan running, this one among them.
+     * A record is kept once, as the first scan that claims it sees it, and
+     * counted for each scan whose phase it is; one that no scan claims may be
+     * kept by a crawl as a call its pages made to another site.
+     */
+    private void offerRound(java.util.List<JsonValue> batch) {
+        java.util.List<ZapScanner> round = new java.util.ArrayList<>(history.readers);
+        if (!round.contains(this)) round.add(this);
+        int[] counted = new int[round.size()];
+        for (JsonValue m : batch) {
+            String reqH = ZapApi.str(m, "requestHeader");
+            if (reqH == null || reqH.isEmpty()) continue;
+            String target = requestTargetUrl(reqH);
+            HttpService s = target != null ? HttpService.parse(target) : null;
+            if (s == null) continue;
+            HttpMessage req = requestOf(m);
+            String type = ZapApi.str(m, "type");
+            boolean kept = false, anyTool = false;
+            for (int i = 0; i < round.size(); i++) {
+                ZapScanner z = round.get(i);
+                String phase = z.phaseNow;
+                String tool = toolFor(type, phase);
+                if (tool == null) continue;
+                anyTool = true;
+                if (!z.claims(s, req)) continue;
+                if (!kept) { z.keep(m, s, req, tool, z.taskNow); kept = true; }
+                if (tool.equals(phase)) counted[i]++;
+            }
+            if (kept || !anyTool) continue;
+            for (ZapScanner z : round) if (z.scanScope != null && z.seenElsewhere(m, s, req)) break;
+        }
+        // Counted batch by batch, so each task's request count moves while a long backlog is taken in.
+        for (int i = 0; i < round.size(); i++) {
+            ScanTask t = round.get(i).taskNow;
+            if (counted[i] > 0 && t != null) t.addRequests(counted[i]);
         }
     }
 
@@ -2149,25 +2213,18 @@ public final class ZapScanner {
      * read back. The cursor is then the number of the last record looked at,
      * not a count of records.
      */
-    private void drainAfter(String phase, ScanTask task, long budgetMs) throws Exception {
+    private void drainAfter(long budgetMs) throws Exception {
         long until = budgetMs > 0 ? System.nanoTime() + budgetMs * 1_000_000L : 0;
         while (true) {
-            int added = 0;
-            int from = imported.get();
+            int from = history.cursor.get();
             ZapApi.History h = api.messagesAfter(from, 500);
-            for (JsonValue m : h.messages()) {
-                String tool = toolFor(ZapApi.str(m, "type"), phase);
-                if (tool == null) continue;
-                if (importMessage(m, tool, "crawl".equals(tool), task) && tool.equals(phase)) added++;
-            }
-            // Counted batch by batch, so the task's request count moves while a long backlog is taken in.
-            if (added > 0 && task != null) task.addRequests(added);
+            offerRound(h.messages());
             if (h.skipped() > 0) {
                 unreadable += h.skipped();
                 Debug.log("engine history: " + h.skipped() + " request(s) could not be read back and are not in the Logger (" + unreadable + " so far)");
             }
             if (h.next() <= from) break;
-            imported.set(h.next());
+            history.cursor.set(h.next());
             if (!h.more()) break;
             if (until != 0 && System.nanoTime() - until > 0) break;
         }
@@ -2204,21 +2261,35 @@ public final class ZapScanner {
         HttpService s = (target != null) ? HttpService.parse(target) : null;
         if (s == null) return false;
         HttpMessage req = requestOf(m);
+        if (!claims(s, req)) {
+            if (scanScope != null) seenElsewhere(m, s, req);
+            return false;
+        }
+        keep(m, s, req, tool, task);
+        return true;
+    }
+
+    /** True when a request the engine recorded is this scan's. */
+    private boolean claims(HttpService s, HttpMessage req) {
         if (scanScope != null) {
             // Nothing outside a scan's scope is attributed to it. The JavaScript crawl drives a real
             // browser, though, which loads each page's outside resources and calls the services its
             // scripts call: those are part of what the application talks to, and are kept for the
             // site map as things seen. The browser's own background requests are not.
-            if (!scanScope.isInScope(s, req.path())) { seenElsewhere(m, s, req); return false; }
-        } else {
-            // An audit of chosen requests is of their servers and no other. The engine's record also holds what passes
-            // through the proxy while the audit runs (the tester's own browser, and whatever that browser fetches for
-            // itself), and none of that is the audit's.
-            java.util.Set<HttpService> own = chosen;
-            if (own != null && !own.contains(s)) return false;
-            // It has no scope of its own beyond that: the project's, where one is set.
-            if (!ctx.scope().isEmpty() && !ctx.scope().isInScope(s, req.path())) return false;
+            return scanScope.isInScope(s, req.path());
         }
+        // An audit of chosen requests is of their servers and no other. The engine's record also holds what passes
+        // through the proxy while the audit runs (the tester's own browser, and whatever that browser fetches for
+        // itself), and none of that is the audit's.
+        java.util.Set<HttpService> own = chosen;
+        if (own != null && !own.contains(s)) return false;
+        // It has no scope of its own beyond that: the project's, where one is set.
+        return ctx.scope().isEmpty() || ctx.scope().isInScope(s, req.path());
+    }
+
+    /** Keep a record of this scan in the history, the site map for a crawl's, and hand it to the custom scan checks. */
+    private void keep(JsonValue m, HttpService s, HttpMessage req, String tool, ScanTask task) {
+        boolean toSiteMap = "crawl".equals(tool);
         LogEntry e = new LogEntry(tool, s, req);
         HttpMessage res = responseOf(m);
         if (res != null) e.setResponse(res);
@@ -2229,7 +2300,6 @@ public final class ZapScanner {
             // Custom checks may send requests for a scan's messages, but not once the scan is paused or has ended.
             ctx.scanChecks().submit(e, checkedAs, () -> task == null || task.state() == ScanTask.State.RUNNING);
         }
-        return true;
     }
 
     /** The sites outside the scan that a page of the scan was seen to call, and so may call others in turn. */
@@ -2270,14 +2340,15 @@ public final class ZapScanner {
     private static final Object AUDIT_SETUP_LOCK = new Object();
     private static final java.util.concurrent.locks.ReentrantLock AJAX_TURN = new java.util.concurrent.locks.ReentrantLock(true);
 
-    private void seenElsewhere(JsonValue m, HttpService s, HttpMessage req) {
+    /** True when the record was a call this scan's pages made to another site, and so taken here. */
+    private boolean seenElsewhere(JsonValue m, HttpService s, HttpMessage req) {
         try {
-            if (!"crawl".equals(toolFor(ZapApi.str(m, "type"), "crawl"))) return;
+            if (!"crawl".equals(toolFor(ZapApi.str(m, "type"), "crawl"))) return false;
             final opensuite.core.Scope scope = scanScope;
             if (!calledByScan(req.header("Referer"), req.header("Origin"), site -> {
                     HttpService f = HttpService.parse(site);
                     return f != null && scope.isInScope(f, "/");
-                }, calledSites)) return;
+                }, calledSites)) return false;
             calledSites.add(s.url());
             LogEntry e = new LogEntry("crawl", s, req);
             HttpMessage res = responseOf(m);
@@ -2292,7 +2363,7 @@ public final class ZapScanner {
                         HttpService f = HttpService.parse(site);
                         return f != null && scope.isInScope(f, "/");
                     }, java.util.Set.of())) fetchOnce(s, req, e);   // asked for by a page of the scan itself, not by an outside page
-                return;
+                return true;
             }
             if (res != null) {
                 String type = res.header("Content-Type");
@@ -2300,8 +2371,10 @@ public final class ZapScanner {
             }
             ctx.store().add(e);
             ctx.siteMapChanged(e);
+            return true;
         } catch (RuntimeException ignored) {
             // A record that will not parse is not worth losing the import for.
+            return false;
         }
     }
 

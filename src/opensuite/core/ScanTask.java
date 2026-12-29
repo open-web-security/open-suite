@@ -154,7 +154,7 @@ public class ScanTask {
     }
 
     public int requests()          { return requests; }
-    public void addRequests(int n) { requests += n; }
+    public synchronized void addRequests(int n) { requests += n; }   // also from another scan offering this one its records
     public int itemsTotal()        { return itemsTotal; }
     public void setItemsTotal(int n){ itemsTotal = n; }
     public int itemsDone()         { return itemsDone; }
