@@ -35,12 +35,14 @@ public class LoggerTool implements ToolModule {
     @Override public void init(SuiteContext ctx) {
         this.ctx = ctx;
         ctx.store().addListener(new MessageStore.Listener() {
+            // A scan sends thousands of requests a minute, and as many old ones leave the record: each is queued and the
+            // table takes them a few times a second, in one go, rather than one row at a time on the window's thread.
             @Override public void entryAdded(LogEntry e) {
-                if (loggingOn) SwingUtilities.invokeLater(() -> model.add(e));
+                if (loggingOn) { changes.add(new Change(Change.ADD, e, null)); flush.request(); }
             }
-            @Override public void entryUpdated(LogEntry e) { SwingUtilities.invokeLater(() -> model.updated(e)); }
-            @Override public void entryRemoved(LogEntry e) { SwingUtilities.invokeLater(() -> model.remove(e)); }
-            @Override public void reloaded(List<LogEntry> all) { SwingUtilities.invokeLater(() -> model.reload(all)); }
+            @Override public void entryUpdated(LogEntry e) { changes.add(new Change(Change.UPDATE, e, null)); flush.request(); }
+            @Override public void entryRemoved(LogEntry e) { changes.add(new Change(Change.REMOVE, e, null)); flush.request(); }
+            @Override public void reloaded(List<LogEntry> all) { changes.add(new Change(Change.RELOAD, null, all)); flush.request(); }
         });
     }
 
@@ -98,7 +100,7 @@ public class LoggerTool implements ToolModule {
             export.addActionListener(e -> exportTraffic());
             JMenuItem clear = new JMenuItem("Clear log");
             clear.setFont(Ui.PLAIN);
-            clear.addActionListener(e -> model.clear());
+            clear.addActionListener(e -> { applyChanges(); model.clear(); });
             m.add(export);
             m.add(clear);
             return m;
@@ -189,6 +191,39 @@ public class LoggerTool implements ToolModule {
         });
     }
 
+    /** A change to the record, in the order it happened, waiting for the table. */
+    private record Change(int kind, LogEntry entry, List<LogEntry> all) {
+        static final int ADD = 0, UPDATE = 1, REMOVE = 2, RELOAD = 3;
+    }
+
+    private final java.util.concurrent.ConcurrentLinkedQueue<Change> changes = new java.util.concurrent.ConcurrentLinkedQueue<>();
+    private final Coalescer flush = new Coalescer(200, this::applyChanges);
+
+    /** Hands the table every queued change at once (on the event thread). */
+    private void applyChanges() {
+        java.util.List<LogEntry> adds = new ArrayList<>();
+        java.util.Set<LogEntry> added = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
+        java.util.Set<LogEntry> removed = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
+        java.util.Set<LogEntry> updated = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
+        for (Change c; (c = changes.poll()) != null; ) {
+            switch (c.kind()) {
+                case Change.ADD -> { adds.add(c.entry()); added.add(c.entry()); }
+                case Change.UPDATE -> updated.add(c.entry());
+                case Change.REMOVE -> {
+                    // Gone before the table saw it: it is simply not added.
+                    if (added.remove(c.entry())) adds.remove(c.entry());
+                    else removed.add(c.entry());
+                }
+                default -> {
+                    // A restored history replaces everything before it.
+                    adds.clear(); added.clear(); removed.clear(); updated.clear();
+                    model.reload(c.all());
+                }
+            }
+        }
+        model.apply(removed, adds, updated);
+    }
+
     private final class Model extends AbstractTableModel {
         private final String[] cols = {"#", "Time", "Tool", "Method", "Host", "Path", "Query",
                 "Param count", "Status code", "Length", "Start response timer", "Comment"};
@@ -196,15 +231,64 @@ public class LoggerTool implements ToolModule {
         private final List<LogEntry> shown = new ArrayList<>();
         private final DateFormat fmt = new java.text.SimpleDateFormat("HH:mm:ss d MMM yyyy");
 
-        void add(LogEntry e) {
-            all.add(e);
-            if (matches(e)) { shown.add(e); fireTableRowsInserted(shown.size() - 1, shown.size() - 1); }
+        /** Rows gone from the record, rows added and rows changed, in one pass each and few table events. */
+        void apply(java.util.Set<LogEntry> removed, List<LogEntry> adds, java.util.Set<LogEntry> updated) {
+            if (removed.isEmpty() && adds.isEmpty() && updated.isEmpty()) return;
+            if (!removed.isEmpty()) {
+                all.removeIf(removed::contains);
+                int first = -1, count = 0;
+                boolean front = true;   // the oldest rows go first, which the table can be told without losing its selection
+                for (int i = 0; i < shown.size(); i++) {
+                    if (!removed.contains(shown.get(i))) continue;
+                    if (i != count) front = false;
+                    if (first < 0) first = i;
+                    count++;
+                }
+                if (count > 0) {
+                    if (front) {
+                        shown.subList(0, count).clear();
+                        fireTableRowsDeleted(0, count - 1);
+                    } else {
+                        LogEntry chosen = chosen();
+                        shown.removeIf(removed::contains);
+                        fireTableDataChanged();
+                        choose(chosen);
+                    }
+                }
+            }
+            if (!adds.isEmpty()) {
+                all.addAll(adds);
+                int from = shown.size();
+                for (LogEntry e : adds) if (matches(e)) shown.add(e);
+                if (shown.size() > from) fireTableRowsInserted(from, shown.size() - 1);
+            }
+            if (!updated.isEmpty()) {
+                java.util.Map<LogEntry, Integer> at = new java.util.IdentityHashMap<>();
+                for (int i = 0; i < shown.size(); i++) at.put(shown.get(i), i);
+                boolean again = false;
+                int low = Integer.MAX_VALUE, high = -1;
+                for (LogEntry e : updated) {
+                    Integer i = at.get(e);
+                    if (i != null) { low = Math.min(low, i); high = Math.max(high, i); }
+                    else if (matches(e) && !removed.contains(e)) again = true;   // now passes the filter
+                }
+                if (again) reapply();
+                else if (high >= 0) fireTableRowsUpdated(low, high);
+            }
             refreshFilterLabel();
         }
-        void updated(LogEntry e) {
-            int i = shown.indexOf(e);
-            if (i >= 0) fireTableRowsUpdated(i, i);
-            else if (matches(e) && all.contains(e)) reapply();
+
+        private LogEntry chosen() {
+            int r = table == null ? -1 : table.getSelectedRow();
+            return r < 0 ? null : at(table.convertRowIndexToModel(r));
+        }
+
+        private void choose(LogEntry e) {
+            if (e == null || table == null) return;
+            int m = shown.indexOf(e);
+            if (m < 0) return;
+            int v = table.convertRowIndexToView(m);
+            if (v >= 0) table.setRowSelectionInterval(v, v);
         }
         void reapply() {
             shown.clear();
@@ -213,12 +297,6 @@ public class LoggerTool implements ToolModule {
             refreshFilterLabel();
         }
         void clear() { all.clear(); shown.clear(); fireTableDataChanged(); refreshFilterLabel(); }
-        /** An entry the store dropped to stay within the audit traffic cap. */
-        void remove(LogEntry e) {
-            all.remove(e);
-            int i = shown.indexOf(e);
-            if (i >= 0) { shown.remove(i); fireTableRowsDeleted(i, i); refreshFilterLabel(); }
-        }
         /** Replace the contents from a restored history in one go. */
         void reload(List<LogEntry> entries) { all.clear(); all.addAll(entries); reapply(); }
         private void refreshFilterLabel() {
