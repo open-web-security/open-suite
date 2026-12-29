@@ -3814,9 +3814,12 @@ public class DashboardTool implements ToolModule {
         /** Drop the oldest rows once the cap is exceeded, so the log cannot grow
          *  without bound during a very long scan. */
         private void trim() {
-            if (rows.size() <= MAX_ROWS) return;
-            rows.subList(0, rows.size() - MAX_ROWS).clear();
-            fireTableDataChanged();
+            // Trimmed in steps of a tenth: dropping the oldest few rows at every batch moved the whole list and redrew the
+            // table several times a second once a long scan reached the cap. The newest MAX_ROWS are always kept.
+            if (rows.size() <= MAX_ROWS + MAX_ROWS / 10) return;
+            int drop = rows.size() - MAX_ROWS;
+            rows.subList(0, drop).clear();
+            fireTableRowsDeleted(0, drop - 1);
         }
         /** Repaint existing rows in one event, for a batch of in-place updates. */
         void refreshRows() {
