@@ -1898,12 +1898,33 @@ public class DashboardTool implements ToolModule {
     /** The numbers of the tasks the list has shown, to tell a new one when it arrives. */
     private final java.util.Set<Integer> listed = new java.util.HashSet<>();
 
+    /** The tasks the list shows, newest first, and what each card showed when it was made. */
+    private final List<ScanTask> shownTasks = new ArrayList<>();
+    private final Map<ScanTask, String> shownAs = new IdentityHashMap<>();
+
+    /**
+     * Everything a task's card shows, as one string: a card whose string has
+     * not changed is left as it is. The theme and text size are in it too, so
+     * a change of either draws every card again.
+     */
+    private String cardKey(ScanTask t) {
+        String[] among = t.sites().summaryParts();
+        return t.number + "\u0000" + t.title() + "\u0000" + t.configuration() + "\u0000" + t.type() + "\u0000" + t.state()
+                + "\u0000" + t.stateLabel() + "\u0000" + t.note() + "\u0000" + t.waiting() + "\u0000" + t.caution() + "\u0000" + t.cautionDetail()
+                + "\u0000" + t.sites().summary() + "\u0000" + String.join("\u0001", among)
+                + "\u0000" + t.high() + "," + t.medium() + "," + t.low() + "," + t.info()
+                + "\u0000" + t.discoveredLocations() + "," + t.requests()
+                + "\u0000" + (t == liveCrawl) + "," + rerun.containsKey(t) + "," + (t.progress() < 0)
+                + "\u0000" + Ui.fontGrowth() + "," + Theme.TEXT.getRGB() + "," + Theme.BG.getRGB() + "," + Ui.ACCENT.getRGB()
+                + "," + FINISHED_GREEN.getRGB();
+    }
+
+    /** How many cards were made since the list was opened: for tests. */
+    int cardsMade;
+
     private void rebuildTasks() {
         List<ScanTask> tasks = ctx == null ? List.of() : ctx.tasks();
         String q = searchField == null ? "" : searchField.getText().trim().toLowerCase(java.util.Locale.ROOT);
-
-        taskList.removeAll();
-        cards.clear();
 
         // Keep the previous selection alive if it still exists.
         boolean selectionStillPresent = false;
@@ -1917,6 +1938,7 @@ public class DashboardTool implements ToolModule {
         // Newest first, so a task just started is on top without scrolling.
         List<ScanTask> newestFirst = new ArrayList<>(tasks);
         java.util.Collections.reverse(newestFirst);
+        List<ScanTask> show = new ArrayList<>();
         for (ScanTask t : newestFirst) {
             if (!passesFilter(t)) continue;
             if (!q.isEmpty()) {
@@ -1924,12 +1946,49 @@ public class DashboardTool implements ToolModule {
                         + " " + t.stateLabel()).toLowerCase(java.util.Locale.ROOT);
                 if (!hay.contains(q)) continue;
             }
-            TaskCard card = new TaskCard(t);
-            cards.put(t, card);
-            card.setAlignmentX(Component.LEFT_ALIGNMENT);
-            taskList.add(card);
-            taskList.add(Box.createVerticalStrut(Math.max(0, 4 - 2 * Ui.fontGrowth())));
+            show.add(t);
             if (t == selected) selectionStillPresent = true;
+        }
+
+        // The same tasks in the same order: only the cards whose task changed are made again, in their place.
+        // Anything else (a task added, removed or filtered out) lays the whole list out afresh.
+        boolean sameList = show.size() == shownTasks.size() && taskList.getComponentCount() == 2 * show.size();
+        for (int i = 0; sameList && i < show.size(); i++) sameList = show.get(i) == shownTasks.get(i);
+        boolean changed = false;
+        if (sameList) {
+            for (int i = 0; i < show.size(); i++) {
+                ScanTask t = show.get(i);
+                String key = cardKey(t);
+                if (key.equals(shownAs.get(t))) {
+                    // Its progress bar reads the task as it paints, so a running task's card is only drawn again.
+                    if (t.state() == ScanTask.State.RUNNING) taskList.getComponent(2 * i).repaint();
+                    continue;
+                }
+                TaskCard card = new TaskCard(t);
+                cardsMade++;
+                card.setAlignmentX(Component.LEFT_ALIGNMENT);
+                taskList.remove(2 * i);
+                taskList.add(card, 2 * i);
+                cards.put(t, card);
+                shownAs.put(t, key);
+                changed = true;
+            }
+        } else {
+            taskList.removeAll();
+            cards.clear();
+            shownAs.clear();
+            shownTasks.clear();
+            for (ScanTask t : show) {
+                TaskCard card = new TaskCard(t);
+                cardsMade++;
+                cards.put(t, card);
+                shownAs.put(t, cardKey(t));
+                shownTasks.add(t);
+                card.setAlignmentX(Component.LEFT_ALIGNMENT);
+                taskList.add(card);
+                taskList.add(Box.createVerticalStrut(Math.max(0, 4 - 2 * Ui.fontGrowth())));
+            }
+            changed = true;
         }
 
         if (!selectionStillPresent) {
@@ -1939,8 +1998,10 @@ public class DashboardTool implements ToolModule {
             e.getValue().setSelectedLook(e.getKey() == selected);
         }
 
-        taskList.revalidate();
-        taskList.repaint();
+        if (changed) {
+            taskList.revalidate();
+            taskList.repaint();
+        }
 
         // Run the shared animation timer only while a crawl is actively running,
         // so an idle dashboard does no repaint work.
@@ -2850,6 +2911,7 @@ public class DashboardTool implements ToolModule {
         }
 
         void setSelectedLook(boolean on) {
+            if (selectedLook == on) return;
             this.selectedLook = on;
             repaint();
         }
@@ -3494,27 +3556,47 @@ public class DashboardTool implements ToolModule {
     /** Whether something at this service belongs to what the tabs show: every site, or the one chosen. */
     static final int TREE_PATHS = 200, TREE_ROWS = 20000;
 
-    /** Each site of a scan, with how it stands, over the paths the crawl has found at it. */
+    /** The task the site tree was last made for, its paths by site, and how many log rows it has taken in. */
+    private ScanTask treeTask;
+    private java.util.Map<String, java.util.Set<String>> treePaths;
+    private long treeUpTo;
+
+    /**
+     * Each site of a scan, with how it stands, over the paths the crawl has found at it.
+     * Made once from the log's latest rows when a task is chosen, then kept up with the
+     * rows added since, rather than read again from the latest rows at every refresh.
+     */
     private java.util.Map<String, List<String>> siteTreeOf(ScanTask t) {
-        java.util.Map<String, java.util.Set<String>> paths = new java.util.LinkedHashMap<>();
-        for (opensuite.core.SiteProgress.Site st : t.sites().all()) paths.put(st.site().toLowerCase(java.util.Locale.ROOT), new java.util.TreeSet<>());
-        int looked = 0;
-        for (int i = scanLogModel.getRowCount() - 1; i >= 0 && looked < TREE_ROWS; i--, looked++) {
-            LogEntry en = scanLogModel.at(i);
-            if (en == null || en.service() == null || !"crawl".equals(en.tool())
-                    || (en.time() != null && en.time().getTime() < t.startedAt())) continue;
-            java.util.Set<String> at = paths.get(en.service().url().toLowerCase(java.util.Locale.ROOT));
-            if (at == null || at.size() >= TREE_PATHS) continue;
-            String p = en.pathAndQuery();
-            int q = p == null ? -1 : p.indexOf('?');
-            if (p != null) at.add(q < 0 ? p : p.substring(0, q));
+        java.util.Set<String> sites = new java.util.LinkedHashSet<>();
+        for (opensuite.core.SiteProgress.Site st : t.sites().all()) sites.add(st.site().toLowerCase(java.util.Locale.ROOT));
+        if (t != treeTask || treePaths == null || !treePaths.keySet().equals(sites)) {
+            treeTask = t;
+            treePaths = new java.util.LinkedHashMap<>();
+            for (String site : sites) treePaths.put(site, new java.util.TreeSet<>());
+            int looked = 0;
+            for (int i = scanLogModel.getRowCount() - 1; i >= 0 && looked < TREE_ROWS; i--, looked++) treeTake(t, scanLogModel.at(i));
+            treeUpTo = scanLogModel.appended();
+        } else {
+            for (int i = Math.max(0, scanLogModel.rowOf(treeUpTo)); i < scanLogModel.getRowCount(); i++) treeTake(t, scanLogModel.at(i));
+            treeUpTo = scanLogModel.appended();
         }
         java.util.Map<String, List<String>> out = new java.util.LinkedHashMap<>();
         for (opensuite.core.SiteProgress.Site st : t.sites().all()) {
-            java.util.Set<String> at = paths.get(st.site().toLowerCase(java.util.Locale.ROOT));
+            java.util.Set<String> at = treePaths.get(st.site().toLowerCase(java.util.Locale.ROOT));
             out.put(st.host() + "  (" + st.status().label() + ", " + at.size() + (at.size() == 1 ? " path)" : " paths)"), new ArrayList<>(at));
         }
         return out;
+    }
+
+    /** Add a log row's path to the site tree, when it is a crawl request of the task's at one of its sites. */
+    private void treeTake(ScanTask t, LogEntry en) {
+        if (en == null || en.service() == null || !"crawl".equals(en.tool())
+                || (en.time() != null && en.time().getTime() < t.startedAt())) return;
+        java.util.Set<String> at = treePaths.get(en.service().url().toLowerCase(java.util.Locale.ROOT));
+        if (at == null || at.size() >= TREE_PATHS) return;
+        String p = en.pathAndQuery();
+        int q = p == null ? -1 : p.indexOf('?');
+        if (p != null) at.add(q < 0 ? p : p.substring(0, q));
     }
 
     private boolean atShownSite(HttpService svc) {
@@ -3796,11 +3878,14 @@ public class DashboardTool implements ToolModule {
         private final String[] cols = {"#", "Time", "Tool", "Method", "Host",
                 "Path", "Query", "Status", "Length"};
         private final List<LogEntry> rows = new ArrayList<>();
+        /** How many rows were ever added, so a reader can tell the new ones after the oldest have been dropped. */
+        private long appended;
         private final java.text.DateFormat fmt =
                 java.text.DateFormat.getTimeInstance(java.text.DateFormat.MEDIUM);
 
         void add(LogEntry e) {
             rows.add(e);
+            appended++;
             fireTableRowsInserted(rows.size() - 1, rows.size() - 1);
             trim();
         }
@@ -3808,6 +3893,7 @@ public class DashboardTool implements ToolModule {
             if (es.isEmpty()) return;
             int from = rows.size();
             rows.addAll(es);
+            appended += es.size();
             fireTableRowsInserted(from, rows.size() - 1);
             trim();
         }
@@ -3830,6 +3916,9 @@ public class DashboardTool implements ToolModule {
             if (i >= 0) fireTableRowsUpdated(i, i);
         }
         LogEntry at(int r) { return (r >= 0 && r < rows.size()) ? rows.get(r) : null; }
+        /** The row a count of rows ever added stands at now: negative once it has been dropped. */
+        int rowOf(long added) { return (int) (added - (appended - rows.size())); }
+        long appended() { return appended; }
 
         @Override public int getRowCount() { return rows.size(); }
         @Override public int getColumnCount() { return cols.length; }
