@@ -61,6 +61,46 @@ public final class TargetIssuesTest {
             Expect.isFalse(TargetTool.issueUnder(header, node(shop, "/other")), "not under an address it was never found at");
         });
 
+        Harness.test("a not-found page the filter hides comes into view when a finding is raised there later", () -> {
+            try {
+                SuiteContext ctx = new SuiteContext();
+                TargetTool target = new TargetTool();
+                javax.swing.SwingUtilities.invokeAndWait(() -> { opensuite.ui.Theme.install(); target.init(ctx); target.tabs(); });
+                HttpService shop = HttpService.of("shop.test", 80, false);
+                java.util.function.Consumer<String[]> visit = r -> {
+                    opensuite.core.LogEntry e = new opensuite.core.LogEntry("proxy", shop, new opensuite.core.HttpMessage(
+                            ("GET " + r[0] + " HTTP/1.1\r\nHost: shop.test\r\n\r\n").getBytes(java.nio.charset.StandardCharsets.ISO_8859_1)));
+                    e.setResponse(new opensuite.core.HttpMessage(("HTTP/1.1 " + r[1] + " X\r\nContent-Type: text/html\r\nContent-Length: 2\r\n\r\nhi").getBytes(java.nio.charset.StandardCharsets.ISO_8859_1)));
+                    ctx.store().add(e);
+                    ctx.siteMapChanged(e);
+                };
+                java.util.function.Supplier<java.util.List<String>> shown = () -> {
+                    java.util.List<String> out = new java.util.ArrayList<>();
+                    try {
+                        javax.swing.SwingUtilities.invokeAndWait(() -> { try {
+                            java.lang.reflect.Field tf = TargetTool.class.getDeclaredField("tree");
+                            tf.setAccessible(true);
+                            javax.swing.tree.DefaultMutableTreeNode host = hostRow((javax.swing.JTree) tf.get(target), "shop.test");
+                            for (int i = 0; i < host.getChildCount(); i++)
+                                out.add(((SiteMap.Node) ((javax.swing.tree.DefaultMutableTreeNode) host.getChildAt(i)).getUserObject()).label);
+                        } catch (ReflectiveOperationException x) { throw new RuntimeException(x); } });
+                    } catch (Exception x) { throw new RuntimeException(x); }
+                    return out;
+                };
+                ctx.addIssue(issue("Missing header", shop, "/", "Live audit"));
+                visit.accept(new String[]{"/", "200"});
+                visit.accept(new String[]{"/gone", "404"});
+                settle();
+                // Asked several times with no finding there: the page stays out of view.
+                for (String p : new String[]{"/a", "/b", "/c"}) { visit.accept(new String[]{p, "200"}); settle(); }
+                Expect.isFalse(shown.get().contains("gone"), "no finding there yet: the not-found page is hidden: " + shown.get());
+                ctx.addIssue(issue("Backup file", shop, "/gone", "Scan 1"));
+                visit.accept(new String[]{"/d", "200"});
+                settle();
+                Expect.isTrue(shown.get().contains("gone"), "with a finding there it is in view: " + shown.get());
+            } catch (Exception x) { throw new RuntimeException(String.valueOf(x.getCause() == null ? x : x.getCause().getMessage()), x); }
+        });
+
         Harness.test("with the default filter, a page it hides stays in the tree greyed; a not-found page goes", () -> {
             try {
                 SuiteContext ctx = new SuiteContext();

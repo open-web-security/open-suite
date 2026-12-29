@@ -69,7 +69,7 @@ public class TargetTool implements ToolModule {
         // one rebuild.
         ctx.addIssueListener(new SuiteContext.IssueListener() {
             @Override public void issueAdded(Issue i) {
-                issuesByServer = null;
+                findingsChanged();
                 issuesRefresh.request();
                 // A host the filter hides may now have a finding, and is then brought into view.
                 if (i.service() != null && !itemsFilter.isEverything()) SwingUtilities.invokeLater(() -> {
@@ -78,8 +78,8 @@ public class TargetTool implements ToolModule {
             }
             // A finding raised again, by the live audit or another scan, at an address it was not known at: it now
             // belongs under that address too, so the list is drawn again as for a new finding.
-            @Override public void issueUpdated(Issue i) { issuesByServer = null; issuesRefresh.request(); }
-            @Override public void issuesReloaded()    { issuesByServer = null; issuesRefresh.request(); SwingUtilities.invokeLater(() -> rebuildTree()); }
+            @Override public void issueUpdated(Issue i) { findingsChanged(); issuesRefresh.request(); }
+            @Override public void issuesReloaded()    { findingsChanged(); issuesRefresh.request(); SwingUtilities.invokeLater(() -> rebuildTree()); }
         });
         // "Show only in-scope items" depends on the scope, so a scope edit
         // re-filters the tree and the table.
@@ -132,9 +132,38 @@ public class TargetTool implements ToolModule {
         return false;
     }
 
-    /** Whether any finding belongs under this node of the site map: only its own server's findings are looked at. */
+    /**
+     * Whether any finding belongs under this node of the site map: only its own server's findings are looked at. The answer is
+     * kept for each node until the findings change or the node gains children: the tree is brought up to date several times a
+     * second while traffic arrives, and asking every folder of a large site map about every finding each time held the window.
+     */
     private boolean hasIssueUnder(SiteMap.Node n) {
         if (n.service == null) return false;
+        int gen = issuesGeneration.get();
+        if (gen != issueUnderGeneration) { issueUnder.clear(); issueUnderGeneration = gen; }
+        int kids = n.children.size();
+        IssueUnderAnswer known = issueUnder.get(n);
+        if (known != null && known.children() == kids) return known.under();
+        boolean under = findIssueUnder(n);
+        issueUnder.put(n, new IssueUnderAnswer(kids, under));
+        return under;
+    }
+
+    private record IssueUnderAnswer(int children, boolean under) {}
+
+    /** The answers of {@link #hasIssueUnder}, on the event thread, good while {@link #issuesGeneration} is unchanged. */
+    private final java.util.Map<SiteMap.Node, IssueUnderAnswer> issueUnder = new java.util.IdentityHashMap<>();
+    private int issueUnderGeneration = -1;
+
+    /** Counts every change to the findings, from any thread. */
+    private final java.util.concurrent.atomic.AtomicInteger issuesGeneration = new java.util.concurrent.atomic.AtomicInteger();
+
+    private void findingsChanged() {
+        issuesByServer = null;
+        issuesGeneration.incrementAndGet();
+    }
+
+    private boolean findIssueUnder(SiteMap.Node n) {
         java.util.List<Issue> own = issuesByServer().get(n.service.url());
         if (own == null) return false;
         for (Issue i : own) if (issueUnder(i, n)) return true;
@@ -198,7 +227,12 @@ public class TargetTool implements ToolModule {
     private final javax.swing.Timer syncTimer = new javax.swing.Timer(120, e -> {
         LogEntry le;
         boolean any = false;
-        while ((le = pendingEntries.poll()) != null) { siteMap.add(le); passiveCrawl(le, true); any = true; }
+        while ((le = pendingEntries.poll()) != null) {
+            siteMap.add(le);
+            passiveCrawl(le, true);
+            any = true;
+            if (le == this.shownItem) this.shownChanged = true;   // the shown exchange itself was updated (its answer came, say)
+        }
         if (any) { syncTree(); showCrawlPathsState(); }
         if (pendingEntries.isEmpty()) ((javax.swing.Timer) e.getSource()).stop();
     });
@@ -210,6 +244,7 @@ public class TargetTool implements ToolModule {
      */
     private void reloadSiteMap(List<LogEntry> all) {
         siteMap.clear();
+        issueUnder.clear();
         for (LogEntry e : all) siteMap.add(e);
         for (LogEntry e : all) passiveCrawl(e, false);
         if (treeModel == null || tree == null) return;
@@ -1007,15 +1042,40 @@ public class TargetTool implements ToolModule {
     private void refreshSelectedItems() {
         if (tree == null || itemsModel == null) return;
         if (selectedNodes == null || selectedNodes.isEmpty()) return;
+        List<LogEntry> now = unionEntries(selectedNodes);
+        if (itemsModel.holds(now)) {   // nothing new under the chosen nodes
+            if (shownChanged) showItem();
+            shownChanged = false;
+            return;
+        }
         int sel = itemsTable.getSelectedRow();
         LogEntry chosen = chosenItem();
-        itemsModel.setEntries(unionEntries(selectedNodes));
-        // The chosen item stays chosen where the sort puts it; if it has gone, the row in its place. Rows of the table as
-        // drawn: the Contents search can hide some of the model's.
-        if (!choose(chosen) && sel >= 0 && sel < itemsTable.getRowCount()) {
-            itemsTable.setRowSelectionInterval(sel, sel);
+        // While the rows are put back the table clears its selection and makes it again: the viewer is not emptied and
+        // filled again for that, only shown afresh if the chosen item is another one afterwards. Done several times a
+        // second while a scan runs, that redrawing of one unchanged message held the window.
+        keepingChoice = true;
+        try {
+            itemsModel.setEntries(now);
+            // The chosen item stays chosen where the sort puts it; if it has gone, the row in its place. Rows of the table as
+            // drawn: the Contents search can hide some of the model's.
+            if (!choose(chosen) && sel >= 0 && sel < itemsTable.getRowCount()) {
+                itemsTable.setRowSelectionInterval(sel, sel);
+            }
+        } finally {
+            keepingChoice = false;
         }
+        if (chosenItem() != shownItem || shownChanged) showItem();
+        shownChanged = false;
     }
+
+    /** Set when the exchange the viewer shows came in again with the traffic, so it is shown afresh. */
+    private boolean shownChanged;
+
+    /** True while {@link #refreshSelectedItems} puts the rows back, when a passing change of selection is not shown. */
+    private boolean keepingChoice;
+
+    /** The item the request and response viewer shows. */
+    private LogEntry shownItem;
 
     /** The right side: the chosen node's Contents, and its Issues with their count. */
     private final JTabbedPane rightTabs = new JTabbedPane();
@@ -1089,9 +1149,11 @@ public class TargetTool implements ToolModule {
     }
 
     private void showItem() {
+        if (keepingChoice) return;
         int row = itemsTable.getSelectedRow();
         // A row as drawn: sorted or searched, the model holds it elsewhere.
-        pair.show(row < 0 ? null : itemsModel.at(itemsTable.convertRowIndexToModel(row)));
+        shownItem = row < 0 ? null : itemsModel.at(itemsTable.convertRowIndexToModel(row));
+        pair.show(shownItem);
     }
 
     private void installTreeMenu() {
@@ -1487,6 +1549,13 @@ public class TargetTool implements ToolModule {
         private java.util.function.Predicate<LogEntry> filter = e -> true;
 
         void setEntries(List<LogEntry> e) { this.all = new ArrayList<>(e); reapply(); }
+
+        /** Whether the rows were made from these very entries, in this order. */
+        boolean holds(List<LogEntry> e) {
+            if (e.size() != all.size()) return false;
+            for (int i = 0; i < e.size(); i++) if (e.get(i) != all.get(i)) return false;
+            return true;
+        }
 
         void setFilter(java.util.function.Predicate<LogEntry> f) {
             this.filter = f == null ? e -> true : f;
