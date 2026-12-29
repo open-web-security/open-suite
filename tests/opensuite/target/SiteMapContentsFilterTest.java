@@ -129,13 +129,10 @@ public final class SiteMapContentsFilterTest {
                         if ("/b".equals(items.getValueAt(r, 2))) items.setRowSelectionInterval(r, r);
                 });
                 for (int i = 0; i < 4; i++) { SwingUtilities.invokeAndWait(() -> { }); Thread.sleep(150); }
-                // Every time the viewer is drawn afresh its text components are handed a new document.
-                int[] drawn = {0};
-                SwingUtilities.invokeAndWait(() -> {
-                    opensuite.ui.MessagePair pair = all(map[0], opensuite.ui.MessagePair.class).get(0);
-                    for (javax.swing.text.JTextComponent t : all(pair, javax.swing.text.JTextComponent.class))
-                        t.addPropertyChangeListener("document", ev -> drawn[0]++);
-                });
+                // Every time the viewer is drawn afresh it is handed a new copy of the request.
+                Object[] first = {null};
+                SwingUtilities.invokeAndWait(() -> first[0] = all(map[0], opensuite.ui.MessagePair.class).get(0).request().message());
+                Object[] now = {null};
                 for (int round = 0; round < 5; round++) {
                     for (String p : new String[]{"/c" + round, "/d" + round}) { LogEntry e = entry("a.test", p, "200 OK"); ctx.store().add(e); ctx.siteMapChanged(e); }
                     for (int i = 0; i < 3; i++) { SwingUtilities.invokeAndWait(() -> { }); Thread.sleep(150); }
@@ -145,16 +142,18 @@ public final class SiteMapContentsFilterTest {
                 SwingUtilities.invokeAndWait(() -> {
                     opensuite.ui.MessagePair pair = all(map[0], opensuite.ui.MessagePair.class).get(0);
                     shown[0] = pair.request().message() == null ? null : pair.request().message().path();
+                    now[0] = pair.request().message();
                     rows[0] = itemsOf(map[0]).getRowCount();
                 });
                 Expect.equal(rows[0], 12, "the new items are listed");
                 Expect.equal(chosenPath(map[0]), "/b", "the chosen item stays chosen");
                 Expect.equal(shown[0], "/b", "and its request is the one shown");
-                Expect.equal(drawn[0], 0, "and it was not drawn again for traffic to other pages");
+                Expect.isTrue(now[0] == first[0], "and it was not drawn again for traffic to other pages");
                 // The chosen exchange itself comes in again (its answer arrived later, say): it is drawn afresh.
                 ctx.siteMapChanged(chosen);
                 for (int i = 0; i < 3; i++) { SwingUtilities.invokeAndWait(() -> { }); Thread.sleep(150); }
-                Expect.isTrue(drawn[0] > 0, "an update of the chosen item is drawn");
+                SwingUtilities.invokeAndWait(() -> now[0] = all(map[0], opensuite.ui.MessagePair.class).get(0).request().message());
+                Expect.isTrue(now[0] != first[0], "an update of the chosen item is drawn");
             } catch (Exception e) { throw new RuntimeException(e); }
         });
     }
