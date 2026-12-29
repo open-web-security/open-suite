@@ -42,16 +42,20 @@ public final class ClientGoneTest {
             } catch (IOException e) { throw new RuntimeException(e); }
         });
 
-        Harness.test("a head that ends before its blank line is abandoned, and a whole one is read", () -> {
+        Harness.test("a head that ends before its blank line is read as it came and told apart from a whole one", () -> {
             try {
                 byte[] whole = ProxyServer.readHead(new ByteArrayInputStream(Bytes.bytes("Host: h\r\nX: y\r\n\r\n")));
-                Expect.isTrue(whole.length > 0, "a whole head");
-                Expect.equal(ProxyServer.readHead(new ByteArrayInputStream(Bytes.bytes("Host: h\r\nX-"))).length, 0, "a head cut short");
+                Expect.isTrue(whole.length > 0 && ProxyServer.headIsWhole(whole), "a whole head");
+                byte[] bare = ProxyServer.readHead(new ByteArrayInputStream(Bytes.bytes("Host: h\nX: y\n\n")));
+                Expect.isTrue(ProxyServer.headIsWhole(bare), "a whole head with bare line ends");
+                byte[] cut = ProxyServer.readHead(new ByteArrayInputStream(Bytes.bytes("Host: h\r\nX-")));
+                Expect.equal(new String(cut, java.nio.charset.StandardCharsets.ISO_8859_1), "Host: h\r\nX-", "a head cut short, as it came");
+                Expect.isTrue(!ProxyServer.headIsWhole(cut), "and known to be cut");
                 Expect.equal(ProxyServer.readHead(new ByteArrayInputStream(new byte[0])).length, 0, "nothing at all");
             } catch (IOException e) { throw new RuntimeException(e); }
         });
 
-        Harness.test("through the proxy, a request that did not arrive whole reaches no server and is not recorded", () -> {
+        Harness.test("through the proxy, a request that did not arrive whole reaches no server and is listed as it came, marked not sent", () -> {
             try { throughTheProxy(); } catch (Exception e) { throw new RuntimeException(e); }
         });
     }
@@ -88,7 +92,11 @@ public final class ClientGoneTest {
             }
             Thread.sleep(1500);
             Expect.equal(reached.get(), 0, "no server was reached by a request that did not arrive whole");
-            Expect.equal(ctx.store().size(), 0, "and none was recorded");
+            Expect.equal(ctx.store().size(), 3, "each is in the history, as the browser sent it");
+            for (opensuite.core.LogEntry e : ctx.store().all()) {
+                Expect.isTrue(e.response() == null, "with no response: " + e.request().startLine());
+                Expect.isTrue(e.notes().contains("It was not sent"), "and a note saying it was not sent: " + e.notes());
+            }
         } finally {
             server.stopAll();
         }

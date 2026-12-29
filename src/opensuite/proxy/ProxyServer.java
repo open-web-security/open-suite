@@ -786,7 +786,15 @@ public class ProxyServer {
         private boolean handlePlain(HttpMessage headMsg, InputStream in, OutputStream out,
                                     boolean secure, HttpService known) throws Exception {
             byte[] requestBody;
-            try { requestBody = readBody(in, headMsg); }
+            // A request whose browser went away before it was whole is not sent on, as there is no one to answer; it is listed in the
+            // history as it came, with what happened to it, so nothing the browser sent goes unseen.
+            String cutShort = headIsWhole(headMsg.raw()) ? null : "The browser closed the connection before the request's head was complete. It was not sent.";
+            if (cutShort != null) requestBody = new byte[0];
+            else try { requestBody = readBody(in, headMsg); }
+            catch (CutShort gone) {
+                requestBody = gone.got;
+                cutShort = "The browser closed the connection before the request's body was complete (" + gone.getMessage() + "). It was not sent.";
+            }
             catch (HttpClient.CappedBody.Full tooLarge) {
                 // A request body past the limit is refused rather than held in memory.
                 out.write(Bytes.bytes("HTTP/1.1 413 Content Too Large\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"));
@@ -816,6 +824,13 @@ public class ProxyServer {
                 }
             }
             if (svc == null) { writeError(out, "could not determine target host"); return false; }
+            if (cutShort != null) {
+                LogEntry entry = new LogEntry("proxy", svc, request);
+                entry.setListenerPort(client.getLocalPort());
+                entry.setNotes(cutShort);
+                logEntry(entry, svc, request);   // the same scope rule as every other exchange
+                return false;
+            }
 
             if (cfg.redirectHost != null && !cfg.redirectHost.isBlank()) {
                 svc = new HttpService(cfg.redirectHost,
@@ -1439,6 +1454,18 @@ public class ProxyServer {
         return line.regionMatches(true, 0, "CONNECT ", 0, 8);
     }
 
+    /** A body whose sender went away before it was whole, with what had come. */
+    static final class CutShort extends java.io.EOFException {
+        final byte[] got;
+        CutShort(String why, byte[] got) { super(why); this.got = got; }
+    }
+
+    /** True when a head read from a client ends at its blank line, so it came whole. */
+    static boolean headIsWhole(byte[] head) {
+        int n = head.length;
+        return n >= 2 && head[n - 1] == '\n' && (head[n - 2] == '\n' || n >= 3 && head[n - 2] == '\r' && head[n - 3] == '\n');
+    }
+
     static byte[] readHead(InputStream in) throws IOException {
         // An overall deadline on top of the socket's idle timeout: the
         // timeout restarts on every byte, so a head trickled a byte at a
@@ -1459,7 +1486,7 @@ public class ProxyServer {
             if (deadline != 0 && in.available() == 0 && System.nanoTime() > deadline) return new byte[0];
             int b;
             try { b = in.read(); } catch (SocketTimeoutException e) { return new byte[0]; }
-            if (b < 0) return new byte[0];   // gone before the blank line: not a request (the loop ends at the blank line, so none came)
+            if (b < 0) break;   // gone before the blank line: what came is returned as it came, and the request side tells it apart (headIsWhole)
             if (deadline == 0) deadline = System.nanoTime() + headDeadlineMs * 1_000_000L;
             buf.write(b);
             if (b == 10) {
@@ -1485,7 +1512,7 @@ public class ProxyServer {
             byte[] buf = new byte[8192];
             while (true) {
                 String sz = HttpClient.readChunkLine(in);
-                if (sz == null) throw new EOFException("request body ended before its last chunk");
+                if (sz == null) throw new CutShort("request body ended before its last chunk", out.toByteArray());
                 sz = sz.trim();
                 int semi = sz.indexOf(';');
                 if (semi >= 0) sz = sz.substring(0, semi);
@@ -1516,7 +1543,7 @@ public class ProxyServer {
                 int remaining = n;
                 while (remaining > 0) {
                     int k = in.read(buf, 0, Math.min(buf.length, remaining));
-                    if (k < 0) throw new EOFException("request body ended inside a chunk");
+                    if (k < 0) throw new CutShort("request body ended inside a chunk", out.toByteArray());
                     out.write(buf, 0, k);
                     remaining -= k;
                 }
@@ -1535,7 +1562,7 @@ public class ProxyServer {
         int remaining = n;
         while (remaining > 0) {
             int k = in.read(buf, 0, Math.min(buf.length, remaining));
-            if (k < 0) throw new EOFException("request body ended " + remaining + " bytes before its Content-Length");
+            if (k < 0) throw new CutShort("request body ended " + remaining + " bytes before its Content-Length", out.toByteArray());
             out.write(buf, 0, k);
             remaining -= k;
         }
