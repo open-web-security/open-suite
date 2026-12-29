@@ -148,9 +148,17 @@ public class LoggerTool implements ToolModule {
     }
 
     private void showSelected() {
+        if (keepingChoice) return;
         int row = table.getSelectedRow();
-        pair.show(row < 0 ? null : model.at(table.convertRowIndexToModel(row)));
+        shownEntry = row < 0 ? null : model.at(table.convertRowIndexToModel(row));
+        pair.show(shownEntry);
     }
+
+    /** True while the rows are put back after many were dropped, when a passing change of selection is not shown. */
+    private boolean keepingChoice;
+
+    /** The entry the request and response viewer shows. */
+    private LogEntry shownEntry;
 
     private boolean matches(LogEntry e) {
         if (!viewFilter.test(e)) return false;
@@ -236,24 +244,28 @@ public class LoggerTool implements ToolModule {
             if (removed.isEmpty() && adds.isEmpty() && updated.isEmpty()) return;
             if (!removed.isEmpty()) {
                 all.removeIf(removed::contains);
-                int first = -1, count = 0;
-                boolean front = true;   // the oldest rows go first, which the table can be told without losing its selection
+                // The rows that go, as runs of neighbours: each run is taken out and told to the table from the last one
+                // back, so the rows before it keep their places and the table keeps its selection. The oldest audit
+                // requests go, so they are usually a few runs among the traffic of other tools.
+                List<int[]> runs = new ArrayList<>();
                 for (int i = 0; i < shown.size(); i++) {
                     if (!removed.contains(shown.get(i))) continue;
-                    if (i != count) front = false;
-                    if (first < 0) first = i;
-                    count++;
+                    int[] last = runs.isEmpty() ? null : runs.get(runs.size() - 1);
+                    if (last != null && last[1] == i - 1) last[1] = i;
+                    else runs.add(new int[]{i, i});
                 }
-                if (count > 0) {
-                    if (front) {
-                        shown.subList(0, count).clear();
-                        fireTableRowsDeleted(0, count - 1);
-                    } else {
-                        LogEntry chosen = chosen();
-                        shown.removeIf(removed::contains);
-                        fireTableDataChanged();
-                        choose(chosen);
+                if (runs.size() <= 64) {
+                    for (int r = runs.size() - 1; r >= 0; r--) {
+                        int[] run = runs.get(r);
+                        shown.subList(run[0], run[1] + 1).clear();
+                        fireTableRowsDeleted(run[0], run[1]);
                     }
+                } else {
+                    LogEntry chosen = chosen();
+                    shown.removeIf(removed::contains);
+                    keepingChoice = true;   // the table clears its selection and has it made again: not a new choice
+                    try { fireTableDataChanged(); choose(chosen); } finally { keepingChoice = false; }
+                    if (chosen() != shownEntry) showSelected();
                 }
             }
             if (!adds.isEmpty()) {
