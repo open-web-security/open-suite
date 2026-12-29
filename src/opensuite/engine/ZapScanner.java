@@ -294,7 +294,7 @@ public final class ZapScanner {
                         task.setItemsDone(Math.min(100, (done * 100 + Math.max(0, st)) / items.size()));
                         rules.pull();
                         pullAlerts(at, task, seen);
-                        drain("audit", false, task);
+                        drain("audit", false, task, POLL_DRAIN_MS);
                         ctx.taskChanged(task);
                         if (st >= 100) break;
                         Thread.sleep(1000);
@@ -688,6 +688,8 @@ public final class ZapScanner {
                 if (!audits.poll()) break;
                 Thread.sleep(auditTask.state() == ScanTask.State.PAUSED ? 500 : 2000);
             }
+            // Each pass took in what it could in its time; the rest of the audits' traffic is taken now.
+            if (audits.setUp) drain("audit", false, auditTask);
             if (ready.isEmpty() && !crawlTask.cancelled()) {
                 // No site could be crawled: the reasons are in the log, one a site.
                 crawlTask.log("Crawl finished: " + crawlTask.requests() + " request(s)");
@@ -936,7 +938,7 @@ public final class ZapScanner {
                 }
                 mark();
             }
-            drain("audit", false, task);
+            drain("audit", false, task, POLL_DRAIN_MS);
             progress();
             long nowMs = System.currentTimeMillis();
             int req = task.requests();
@@ -1773,7 +1775,7 @@ public final class ZapScanner {
                 if (own != null && own.skipAsked()) break;
                 // Other sites' audits go on while this one is crawled.
                 if (audits != null && !audits.poll()) break;
-                drain("crawl", true, crawlTask);
+                drain("crawl", true, crawlTask, POLL_DRAIN_MS);
                 checkLoops(baseurl, crawlTask);
                 int loc = locations(baseurl);
                 if (loc >= 0 && loc != lastLoc) {
@@ -2100,9 +2102,22 @@ public final class ZapScanner {
     }
 
     private void drain(String phase, boolean toSiteMap, ScanTask task) {
+        drain(phase, toSiteMap, task, 0);
+    }
+
+    /** How long one pass of a polling loop takes in the engine's history before it goes back to its own checks. */
+    static final long POLL_DRAIN_MS = 2000;
+
+    /**
+     * The same, giving up after {@code budgetMs} (0: none) so that a loop
+     * polling a scan's status, its pause and its findings is not held while
+     * several scans' traffic arrives faster than it is taken in. The rest is
+     * taken at the loop's next pass, or by the last drain, which has no limit.
+     */
+    private void drain(String phase, boolean toSiteMap, ScanTask task, long budgetMs) {
         noteWaiting(task);
         try {
-            if (api.gateVersion() >= ZapApi.HISTORY_NEEDS_GATE) { drainAfter(phase, task); return; }
+            if (api.gateVersion() >= ZapApi.HISTORY_NEEDS_GATE) { drainAfter(phase, task, budgetMs); return; }
             int total = api.numberOfMessages();
             int added = 0;
             while (imported.get() < total) {
@@ -2134,9 +2149,10 @@ public final class ZapScanner {
      * read back. The cursor is then the number of the last record looked at,
      * not a count of records.
      */
-    private void drainAfter(String phase, ScanTask task) throws Exception {
-        int added = 0;
+    private void drainAfter(String phase, ScanTask task, long budgetMs) throws Exception {
+        long until = budgetMs > 0 ? System.nanoTime() + budgetMs * 1_000_000L : 0;
         while (true) {
+            int added = 0;
             int from = imported.get();
             ZapApi.History h = api.messagesAfter(from, 500);
             for (JsonValue m : h.messages()) {
@@ -2144,6 +2160,8 @@ public final class ZapScanner {
                 if (tool == null) continue;
                 if (importMessage(m, tool, "crawl".equals(tool), task) && tool.equals(phase)) added++;
             }
+            // Counted batch by batch, so the task's request count moves while a long backlog is taken in.
+            if (added > 0 && task != null) task.addRequests(added);
             if (h.skipped() > 0) {
                 unreadable += h.skipped();
                 Debug.log("engine history: " + h.skipped() + " request(s) could not be read back and are not in the Logger (" + unreadable + " so far)");
@@ -2151,8 +2169,8 @@ public final class ZapScanner {
             if (h.next() <= from) break;
             imported.set(h.next());
             if (!h.more()) break;
+            if (until != 0 && System.nanoTime() - until > 0) break;
         }
-        if (added > 0 && task != null) task.addRequests(added);
     }
 
     /**
