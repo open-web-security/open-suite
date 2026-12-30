@@ -77,7 +77,7 @@ public class LoggerTool implements ToolModule {
         logging.addActionListener(e -> loggingOn = logging.isSelected());
         JButton help = opensuite.ui.Glyphs.button(opensuite.ui.Glyphs.help(), I18n.t("About the Logger"), () -> JOptionPane.showMessageDialog(ctx.frame(),
                 I18n.t("All requests made by any tool, in real time. The capture filter limits what is stored; the view filter limits what is shown."),
-                "Logger", JOptionPane.INFORMATION_MESSAGE));
+                I18n.t("Logger"), JOptionPane.INFORMATION_MESSAGE));
         // The bars are 22px tall, the first 10px under the tab strip.
         logging.setBorder(Ui.pad(0, 2, 0, 6));
         help.setPreferredSize(new Dimension(help.getPreferredSize().width, Ui.tall(22)));

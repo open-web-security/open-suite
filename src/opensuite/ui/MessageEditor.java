@@ -3273,7 +3273,7 @@ public class MessageEditor extends JPanel {
             for (String t : ordered) {
                 JMenuItem mi = headerless && t.equals("repeater") ? frameRepeaterItem() : sendItem(t);
                 if (mi == null) continue;
-                mi.setText(I18n.t("Send to {0}", capitalise(t)));
+                mi.setText(I18n.t("Send to {0}", I18n.t(capitalise(t))));
                 KeyStroke ks = Hotkeys.keyStroke(Hotkeys.bindingOf(settings(), "Send to " + capitalise(t)));
                 if (ks != null) mi.setAccelerator(ks);
                 menu.add(mi);
@@ -3565,7 +3565,7 @@ public class MessageEditor extends JPanel {
         boolean haveMessage = message != null && message.raw().length > 0;
         if (ctx.sinkTakesSingleItem(t)) {
             if (!haveMessage) return null;
-            JMenuItem mi = new JMenuItem(I18n.t("Send to {0}", t));
+            JMenuItem mi = new JMenuItem(I18n.t("Send to {0}", I18n.t(t)));
             mi.setFont(Ui.PLAIN);
             mi.addActionListener(e -> {
                 HttpMessage own = message.copy();
@@ -3575,7 +3575,7 @@ public class MessageEditor extends JPanel {
             return mi;
         }
         if (service == null || !haveRequest) return null;
-        JMenuItem mi = new JMenuItem(I18n.t("Send to {0}", t));
+        JMenuItem mi = new JMenuItem(I18n.t("Send to {0}", I18n.t(t)));
         mi.setFont(Ui.PLAIN);
         mi.addActionListener(e -> {
             HttpMessage own = message.copy();

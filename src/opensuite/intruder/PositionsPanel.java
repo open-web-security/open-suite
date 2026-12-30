@@ -95,11 +95,11 @@ public class PositionsPanel extends JPanel {
         start.setHorizontalAlignment(SwingConstants.LEFT);
         start.setBorder(BorderFactory.createEmptyBorder(3, 11, 3, 10));
         Ui.sized(start, 124);
-        JButton attackHelp = opensuite.ui.Glyphs.button(opensuite.ui.Glyphs.help(21, opensuite.ui.Theme.TEXT), "Intruder", null);
+        JButton attackHelp = opensuite.ui.Glyphs.button(opensuite.ui.Glyphs.help(21, opensuite.ui.Theme.TEXT), I18n.t("Intruder"), null);
         attackHelp.setBorder(null);
         attackHelp.addActionListener(e -> JOptionPane.showMessageDialog(this,
                 I18n.t("Choose an attack type, mark the payload positions in the request below, "
-                + "then configure the payloads on the right and start the attack."), "Intruder", JOptionPane.INFORMATION_MESSAGE));
+                + "then configure the payloads on the right and start the attack."), I18n.t("Intruder"), JOptionPane.INFORMATION_MESSAGE));
         // Three bands of 52px on white, each with its controls 15px down.
         JPanel attackRow = band(new BorderLayout(10, 0));
         attackRow.add(attackHelp, BorderLayout.WEST);

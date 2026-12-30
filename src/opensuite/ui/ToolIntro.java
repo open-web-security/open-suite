@@ -47,7 +47,7 @@ public final class ToolIntro extends JPanel {
         never.addMouseListener(new java.awt.event.MouseAdapter() {
             @Override public void mouseClicked(java.awt.event.MouseEvent e) { onNever.run(); }
         });
-        JPanel state = EmptyState.withFooter(EmptyState.of(art, artGap, tool, about, width, Theme.BG, more), never, 30);
+        JPanel state = EmptyState.withFooter(EmptyState.of(art, artGap, I18n.t(tool), about, width, Theme.BG, more), never, 30);
         JButton close = Glyphs.button(Glyphs.cross(21, Theme.TEXT), I18n.t("Close this page"), onClose);
         close.setBorder(BorderFactory.createEmptyBorder());
         JPanel right = new JPanel(null) {
@@ -154,7 +154,7 @@ public final class ToolIntro extends JPanel {
 
             g2.setColor(Theme.TAB_TEXT_ON);
             g2.setFont(Ui.PLAIN.deriveFont(f(22f)));
-            g2.drawString(I18n.t("To get started, send a request to {0}", tool), x, y + px(16));
+            g2.drawString(I18n.t("To get started, send a request to {0}", I18n.t(tool)), x, y + px(16));
             g2.drawString(I18n.t("from anywhere in Open Suite."), x, y + px(47));
 
             // A list of requests, as a history table has them.
@@ -199,7 +199,7 @@ public final class ToolIntro extends JPanel {
             g2.fillRect(mx, my + px(54), mw, px(28));
             g2.setColor(Color.WHITE);
             g2.setFont(Ui.PLAIN.deriveFont(f(13.5f)));
-            g2.drawString(I18n.t("Send to {0}", tool), mx + px(10), my + px(73));
+            g2.drawString(I18n.t("Send to {0}", I18n.t(tool)), mx + px(10), my + px(73));
 
             // From the menu across to where the request ends up.
             g2.setColor(Theme.dark ? new Color(0x6A, 0x72, 0x7B) : new Color(0xC4, 0xCB, 0xD3));

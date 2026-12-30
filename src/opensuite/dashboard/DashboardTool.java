@@ -489,7 +489,7 @@ public class DashboardTool implements ToolModule {
 
         // Task head: the back mark and the task title on the left, three
         // controls (play or pause, settings, help) on the right; 74px in all.
-        rightHeader.setText("Dashboard");
+        rightHeader.setText(I18n.t("Dashboard"));
         rightHeader.setIcon(backIcon());
         rightHeader.setIconTextGap(21 + Ui.fontGrowth() / 2);
         rightHeader.setBorder(Ui.pad(2, 0, 0, 0));
@@ -3112,7 +3112,7 @@ public class DashboardTool implements ToolModule {
         if (t == null) {
             rightCards.show(rightBody, "scan");
             applyIssueTables();
-            rightHeader.setText("Dashboard");
+            rightHeader.setText(I18n.t("Dashboard"));
             cfgType.setText("-");
             cfgScope.setText("-");
             cfgConfig.setText("-");

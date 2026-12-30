@@ -60,11 +60,11 @@ public class ComparerTool implements ToolModule {
         JTextArea intro = opensuite.ui.Sections.text(I18n.t("Compare two pieces of data word by word or byte by byte. Load or paste data here, or send it from another tool, then pick the comparison to run."));
         JPanel headRow = new JPanel(new BorderLayout());
         headRow.setOpaque(false);
-        JLabel title = Ui.heading("Comparer");
+        JLabel title = Ui.heading(I18n.t("Comparer"));
         title.setBorder(Ui.pad(0, 0, 2, 0));
         headRow.add(title, BorderLayout.WEST);
         headRow.add(opensuite.ui.Glyphs.button(opensuite.ui.Glyphs.help(BIG ? 22 : 21, opensuite.ui.Theme.TEXT), I18n.t("About Comparer"), () ->
-                JOptionPane.showMessageDialog(root, I18n.t("Select one item in each list, then compare by words or bytes."), "Comparer", JOptionPane.INFORMATION_MESSAGE)), BorderLayout.EAST);
+                JOptionPane.showMessageDialog(root, I18n.t("Select one item in each list, then compare by words or bytes."), I18n.t("Comparer"), JOptionPane.INFORMATION_MESSAGE)), BorderLayout.EAST);
         headRow.setPreferredSize(new Dimension(10, BIG ? 22 : 21));
         headRow.setMaximumSize(new Dimension(Integer.MAX_VALUE, 21));
         if (((BorderLayout) headRow.getLayout()).getLayoutComponent(BorderLayout.EAST) instanceof JComponent hb) hb.setBorder(null);
@@ -335,7 +335,7 @@ public class ComparerTool implements ToolModule {
 
     private void problem(String message) {
         if (ctx != null) ctx.alert(name(), message);
-        else JOptionPane.showMessageDialog(root, message, "Comparer", JOptionPane.WARNING_MESSAGE);
+        else JOptionPane.showMessageDialog(root, message, I18n.t("Comparer"), JOptionPane.WARNING_MESSAGE);
     }
 
     /** A printable sketch of an item, enough to tell two of them apart. */

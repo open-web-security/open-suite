@@ -429,7 +429,7 @@ public class DecoderTool implements ToolModule {
             if (first) {
                 JButton help = opensuite.ui.Glyphs.button(opensuite.ui.Glyphs.help(21, opensuite.ui.Theme.TEXT), I18n.t("About Decoder"), () ->
                         JOptionPane.showMessageDialog(panel, I18n.t("Enter or paste data in the top pane, then select a decode, encode, hash or crypto operation.\n"
-                                + "Each result opens in a new pane below, and the source text is highlighted in the pane above."), "Decoder", JOptionPane.INFORMATION_MESSAGE));
+                                + "Each result opens in a new pane below, and the source text is highlighted in the pane above."), I18n.t("Decoder"), JOptionPane.INFORMATION_MESSAGE));
                 help.setBorder(null);
                 help.setBounds(123 + 8 * g, 0, RADIO_ROW, RADIO_ROW);
                 radios.add(help);

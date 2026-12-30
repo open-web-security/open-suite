@@ -135,7 +135,15 @@ public final class I18nTest {
                 Expect.isFalse(SettingsDialog.matchesSearch("User interface", "Display", "proxy"),
                         "unrelated query does not match");
                 Expect.isTrue(SettingsDialog.matchesSearch("Tools", "Proxy", "工具"),
-                        "Chinese section matches even when tool page name stays English");
+                        "Chinese section matches");
+                Expect.isTrue(SettingsDialog.matchesSearch("Tools", "Proxy", "代理"),
+                        "Chinese translated tool page name matches");
+                Expect.equal(opensuite.ui.theme.FlatTabbedPaneUI.displayTitle("proxy"), "代理",
+                        "top tab translates tool name");
+                Expect.equal(opensuite.ui.theme.FlatTabbedPaneUI.displayTitle("collaborator (3) \u2022"), "协作器 (3) \u2022",
+                        "top tab preserves unread count and dot");
+                Expect.equal(opensuite.ui.theme.FlatTabbedPaneUI.displayTitle("Pretty"), "美化",
+                        "message editor view tab translates");
             } finally {
                 I18n.init();
             }
@@ -201,12 +209,16 @@ public final class I18nTest {
             Expect.equal(String.join(" | ", missing), "", "every static I18n.t literal has a zh_CN translation");
 
             Set<String> dynamicViewTabs = Set.of("Pretty", "Raw", "Render");
+            Set<String> dynamicToolNames = Set.of(
+                    "Dashboard", "Target", "Proxy", "Intruder", "Repeater", "Collaborator",
+                    "Sequencer", "Decoder", "Comparer", "Logger", "Organizer", "Scanner",
+                    "Extensions", "Agents", "Locator", "Discover");
             List<String> orphans = new ArrayList<>();
             for (String key : props.stringPropertyNames()) {
                 // Keys translated when drawn rather than at an I18n.t("...") literal: table column
                 // titles, section titles, segmented buttons and similar helpers.
                 if (!usedKeys.contains(key) && !dynamicSettingsKeys.contains(key)
-                        && !dynamicViewTabs.contains(key)
+                        && !dynamicViewTabs.contains(key) && !dynamicToolNames.contains(key)
                         && !sourceLiterals.contains(key) && !sourceLiterals.contains(lowerFirst(key))) orphans.add(key);
             }
             Expect.equal(String.join(" | ", orphans), "", "every zh_CN key is used in src");
