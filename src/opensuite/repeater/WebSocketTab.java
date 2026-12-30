@@ -223,7 +223,7 @@ public class WebSocketTab extends JPanel {
         JButton help = Glyphs.button(Glyphs.headerHelp(Theme.TEXT), I18n.t("About WebSocket tabs"), () ->
                 JOptionPane.showMessageDialog(this, I18n.t("Edit a message in the left pane and click Send to send it on the connection.\n"
                         + "The history on the right lists every message on the connection. Use the pencil to choose the connection."),
-                        "Repeater", JOptionPane.INFORMATION_MESSAGE));
+                        I18n.t("Repeater"), JOptionPane.INFORMATION_MESSAGE));
         help.setBorder(null);
         JPanel marks = new JPanel(new FlowLayout(FlowLayout.RIGHT, 0, 0));
         marks.setOpaque(false);

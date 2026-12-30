@@ -356,7 +356,7 @@ public class OrganizerTool implements ToolModule {
             public void removeUpdate(javax.swing.event.DocumentEvent e)  { go(); }
             public void changedUpdate(javax.swing.event.DocumentEvent e) { go(); }
         });
-        JButton help = Ui.helpButton("Organizer",
+        JButton help = Ui.helpButton(I18n.t("Organizer"),
                 I18n.t("Items sent to the Organizer are stored with the project. Assign each item a status ")
                 + I18n.t("and notes, and move it to a collection."));
         JButton kebab = Glyphs.menuButton(I18n.t("Table layout"), () -> TableLayoutMenu.build(table));

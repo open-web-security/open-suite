@@ -20,7 +20,7 @@ public final class ExtensionMenus {
         if (ctx == null) return null;
         List<ExtensionHooks.MenuGroup> groups = ctx.menuItemsFor(context);
         if (groups.isEmpty()) return null;
-        JMenu all = new JMenu("Extensions");
+        JMenu all = new JMenu(opensuite.i18n.I18n.t("Extensions"));
         all.setFont(Ui.PLAIN);
         for (ExtensionHooks.MenuGroup g : groups) {
             JMenu one = new JMenu(Untrusted.text(g.owner().isEmpty() ? "Open Suite" : g.owner()));

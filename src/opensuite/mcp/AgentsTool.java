@@ -55,7 +55,7 @@ public final class AgentsTool implements ToolModule {
 
             JButton connectFirst = Ui.primaryButton(CONNECT, I18n.t("Add an agent and see how to connect it"));
             connectFirst.addActionListener(e -> connect());
-            add(EmptyState.of(EmptyState.art(), 24, "Agents",
+            add(EmptyState.of(EmptyState.art(), 24, I18n.t("Agents"),
                     I18n.t("Let AI tools on this computer, such as Claude Code and Codex, work with Open Suite through MCP. "
                             + "Each one is an agent with its own token, a switch that pauses it, and a record of every call it makes."),
                     420, Theme.BG, connectFirst), "empty");

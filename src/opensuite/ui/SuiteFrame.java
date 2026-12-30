@@ -471,7 +471,7 @@ public class SuiteFrame extends JFrame implements ToolHost {
         for (ToolModule m : modules) {
             JMenu[] ms = m.menus();
             if (ms == null) continue;
-            for (JMenu x : ms) { x.setFont(Ui.PLAIN); x.setText(capitalise(x.getText())); menuBar.add(x); }
+            for (JMenu x : ms) { x.setFont(Ui.PLAIN); x.setText(I18n.t(capitalise(x.getText()))); menuBar.add(x); }
         }
 
         JMenu view = new JMenu(I18n.t("View"));
@@ -485,7 +485,7 @@ public class SuiteFrame extends JFrame implements ToolHost {
         // The tools by name, alphabetically; a hidden one is listed too, and asking for it shows its tab again.
         java.util.TreeSet<String> byName = new java.util.TreeSet<>(String.CASE_INSENSITIVE_ORDER);
         for (String n : toolNames) byName.add(n);
-        for (String n : byName) addItem(view, capitalise(n), e -> selectTool(n));
+        for (String n : byName) addItem(view, I18n.t(capitalise(n)), e -> selectTool(n));
         view.addSeparator();
         // Changing scale relaunches the JVM; the session is written to its
         // project file on the way past, exactly as on exit.

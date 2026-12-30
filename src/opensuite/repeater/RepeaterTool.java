@@ -1863,7 +1863,7 @@ public class RepeaterTool implements ToolModule {
             refreshTarget();
             JButton help = opensuite.ui.Glyphs.button(opensuite.ui.Glyphs.help(), I18n.t("About Repeater"), () -> JOptionPane.showMessageDialog(this,
                     I18n.t("Edit the request in the left pane and click Send. The response is shown in the right pane.\n"
-                  + "Use the arrows to navigate this tab's history and the pencil to edit the target."), "Repeater", JOptionPane.INFORMATION_MESSAGE));
+                  + "Use the arrows to navigate this tab's history and the pencil to edit the target."), I18n.t("Repeater"), JOptionPane.INFORMATION_MESSAGE));
             // The thin pencil and help ring, the same as on a WebSocket tab.
             JButton pencil = opensuite.ui.Glyphs.button(opensuite.ui.Glyphs.headerPencil(Theme.TEXT), I18n.t("Configure target details"), this::configureTarget);
             pencil.setBorder(null);

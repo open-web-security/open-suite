@@ -680,11 +680,11 @@ public final class SettingsDialog {
         restore.setFont(Ui.PLAIN);
         java.util.function.Supplier<Map<String, JComponent>> built = () -> given == null ? lastBuilt : given;
         restore.add(item(I18n.t("All"), () -> restoreDefaults(ctx, built.get(), "Project", "Network", "Sessions", "Tools")));
-        restore.add(item("Target", () -> restoreDefaults(ctx, built.get(), "Project > Scope")));
-        restore.add(item("Proxy", () -> restoreDefaults(ctx, built.get(), "Tools > Proxy")));
-        restore.add(item("Repeater", () -> restoreDefaults(ctx, built.get(), "Tools > Repeater")));
-        restore.add(item("Sequencer", () -> restoreDefaults(ctx, built.get(), "Tools > Sequencer")));
-        restore.add(item("Logger", () -> restoreDefaults(ctx, built.get(), "Project > Logging")));
+        restore.add(item(I18n.t("Target"), () -> restoreDefaults(ctx, built.get(), "Project > Scope")));
+        restore.add(item(I18n.t("Proxy"), () -> restoreDefaults(ctx, built.get(), "Tools > Proxy")));
+        restore.add(item(I18n.t("Repeater"), () -> restoreDefaults(ctx, built.get(), "Tools > Repeater")));
+        restore.add(item(I18n.t("Sequencer"), () -> restoreDefaults(ctx, built.get(), "Tools > Sequencer")));
+        restore.add(item(I18n.t("Logger"), () -> restoreDefaults(ctx, built.get(), "Project > Logging")));
         restore.add(item(I18n.t("Other project settings"), () -> restoreDefaults(ctx, built.get(), "Project", "Network")));
         projectMenu.add(restore);
         projectMenu.add(item(I18n.t("Load project settings"), () -> load(d, ctx, "project")));

@@ -26,7 +26,7 @@ public class TargetPanel extends JPanel {
         url.putClientProperty("JTextField.placeholderText", "https://host");
         updateHost.setToolTipText(I18n.t("Update the request's Host header to match the target URL"));
         // A plain label, the field across the row, the tick at its end.
-        add(Ui.label("Target"), BorderLayout.WEST);
+        add(Ui.label(I18n.t("Target")), BorderLayout.WEST);
         add(url, BorderLayout.CENTER);
         updateHost.setBorder(Ui.pad(0, 2, 0, 2));
         updateHost.setIconTextGap(9);

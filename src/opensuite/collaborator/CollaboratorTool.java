@@ -101,7 +101,7 @@ public class CollaboratorTool implements ToolModule {
                 cards.show(holder, "main");
             }
         });
-        JPanel intro = opensuite.ui.EmptyState.of(opensuite.ui.EmptyState.art(0.85), 33, "Collaborator",
+        JPanel intro = opensuite.ui.EmptyState.of(opensuite.ui.EmptyState.art(0.85), 33, I18n.t("Collaborator"),
                 I18n.t("Collaborator gives you addresses on a server of its own. A payload that makes the target contact one of them, "
                 + "by DNS, HTTP or SMTP, shows a flaw that leaves no trace in the response itself, such as a blind injection."),
                 300, opensuite.ui.Theme.BG, more, start);
@@ -208,7 +208,7 @@ public class CollaboratorTool implements ToolModule {
             }
             if (minted.isEmpty()) {
                 JOptionPane.showMessageDialog(ctx.frame(), I18n.t("Could not generate a payload."),
-                        "Collaborator", JOptionPane.WARNING_MESSAGE);
+                        I18n.t("Collaborator"), JOptionPane.WARNING_MESSAGE);
                 return;
             }
             String joined = String.join("\n", minted);
@@ -225,7 +225,7 @@ public class CollaboratorTool implements ToolModule {
             if (collab.isRunning()) collab.pollNow();
             else JOptionPane.showMessageDialog(ctx.frame(),
                     I18n.t("Enable \"Polling automatically\" or copy a payload first."),
-                    "Collaborator", JOptionPane.INFORMATION_MESSAGE);
+                    I18n.t("Collaborator"), JOptionPane.INFORMATION_MESSAGE);
         });
         auto.addActionListener(e -> {
             if (auto.isSelected()) {
@@ -303,7 +303,7 @@ public class CollaboratorTool implements ToolModule {
         filterRight.add(search);
         filterRight.add(opensuite.ui.Glyphs.button(opensuite.ui.Glyphs.help(), I18n.t("About Collaborator"), () -> JOptionPane.showMessageDialog(ctx.frame(),
                 I18n.t("Copy a payload, place it where the target may issue an out-of-band request, then monitor this tab for interactions."),
-                "Collaborator", JOptionPane.INFORMATION_MESSAGE)));
+                I18n.t("Collaborator"), JOptionPane.INFORMATION_MESSAGE)));
         filterRight.add(opensuite.ui.Glyphs.menuButton(I18n.t("More"), () -> {
             JPopupMenu m = new JPopupMenu();
             JMenuItem c = new JMenuItem(I18n.t("Clear interaction history"));
@@ -471,7 +471,7 @@ public class CollaboratorTool implements ToolModule {
                 refreshStatus();
                 if (err == null) { then.run(); return; }
                 failed.run();
-                JOptionPane.showMessageDialog(ctx.frame(), err, "Collaborator", JOptionPane.WARNING_MESSAGE);
+                JOptionPane.showMessageDialog(ctx.frame(), err, I18n.t("Collaborator"), JOptionPane.WARNING_MESSAGE);
             });
         }, "collaborator-register");
         t.setDaemon(true);
