@@ -95,7 +95,7 @@ public final class McpService {
      * a line that began with markup would otherwise be drawn as a page, which could load an address before anyone answers.
      */
     static String question(String agent, String tool, String detail) {
-        String text = agent + " asks to use " + tool + (McpServer.sends(tool) ? ", which sends a request to a server.\n"
+        String text = agent + " asks to use " + tool + (McpServer.sends(tool) || detail.startsWith(McpServer.SENT_AT_ONCE) ? ", which sends a request to a server.\n"
                 : ", which changes something in Open Suite.\n") + (detail.isEmpty() ? "" : "\n" + detail + "\n") + McpServer.description(tool);
         StringBuilder out = new StringBuilder();
         for (String line : text.split("\r\n|\r|\n", -1)) {

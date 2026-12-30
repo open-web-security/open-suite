@@ -32,7 +32,10 @@ public interface RepeaterControl {
     /** Close a tab, as its close mark does. False when there is no such tab, or it is the last one. */
     boolean close(int id);
 
-    /** Press Send in a tab, for that tab alone. Null when there is no such request tab, or its send is still out. */
+    /**
+     * Press Send in a tab, for that tab alone, on behalf of someone other than the person: the platform logins stored in the settings
+     * are not offered to a server that asks for one. Null when there is no such request tab, or its send is still out.
+     */
     CompletableFuture<Sent> send(int id);
 
     /** Press Cancel in a tab whose send is out. False when there is none. */

@@ -1034,12 +1034,30 @@ public final class McpServer implements AutoCloseable {
                 default -> http2Target(bare);
             };
             if (t == null) throw new Refused("No HTTP request found for this history ID.");
-            return (opens ? "The new tab is sent at once:\n" : "") + describe(t.service(), t.request());
+            return opens ? SENT_AT_ONCE + describe(t.service(), t.request()) + repeaterAdds(t.service()) : describe(t.service(), t.request());
         } catch (Refused e) {
             throw e;
         } catch (RuntimeException e) {
             return "";   // the call itself will be refused as invalid
         }
+    }
+
+    /** How the question starts for a call that opens a Repeater tab and sends it; the question then words it as a send. */
+    static final String SENT_AT_ONCE = "The new tab is sent at once:\n";
+
+    /**
+     * For a send through Repeater, what Repeater does to the request on its way out, so the person asked is told: the session handling
+     * rules that cover it (cookies, credentials, a signature), and that the platform logins stored in the settings are not offered.
+     */
+    private String repeaterAdds(opensuite.core.HttpService service) {
+        StringBuilder names = new StringBuilder();
+        var sessions = context.sessions();
+        if (sessions != null && service != null && !service.host().isEmpty())
+            for (opensuite.session.SessionRule r : List.copyOf(sessions.rules()))
+                if (r.appliesTo("repeater", service)) names.append(names.length() == 0 ? "" : ", ").append(Json.quote(r.name));
+        return "\n\n" + (names.length() == 0 ? "No session handling rule covers it."
+                : "Session handling rules that cover it are applied as it is sent, and may add cookies, credentials or a signature: " + names + ".")
+                + "\nPlatform logins stored in the settings are not used for an agent's send.";
     }
 
     /** Whether this call opens a Repeater tab and presses its Send. */
@@ -1226,7 +1244,7 @@ public final class McpServer implements AutoCloseable {
     }
 
     /** What a call does to a tab, for the person asked: which tab it is, and for a send or a change the request it will then hold. */
-    private static String aboutTab(String tool, JsonValue arguments, opensuite.core.RepeaterControl.TabInfo tab) {
+    private String aboutTab(String tool, JsonValue arguments, opensuite.core.RepeaterControl.TabInfo tab) {
         String which = "Repeater tab " + tab.id() + ", " + Json.quote(tab.title());
         boolean send = tool.equals("repeater_send");
         if (!send && !tool.equals("repeater_edit_tab")) return which;
@@ -1235,7 +1253,8 @@ public final class McpServer implements AutoCloseable {
                 + (change.title() == null ? "" : "Name: " + Json.quote(change.title()) + "\n")
                 + (change.mode() == null ? "" : "Protocol: " + change.mode() + "\n")
                 + describe(change.service() == null ? tab.service() : change.service(), change.content() == null ? tab.request()
-                        : new opensuite.core.HttpMessage(change.content().getBytes(StandardCharsets.UTF_8)));
+                        : new opensuite.core.HttpMessage(change.content().getBytes(StandardCharsets.UTF_8)))
+                + (send ? repeaterAdds(change.service() == null ? tab.service() : change.service()) : "");
     }
 
     /** What a call puts in a tab; null where the tab keeps what it has. */

@@ -216,6 +216,54 @@ public final class McpRepeaterTest {
             }
         });
 
+        test("an agent's Repeater send is not given the stored platform logins, and the question says what Repeater adds", () -> {
+            List<String> seen = new java.util.concurrent.CopyOnWriteArrayList<>();
+            try (Bench b = new Bench(); java.net.ServerSocket server = new java.net.ServerSocket(0, 20, java.net.InetAddress.getLoopbackAddress())) {
+                Thread t = new Thread(() -> {
+                    while (!server.isClosed()) {
+                        try (java.net.Socket c = server.accept()) {
+                            byte[] buf = new byte[8192];
+                            int n = c.getInputStream().read(buf);
+                            String req = new String(buf, 0, Math.max(0, n), java.nio.charset.StandardCharsets.ISO_8859_1);
+                            boolean creds = req.contains("Authorization:");
+                            seen.add(creds ? "with" : "without");
+                            String body = creds ? "welcome" : "";
+                            c.getOutputStream().write(((creds ? "HTTP/1.1 200 OK\r\n" : "HTTP/1.1 401 Unauthorized\r\nWWW-Authenticate: Basic realm=\"x\"\r\n")
+                                    + "Connection: close\r\nContent-Length: " + body.length() + "\r\n\r\n" + body).getBytes(java.nio.charset.StandardCharsets.ISO_8859_1));
+                            c.getOutputStream().flush();
+                        } catch (Exception ignored) { }
+                    }
+                });
+                t.setDaemon(true);
+                t.start();
+                try {
+                    b.ctx.settings().set(opensuite.core.PlatformAuth.ON, "true");
+                    b.ctx.settings().set(opensuite.core.PlatformAuth.ROWS, "true\t127.0.0.1\tBasic\tbob\ts3cret\t\t\n");
+                    opensuite.core.PlatformAuth.bind(b.ctx.settings());
+                    int port = server.getLocalPort();
+                    JsonValue r = b.ok("create_repeater_tab", draft(port, "/private", ",\"send\":true"));
+                    Expect.equal(r.get("status").asInt(), 401, "opened and sent: the 401 comes back");
+                    String q = b.question();
+                    Expect.isTrue(q.contains("not used for an agent's send") && q.contains("No session handling rule covers it"), "the question says so: " + q);
+                    Expect.isTrue(McpService.question("Worker", "create_repeater_tab", q.substring(q.indexOf('|') + 1)).contains("which sends a request to a server"),
+                            "opening to send is asked as a send");
+                    int id = r.get("tabId").asInt();
+                    Expect.equal(b.ok("repeater_send", "{\"tabId\":" + id + "}").get("status").asInt(), 401, "sent again from the tab: the 401");
+                    Expect.equal(b.ok("create_repeater", "{\"id\":" + r.get("historyId").asInt() + ",\"send\":true}").get("status").asInt(), 401, "a history entry sent: the 401");
+
+                    opensuite.session.SessionRule rule = new opensuite.session.SessionRule();
+                    rule.name = "Shop login";
+                    b.ctx.sessions().rules().add(rule);
+                    b.ok("repeater_send", "{\"tabId\":" + id + "}");
+                    Expect.isTrue(b.question().contains("\"Shop login\""), "a session handling rule that covers it is named: " + b.question());
+                    Expect.equal(seen.toString(), "[without, without, without, without]", "no credentials ever reached the server");
+                } finally {
+                    b.ctx.settings().remove(opensuite.core.PlatformAuth.ROWS);
+                    opensuite.core.PlatformAuth.bind(null);
+                }
+            }
+        });
+
         test("a request with a large body fits, and one over the limit does not", () -> {
             try (Bench b = new Bench(); FakeOrigin origin = new FakeOrigin()) {
                 String body = "a".repeat(200_000);
