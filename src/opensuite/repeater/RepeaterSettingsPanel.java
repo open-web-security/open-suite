@@ -1,5 +1,7 @@
 package opensuite.repeater;
 
+
+import opensuite.i18n.I18n;
 import opensuite.core.Settings;
 import opensuite.ui.Sections;
 import opensuite.ui.settings.SettingsPage;
@@ -43,8 +45,8 @@ public class RepeaterSettingsPanel extends SettingsPage {
         JCheckBox h1 = check(s, H1_REUSE, false, "HTTP/1 connection reuse");
         JCheckBox h2 = check(s, H2_REUSE, true, "HTTP/2 connection reuse");
         JCheckBox alpn = check(s, ALPN_OVERRIDE, false, "Allow HTTP/2 ALPN override");
-        block("Connections", Kind.PROJECT,
-                "Whether Repeater keeps a connection open for further requests, and whether it may send HTTP/2 to a server that has not offered HTTP/2 through ALPN.",
+        block(I18n.t("Connections"), Kind.PROJECT,
+                I18n.t("Whether Repeater keeps a connection open for further requests, and whether it may send HTTP/2 to a server that has not offered HTTP/2 through ALPN."),
                 () -> { s.remove(H1_REUSE); s.remove(H2_REUSE); s.remove(ALPN_OVERRIDE);
                         h1.setSelected(false); h2.setSelected(true); alpn.setSelected(false); },
                 h1, h2, alpn);
@@ -53,8 +55,8 @@ public class RepeaterSettingsPanel extends SettingsPage {
         JCheckBox unpack = check(s, UNPACK, true, "Unpack compressed responses");
         JCheckBox normalise = check(s, NORMALISE, true, "Normalize HTTP/1 line endings");
         JCheckBox strip = check(s, STRIP_CONNECTION, true, "Strip Connection header over HTTP/2");
-        block("Message modification", Kind.PROJECT,
-                "Details of how Repeater sends requests and handles the responses.",
+        block(I18n.t("Message modification"), Kind.PROJECT,
+                I18n.t("Details of how Repeater sends requests and handles the responses."),
                 () -> { for (String k : new String[] { UPDATE_LENGTH, UNPACK, NORMALISE, STRIP_CONNECTION }) s.remove(k);
                         for (JCheckBox b : new JCheckBox[] { length, unpack, normalise, strip }) b.setSelected(true); },
                 length, unpack, normalise, strip);
@@ -62,12 +64,12 @@ public class RepeaterSettingsPanel extends SettingsPage {
         JRadioButton[] follow = radios(s, FOLLOW, "never", FOLLOW_VALUES, FOLLOW_LABELS);
         JCheckBox cookies = check(s, REDIRECT_COOKIES, false, "Process cookies in redirects");
         JCheckBox protocol = check(s, REDIRECT_PROTOCOL, false, "Use selected protocol for cross-domain redirects");
-        JLabel heading = Sections.caption("Follow redirects");
+        JLabel heading = Sections.caption(I18n.t("Follow redirects"));
         int g = opensuite.ui.Ui.fontGrowth();
         heading.setBorder(opensuite.ui.Ui.pad(2, 0, g > 0 ? 1 : 0, 0));
         heading.setPreferredSize(new java.awt.Dimension(heading.getPreferredSize().width, 15 + g));
-        block("Redirects", Kind.PROJECT,
-                "What Repeater does when a response is a redirection.",
+        block(I18n.t("Redirects"), Kind.PROJECT,
+                I18n.t("What Repeater does when a response is a redirection."),
                 () -> { s.remove(FOLLOW); s.remove(REDIRECT_COOKIES); s.remove(REDIRECT_PROTOCOL);
                         follow[0].setSelected(true); cookies.setSelected(false); protocol.setSelected(false); },
                 heading, Sections.gap(6),
@@ -79,9 +81,9 @@ public class RepeaterSettingsPanel extends SettingsPage {
             timeout.setColumns(0);
             timeout.setPreferredSize(new java.awt.Dimension(80, timeout.getPreferredSize().height));
         }
-        block("Streaming responses", Kind.PROJECT,
-                "How long Repeater keeps a streaming connection open. A value of 0 means it is never timed out.",
+        block(I18n.t("Streaming responses"), Kind.PROJECT,
+                I18n.t("How long Repeater keeps a streaming connection open. A value of 0 means it is never timed out."),
                 () -> { s.remove(STREAM_TIMEOUT); timeout.setText("600"); },
-                labelled("Streaming response timeout (seconds):", timeout));
+                labelled(I18n.t("Streaming response timeout (seconds):"), timeout));
     }
 }

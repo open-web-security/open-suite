@@ -1,6 +1,7 @@
 package opensuite.ui;
 
 import opensuite.core.SuiteContext;
+import opensuite.i18n.I18n;
 import opensuite.ui.settings.InterfacePages;
 import opensuite.ui.settings.NetworkPages;
 import opensuite.ui.settings.ProjectPages;
@@ -121,7 +122,7 @@ public final class SettingsDialog {
             Supplier<JComponent> s = PANES.get(category);
             if (s != null) return s.get();
             JPanel p = new JPanel(new BorderLayout());
-            p.add(Ui.note("No settings registered for " + category + "."), BorderLayout.NORTH);
+            p.add(Ui.note(I18n.t("No settings registered for {0}.", I18n.t(category))), BorderLayout.NORTH);
             return p;
         };
     }
@@ -161,7 +162,7 @@ public final class SettingsDialog {
         }
         // A window of its own: titled, resizable, and
         // not modal, so the tools stay usable while it is open.
-        final JFrame d = new JFrame("Settings");
+        final JFrame d = new JFrame(I18n.t("Settings"));
         d.setIconImages(AppIcon.images());
         boolean ownBar = ctx.settings().getBool("ui.mergeTitleBar", !opensuite.core.Os.MAC);
         if (ownBar) TitleBar.install(d);
@@ -180,10 +181,10 @@ public final class SettingsDialog {
 
         final JPanel crumb = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
         crumb.setOpaque(false);
-        JLabel manageLabel = new JLabel("Manage global settings");
+        JLabel manageLabel = new JLabel(I18n.t("Manage global settings"));
         manageLabel.setFont(Ui.PLAIN);
         manageLabel.setForeground(Theme.TEXT);
-        JButton kebab = Glyphs.menuButton("Manage global settings", () -> manageMenu(d, ctx, built));
+        JButton kebab = Glyphs.menuButton(I18n.t("Manage global settings"), () -> manageMenu(d, ctx, built));
         kebab.setIcon(kebabIcon());
         kebab.setBorder(null);
         Ui.sized(kebab, 11);
@@ -222,7 +223,7 @@ public final class SettingsDialog {
                     boolean userPage = path.startsWith("User interface") || path.startsWith("Suite") || path.startsWith("Extensions") || path.equals("AI");
                     for (JPanel sec : op.sections()) {
                         if (!Sections.hasTrailing(sec)) {
-                            Sections.setTrailing(sec, Sections.badges(userPage ? "User setting" : "Project setting"));
+                            Sections.setTrailing(sec, Sections.badges(userPage ? I18n.t("User setting") : I18n.t("Project setting")));
                             undo.add(() -> Sections.setTrailing(sec, null));
                         }
                         if (!Sections.hasSecond(sec)) {
@@ -250,7 +251,7 @@ public final class SettingsDialog {
                     sep.setBorder(Ui.pad(1, 14, 0, 14));
                     crumb.add(sep);
                 }
-                JLabel part = new JLabel(parts[k]);
+                JLabel part = new JLabel(I18n.t(parts[k]));
                 part.setFont(Ui.PLAIN);
                 part.setForeground(Theme.TEXT);
                 part.setPreferredSize(new Dimension(part.getPreferredSize().width, Ui.tall(22)));
@@ -265,7 +266,7 @@ public final class SettingsDialog {
         JTextField search = Ui.searchField(12);
         search.setColumns(0);
         search.setPreferredSize(new Dimension(LEFT_WIDTH - 40, Ui.tall(22)));
-        JToggleButton all = pill("All", true, 72), user = pill("User", false, 72), project = pill("Project", false, 82);
+        JToggleButton all = pill(I18n.t("All"), true, 72), user = pill(I18n.t("User"), false, 72), project = pill(I18n.t("Project"), false, 82);
         ButtonGroup pills = new ButtonGroup();
         pills.add(all); pills.add(user); pills.add(project);
         DefaultMutableTreeNode root = new DefaultMutableTreeNode("settings");
@@ -285,7 +286,7 @@ public final class SettingsDialog {
             SettingsPage.Kind want = user.isSelected() ? SettingsPage.Kind.USER : project.isSelected() ? SettingsPage.Kind.PROJECT : null;
             Map<String, DefaultMutableTreeNode> sections = new LinkedHashMap<>();
             for (Page p : pages) {
-                if (!q.isEmpty() && !p.name().toLowerCase(java.util.Locale.ROOT).contains(q) && !(p.section() != null && p.section().toLowerCase(java.util.Locale.ROOT).contains(q))) continue;
+                if (!matchesSearch(p.section(), p.name(), q)) continue;
                 if (want != null && !matchesKind(p, want, built)) continue;
                 DefaultMutableTreeNode leaf = new DefaultMutableTreeNode(p);
                 if (p.section() == null) root.add(leaf);
@@ -299,7 +300,7 @@ public final class SettingsDialog {
             @Override public Component getTreeCellRendererComponent(JTree t, Object v, boolean sel, boolean exp, boolean leaf, int row, boolean focus) {
                 super.getTreeCellRendererComponent(t, v, sel, exp, leaf, row, false);
                 Object o = ((DefaultMutableTreeNode) v).getUserObject();
-                setText(o instanceof Page p ? p.name() : String.valueOf(o));
+                setText(o instanceof Page p ? I18n.t(p.name()) : I18n.t(String.valueOf(o)));
                 setIcon(null);
                 setFont(Ui.PLAIN);
                 setForeground(Theme.TEXT);
@@ -326,8 +327,8 @@ public final class SettingsDialog {
         searchRow.setPreferredSize(new Dimension(10, Ui.tall(43)));
         searchRow.add(search);
 
-        JButton expand = Glyphs.button(foldIcon(true), "Expand all", () -> { for (int i = 0; i < tree.getRowCount(); i++) tree.expandRow(i); });
-        JButton collapse = Glyphs.button(foldIcon(false), "Collapse all", () -> { for (int i = tree.getRowCount() - 1; i >= 0; i--) tree.collapseRow(i); });
+        JButton expand = Glyphs.button(foldIcon(true), I18n.t("Expand all"), () -> { for (int i = 0; i < tree.getRowCount(); i++) tree.expandRow(i); });
+        JButton collapse = Glyphs.button(foldIcon(false), I18n.t("Collapse all"), () -> { for (int i = tree.getRowCount() - 1; i >= 0; i--) tree.collapseRow(i); });
         expand.setBorder(null);
         collapse.setBorder(null);
         // Pills at 20, 98 and 176; the two marks at 280 and 307.
@@ -369,7 +370,7 @@ public final class SettingsDialog {
                 g2.setFont(Ui.PLAIN);
                 FontMetrics fm = g2.getFontMetrics();
                 g2.setColor(Theme.TEXT);
-                g2.drawString("Configuration library", 37, top + (h - fm.getHeight()) / 2 + fm.getAscent());
+                g2.drawString(I18n.t("Configuration library"), 37, top + (h - fm.getHeight()) / 2 + fm.getAscent());
                 g2.dispose();
             }
         };
@@ -458,13 +459,13 @@ public final class SettingsDialog {
 
     /** The mark under a section's help mark: a gear whose menu restores, loads or saves settings. */
     private static JButton sectionGear(Window d, SuiteContext ctx, Map<String, JComponent> built, String path, String kind) {
-        JButton b = Glyphs.button(Glyphs.gear(21, Theme.TEXT), "Settings for this section", null);
+        JButton b = Glyphs.button(Glyphs.gear(21, Theme.TEXT), I18n.t("Settings for this section"), null);
         b.setBorder(null);
         b.addActionListener(e -> {
             JPopupMenu m = new JPopupMenu();
-            m.add(item("Restore defaults", () -> restoreDefaults(ctx, built, path)));
-            m.add(item("Load settings", () -> load(d, ctx, kind)));
-            m.add(item("Save settings", () -> save(d, ctx, kind)));
+            m.add(item(I18n.t("Restore defaults"), () -> restoreDefaults(ctx, built, path)));
+            m.add(item(I18n.t("Load settings"), () -> load(d, ctx, kind)));
+            m.add(item(I18n.t("Save settings"), () -> save(d, ctx, kind)));
             m.show(b, 0, b.getHeight());
         });
         return b;
@@ -535,6 +536,24 @@ public final class SettingsDialog {
                 g2.dispose();
             }
         };
+    }
+
+    /** True when {@code query} (already stripped and lower-cased) matches the English or translated section/page label. */
+    public static boolean matchesSearch(String section, String name, String query) {
+        if (query == null || query.isEmpty()) return true;
+        String q = query.strip().toLowerCase(java.util.Locale.ROOT);
+        if (q.isEmpty()) return true;
+        if (name != null) {
+            if (name.toLowerCase(java.util.Locale.ROOT).contains(q)) return true;
+            String tr = I18n.t(name);
+            if (tr != null && tr.toLowerCase(java.util.Locale.ROOT).contains(q)) return true;
+        }
+        if (section != null) {
+            if (section.toLowerCase(java.util.Locale.ROOT).contains(q)) return true;
+            String tr = I18n.t(section);
+            if (tr != null && tr.toLowerCase(java.util.Locale.ROOT).contains(q)) return true;
+        }
+        return false;
     }
 
     private static boolean matchesKind(Page p, SettingsPage.Kind want, Map<String, JComponent> built) {
@@ -646,30 +665,30 @@ public final class SettingsDialog {
     public static JMenu projectSettingsMenu(Window d, SuiteContext ctx) { return projectSettingsMenu(d, ctx, null); }
 
     private static JMenu userSettingsMenu(Window d, SuiteContext ctx, Map<String, JComponent> built) {
-        JMenu userMenu = new JMenu("User settings");
+        JMenu userMenu = new JMenu(I18n.t("User settings"));
         userMenu.setFont(Ui.PLAIN);
-        userMenu.add(item("Restore defaults", () -> restoreDefaults(ctx, built == null ? lastBuilt : built, "User interface", "Suite", "AI", "Extensions", "Tools")));
-        userMenu.add(item("Load user settings", () -> load(d, ctx, "user")));
-        userMenu.add(item("Save user settings", () -> save(d, ctx, "user")));
+        userMenu.add(item(I18n.t("Restore defaults"), () -> restoreDefaults(ctx, built == null ? lastBuilt : built, "User interface", "Suite", "AI", "Extensions", "Tools")));
+        userMenu.add(item(I18n.t("Load user settings"), () -> load(d, ctx, "user")));
+        userMenu.add(item(I18n.t("Save user settings"), () -> save(d, ctx, "user")));
         return userMenu;
     }
 
     private static JMenu projectSettingsMenu(Window d, SuiteContext ctx, Map<String, JComponent> given) {
-        JMenu projectMenu = new JMenu("Project settings");
+        JMenu projectMenu = new JMenu(I18n.t("Project settings"));
         projectMenu.setFont(Ui.PLAIN);
-        JMenu restore = new JMenu("Restore defaults");
+        JMenu restore = new JMenu(I18n.t("Restore defaults"));
         restore.setFont(Ui.PLAIN);
         java.util.function.Supplier<Map<String, JComponent>> built = () -> given == null ? lastBuilt : given;
-        restore.add(item("All", () -> restoreDefaults(ctx, built.get(), "Project", "Network", "Sessions", "Tools")));
-        restore.add(item("Target", () -> restoreDefaults(ctx, built.get(), "Project > Scope")));
-        restore.add(item("Proxy", () -> restoreDefaults(ctx, built.get(), "Tools > Proxy")));
-        restore.add(item("Repeater", () -> restoreDefaults(ctx, built.get(), "Tools > Repeater")));
-        restore.add(item("Sequencer", () -> restoreDefaults(ctx, built.get(), "Tools > Sequencer")));
-        restore.add(item("Logger", () -> restoreDefaults(ctx, built.get(), "Project > Logging")));
-        restore.add(item("Other project settings", () -> restoreDefaults(ctx, built.get(), "Project", "Network")));
+        restore.add(item(I18n.t("All"), () -> restoreDefaults(ctx, built.get(), "Project", "Network", "Sessions", "Tools")));
+        restore.add(item(I18n.t("Target"), () -> restoreDefaults(ctx, built.get(), "Project > Scope")));
+        restore.add(item(I18n.t("Proxy"), () -> restoreDefaults(ctx, built.get(), "Tools > Proxy")));
+        restore.add(item(I18n.t("Repeater"), () -> restoreDefaults(ctx, built.get(), "Tools > Repeater")));
+        restore.add(item(I18n.t("Sequencer"), () -> restoreDefaults(ctx, built.get(), "Tools > Sequencer")));
+        restore.add(item(I18n.t("Logger"), () -> restoreDefaults(ctx, built.get(), "Project > Logging")));
+        restore.add(item(I18n.t("Other project settings"), () -> restoreDefaults(ctx, built.get(), "Project", "Network")));
         projectMenu.add(restore);
-        projectMenu.add(item("Load project settings", () -> load(d, ctx, "project")));
-        projectMenu.add(item("Save project settings", () -> save(d, ctx, "project")));
+        projectMenu.add(item(I18n.t("Load project settings"), () -> load(d, ctx, "project")));
+        projectMenu.add(item(I18n.t("Save project settings"), () -> save(d, ctx, "project")));
         return projectMenu;
     }
 
@@ -689,8 +708,8 @@ public final class SettingsDialog {
             }
         }
         JOptionPane.showMessageDialog(ctx.frame(), n == 0
-                ? "Open a page first. Only pages viewed in this window can be restored here."
-                : "Restored defaults for " + n + " page(s).", "Restore defaults", JOptionPane.INFORMATION_MESSAGE);
+                ? I18n.t("Open a page first. Only pages viewed in this window can be restored here.")
+                : I18n.t("Restored defaults for {0} page(s).", n), I18n.t("Restore defaults"), JOptionPane.INFORMATION_MESSAGE);
     }
 
     private static void save(Window d, SuiteContext ctx, String kind) {
@@ -700,7 +719,7 @@ public final class SettingsDialog {
         java.util.Properties p = new java.util.Properties();
         p.putAll(settingsOfKind(ctx.settings().snapshot(), kind));
         try (var w = java.nio.file.Files.newBufferedWriter(fc.getSelectedFile().toPath())) { p.store(w, "Open Suite " + kind + " settings"); }
-        catch (java.io.IOException e) { JOptionPane.showMessageDialog(d, "Could not save: " + e.getMessage(), "Save settings", JOptionPane.ERROR_MESSAGE); }
+        catch (java.io.IOException e) { JOptionPane.showMessageDialog(d, I18n.t("Could not save: {0}", e.getMessage()), I18n.t("Save settings"), JOptionPane.ERROR_MESSAGE); }
     }
 
     /**
@@ -726,7 +745,7 @@ public final class SettingsDialog {
         java.util.Properties p = new java.util.Properties();
         // A broken escape in the file is an IllegalArgumentException from Properties, not an IOException.
         try (var r = java.nio.file.Files.newBufferedReader(fc.getSelectedFile().toPath())) { p.load(r); }
-        catch (java.io.IOException | IllegalArgumentException e) { JOptionPane.showMessageDialog(d, "Could not load: " + e.getMessage(), "Load settings", JOptionPane.ERROR_MESSAGE); return; }
+        catch (java.io.IOException | IllegalArgumentException e) { JOptionPane.showMessageDialog(d, I18n.t("Could not load: {0}", e.getMessage()), I18n.t("Load settings"), JOptionPane.ERROR_MESSAGE); return; }
         Map<String, String> read = new java.util.LinkedHashMap<>();
         for (String k : p.stringPropertyNames()) read.put(k, p.getProperty(k));
         Map<String, String> taken = settingsOfKind(read, kind);
@@ -734,11 +753,11 @@ public final class SettingsDialog {
         int held = 0;
         for (String k : read.keySet()) if (!StateIO.fromAFile(k)) held++;
         int skipped = read.size() - taken.size() - held;
-        JOptionPane.showMessageDialog(d, "Loaded " + taken.size() + " " + kind + " setting(s). Reopen Settings to see them."
-                + (skipped == 0 ? "" : "\n" + skipped + " setting(s) in the file are not " + kind + " settings and were left out.")
-                + (held == 0 ? "" : "\n" + held + " setting(s) in the file decide what is trusted or run on this computer, or name a place on it. "
-                        + "A file cannot set those: they were left out, and can be set here in Settings."),
-                "Load settings", JOptionPane.INFORMATION_MESSAGE);
+        String kindLabel = "user".equals(kind) ? I18n.t("user") : I18n.t("project");
+        JOptionPane.showMessageDialog(d, I18n.t("Loaded {0} {1} setting(s). Reopen Settings to see them.", taken.size(), kindLabel)
+                + (skipped == 0 ? "" : "\n" + I18n.t("{0} setting(s) in the file are not {1} settings and were left out.", skipped, kindLabel))
+                + (held == 0 ? "" : "\n" + I18n.t("{0} setting(s) in the file decide what is trusted or run on this computer, or name a place on it. A file cannot set those: they were left out, and can be set here in Settings.", held)),
+                I18n.t("Load settings"), JOptionPane.INFORMATION_MESSAGE);
     }
 
     /**

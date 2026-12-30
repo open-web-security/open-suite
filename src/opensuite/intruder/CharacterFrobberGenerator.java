@@ -1,5 +1,7 @@
 package opensuite.intruder;
 
+
+import opensuite.i18n.I18n;
 import opensuite.ui.Ui;
 
 import javax.swing.*;
@@ -13,8 +15,8 @@ import java.util.List;
  */
 class CharacterFrobberGenerator extends AbstractGenerator {
 
-    private final JRadioButton fromPosition = Ui.radio("base value of payload position", true);
-    private final JRadioButton fromString = Ui.radio("specific string:", false);
+    private final JRadioButton fromPosition = Ui.radio(I18n.t("base value of payload position"), true);
+    private final JRadioButton fromString = Ui.radio(I18n.t("specific string:"), false);
     private final JTextField literal = Ui.field("", 24);
     private final JPanel panel;
 
@@ -28,7 +30,7 @@ class CharacterFrobberGenerator extends AbstractGenerator {
             public void removeUpdate(javax.swing.event.DocumentEvent e)  { fire(); }
             public void changedUpdate(javax.swing.event.DocumentEvent e) { fire(); }
         });
-        panel = Ui.vbox(Ui.label("operate on:"), fromPosition, Ui.row(fromString, literal));
+        panel = Ui.vbox(Ui.label(I18n.t("operate on:")), fromPosition, Ui.row(fromString, literal));
     }
 
     private List<String> sources() {

@@ -1,5 +1,7 @@
 package opensuite.ui.settings;
 
+
+import opensuite.i18n.I18n;
 import opensuite.ui.Theme;
 import opensuite.ui.Ui;
 
@@ -45,7 +47,7 @@ final class AccentPicker {
     /** The picker, built and laid out but not shown; Apply puts the colour in {@code out[0]}. */
     static JDialog dialog(Component parent, Color current, Color[] out) {
         Window owner = parent == null ? null : SwingUtilities.getWindowAncestor(parent);
-        JDialog d = new JDialog(owner, "Accent colour", Dialog.ModalityType.APPLICATION_MODAL);
+        JDialog d = new JDialog(owner, I18n.t("Accent colour"), Dialog.ModalityType.APPLICATION_MODAL);
         Model m = new Model(current);
 
         // Ready-made colours.
@@ -63,7 +65,7 @@ final class AccentPicker {
         hex.getDocument().addDocumentListener(new DocumentListener() {
             void changed() {
                 Color c = Theme.parseAccent(hex.getText());
-                hexNote.setText(c == null ? "Enter a colour as #RRGGBB" : " ");
+                hexNote.setText(c == null ? I18n.t("Enter a colour as #RRGGBB") : " ");
                 if (c == null) return;
                 typing[0] = true;
                 try { m.set(c); } finally { typing[0] = false; }
@@ -85,7 +87,7 @@ final class AccentPicker {
 
         JPanel hexRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 0));
         hexRow.setOpaque(false);
-        hexRow.add(opensuite.ui.Sections.caption("Hex:"));
+        hexRow.add(opensuite.ui.Sections.caption(I18n.t("Hex:")));
         hexRow.add(hex);
         hexRow.add(hexNote);
 
@@ -95,8 +97,8 @@ final class AccentPicker {
             double onWhite = ratio(m.colour, Color.WHITE);
             contrast.setForeground(onWhite < 3 ? new Color(0xB2, 0x4A, 0x00) : Theme.MUTED);
             contrast.setText(onWhite < 3
-                    ? "This colour is light: links and the chosen tab will be hard to read on the light theme."
-                    : String.format("Contrast against white: %.1f to 1%s", onWhite, onWhite >= 4.5 ? ", good for text." : ", fine for buttons and lines."));
+                    ? I18n.t("This colour is light: links and the chosen tab will be hard to read on the light theme.")
+                    : I18n.t("Contrast against white: {0} to 1{1}", String.format("%.1f", onWhite), onWhite >= 4.5 ? I18n.t(", good for text.") : I18n.t(", fine for buttons and lines.")));
         };
         m.listen(check);
         check.run();
@@ -126,9 +128,9 @@ final class AccentPicker {
         note.setBorder(Ui.pad(4, 18, 0, 18));
         note.add(contrast);
 
-        JButton reset = Ui.button("Default", "the project's own colour, " + Theme.hex(Theme.DEFAULT_ACCENT));
-        JButton ok = Ui.primaryButton("Apply", "use this colour; the application restarts");
-        JButton cancel = Ui.button("Cancel");
+        JButton reset = Ui.button(I18n.t("Default"), I18n.t("the project's own colour, {0}", Theme.hex(Theme.DEFAULT_ACCENT)));
+        JButton ok = Ui.primaryButton(I18n.t("Apply"), I18n.t("use this colour; the application restarts"));
+        JButton cancel = Ui.button(I18n.t("Cancel"));
         reset.addActionListener(e -> m.set(Theme.DEFAULT_ACCENT));
         ok.addActionListener(e -> { out[0] = m.colour; d.dispose(); });
         cancel.addActionListener(e -> d.dispose());
@@ -157,7 +159,7 @@ final class AccentPicker {
     }
 
     private static JLabel section(String text) {
-        JLabel l = new JLabel(text);
+        JLabel l = new JLabel(opensuite.i18n.I18n.t(text));
         l.setFont(l.getFont().deriveFont(Font.BOLD));
         l.setBorder(Ui.pad(0, 0, 6, 0));
         return l;
@@ -209,7 +211,7 @@ final class AccentPicker {
             this.m = m;
             this.c = c;
             setName(name);
-            setToolTipText(name + "  " + Theme.hex(c));
+            setToolTipText(I18n.t(name) + "  " + Theme.hex(c));
             setPreferredSize(new Dimension(Ui.em(24), Ui.em(24)));
             setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
             m.listen(this::repaint);
@@ -399,7 +401,7 @@ final class AccentPicker {
             g.setFont(base);
             fm = g.getFontMetrics();
             int x = pad;
-            String[] tabs = {"Proxy", "Target", "Repeater"};
+            String[] tabs = {I18n.t("Proxy"), I18n.t("Target"), I18n.t("Repeater")};
             for (int i = 0; i < tabs.length; i++) {
                 int tw = fm.stringWidth(tabs[i]);
                 g.setColor(i == 0 ? text : (dark ? new Color(0xA0, 0xA0, 0xA0) : new Color(0x6B, 0x6B, 0x6B)));
@@ -413,7 +415,7 @@ final class AccentPicker {
             y += fm.getHeight() + Ui.em(12);
 
             // A primary button and a link.
-            String label = "Scan";
+            String label = I18n.t("Scan");
             int bw = fm.stringWidth(label) + Ui.em(28), bh = fm.getHeight() + Ui.em(8);
             g.setColor(c);
             g.fillRoundRect(pad, y, bw, bh, 6, 6);
@@ -424,8 +426,8 @@ final class AccentPicker {
             g.setFont(base);
             int lx = pad + bw + Ui.em(14), ly = y + (bh + fm.getAscent() - fm.getDescent()) / 2;
             g.setColor(link);
-            g.drawString("Open the report", lx, ly);
-            g.drawLine(lx, ly + 2, lx + fm.stringWidth("Open the report"), ly + 2);
+            g.drawString(I18n.t("Open the report"), lx, ly);
+            g.drawLine(lx, ly + 2, lx + fm.stringWidth(I18n.t("Open the report")), ly + 2);
             y += bh + Ui.em(10);
 
             // A chosen option and a progress bar.
@@ -436,8 +438,8 @@ final class AccentPicker {
             int dot = Math.max(4, r / 2);
             g.fillOval(pad + (r - dot) / 2, y + (r - dot) / 2, dot, dot);
             g.setColor(text);
-            g.drawString("Crawl and audit", pad + r + Ui.em(6), y + (r + fm.getAscent() - fm.getDescent()) / 2);
-            int barX = pad + r + Ui.em(6) + fm.stringWidth("Crawl and audit") + Ui.em(14), barW = w - barX - pad;
+            g.drawString(I18n.t("Crawl and audit"), pad + r + Ui.em(6), y + (r + fm.getAscent() - fm.getDescent()) / 2);
+            int barX = pad + r + Ui.em(6) + fm.stringWidth(I18n.t("Crawl and audit")) + Ui.em(14), barW = w - barX - pad;
             if (barW > 20) {
                 int bhh = Ui.em(6), by = y + (r - bhh) / 2;
                 g.setColor(line);

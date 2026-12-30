@@ -1,5 +1,7 @@
 package opensuite.ui;
 
+
+import opensuite.i18n.I18n;
 import opensuite.core.Escapes;
 import opensuite.core.SuiteContext;
 
@@ -52,7 +54,7 @@ public final class HelpActions {
         JScrollPane sp = Ui.scroll(text);
         sp.setPreferredSize(new Dimension(560, 260));
         Object[] options = { "Copy to clipboard", "Close" };
-        int r = JOptionPane.showOptionDialog(parent, sp, "Diagnostics", JOptionPane.DEFAULT_OPTION, JOptionPane.PLAIN_MESSAGE, null, options, options[1]);
+        int r = JOptionPane.showOptionDialog(parent, sp, I18n.t("Diagnostics"), JOptionPane.DEFAULT_OPTION, JOptionPane.PLAIN_MESSAGE, null, options, options[1]);
         if (r == 0) MessageActions.clip(text.getText());
     }
 
@@ -82,7 +84,7 @@ public final class HelpActions {
         sb.append("</table></html>");
         JLabel l = new JLabel(sb.toString());
         l.setFont(Ui.PLAIN);
-        JOptionPane.showMessageDialog(parent, l, "Browser health check", JOptionPane.PLAIN_MESSAGE);
+        JOptionPane.showMessageDialog(parent, l, I18n.t("Browser health check"), JOptionPane.PLAIN_MESSAGE);
     }
 
     /** Delete a folder and everything in it. Returns how many files and folders went. */
@@ -109,16 +111,16 @@ public final class HelpActions {
               + "  - the CA certificate and its key (browsers that trust it will require the new certificate)\n"
               + "  - the configuration library and saved items in " + home + "\n\n"
               + "Project files saved elsewhere are not affected. This cannot be undone.\n\n"
-              + "Type CLEAN to confirm.", "Clean Open Suite from computer", JOptionPane.WARNING_MESSAGE);
+              + "Type CLEAN to confirm.", I18n.t("Clean Open Suite from computer"), JOptionPane.WARNING_MESSAGE);
         if (typed == null || !typed.trim().equals("CLEAN")) return;
         try {
             deleteTree(home);
             for (String k : ctx.settings().snapshot().keySet()) ctx.settings().remove(k);
         } catch (Exception e) {
-            JOptionPane.showMessageDialog(parent, "Could not remove all data: " + e.getMessage(), "Clean Open Suite from computer", JOptionPane.ERROR_MESSAGE);
+            JOptionPane.showMessageDialog(parent, "Could not remove all data: " + e.getMessage(), I18n.t("Clean Open Suite from computer"), JOptionPane.ERROR_MESSAGE);
             return;
         }
-        JOptionPane.showMessageDialog(parent, "Open Suite's data has been removed. The application will now close.", "Clean Open Suite from computer", JOptionPane.INFORMATION_MESSAGE);
+        JOptionPane.showMessageDialog(parent, I18n.t("Open Suite's data has been removed. The application will now close."), I18n.t("Clean Open Suite from computer"), JOptionPane.INFORMATION_MESSAGE);
         System.exit(0);
     }
 }

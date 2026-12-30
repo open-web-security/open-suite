@@ -1,5 +1,7 @@
 package opensuite.decoder;
 
+
+import opensuite.i18n.I18n;
 import opensuite.ui.Ui;
 
 import javax.swing.*;
@@ -59,8 +61,8 @@ final class CryptoSettingsDialog {
         JPanel body = Ui.form(form.toArray());
         body.setBorder(Ui.pad(14, 18, 8, 18));
 
-        JButton ok = Ui.primaryButton("OK", "Apply the operation with these settings");
-        JButton cancel = Ui.button("Cancel");
+        JButton ok = Ui.primaryButton(I18n.t("OK"), I18n.t("Apply the operation with these settings"));
+        JButton cancel = Ui.button(I18n.t("Cancel"));
         ok.addActionListener(e -> {
             Map<String, String> out = new LinkedHashMap<>();
             read.forEach((id, value) -> out.put(id, value.get()));

@@ -1,5 +1,7 @@
 package opensuite.dashboard;
 
+
+import opensuite.i18n.I18n;
 import opensuite.engine.OAuth2Scheme;
 import opensuite.engine.ScanAuth;
 import opensuite.engine.YamlToJson;
@@ -37,14 +39,14 @@ public final class ApiDefinitionPanel extends JPanel {
     public record Auth(String type, String name, String value) {}
 
     private final JTextField url = Ui.field("");
-    private final JLabel fileLabel = Ui.label("Drag and drop file");
+    private final JLabel fileLabel = Ui.label(I18n.t("Drag and drop file"));
     private final JLabel status = Ui.label("");
     private final List<Endpoint> endpoints = new ArrayList<>();
     private String source = "";
     private String baseUrl = "";
     private Auth auth;
     private OAuth2Dialog.Entry oauth2;
-    private final JButton oauth2Button = Ui.button("OAuth2 client credentials...", "Log the scan in to the API with a token it keeps renewed");
+    private final JButton oauth2Button = Ui.button(I18n.t("OAuth2 client credentials..."), I18n.t("Log the scan in to the API with a token it keeps renewed"));
     private Runnable onChange;
 
     public ApiDefinitionPanel() {
@@ -54,11 +56,11 @@ public final class ApiDefinitionPanel extends JPanel {
         col.setLayout(new BoxLayout(col, BoxLayout.Y_AXIS));
         col.setOpaque(false);
 
-        add(col, Ui.note("Upload an API definition (OpenAPI or SOAP WSDL) from a URL or file."));
+        add(col, Ui.note(I18n.t("Upload an API definition (OpenAPI or SOAP WSDL) from a URL or file.")));
         add(col, Box.createVerticalStrut(14));
         add(col, Ui.bold("Upload from URL"));
-        JButton addAuth = Ui.button("Add Auth", "Credentials used to fetch the definition");
-        JButton upload = Ui.primaryButton("Upload", "Fetch and parse the definition");
+        JButton addAuth = Ui.button(I18n.t("Add Auth"), I18n.t("Credentials used to fetch the definition"));
+        JButton upload = Ui.primaryButton(I18n.t("Upload"), I18n.t("Fetch and parse the definition"));
         addAuth.addActionListener(e -> {
             Auth a = AddAuthDialog.show(this, auth);
             if (a != null) { auth = a; addAuth.setText(a.type().equals("None") ? "Add Auth" : "Auth: " + a.type()); }
@@ -66,7 +68,7 @@ public final class ApiDefinitionPanel extends JPanel {
         upload.addActionListener(e -> fetch());
         add(col, Ui.row(url, addAuth, upload));
         add(col, Box.createVerticalStrut(10));
-        JLabel or = Ui.label("Or");
+        JLabel or = Ui.label(I18n.t("Or"));
         or.setForeground(Theme.MUTED);
         add(col, or);
         add(col, Box.createVerticalStrut(10));
@@ -90,7 +92,7 @@ public final class ApiDefinitionPanel extends JPanel {
         });
         add(col, drop);
         add(col, Box.createVerticalStrut(8));
-        JButton pick = Ui.button("Upload file", "Choose a definition file");
+        JButton pick = Ui.button(I18n.t("Upload file"), I18n.t("Choose a definition file"));
         pick.addActionListener(e -> {
             JFileChooser fc = new opensuite.ui.FileChooser();
             if (fc.showOpenDialog(this) == JFileChooser.APPROVE_OPTION) loadFile(fc.getSelectedFile());
@@ -164,7 +166,7 @@ public final class ApiDefinitionPanel extends JPanel {
 
     private void fetch() {
         String u = url.getText().strip();
-        if (u.isEmpty()) { status.setText("Enter the URL of the definition."); return; }
+        if (u.isEmpty()) { status.setText(I18n.t("Enter the URL of the definition.")); return; }
         status.setText("Fetching " + u + " ...");
         Thread t = new Thread(() -> {
             try {
@@ -249,7 +251,7 @@ public final class ApiDefinitionPanel extends JPanel {
                 while (op.find()) seen.add(op.group(1));
                 for (String n : seen) endpoints.add(new Endpoint("POST", "", n));
             } else {
-                status.setText("Unrecognised definition: expected OpenAPI/Swagger (JSON or YAML) or a WSDL.");
+                status.setText(I18n.t("Unrecognised definition: expected OpenAPI/Swagger (JSON or YAML) or a WSDL."));
                 return;
             }
         } catch (Exception e) {
@@ -311,8 +313,8 @@ public final class ApiDefinitionPanel extends JPanel {
             JTextField name = Ui.field(current == null ? "" : current.name());
             JPasswordField value = Ui.passwordField(current == null ? "" : current.value());
             value.setFont(Ui.PLAIN);
-            JLabel nameLabel = Ui.label("Username:");
-            JLabel valueLabel = Ui.label("Password:");
+            JLabel nameLabel = Ui.label(I18n.t("Username:"));
+            JLabel valueLabel = Ui.label(I18n.t("Password:"));
             if (current != null) type.setSelectedItem(current.type());
             Runnable sync = () -> {
                 String ty = String.valueOf(type.getSelectedItem());
@@ -332,8 +334,8 @@ public final class ApiDefinitionPanel extends JPanel {
             // The label column is as wide as its longest wording, so nothing moves with the type.
             Dimension box = new Dimension(Ui.em(260), Math.max(name.getPreferredSize().height, type.getPreferredSize().height));
             for (JComponent in : new JComponent[] {type, name, value}) { in.setPreferredSize(box); in.setMinimumSize(box); }
-            JLabel typeLabel = Ui.label("Auth type:");
-            int lw = new JLabel("Header name:").getFontMetrics(Ui.PLAIN).stringWidth("Header name:") + Ui.em(6);
+            JLabel typeLabel = Ui.label(I18n.t("Auth type:"));
+            int lw = new JLabel(I18n.t("Header name:")).getFontMetrics(Ui.PLAIN).stringWidth("Header name:") + Ui.em(6);
             for (JLabel l : new JLabel[] {typeLabel, nameLabel, valueLabel}) {
                 Dimension d = new Dimension(lw, box.height);
                 l.setPreferredSize(d); l.setMinimumSize(d);
@@ -343,7 +345,7 @@ public final class ApiDefinitionPanel extends JPanel {
             c.gridx = 0; c.gridy = 0; form.add(typeLabel, c); in.gridy = 0; form.add(type, in);
             c.gridx = 0; c.gridy = 1; form.add(nameLabel, c); in.gridy = 1; form.add(name, in);
             c.gridx = 0; c.gridy = 2; form.add(valueLabel, c); in.gridy = 2; form.add(value, in);
-            int ok = JOptionPane.showConfirmDialog(parent, form, "Add Auth", JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE);
+            int ok = JOptionPane.showConfirmDialog(parent, form, I18n.t("Add Auth"), JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE);
             if (ok != JOptionPane.OK_OPTION) return null;
             return new Auth(String.valueOf(type.getSelectedItem()), name.getText().strip(), new String(value.getPassword()));
         }

@@ -1,5 +1,7 @@
 package opensuite.proxy;
 
+
+import opensuite.i18n.I18n;
 import opensuite.core.Escapes;
 import opensuite.ui.Ui;
 
@@ -98,30 +100,30 @@ public final class FilterDialog extends JDialog {
         this.onApply = onApply;
         this.siteMap = siteMap;
 
-        inScope = Ui.check("Show only in-scope items", f.inScopeOnly);
+        inScope = Ui.check(I18n.t("Show only in-scope items"), f.inScopeOnly);
         // The same test under the name each place gives it: the site map speaks of requested items.
-        hasResp = Ui.check(siteMap ? "Show only requested items" : "Hide items without responses", f.hideWithoutResponses);
-        notFound = Ui.check("Hide not-found items", f.hideNotFound);
-        params  = Ui.check("Show only parameterised requests", f.parameterisedOnly);
+        hasResp = Ui.check(siteMap ? I18n.t("Show only requested items") : I18n.t("Hide items without responses"), f.hideWithoutResponses);
+        notFound = Ui.check(I18n.t("Hide not-found items"), f.hideNotFound);
+        params  = Ui.check(I18n.t("Show only parameterised requests"), f.parameterisedOnly);
 
         for (String m : METHOD_BOXES) methods.put(m, Ui.check(m, f.methodShown(m)));
 
         html = Ui.check("HTML", f.showHtml);
-        script = Ui.check("Script", f.showScript);
+        script = Ui.check(I18n.t("Script"), f.showScript);
         xml = Ui.check("XML", f.showXml);
         json = Ui.check("JSON", f.showJson);
         css = Ui.check("CSS", f.showCss);
-        images = Ui.check("Images", f.showImages);
-        otherText = Ui.check("Other text", f.showOtherText);
-        otherBinary = Ui.check("Other binary", f.showOtherBinary);
+        images = Ui.check(I18n.t("Images"), f.showImages);
+        otherText = Ui.check(I18n.t("Other text"), f.showOtherText);
+        otherBinary = Ui.check(I18n.t("Other binary"), f.showOtherBinary);
 
-        s2 = Ui.check("2xx  [success]", f.show2xx);
-        s3 = Ui.check("3xx  [redirection]", f.show3xx);
-        s4 = Ui.check("4xx  [request error]", f.show4xx);
-        s5 = Ui.check("5xx  [server error]", f.show5xx);
+        s2 = Ui.check(I18n.t("2xx  [success]"), f.show2xx);
+        s3 = Ui.check(I18n.t("3xx  [redirection]"), f.show3xx);
+        s4 = Ui.check(I18n.t("4xx  [request error]"), f.show4xx);
+        s5 = Ui.check(I18n.t("5xx  [server error]"), f.show5xx);
 
-        extOnlyOn = Ui.check("Show only:", f.extShowOnlyOn);
-        extHideOn = Ui.check("Hide:", f.extHideOn);
+        extOnlyOn = Ui.check(I18n.t("Show only:"), f.extShowOnlyOn);
+        extHideOn = Ui.check(I18n.t("Hide:"), f.extHideOn);
         extOnly = Ui.field(f.extShowOnly);
         extHide = Ui.field(f.extHide);
         // One or the other: ticking either greys the other until it is unticked.
@@ -130,14 +132,14 @@ public final class FilterDialog extends JDialog {
         oneExtensionRule();
         listenerPort = Ui.field(f.listenerPort == null ? "" : f.listenerPort, 6);
 
-        notes = Ui.check("Show only items with notes", f.notesOnly);
-        highlighted = Ui.check("Show only highlighted items", f.highlightedOnly);
-        emptyFolders = Ui.check("Hide empty folders", f.hideEmptyFolders);
+        notes = Ui.check(I18n.t("Show only items with notes"), f.notesOnly);
+        highlighted = Ui.check(I18n.t("Show only highlighted items"), f.highlightedOnly);
+        emptyFolders = Ui.check(I18n.t("Hide empty folders"), f.hideEmptyFolders);
 
         term = Ui.field(f.searchTerm);
-        regex = Ui.check("Regex", f.searchRegex);
-        caseSensitive = Ui.check("Case sensitive", f.searchCaseSensitive);
-        negative = Ui.check("Negative search", f.searchNegative);
+        regex = Ui.check(I18n.t("Regex"), f.searchRegex);
+        caseSensitive = Ui.check(I18n.t("Case sensitive"), f.searchCaseSensitive);
+        negative = Ui.check(I18n.t("Negative search"), f.searchNegative);
 
         scriptMode = f.scriptMode;
         scriptArea.setText(f.script);
@@ -188,7 +190,7 @@ public final class FilterDialog extends JDialog {
             JPanel pair = new JPanel(new BorderLayout(12, 0));
             pair.add(annotation, BorderLayout.CENTER);
             JPanel port = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 0));
-            port.add(new JLabel("Port"));
+            port.add(new JLabel(I18n.t("Port")));
             port.add(listenerPort);
             JPanel middle = new JPanel(new GridBagLayout());   // the field stands in the middle of its box's height
             middle.add(port);
@@ -205,13 +207,13 @@ public final class FilterDialog extends JDialog {
         modes.add(grid, "settings");
         modes.add(scriptPanel(), "script");
 
-        JButton showAll = Ui.button("Show all", "Show all items and clear all filters");
-        JButton hideAll = Ui.button("Hide all", "Hide all content types");
-        JButton revert = Ui.button("Revert changes", "Restore the settings in effect when the dialog opened");
-        JButton apply = Ui.button("Apply");
-        JButton applyClose = Ui.primaryButton("Apply & close", "Apply the filter and close");
-        JButton cancel = Ui.button("Cancel");
-        convert = Ui.button("Convert to script", "Write these settings as a filter script and switch to Script mode");
+        JButton showAll = Ui.button(I18n.t("Show all"), I18n.t("Show all items and clear all filters"));
+        JButton hideAll = Ui.button(I18n.t("Hide all"), I18n.t("Hide all content types"));
+        JButton revert = Ui.button(I18n.t("Revert changes"), I18n.t("Restore the settings in effect when the dialog opened"));
+        JButton apply = Ui.button(I18n.t("Apply"));
+        JButton applyClose = Ui.primaryButton(I18n.t("Apply & close"), I18n.t("Apply the filter and close"));
+        JButton cancel = Ui.button(I18n.t("Cancel"));
+        convert = Ui.button(I18n.t("Convert to script"), I18n.t("Write these settings as a filter script and switch to Script mode"));
         convert.setIcon(opensuite.ui.Glyphs.exchange(14, opensuite.ui.Theme.TEXT));
         convert.setIconTextGap(6);
         convert.addActionListener(e -> {
@@ -249,11 +251,11 @@ public final class FilterDialog extends JDialog {
 
         // Settings mode / Script mode at the left, help and the script library at the right.
         modeSwitch = Ui.segmented(i -> setMode(i == 1), "Settings mode", "Script mode");
-        JButton help = opensuite.ui.Glyphs.button(opensuite.ui.Glyphs.help(20, opensuite.ui.Theme.TEXT), "About the filter", () -> JOptionPane.showMessageDialog(this,
+        JButton help = opensuite.ui.Glyphs.button(opensuite.ui.Glyphs.help(20, opensuite.ui.Theme.TEXT), I18n.t("About the filter"), () -> JOptionPane.showMessageDialog(this,
                 "Settings mode filters by the boxes ticked. Script mode filters by a script: Java that is the body of\n"
                 + opensuite.script.ScriptKind.FILTER.signature + "\nand returns true for each item to show.\n"
                 + "Convert to script writes the current settings as a script to start from.", getTitle(), JOptionPane.INFORMATION_MESSAGE));
-        JButton gear = opensuite.ui.Glyphs.button(opensuite.ui.Glyphs.gear(20, opensuite.ui.Theme.TEXT), "Filter scripts in the library", null);
+        JButton gear = opensuite.ui.Glyphs.button(opensuite.ui.Glyphs.gear(20, opensuite.ui.Theme.TEXT), I18n.t("Filter scripts in the library"), null);
         gear.addActionListener(e -> libraryMenu().show(gear, 0, gear.getHeight()));
         JPanel tools = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
         tools.setOpaque(false);
@@ -312,7 +314,7 @@ public final class FilterDialog extends JDialog {
         java.util.Map<String, String> saved = new opensuite.script.ScriptLibrary(
                 opensuite.script.ScriptKind.FILTER.dir(opensuite.script.ScriptKind.root())).scripts();
         if (saved.isEmpty()) {
-            JMenuItem none = new JMenuItem("No filter scripts in the library");
+            JMenuItem none = new JMenuItem(I18n.t("No filter scripts in the library"));
             none.setEnabled(false);
             m.add(none);
         }
@@ -366,7 +368,7 @@ public final class FilterDialog extends JDialog {
     private boolean commit() {
         if (scriptMode) {
             opensuite.script.ScriptCompiler compiler = opensuite.script.ScriptCompiler.shared();
-            if (!compiler.available()) { scriptProblem.setText("Scripts need a Java compiler, and this runtime has none."); return false; }
+            if (!compiler.available()) { scriptProblem.setText(I18n.t("Scripts need a Java compiler, and this runtime has none.")); return false; }
             opensuite.script.Compiled<opensuite.script.FilterFn> c = compiler.compileFilter(scriptArea.getText());
             if (!c.ok()) { scriptProblem.setText("<html>" + escape(String.join("<br>", c.errors())) + "</html>"); return false; }
             scriptProblem.setText(" ");
@@ -426,7 +428,7 @@ public final class FilterDialog extends JDialog {
 
     private static JComponent section(String title, JComponent body) {
         JPanel p = new JPanel(new BorderLayout());
-        TitledBorder tb = new TitledBorder(title);
+        TitledBorder tb = new TitledBorder(opensuite.i18n.I18n.t(title));
         tb.setTitleFont(Ui.PLAIN);
         p.setBorder(tb);
         body.setBorder(Ui.pad(4, 6, 6, 6));

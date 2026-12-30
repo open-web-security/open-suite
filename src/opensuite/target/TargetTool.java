@@ -1,5 +1,7 @@
 package opensuite.target;
 
+
+import opensuite.i18n.I18n;
 import opensuite.core.*;
 import opensuite.ui.*;
 
@@ -488,9 +490,9 @@ public class TargetTool implements ToolModule {
 
     @Override public Tab[] tabs() {
         return new Tab[]{
-                new Tab("Site map", buildSiteMap()),
-                new Tab("Scope", buildScope()),
-                new Tab("Issues", new IssueDefinitionsPanel(ctx::issues)),
+                new Tab(I18n.t("Site map"), buildSiteMap()),
+                new Tab(I18n.t("Scope"), buildScope()),
+                new Tab(I18n.t("Issues"), new IssueDefinitionsPanel(ctx::issues)),
         };
     }
 
@@ -597,7 +599,7 @@ public class TargetTool implements ToolModule {
             @Override public void removeUpdate(javax.swing.event.DocumentEvent e) { go(); }
             @Override public void changedUpdate(javax.swing.event.DocumentEvent e) { go(); }
         });
-        JButton contentsMenu = opensuite.ui.Glyphs.menuButton("Table layout", () -> opensuite.ui.TableLayoutMenu.build(itemsTable));
+        JButton contentsMenu = opensuite.ui.Glyphs.menuButton(I18n.t("Table layout"), () -> opensuite.ui.TableLayoutMenu.build(itemsTable));
         // The search is as wide as its 22 columns; in a pane too narrow for it beside the heading it drops to
         // its shortest rather than lie over the title.
         contentsSearch.setMinimumSize(new Dimension(Ui.em(90), contentsSearch.getPreferredSize().height));
@@ -617,10 +619,10 @@ public class TargetTool implements ToolModule {
         // In the crawl paths view, the chosen page's address and title stand above its contents.
         destinationLine.setBorder(Ui.pad(8, 10, 2, 6));
         destinationLine.setOpaque(false);
-        destinationLine.add(Ui.label("Destination URL:"));
+        destinationLine.add(Ui.label(I18n.t("Destination URL:")));
         destinationLine.add(destinationUrl);
         destinationLine.add(Box.createHorizontalStrut(Ui.em(40)));
-        destinationLine.add(Ui.label("Page title:"));
+        destinationLine.add(Ui.label(I18n.t("Page title:")));
         destinationLine.add(pageTitle);
         destinationLine.setVisible(false);
         JPanel heads = new JPanel(new BorderLayout());
@@ -642,8 +644,8 @@ public class TargetTool implements ToolModule {
 
         // The chosen node's contents and its issues are two tabs, the issues tab saying how many there are.
         rightTabs.setFont(Ui.PLAIN);
-        rightTabs.addTab("Contents", center);
-        rightTabs.addTab("Issues", issuesPanel);
+        rightTabs.addTab(I18n.t("Contents"), center);
+        rightTabs.addTab(I18n.t("Issues"), issuesPanel);
         JScrollPane treeScroll = new JScrollPane(tree);
         treeScroll.setBorder(null);
         treeScroll.getViewport().setBackground(Theme.BG);
@@ -679,10 +681,10 @@ public class TargetTool implements ToolModule {
         filterRow = buildItemsFilterBarHolder(stacked);
         crawlPathsCards = new JPanel(new java.awt.CardLayout());
         crawlPathsCards.add(split, "map");
-        JButton newScan = Ui.primaryButton("New scan", "Start a scan; its crawl fills this view");
+        JButton newScan = Ui.primaryButton(I18n.t("New scan"), I18n.t("Start a scan; its crawl fills this view"));
         newScan.addActionListener(e -> ctx.openScan(null));
-        crawlPathsCards.add(opensuite.ui.EmptyState.of(opensuite.ui.EmptyState.art(), 26, "Site map crawl paths view is empty",
-                "This view lists what a scan's crawl requested, page by page. Run a scan to fill it.", 300, Theme.CONTENT,
+        crawlPathsCards.add(opensuite.ui.EmptyState.of(opensuite.ui.EmptyState.art(), 26, I18n.t("Site map crawl paths view is empty"),
+                I18n.t("This view lists what a scan's crawl requested, page by page. Run a scan to fill it."), 300, Theme.CONTENT,
                 opensuite.ui.EmptyState.learnMore(), newScan), "empty");
         JPanel page = new JPanel(new BorderLayout());
         page.add(top, BorderLayout.NORTH);
@@ -747,11 +749,11 @@ public class TargetTool implements ToolModule {
         // A narrow pane scrolls its tabs; it never stacks them over several rows.
         detailTabs.setTabLayoutPolicy(JTabbedPane.SCROLL_TAB_LAYOUT);
         detailTabs.setFont(Ui.PLAIN);
-        detailTabs.addTab("Advisory", Ui.scroll(issueAdvisory));
-        detailTabs.addTab("Request", issueReq);
-        detailTabs.addTab("Response", issueResp);
-        detailTabs.addTab("Path to issue", buildPathToIssue());
-        detailTabs.addTab("Log", buildIssueLog());
+        detailTabs.addTab(I18n.t("Advisory"), Ui.scroll(issueAdvisory));
+        detailTabs.addTab(I18n.t("Request"), issueReq);
+        detailTabs.addTab(I18n.t("Response"), issueResp);
+        detailTabs.addTab(I18n.t("Path to issue"), buildPathToIssue());
+        detailTabs.addTab(I18n.t("Log"), buildIssueLog());
 
         JSplitPane panel = new JSplitPane(JSplitPane.VERTICAL_SPLIT, top, detailTabs);
         panel.setDividerSize(1);
@@ -966,19 +968,19 @@ public class TargetTool implements ToolModule {
     private JComponent buildScope() {
         // One section set 20px in from the page: help and gear in the gutter,
         // the heading, one sentence, then the editor.
-        JButton gear = opensuite.ui.Glyphs.button(opensuite.ui.Glyphs.gear(21, Theme.TEXT), "Scope settings", null);
+        JButton gear = opensuite.ui.Glyphs.button(opensuite.ui.Glyphs.gear(21, Theme.TEXT), I18n.t("Scope settings"), null);
         gear.setBorder(null);
         gear.addActionListener(e -> {
             JPopupMenu m = new JPopupMenu();
-            JMenuItem clear = new JMenuItem("Restore defaults");
+            JMenuItem clear = new JMenuItem(I18n.t("Restore defaults"));
             clear.setFont(Ui.PLAIN);
             clear.addActionListener(a -> { ctx.scope().include().clear(); ctx.scope().exclude().clear(); ctx.scopeChanged(); });
             m.add(clear);
             m.show(gear, 0, gear.getHeight());
         });
-        JPanel section = opensuite.ui.Sections.section("Target scope",
-                "The hosts and URLs that make up the target of your present work. "
-              + "Tools throughout the suite act on what is set here.",
+        JPanel section = opensuite.ui.Sections.section(I18n.t("Target scope"),
+                I18n.t("The hosts and URLs that make up the target of your present work. "
+              + "Tools throughout the suite act on what is set here."),
                 gear, null, new ScopeEditor(ctx, ctx.scope()));
         section.setBorder(Ui.pad(28, 20, 20, 20));
         return opensuite.ui.Sections.page(section);
@@ -1052,15 +1054,15 @@ public class TargetTool implements ToolModule {
      */
     private JComponent buildItemsFilterBar() {
         itemsFilterButton = Ui.filterButton();
-        itemsFilterButton.setText("Site map filter: " + itemsFilter.summary());
+        itemsFilterButton.setText(I18n.t("Site map filter: {0}", itemsFilter.displaySummary()));
         itemsFilterButton.addActionListener(e -> {
             java.awt.Window owner = SwingUtilities.getWindowAncestor(itemsTable);
-            new opensuite.proxy.FilterDialog(owner, "Site map filter",
+            new opensuite.proxy.FilterDialog(owner, I18n.t("Site map filter"),
                     itemsFilter, true, TargetTool.this::applyItemsFilter).setVisible(true);
         });
-        JButton help = Ui.helpButton("Site map",
-                "The site map records every host, folder and request observed by the suite.\n"
-                + "The filter above determines which items are shown in the tree and the contents table.");
+        JButton help = Ui.helpButton(I18n.t("Site map"),
+                I18n.t("The site map records every host, folder and request observed by the suite.") + "\n"
+                + I18n.t("The filter above determines which items are shown in the tree and the contents table."));
         help.setIcon(opensuite.ui.Glyphs.help(21, Theme.TEXT));
         help.setBorder(null);
         help.setVerticalAlignment(SwingConstants.TOP);
@@ -1078,7 +1080,7 @@ public class TargetTool implements ToolModule {
     private void applyItemsFilter() {
         if (itemsModel == null) return;
         itemsModel.setFilter(itemsFilter::test);
-        if (itemsFilterButton != null) itemsFilterButton.setText("Site map filter: " + itemsFilter.summary());
+        if (itemsFilterButton != null) itemsFilterButton.setText(I18n.t("Site map filter: {0}", itemsFilter.displaySummary()));
         rebuildTree();
     }
 
@@ -1139,7 +1141,7 @@ public class TargetTool implements ToolModule {
     private final JTabbedPane rightTabs = new JTabbedPane();
 
     private final JPanel destinationLine = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
-    private final JLabel destinationUrl = Ui.label("Unknown"), pageTitle = Ui.label("");
+    private final JLabel destinationUrl = Ui.label(I18n.t("Unknown")), pageTitle = Ui.label("");
 
     /** The crawl paths view's line above the contents: the chosen page's address and title. */
     private void showDestination() {
@@ -1362,10 +1364,10 @@ public class TargetTool implements ToolModule {
         }
         if (node.service != null) {
             // Locate: what else in the project points at this host, folder or page.
-            JMenu locate = new JMenu("Locate");
+            JMenu locate = new JMenu(I18n.t("Locate"));
             locate.setFont(Ui.PLAIN);
             String where = node.service.url() + (node.isHost ? "/" : node.path);
-            JMenuItem refs = new JMenuItem("References");
+            JMenuItem refs = new JMenuItem(I18n.t("References"));
             refs.setFont(Ui.PLAIN);
             refs.addActionListener(e -> opensuite.locator.ReferencesWindow.open(tree, ctx, where));
             locate.add(refs);
@@ -1459,12 +1461,12 @@ public class TargetTool implements ToolModule {
         menu.addSeparator();
 
         // View: how the request and response below the table are laid out.
-        JMenu view = new JMenu("View");
+        JMenu view = new JMenu(I18n.t("View"));
         view.setFont(Ui.PLAIN);
         String[] modes = {"Left/right split", "Top/bottom split", "Tabs"};
         for (int i = 0; i < modes.length; i++) {
             final int mode = i;
-            JMenuItem mi = new JMenuItem(modes[i]);
+            JMenuItem mi = new JMenuItem(I18n.t(modes[i]));
             mi.setFont(Ui.PLAIN);
             mi.addActionListener(e -> { if (pair != null) pair.setMode(mode); });
             view.add(mi);
@@ -1529,7 +1531,7 @@ public class TargetTool implements ToolModule {
         TargetTool other = new TargetTool();
         other.secondary = true;
         other.init(ctx);
-        JFrame f = new JFrame("Site map");
+        JFrame f = new JFrame(I18n.t("Site map"));
         f.setIconImages(opensuite.ui.AppIcon.images());
         f.setDefaultCloseOperation(WindowConstants.DISPOSE_ON_CLOSE);
         f.getContentPane().add(other.buildSiteMap());
@@ -1570,7 +1572,7 @@ public class TargetTool implements ToolModule {
             eng.add(tool);
         }
         if (eng.isEmpty()) return;
-        JMenu sub = new JMenu("Engagement tools");
+        JMenu sub = new JMenu(I18n.t("Engagement tools"));
         sub.setFont(Ui.PLAIN);
         for (String tool : eng) {
             final String to = tool; final LogEntry e = le;

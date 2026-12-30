@@ -1,6 +1,7 @@
 package opensuite.ui;
 
 import opensuite.core.*;
+import opensuite.i18n.I18n;
 
 import javax.swing.*;
 import java.awt.*;
@@ -63,8 +64,8 @@ public class SuiteFrame extends JFrame implements ToolHost {
     private final JLabel memoryLabel = new JLabel();
     private final MemoryMeter memoryMeter = new MemoryMeter();
     private final JLabel memoryInfo = new JLabel(ToolIcons.info());
-    private final JButton eventLogLabel = new JButton("Event log");
-    private final JButton issuesLabel = new JButton("All issues");
+    private final JButton eventLogLabel = new JButton(I18n.t("Event log"));
+    private final JButton issuesLabel = new JButton(I18n.t("All issues"));
     private AlertsPanel alertsPanel;
     private IssuesPanel issuesPanel;
     private final JSplitPane centreSplit = new JSplitPane(JSplitPane.VERTICAL_SPLIT);
@@ -75,7 +76,7 @@ public class SuiteFrame extends JFrame implements ToolHost {
 
     /** The project's name for the title bar: its file name without the ending, or the temporary project. */
     static String projectLabel(java.io.File f) {
-        if (f == null) return "Temporary Project";
+        if (f == null) return I18n.t("Temporary Project");
         String n = f.getName();
         int dot = n.lastIndexOf('.');
         return dot > 0 ? n.substring(0, dot) : n;
@@ -108,10 +109,10 @@ public class SuiteFrame extends JFrame implements ToolHost {
                 JTextField user = Ui.field("", 20), domain = Ui.field("", 20);
                 JPasswordField password = Ui.passwordField("");
                 password.setFont(Ui.PLAIN);
-                JPanel form = Ui.vbox(Ui.label(host + " requires credentials (" + schemes + ")."), Box.createVerticalStrut(8),
-                        Ui.form("Username:", user, "Password:", password, "Domain (NTLM only):", domain));
+                JPanel form = Ui.vbox(Ui.label(I18n.t("{0} requires credentials ({1}).", host, schemes)), Box.createVerticalStrut(8),
+                        Ui.form(I18n.t("Username:"), user, I18n.t("Password:"), password, I18n.t("Domain (NTLM only):"), domain));
                 form.setBorder(Ui.pad(10, 10, 10, 10));
-                if (JOptionPane.showConfirmDialog(this, form, "Platform authentication", JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE) == JOptionPane.OK_OPTION
+                if (JOptionPane.showConfirmDialog(this, form, I18n.t("Platform authentication"), JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE) == JOptionPane.OK_OPTION
                         && !user.getText().isBlank())
                     typed[0] = new opensuite.core.PlatformAuth.Login("", user.getText().strip(), new String(password.getPassword()), domain.getText().strip(), "");
             };
@@ -230,8 +231,8 @@ public class SuiteFrame extends JFrame implements ToolHost {
             JPanel head = new JPanel(new BorderLayout());
             head.setOpaque(false);
             head.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createMatteBorder(1, 0, 1, 0, Ui.GRID), Ui.pad(4, 10, 4, 6)));
-            head.add(Ui.bold(name), BorderLayout.WEST);
-            head.add(Glyphs.button(Glyphs.cross(14, Theme.ICON), "Close", () -> toggleBottom(name, panel)), BorderLayout.EAST);
+            head.add(Ui.bold(I18n.t(name)), BorderLayout.WEST);
+            head.add(Glyphs.button(Glyphs.cross(14, Theme.ICON), I18n.t("Close"), () -> toggleBottom(name, panel)), BorderLayout.EAST);
             bottomDock.add(head, BorderLayout.NORTH);
             bottomDock.add(panel, BorderLayout.CENTER);
             bottomDock.setVisible(true);
@@ -265,7 +266,7 @@ public class SuiteFrame extends JFrame implements ToolHost {
         opensuite.core.MemoryUse.Reading m = opensuite.core.MemoryUse.latest();
         String tip;
         if (m.whole() && m.machine() > 0) {
-            memoryLabel.setText("Memory: " + memory(m.total()) + " of " + memory(m.machine()));
+            memoryLabel.setText(I18n.t("Memory: {0} of {1}", memory(m.total()), memory(m.machine())));
             memoryMeter.setFraction((double) m.total() / m.machine());
             tip = "<html>Memory in use by Open Suite and everything it runs: " + memory(m.total())
                     + "<br>Open Suite: " + memory(m.app())
@@ -275,7 +276,7 @@ public class SuiteFrame extends JFrame implements ToolHost {
                     + "<br><br>This computer: " + memory(m.machine()) + ", " + memory(m.available()) + " available</html>";
         } else {
             long max = Runtime.getRuntime().maxMemory();
-            memoryLabel.setText("Memory: " + memory(m.total()) + " of " + memory(max));
+            memoryLabel.setText(I18n.t("Memory: {0} of {1}", memory(m.total()), memory(max)));
             memoryMeter.setFraction(max <= 0 ? 0 : (double) m.total() / max);
             tip = "Memory in use by Open Suite itself. The scan engine and browsers it starts are not counted on this system.";
         }
@@ -433,49 +434,49 @@ public class SuiteFrame extends JFrame implements ToolHost {
         // The standard entries in their order; what only Open Suite has comes after them.
         JMenu suite = new JMenu("Open Suite");
         suite.setFont(Ui.PLAIN);
-        addItem(suite, "Search", e -> new SearchWindow(ctx).setVisible(true));
+        addItem(suite, I18n.t("Search"), e -> new SearchWindow(ctx).setVisible(true));
         suite.addSeparator();
-        addItem(suite, "Settings", e -> SettingsDialog.open(this, ctx));
-        addItem(suite, "Configuration library", e -> SettingsDialog.open(this, ctx, "Configuration library"));
+        addItem(suite, I18n.t("Settings"), e -> SettingsDialog.open(this, ctx));
+        addItem(suite, I18n.t("Configuration library"), e -> SettingsDialog.open(this, ctx, "Configuration library"));
         suite.add(SettingsDialog.userSettingsMenu(this, ctx));
         suite.addSeparator();
-        addItem(suite, "Clickjacking proof of concept", e -> new opensuite.clickjack.ClickjackWindow(ctx, null, null).setVisible(true));
-        addItem(suite, "Collaborator client", e -> selectTool("collaborator"));
+        addItem(suite, I18n.t("Clickjacking proof of concept"), e -> new opensuite.clickjack.ClickjackWindow(ctx, null, null).setVisible(true));
+        addItem(suite, I18n.t("Collaborator client"), e -> selectTool("collaborator"));
         suite.addSeparator();
-        addItem(suite, "Restart", e -> restart());
-        addItem(suite, "Exit", e -> confirmExit());
+        addItem(suite, I18n.t("Restart"), e -> restart());
+        addItem(suite, I18n.t("Exit"), e -> confirmExit());
         menuBar.add(suite);
 
-        JMenu project = new JMenu("Project");
+        JMenu project = new JMenu(I18n.t("Project"));
         project.setFont(Ui.PLAIN);
         project.add(SettingsDialog.projectSettingsMenu(this, ctx));
-        addItem(project, "Rename", e -> renameProject());
-        addItem(project, "Save copy", e -> saveProjectCopy());
-        JMenuItem importFile = addItem(project, "Import project file", e -> StateIO.restoreDialog(ctx, this));
+        addItem(project, I18n.t("Rename"), e -> renameProject());
+        addItem(project, I18n.t("Save copy"), e -> saveProjectCopy());
+        JMenuItem importFile = addItem(project, I18n.t("Import project file"), e -> StateIO.restoreDialog(ctx, this));
         // Importing joins another project's file into this one's, so it is for a project on disk: a temporary project has no
         // file of its own to take it in. Told each time the menu opens.
         project.addMenuListener(new javax.swing.event.MenuListener() {
             @Override public void menuSelected(javax.swing.event.MenuEvent e) {
                 boolean disk = ctx.projectFile() != null;
                 importFile.setEnabled(disk);
-                importFile.setText(disk ? "Import project file" : "Import project file [disk projects only]");
+                importFile.setText(disk ? I18n.t("Import project file") : I18n.t("Import project file [disk projects only]"));
             }
             @Override public void menuDeselected(javax.swing.event.MenuEvent e) { }
             @Override public void menuCanceled(javax.swing.event.MenuEvent e) { }
         });
         project.addSeparator();
-        addItem(project, "Project size", e -> ProjectSizeDialog.show(this, ctx));
+        addItem(project, I18n.t("Project size"), e -> ProjectSizeDialog.show(this, ctx));
         menuBar.add(project);
 
         for (ToolModule m : modules) {
             JMenu[] ms = m.menus();
             if (ms == null) continue;
-            for (JMenu x : ms) { x.setFont(Ui.PLAIN); x.setText(capitalise(x.getText())); menuBar.add(x); }
+            for (JMenu x : ms) { x.setFont(Ui.PLAIN); x.setText(I18n.t(capitalise(x.getText()))); menuBar.add(x); }
         }
 
-        JMenu view = new JMenu("View");
+        JMenu view = new JMenu(I18n.t("View"));
         view.setFont(Ui.PLAIN);
-        addItem(view, "Restore default tab layout", e -> {
+        addItem(view, I18n.t("Restore default tab layout"), e -> {
             if (bottomShowing != null) toggleBottom(bottomShowing, null);
             tabLayout.reset();
             tabs.setSelectedIndex(0);
@@ -484,25 +485,25 @@ public class SuiteFrame extends JFrame implements ToolHost {
         // The tools by name, alphabetically; a hidden one is listed too, and asking for it shows its tab again.
         java.util.TreeSet<String> byName = new java.util.TreeSet<>(String.CASE_INSENSITIVE_ORDER);
         for (String n : toolNames) byName.add(n);
-        for (String n : byName) addItem(view, capitalise(n), e -> selectTool(n));
+        for (String n : byName) addItem(view, I18n.t(capitalise(n)), e -> selectTool(n));
         view.addSeparator();
         // Changing scale relaunches the JVM; the session is written to its
         // project file on the way past, exactly as on exit.
-        JMenu size = new JMenu("Text size");
+        JMenu size = new JMenu(I18n.t("Text size"));
         size.setFont(Ui.PLAIN);
         int shortcut = java.awt.Toolkit.getDefaultToolkit().getMenuShortcutKeyMaskEx();
         // Hotkeys are dispatched before menu accelerators, so a key a hotkey owns
         // (by default "Go to next/previous tab" on Ctrl+= and Ctrl+-) would never
         // reach these items; the shortcut is shown only while it can work.
-        JMenuItem bigger = new JMenuItem("Increase text size");
+        JMenuItem bigger = new JMenuItem(I18n.t("Increase text size"));
         if (Hotkeys.bound(ctx.settings(), "Ctrl+Equals") == null)
             bigger.setAccelerator(KeyStroke.getKeyStroke(java.awt.event.KeyEvent.VK_EQUALS, shortcut));
         bigger.addActionListener(e -> relaunchScaled(currentScale() + 0.25));
-        JMenuItem smaller = new JMenuItem("Decrease text size");
+        JMenuItem smaller = new JMenuItem(I18n.t("Decrease text size"));
         if (Hotkeys.bound(ctx.settings(), "Ctrl+Minus") == null)
             smaller.setAccelerator(KeyStroke.getKeyStroke(java.awt.event.KeyEvent.VK_MINUS, shortcut));
         smaller.addActionListener(e -> relaunchScaled(currentScale() - 0.25));
-        JMenuItem reset = new JMenuItem("Reset text size");
+        JMenuItem reset = new JMenuItem(I18n.t("Reset text size"));
         reset.setAccelerator(KeyStroke.getKeyStroke(java.awt.event.KeyEvent.VK_0, shortcut));
         reset.addActionListener(e -> relaunchScaled(1.0));
         for (JMenuItem mi : new JMenuItem[]{ bigger, smaller, reset }) { mi.setFont(Ui.PLAIN); size.add(mi); }
@@ -517,7 +518,7 @@ public class SuiteFrame extends JFrame implements ToolHost {
         view.add(size);
         menuBar.add(view);
 
-        JMenu help = new JMenu("Help");
+        JMenu help = new JMenu(I18n.t("Help"));
         help.setFont(Ui.PLAIN);
         addItem(help, "Open Suite documentation", e -> AboutDialog.open(Unbuilt.DOCS_URL));
         addItem(help, "Getting started", e -> showProxyHelp());
@@ -525,17 +526,17 @@ public class SuiteFrame extends JFrame implements ToolHost {
         help.addSeparator();
         addItem(help, "Support Center", e -> AboutDialog.open(Unbuilt.PROJECT_URL + "/issues"));
         addItem(help, "Release notes", e -> AboutDialog.open(Unbuilt.PROJECT_URL + "/releases"));
-        addItem(help, "Report bug", e -> AboutDialog.open(Unbuilt.PROJECT_URL + "/issues/new"));
-        addItem(help, "Diagnostics", e -> HelpActions.showDiagnostics(this));
-        addItem(help, "Health check for Open Suite's browser", e -> {
+        addItem(help, I18n.t("Report bug"), e -> AboutDialog.open(Unbuilt.PROJECT_URL + "/issues/new"));
+        addItem(help, I18n.t("Diagnostics"), e -> HelpActions.showDiagnostics(this));
+        addItem(help, I18n.t("Health check for Open Suite's browser"), e -> {
             opensuite.proxy.ProxyServer server = null;
             for (ToolModule m : modules) if (m instanceof opensuite.proxy.ProxyTool p) { server = p.server(); break; }
             HelpActions.showBrowserHealth(this, server != null && server.anyRunning(), server != null && server.ca() != null);
         });
         help.addSeparator();
-        addItem(help, "About", e -> AboutDialog.show(this));
-        addItem(help, "Check for updates", e -> UpdateNotice.checkNow(this, ctx));
-        addItem(help, "Clean Open Suite from computer", e -> HelpActions.cleanFromComputer(this, ctx));
+        addItem(help, I18n.t("About"), e -> AboutDialog.show(this));
+        addItem(help, I18n.t("Check for updates"), e -> UpdateNotice.checkNow(this, ctx));
+        addItem(help, I18n.t("Clean Open Suite from computer"), e -> HelpActions.cleanFromComputer(this, ctx));
         menuBar.add(help);
     }
 
@@ -544,11 +545,11 @@ public class SuiteFrame extends JFrame implements ToolHost {
         java.io.File current = ctx.projectFile();
         if (current == null) {
             JOptionPane.showMessageDialog(this,
-                    "This session has not been saved as a project. Use Open Suite > save state "
-                    + "to save it to a file, then rename it.", "Rename project", JOptionPane.INFORMATION_MESSAGE);
+                    I18n.t("This session has not been saved as a project. Use Open Suite > save state "
+                    + "to save it to a file, then rename it."), I18n.t("Rename project"), JOptionPane.INFORMATION_MESSAGE);
             return;
         }
-        String name = JOptionPane.showInputDialog(this, "New project name:", RecentProjects.baseName(current));
+        String name = JOptionPane.showInputDialog(this, I18n.t("New project name:"), RecentProjects.baseName(current));
         if (name == null || name.isBlank()) return;
         name = name.trim();
         if (!StateIO.isProjectName(name)) name += StateIO.EXT;
@@ -556,7 +557,7 @@ public class SuiteFrame extends JFrame implements ToolHost {
         if (target.equals(current)) return;
         if (target.exists()) {
             JOptionPane.showMessageDialog(this, "A project called " + target.getName() + " already exists.",
-                    "Rename project", JOptionPane.WARNING_MESSAGE);
+                    I18n.t("Rename project"), JOptionPane.WARNING_MESSAGE);
             return;
         }
         try {
@@ -566,7 +567,7 @@ public class SuiteFrame extends JFrame implements ToolHost {
             ctx.alert("suite", "Project renamed to " + target.getName());
         } catch (java.io.IOException e) {
             JOptionPane.showMessageDialog(this, "Could not rename the project: " + e.getMessage(),
-                    "Rename project", JOptionPane.ERROR_MESSAGE);
+                    I18n.t("Rename project"), JOptionPane.ERROR_MESSAGE);
         }
     }
 
@@ -578,9 +579,9 @@ public class SuiteFrame extends JFrame implements ToolHost {
      */
     private void saveProjectCopy() {
         StateIO.SaveOptions opts = StateIO.SaveOptions.fromSettings(ctx);
-        JCheckBox inScope = Ui.check("Save in-scope items only", false);
-        JCheckBox tasks = Ui.check("Include the scans on the dashboard", true);
-        JCheckBox audit = Ui.check("Keep full audit responses", opts.keepAuditBodies);
+        JCheckBox inScope = Ui.check(I18n.t("Save in-scope items only"), false);
+        JCheckBox tasks = Ui.check(I18n.t("Include the scans on the dashboard"), true);
+        JCheckBox audit = Ui.check(I18n.t("Keep full audit responses"), opts.keepAuditBodies);
         java.util.LinkedHashMap<String, JCheckBox> tools = new java.util.LinkedHashMap<>();
         for (opensuite.core.LogEntry e : ctx.store().all()) {
             tools.computeIfAbsent(e.tool(), t -> Ui.check(t, true));
@@ -592,7 +593,7 @@ public class SuiteFrame extends JFrame implements ToolHost {
         JPanel body = new JPanel();
         body.setLayout(new BoxLayout(body, BoxLayout.Y_AXIS));
         body.setBorder(Ui.pad(4, 4, 4, 4));
-        JLabel lead = Ui.label("Select the contents of the copy.");
+        JLabel lead = Ui.label(I18n.t("Select the contents of the copy."));
         lead.setAlignmentX(Component.LEFT_ALIGNMENT);
         body.add(lead);
         body.add(Box.createVerticalStrut(10));
@@ -601,15 +602,15 @@ public class SuiteFrame extends JFrame implements ToolHost {
         audit.setAlignmentX(Component.LEFT_ALIGNMENT); body.add(audit);
         if (!tools.isEmpty()) {
             body.add(Box.createVerticalStrut(10));
-            JLabel th = Ui.label("History from these tools:");
+            JLabel th = Ui.label(I18n.t("History from these tools:"));
             th.setAlignmentX(Component.LEFT_ALIGNMENT);
             body.add(th);
             toolBox.setBorder(Ui.pad(2, 16, 0, 0));
             toolBox.setAlignmentX(Component.LEFT_ALIGNMENT);
             body.add(toolBox);
         }
-        int r = JOptionPane.showOptionDialog(this, body, "Save copy", JOptionPane.OK_CANCEL_OPTION,
-                JOptionPane.PLAIN_MESSAGE, null, new Object[]{"Choose file...", "Cancel"}, "Choose file...");
+        int r = JOptionPane.showOptionDialog(this, body, I18n.t("Save copy"), JOptionPane.OK_CANCEL_OPTION,
+                JOptionPane.PLAIN_MESSAGE, null, new Object[]{I18n.t("Choose file..."), I18n.t("Cancel")}, I18n.t("Choose file..."));
         if (r != 0) return;
         opts.inScopeOnly = inScope.isSelected();
         opts.includeTasks = tasks.isSelected();
@@ -628,14 +629,14 @@ public class SuiteFrame extends JFrame implements ToolHost {
         if (fc.showSaveDialog(this) != JFileChooser.APPROVE_OPTION) return;
         java.io.File f = fc.getSelectedFile();
         if (!StateIO.isProjectName(f.getName())) f = new java.io.File(f.getParentFile(), f.getName() + StateIO.EXT);
-        if (f.exists() && JOptionPane.showConfirmDialog(this, "This file already exists. Overwrite it?",
-                "save copy", JOptionPane.YES_NO_OPTION) != JOptionPane.YES_OPTION) return;
+        if (f.exists() && JOptionPane.showConfirmDialog(this, I18n.t("This file already exists. Overwrite it?"),
+                I18n.t("save copy"), JOptionPane.YES_NO_OPTION) != JOptionPane.YES_OPTION) return;
         try {
             StateIO.save(ctx, f, opts);
             ctx.alert("suite", "Copy saved to " + f.getName() + ", " + ProjectSizeDialog.human(f.length()));
         } catch (Exception e) {
             JOptionPane.showMessageDialog(this, "Could not save the copy: " + e.getMessage(),
-                    "save copy", JOptionPane.ERROR_MESSAGE);
+                    I18n.t("save copy"), JOptionPane.ERROR_MESSAGE);
         }
     }
 
@@ -660,7 +661,7 @@ public class SuiteFrame extends JFrame implements ToolHost {
         String order = ctx.settings().get("ui.titleActions", "");
         java.util.List<String> names = order.isEmpty() ? java.util.List.of("Open browser", "Open command palette") : java.util.Arrays.asList(order.split("\\|"));
         for (String n : names) if (actions.containsKey(n)) tools.add(actions.get(n));
-        tools.add(iconButton(ToolIcons.gear(), "Settings", () -> SettingsDialog.open(this, ctx)));
+        tools.add(iconButton(ToolIcons.gear(), I18n.t("Settings"), () -> SettingsDialog.open(this, ctx)));
         Hotkeys.install(ctx.settings(), this);
         // Ctrl+K (Cmd+K on a Mac) opens the palette from anywhere in the window.
         getRootPane().getInputMap(JComponent.WHEN_IN_FOCUSED_WINDOW).put(
@@ -701,8 +702,8 @@ public class SuiteFrame extends JFrame implements ToolHost {
             if (m instanceof opensuite.proxy.ProxyTool p) { server = p.server(); break; }
         }
         if (server == null) {
-            JOptionPane.showMessageDialog(this, "The proxy is not running, so the browser cannot be launched.",
-                    "Open browser", JOptionPane.WARNING_MESSAGE);
+            JOptionPane.showMessageDialog(this, I18n.t("The proxy is not running, so the browser cannot be launched."),
+                    I18n.t("Open browser"), JOptionPane.WARNING_MESSAGE);
             return;
         }
         opensuite.proxy.BrowserSetup.open(this, ctx, server);
@@ -814,7 +815,7 @@ public class SuiteFrame extends JFrame implements ToolHost {
             "2. Browse to http://opensuite/ and install the CA certificate.\n" +
             "3. Trust it for identifying websites, then reload your target.\n\n" +
             "Traffic appears on the proxy history tab and builds the target site map.",
-            "proxy setup", JOptionPane.INFORMATION_MESSAGE);
+            I18n.t("proxy setup"), JOptionPane.INFORMATION_MESSAGE);
     }
 
     /** Menu titles read as headings, like the tab strip: a leading capital. */
@@ -900,7 +901,7 @@ public class SuiteFrame extends JFrame implements ToolHost {
                     int again = JOptionPane.showConfirmDialog(this,
                             "Could not save the project to " + project.getName() + ":\n" + e.getMessage()
                             + "\n\nExit anyway and discard unsaved work?",
-                            "Save project", JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE);
+                            I18n.t("Save project"), JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE);
                     if (again != JOptionPane.YES_OPTION) { setStatus(" "); return; }
                 }
             }

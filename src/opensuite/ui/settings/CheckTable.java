@@ -1,5 +1,7 @@
 package opensuite.ui.settings;
 
+
+import opensuite.i18n.I18n;
 import opensuite.ui.Theme;
 import opensuite.ui.Ui;
 import opensuite.ui.theme.CheckIcon;
@@ -59,7 +61,7 @@ public final class CheckTable extends JPanel {
         this.widths = new int[widths.length];
         for (int i = 0; i < widths.length; i++) this.widths[i] = Math.round(widths[i] * (1 + 0.1167f * Ui.fontGrowth()));   // 737 becomes 909, leaving room for the buttons
         setOpaque(false);
-        JButton up = Ui.button("Up"), down = Ui.button("Down");
+        JButton up = Ui.button(I18n.t("Up")), down = Ui.button(I18n.t("Down"));
         Ui.sizedAlike(73, up, down);
         Ui.wholeWords(up, down);
         up.addActionListener(e -> move(-1));
@@ -144,7 +146,7 @@ public final class CheckTable extends JPanel {
             int x = left(c);
             if (x > 0) { g.setColor(Theme.BORDER); g.fillRect(x, 0, 1, HEADER); }
             g.setColor(Theme.TEXT);
-            if (c == 1) { g.drawString(first, x + (x == 0 ? 8 : 4), base); continue; }
+            if (c == 1) { g.drawString(I18n.t(first), x + (x == 0 ? 8 : 4), base); continue; }
             int state = columnState(c - 2);
             int by = (HEADER - BOX) / 2;
             if (state >= 0) box(g, x + 5, by, state == 1, true);
@@ -158,7 +160,7 @@ public final class CheckTable extends JPanel {
                 g2.dispose();
             }
             g.setColor(Theme.TEXT);
-            g.drawString(ticks[c - 2], x + 29 + Ui.fontGrowth(), base);
+            g.drawString(I18n.t(ticks[c - 2]), x + 29 + Ui.fontGrowth(), base);
         }
         // ---- rows ----
         for (int r = 0; r < rows.count(); r++) {
@@ -168,7 +170,7 @@ public final class CheckTable extends JPanel {
             boolean locked = rows.locked(r);
             if (locked && widths[0] > 0) padlock(g, widths[0] / 2 - 2, y + 4);
             g.setColor(Theme.TEXT);
-            g.drawString(rows.name(r), left(1) + (left(1) == 0 ? 8 : 4), y + (ROW - fm.getHeight()) / 2 + fm.getAscent());
+            g.drawString(I18n.t(rows.name(r)), left(1) + (left(1) == 0 ? 8 : 4), y + (ROW - fm.getHeight()) / 2 + fm.getAscent());
             for (int c = 0; c < ticks.length; c++) {
                 if (rows.has(r, c)) box(g, left(c + 2) + 5, y + (ROW - BOX) / 2, rows.get(r, c), !rows.fixed(r, c));
             }

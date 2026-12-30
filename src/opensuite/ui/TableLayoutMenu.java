@@ -1,5 +1,7 @@
 package opensuite.ui;
 
+
+import opensuite.i18n.I18n;
 import opensuite.script.Compiled;
 import opensuite.script.ScriptCompiler;
 import opensuite.script.ScriptKind;
@@ -44,7 +46,7 @@ public final class TableLayoutMenu {
     /** Build the menu for this table. */
     public static JPopupMenu build(JTable table, ColumnRows rows) {
         JPopupMenu m = new JPopupMenu();
-        JMenu layout = new JMenu("Table layout");
+        JMenu layout = new JMenu(I18n.t("Table layout"));
         layout.setFont(Ui.PLAIN);
         layout.setIcon(Glyphs.copy(14, Theme.MUTED));
         rememberDefault(table);
@@ -57,7 +59,7 @@ public final class TableLayoutMenu {
         for (TableColumn col : all) {
             String name = String.valueOf(col.getHeaderValue());
             if (name.isBlank()) name = "(column " + (col.getModelIndex() + 1) + ")";
-            JCheckBoxMenuItem item = new JCheckBoxMenuItem(name, !hidden.contains(col));
+            JCheckBoxMenuItem item = new JCheckBoxMenuItem(name.startsWith("(column ") ? name : Ui.headerText(name), !hidden.contains(col));
             item.setFont(Ui.PLAIN);
             item.addActionListener(e -> {
                 if (item.isSelected()) { hidden.remove(col); cm.addColumn(col); }
@@ -66,14 +68,14 @@ public final class TableLayoutMenu {
             layout.add(item);
         }
         layout.addSeparator();
-        JMenuItem restore = new JMenuItem("Restore default layout");
+        JMenuItem restore = new JMenuItem(I18n.t("Restore default layout"));
         restore.setFont(Ui.PLAIN);
         restore.addActionListener(e -> restoreDefault(table));
         layout.add(restore);
         m.add(layout);
         if (rows == null) return m;
 
-        JMenuItem custom = new JMenuItem("Add custom column");
+        JMenuItem custom = new JMenuItem(I18n.t("Add custom column"));
         custom.setFont(Ui.PLAIN);
         custom.setIcon(Glyphs.plus(14, Theme.MUTED));
         custom.addActionListener(e -> addCustomColumn(table, rows));
@@ -115,7 +117,7 @@ public final class TableLayoutMenu {
         JTextArea script = new JTextArea(firstScript(kind), 6, 48);
         JPanel form = dialogForm(t, kind, name, script);
 
-        int ok = JOptionPane.showConfirmDialog(t, form, "Add custom column",
+        int ok = JOptionPane.showConfirmDialog(t, form, I18n.t("Add custom column"),
                 JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE);
         if (ok != JOptionPane.OK_OPTION || name.getText().isBlank()) return;
         String title = name.getText().strip();
@@ -123,14 +125,14 @@ public final class TableLayoutMenu {
 
         ScriptCompiler compiler = ScriptCompiler.shared();
         if (!compiler.available()) {
-            JOptionPane.showMessageDialog(t, "No Java compiler is available in this runtime.",
-                    "Add custom column", JOptionPane.ERROR_MESSAGE);
+            JOptionPane.showMessageDialog(t, I18n.t("No Java compiler is available in this runtime."),
+                    I18n.t("Add custom column"), JOptionPane.ERROR_MESSAGE);
             return;
         }
         Compiled<?> made = compiler.compile(kind, source);
         if (!made.ok()) {
             JOptionPane.showMessageDialog(t, String.join("\n", made.errors()),
-                    "Add custom column", JOptionPane.ERROR_MESSAGE);
+                    I18n.t("Add custom column"), JOptionPane.ERROR_MESSAGE);
             return;
         }
 
@@ -152,7 +154,7 @@ public final class TableLayoutMenu {
         }));
         links.add(CustomScopePanel.link("Save to library", () -> saveToLibrary(t, kind, name.getText(), script.getText())));
         JPanel form = new JPanel(new BorderLayout(0, 6));
-        form.add(Ui.form("Column name:", name), BorderLayout.NORTH);
+        form.add(Ui.form(I18n.t("Column name:"), name), BorderLayout.NORTH);
         form.add(Ui.vbox(Ui.label("Script (" + kind.signature + "):"),
                 Ui.scroll(script)), BorderLayout.CENTER);
         form.add(links, BorderLayout.SOUTH);
@@ -182,7 +184,7 @@ public final class TableLayoutMenu {
     static java.nio.file.Path saveToLibrary(java.awt.Component parent, ScriptKind kind, String columnName, String source) {
         String n = columnName == null ? "" : columnName.strip();
         if (n.isEmpty()) {
-            n = JOptionPane.showInputDialog(parent, "Name for this script:", "Save to library", JOptionPane.PLAIN_MESSAGE);
+            n = JOptionPane.showInputDialog(parent, I18n.t("Name for this script:"), I18n.t("Save to library"), JOptionPane.PLAIN_MESSAGE);
             if (n == null || n.isBlank()) return null;
             n = n.strip();
         }
@@ -190,13 +192,13 @@ public final class TableLayoutMenu {
         try {
             java.nio.file.Files.createDirectories(file.getParent());
             if (java.nio.file.Files.exists(file) && JOptionPane.showConfirmDialog(parent,
-                    "A script with this name is already in the library. Replace it?", "Save to library",
+                    I18n.t("A script with this name is already in the library. Replace it?"), I18n.t("Save to library"),
                     JOptionPane.OK_CANCEL_OPTION) != JOptionPane.OK_OPTION) return null;
             java.nio.file.Files.writeString(file, source);
             return file;
         } catch (java.io.IOException e) {
             JOptionPane.showMessageDialog(parent, "Could not save to the library: " + e.getMessage(),
-                    "Save to library", JOptionPane.ERROR_MESSAGE);
+                    I18n.t("Save to library"), JOptionPane.ERROR_MESSAGE);
             return null;
         }
     }

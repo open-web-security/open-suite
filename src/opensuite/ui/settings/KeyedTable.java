@@ -1,5 +1,7 @@
 package opensuite.ui.settings;
 
+import opensuite.i18n.I18n;
+
 import opensuite.ui.SystemClipboard;
 import opensuite.core.Settings;
 import opensuite.ui.Ui;
@@ -48,7 +50,7 @@ public final class KeyedTable extends JPanel {
         this.model = new AbstractTableModel() {
             @Override public int getRowCount() { return rows.size(); }
             @Override public int getColumnCount() { return KeyedTable.this.cols.length; }
-            @Override public String getColumnName(int c) { return KeyedTable.this.cols[c]; }
+            @Override public String getColumnName(int c) { return I18n.t(KeyedTable.this.cols[c]); }
             @Override public Class<?> getColumnClass(int c) { return enabledColumn && c == 0 ? Boolean.class : String.class; }
             @Override public boolean isCellEditable(int r, int c) { return enabledColumn && c == 0; }
             @Override public Object getValueAt(int r, int c) {
@@ -66,7 +68,7 @@ public final class KeyedTable extends JPanel {
         table.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
         List<JButton> bs = new ArrayList<>();
         for (String b : buttons.length == 0 ? new String[]{"Add", "Edit", "Remove"} : buttons) {
-            JButton btn = Ui.button(b);
+            JButton btn = Ui.button(I18n.t(b));
             switch (b) {
                 case "Add" -> btn.addActionListener(e -> { String[] r = adder != null ? adder.get() : form(null); if (r != null) { rows.add(r); save(); model.fireTableDataChanged(); } });
                 case "Edit" -> btn.addActionListener(e -> { int i = table.getSelectedRow(); if (i >= 0) { String[] r = form(rows.get(i)); if (r != null) { rows.set(i, r); save(); model.fireTableDataChanged(); } } });
@@ -88,7 +90,7 @@ public final class KeyedTable extends JPanel {
                             String[] r = blank(); r[enabledColumn ? 1 : 0] = line.strip(); rows.add(r);
                         }
                         save(); model.fireTableDataChanged();
-                    } catch (java.io.IOException ex) { JOptionPane.showMessageDialog(this, "Could not read the file: " + ex.getMessage()); }
+                    } catch (java.io.IOException ex) { JOptionPane.showMessageDialog(this, I18n.t("Could not read the file: {0}", ex.getMessage())); }
                 });
                 default -> { }
             }
@@ -117,7 +119,7 @@ public final class KeyedTable extends JPanel {
 
     /** What the buttons say, in the order they were asked for. */
     public KeyedTable labels(String... texts) {
-        for (int i = 0; i < texts.length && i < buttonList.size(); i++) buttonList.get(i).setText(texts[i]);
+        for (int i = 0; i < texts.length && i < buttonList.size(); i++) buttonList.get(i).setText(I18n.t(texts[i]));
         return this;
     }
 
@@ -211,12 +213,12 @@ public final class KeyedTable extends JPanel {
             } else {
                 fields[c] = Ui.field(value);
             }
-            formParts.add(cols[c] + ":");
+            formParts.add(I18n.t(cols[c] + ":"));
             formParts.add(fields[c]);
         }
         JPanel f = Ui.form(formParts.toArray());
         f.setBorder(Ui.pad(10, 10, 10, 10));
-        int ok = JOptionPane.showConfirmDialog(this, f, (editing == null ? "Add" : "Edit") + " entry", JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE);
+        int ok = JOptionPane.showConfirmDialog(this, f, editing == null ? I18n.t("Add entry") : I18n.t("Edit entry"), JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE);
         if (ok != JOptionPane.OK_OPTION) return null;
         String[] r = blank();
         if (editing != null && enabledColumn) r[0] = editing[0];

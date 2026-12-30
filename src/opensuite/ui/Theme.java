@@ -365,9 +365,48 @@ public final class Theme {
         return px < 9 || px > 24 ? 0 : (int) Math.floor(px + 0.4);
     }
 
+    private static final String CJK_SAMPLE = "简体中文设置代理";
+    private static final String[] CJK_UI_FONTS = {
+        "Microsoft YaHei UI", "Microsoft YaHei",
+        "PingFang SC", "Hiragino Sans GB",
+        "Noto Sans CJK SC", "Source Han Sans SC",
+        "WenQuanYi Micro Hei", "WenQuanYi Zen Hei",
+        "Noto Sans CJK TC", "Droid Sans Fallback"
+    };
+
+    /**
+     * Interface font family. Stays {@code Dialog} for English so sizing and look
+     * tests are unchanged; when a CJK locale is active, prefers an installed
+     * CJK-capable sans-serif font on Windows, macOS and Linux.
+     */
+    public static String uiFontFamily() {
+        if (!opensuite.i18n.I18n.isCjk()) return Font.DIALOG;
+        try {
+            String[] available = GraphicsEnvironment.getLocalGraphicsEnvironment().getAvailableFontFamilyNames();
+            return chooseUiFontFamily(true, available);
+        } catch (RuntimeException | Error e) {
+            return Font.DIALOG;
+        }
+    }
+
+    /** Pick a UI font family from {@code availableFamilies}; package/public for testing. */
+    public static String chooseUiFontFamily(boolean cjk, String[] availableFamilies) {
+        if (!cjk || availableFamilies == null || availableFamilies.length == 0) return Font.DIALOG;
+        java.util.Set<String> installed = new java.util.HashSet<>(availableFamilies.length * 2);
+        for (String name : availableFamilies) {
+            if (name != null) installed.add(name);
+        }
+        for (String candidate : CJK_UI_FONTS) {
+            if (!installed.contains(candidate)) continue;
+            Font probe = new Font(candidate, Font.PLAIN, DEFAULT_FONT_SIZE);
+            if (probe.canDisplayUpTo(CJK_SAMPLE) == -1) return candidate;
+        }
+        return Font.DIALOG;
+    }
+
     public static final int FONT_SIZE = baseFontSize();
-    public static final Font FONT      = new Font("Dialog", Font.PLAIN, FONT_SIZE);
-    public static final Font FONT_BOLD = new Font("Dialog", Font.BOLD, FONT_SIZE);
+    public static final Font FONT      = new Font(uiFontFamily(), Font.PLAIN, FONT_SIZE);
+    public static final Font FONT_BOLD = new Font(uiFontFamily(), Font.BOLD, FONT_SIZE);
 
     /** Corner radius shared by buttons, fields and cards. */
     public static final int RADIUS = 4;
@@ -437,6 +476,12 @@ public final class Theme {
         if (opensuite.core.Os.MAC) commandKeys(UIManager.getLookAndFeelDefaults());
         readTextSmoothing();
         UIManager.put(RenderingHints.KEY_TEXT_ANTIALIASING, textAa);
+        // The buttons JOptionPane puts on its own dialogs.
+        for (String k : new String[] {"ok", "cancel", "yes", "no"}) {
+            String key = "OptionPane." + k + "ButtonText";
+            Object v = UIManager.get(key);
+            if (v instanceof String s) UIManager.put(key, opensuite.i18n.I18n.t(s));
+        }
         if (lcdContrast != null) UIManager.put(RenderingHints.KEY_TEXT_LCD_CONTRAST, lcdContrast);
 
         UIDefaults d = UIManager.getDefaults();

@@ -2,6 +2,7 @@ package opensuite.ui;
 
 import opensuite.core.ProjectOptions;
 import opensuite.core.SuiteContext;
+import opensuite.i18n.I18n;
 
 import javax.swing.*;
 import java.awt.*;
@@ -32,10 +33,10 @@ public final class OutOfScopeBanner extends JPanel {
         band.setBorder(Ui.pad(1, 10, 1, 8));
         super.add(band, BorderLayout.CENTER);
 
-        JLabel text = Ui.label("Logging of out-of-scope Proxy traffic is disabled");
+        JLabel text = Ui.label(I18n.t("Logging of out-of-scope Proxy traffic is disabled"));
         text.setIcon(ToolIcons.info());
         text.setIconTextGap(8);
-        JButton reenable = Ui.button("Re-enable", "Resume logging of out-of-scope traffic");
+        JButton reenable = Ui.button(I18n.t("Re-enable"), I18n.t("Resume logging of out-of-scope traffic"));
         reenable.addActionListener(e -> ctx.settings().setBool(ProjectOptions.LOG_OUT_OF_SCOPE, true));
         JPanel middle = new JPanel(new FlowLayout(FlowLayout.CENTER, 12, 0));
         middle.setOpaque(false);
@@ -48,7 +49,7 @@ public final class OutOfScopeBanner extends JPanel {
         close.setBorderPainted(false);
         close.setContentAreaFilled(false);
         close.setFocusable(false);
-        close.setToolTipText("hide this message");
+        close.setToolTipText(I18n.t("hide this message"));
         close.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
         close.addActionListener(e -> { dismissed = true; refresh(ctx); });
         band.add(close, BorderLayout.EAST);

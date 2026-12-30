@@ -80,6 +80,21 @@ public final class WsHistoryFilter {
         return caseSensitive ? text.contains(term) : text.toLowerCase(Locale.ROOT).contains(term.toLowerCase(Locale.ROOT));
     }
 
+    /** {@link #summary()} in the interface language; the English summary stays as it is for tests. */
+    public String displaySummary() {
+        if (java.util.Locale.ENGLISH.getLanguage().equals(opensuite.i18n.I18n.locale().getLanguage())) return summary();
+        List<String> parts = new ArrayList<>();
+        if (inScopeOnly) parts.add(opensuite.i18n.I18n.t("hiding out of scope items"));
+        if (hideOutgoing) parts.add(opensuite.i18n.I18n.t("hiding outgoing messages"));
+        if (hideIncoming) parts.add(opensuite.i18n.I18n.t("hiding incoming messages"));
+        if (!searchTerm.isEmpty()) parts.add(opensuite.i18n.I18n.t(searchNegative ? "hiding items matching \"{0}\"" : "showing only items matching \"{0}\"", searchTerm));
+        if (notesOnly) parts.add(opensuite.i18n.I18n.t("showing only items with notes"));
+        if (highlightedOnly) parts.add(opensuite.i18n.I18n.t("showing only highlighted items"));
+        if (!port.isBlank()) parts.add(opensuite.i18n.I18n.t("showing only port {0}", port.trim()));
+        if (parts.isEmpty()) return opensuite.i18n.I18n.t("Showing all items");
+        return String.join(opensuite.i18n.I18n.t("; "), parts);
+    }
+
     /** The words on the filter bar after "Filter settings: ". */
     public String summary() {
         List<String> parts = new ArrayList<>();

@@ -1,5 +1,7 @@
 package opensuite.comparer;
 
+
+import opensuite.i18n.I18n;
 import opensuite.core.Settings;
 import opensuite.ui.Theme;
 import opensuite.ui.Ui;
@@ -26,7 +28,7 @@ final class MaskDialog {
     /** The window, laid out and placed but not shown; {@code saved[0]} is set when OK keeps an answer. */
     static JDialog dialog(Component parent, Settings settings, boolean[] saved) {
         Window owner = parent == null ? null : SwingUtilities.getWindowAncestor(parent);
-        final JDialog d = new JDialog(owner, "Masks", Dialog.ModalityType.APPLICATION_MODAL);
+        final JDialog d = new JDialog(owner, I18n.t("Masks"), Dialog.ModalityType.APPLICATION_MODAL);
 
         Set<String> chosen = new HashSet<>(List.of(settings.get(CompareMask.PRESETS_KEY, "").split(",")));
         Map<String, JCheckBox> boxes = new LinkedHashMap<>();
@@ -55,15 +57,15 @@ final class MaskDialog {
         body.setLayout(new BoxLayout(body, BoxLayout.Y_AXIS));
         body.setBorder(Ui.pad(14, 18, 8, 18));
         JScrollPane customScroll = Ui.scroll(custom);
-        for (JComponent c : new JComponent[] { note, Ui.label("Mask these kinds of value:"), presets,
-                Ui.label("Mask what matches these regular expressions, one to a line:"), customScroll, problems }) {
+        for (JComponent c : new JComponent[] { note, Ui.label(I18n.t("Mask these kinds of value:")), presets,
+                Ui.label(I18n.t("Mask what matches these regular expressions, one to a line:")), customScroll, problems }) {
             c.setAlignmentX(Component.LEFT_ALIGNMENT);
             body.add(c);
             body.add(Box.createVerticalStrut(8));
         }
 
-        JButton ok = Ui.primaryButton("OK", "Keep these masks for the comparisons that follow");
-        JButton cancel = Ui.button("Cancel");
+        JButton ok = Ui.primaryButton(I18n.t("OK"), I18n.t("Keep these masks for the comparisons that follow"));
+        JButton cancel = Ui.button(I18n.t("Cancel"));
         ok.addActionListener(e -> {
             // A pattern that is not one is said on the window, which stays open until it is put right.
             List<String> bad = CompareMask.problems(custom.getText());

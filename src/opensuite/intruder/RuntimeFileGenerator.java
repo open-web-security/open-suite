@@ -1,5 +1,7 @@
 package opensuite.intruder;
 
+
+import opensuite.i18n.I18n;
 import opensuite.ui.Ui;
 
 import javax.swing.*;
@@ -14,15 +16,15 @@ import java.util.List;
 class RuntimeFileGenerator extends AbstractGenerator {
 
     private final JTextField pathField = Ui.field("");
-    private final JLabel countLabel = Ui.label("no file selected");
+    private final JLabel countLabel = Ui.label(I18n.t("no file selected"));
     private final JPanel panel;
     private int lines = -1;
 
     RuntimeFileGenerator() {
         pathField.setEditable(false);
-        JButton choose = Ui.button("select file ...");
+        JButton choose = Ui.button(I18n.t("select file ..."));
         choose.addActionListener(e -> choose());
-        panel = Ui.vbox(Ui.form("File:", Ui.row(pathField, choose)), countLabel);
+        panel = Ui.vbox(Ui.form(I18n.t("File:"), Ui.row(pathField, choose)), countLabel);
     }
 
     private void choose() {
@@ -40,7 +42,7 @@ class RuntimeFileGenerator extends AbstractGenerator {
             countLabel.setText(lines + " lines");
         } catch (Exception e) {
             lines = -1;
-            countLabel.setText("Could not read file");
+            countLabel.setText(I18n.t("Could not read file"));
         }
     }
 

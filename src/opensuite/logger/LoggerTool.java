@@ -1,5 +1,7 @@
 package opensuite.logger;
 
+
+import opensuite.i18n.I18n;
 import opensuite.core.*;
 import opensuite.ui.*;
 
@@ -30,7 +32,7 @@ public class LoggerTool implements ToolModule {
     @Override public String name() { return "logger"; }
 
     private volatile boolean loggingOn = true;
-    private final JLabel viewFilterLabel = Ui.label("View filter: showing all items");
+    private final JLabel viewFilterLabel = Ui.label(I18n.t("View filter: showing all items"));
 
     @Override public void init(SuiteContext ctx) {
         this.ctx = ctx;
@@ -68,14 +70,14 @@ public class LoggerTool implements ToolModule {
         // then the view filter with the search box and the table menu.
         int capMb = ctx.settings().getInt(opensuite.core.ProjectOptions.AUDIT_MEMORY_MB, opensuite.core.ProjectOptions.DEFAULT_AUDIT_MEMORY_MB);
         JButton capture = Ui.filterButton();
-        capture.setText("Capture filter: Logger memory limit set to " + capMb + "MB | Capturing requests up to 1MB; capturing responses up to 1MB");
+        capture.setText(I18n.t("Capture filter: Logger memory limit set to {0}MB | Capturing requests up to 1MB; capturing responses up to 1MB", capMb));
         capture.addActionListener(e -> opensuite.ui.SettingsDialog.open(ctx.frame(), ctx, "Suite > Performance"));
-        JCheckBox logging = Ui.switchBox("Logging on", true);
-        logging.setToolTipText("Pause or resume logging of new traffic");
+        JCheckBox logging = Ui.switchBox(I18n.t("Logging on"), true);
+        logging.setToolTipText(I18n.t("Pause or resume logging of new traffic"));
         logging.addActionListener(e -> loggingOn = logging.isSelected());
-        JButton help = opensuite.ui.Glyphs.button(opensuite.ui.Glyphs.help(), "About the Logger", () -> JOptionPane.showMessageDialog(ctx.frame(),
-                "All requests made by any tool, in real time. The capture filter limits what is stored; the view filter limits what is shown.",
-                "Logger", JOptionPane.INFORMATION_MESSAGE));
+        JButton help = opensuite.ui.Glyphs.button(opensuite.ui.Glyphs.help(), I18n.t("About the Logger"), () -> JOptionPane.showMessageDialog(ctx.frame(),
+                I18n.t("All requests made by any tool, in real time. The capture filter limits what is stored; the view filter limits what is shown."),
+                I18n.t("Logger"), JOptionPane.INFORMATION_MESSAGE));
         // The bars are 22px tall, the first 10px under the tab strip.
         logging.setBorder(Ui.pad(0, 2, 0, 6));
         help.setPreferredSize(new Dimension(help.getPreferredSize().width, Ui.tall(22)));
@@ -83,22 +85,22 @@ public class LoggerTool implements ToolModule {
         JPanel captureBar = Ui.filterBar(capture, logging, help);
         captureBar.setBorder(Ui.pad(10, 10, 5, 3));
 
-        viewFilterLabel.setText("View filter: Showing all items");
+        viewFilterLabel.setText(I18n.t("View filter: {0}", I18n.t("Showing all items")));
         JButton view = Ui.filterButton();
         view.setText(viewFilterLabel.getText());
         viewFilterLabel.addPropertyChangeListener("text", e -> view.setText(viewFilterLabel.getText()));
         view.addActionListener(e -> new opensuite.proxy.FilterDialog(SwingUtilities.getWindowAncestor(view), "Logger view filter",
                 viewFilter, false, () -> model.reapply()).setVisible(true));
         JTextField search = Ui.searchField(22);
-        search.setToolTipText("Show only entries containing this text");
+        search.setToolTipText(I18n.t("Show only entries containing this text"));
         search.getDocument().addDocumentListener(new SimpleDoc(() -> { filter = search.getText(); model.reapply(); }));
-        JButton kebab = opensuite.ui.Glyphs.menuButton("More", () -> {
+        JButton kebab = opensuite.ui.Glyphs.menuButton(I18n.t("More"), () -> {
             JPopupMenu m = opensuite.ui.TableLayoutMenu.build(table, rows());
             m.addSeparator();
-            JMenuItem export = new JMenuItem("Export log");
+            JMenuItem export = new JMenuItem(I18n.t("Export log"));
             export.setFont(Ui.PLAIN);
             export.addActionListener(e -> exportTraffic());
-            JMenuItem clear = new JMenuItem("Clear log");
+            JMenuItem clear = new JMenuItem(I18n.t("Clear log"));
             clear.setFont(Ui.PLAIN);
             clear.addActionListener(e -> { applyChanges(); model.clear(); });
             m.add(export);
@@ -135,13 +137,13 @@ public class LoggerTool implements ToolModule {
     private void exportTraffic() {
         List<LogEntry> entries = new ArrayList<>(model.shown);
         if (entries.isEmpty()) {
-            JOptionPane.showMessageDialog(ctx.frame(), "There is no traffic to export.",
-                    "export", JOptionPane.INFORMATION_MESSAGE);
+            JOptionPane.showMessageDialog(ctx.frame(), I18n.t("There is no traffic to export."),
+                    I18n.t("export"), JOptionPane.INFORMATION_MESSAGE);
             return;
         }
         Object[] options = {"CSV", "HAR", "Cancel"};
         int choice = JOptionPane.showOptionDialog(ctx.frame(), "Export " + entries.size()
-                        + " logged requests as:", "export traffic", JOptionPane.DEFAULT_OPTION,
+                        + " logged requests as:", I18n.t("export traffic"), JOptionPane.DEFAULT_OPTION,
                 JOptionPane.QUESTION_MESSAGE, null, options, options[0]);
         if (choice == 0) opensuite.report.Export.save(ctx.frame(), "opensuite-traffic.csv", opensuite.report.Export.trafficCsv(entries));
         else if (choice == 1) opensuite.report.Export.save(ctx.frame(), "opensuite-traffic.har", opensuite.report.Export.trafficHar(entries));
@@ -313,9 +315,9 @@ public class LoggerTool implements ToolModule {
         void reload(List<LogEntry> entries) { all.clear(); all.addAll(entries); reapply(); }
         private void refreshFilterLabel() {
             viewFilterLabel.setText(filter.isEmpty() && viewFilter.isEverything()
-                    ? "View filter: Showing all items"
-                    : filter.isEmpty() ? "View filter: " + viewFilter.summary()
-                    : "View filter: Showing " + shown.size() + " of " + all.size() + " items");
+                    ? I18n.t("View filter: {0}", I18n.t("Showing all items"))
+                    : filter.isEmpty() ? I18n.t("View filter: {0}", viewFilter.displaySummary())
+                    : I18n.t("View filter: Showing {0} of {1} items", shown.size(), all.size()));
         }
         LogEntry at(int r) { return (r >= 0 && r < shown.size()) ? shown.get(r) : null; }
 

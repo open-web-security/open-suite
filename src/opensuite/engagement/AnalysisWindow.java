@@ -4,6 +4,7 @@ import opensuite.core.HttpMessage;
 import opensuite.core.HttpService;
 import opensuite.core.LogEntry;
 import opensuite.core.SuiteContext;
+import opensuite.i18n.I18n;
 import opensuite.ui.Ui;
 
 import javax.swing.*;
@@ -85,7 +86,7 @@ public class AnalysisWindow extends JFrame {
                 "Number of parameters:", Ui.bold(String.valueOf(a.parameterInstances())),
                 "Number of unique parameter names:", Ui.bold(String.valueOf(a.parameters().size())));
         JPanel p = Ui.vbox(
-                Ui.heading("Summary"),
+                Ui.heading(I18n.t("Summary")),
                 Ui.note("A dynamic URL takes parameters; a static URL takes none. The parameter count gives a rough idea of how much work a thorough test of this part of the application will be."),
                 form);
         JPanel wrap = new JPanel(new BorderLayout());

@@ -1,5 +1,7 @@
 package opensuite.ui;
 
+
+import opensuite.i18n.I18n;
 import opensuite.engine.ScanConfig;
 import opensuite.engine.ScanConfigStore;
 
@@ -27,15 +29,15 @@ public class ConfigLibraryPanel extends OptionsPage {
         JScrollPane sp = Ui.scroll(table);
         sp.setPreferredSize(new Dimension(620, 200));
 
-        JButton refresh = Ui.button("Refresh", "Reload the saved configurations");
-        JButton remove = Ui.button("Remove", "delete the selected configuration");
+        JButton refresh = Ui.button(I18n.t("Refresh"), I18n.t("Reload the saved configurations"));
+        JButton remove = Ui.button(I18n.t("Remove"), I18n.t("delete the selected configuration"));
         refresh.addActionListener(e -> reload());
         remove.addActionListener(e -> {
             int r = table.getSelectedRow();
             if (r < 0) return;
             String name = String.valueOf(model.getValueAt(r, 0));
             if (JOptionPane.showConfirmDialog(this, "Remove the saved configuration \"" + name + "\"?",
-                    "Configuration library", JOptionPane.OK_CANCEL_OPTION) == JOptionPane.OK_OPTION) {
+                    I18n.t("Configuration library"), JOptionPane.OK_CANCEL_OPTION) == JOptionPane.OK_OPTION) {
                 ScanConfigStore.delete(name);
                 reload();
             }
@@ -46,9 +48,9 @@ public class ConfigLibraryPanel extends OptionsPage {
         row.add(sp, BorderLayout.CENTER);
 
         section("Saved scan configurations",
-                Ui.note("Configurations saved from the New scan wizard with Save. Load one from "
+                Ui.note(I18n.t("Configurations saved from the New scan wizard with Save. Load one from "
                         + "the wizard's Scan configuration step. They are stored in "
-                        + "~/.opensuite/scan-configs, one file per configuration."),
+                        + "~/.opensuite/scan-configs, one file per configuration.")),
                 row);
         reload();
     }

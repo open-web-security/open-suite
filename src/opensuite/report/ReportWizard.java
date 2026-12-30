@@ -1,5 +1,7 @@
 package opensuite.report;
 
+
+import opensuite.i18n.I18n;
 import opensuite.core.Issue;
 import opensuite.ui.Theme;
 import opensuite.ui.Ui;
@@ -23,40 +25,40 @@ public final class ReportWizard extends JDialog {
     private static final int PAGES = 6;
     private final CardLayout cards = new CardLayout();
     private final JPanel content = new JPanel(cards);
-    private final JButton back = Ui.button("Back"), next = Ui.primaryButton("Next", null), cancel = Ui.button("Cancel");
+    private final JButton back = Ui.button(I18n.t("Back")), next = Ui.primaryButton(I18n.t("Next"), null), cancel = Ui.button(I18n.t("Cancel"));
     private int step;
     private final List<Issue> issues;
     private final String baseName;
 
     // Format
-    private final JRadioButton asHtml = Ui.radio("Generate report (HTML)", true);
-    private final JRadioButton asXml = Ui.radio("Export issue data (XML)", false);
-    private final JCheckBox base64 = Ui.check("Base64-encode requests and responses", true);
+    private final JRadioButton asHtml = Ui.radio(I18n.t("Generate report (HTML)"), true);
+    private final JRadioButton asXml = Ui.radio(I18n.t("Export issue data (XML)"), false);
+    private final JCheckBox base64 = Ui.check(I18n.t("Base64-encode requests and responses"), true);
     // Details
-    private final JCheckBox background = Ui.check("Issue background", true), remediation = Ui.check("Remediation background", true),
-            references = Ui.check("References", true), detail = Ui.check("Issue detail (where applicable)", true),
-            remediationDetail = Ui.check("Remediation detail (where applicable)", true),
-            classifications = Ui.check("Vulnerability classifications (where applicable)", true);
+    private final JCheckBox background = Ui.check(I18n.t("Issue background"), true), remediation = Ui.check(I18n.t("Remediation background"), true),
+            references = Ui.check(I18n.t("References"), true), detail = Ui.check(I18n.t("Issue detail (where applicable)"), true),
+            remediationDetail = Ui.check(I18n.t("Remediation detail (where applicable)"), true),
+            classifications = Ui.check(I18n.t("Vulnerability classifications (where applicable)"), true);
     // Messages
     private final MessageChoice requests = new MessageChoice("requests"), responses = new MessageChoice("responses");
     // Types
     private final List<String> typeNames = new ArrayList<>();
     private final List<Integer> typeCounts = new ArrayList<>();
     private final List<Boolean> typeOn = new ArrayList<>();
-    private final JCheckBox falsePositives = Ui.check("Include false positives", false);
+    private final JCheckBox falsePositives = Ui.check(I18n.t("Include false positives"), false);
     // File and structure
     private final JTextField file = Ui.field(""), title = Ui.field("Open Suite Scanner Report");
     private final JComboBox<String> organise = new JComboBox<>(new String[]{"By type", "By severity", "By URL"});
     private final JComboBox<String> levels = new JComboBox<>(new String[]{"1", "2", "None"});
-    private final JCheckBox summaryTable = Ui.check("Summary table", true), summaryChart = Ui.check("Summary bar chart", true);
+    private final JCheckBox summaryTable = Ui.check(I18n.t("Summary table"), true), summaryChart = Ui.check(I18n.t("Summary bar chart"), true);
     // Progress
     private final JProgressBar bar = new JProgressBar(0, 100);
     private final JLabel done = Ui.label(" ");
 
     /** One of the two "how much of the message" choices. */
     private static final class MessageChoice {
-        final JRadioButton none, extract = Ui.radio("Include relevant extract", true), full = Ui.radio("Include full", false);
-        final JCheckBox limit = Ui.check("Limit to", false);
+        final JRadioButton none, extract = Ui.radio(I18n.t("Include relevant extract"), true), full = Ui.radio(I18n.t("Include full"), false);
+        final JCheckBox limit = Ui.check(I18n.t("Limit to"), false);
         final JSpinner bytes = new JSpinner(new SpinnerNumberModel(5000, 100, 10_000_000, 500));
         MessageChoice(String what) {
             none = Ui.radio("Do not include " + what, false);
@@ -66,7 +68,7 @@ public final class ReportWizard extends JDialog {
         JComponent panel(String heading) {
             JPanel lim = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 0));
             lim.setOpaque(false);
-            lim.add(limit); lim.add(bytes); lim.add(Ui.label("bytes"));
+            lim.add(limit); lim.add(bytes); lim.add(Ui.label(I18n.t("bytes")));
             JLabel h = Ui.label(heading);
             h.setFont(Ui.BOLD);
             return stack(h, none, extract, full, lim);
@@ -135,11 +137,12 @@ public final class ReportWizard extends JDialog {
         JTable t = new JTable(m);
         t.setFont(Ui.PLAIN);
         t.getTableHeader().setFont(Ui.PLAIN);
+        Ui.leftAlign(t);
         t.setRowHeight(22);
         t.setShowGrid(false);
         t.getColumnModel().getColumn(0).setMaxWidth(36);
         t.getColumnModel().getColumn(2).setMaxWidth(70);
-        JButton all = Ui.button("Select all"), none = Ui.button("Select none");
+        JButton all = Ui.button(I18n.t("Select all")), none = Ui.button(I18n.t("Select none"));
         all.addActionListener(e -> { for (int i = 0; i < typeOn.size(); i++) typeOn.set(i, true); m.fireTableDataChanged(); });
         none.addActionListener(e -> { for (int i = 0; i < typeOn.size(); i++) typeOn.set(i, false); m.fireTableDataChanged(); });
         JPanel buttons = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 0));
@@ -154,7 +157,7 @@ public final class ReportWizard extends JDialog {
     }
 
     private JComponent structurePanel() {
-        JButton choose = Ui.button("Select file...");
+        JButton choose = Ui.button(I18n.t("Select file..."));
         choose.addActionListener(e -> {
             JFileChooser fc = new opensuite.ui.FileChooser();
             fc.setSelectedFile(new File(file.getText().isBlank() ? baseName + (asHtml.isSelected() ? ".html" : ".xml") : file.getText()));
@@ -214,7 +217,7 @@ public final class ReportWizard extends JDialog {
         if (step == PAGES - 1) { dispose(); return; }
         if (step == PAGES - 2) {
             if (file.getText().isBlank()) {
-                JOptionPane.showMessageDialog(this, "Select a file for the report.", "Report issues", JOptionPane.WARNING_MESSAGE);
+                JOptionPane.showMessageDialog(this, I18n.t("Select a file for the report."), I18n.t("Report issues"), JOptionPane.WARNING_MESSAGE);
                 return;
             }
             go(step + 1);
@@ -245,7 +248,7 @@ public final class ReportWizard extends JDialog {
                     bar.setString("Report completed");
                     done.setText("Report completed: " + String.format("%,d", size) + " bytes written to " + target.getName());
                     cancel.setVisible(false);
-                    next.setText("Close");
+                    next.setText(I18n.t("Close"));
                 } catch (Exception e) {
                     bar.setValue(0);
                     bar.setString("Failed");

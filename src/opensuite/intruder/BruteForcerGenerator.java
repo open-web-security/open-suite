@@ -1,5 +1,7 @@
 package opensuite.intruder;
 
+
+import opensuite.i18n.I18n;
 import opensuite.ui.Ui;
 
 import javax.swing.*;
@@ -27,7 +29,7 @@ class BruteForcerGenerator extends AbstractGenerator {
         max.getDocument().addDocumentListener(dl);
 
         panel = Ui.vbox(
-                Ui.form("Character set:", charset, "Min length:", min, "Max length:", max));
+                Ui.form(I18n.t("Character set:"), charset, I18n.t("Min length:"), min, I18n.t("Max length:"), max));
     }
 
     private int min() { try { return Math.max(0, Integer.parseInt(min.getText().trim())); } catch (Exception e) { return 1; } }

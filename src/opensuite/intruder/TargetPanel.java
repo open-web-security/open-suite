@@ -1,5 +1,7 @@
 package opensuite.intruder;
 
+
+import opensuite.i18n.I18n;
 import opensuite.core.HttpService;
 import opensuite.ui.Ui;
 
@@ -15,16 +17,16 @@ import java.awt.*;
 public class TargetPanel extends JPanel {
 
     private final JTextField url = Ui.field("http://localhost:80");
-    private final JCheckBox updateHost = Ui.check("Update Host header to match target", true);
+    private final JCheckBox updateHost = Ui.check(I18n.t("Update Host header to match target"), true);
 
     public TargetPanel() {
         super(new BorderLayout(10, 0));
         setOpaque(false);
-        url.setToolTipText("URL of the target server for the attack");
+        url.setToolTipText(I18n.t("URL of the target server for the attack"));
         url.putClientProperty("JTextField.placeholderText", "https://host");
-        updateHost.setToolTipText("Update the request's Host header to match the target URL");
+        updateHost.setToolTipText(I18n.t("Update the request's Host header to match the target URL"));
         // A plain label, the field across the row, the tick at its end.
-        add(Ui.label("Target"), BorderLayout.WEST);
+        add(Ui.label(I18n.t("Target")), BorderLayout.WEST);
         add(url, BorderLayout.CENTER);
         updateHost.setBorder(Ui.pad(0, 2, 0, 2));
         updateHost.setIconTextGap(9);

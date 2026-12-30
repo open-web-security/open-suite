@@ -1,5 +1,7 @@
 package opensuite.scanner;
 
+
+import opensuite.i18n.I18n;
 import opensuite.core.Debug;
 import opensuite.core.SuiteContext;
 import opensuite.engine.ZapApi;
@@ -46,9 +48,9 @@ public class ActiveScanPanel extends JPanel {
         table.getColumnModel().getColumn(4).setCellEditor(new DefaultCellEditor(thrEd));
         Ui.distributeWidths(table, 60, 60, 420, 110, 110);
 
-        JButton enableAll = Ui.button("Enable all");
-        JButton disableAll = Ui.button("Disable all");
-        JButton refresh = Ui.button("Refresh");
+        JButton enableAll = Ui.button(I18n.t("Enable all"));
+        JButton disableAll = Ui.button(I18n.t("Disable all"));
+        JButton refresh = Ui.button(I18n.t("Refresh"));
         enableAll.addActionListener(e -> bulkEnabled(true));
         disableAll.addActionListener(e -> bulkEnabled(false));
         refresh.addActionListener(e -> load());
@@ -59,10 +61,10 @@ public class ActiveScanPanel extends JPanel {
         buttons.add(refresh); buttons.add(status);
 
         JTextArea note = Ui.note(
-            "Active (attack) rules of the scan engine (ZAP). Enable the "
+            I18n.t("Active (attack) rules of the scan engine (ZAP). Enable the "
             + "checks an audit should run, and set each rule's attack strength (how intensively it "
             + "probes) and alert threshold. The policy applies to scans launched from the "
-            + "dashboard.");
+            + "dashboard."));
         note.setBorder(Ui.pad(8, 10, 4, 10));
 
         JPanel head = new JPanel(new BorderLayout());
@@ -83,10 +85,10 @@ public class ActiveScanPanel extends JPanel {
         loadStarted = true;
         ZapEngine ze = ZapEngine.shared();
         if (ze == null || !ze.available()) {
-            status.setText("Scan engine (ZAP) not installed. Run ./fetch-zap.sh to install it.");
+            status.setText(I18n.t("Scan engine (ZAP) not installed. Run ./fetch-zap.sh to install it."));
             return;
         }
-        status.setText("Starting scan engine and loading active rules...");
+        status.setText(I18n.t("Starting scan engine and loading active rules..."));
         new Thread(() -> {
             try {
                 ze.start();

@@ -1,5 +1,7 @@
 package opensuite.intruder;
 
+
+import opensuite.i18n.I18n;
 import opensuite.core.Bytes;
 import opensuite.core.HttpMessage;
 import opensuite.core.HttpService;
@@ -49,11 +51,11 @@ public class PositionsPanel extends JPanel {
         }
     };
     private final JComboBox<AttackType> attackCombo = Ui.combo(AttackType.ordered());
-    private final JLabel highlightLabel = Ui.label("0 highlights");
-    private final JLabel posLabel = Ui.label("0 payload positions");
-    private final JLabel lenLabel = Ui.label("Length: 0");
+    private final JLabel highlightLabel = Ui.label(I18n.t("0 highlights"));
+    private final JLabel posLabel = Ui.label(I18n.t("0 payload positions"));
+    private final JLabel lenLabel = Ui.label(I18n.t("Length: 0"));
     private final JTextField editorSearch = Ui.field("");
-    private final JButton start = Ui.primaryButton("Start attack", "Launch the attack with the current configuration");
+    private final JButton start = Ui.primaryButton(I18n.t("Start attack"), I18n.t("Launch the attack with the current configuration"));
     /** Holds the target row supplied by the tool, under the attack type. */
     private final JPanel targetSlot = new JPanel(new BorderLayout());
 
@@ -73,8 +75,8 @@ public class PositionsPanel extends JPanel {
         area.setFont(Ui.MONO);
         area.setLineWrap(false);
         area.setMargin(new Insets(2, 5, 2, 4));
-        area.setToolTipText("Use the § marker to define the beginning and end of each payload "
-                + "position; the inserted payload will replace the text between the markers");
+        area.setToolTipText(I18n.t("Use the § marker to define the beginning and end of each payload "
+                + "position; the inserted payload will replace the text between the markers"));
         area.getDocument().addDocumentListener(new DocumentListener() {
             public void insertUpdate(DocumentEvent e)  { counts(); }
             public void removeUpdate(DocumentEvent e)  { counts(); }
@@ -85,36 +87,36 @@ public class PositionsPanel extends JPanel {
         // type stretched across the row and the orange Start attack at its right
         // end; the target row; then the Positions row with its marker buttons
         // directly above the request editor.
-        attackCombo.setToolTipText("The attack type determines the way in which payloads are "
-                + "assigned to payload positions");
+        attackCombo.setToolTipText(I18n.t("The attack type determines the way in which payloads are "
+                + "assigned to payload positions"));
         attackCombo.addActionListener(e -> fire());
         start.setIcon(circledPlay());
         start.setIconTextGap(10);
         start.setHorizontalAlignment(SwingConstants.LEFT);
         start.setBorder(BorderFactory.createEmptyBorder(3, 11, 3, 10));
         Ui.sized(start, 124);
-        JButton attackHelp = opensuite.ui.Glyphs.button(opensuite.ui.Glyphs.help(21, opensuite.ui.Theme.TEXT), "Intruder", null);
+        JButton attackHelp = opensuite.ui.Glyphs.button(opensuite.ui.Glyphs.help(21, opensuite.ui.Theme.TEXT), I18n.t("Intruder"), null);
         attackHelp.setBorder(null);
         attackHelp.addActionListener(e -> JOptionPane.showMessageDialog(this,
-                "Choose an attack type, mark the payload positions in the request below, "
-                + "then configure the payloads on the right and start the attack.", "Intruder", JOptionPane.INFORMATION_MESSAGE));
+                I18n.t("Choose an attack type, mark the payload positions in the request below, "
+                + "then configure the payloads on the right and start the attack."), I18n.t("Intruder"), JOptionPane.INFORMATION_MESSAGE));
         // Three bands of 52px on white, each with its controls 15px down.
         JPanel attackRow = band(new BorderLayout(10, 0));
         attackRow.add(attackHelp, BorderLayout.WEST);
         attackRow.add(attackCombo, BorderLayout.CENTER);
         attackRow.add(start, BorderLayout.EAST);
 
-        JButton addMark   = Ui.button("Add §", "Insert a payload marker");
-        JButton clearMark = Ui.button("Clear §", "Clear all payload markers");
-        JButton autoMark  = Ui.button("Auto §", "Automatically set a payload at each URL, "
-                + "cookie and body parameter");
+        JButton addMark   = Ui.button(I18n.t("Add §"), I18n.t("Insert a payload marker"));
+        JButton clearMark = Ui.button(I18n.t("Clear §"), I18n.t("Clear all payload markers"));
+        JButton autoMark  = Ui.button(I18n.t("Auto §"), I18n.t("Automatically set a payload at each URL, "
+                + "cookie and body parameter"));
         markButtons = new JButton[]{ addMark, clearMark, autoMark };
         addMark.addActionListener(e -> addMarker());
         clearMark.addActionListener(e -> clearMarkers());
         autoMark.addActionListener(e -> autoPlace());
         JPanel posRow = band(new FlowLayout(FlowLayout.LEFT, 0, 0));
         posRow.setBorder(Ui.pad(ROW_PAD, 15, ROW_PAD, 15));
-        JLabel posLabelHead = Ui.label("Positions");
+        JLabel posLabelHead = Ui.label(I18n.t("Positions"));
         posLabelHead.setPreferredSize(new Dimension(posLabelHead.getPreferredSize().width, Ui.tall(22)));
         posRow.add(posLabelHead);
         posRow.add(Box.createHorizontalStrut(10));
@@ -134,8 +136,8 @@ public class PositionsPanel extends JPanel {
         // steppers and search, then the three counts parted by rules.
         JPanel south = opensuite.ui.MessageEditor.searchBar(editorSearch,
                 () -> JOptionPane.showMessageDialog(this,
-                        "Select a value and press Add \u00a7 to mark it, or press Auto \u00a7 to mark every "
-                        + "parameter. Each marked pair is one payload position.", "Payload positions", JOptionPane.INFORMATION_MESSAGE),
+                        I18n.t("Select a value and press Add \u00a7 to mark it, or press Auto \u00a7 to mark every "
+                        + "parameter. Each marked pair is one payload position."), I18n.t("Payload positions"), JOptionPane.INFORMATION_MESSAGE),
                 b -> editorMenu().show(b, 0, b.getHeight()),
                 () -> step(-1), () -> step(1), highlightLabel, posLabel, lenLabel);
 
@@ -425,11 +427,11 @@ public class PositionsPanel extends JPanel {
     /** The editor settings the footer gear offers. */
     private JPopupMenu editorMenu() {
         JPopupMenu m = new JPopupMenu();
-        JCheckBoxMenuItem wrap = new JCheckBoxMenuItem("Wrap lines", area.getLineWrap());
+        JCheckBoxMenuItem wrap = new JCheckBoxMenuItem(I18n.t("Wrap lines"), area.getLineWrap());
         wrap.setFont(Ui.PLAIN);
         wrap.addActionListener(e -> area.setLineWrap(wrap.isSelected()));
         m.add(wrap);
-        JMenuItem reset = new JMenuItem("Clear payload positions");
+        JMenuItem reset = new JMenuItem(I18n.t("Clear payload positions"));
         reset.setFont(Ui.PLAIN);
         reset.addActionListener(e -> clearMarkers());
         m.add(reset);

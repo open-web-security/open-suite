@@ -1,5 +1,7 @@
 package opensuite.ui;
 
+
+import opensuite.i18n.I18n;
 import opensuite.core.Scope;
 
 import javax.swing.*;
@@ -18,7 +20,7 @@ import java.util.List;
  */
 public final class CustomScopePanel extends JPanel {
 
-    private final JCheckBox advanced = Ui.check("Use advanced scope control", false);
+    private final JCheckBox advanced = Ui.check(I18n.t("Use advanced scope control"), false);
     private final JTextArea includeText = new JTextArea(6, 50);
     private final JTextArea excludeText = new JTextArea(6, 50);
     private final RuleTable includeRules = new RuleTable(true);
@@ -35,12 +37,12 @@ public final class CustomScopePanel extends JPanel {
 
         JTabbedPane simple = new JTabbedPane();
         simple.setFont(Ui.PLAIN);
-        simple.addTab("Included URL prefixes", Ui.scroll(includeText));
-        simple.addTab("Excluded URL prefixes", Ui.scroll(excludeText));
+        simple.addTab(I18n.t("Included URL prefixes"), Ui.scroll(includeText));
+        simple.addTab(I18n.t("Excluded URL prefixes"), Ui.scroll(excludeText));
         JTabbedPane adv = new JTabbedPane();
         adv.setFont(Ui.PLAIN);
-        adv.addTab("Included URLs", includeRules);
-        adv.addTab("Excluded URLs", excludeRules);
+        adv.addTab(I18n.t("Included URLs"), includeRules);
+        adv.addTab(I18n.t("Excluded URLs"), excludeRules);
         body.setOpaque(false);
         body.add(simple, "simple");
         body.add(adv, "advanced");
@@ -109,7 +111,7 @@ public final class CustomScopePanel extends JPanel {
     }
 
     private void saveToLibrary() {
-        String name = JOptionPane.showInputDialog(this, "Name for this scope:", "Save to library", JOptionPane.PLAIN_MESSAGE);
+        String name = JOptionPane.showInputDialog(this, I18n.t("Name for this scope:"), I18n.t("Save to library"), JOptionPane.PLAIN_MESSAGE);
         if (name == null || name.isBlank()) return;
         LibraryDialog.write("scope", name.strip(), includeText.getText() + "\n--- exclude ---\n" + excludeText.getText());
     }
@@ -140,11 +142,11 @@ public final class CustomScopePanel extends JPanel {
             setBorder(Ui.pad(6, 0, 0, 0));
             Ui.styleTable(table);
             table.getColumnModel().getColumn(0).setMaxWidth(70);
-            JButton add = Ui.button("Add");
-            JButton edit = Ui.button("Edit");
-            JButton remove = Ui.button("Remove");
-            JButton paste = Ui.button("Paste URL");
-            JButton load = Ui.button("Load ...");
+            JButton add = Ui.button(I18n.t("Add"));
+            JButton edit = Ui.button(I18n.t("Edit"));
+            JButton remove = Ui.button(I18n.t("Remove"));
+            JButton paste = Ui.button(I18n.t("Paste URL"));
+            JButton load = Ui.button(I18n.t("Load ..."));
             add.addActionListener(e -> { Scope.Rule r = AddScopeUrlDialog.show(this, include, null); if (r != null) { rules.add(r); model.fireTableDataChanged(); } });
             edit.addActionListener(e -> { int i = table.getSelectedRow(); if (i >= 0 && AddScopeUrlDialog.show(this, include, rules.get(i)) != null) model.fireTableDataChanged(); });
             remove.addActionListener(e -> { int i = table.getSelectedRow(); if (i >= 0) { rules.remove(i); model.fireTableDataChanged(); } });

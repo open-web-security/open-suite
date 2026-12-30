@@ -1,5 +1,7 @@
 package opensuite.intruder;
 
+
+import opensuite.i18n.I18n;
 import opensuite.ui.SystemClipboard;
 import opensuite.ui.Ui;
 
@@ -33,12 +35,12 @@ final class ExpressionList {
         JScrollPane sp = Ui.scroll(table);
         sp.setPreferredSize(new Dimension(200, 150));
 
-        JButton paste = Ui.button("Paste");
-        JButton load = Ui.button("Load...", "Load expressions from a file, one per line");
-        JButton remove = Ui.button("Remove");
-        JButton clear = Ui.button("Clear");
-        JButton add = Ui.button("Add");
-        entry.putClientProperty("JTextField.placeholderText", "Enter a new item");
+        JButton paste = Ui.button(I18n.t("Paste"));
+        JButton load = Ui.button(I18n.t("Load..."), I18n.t("Load expressions from a file, one per line"));
+        JButton remove = Ui.button(I18n.t("Remove"));
+        JButton clear = Ui.button(I18n.t("Clear"));
+        JButton add = Ui.button(I18n.t("Add"));
+        entry.putClientProperty("JTextField.placeholderText", I18n.t("Enter a new item"));
         entry.putClientProperty(Ui.ITALIC_PLACEHOLDER, Boolean.TRUE);
         entry.setColumns(0);
         add.addActionListener(e -> addEntry());
@@ -103,7 +105,7 @@ final class ExpressionList {
             String line;
             while ((line = r.readLine()) != null) add(line);
         } catch (Exception ex) {
-            JOptionPane.showMessageDialog(panel, "Could not read the file: " + ex.getMessage(), "Load", JOptionPane.ERROR_MESSAGE);
+            JOptionPane.showMessageDialog(panel, "Could not read the file: " + ex.getMessage(), I18n.t("Load"), JOptionPane.ERROR_MESSAGE);
         }
     }
 

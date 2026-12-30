@@ -1,5 +1,7 @@
 package opensuite.proxy;
 
+
+import opensuite.i18n.I18n;
 import opensuite.ui.Glyphs;
 import opensuite.ui.LineGutter;
 import opensuite.ui.Theme;
@@ -36,37 +38,37 @@ final class RuleWindow {
         this.enabled = from == null || from.enabled;
         types = ws ? MatchReplaceRule.WS_TYPES : MatchReplaceRule.TYPES;
         String[] shown = new String[types.length];
-        for (int i = 0; i < types.length; i++) shown[i] = MatchReplaceRule.shown(types[i]);
+        for (int i = 0; i < types.length; i++) shown[i] = I18n.t(MatchReplaceRule.shown(types[i]));
         type = Ui.combo(shown);
         if (from != null) for (int i = 0; i < types.length; i++) if (types[i].equals(from.type)) type.setSelectedIndex(i);
         match = Ui.field(from == null ? "" : from.match);
         replace = Ui.field(from == null ? "" : from.replace);
         comment = Ui.field(from == null ? "" : from.comment);
-        regex = Ui.check("Regex match", from == null || !from.literal);
+        regex = Ui.check(I18n.t("Regex match"), from == null || !from.literal);
 
         if (ws) {
             for (JTextField f : new JTextField[] { match, replace, comment }) f.setColumns(30);
-            match.setToolTipText("Text to match in a message");
-            replace.setToolTipText("Replacement text");
+            match.setToolTipText(I18n.t("Text to match in a message"));
+            replace.setToolTipText(I18n.t("Replacement text"));
             original = modified = null;
             originalTitle = modifiedTitle = null;
             test = reset = null;
-            panel = Ui.form("Direction:", type, "Match:", match, "Replace:", replace, "Comment:", comment, "", regex);
+            panel = Ui.form(I18n.t("Direction:"), type, I18n.t("Match:"), match, I18n.t("Replace:"), replace, I18n.t("Comment:"), comment, "", regex);
             return;
         }
 
-        hint(match, "Text or regex to find; leave empty to add a header");
-        hint(replace, "Text to put in its place; leave empty to remove a matched header");
+        hint(match, I18n.t("Text or regex to find; leave empty to add a header"));
+        hint(replace, I18n.t("Text to put in its place; leave empty to remove a matched header"));
 
         // Settings mode and Script mode, as the history filter has them; rules written as scripts are not built yet.
         JPanel modes = Ui.segmented(i -> { }, "Settings mode", "Script mode");
         Component scriptMode = modes.getComponent(modes.getComponentCount() - 1);
         scriptMode.setEnabled(false);
-        if (scriptMode instanceof JComponent jc) jc.setToolTipText("Script mode: not yet implemented (" + Unbuilt.PROXY_MR_SCRIPT.code() + ")");
-        JButton help = Glyphs.button(Glyphs.help(20, Theme.TEXT), "About match and replace rules", () -> JOptionPane.showMessageDialog(panelOf(type),
-                "A rule changes each request or response that passes through the proxy and matches it.\n"
-              + "Choose what part it works on, what to find and what to put in its place, then try it on the sample below with Test.",
-                "Match and replace rule", JOptionPane.INFORMATION_MESSAGE));
+        if (scriptMode instanceof JComponent jc) jc.setToolTipText(I18n.t("Script mode: not yet implemented ({0})", Unbuilt.PROXY_MR_SCRIPT.code()));
+        JButton help = Glyphs.button(Glyphs.help(20, Theme.TEXT), I18n.t("About match and replace rules"), () -> JOptionPane.showMessageDialog(panelOf(type),
+                I18n.t("A rule changes each request or response that passes through the proxy and matches it.\n"
+              + "Choose what part it works on, what to find and what to put in its place, then try it on the sample below with Test."),
+                I18n.t("Match and replace rule"), JOptionPane.INFORMATION_MESSAGE));
         JPanel top = new JPanel(new BorderLayout());
         top.setOpaque(false);
         top.add(modes, BorderLayout.WEST);
@@ -75,10 +77,10 @@ final class RuleWindow {
         // The fields in two columns, each name above its input.
         JPanel fields = new JPanel(new GridLayout(2, 2, 12, 8));
         fields.setOpaque(false);
-        fields.add(labelled("Type", type));
-        fields.add(labelled("Comment", comment));
-        fields.add(labelled("Match", match));
-        fields.add(labelled("Replace", replace));
+        fields.add(labelled(I18n.t("Type"), type));
+        fields.add(labelled(I18n.t("Comment"), comment));
+        fields.add(labelled(I18n.t("Match"), match));
+        fields.add(labelled(I18n.t("Replace"), replace));
         JPanel regexRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
         regexRow.setOpaque(false);
         regexRow.add(regex);
@@ -88,10 +90,10 @@ final class RuleWindow {
         // The tester: the sample on the left with its reset mark and Test, the rule's work on the right.
         original = sampleArea(true);
         modified = sampleArea(false);
-        originalTitle = Ui.bold("Original request");
-        modifiedTitle = Ui.bold("Auto-modified request");
-        reset = Glyphs.button(Glyphs.reset(16, Theme.TEXT), "Put the sample back", this::resetSample);
-        test = Ui.button("Test", "Run the rule on the sample and show what it makes of it");
+        originalTitle = Ui.bold(I18n.t("Original request"));
+        modifiedTitle = Ui.bold(I18n.t("Auto-modified request"));
+        reset = Glyphs.button(Glyphs.reset(16, Theme.TEXT), I18n.t("Put the sample back"), this::resetSample);
+        test = Ui.button(I18n.t("Test"), I18n.t("Run the rule on the sample and show what it makes of it"));
         test.addActionListener(e -> testInBackground());
         JPanel leftHead = new JPanel(new BorderLayout(8, 0));
         leftHead.setOpaque(false);
@@ -126,8 +128,8 @@ final class RuleWindow {
     /** The headings name the rule's kind of message, and a change to the other kind brings a sample of that kind. */
     private void followType() {
         boolean response = !typed().appliesToRequest();
-        originalTitle.setText(response ? "Original response" : "Original request");
-        modifiedTitle.setText(response ? "Auto-modified response" : "Auto-modified request");
+        originalTitle.setText(response ? I18n.t("Original response") : I18n.t("Original request"));
+        modifiedTitle.setText(response ? I18n.t("Auto-modified response") : I18n.t("Auto-modified request"));
         if (response != sampleIsResponse) resetSample();
     }
 
@@ -218,7 +220,9 @@ final class RuleWindow {
      */
     static MatchReplaceRule ask(Component parent, MatchReplaceRule from, boolean ws) {
         RuleWindow w = new RuleWindow(from, ws);
-        String title = (from == null ? "Add" : "Edit") + (ws ? " WebSocket" : "") + " match/replace rule";
+        String title = from == null
+                ? (ws ? I18n.t("Add WebSocket match/replace rule") : I18n.t("Add match/replace rule"))
+                : (ws ? I18n.t("Edit WebSocket match/replace rule") : I18n.t("Edit match/replace rule"));
         if (ws) {
             if (JOptionPane.showConfirmDialog(parent, w.panel, title, JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE)
                     != JOptionPane.OK_OPTION || w.match.getText().isBlank()) return null;
@@ -226,12 +230,12 @@ final class RuleWindow {
         }
         // Cancel comes first and OK after it here. Option windows lay their buttons out last to first, so the choices are given in
         // that order.
-        String[] choices = { "OK", "Cancel" };
+        String[] choices = { I18n.t("OK"), I18n.t("Cancel") };
         JOptionPane pane = new JOptionPane(w.panel, JOptionPane.PLAIN_MESSAGE, JOptionPane.DEFAULT_OPTION, null, choices, choices[0]);
         JDialog dialog = pane.createDialog(parent, title);
         dialog.setResizable(true);
         dialog.setVisible(true);
         dialog.dispose();
-        return "OK".equals(pane.getValue()) ? w.typed() : null;
+        return I18n.t("OK").equals(pane.getValue()) ? w.typed() : null;
     }
 }

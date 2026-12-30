@@ -1,5 +1,7 @@
 package opensuite.intruder;
 
+
+import opensuite.i18n.I18n;
 import opensuite.ui.Ui;
 
 import javax.swing.*;
@@ -85,7 +87,7 @@ public class PayloadProcessor extends JPanel {
     private final RuleModel model = new RuleModel();
     private final JTable table = new JTable(model);
 
-    private final JCheckBox encodeOn = Ui.check("URL-encode these characters:", true);
+    private final JCheckBox encodeOn = Ui.check(I18n.t("URL-encode these characters:"), true);
     /**
      * The characters URL-encoded in a payload unless the list is changed. The space comes first: a payload with a space
      * in it (most injection word lists have them) would otherwise break the request line it is put into.
@@ -117,11 +119,11 @@ public class PayloadProcessor extends JPanel {
         JScrollPane sp = Ui.scroll(table);
         sp.setPreferredSize(new Dimension(200, 150));
 
-        JButton add    = Ui.button("Add", "Add a processing rule");
-        JButton edit   = Ui.button("Edit", "Edit the selected rule");
-        JButton remove = Ui.button("Remove", "Delete the selected rule");
-        JButton up     = Ui.button("Up", "Run the selected rule earlier");
-        JButton down   = Ui.button("Down", "Run the selected rule later");
+        JButton add    = Ui.button(I18n.t("Add"), I18n.t("Add a processing rule"));
+        JButton edit   = Ui.button(I18n.t("Edit"), I18n.t("Edit the selected rule"));
+        JButton remove = Ui.button(I18n.t("Remove"), I18n.t("Delete the selected rule"));
+        JButton up     = Ui.button(I18n.t("Up"), I18n.t("Run the selected rule earlier"));
+        JButton down   = Ui.button(I18n.t("Down"), I18n.t("Run the selected rule later"));
         add.addActionListener(e -> {
             Rule r = RuleDialog.show(this, null);
             if (r != null) { rules.add(r); model.fireTableDataChanged(); }
@@ -151,10 +153,10 @@ public class PayloadProcessor extends JPanel {
         encoding.add(Ui.form(encodeOn, urlChars), BorderLayout.NORTH);
 
         add(opensuite.ui.Sections.column(0,
-                opensuite.ui.Sections.fill(Ui.section("Payload processing",
-                        "Rules that process each payload in turn before it is used.", rulesRow)),
-                opensuite.ui.Sections.fill(Ui.section("Payload encoding",
-                        "URL-encode the characters given here in the finished payload, so that it travels safely in an HTTP request.", encoding))), BorderLayout.CENTER);
+                opensuite.ui.Sections.fill(Ui.section(I18n.t("Payload processing"),
+                        I18n.t("Rules that process each payload in turn before it is used."), rulesRow)),
+                opensuite.ui.Sections.fill(Ui.section(I18n.t("Payload encoding"),
+                        I18n.t("URL-encode the characters given here in the finished payload, so that it travels safely in an HTTP request."), encoding))), BorderLayout.CENTER);
     }
 
     private boolean allEnabled() {
@@ -166,7 +168,7 @@ public class PayloadProcessor extends JPanel {
     /** The Enabled column's title: a tick box, then the word. */
     private final class EnabledHeader extends JCheckBox implements javax.swing.table.TableCellRenderer {
         EnabledHeader() {
-            super("Enabled");
+            super(I18n.t("Enabled"));
             setFont(Ui.PLAIN);
             setOpaque(true);
             setBackground(opensuite.ui.Theme.HEADER);
@@ -389,9 +391,9 @@ public class PayloadProcessor extends JPanel {
             fields.add(card(), PICK);
             fields.add(card(row("Prefix:", prefix)), Kind.PREFIX.name());
             fields.add(card(row("Suffix:", suffix)), Kind.SUFFIX.name());
-            fields.add(card(Ui.form("Match regex:", match, "Replace with:", replace)), Kind.MATCH_REPLACE.name());
-            fields.add(card(Ui.form("From:", from, "Length:", length)), Kind.SUBSTRING.name());
-            fields.add(card(Ui.form("From:", rfrom, "Length:", rlength)), Kind.REVERSE_SUBSTRING.name());
+            fields.add(card(Ui.form(I18n.t("Match regex:"), match, I18n.t("Replace with:"), replace)), Kind.MATCH_REPLACE.name());
+            fields.add(card(Ui.form(I18n.t("From:"), from, I18n.t("Length:"), length)), Kind.SUBSTRING.name());
+            fields.add(card(Ui.form(I18n.t("From:"), rfrom, I18n.t("Length:"), rlength)), Kind.REVERSE_SUBSTRING.name());
             fields.add(card(cases), Kind.CASE.name());
             fields.add(card(encodings), Kind.ENCODE.name());
             fields.add(card(decodings), Kind.DECODE.name());
@@ -400,10 +402,10 @@ public class PayloadProcessor extends JPanel {
             fields.add(card(row("Match regex:", skip)), Kind.SKIP.name());
             fields.add(card(row("Select processor:", processors)), Kind.EXTENSION.name());
             fields.add(card(row("Placeholder to replace:", basePlaceholder)), Kind.BASE.name());
-            fields.add(card(Ui.form("Placeholder regex to replace:", collabPlaceholder,
-                    "Include Collaborator server location:", location)), Kind.COLLABORATOR.name());
+            fields.add(card(Ui.form(I18n.t("Placeholder regex to replace:"), collabPlaceholder,
+                    I18n.t("Include Collaborator server location:"), location)), Kind.COLLABORATOR.name());
 
-            JButton ok = Ui.button("OK", null), cancel = Ui.button("Cancel", null);
+            JButton ok = Ui.button(I18n.t("OK"), null), cancel = Ui.button(I18n.t("Cancel"), null);
             Dimension buttonSize = new Dimension(86, 26 + 2 * Ui.fontGrowth());
             ok.setPreferredSize(buttonSize); cancel.setPreferredSize(buttonSize);
             Runnable showCard = () -> {
@@ -423,7 +425,7 @@ public class PayloadProcessor extends JPanel {
             middle.add(fields, BorderLayout.CENTER);
             JPanel top = new JPanel(new BorderLayout(0, 18));
             top.setOpaque(false);
-            top.add(Ui.label("Enter the details of the payload processing rule."), BorderLayout.NORTH);
+            top.add(Ui.label(I18n.t("Enter the details of the payload processing rule.")), BorderLayout.NORTH);
             top.add(middle, BorderLayout.CENTER);
             JPanel buttons = new JPanel(new FlowLayout(FlowLayout.RIGHT, 6, 0));
             buttons.setOpaque(false);

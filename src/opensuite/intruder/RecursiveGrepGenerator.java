@@ -1,5 +1,7 @@
 package opensuite.intruder;
 
+
+import opensuite.i18n.I18n;
 import opensuite.ui.Ui;
 
 import javax.swing.*;
@@ -15,8 +17,8 @@ class RecursiveGrepGenerator extends AbstractGenerator {
     private final JTextField endAt = Ui.field("");
     private final JTextField regex = Ui.field("");
     private final JTextField max = Ui.shortField(String.valueOf(RecursiveGrepChain.DEFAULT_LIMIT));
-    private final JCheckBox stopOnDuplicate = Ui.check("Stop if the same payload comes twice in a row", true);
-    private final JCheckBox excludeHeaders = Ui.check("Exclude HTTP headers", false);
+    private final JCheckBox stopOnDuplicate = Ui.check(I18n.t("Stop if the same payload comes twice in a row"), true);
+    private final JCheckBox excludeHeaders = Ui.check(I18n.t("Exclude HTTP headers"), false);
     private final JPanel panel;
 
     RecursiveGrepGenerator() {
@@ -28,20 +30,20 @@ class RecursiveGrepGenerator extends AbstractGenerator {
         for (JTextField f : new JTextField[] {initial, startAfter, endAt, regex, max}) f.getDocument().addDocumentListener(dl);
         stopOnDuplicate.addActionListener(e -> fire());
         excludeHeaders.addActionListener(e -> fire());
-        regex.putClientProperty("JTextField.placeholderText", "Instead of the two above: the first group is the payload");
+        regex.putClientProperty("JTextField.placeholderText", I18n.t("Instead of the two above: the first group is the payload"));
         panel = Ui.vbox(
-                Ui.form("Initial payload:", initial,
-                        "Next payload starts after:", startAfter,
-                        "and ends at:", endAt,
-                        "Regular expression:", regex,
-                        "Maximum requests:", max),
+                Ui.form(I18n.t("Initial payload:"), initial,
+                        I18n.t("Next payload starts after:"), startAfter,
+                        I18n.t("and ends at:"), endAt,
+                        I18n.t("Regular expression:"), regex,
+                        I18n.t("Maximum requests:"), max),
                 stopOnDuplicate,
                 excludeHeaders,
-                Ui.note("Each request's response is searched for the next payload. Requests are sent one at a time, "
+                Ui.note(I18n.t("Each request's response is searched for the next payload. Requests are sent one at a time, "
                         + "whatever the resource pool allows. In a Sniper attack each position starts again from the initial "
                         + "payload, and the maximum is for each position. In a Pitchfork attack the other positions move on one payload for "
                         + "every request, and the attack ends when any of them runs out. In a Cluster bomb attack the chain runs "
-                        + "to its end for each combination of the other positions' payloads; only one position may use it. Without an end, the payload runs to the end of the line."));
+                        + "to its end for each combination of the other positions' payloads; only one position may use it. Without an end, the payload runs to the end of the line.")));
     }
 
     /** The panel's fields as settings. */

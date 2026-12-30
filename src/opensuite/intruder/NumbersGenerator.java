@@ -1,5 +1,7 @@
 package opensuite.intruder;
 
+
+import opensuite.i18n.I18n;
 import opensuite.ui.Ui;
 
 import javax.swing.*;
@@ -17,10 +19,10 @@ class NumbersGenerator extends AbstractGenerator {
     private final JTextField from = Ui.shortField("1");
     private final JTextField to   = Ui.shortField("100");
     private final JTextField step = Ui.shortField("1");
-    private final JRadioButton sequential = Ui.radio("sequential", true);
-    private final JRadioButton random     = Ui.radio("random", false);
-    private final JRadioButton decimal     = Ui.radio("decimal", true);
-    private final JRadioButton hex         = Ui.radio("hex", false);
+    private final JRadioButton sequential = Ui.radio(I18n.t("sequential"), true);
+    private final JRadioButton random     = Ui.radio(I18n.t("random"), false);
+    private final JRadioButton decimal     = Ui.radio(I18n.t("decimal"), true);
+    private final JRadioButton hex         = Ui.radio(I18n.t("hex"), false);
     private final JPanel panel;
 
     NumbersGenerator() {
@@ -39,7 +41,7 @@ class NumbersGenerator extends AbstractGenerator {
         step.getDocument().addDocumentListener(dl);
 
         panel = Ui.vbox(
-                Ui.form("From:", from, "To:", to, "Step:", step),
+                Ui.form(I18n.t("From:"), from, I18n.t("To:"), to, I18n.t("Step:"), step),
                 Ui.row(sequential, random),
                 Ui.row(decimal, hex));
     }
