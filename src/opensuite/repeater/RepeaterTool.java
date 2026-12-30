@@ -2021,6 +2021,9 @@ public class RepeaterTool implements ToolModule {
             worker.start();
         }
 
+        /** True while a send asked for through {@link RepeaterControl} is being prepared: the person's stored logins are not offered. */
+        private boolean byAgent;
+
         /** Told when the send now out has ended, however it ended; set and cleared on the event thread. */
         private java.util.concurrent.CompletableFuture<RepeaterControl.Sent> told;
 
@@ -2028,7 +2031,8 @@ public class RepeaterTool implements ToolModule {
         java.util.concurrent.CompletableFuture<RepeaterControl.Sent> sendAndTell() {
             java.util.concurrent.CompletableFuture<RepeaterControl.Sent> answer = new java.util.concurrent.CompletableFuture<>();
             told = answer;
-            sendNow(null, false);
+            byAgent = true;
+            try { sendNow(null, false); } finally { byAgent = false; }
             if (!sending()) tell(false, 0, null, 0);
             return answer;
         }
@@ -2132,6 +2136,8 @@ public class RepeaterTool implements ToolModule {
             opt.streamTimeoutMs = (int) Math.min(Integer.MAX_VALUE, Math.max(0, seconds) * 1000L);
             opt.session = ctx.sessions();
             opt.sessionTool = "repeater";
+            // The person's stored platform logins are theirs, not an agent's to spend (as for an agent's direct send).
+            if (byAgent) opt.platformAuth = false;
             opt.mode = chosen == HttpMode.HTTP_2 && on(RepeaterSettingsPanel.ALPN_OVERRIDE) ? HttpMode.HTTP_2_IGNORE_ALPN : chosen;
 
             return new Prepared(svc, req, opt);
