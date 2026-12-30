@@ -98,7 +98,9 @@ public class ScopeEditor extends JPanel {
      * Cancel. Returns the rule, or null when cancelled or not a URL.
      */
     public static Scope.Rule prefixDialog(Component parent, boolean include, Scope.Rule editing) {
-        String title = (editing == null ? "Add" : "Edit") + " prefix for " + (include ? "in-scope" : "out-of-scope") + " URLs";
+        String title = editing == null
+                ? (include ? I18n.t("Add prefix for in-scope URLs") : I18n.t("Add prefix for out-of-scope URLs"))
+                : (include ? I18n.t("Edit prefix for in-scope URLs") : I18n.t("Edit prefix for out-of-scope URLs"));
         JTextField prefix = Ui.field(editing == null ? "" : editing.prefix);
         JCheckBox subdomains = Ui.check(I18n.t("Include subdomains"), editing != null && editing.subdomains);
         JButton paste = Ui.button(I18n.t("Paste URL"), I18n.t("fill the prefix from the clipboard"));
@@ -214,7 +216,7 @@ public class ScopeEditor extends JPanel {
                         if (addUrl(line)) n++;
                     }
                 } catch (Exception ex) {
-                    JOptionPane.showMessageDialog(this, "Could not read the file: " + ex.getMessage(),
+                    JOptionPane.showMessageDialog(this, I18n.t("Could not read the file: {0}", ex.getMessage()),
                             I18n.t("Load URLs"), JOptionPane.WARNING_MESSAGE);
                     return;
                 }

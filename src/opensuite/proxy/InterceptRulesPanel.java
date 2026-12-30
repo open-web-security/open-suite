@@ -83,7 +83,7 @@ final class InterceptRulesPanel extends JPanel {
 
     /** Said in red beside the switch when nothing is being held. */
     private void refreshMasterNote(ProxyServer server) {
-        masterNote.setText(server.interceptingEnabled ? "" : "Master interception is turned off");
+        masterNote.setText(server.interceptingEnabled ? "" : I18n.t("Master interception is turned off"));
     }
 
     private void move(int delta) {
@@ -107,9 +107,9 @@ final class InterceptRulesPanel extends JPanel {
             return switch (c) {
                 case 0 -> rule.enabled;
                 // The first rule starts the chain, so it has no operator.
-                case 1 -> r == 0 ? "" : Ui.sentence(rule.booleanOp);
-                case 2 -> Ui.sentence(rule.matchItem);
-                case 3 -> Ui.sentence(rule.relationship);
+                case 1 -> r == 0 ? "" : I18n.t(Ui.sentence(rule.booleanOp));
+                case 2 -> I18n.t(Ui.sentence(rule.matchItem));
+                case 3 -> I18n.t(Ui.sentence(rule.relationship));
                 default -> rule.condition;
             };
         }

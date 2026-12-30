@@ -88,8 +88,8 @@ public final class ProjectPages {
         health.addActionListener(e -> {
             String err = collab.start();
             JOptionPane.showMessageDialog(health, err == null
-                    ? "Health check passed. Registered with " + collab.serverUrl() + "\nPayload host: " + collab.payloadHost()
-                    : "Health check failed: " + err, I18n.t("Collaborator health check"), err == null ? JOptionPane.INFORMATION_MESSAGE : JOptionPane.WARNING_MESSAGE);
+                    ? I18n.t("Health check passed. Registered with {0}\nPayload host: {1}", collab.serverUrl(), collab.payloadHost())
+                    : I18n.t("Health check failed: {0}", err), I18n.t("Collaborator health check"), err == null ? JOptionPane.INFORMATION_MESSAGE : JOptionPane.WARNING_MESSAGE);
         });
         Ui.sizedAlike(316, server, polling, token);
         JLabel[] labels = { opensuite.ui.Sections.caption(I18n.t("Server location:")), opensuite.ui.Sections.caption(I18n.t("Polling location (optional):")),
@@ -140,8 +140,8 @@ public final class ProjectPages {
             @Override public String getColumnName(int c) { return cols[c]; }
             @Override public Object getValueAt(int r, int c) {
                 ResourcePool x = ResourcePool.all().get(r);
-                return switch (c) { case 0 -> x.name(); case 1 -> "0"; case 2 -> x.limitConcurrent() ? String.valueOf(x.concurrent()) : "Unlimited";
-                    case 3 -> x.requestDelayText(); case 4 -> x.randomDelayText(); case 5 -> x.delayIncrementText(); default -> x.autoThrottleText(); };
+                return switch (c) { case 0 -> opensuite.core.ResourcePool.DEFAULT_NAME.equals(x.name()) ? I18n.t(opensuite.core.ResourcePool.DEFAULT_NAME) : x.name(); case 1 -> "0"; case 2 -> x.limitConcurrent() ? String.valueOf(x.concurrent()) : I18n.t("Unlimited");
+                    case 3 -> x.requestDelayText(); case 4 -> I18n.t(x.randomDelayText()); case 5 -> x.delayIncrementText(); default -> I18n.t(x.autoThrottleText()); };
             }
         };
         PoolsTable() {
@@ -177,11 +177,11 @@ public final class ProjectPages {
             JCheckBox throttle = Ui.check(I18n.t("Automatic throttling"), x.throttleOn());
             JCheckBox t429 = Ui.check("429", x.throttle429()), t503 = Ui.check("503", x.throttle503());
             JTextField other = Ui.field(x.throttleOther());
-            JPanel form = Ui.vbox(Ui.row(Ui.label(I18n.t("Name:")), name), Ui.row(limit, conc), Ui.row(delayOn, delay, Ui.label("ms")),
-                    OptionsPage.indent(Ui.vbox(fixed, random, Ui.row(inc, incMs, Ui.label("ms"))), 24),
+            JPanel form = Ui.vbox(Ui.row(Ui.label(I18n.t("Name:")), name), Ui.row(limit, conc), Ui.row(delayOn, delay, Ui.label(I18n.t("ms"))),
+                    OptionsPage.indent(Ui.vbox(fixed, random, Ui.row(inc, incMs, Ui.label(I18n.t("ms")))), 24),
                     throttle, OptionsPage.indent(Ui.row(t429, t503, Ui.label(I18n.t("Other:")), other), 24));
             form.setBorder(Ui.pad(10, 10, 10, 10));
-            int ok = JOptionPane.showConfirmDialog(this, form, editing == null ? "New resource pool" : "Edit resource pool", JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE);
+            int ok = JOptionPane.showConfirmDialog(this, form, editing == null ? I18n.t("New resource pool") : I18n.t("Edit resource pool"), JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE);
             if (ok != JOptionPane.OK_OPTION) return null;
             if (editing == null || !ResourcePool.DEFAULT_NAME.equals(x.name())) x.setName(name.getText().strip().isEmpty() ? "Resource pool" : name.getText().strip());
             x.setLimitConcurrent(limit.isSelected()); x.setConcurrent((Integer) conc.getValue());
@@ -205,7 +205,7 @@ public final class ProjectPages {
         Ui.sized(mins, 54);
         auto.setBorder(Ui.pad(0, 2, 0, 0));
         for (JCheckBox c : new JCheckBox[]{inScope, progress, delete}) c.setPreferredSize(new Dimension(c.getPreferredSize().width, 20));
-        String why = "This is a temporary project, which is never written to disk. Open or create a disk project to enable backups.";
+        String why = I18n.t("This is a temporary project, which is never written to disk. Open or create a disk project to enable backups.");
         for (JComponent c : new JComponent[]{auto, mins, inScope, progress, delete}) {
             c.setEnabled(disk);
             if (!disk) c.setToolTipText(why);
@@ -231,7 +231,7 @@ public final class ProjectPages {
         java.util.List<JCheckBox> boxes = new java.util.ArrayList<>();
         java.util.List<Component> rows = new java.util.ArrayList<>();
         for (int i = 0; i < tools.length; i++) {
-            JLabel label = opensuite.ui.Sections.caption(names[i]);
+            JLabel label = opensuite.ui.Sections.caption(I18n.t(names[i]));
             label.setPreferredSize(new Dimension(nameW, rowH));
             JCheckBox req = logBox(s, tools[i], false), resp = logBox(s, tools[i], true);
             req.setPreferredSize(new Dimension(reqW, rowH));
@@ -259,13 +259,13 @@ public final class ProjectPages {
      */
     private static JCheckBox logBox(Settings s, String tool, boolean response) {
         String key = opensuite.core.TrafficLog.key(tool, response), fileKey = opensuite.core.TrafficLog.fileKey(tool, response);
-        JCheckBox box = Ui.check(response ? "Responses" : "Requests", "true".equals(s.get(key, "false")));
-        Runnable tip = () -> box.setToolTipText(box.isSelected() ? "Logging to " + s.get(fileKey, "") : null);
+        JCheckBox box = Ui.check(response ? I18n.t("Responses") : I18n.t("Requests"), "true".equals(s.get(key, "false")));
+        Runnable tip = () -> box.setToolTipText(box.isSelected() ? I18n.t("Logging to {0}", s.get(fileKey, "")) : null);
         tip.run();
         box.addActionListener(e -> {
             if (!box.isSelected()) { s.set(key, "false"); tip.run(); return; }
             JFileChooser fc = new opensuite.ui.FileChooser();
-            fc.setDialogTitle("Select a log file");
+            fc.setDialogTitle(I18n.t("Select a log file"));
             String before = s.get(fileKey, "");
             if (!before.isBlank()) fc.setSelectedFile(new java.io.File(before));
             if (fc.showSaveDialog(SwingUtilities.getWindowAncestor(box)) != JFileChooser.APPROVE_OPTION) { box.setSelected(false); return; }

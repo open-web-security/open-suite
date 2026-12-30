@@ -142,7 +142,7 @@ public class SettingsPage extends OptionsPage {
         String cur = s.get(key, def);
         for (int i = 0; i < labels.length; i++) {
             final String v = values[i];
-            out[i] = Ui.radio(labels[i], v.equals(cur));
+            out[i] = Ui.radio(I18n.t(labels[i]), v.equals(cur));
             out[i].addItemListener(e -> { if (out2(out, v, values).isSelected()) s.set(key, v); });
             g.add(out[i]);
         }
@@ -174,7 +174,7 @@ public class SettingsPage extends OptionsPage {
     public static JComponent[] path(Settings s, String key, String def, boolean folder, String buttonText, int width) {
         JTextField f = text(s, key, def, 40);
         if (width > 0) Ui.sized(f, width);   // a field grows in proportion to the font
-        JButton pick = Ui.button(buttonText);
+        JButton pick = Ui.button(I18n.t(buttonText));
         pick.addActionListener(e -> {
             JFileChooser fc = new opensuite.ui.FileChooser(f.getText().isBlank() ? System.getProperty("user.home") : f.getText());
             if (folder) fc.setFileSelectionMode(JFileChooser.DIRECTORIES_ONLY);
@@ -262,7 +262,7 @@ public class SettingsPage extends OptionsPage {
             radios[i].setIconTextGap(radios[i].getIconTextGap() + 3);
             row.add(radios[i]);
         }
-        JLabel head = opensuite.ui.Sections.caption(caption);
+        JLabel head = opensuite.ui.Sections.caption(I18n.t(caption));
         // Measured: the caption is 13px with 14 beneath it, 17 and 15 at the usual 13px.
         head.setPreferredSize(new Dimension(head.getPreferredSize().width, 13 + 2 * Ui.fontGrowth()));
         return opensuite.ui.Sections.column(0, head, opensuite.ui.Sections.gap(14 + Ui.fontGrowth() / 2), row);
@@ -284,7 +284,7 @@ public class SettingsPage extends OptionsPage {
         boolean big = Ui.fontGrowth() > 0;
         JPanel p = new JPanel(big ? new FlowLayout(FlowLayout.LEFT, 0, 0) : new FlowLayout(FlowLayout.LEFT, 6, 2));
         p.setOpaque(false);
-        JLabel l = Ui.label(label);
+        JLabel l = Ui.label(I18n.t(label));
         if (big) l.setBorder(Ui.pad(0, 0, 0, 10));
         p.add(l);
         for (Component c : items) p.add(c);

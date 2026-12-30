@@ -81,7 +81,7 @@ class TlsPassThroughPanel extends JPanel {
         if (row >= cur.size()) return;
         String v = (String) JOptionPane.showInputDialog(this,
                 I18n.t("Host, with an optional port (for example *.example.com or api.example.com:8443):"),
-                row < 0 ? "Add TLS pass-through target" : "Edit TLS pass-through target",
+                row < 0 ? I18n.t("Add TLS pass-through target") : I18n.t("Edit TLS pass-through target"),
                 JOptionPane.PLAIN_MESSAGE, null, null, row < 0 ? "" : cur.get(row));
         if (v == null) return;
         v = TlsPassThrough.normalise(v);

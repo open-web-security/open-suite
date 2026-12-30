@@ -590,7 +590,7 @@ public class MessageEditor extends JPanel {
             if (ctx != null) ctx.settings().setBool(REFLECTIONS_SETTING, reflectToggle.isSelected());
             refreshReflections();
         });
-        JButton hide = cell(hideIcon(false), 28, HIDE_TIP, this::toggleHideHeaders);
+        JButton hide = cell(hideIcon(false), 28, I18n.t(HIDE_TIP), this::toggleHideHeaders);
         hideHeaders = hide;
         syncHideButton();
         wrapToggle = new JToggleButton((Icon) null, true) {
@@ -624,8 +624,8 @@ public class MessageEditor extends JPanel {
         });
         rawArea.setLineWrap(true);
         rawArea.setWrapStyleWord(false);
-        JButton nl = cell(boxed(textGlyph("\\n", false, false)), 28, "Show line endings", () -> { showNewlines = !showNewlines; refreshViews(); });
-        JButton menu = cell(Glyphs.hamburger(14, Theme.TEXT), 26, "Actions", null);
+        JButton nl = cell(boxed(textGlyph("\\n", false, false)), 28, I18n.t("Show line endings"), () -> { showNewlines = !showNewlines; refreshViews(); });
+        JButton menu = cell(Glyphs.hamburger(14, Theme.TEXT), 26, I18n.t("Actions"), null);
         menu.addActionListener(e -> buildMenu().show(menu, 0, menu.getHeight()));
         bar.add(reflectToggle);
         bar.add(hide);
@@ -879,7 +879,7 @@ public class MessageEditor extends JPanel {
         p.setPreferredSize(new Dimension(10, usual ? 48 : 46));
         JPanel left = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
         left.setOpaque(false);
-        JButton help = footMark(Glyphs.help(usual ? 21 : 20, Theme.TEXT), "Help", onHelp);
+        JButton help = footMark(Glyphs.help(usual ? 21 : 20, Theme.TEXT), I18n.t("Help"), onHelp);
         JButton gear = footMark(Glyphs.gear(20, Theme.TEXT), I18n.t("Settings"), null);
         if (usual) {
             help.setPreferredSize(new Dimension(29, 23));
@@ -889,9 +889,9 @@ public class MessageEditor extends JPanel {
         left.add(help);
         left.add(gear);
         left.add(Box.createHorizontalStrut(3));
-        left.add(stepButton(3, "Previous match", onPrev));
+        left.add(stepButton(3, I18n.t("Previous match"), onPrev));
         left.add(Box.createHorizontalStrut(5));
-        left.add(stepButton(0, "Next match", onNext));
+        left.add(stepButton(0, I18n.t("Next match"), onNext));
         p.add(vcentre(left), BorderLayout.WEST);
         field.setColumns(0);
         field.putClientProperty("JTextField.placeholderText", I18n.t("Search"));
@@ -1261,7 +1261,7 @@ public class MessageEditor extends JPanel {
         hideHeaders.setIcon(hideIcon(hidingHeaders()));
         hideHeaders.setDisabledIcon(boxed(eyeOffIcon(faint(), 1)));   // a mark of our own drawing is not greyed for us
         hideHeaders.setEnabled(canHideHeaders() && pretty);
-        hideHeaders.setToolTipText(editable && !headerless ? HIDE_TIP + ": not yet implemented in a message that is being edited (" + Unbuilt.EDITOR_HIDE_EDITING.code() + ")" : HIDE_TIP);
+        hideHeaders.setToolTipText(editable && !headerless ? I18n.t("{0}: not yet implemented in a message that is being edited ({1})", I18n.t(HIDE_TIP), Unbuilt.EDITOR_HIDE_EDITING.code()) : I18n.t(HIDE_TIP));
     }
 
     /** The colour of a mark that cannot be used: the text colour of the theme, faint. */

@@ -476,6 +476,12 @@ public final class Theme {
         if (opensuite.core.Os.MAC) commandKeys(UIManager.getLookAndFeelDefaults());
         readTextSmoothing();
         UIManager.put(RenderingHints.KEY_TEXT_ANTIALIASING, textAa);
+        // The buttons JOptionPane puts on its own dialogs.
+        for (String k : new String[] {"ok", "cancel", "yes", "no"}) {
+            String key = "OptionPane." + k + "ButtonText";
+            Object v = UIManager.get(key);
+            if (v instanceof String s) UIManager.put(key, opensuite.i18n.I18n.t(s));
+        }
         if (lcdContrast != null) UIManager.put(RenderingHints.KEY_TEXT_LCD_CONTRAST, lcdContrast);
 
         UIDefaults d = UIManager.getDefaults();

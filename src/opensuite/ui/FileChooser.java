@@ -89,8 +89,8 @@ public class FileChooser extends JFileChooser {
 
         Window owner = parent == null ? null : parent instanceof Window w ? w : SwingUtilities.getWindowAncestor(parent);
         String title = getDialogTitle();
-        if (title == null || title.isBlank()) title = foldersOnly ? "Select folder" : save ? "Save" : "Open";
-        dialog = new JDialog(owner, title, Dialog.ModalityType.APPLICATION_MODAL);
+        if (title == null || title.isBlank()) title = foldersOnly ? I18n.t("Select folder") : save ? I18n.t("Save") : I18n.t("Open");
+        dialog = new JDialog(owner, I18n.t(title), Dialog.ModalityType.APPLICATION_MODAL);
         dialog.setIconImages(AppIcon.images());
         dialog.setContentPane(build(save, foldersOnly, suggested));
         dialog.setSize(900, 580);
@@ -127,9 +127,9 @@ public class FileChooser extends JFileChooser {
         root.setBackground(Theme.BG);
 
         // Top: up, home, new folder, then the path as steps, then the narrowing box.
-        JButton up = tool(new Mark(Mark.UP), "Up one folder");
-        JButton home = tool(new Mark(Mark.HOME), "Home folder");
-        JButton make = tool(new Mark(Mark.NEW), "New folder");
+        JButton up = tool(new Mark(Mark.UP), I18n.t("Up one folder"));
+        JButton home = tool(new Mark(Mark.HOME), I18n.t("Home folder"));
+        JButton make = tool(new Mark(Mark.NEW), I18n.t("New folder"));
         up.addActionListener(e -> { File p = folder.getParentFile(); if (p != null) show(p); });
         home.addActionListener(e -> show(new File(System.getProperty("user.home"))));
         make.addActionListener(e -> newFolder());
@@ -327,8 +327,8 @@ public class FileChooser extends JFileChooser {
         }
 
         String word = getApproveButtonText();
-        if (word == null || word.isBlank()) word = foldersOnly ? "Select folder" : save ? "Save" : "Open";
-        approve = primary(word);
+        if (word == null || word.isBlank()) word = foldersOnly ? I18n.t("Select folder") : save ? I18n.t("Save") : I18n.t("Open");
+        approve = primary(I18n.t(word));
         approve.addActionListener(e -> accept());
         JButton cancel = Ui.button(I18n.t("Cancel"));
         cancel.addActionListener(e -> dialog.dispose());
@@ -363,7 +363,7 @@ public class FileChooser extends JFileChooser {
     private void show(File dir) {
         if (dir == null) return;
         if (!dir.isDirectory()) {
-            JOptionPane.showMessageDialog(dialog, "That folder could not be opened:\n" + dir.getPath(), dialog.getTitle(), JOptionPane.WARNING_MESSAGE);
+            JOptionPane.showMessageDialog(dialog, I18n.t("That folder could not be opened:\n{0}", dir.getPath()), dialog.getTitle(), JOptionPane.WARNING_MESSAGE);
             return;
         }
         folder = dir.getAbsoluteFile();
@@ -431,8 +431,8 @@ public class FileChooser extends JFileChooser {
         rows.sort(foldersFirst.thenComparing(by));
         listing.fireTableDataChanged();
         table.getTableHeader().repaint();
-        empty.setText(all == null ? "This folder cannot be read." : !want.isEmpty() ? "Nothing here matches \"" + narrow.getText().strip() + "\"."
-                : foldersOnly ? "No folders here." : "This folder is empty.");
+        empty.setText(all == null ? I18n.t("This folder cannot be read.") : !want.isEmpty() ? I18n.t("Nothing here matches \"{0}\".", narrow.getText().strip())
+                : foldersOnly ? I18n.t("No folders here.") : I18n.t("This folder is empty."));
         ((CardLayout) centreCards.getLayout()).show(centreCards, rows.isEmpty() ? "empty" : "files");
     }
 
@@ -490,11 +490,11 @@ public class FileChooser extends JFileChooser {
             return;
         }
         if (!save && !named.exists()) {
-            JOptionPane.showMessageDialog(dialog, "There is no file of that name here:\n" + named.getPath(), dialog.getTitle(), JOptionPane.WARNING_MESSAGE);
+            JOptionPane.showMessageDialog(dialog, I18n.t("There is no file of that name here:\n{0}", named.getPath()), dialog.getTitle(), JOptionPane.WARNING_MESSAGE);
             return;
         }
         if (save && named.getParentFile() != null && !named.getParentFile().isDirectory()) {
-            JOptionPane.showMessageDialog(dialog, "The folder for that file does not exist:\n" + named.getParent(), dialog.getTitle(), JOptionPane.WARNING_MESSAGE);
+            JOptionPane.showMessageDialog(dialog, I18n.t("The folder for that file does not exist:\n{0}", named.getParent()), dialog.getTitle(), JOptionPane.WARNING_MESSAGE);
             return;
         }
         answer(named);
@@ -609,7 +609,7 @@ public class FileChooser extends JFileChooser {
         @Override public int getRowCount() { return rows.size(); }
         @Override public int getColumnCount() { return columns.length; }
         @Override public String getColumnName(int c) {
-            return columns[c] + (c == sortColumn ? (sortAscending ? "  ▴" : "  ▾") : "");
+            return I18n.t(columns[c]) + (c == sortColumn ? (sortAscending ? "  ▴" : "  ▾") : "");
         }
         @Override public Object getValueAt(int r, int c) {
             if (r >= rows.size()) return "";
@@ -641,7 +641,7 @@ public class FileChooser extends JFileChooser {
             File f = (File) v;
             File home = new File(System.getProperty("user.home"));
             boolean root = f.getParentFile() == null;
-            setText(f.equals(home) ? "Home" : root ? (f.getPath().equals("/") ? "File system" : rootName(f)) : f.getName());
+            setText(f.equals(home) ? I18n.t("Home") : root ? (f.getPath().equals("/") ? I18n.t("File system") : rootName(f)) : f.getName());
             setIcon(new Mark(f.equals(home) ? Mark.HOME : root ? Mark.DISK : Mark.FOLDER));
             setIconTextGap(8);
             setBorder(Ui.pad(0, 12, 0, 8));

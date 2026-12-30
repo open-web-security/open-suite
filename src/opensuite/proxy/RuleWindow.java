@@ -38,7 +38,7 @@ final class RuleWindow {
         this.enabled = from == null || from.enabled;
         types = ws ? MatchReplaceRule.WS_TYPES : MatchReplaceRule.TYPES;
         String[] shown = new String[types.length];
-        for (int i = 0; i < types.length; i++) shown[i] = MatchReplaceRule.shown(types[i]);
+        for (int i = 0; i < types.length; i++) shown[i] = I18n.t(MatchReplaceRule.shown(types[i]));
         type = Ui.combo(shown);
         if (from != null) for (int i = 0; i < types.length; i++) if (types[i].equals(from.type)) type.setSelectedIndex(i);
         match = Ui.field(from == null ? "" : from.match);
@@ -57,14 +57,14 @@ final class RuleWindow {
             return;
         }
 
-        hint(match, "Text or regex to find; leave empty to add a header");
-        hint(replace, "Text to put in its place; leave empty to remove a matched header");
+        hint(match, I18n.t("Text or regex to find; leave empty to add a header"));
+        hint(replace, I18n.t("Text to put in its place; leave empty to remove a matched header"));
 
         // Settings mode and Script mode, as the history filter has them; rules written as scripts are not built yet.
         JPanel modes = Ui.segmented(i -> { }, "Settings mode", "Script mode");
         Component scriptMode = modes.getComponent(modes.getComponentCount() - 1);
         scriptMode.setEnabled(false);
-        if (scriptMode instanceof JComponent jc) jc.setToolTipText("Script mode: not yet implemented (" + Unbuilt.PROXY_MR_SCRIPT.code() + ")");
+        if (scriptMode instanceof JComponent jc) jc.setToolTipText(I18n.t("Script mode: not yet implemented ({0})", Unbuilt.PROXY_MR_SCRIPT.code()));
         JButton help = Glyphs.button(Glyphs.help(20, Theme.TEXT), I18n.t("About match and replace rules"), () -> JOptionPane.showMessageDialog(panelOf(type),
                 I18n.t("A rule changes each request or response that passes through the proxy and matches it.\n"
               + "Choose what part it works on, what to find and what to put in its place, then try it on the sample below with Test."),
@@ -90,8 +90,8 @@ final class RuleWindow {
         // The tester: the sample on the left with its reset mark and Test, the rule's work on the right.
         original = sampleArea(true);
         modified = sampleArea(false);
-        originalTitle = Ui.bold("Original request");
-        modifiedTitle = Ui.bold("Auto-modified request");
+        originalTitle = Ui.bold(I18n.t("Original request"));
+        modifiedTitle = Ui.bold(I18n.t("Auto-modified request"));
         reset = Glyphs.button(Glyphs.reset(16, Theme.TEXT), I18n.t("Put the sample back"), this::resetSample);
         test = Ui.button(I18n.t("Test"), I18n.t("Run the rule on the sample and show what it makes of it"));
         test.addActionListener(e -> testInBackground());
@@ -128,8 +128,8 @@ final class RuleWindow {
     /** The headings name the rule's kind of message, and a change to the other kind brings a sample of that kind. */
     private void followType() {
         boolean response = !typed().appliesToRequest();
-        originalTitle.setText(response ? "Original response" : "Original request");
-        modifiedTitle.setText(response ? "Auto-modified response" : "Auto-modified request");
+        originalTitle.setText(response ? I18n.t("Original response") : I18n.t("Original request"));
+        modifiedTitle.setText(response ? I18n.t("Auto-modified response") : I18n.t("Auto-modified request"));
         if (response != sampleIsResponse) resetSample();
     }
 
@@ -220,7 +220,9 @@ final class RuleWindow {
      */
     static MatchReplaceRule ask(Component parent, MatchReplaceRule from, boolean ws) {
         RuleWindow w = new RuleWindow(from, ws);
-        String title = (from == null ? "Add" : "Edit") + (ws ? " WebSocket" : "") + " match/replace rule";
+        String title = from == null
+                ? (ws ? I18n.t("Add WebSocket match/replace rule") : I18n.t("Add match/replace rule"))
+                : (ws ? I18n.t("Edit WebSocket match/replace rule") : I18n.t("Edit match/replace rule"));
         if (ws) {
             if (JOptionPane.showConfirmDialog(parent, w.panel, title, JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE)
                     != JOptionPane.OK_OPTION || w.match.getText().isBlank()) return null;
@@ -228,12 +230,12 @@ final class RuleWindow {
         }
         // Cancel comes first and OK after it here. Option windows lay their buttons out last to first, so the choices are given in
         // that order.
-        String[] choices = { "OK", "Cancel" };
+        String[] choices = { I18n.t("OK"), I18n.t("Cancel") };
         JOptionPane pane = new JOptionPane(w.panel, JOptionPane.PLAIN_MESSAGE, JOptionPane.DEFAULT_OPTION, null, choices, choices[0]);
         JDialog dialog = pane.createDialog(parent, title);
         dialog.setResizable(true);
         dialog.setVisible(true);
         dialog.dispose();
-        return "OK".equals(pane.getValue()) ? w.typed() : null;
+        return I18n.t("OK").equals(pane.getValue()) ? w.typed() : null;
     }
 }

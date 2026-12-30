@@ -119,7 +119,7 @@ public final class KeyedTable extends JPanel {
 
     /** What the buttons say, in the order they were asked for. */
     public KeyedTable labels(String... texts) {
-        for (int i = 0; i < texts.length && i < buttonList.size(); i++) buttonList.get(i).setText(texts[i]);
+        for (int i = 0; i < texts.length && i < buttonList.size(); i++) buttonList.get(i).setText(I18n.t(texts[i]));
         return this;
     }
 
@@ -213,7 +213,7 @@ public final class KeyedTable extends JPanel {
             } else {
                 fields[c] = Ui.field(value);
             }
-            formParts.add(cols[c] + ":");
+            formParts.add(I18n.t(cols[c] + ":"));
             formParts.add(fields[c]);
         }
         JPanel f = Ui.form(formParts.toArray());

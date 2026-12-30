@@ -214,7 +214,7 @@ public final class TitleBar extends JPanel {
         private boolean over;
         WindowButton(int kind) {
             this.kind = kind;
-            setToolTipText(kind == 0 ? "Minimise" : kind == 1 ? "Maximise" : "Close");
+            setToolTipText(kind == 0 ? opensuite.i18n.I18n.t("Minimise") : kind == 1 ? opensuite.i18n.I18n.t("Maximise") : opensuite.i18n.I18n.t("Close"));
             addMouseListener(new MouseAdapter() {
                 @Override public void mouseEntered(MouseEvent e) { over = true; repaint(); }
                 @Override public void mouseExited(MouseEvent e) { over = false; repaint(); }

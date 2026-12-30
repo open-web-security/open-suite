@@ -41,7 +41,7 @@ public final class MacroRecorder extends JDialog {
     }
 
     MacroRecorder(Window owner, SuiteContext ctx, String macroName) {
-        super(owner, "Macro Recorder - " + macroName, ModalityType.APPLICATION_MODAL);
+        super(owner, opensuite.i18n.I18n.t("Macro Recorder - {0}", macroName), ModalityType.APPLICATION_MODAL);
         this.ctx = ctx;
         setDefaultCloseOperation(DISPOSE_ON_CLOSE);
 
@@ -119,7 +119,7 @@ public final class MacroRecorder extends JDialog {
 
     private void showIntercept() {
         Boolean on = ctx.interceptOn();
-        intercept.setText(Boolean.TRUE.equals(on) ? "Intercept is on" : "Intercept is off");
+        intercept.setText(Boolean.TRUE.equals(on) ? I18n.t("Intercept is on") : I18n.t("Intercept is off"));
         intercept.setEnabled(on != null);
     }
 

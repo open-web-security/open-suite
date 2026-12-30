@@ -71,10 +71,10 @@ public final class ToolPages {
         b.addActionListener(e -> {
             java.io.File dir = new java.io.File(s.get("browser.dataFolder", System.getProperty("user.home") + "/.opensuite/browser"));
             if (!dir.isDirectory()) { JOptionPane.showMessageDialog(b, I18n.t("The browser data folder does not exist."), I18n.t("Clear all"), JOptionPane.INFORMATION_MESSAGE); return; }
-            if (JOptionPane.showConfirmDialog(b, "Delete all contents of " + dir + "?", I18n.t("Clear all"), JOptionPane.OK_CANCEL_OPTION, JOptionPane.WARNING_MESSAGE) != JOptionPane.OK_OPTION) return;
+            if (JOptionPane.showConfirmDialog(b, I18n.t("Delete all contents of {0}?", dir), I18n.t("Clear all"), JOptionPane.OK_CANCEL_OPTION, JOptionPane.WARNING_MESSAGE) != JOptionPane.OK_OPTION) return;
             try (var walk = java.nio.file.Files.walk(dir.toPath())) {
                 walk.sorted(java.util.Comparator.reverseOrder()).filter(pth -> !pth.equals(dir.toPath())).forEach(pth -> pth.toFile().delete());
-            } catch (java.io.IOException ex) { JOptionPane.showMessageDialog(b, "Could not clear: " + ex.getMessage()); }
+            } catch (java.io.IOException ex) { JOptionPane.showMessageDialog(b, I18n.t("Could not clear: {0}", ex.getMessage())); }
         });
         return b;
     }
