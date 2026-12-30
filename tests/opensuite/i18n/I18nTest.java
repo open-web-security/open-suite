@@ -136,12 +136,12 @@ public final class I18nTest {
                         "unrelated query does not match");
                 Expect.isTrue(SettingsDialog.matchesSearch("Tools", "Proxy", "工具"),
                         "Chinese section matches");
-                Expect.isTrue(SettingsDialog.matchesSearch("Tools", "Proxy", "代理"),
-                        "Chinese translated tool page name matches");
-                Expect.equal(opensuite.ui.theme.FlatTabbedPaneUI.displayTitle("proxy"), "代理",
-                        "top tab translates tool name");
-                Expect.equal(opensuite.ui.theme.FlatTabbedPaneUI.displayTitle("collaborator (3) \u2022"), "协作器 (3) \u2022",
-                        "top tab preserves unread count and dot");
+                Expect.isTrue(SettingsDialog.matchesSearch("Tools", "Proxy", "proxy"),
+                        "a tool's page is found by its English name");
+                Expect.equal(opensuite.ui.theme.FlatTabbedPaneUI.displayTitle("proxy"), "Proxy",
+                        "a tool's name stays in English");
+                Expect.equal(opensuite.ui.theme.FlatTabbedPaneUI.displayTitle("collaborator (3) \u2022"), "Collaborator (3) \u2022",
+                        "top tab keeps the tool name, unread count and dot");
                 Expect.equal(opensuite.ui.theme.FlatTabbedPaneUI.displayTitle("Pretty"), "美化",
                         "message editor view tab translates");
             } finally {
