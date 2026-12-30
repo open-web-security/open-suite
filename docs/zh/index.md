@@ -53,7 +53,7 @@ description: 免费开源的 Web 安全测试工具 - 基于 ZAP 引擎的拦截
         <li>{% include check.html %}<div><strong>完整的代理优先套件。</strong><span>拦截、查看、重放、模糊测试并记录 HTTP 和 WebSocket 流量。</span></div></li>
         <li>{% include check.html %}<div><strong>基于 ZAP 引擎的扫描。</strong><span>通过引导式向导，用广受信任的检测引擎进行爬虫和审计。</span></div></li>
         <li>{% include check.html %}<div><strong>从首次启动开始引导。</strong><span>打开或新建项目，然后按步骤配置并启动扫描。</span></div></li>
-        <li>{% include check.html %}<div><strong>适合不同任务的扫描级别。</strong><span>选择轻量、快速、均衡或深度，或者构建一个可完全控制深度和强度的自定义扫描。</span></div></li>
+        <li>{% include check.html %}<div><strong>适合不同任务的扫描级别。</strong><span>选择 Lightweight、Fast、Balanced 或 Deep，或者构建一个可完全控制深度和强度的 Custom 扫描。</span></div></li>
         <li>{% include check.html %}<div><strong>开放且可扩展。</strong><span>采用 AGPL v3.0，提供有文档说明的工具契约，并可从 jar 加载 Java 扩展。</span></div></li>
         <li>{% include check.html %}<div><strong>公开透明地开发。</strong><span>代码、问题、每个版本以及公开的<a href="https://github.com/open-web-security/open-suite/blob/main/ROADMAP.md">路线图</a>都在 GitHub 上。</span></div></li>
       </ul>
