@@ -219,6 +219,7 @@ public final class LivePassiveScanner {
         sender.start();
     }
 
+    private volatile boolean errorTold;   // the user was told once that an error hit the poller
     private AlertFeed feed;     // read by the poller only
     private ZapApi feedOf;
 
@@ -230,10 +231,10 @@ public final class LivePassiveScanner {
             // engine, and replaced since, ends instead of reading beside the new one.
             while (enabled && poller == Thread.currentThread()) {
                 try { Thread.sleep(everyMs); } catch (InterruptedException e) { Thread.currentThread().interrupt(); return; }
-                java.util.function.Supplier<ZapApi> source = engineApi;
-                ZapApi api = source == null ? null : source.get();
-                if (api == null) continue;
                 try {
+                    java.util.function.Supplier<ZapApi> source = engineApi;
+                    ZapApi api = source == null ? null : source.get();
+                    if (api == null) continue;
                     // One cache per poll: findings the engine raised on one
                     // message share its evidence, and the cache never outlives
                     // the listing it was built from.
@@ -249,12 +250,20 @@ public final class LivePassiveScanner {
                             if (is != null) { is.setSource(SOURCE); ctx.addIssue(is); }
                         }
                     } while (feed.more() && enabled);
-                } catch (Exception e) {
+                } catch (Throwable e) {
                     // A dead or restarting engine must not kill the poller, but
                     // the failure is traced rather than dropped: with the loop
                     // running every 3 s, a permanently failing poll is the only
                     // sign the live audit quietly stopped finding anything.
+                    // An Error (out of memory reading a very large alert) is caught too: the thread
+                    // ending would stop the live audit for the rest of the session with nothing said.
+                    // The user is told once; the next look starts from what the engine still holds.
                     Debug.log("live passive scan poll failed: " + e);
+                    if (e instanceof Error && !errorTold) {
+                        errorTold = true;
+                        ctx.alert("scanner", "Live passive scanning ran out of memory (or hit a system error) reading the engine's findings: "
+                                + e + ". It carries on, but some findings may be missing.");
+                    }
                 }
             }
         }, "live-passive-poll");
