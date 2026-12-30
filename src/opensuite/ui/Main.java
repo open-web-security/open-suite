@@ -46,6 +46,8 @@ public class Main {
         if (opensuite.core.Os.MAC) System.setProperty("apple.awt.application.name", "Open Suite");
         // Settings kept under the product's former name come across before anything reads one.
         opensuite.core.Migration.run();
+        // Load the active display language before any font or UI class initializes.
+        opensuite.i18n.I18n.init();
         // Headless probe: print the scale this display should use and exit. The
         // AppImage launcher calls this to choose a scale before the real JVM
         // starts, so it never relaunches inside the AppImage (relaunching there

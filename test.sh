@@ -32,6 +32,8 @@ mkdir -p build/opensuite/intruder/lists
 cp src/opensuite/intruder/lists/*.txt build/opensuite/intruder/lists/
 mkdir -p build/opensuite/proxy/addons
 cp -r src/opensuite/proxy/addons/. build/opensuite/proxy/addons/
+mkdir -p build/opensuite/i18n
+cp src/opensuite/i18n/*.properties build/opensuite/i18n/ 2>/dev/null || true
 
 echo "Compiling tests..."
 rm -rf build-tests && mkdir -p build-tests
@@ -39,6 +41,8 @@ TEST_SRCS=(); while IFS= read -r f; do TEST_SRCS+=("$f"); done < <(find tests -n
 # The engine add-on's own rules have no engine in them, so they are tested here against what Open Suite writes for them.
 TEST_SRCS+=("engine-addon/opensuite/gate/GateRules.java" "engine-addon/opensuite/gate/RuleSteps.java" "engine-addon/opensuite/gate/Outcomes.java" "engine-addon/opensuite/gate/PointPolicy.java" "engine-addon/opensuite/gate/PointFailures.java" "engine-addon/opensuite/gate/ArrayPoints.java" "engine-addon/opensuite/gate/NestedJson.java" "engine-addon/opensuite/gate/Relocation.java" "engine-addon/opensuite/gate/RecordWalk.java")
 javac -nowarn -d build-tests -cp "lib/*${S}build" "${TEST_SRCS[@]}"
+mkdir -p build-tests/opensuite/i18n
+cp tests/opensuite/i18n/*.properties build-tests/opensuite/i18n/ 2>/dev/null || true
 
 echo "Running tests..."
 echo
