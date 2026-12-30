@@ -1,11 +1,11 @@
 <!doctype html>
-<html lang="en">
+<html lang="{% include lang.html %}{% if lang_zh %}zh-CN{% else %}en{% endif %}">
 <head>
 {% include head.html %}
 <link rel="stylesheet" href="{{ site.baseurl }}/assets/css/style.css">
 </head>
 <body data-baseurl="{{ site.baseurl }}">
-<a class="skip-link" href="#main">Skip to main content</a>
+<a class="skip-link" href="#main">{% if lang_zh %}跳到主要内容{% else %}Skip to main content{% endif %}</a>
 {% include nav.html %}
 <main id="main" tabindex="-1">
 {% if page.url contains '/docs/' %}
@@ -23,7 +23,7 @@
 <script src="{{ site.baseurl }}/assets/js/theme.js" defer></script>
 <script src="{{ site.baseurl }}/assets/js/nav.js" defer></script>
 <script src="{{ site.baseurl }}/assets/js/copy.js" defer></script>
-{% if page.url == '/search/' %}
+{% if page.url == '/search/' or page.url == '/zh/search/' %}
 <script src="{{ site.baseurl }}/assets/js/search.js" defer></script>
 {% endif %}
 </body>

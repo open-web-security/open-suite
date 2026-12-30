@@ -3,11 +3,12 @@
   var toggle = document.getElementById('nav-toggle');
   var menu = document.getElementById('primary-nav');
   if (!toggle || !menu) { return; }
+  var zh = (document.documentElement.getAttribute('lang') || '').toLowerCase().indexOf('zh') === 0;
 
   function setOpen(open) {
     menu.classList.toggle('is-open', open);
     toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
-    toggle.setAttribute('aria-label', open ? 'Close navigation menu' : 'Open navigation menu');
+    toggle.setAttribute('aria-label', open ? (zh ? '关闭导航菜单' : 'Close navigation menu') : (zh ? '打开导航菜单' : 'Open navigation menu'));
   }
 
   toggle.addEventListener('click', function () {
