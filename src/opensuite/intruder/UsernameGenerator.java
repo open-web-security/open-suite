@@ -1,5 +1,7 @@
 package opensuite.intruder;
 
+
+import opensuite.i18n.I18n;
 import opensuite.ui.Ui;
 
 import javax.swing.*;
@@ -36,7 +38,7 @@ class UsernameGenerator extends AbstractGenerator {
     private static final int VISIBLE_LINES = 8;
 
     private final JTextArea names = new JTextArea(VISIBLE_LINES, 28);
-    private final JCheckBox keepDomain = Ui.check("keep the domain of an email address", false);
+    private final JCheckBox keepDomain = Ui.check(I18n.t("keep the domain of an email address"), false);
     private final JPanel panel;
 
     UsernameGenerator() {
@@ -46,7 +48,7 @@ class UsernameGenerator extends AbstractGenerator {
         keepDomain.addActionListener(e -> fire());
         JScrollPane list = Ui.scroll(names);
         list.setMaximumSize(new java.awt.Dimension(Integer.MAX_VALUE, names.getFontMetrics(names.getFont()).getHeight() * VISIBLE_LINES + 12));   // a list, not the whole page
-        panel = Ui.vbox(Ui.label("names or email addresses, one per line:"), list, keepDomain);
+        panel = Ui.vbox(Ui.label(I18n.t("names or email addresses, one per line:")), list, keepDomain);
     }
 
     @Override public String label() { return " username generator"; }

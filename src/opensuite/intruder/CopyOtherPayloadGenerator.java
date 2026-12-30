@@ -1,5 +1,7 @@
 package opensuite.intruder;
 
+
+import opensuite.i18n.I18n;
 import opensuite.ui.Ui;
 
 import javax.swing.*;
@@ -22,7 +24,7 @@ class CopyOtherPayloadGenerator extends AbstractGenerator {
         fireOnEdit(setNumber);
         panel = new JPanel(new java.awt.BorderLayout());            // at the top, whatever the height
         panel.setOpaque(false);
-        panel.add(Ui.vbox(Ui.row(Ui.label("payload set to copy:"), Ui.natural(setNumber))), java.awt.BorderLayout.NORTH);
+        panel.add(Ui.vbox(Ui.row(Ui.label(I18n.t("payload set to copy:")), Ui.natural(setNumber))), java.awt.BorderLayout.NORTH);
     }
 
     @Override public String label() { return " copy other payload"; }

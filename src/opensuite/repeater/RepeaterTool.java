@@ -1,5 +1,7 @@
 package opensuite.repeater;
 
+
+import opensuite.i18n.I18n;
 import opensuite.core.*;
 import opensuite.ui.*;
 import opensuite.proxy.WebSocketConnection;
@@ -117,10 +119,10 @@ public class RepeaterTool implements ToolModule {
 
     /** The choices under the Send arrow of a grouped tab. */
     enum SendMode {
-        CURRENT("Send (current tab)"),
-        SEQUENCE_SINGLE("Send group in sequence (single connection)"),
-        SEQUENCE_SEPARATE("Send group in sequence (separate connections)"),
-        PARALLEL("Send group in parallel");
+        CURRENT(I18n.t("Send (current tab)")),
+        SEQUENCE_SINGLE(I18n.t("Send group in sequence (single connection)")),
+        SEQUENCE_SEPARATE(I18n.t("Send group in sequence (separate connections)")),
+        PARALLEL(I18n.t("Send group in parallel"));
         final String title;
         SendMode(String title) { this.title = title; }
     }
@@ -289,7 +291,7 @@ public class RepeaterTool implements ToolModule {
 
         // The window: the name, the tick list with Select all at its right,
         // the row of colours, then Cancel and the one coloured button.
-        JLabel all = new JLabel("<html><u>Select all</u></html>");
+        JLabel all = new JLabel(I18n.t("<html><u>Select all</u></html>"));
         all.setFont(Ui.PLAIN);
         all.setForeground(Ui.ACCENT);
         all.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
@@ -298,11 +300,11 @@ public class RepeaterTool implements ToolModule {
         });
         JPanel listHead = new JPanel(new BorderLayout());
         listHead.setOpaque(false);
-        listHead.add(Ui.label("Add tabs to group:"), BorderLayout.WEST);
+        listHead.add(Ui.label(I18n.t("Add tabs to group:")), BorderLayout.WEST);
         listHead.add(all, BorderLayout.EAST);
         JPanel nameHead = new JPanel(new BorderLayout());
         nameHead.setOpaque(false);
-        nameHead.add(Ui.label("Group name:"), BorderLayout.WEST);
+        nameHead.add(Ui.label(I18n.t("Group name:")), BorderLayout.WEST);
         JPanel form = Ui.vbox(
                 nameHead,
                 Box.createVerticalStrut(6),
@@ -316,7 +318,7 @@ public class RepeaterTool implements ToolModule {
                 Box.createVerticalStrut(6),
                 colors);
         String title = editing == null ? "Create new group" : "Edit group";
-        JButton cancel = Ui.button("Cancel"), create = Ui.primaryButton(editing == null ? "Create" : "Save", null);
+        JButton cancel = Ui.button(I18n.t("Cancel")), create = Ui.primaryButton(editing == null ? "Create" : "Save", null);
         Object[] options = { cancel, create };
         for (int k = 0; k < options.length; k++) {
             int value = k;
@@ -331,7 +333,7 @@ public class RepeaterTool implements ToolModule {
         String groupName = name.getText().trim();
         if (groupName.isEmpty()) {
             JOptionPane.showMessageDialog(ctx == null ? null : ctx.frame(),
-                    "A tab group needs a name.", title, JOptionPane.WARNING_MESSAGE);
+                    I18n.t("A tab group needs a name."), title, JOptionPane.WARNING_MESSAGE);
             return;
         }
         for (TabGroup other : tabGroups) {
@@ -349,7 +351,7 @@ public class RepeaterTool implements ToolModule {
         }
         if (members.isEmpty()) {
             JOptionPane.showMessageDialog(ctx == null ? null : ctx.frame(),
-                    "Tick at least one tab to put in the group.", title, JOptionPane.WARNING_MESSAGE);
+                    I18n.t("Tick at least one tab to put in the group."), title, JOptionPane.WARNING_MESSAGE);
             return;
         }
         if (editing == null) createGroup(groupName, GROUP_COLORS[colorIndex], members);
@@ -976,8 +978,8 @@ public class RepeaterTool implements ToolModule {
             RepeaterTab tab = (RepeaterTab) c;
             add(m, "Duplicate tab", () -> newTab(tab.service(), new HttpMessage(tab.reqEditor.bytes()), null));
             m.addSeparator();
-            add(m, "Send all tabs in sequence (separate connections)", this::sendAllInSequence);
-            add(m, "Send all tabs in parallel", this::sendAllInParallel);
+            add(m, I18n.t("Send all tabs in sequence (separate connections)"), this::sendAllInSequence);
+            add(m, I18n.t("Send all tabs in parallel"), this::sendAllInParallel);
         } else {
             WebSocketTab tab = (WebSocketTab) c;
             add(m, "Duplicate tab", () -> newWebSocketTab(tab.url()));
@@ -1007,9 +1009,9 @@ public class RepeaterTool implements ToolModule {
      */
     private void addGroupMenu(JPopupMenu m, Component tab) {
         if (m.getComponentCount() > 0) m.addSeparator();
-        JMenu join = new JMenu("Add tab to group");
+        JMenu join = new JMenu(I18n.t("Add tab to group"));
         join.setFont(Ui.PLAIN);
-        JMenuItem fresh = new JMenuItem("New tab group");
+        JMenuItem fresh = new JMenuItem(I18n.t("New tab group"));
         fresh.setFont(Ui.PLAIN);
         fresh.addActionListener(e -> newGroupDialog(tab));
         join.add(fresh);
@@ -1060,7 +1062,7 @@ public class RepeaterTool implements ToolModule {
         pages.setOpaque(false);
         pages.add(opensuite.ui.TabStrip.wrap(tabs, () -> newBlankTab(), this::plusMenu), "tabs");
         pages.add(new opensuite.ui.ToolIntro("Repeater",
-                "Change single requests and send them again, to see how your input alters the server's response.",
+                I18n.t("Change single requests and send them again, to see how your input alters the server's response."),
                 opensuite.ui.ToolIntro.arrows(), 51, 268, this::closeIntro, () -> {
             ctx.settings().setBool(INTRO_HIDDEN, true);
             closeIntro();
@@ -1272,17 +1274,17 @@ public class RepeaterTool implements ToolModule {
             java.awt.Component[] rows = settings.getComponents();
             for (int k = 2; k < rows.length - 1; k++) if (rows[k] instanceof JMenuItem mi) menu.add(mi);
             menu.addSeparator();
-            JMenu action = new JMenu("Action");
+            JMenu action = new JMenu(I18n.t("Action"));
             action.setFont(Ui.PLAIN);
             move(t.reqEditor.buildMenu(), 0, action);
             menu.add(action);
             menu.addSeparator();
         }
-        JMenuItem seq = new JMenuItem("Send all tabs in sequence (separate connections)");
+        JMenuItem seq = new JMenuItem(I18n.t("Send all tabs in sequence (separate connections)"));
         seq.addActionListener(e -> sendAllInSequence());
-        JMenuItem par = new JMenuItem("Send all tabs in parallel");
+        JMenuItem par = new JMenuItem(I18n.t("Send all tabs in parallel"));
         par.addActionListener(e -> sendAllInParallel());
-        JMenuItem reopen = new JMenuItem("Reopen closed tab");
+        JMenuItem reopen = new JMenuItem(I18n.t("Reopen closed tab"));
         reopen.addActionListener(e -> reopenClosed());
         for (JMenuItem m : new JMenuItem[]{ seq, par, reopen }) { m.setFont(Ui.PLAIN); menu.add(m); }
     }
@@ -1381,7 +1383,7 @@ public class RepeaterTool implements ToolModule {
         m.addSeparator();
         add(m, "Edit and resend", tab::editAndResend).setEnabled(row);
         m.addSeparator();
-        JMenuItem toRepeater = add(m, "Send to Repeater", () -> {
+        JMenuItem toRepeater = add(m, I18n.t("Send to Repeater"), () -> {
             WebSocketMessage msg = tab.selectedMessage();
             if (msg != null) ctx.sendFrame("repeater", msg, tab.attachedConnection());
         });
@@ -1411,14 +1413,14 @@ public class RepeaterTool implements ToolModule {
         right.setEnabled(shown.contains(tab) && shown.indexOf(tab) < shown.size() - 1);
         m.addSeparator();
         TabGroup mine = groupOf.get(tab);
-        JMenu join = new JMenu("Add tab to group");
+        JMenu join = new JMenu(I18n.t("Add tab to group"));
         join.setIcon(Glyphs.tabGroup(15, Theme.ICON));
         join.setFont(Ui.PLAIN);
-        JMenuItem fresh = new JMenuItem("New tab group");
+        JMenuItem fresh = new JMenuItem(I18n.t("New tab group"));
         fresh.setFont(Ui.PLAIN);
         fresh.addActionListener(e -> newGroupDialog(tab));
         join.add(fresh);
-        JMenu move = new JMenu("Move tab to group");
+        JMenu move = new JMenu(I18n.t("Move tab to group"));
         move.setIcon(Glyphs.tabGroup(15, Theme.ICON));
         move.setFont(Ui.PLAIN);
         for (TabGroup g : tabGroups) {
@@ -1577,12 +1579,12 @@ public class RepeaterTool implements ToolModule {
         private final JTextField portField;
         private final JCheckBox sslBox;
         private final JComboBox<HttpMode> modeCombo = Ui.combo(HttpMode.values());
-        private final JLabel status = Ui.label("ready");
+        private final JLabel status = Ui.label(I18n.t("ready"));
         private final JLabel lengthLabel = Ui.label("");
-        private final JButton go = Ui.primaryButton("Send", "Send the request");
+        private final JButton go = Ui.primaryButton(I18n.t("Send"), I18n.t("Send the request"));
         /** Joined to Send in a grouped tab: what Send does there. */
-        private final JButton sendArrow = Ui.primaryButton("", "Group send options");
-        private final JButton cancel = Ui.button("Cancel");
+        private final JButton sendArrow = Ui.primaryButton("", I18n.t("Group send options"));
+        private final JButton cancel = Ui.button(I18n.t("Cancel"));
         private final opensuite.ui.SplitButton prev = new opensuite.ui.SplitButton(false, "Previous request and response in this tab");
         private final opensuite.ui.SplitButton next = new opensuite.ui.SplitButton(true, "Next request and response in this tab");
         private final JLabel histLabel = Ui.label("");
@@ -1621,7 +1623,7 @@ public class RepeaterTool implements ToolModule {
         /** Every request this tab has sent and the response to each, in order, to one file. */
         private void saveEntireHistory() {
             if (history.isEmpty()) {
-                JOptionPane.showMessageDialog(this, "This tab has not sent anything yet.", "Save entire history", JOptionPane.INFORMATION_MESSAGE);
+                JOptionPane.showMessageDialog(this, I18n.t("This tab has not sent anything yet."), I18n.t("Save entire history"), JOptionPane.INFORMATION_MESSAGE);
                 return;
             }
             JFileChooser fc = new opensuite.ui.FileChooser();
@@ -1630,7 +1632,7 @@ public class RepeaterTool implements ToolModule {
             try (java.io.OutputStream out = java.nio.file.Files.newOutputStream(fc.getSelectedFile().toPath())) {
                 writeHistory(history.stream().map(h -> new byte[][]{h.request(), h.response() == null ? null : h.response().raw()}).toList(), out);
             } catch (java.io.IOException ex) {
-                JOptionPane.showMessageDialog(this, "Could not write the file: " + ex.getMessage(), "Save entire history", JOptionPane.ERROR_MESSAGE);
+                JOptionPane.showMessageDialog(this, "Could not write the file: " + ex.getMessage(), I18n.t("Save entire history"), JOptionPane.ERROR_MESSAGE);
             }
         }
 
@@ -1640,8 +1642,8 @@ public class RepeaterTool implements ToolModule {
             boolean tls = sslBox.isSelected();
             boolean defPort = (tls && "443".equals(port)) || (!tls && "80".equals(port));
             boolean known = !host.isEmpty();
-            targetLabel.setText(known ? "Target: " + (tls ? "https://" : "http://") + host + (defPort ? "" : ":" + port)
-                    : "Target: Not specified");
+            targetLabel.setText(known ? I18n.t("Target: {0}", (tls ? "https://" : "http://") + host + (defPort ? "" : ":" + port))
+                    : I18n.t("Target: Not specified"));
             versionChip.setVisible(known);
             versionBar.setVisible(known);
             versionGap.setVisible(known);
@@ -1687,12 +1689,12 @@ public class RepeaterTool implements ToolModule {
             head.setOpaque(false);
             head.setBorder(Ui.pad(4, 10, 4, 10));
             head.add(Ui.bold("Repeater settings for this tab"), BorderLayout.WEST);
-            JButton restore = Ui.button("Restore global defaults");
+            JButton restore = Ui.button(I18n.t("Restore global defaults"));
             restore.addActionListener(e -> { overrides.clear(); m.setVisible(false); });
             head.add(restore, BorderLayout.EAST);
             m.add(head);
             m.addSeparator();
-            JMenu follow = new JMenu("Follow redirections");
+            JMenu follow = new JMenu(I18n.t("Follow redirections"));
             ButtonGroup fg = new ButtonGroup();
             for (int i = 0; i < RepeaterSettingsPanel.FOLLOW_VALUES.length; i++) {
                 String value = RepeaterSettingsPanel.FOLLOW_VALUES[i];
@@ -1701,7 +1703,7 @@ public class RepeaterTool implements ToolModule {
                 r.addActionListener(e -> overrides.put(RepeaterSettingsPanel.FOLLOW, value));
                 fg.add(r); follow.add(r);
             }
-            JMenu timeout = new JMenu("Streaming response timeout");
+            JMenu timeout = new JMenu(I18n.t("Streaming response timeout"));
             ButtonGroup tg = new ButtonGroup();
             String current = setting(RepeaterSettingsPanel.STREAM_TIMEOUT);
             String[] names = { "30 seconds", "1 minute", "5 minutes", "10 minutes", "Never" };
@@ -1716,13 +1718,13 @@ public class RepeaterTool implements ToolModule {
             }
             JRadioButtonMenuItem custom = new JRadioButtonMenuItem(listed ? "Custom..." : "Custom (" + current + " seconds)...", !listed);
             custom.addActionListener(e -> {
-                String typed = JOptionPane.showInputDialog(ctx.frame(), "Streaming response timeout in seconds (0 for never)", current);
+                String typed = JOptionPane.showInputDialog(ctx.frame(), I18n.t("Streaming response timeout in seconds (0 for never)"), current);
                 if (typed == null) return;
                 try { overrides.put(RepeaterSettingsPanel.STREAM_TIMEOUT, String.valueOf(Math.max(0, Integer.parseInt(typed.trim())))); }
                 catch (NumberFormatException ex) { status.setText("Invalid number of seconds: " + typed.trim()); }
             });
             tg.add(custom); timeout.add(custom);
-            JMenu version = new JMenu("HTTP version");
+            JMenu version = new JMenu(I18n.t("HTTP version"));
             ButtonGroup vg = new ButtonGroup();
             for (HttpMode mode : HttpMode.values()) {
                 JRadioButtonMenuItem r = new JRadioButtonMenuItem(String.valueOf(mode), mode == modeCombo.getSelectedItem());
@@ -1730,16 +1732,16 @@ public class RepeaterTool implements ToolModule {
                 vg.add(r); version.add(r);
             }
             for (JMenuItem it : new JMenuItem[] {
-                    toggle("Update Content-Length", RepeaterSettingsPanel.UPDATE_LENGTH),
-                    toggle("Unpack compressed responses", RepeaterSettingsPanel.UNPACK),
+                    toggle(I18n.t("Update Content-Length"), RepeaterSettingsPanel.UPDATE_LENGTH),
+                    toggle(I18n.t("Unpack compressed responses"), RepeaterSettingsPanel.UNPACK),
                     follow,
-                    toggle("Process cookies in redirections", RepeaterSettingsPanel.REDIRECT_COOKIES),
-                    toggle("Enforce protocol choice on cross-domain redirections", RepeaterSettingsPanel.REDIRECT_PROTOCOL),
-                    toggle("Normalize HTTP/1 line endings", RepeaterSettingsPanel.NORMALISE),
-                    toggle("Enable HTTP/1 connection reuse", RepeaterSettingsPanel.H1_REUSE),
-                    toggle("Enable HTTP/2 connection reuse", RepeaterSettingsPanel.H2_REUSE),
-                    toggle("Strip Connection header over HTTP/2", RepeaterSettingsPanel.STRIP_CONNECTION),
-                    toggle("Allow HTTP/2 ALPN override", RepeaterSettingsPanel.ALPN_OVERRIDE),
+                    toggle(I18n.t("Process cookies in redirections"), RepeaterSettingsPanel.REDIRECT_COOKIES),
+                    toggle(I18n.t("Enforce protocol choice on cross-domain redirections"), RepeaterSettingsPanel.REDIRECT_PROTOCOL),
+                    toggle(I18n.t("Normalize HTTP/1 line endings"), RepeaterSettingsPanel.NORMALISE),
+                    toggle(I18n.t("Enable HTTP/1 connection reuse"), RepeaterSettingsPanel.H1_REUSE),
+                    toggle(I18n.t("Enable HTTP/2 connection reuse"), RepeaterSettingsPanel.H2_REUSE),
+                    toggle(I18n.t("Strip Connection header over HTTP/2"), RepeaterSettingsPanel.STRIP_CONNECTION),
+                    toggle(I18n.t("Allow HTTP/2 ALPN override"), RepeaterSettingsPanel.ALPN_OVERRIDE),
                     timeout, version }) { it.setFont(Ui.PLAIN); m.add(it); }
             return m;
         }
@@ -1789,7 +1791,7 @@ public class RepeaterTool implements ToolModule {
             // works anywhere in the tab, and the editors' own menus stay as they are.
             java.util.function.Supplier<JPopupMenu> forHotkeys = () -> {
                 JPopupMenu menu = new JPopupMenu();
-                JMenuItem send = new JMenuItem("Send Repeater request");
+                JMenuItem send = new JMenuItem(I18n.t("Send Repeater request"));
                 send.addActionListener(e -> send());
                 menu.add(send);
                 return menu;
@@ -1823,13 +1825,13 @@ public class RepeaterTool implements ToolModule {
             next.onMenu(() -> historyMenu(next, 1));
             // The gear sits in its own grey 23px square.
             JButton gear = new JButton(opensuite.ui.Glyphs.gear(17, Theme.TEXT));
-            gear.setToolTipText("Repeater settings for this tab");
+            gear.setToolTipText(I18n.t("Repeater settings for this tab"));
             gear.setFocusable(false);
             gear.setMargin(new Insets(0, 0, 0, 0));
             gear.setBorder(Ui.pad(0, 0, 0, 0));
             gear.setPreferredSize(new Dimension(Ui.tall(23), Ui.tall(23)));
             gear.addActionListener(e -> tabSettingsMenu().show(gear, 0, gear.getHeight()));
-            modeCombo.setToolTipText("HTTP/1 is raw and byte-exact; HTTP/2 and auto use the JDK transport");
+            modeCombo.setToolTipText(I18n.t("HTTP/1 is raw and byte-exact; HTTP/2 and auto use the JDK transport"));
             go.setBorder(Ui.pad(0, 0, 0, 0));
             cancel.setBorder(Ui.pad(0, 0, 0, 0));
             go.setPreferredSize(new Dimension(Ui.column(61, go.getFont(), "Send"), Ui.tall(23)));
@@ -1859,11 +1861,11 @@ public class RepeaterTool implements ToolModule {
 
             targetLabel = Ui.bold("");
             refreshTarget();
-            JButton help = opensuite.ui.Glyphs.button(opensuite.ui.Glyphs.help(), "About Repeater", () -> JOptionPane.showMessageDialog(this,
-                    "Edit the request in the left pane and click Send. The response is shown in the right pane.\n"
-                  + "Use the arrows to navigate this tab's history and the pencil to edit the target.", "Repeater", JOptionPane.INFORMATION_MESSAGE));
+            JButton help = opensuite.ui.Glyphs.button(opensuite.ui.Glyphs.help(), I18n.t("About Repeater"), () -> JOptionPane.showMessageDialog(this,
+                    I18n.t("Edit the request in the left pane and click Send. The response is shown in the right pane.\n"
+                  + "Use the arrows to navigate this tab's history and the pencil to edit the target."), "Repeater", JOptionPane.INFORMATION_MESSAGE));
             // The thin pencil and help ring, the same as on a WebSocket tab.
-            JButton pencil = opensuite.ui.Glyphs.button(opensuite.ui.Glyphs.headerPencil(Theme.TEXT), "Configure target details", this::configureTarget);
+            JButton pencil = opensuite.ui.Glyphs.button(opensuite.ui.Glyphs.headerPencil(Theme.TEXT), I18n.t("Configure target details"), this::configureTarget);
             pencil.setBorder(null);
             help.setIcon(opensuite.ui.Glyphs.headerHelp(Theme.TEXT));
             help.setBorder(null);
@@ -1871,7 +1873,7 @@ public class RepeaterTool implements ToolModule {
             // clicking it chooses another.
             versionChip.setFont(Ui.PLAIN);
             versionChip.setForeground(Theme.TEXT);
-            versionChip.setToolTipText("HTTP version used by this tab; click to change");
+            versionChip.setToolTipText(I18n.t("HTTP version used by this tab; click to change"));
             versionChip.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
             versionChip.addMouseListener(new java.awt.event.MouseAdapter() {
                 @Override public void mousePressed(java.awt.event.MouseEvent e) {
@@ -1938,7 +1940,7 @@ public class RepeaterTool implements ToolModule {
             south.setBorder(BorderFactory.createCompoundBorder(
                     BorderFactory.createMatteBorder(1, 0, 0, 0, Theme.BORDER), Ui.pad(0, 5, 0, 5)));
             south.setPreferredSize(new Dimension(10, 27));
-            status.setText("Ready");
+            status.setText(I18n.t("Ready"));
             south.add(status, BorderLayout.CENTER);
             south.add(lengthLabel, BorderLayout.EAST);
             add(south, BorderLayout.SOUTH);
@@ -1951,7 +1953,7 @@ public class RepeaterTool implements ToolModule {
                     // Closing the socket frees the blocked read; the tab need not wait for it.
                     sendCancel = null;
                     c.cancel();
-                    showFailure("Cancelled");
+                    showFailure(I18n.t("Cancelled"));
                 }
                 if (groupSend != null) groupSend.cancel();
             });
@@ -2056,15 +2058,15 @@ public class RepeaterTool implements ToolModule {
         JPopupMenu sendMenu() {
             TabGroup g = groupOfTab(this);
             JPopupMenu m = new JPopupMenu();
-            JMenuItem options = new JMenuItem("Group send options", opensuite.ui.Glyphs.help(16, Theme.TEXT));
+            JMenuItem options = new JMenuItem(I18n.t("Group send options"), opensuite.ui.Glyphs.help(16, Theme.TEXT));
             options.setFont(Ui.PLAIN);
             options.addActionListener(e -> JOptionPane.showMessageDialog(ctx == null ? null : ctx.frame(),
-                    "<html><body style='width:380px'>A grouped tab's Send can send the whole group.<br><br>"
+                    I18n.t("<html><body style='width:380px'>A grouped tab's Send can send the whole group.<br><br>"
                     + "<b>In sequence (single connection)</b>: one request after another over one connection.<br>"
                     + "<b>In sequence (separate connections)</b>: one after another, each on a new connection.<br>"
                     + "<b>In parallel</b>: every request arrives at the same moment, to test race conditions. "
-                    + "Over HTTP/1 the last byte of each is held back; over HTTP/2 all final frames are released in one write.</body></html>",
-                    "Group send options", JOptionPane.INFORMATION_MESSAGE));
+                    + "Over HTTP/1 the last byte of each is held back; over HTTP/2 all final frames are released in one write.</body></html>"),
+                    I18n.t("Group send options"), JOptionPane.INFORMATION_MESSAGE));
             m.add(options);
             m.addSeparator();
             ButtonGroup choice = new ButtonGroup();
@@ -2090,7 +2092,7 @@ public class RepeaterTool implements ToolModule {
          */
         Prepared prepare(boolean askForTarget) {
             if (hostField.getText().trim().isEmpty()) {
-                if (!askForTarget) { status.setText("No target"); return null; }
+                if (!askForTarget) { status.setText(I18n.t("No target")); return null; }
                 configureTarget();
                 if (hostField.getText().trim().isEmpty()) return null;
             }
@@ -2099,7 +2101,7 @@ public class RepeaterTool implements ToolModule {
                 svc = new HttpService(hostField.getText().trim(),
                         Integer.parseInt(portField.getText().trim()), sslBox.isSelected());
             } catch (NumberFormatException ex) {
-                status.setText("Invalid port number");
+                status.setText(I18n.t("Invalid port number"));
                 return null;
             }
             HttpMode chosen = (HttpMode) modeCombo.getSelectedItem();
@@ -2137,7 +2139,7 @@ public class RepeaterTool implements ToolModule {
 
         /** The tab while its request is out. */
         void markSending() {
-            status.setText("Waiting");
+            status.setText(I18n.t("Waiting"));
             lengthLabel.setText("");
             go.setEnabled(false);
             cancel.setEnabled(true);
@@ -2189,7 +2191,7 @@ public class RepeaterTool implements ToolModule {
             if (go.isEnabled()) return;
             go.setEnabled(true);
             cancel.setEnabled(false);
-            status.setText("Not sent");
+            status.setText(I18n.t("Not sent"));
             tell(false, 0, null, 0);
         }
 

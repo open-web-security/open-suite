@@ -1,5 +1,7 @@
 package opensuite.decoder;
 
+
+import opensuite.i18n.I18n;
 import opensuite.core.Bytes;
 import opensuite.core.SuiteContext;
 import opensuite.core.ToolModule;
@@ -50,7 +52,7 @@ public class DecoderTool implements ToolModule {
         // 20px under the tab strip, 10px at the sides, on the page colour.
         root.setBackground(opensuite.ui.Theme.BG);
         root.setBorder(Ui.pad(20, 10, 10, 10));
-        root.add(opensuite.ui.SideDock.build(scroll, List.of(new opensuite.ui.SideDock.Item("Library", library,
+        root.add(opensuite.ui.SideDock.build(scroll, List.of(new opensuite.ui.SideDock.Item(I18n.t("Library"), library,
                 opensuite.ui.Glyphs.book(14, opensuite.ui.Theme.ICON))), false, true,
                 Ui.em(430), null, null), BorderLayout.CENTER);
 
@@ -330,7 +332,7 @@ public class DecoderTool implements ToolModule {
     /** Dropdown rows tinted by their transform's colour. */
     private static final class OpRenderer extends DefaultListCellRenderer {
         @Override public Component getListCellRendererComponent(JList<?> list, Object v, int i, boolean sel, boolean f) {
-            super.getListCellRendererComponent(list, v, i, sel, f);
+            super.getListCellRendererComponent(list, v instanceof String s ? opensuite.i18n.I18n.t(s) : v, i, sel, f);
             Color c = opColour(String.valueOf(v));
             if (c != null && !sel && i >= 0) { setOpaque(true); setBackground(c); setForeground(Color.WHITE); }
             return this;
@@ -350,13 +352,13 @@ public class DecoderTool implements ToolModule {
         Map<String, String> cryptoValues = Map.of();
 
         final JTextArea area = new JTextArea();
-        final JRadioButton text = Ui.radio("Text", true);
-        final JRadioButton hex = Ui.radio("Hex", false);
+        final JRadioButton text = Ui.radio(I18n.t("Text"), true);
+        final JRadioButton hex = Ui.radio(I18n.t("Hex"), false);
         final JComboBox<String> decode = Ui.combo(Transforms.decodeItems());
         final JComboBox<String> encode = Ui.combo(Transforms.encodeItems());
         final JComboBox<String> hash = Ui.combo(Transforms.hashItems());
         final JComboBox<String> cryptoBox = Ui.combo(CryptoOps.items());
-        final JButton smart = Ui.button("Smart decode", "Detect and decode each layer (up to " + Transforms.MOST_LAYERS + "), one pane per layer");
+        final JButton smart = Ui.button(I18n.t("Smart decode"), "Detect and decode each layer (up to " + Transforms.MOST_LAYERS + "), one pane per layer");
         final JLabel error = Ui.label(" ");
         final JPanel panel = new JPanel(new BorderLayout(10, 0));
 
@@ -395,7 +397,9 @@ public class DecoderTool implements ToolModule {
             encode.setRenderer(new OpRenderer());
             decode.addActionListener(e -> chosen(decode, Transforms.DECODE, encode, hash));
             encode.addActionListener(e -> chosen(encode, Transforms.ENCODE, decode, hash));
+            hash.setRenderer(new OpRenderer());
             hash.addActionListener(e -> chosen(hash, Transforms.HASH, decode, encode));
+            cryptoBox.setRenderer(new OpRenderer());
             cryptoBox.addActionListener(e -> chosenCrypto());
             smart.addActionListener(e -> smartDecode());
 
@@ -423,9 +427,9 @@ public class DecoderTool implements ToolModule {
             text.setBounds(0, 0, 50 + 3 * g, RADIO_ROW);
             hex.setBounds(50 + Math.round(3.5f * g), 0, 60 + 3 * g, RADIO_ROW);
             if (first) {
-                JButton help = opensuite.ui.Glyphs.button(opensuite.ui.Glyphs.help(21, opensuite.ui.Theme.TEXT), "About Decoder", () ->
-                        JOptionPane.showMessageDialog(panel, "Enter or paste data in the top pane, then select a decode, encode, hash or crypto operation.\n"
-                                + "Each result opens in a new pane below, and the source text is highlighted in the pane above.", "Decoder", JOptionPane.INFORMATION_MESSAGE));
+                JButton help = opensuite.ui.Glyphs.button(opensuite.ui.Glyphs.help(21, opensuite.ui.Theme.TEXT), I18n.t("About Decoder"), () ->
+                        JOptionPane.showMessageDialog(panel, I18n.t("Enter or paste data in the top pane, then select a decode, encode, hash or crypto operation.\n"
+                                + "Each result opens in a new pane below, and the source text is highlighted in the pane above."), "Decoder", JOptionPane.INFORMATION_MESSAGE));
                 help.setBorder(null);
                 help.setBounds(123 + 8 * g, 0, RADIO_ROW, RADIO_ROW);
                 radios.add(help);

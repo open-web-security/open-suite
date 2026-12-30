@@ -1,5 +1,7 @@
 package opensuite.ui;
 
+
+import opensuite.i18n.I18n;
 import javax.swing.*;
 import java.awt.*;
 import java.awt.geom.Path2D;
@@ -38,7 +40,7 @@ public final class ToolIntro extends JPanel {
         add(new HowTo(tool));
 
         JButton more = EmptyState.learnMore();
-        JLabel never = new JLabel("Don't show this again");
+        JLabel never = new JLabel(I18n.t("Don't show this again"));
         never.setFont(Ui.PLAIN);
         never.setForeground(Theme.ACCENT);
         never.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
@@ -46,7 +48,7 @@ public final class ToolIntro extends JPanel {
             @Override public void mouseClicked(java.awt.event.MouseEvent e) { onNever.run(); }
         });
         JPanel state = EmptyState.withFooter(EmptyState.of(art, artGap, tool, about, width, Theme.BG, more), never, 30);
-        JButton close = Glyphs.button(Glyphs.cross(21, Theme.TEXT), "Close this page", onClose);
+        JButton close = Glyphs.button(Glyphs.cross(21, Theme.TEXT), I18n.t("Close this page"), onClose);
         close.setBorder(BorderFactory.createEmptyBorder());
         JPanel right = new JPanel(null) {
             @Override public void doLayout() {
@@ -152,8 +154,8 @@ public final class ToolIntro extends JPanel {
 
             g2.setColor(Theme.TAB_TEXT_ON);
             g2.setFont(Ui.PLAIN.deriveFont(f(22f)));
-            g2.drawString("To get started, send a request to " + tool, x, y + px(16));
-            g2.drawString("from anywhere in Open Suite.", x, y + px(47));
+            g2.drawString(I18n.t("To get started, send a request to {0}", tool), x, y + px(16));
+            g2.drawString(I18n.t("from anywhere in Open Suite."), x, y + px(47));
 
             // A list of requests, as a history table has them.
             int top = y + px(85);
@@ -170,8 +172,8 @@ public final class ToolIntro extends JPanel {
             g2.fillRect(x + px(248), cards, w - px(249), px(176));
             g2.setFont(Ui.PLAIN.deriveFont(f(14.5f)));
             g2.setColor(Theme.MUTED);
-            g2.drawString("Request", x + px(10), cards + px(21));
-            g2.drawString("Response", x + px(258), cards + px(21));
+            g2.drawString(I18n.t("Request"), x + px(10), cards + px(21));
+            g2.drawString(I18n.t("Response"), x + px(258), cards + px(21));
 
             // The pointer and what to do with it.
             int cx = x + px(50), cy = cards + px(38);
@@ -181,7 +183,7 @@ public final class ToolIntro extends JPanel {
             g2.setColor(Theme.TAB_TEXT_ON);
             g2.fill(pointer);
             g2.setFont(Ui.PLAIN.deriveFont(f(13.5f)));
-            g2.drawString("Right-click", x + px(76), cards + px(51));
+            g2.drawString(I18n.t("Right-click"), x + px(76), cards + px(51));
 
             // The menu that opens, with the entry to choose picked out.
             int mx = x + px(72), my = cards + px(71), mw = px(139);
@@ -197,7 +199,7 @@ public final class ToolIntro extends JPanel {
             g2.fillRect(mx, my + px(54), mw, px(28));
             g2.setColor(Color.WHITE);
             g2.setFont(Ui.PLAIN.deriveFont(f(13.5f)));
-            g2.drawString("Send to " + tool, mx + px(10), my + px(73));
+            g2.drawString(I18n.t("Send to {0}", tool), mx + px(10), my + px(73));
 
             // From the menu across to where the request ends up.
             g2.setColor(Theme.dark ? new Color(0x6A, 0x72, 0x7B) : new Color(0xC4, 0xCB, 0xD3));

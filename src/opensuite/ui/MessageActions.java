@@ -1,5 +1,7 @@
 package opensuite.ui;
 
+
+import opensuite.i18n.I18n;
 import opensuite.core.HttpMessage;
 import opensuite.core.HttpService;
 import opensuite.core.LogEntry;
@@ -94,9 +96,9 @@ public final class MessageActions {
         ProxyServer server = proxyServer(ctx);
         if (runningPort(server) < 0) {
             JOptionPane.showMessageDialog(parent,
-                    "Start a proxy listener, then open the Open Suite browser. A response\n"
-                    + "can only be displayed through the proxy, which preserves the original URL and page.",
-                    "Open response in browser", JOptionPane.INFORMATION_MESSAGE);
+                    I18n.t("Start a proxy listener, then open the Open Suite browser. A response\n"
+                    + "can only be displayed through the proxy, which preserves the original URL and page."),
+                    I18n.t("Open response in browser"), JOptionPane.INFORMATION_MESSAGE);
             return;
         }
         String realUrl = (svc == null || request == null) ? null
@@ -108,14 +110,14 @@ public final class MessageActions {
     /** The "paste this URL into your proxied browser" dialog. Always shown. */
     private static void showSentinelDialog(Component parent, String sentinel) {
         Window owner = parent == null ? null : SwingUtilities.getWindowAncestor(parent);
-        JDialog d = new JDialog(owner, "Show response in browser", JDialog.ModalityType.MODELESS);
+        JDialog d = new JDialog(owner, I18n.t("Show response in browser"), JDialog.ModalityType.MODELESS);
         JPanel body = new JPanel();
         body.setLayout(new BoxLayout(body, BoxLayout.Y_AXIS));
         body.setBorder(BorderFactory.createEmptyBorder(14, 16, 12, 16));
 
-        JLabel msg = new JLabel("<html>To show this response in your browser, copy the URL below and"
+        JLabel msg = new JLabel(I18n.t("<html>To show this response in your browser, copy the URL below and"
                 + " paste it into a browser that is proxied through Open Suite (the Open Suite browser,"
-                + " opened from the Proxy tab).</html>");
+                + " opened from the Proxy tab).</html>"));
         msg.setAlignmentX(Component.LEFT_ALIGNMENT);
         body.add(msg);
         body.add(Box.createVerticalStrut(10));
@@ -127,8 +129,8 @@ public final class MessageActions {
         body.add(url);
 
         JPanel buttons = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 8));
-        JButton copy = new JButton("Copy");
-        JButton close = new JButton("Close");
+        JButton copy = new JButton(I18n.t("Copy"));
+        JButton close = new JButton(I18n.t("Close"));
         // Copying hands over the URL, so the dialog has done its job: close it.
         copy.addActionListener(e -> { clip(sentinel); d.dispose(); });
         close.addActionListener(e -> d.dispose());
@@ -176,7 +178,7 @@ public final class MessageActions {
         if (!"GET".equalsIgnoreCase(req.method())) {
             JOptionPane.showMessageDialog(parent,
                     "Only GET requests can be opened in a browser. This request uses " + req.method() + ".",
-                    "request in browser", JOptionPane.INFORMATION_MESSAGE);
+                    I18n.t("request in browser"), JOptionPane.INFORMATION_MESSAGE);
             return;
         }
         try {

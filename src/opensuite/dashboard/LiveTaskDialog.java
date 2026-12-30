@@ -1,5 +1,7 @@
 package opensuite.dashboard;
 
+
+import opensuite.i18n.I18n;
 import opensuite.core.ScanTask;
 import opensuite.core.SuiteContext;
 import opensuite.ui.CustomScopePanel;
@@ -46,19 +48,19 @@ public final class LiveTaskDialog extends JDialog {
     private int step;
     private boolean saved;
 
-    private final JRadioButton typeAudit = Ui.radio("Live audit", true);
-    private final JRadioButton typeCrawl = Ui.radio("Live passive crawl", false);
+    private final JRadioButton typeAudit = Ui.radio(I18n.t("Live audit"), true);
+    private final JRadioButton typeCrawl = Ui.radio(I18n.t("Live passive crawl"), false);
     private final JComboBox<String> predefined = Ui.combo(new String[]{"Choose predefined task...",
             "Live audit from Proxy (all traffic)", "Live audit from Proxy (in-scope)", "Live passive crawl from Proxy (all traffic)",
             "Live passive crawl from Proxy (in-scope)"});
     private final JCheckBox toolProxy = Ui.check("Proxy", false);
     private final JCheckBox toolRepeater = Ui.check("Repeater", false);
     private final JCheckBox toolIntruder = Ui.check("Intruder", false);
-    private final JRadioButton scopeEverything = Ui.radio("Everything", true);
-    private final JRadioButton scopeSuite = Ui.radio("Suite scope", false);
-    private final JRadioButton scopeCustom = Ui.radio("Custom scope", false);
+    private final JRadioButton scopeEverything = Ui.radio(I18n.t("Everything"), true);
+    private final JRadioButton scopeSuite = Ui.radio(I18n.t("Suite scope"), false);
+    private final JRadioButton scopeCustom = Ui.radio(I18n.t("Custom scope"), false);
     private final CustomScopePanel customScope = new CustomScopePanel("");
-    private final JCheckBox dedupe = Ui.check("Ignore duplicate items based on URL and parameter names", false);
+    private final JCheckBox dedupe = Ui.check(I18n.t("Ignore duplicate items based on URL and parameter names"), false);
     private final ScanConfigPanel auditConfig = new ScanConfigPanel(ScanConfigPanel.Mode.AUDIT);
     private final ScanConfigPanel crawlConfig = new ScanConfigPanel(ScanConfigPanel.Mode.PASSIVE_CRAWL);
     private final CardLayout configCards = new CardLayout();
@@ -157,8 +159,8 @@ public final class LiveTaskDialog extends JDialog {
 
     /** A section of the Scan details page: a heading, a sentence when there is one, and the controls under them. */
     private static JComponent section(String title, String sentence, JComponent controls) {
-        JLabel heading = Ui.heading(title);
-        JComponent words = sentence == null ? null : Ui.note(sentence);
+        JLabel heading = Ui.heading(I18n.t(title));
+        JComponent words = sentence == null ? null : Ui.note(I18n.t(sentence));
         if (words instanceof JTextArea ta) Ui.sizeNote(ta, 660);
         JPanel s = opensuite.ui.Sections.column(10, heading, words, controls);
         s.setBorder(Ui.pad(0, 0, 26, 0));
@@ -231,30 +233,30 @@ public final class LiveTaskDialog extends JDialog {
     }
 
     private JComponent buildButtons(ScanTask editing) {
-        JButton help = Glyphs.button(Glyphs.help(), "About live tasks", () -> JOptionPane.showMessageDialog(this,
-                "A live task monitors traffic from the selected tools in real time.\nA live audit runs checks on that traffic; "
-              + "a live passive crawl adds discovered items to the site map.", "Live task", JOptionPane.INFORMATION_MESSAGE));
-        JButton cancel = Ui.button("Cancel");
-        prevButton = Ui.button("← Previous");
-        nextButton = Ui.button("Next →");
-        JButton save = Ui.primaryButton("Save", editing == null ? "Create the live task" : "Save the changes");
+        JButton help = Glyphs.button(Glyphs.help(), I18n.t("About live tasks"), () -> JOptionPane.showMessageDialog(this,
+                I18n.t("A live task monitors traffic from the selected tools in real time.\nA live audit runs checks on that traffic; "
+              + "a live passive crawl adds discovered items to the site map."), I18n.t("Live task"), JOptionPane.INFORMATION_MESSAGE));
+        JButton cancel = Ui.button(I18n.t("Cancel"));
+        prevButton = Ui.button(I18n.t("← Previous"));
+        nextButton = Ui.button(I18n.t("Next →"));
+        JButton save = Ui.primaryButton(I18n.t("Save"), editing == null ? "Create the live task" : "Save the changes");
         cancel.addActionListener(e -> { saved = false; dispose(); });
         prevButton.addActionListener(e -> selectStep(step - 1));
         nextButton.addActionListener(e -> selectStep(step + 1));
         save.addActionListener(e -> {
             if (!toolProxy.isSelected() && !toolRepeater.isSelected() && !toolIntruder.isSelected()) {
                 selectStep(0);
-                JOptionPane.showMessageDialog(this, "Select at least one tool to monitor.", getTitle(), JOptionPane.WARNING_MESSAGE);
+                JOptionPane.showMessageDialog(this, I18n.t("Select at least one tool to monitor."), getTitle(), JOptionPane.WARNING_MESSAGE);
                 return;
             }
             if (scopeCustom.isSelected() && customScope.isEmpty()) {
                 selectStep(0);
-                JOptionPane.showMessageDialog(this, "Add at least one URL prefix to the custom scope.", getTitle(), JOptionPane.WARNING_MESSAGE);
+                JOptionPane.showMessageDialog(this, I18n.t("Add at least one URL prefix to the custom scope."), getTitle(), JOptionPane.WARNING_MESSAGE);
                 return;
             }
             if (!typeCrawl.isSelected() && !auditConfig.chosen()) {
                 selectStep(1);
-                JOptionPane.showMessageDialog(this, "Select a scan configuration.", getTitle(), JOptionPane.WARNING_MESSAGE);
+                JOptionPane.showMessageDialog(this, I18n.t("Select a scan configuration."), getTitle(), JOptionPane.WARNING_MESSAGE);
                 return;
             }
             saved = true;

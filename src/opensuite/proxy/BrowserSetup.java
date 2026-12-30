@@ -1,5 +1,7 @@
 package opensuite.proxy;
 
+
+import opensuite.i18n.I18n;
 import opensuite.core.SuiteContext;
 import opensuite.ui.Ui;
 
@@ -26,7 +28,7 @@ public final class BrowserSetup {
         } else {
             JOptionPane.showMessageDialog(parent, EmbeddedBrowser.NO_BROWSER.equals(err)
                     ? "No Chromium-based browser was found, and the bundled browser supports " + BrowserInstaller.PLATFORMS + " only." : err,
-                    "Open browser", JOptionPane.WARNING_MESSAGE);
+                    I18n.t("Open browser"), JOptionPane.WARNING_MESSAGE);
         }
     }
 
@@ -35,7 +37,7 @@ public final class BrowserSetup {
         fetchThen(owner, ctx, "Open browser",
                 "Open Suite's browser is not installed.\nDownload it now? The download is about 250 MB and is required only once.", () -> {
             String err = EmbeddedBrowser.launch(server, "http://opensuite/", ctx.settings().getBool(BrowserFlags.RELAX_KEY, true));
-            if (err != null) JOptionPane.showMessageDialog(owner, err, "Open browser", JOptionPane.WARNING_MESSAGE);
+            if (err != null) JOptionPane.showMessageDialog(owner, err, I18n.t("Open browser"), JOptionPane.WARNING_MESSAGE);
         });
     }
 
@@ -50,7 +52,7 @@ public final class BrowserSetup {
         if (EmbeddedBrowser.readyForScans()) return true;
         if (!BrowserInstaller.supported()) {
             JOptionPane.showMessageDialog(owner, "The scan needs Open Suite's browser, which supports " + BrowserInstaller.PLATFORMS + " only.",
-                    "New scan", JOptionPane.WARNING_MESSAGE);
+                    I18n.t("New scan"), JOptionPane.WARNING_MESSAGE);
             return false;
         }
         fetchThen(owner, ctx, "New scan",
@@ -66,14 +68,14 @@ public final class BrowserSetup {
                 new Object[]{ "Download", "Cancel" }, "Download");
         if (go != 0) return;
 
-        JDialog d = new JDialog(owner, "Downloading browser", Dialog.ModalityType.MODELESS);
+        JDialog d = new JDialog(owner, I18n.t("Downloading browser"), Dialog.ModalityType.MODELESS);
         d.setIconImages(opensuite.ui.AppIcon.images());   // its own, set before it is shown
-        JLabel step = Ui.label("Starting");
+        JLabel step = Ui.label(I18n.t("Starting"));
         JProgressBar bar = new JProgressBar(0, 1000);
         bar.setPreferredSize(new Dimension(360, 8));
-        JButton cancel = Ui.button("Cancel");
+        JButton cancel = Ui.button(I18n.t("Cancel"));
         AtomicBoolean cancelled = new AtomicBoolean();
-        cancel.addActionListener(e -> { cancelled.set(true); cancel.setEnabled(false); step.setText("Cancelling"); });
+        cancel.addActionListener(e -> { cancelled.set(true); cancel.setEnabled(false); step.setText(I18n.t("Cancelling")); });
         JPanel p = new JPanel(new BorderLayout(0, 10));
         p.setBorder(Ui.pad(15, 15, 15, 15));
         p.add(step, BorderLayout.NORTH);

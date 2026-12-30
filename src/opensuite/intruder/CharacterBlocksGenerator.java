@@ -1,5 +1,7 @@
 package opensuite.intruder;
 
+
+import opensuite.i18n.I18n;
 import opensuite.ui.Ui;
 
 import javax.swing.*;
@@ -25,10 +27,10 @@ class CharacterBlocksGenerator extends AbstractGenerator {
             public void changedUpdate(javax.swing.event.DocumentEvent e) { fire(); }
         };
         for (JTextField f : new JTextField[]{base, min, max, step}) f.getDocument().addDocumentListener(dl);
-        panel = Ui.form("base string:", Ui.natural(base),
-                "min length:", Ui.natural(min),
-                "max length:", Ui.natural(max),
-                "step:", Ui.natural(step));
+        panel = Ui.form(I18n.t("base string:"), Ui.natural(base),
+                I18n.t("min length:"), Ui.natural(min),
+                I18n.t("max length:"), Ui.natural(max),
+                I18n.t("step:"), Ui.natural(step));
     }
 
     private static int num(JTextField f, int def) {

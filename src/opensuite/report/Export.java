@@ -1,5 +1,7 @@
 package opensuite.report;
 
+
+import opensuite.i18n.I18n;
 import opensuite.core.Escapes;
 import opensuite.core.Json;
 import opensuite.core.Issue;
@@ -32,8 +34,8 @@ public final class Export {
     /** Open the report wizard on {@code issues}; the file it suggests is named {@code baseName}. */
     public static void reportDialog(Component parent, List<Issue> issues, String baseName) {
         if (issues == null || issues.isEmpty()) {
-            JOptionPane.showMessageDialog(parent, "There are no findings to export.",
-                    "export report", JOptionPane.INFORMATION_MESSAGE);
+            JOptionPane.showMessageDialog(parent, I18n.t("There are no findings to export."),
+                    I18n.t("export report"), JOptionPane.INFORMATION_MESSAGE);
             return;
         }
         java.awt.Window w = parent == null ? null : parent instanceof java.awt.Window pw ? pw : javax.swing.SwingUtilities.getWindowAncestor(parent);
@@ -391,14 +393,14 @@ public final class Export {
     /** Save items to a file chosen in a dialog, with an option to base64-encode. */
     public static void saveItemsDialog(Component parent, List<opensuite.core.LogEntry> entries) {
         if (entries == null || entries.isEmpty()) {
-            JOptionPane.showMessageDialog(parent, "There are no items to save.", "Save items", JOptionPane.INFORMATION_MESSAGE);
+            JOptionPane.showMessageDialog(parent, I18n.t("There are no items to save."), I18n.t("Save items"), JOptionPane.INFORMATION_MESSAGE);
             return;
         }
         JFileChooser fc = new opensuite.ui.FileChooser();
         fc.setDialogTitle("save items");
         fc.setSelectedFile(new File("items.xml"));
         // Ticked at first: an encoded file holds any message whole, whatever bytes are in it.
-        JCheckBox b64 = new JCheckBox("Base64-encode requests and responses", true);
+        JCheckBox b64 = new JCheckBox(I18n.t("Base64-encode requests and responses"), true);
         JPanel acc = new JPanel(new BorderLayout());
         acc.add(b64, BorderLayout.NORTH);
         fc.setAccessory(acc);
@@ -409,11 +411,11 @@ public final class Export {
             // One item at a time: the whole history need not fit in memory.
             writeItems(w, entries, b64.isSelected());
         } catch (Exception e) {
-            JOptionPane.showMessageDialog(parent, "Save failed: " + e.getMessage(), "Save items", JOptionPane.ERROR_MESSAGE);
+            JOptionPane.showMessageDialog(parent, "Save failed: " + e.getMessage(), I18n.t("Save items"), JOptionPane.ERROR_MESSAGE);
             return;
         }
         JOptionPane.showMessageDialog(parent, "Save successful: " + f.getAbsolutePath(),
-                "Save items", JOptionPane.INFORMATION_MESSAGE);
+                I18n.t("Save items"), JOptionPane.INFORMATION_MESSAGE);
     }
 
     public static void save(Component parent, String suggestedName, String content) {
@@ -425,7 +427,7 @@ public final class Export {
             w.print(content);
         } catch (Exception e) {
             JOptionPane.showMessageDialog(parent, "Export failed: " + e.getMessage(),
-                    "export", JOptionPane.ERROR_MESSAGE);
+                    I18n.t("export"), JOptionPane.ERROR_MESSAGE);
         }
     }
 }

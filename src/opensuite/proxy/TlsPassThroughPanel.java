@@ -1,5 +1,7 @@
 package opensuite.proxy;
 
+
+import opensuite.i18n.I18n;
 import opensuite.ui.SystemClipboard;
 import opensuite.core.SuiteContext;
 import opensuite.ui.Ui;
@@ -27,10 +29,10 @@ class TlsPassThroughPanel extends JPanel {
         Ui.styleTable(table);
         JScrollPane sp = Ui.scroll(table);
 
-        JButton add = Ui.button("Add");
-        JButton edit = Ui.button("Edit");
-        JButton remove = Ui.button("Remove");
-        JButton paste = Ui.button("Paste", "Add one entry per line from the clipboard");
+        JButton add = Ui.button(I18n.t("Add"));
+        JButton edit = Ui.button(I18n.t("Edit"));
+        JButton remove = Ui.button(I18n.t("Remove"));
+        JButton paste = Ui.button(I18n.t("Paste"), I18n.t("Add one entry per line from the clipboard"));
         add.addActionListener(e -> prompt(-1));
         edit.addActionListener(e -> prompt(table.getSelectedRow()));
         remove.addActionListener(e -> {
@@ -45,7 +47,7 @@ class TlsPassThroughPanel extends JPanel {
             for (String line : data.split("\r\n|\r|\n")) TlsPassThrough.add(ctx.settings(), line);
         });
 
-        JCheckBox auto = Ui.check("Automatically add entries on client TLS negotiation failure",
+        JCheckBox auto = Ui.check(I18n.t("Automatically add entries on client TLS negotiation failure"),
                 TlsPassThrough.autoAdd(ctx.settings()));
         auto.addActionListener(e -> ctx.settings().setBool(TlsPassThrough.AUTO_ADD_KEY, auto.isSelected()));
 
@@ -78,7 +80,7 @@ class TlsPassThroughPanel extends JPanel {
         List<String> cur = rows();
         if (row >= cur.size()) return;
         String v = (String) JOptionPane.showInputDialog(this,
-                "Host, with an optional port (for example *.example.com or api.example.com:8443):",
+                I18n.t("Host, with an optional port (for example *.example.com or api.example.com:8443):"),
                 row < 0 ? "Add TLS pass-through target" : "Edit TLS pass-through target",
                 JOptionPane.PLAIN_MESSAGE, null, null, row < 0 ? "" : cur.get(row));
         if (v == null) return;

@@ -1,5 +1,7 @@
 package opensuite.intruder;
 
+
+import opensuite.i18n.I18n;
 import opensuite.ui.Ui;
 
 import javax.swing.*;
@@ -22,7 +24,7 @@ public class PayloadsPanel extends JPanel {
     private final JComboBox<String> setCombo = new JComboBox<>();
     private final JLabel payloadCount = Ui.label("0");
     private final JLabel requestCount = Ui.label("0");
-    private final JButton start = Ui.primaryButton("start attack", "Launch the attack with the current configuration");
+    private final JButton start = Ui.primaryButton(I18n.t("start attack"), I18n.t("Launch the attack with the current configuration"));
 
     private AttackType attackType = AttackType.SNIPER;
     private int positions = 0;
@@ -47,8 +49,8 @@ public class PayloadsPanel extends JPanel {
         cards.setOpaque(false);
 
         setCombo.setFont(Ui.PLAIN);
-        setCombo.setToolTipText("Choose the payload set to configure; the attack type "
-                + "determines the number of payload sets available");
+        setCombo.setToolTipText(I18n.t("Choose the payload set to configure; the attack type "
+                + "determines the number of payload sets available"));
         setCombo.addActionListener(e -> {
             int i = setCombo.getSelectedIndex();
             if (i >= 0 && positions > 0) {
@@ -60,7 +62,7 @@ public class PayloadsPanel extends JPanel {
         // Everything scrolls as one column, as a side panel does:
         // the payload position, then the set in front (its type, the two
         // counts and its sections).
-        JPanel top = opensuite.ui.Sections.column(0, Ui.labelled("Payload position:", LABEL_WIDTH, setCombo, 22));
+        JPanel top = opensuite.ui.Sections.column(0, Ui.labelled(I18n.t("Payload position:"), LABEL_WIDTH, setCombo, 22));
         top.setBorder(Ui.pad(10, 10, 5, 10));
         JPanel column = opensuite.ui.Sections.column(0, opensuite.ui.Sections.fill(top), opensuite.ui.Sections.fill(cards));
         column.setBackground(opensuite.ui.Theme.BG);

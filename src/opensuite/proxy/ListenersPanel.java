@@ -1,5 +1,7 @@
 package opensuite.proxy;
 
+
+import opensuite.i18n.I18n;
 import opensuite.core.SuiteContext;
 import opensuite.ui.Ui;
 
@@ -30,9 +32,9 @@ public class ListenersPanel extends JPanel {
         Ui.exactWidths(table, 60, 96, 60, 120, 119, 179, 84);
         table.getColumnModel().getColumn(2).setCellRenderer(new Ui.TickRenderer());
 
-        JButton add = Ui.button("Add", "Add a proxy listener");
-        JButton edit = Ui.button("Edit", "Edit the selected listener");
-        JButton remove = Ui.button("Remove", "Remove the selected listener");
+        JButton add = Ui.button(I18n.t("Add"), I18n.t("Add a proxy listener"));
+        JButton edit = Ui.button(I18n.t("Edit"), I18n.t("Edit the selected listener"));
+        JButton remove = Ui.button(I18n.t("Remove"), I18n.t("Remove the selected listener"));
         add.addActionListener(e -> addListener());
         edit.addActionListener(e -> editSelected());
         remove.addActionListener(e -> removeSelected());
@@ -44,10 +46,10 @@ public class ListenersPanel extends JPanel {
         });
         Ui.sizedAlike(87, add, edit, remove);
 
-        JButton importExport = Ui.button("Import / export CA certificate",
-                "Export this installation's CA certificate, or import a CA store");
-        JButton regenerate = Ui.button("Regenerate CA certificate",
-                "Replace the CA certificate; clients that trusted the previous certificate must trust the new one");
+        JButton importExport = Ui.button(I18n.t("Import / export CA certificate"),
+                I18n.t("Export this installation's CA certificate, or import a CA store"));
+        JButton regenerate = Ui.button(I18n.t("Regenerate CA certificate"),
+                I18n.t("Replace the CA certificate; clients that trusted the previous certificate must trust the new one"));
         importExport.addActionListener(e -> CertificateActions.importExport(this, ctx, server));
         regenerate.addActionListener(e -> CertificateActions.regenerate(this, ctx, server));
         Ui.sized(importExport, 208);
@@ -65,7 +67,7 @@ public class ListenersPanel extends JPanel {
         add(opensuite.ui.Sections.column(0,
                 opensuite.ui.Sections.besideTable(Ui.buttonColumn(add, edit, remove), opensuite.ui.Sections.withArrow(Ui.scroll(table), 720, 150)),
                 opensuite.ui.Sections.gap(15),
-                opensuite.ui.Sections.text("Every installation of Open Suite creates a CA certificate of its own, which Proxy listeners use to set up TLS connections. Export it for use in another tool or installation, or import one to use in its place."),
+                opensuite.ui.Sections.text(I18n.t("Every installation of Open Suite creates a CA certificate of its own, which Proxy listeners use to set up TLS connections. Export it for use in another tool or installation, or import one to use in its place.")),
                 opensuite.ui.Sections.gap(15),
                 caRow), BorderLayout.CENTER);
 
@@ -79,7 +81,7 @@ public class ListenersPanel extends JPanel {
         for (ProxyListener existing : server.listeners()) {
             if (existing.port == l.port) {
                 JOptionPane.showMessageDialog(this, "A listener already exists on port " + l.port + ".",
-                        "Proxy listeners", JOptionPane.INFORMATION_MESSAGE);
+                        I18n.t("Proxy listeners"), JOptionPane.INFORMATION_MESSAGE);
                 return;
             }
         }
@@ -113,7 +115,7 @@ public class ListenersPanel extends JPanel {
         if (server.start(l)) return;
         JOptionPane.showMessageDialog(this, "Failed to start proxy service on " + l.interfaceLabel()
                 + ". Check whether another service is already using this port.",
-                "Proxy listeners", JOptionPane.ERROR_MESSAGE);
+                I18n.t("Proxy listeners"), JOptionPane.ERROR_MESSAGE);
     }
 
     private void removeSelected() {

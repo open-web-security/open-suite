@@ -1,5 +1,7 @@
 package opensuite.ui;
 
+
+import opensuite.i18n.I18n;
 import opensuite.core.Escapes;
 import opensuite.core.SuiteContext;
 
@@ -43,7 +45,7 @@ public final class CommandPalette {
 
         final JWindow w = new JWindow(owner);
         JTextField search = Ui.field("");
-        search.putClientProperty("JTextField.placeholderText", "Type to search actions and settings");
+        search.putClientProperty("JTextField.placeholderText", I18n.t("Type to search actions and settings"));
         DefaultListModel<Entry> model = new DefaultListModel<>();
         JList<Entry> list = new JList<>(model);
         list.setFont(Ui.PLAIN);

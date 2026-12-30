@@ -1,5 +1,7 @@
 package opensuite.ui;
 
+
+import opensuite.i18n.I18n;
 import opensuite.core.*;
 
 import javax.swing.*;
@@ -213,7 +215,7 @@ public class MessageEditor extends JPanel {
     private final HexView hexView;
 
     private final JTextField searchField = Ui.field("");
-    private final JLabel matchLabel = Ui.label("0 highlights");
+    private final JLabel matchLabel = Ui.label(I18n.t("0 highlights"));
     private final JLabel selectionLabel = Ui.label("");
 
     private final Inspector inspector;
@@ -328,7 +330,7 @@ public class MessageEditor extends JPanel {
             }
         });
         // The pane's heading, above every message view.
-        titleLabel.setText((flags & RESPONSE) != 0 && (flags & REQUEST) == 0 ? "Response" : "Request");
+        titleLabel.setText((flags & RESPONSE) != 0 && (flags & REQUEST) == 0 ? I18n.t("Response") : I18n.t("Request"));
         titleLabel.setFont(Ui.HEADING);
         titleBar.setOpaque(true);
         titleBar.setBackground(Theme.CONTENT);
@@ -607,7 +609,7 @@ public class MessageEditor extends JPanel {
             }
         };
         wrapToggle.setPreferredSize(new Dimension(28 + Ui.fontGrowth(), Ui.tall(22)));
-        wrapToggle.setToolTipText("Word wrap");
+        wrapToggle.setToolTipText(I18n.t("Word wrap"));
         wrapToggle.setFocusable(false);
         wrapToggle.setBorder(BorderFactory.createEmptyBorder());
         wrapToggle.setContentAreaFilled(false);
@@ -710,9 +712,9 @@ public class MessageEditor extends JPanel {
         flyout.setVisible(false);
         flyout.setPreferredSize(new Dimension(314 + 15 * Ui.fontGrowth(), 10));   // 344 at 13px, as measured
 
-        inspectorBtn = new VerticalTab("Inspector", VerticalTab.inspectorMark());
-        notesBtn = new VerticalTab("Notes", VerticalTab.notesMark());
-        actionsBtn = new VerticalTab("Custom actions", VerticalTab.actionsMark());
+        inspectorBtn = new VerticalTab(I18n.t("Inspector"), VerticalTab.inspectorMark());
+        notesBtn = new VerticalTab(I18n.t("Notes"), VerticalTab.notesMark());
+        actionsBtn = new VerticalTab(I18n.t("Custom actions"), VerticalTab.actionsMark());
         actionsBtn.setVisible(false);
         inspectorBtn.addActionListener(e -> {
             if (inspectorBtn.isSelected()) { notesBtn.setSelected(false); actionsBtn.setSelected(false); show("Inspector", inspector); }
@@ -737,7 +739,7 @@ public class MessageEditor extends JPanel {
         stripWrap.setBackground(Theme.BG);
         stripWrap.setBorder(BorderFactory.createMatteBorder(0, 1, 0, 0, Theme.BORDER));
         stripWrap.add(strip, BorderLayout.NORTH);
-        JButton stripGear = Glyphs.button(Glyphs.gear(18, Theme.TEXT), "Side panel settings", () -> {
+        JButton stripGear = Glyphs.button(Glyphs.gear(18, Theme.TEXT), I18n.t("Side panel settings"), () -> {
             java.awt.Window w = SwingUtilities.getWindowAncestor(this);
             SettingsDialog.open(w, ctx, "User interface > Side panel");
         });
@@ -775,9 +777,9 @@ public class MessageEditor extends JPanel {
         head.setBorder(BorderFactory.createCompoundBorder(
                 BorderFactory.createMatteBorder(0, 0, 1, 0, Theme.BORDER), Ui.pad(0, 10, 0, 4)));
         head.setPreferredSize(new Dimension(10, Ui.roomy(39)));
-        JLabel titleLabel = Ui.heading(title);
+        JLabel titleLabel = Ui.heading(I18n.t(title));
         head.add(titleLabel, BorderLayout.WEST);
-        JButton close = headMark(Glyphs.cross(16, Theme.TEXT), "Close this panel", null);
+        JButton close = headMark(Glyphs.cross(16, Theme.TEXT), I18n.t("Close this panel"), null);
         close.addActionListener(e -> { inspectorBtn.setSelected(false); notesBtn.setSelected(false); actionsBtn.setSelected(false); hideFlyout(); });
         JPanel headRight = new JPanel(new FlowLayout(FlowLayout.RIGHT, 0, 0));
         headRight.setOpaque(false);
@@ -789,8 +791,8 @@ public class MessageEditor extends JPanel {
         headRight.add(width);
         headRight.add(Box.createHorizontalStrut(6));
         if (content == inspector) {
-            headRight.add(headMark(spreadIcon(true), "Expand all sections", () -> inspector.expandAll(true)));
-            headRight.add(headMark(spreadIcon(false), "Collapse all sections", () -> inspector.expandAll(false)));
+            headRight.add(headMark(spreadIcon(true), I18n.t("Expand all sections"), () -> inspector.expandAll(true)));
+            headRight.add(headMark(spreadIcon(false), I18n.t("Collapse all sections"), () -> inspector.expandAll(false)));
         }
         headRight.add(close);
         JPanel rightWrap = new JPanel(new GridBagLayout());
@@ -878,7 +880,7 @@ public class MessageEditor extends JPanel {
         JPanel left = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
         left.setOpaque(false);
         JButton help = footMark(Glyphs.help(usual ? 21 : 20, Theme.TEXT), "Help", onHelp);
-        JButton gear = footMark(Glyphs.gear(20, Theme.TEXT), "Settings", null);
+        JButton gear = footMark(Glyphs.gear(20, Theme.TEXT), I18n.t("Settings"), null);
         if (usual) {
             help.setPreferredSize(new Dimension(29, 23));
             gear.setPreferredSize(new Dimension(28, 23));
@@ -892,7 +894,7 @@ public class MessageEditor extends JPanel {
         left.add(stepButton(0, "Next match", onNext));
         p.add(vcentre(left), BorderLayout.WEST);
         field.setColumns(0);
-        field.putClientProperty("JTextField.placeholderText", "Search");
+        field.putClientProperty("JTextField.placeholderText", I18n.t("Search"));
         field.setBorder(new opensuite.ui.theme.RoundedBorder(new Color(0xC9, 0xC9, 0xC9), Theme.CONTROL, Theme.RADIUS * 2, new Insets(3, 8, 3, 26)) {
             @Override public void paintBorder(Component c, Graphics g, int x, int y, int w, int h) {
                 super.paintBorder(c, g, x, y, w, h);
@@ -965,7 +967,7 @@ public class MessageEditor extends JPanel {
 
     /** A vertical (rotated) tab button for the Inspector/Notes strip. */
     private JPanel buildFooter() {
-        matchLabel.setText("0 highlights");
+        matchLabel.setText(I18n.t("0 highlights"));
         selectionLabel.setForeground(Theme.MUTED);
         JPanel counts = new JPanel(new FlowLayout(FlowLayout.RIGHT, 0, 0));
         counts.setOpaque(false);
@@ -973,11 +975,11 @@ public class MessageEditor extends JPanel {
         counts.add(selectionLabel);
         JPanel p = searchBar(searchField,
                 () -> JOptionPane.showMessageDialog(this,
-                        "Pretty, Raw and Hex are views of the same message; edits can be made in any of them.\nSearch applies to the current view. Use the arrows to step through matches.",
-                        "Message editor", JOptionPane.INFORMATION_MESSAGE),
+                        I18n.t("Pretty, Raw and Hex are views of the same message; edits can be made in any of them.\nSearch applies to the current view. Use the arrows to step through matches."),
+                        I18n.t("Message editor"), JOptionPane.INFORMATION_MESSAGE),
                 this::showSearchOptions,
                 () -> highlightMatches(-1), () -> highlightMatches(1), counts);
-        searchField.setToolTipText("search this message");
+        searchField.setToolTipText(I18n.t("search this message"));
         installHoverDecode(prettyPane);
         installHoverDecode(rawArea);
 
@@ -2614,15 +2616,15 @@ public class MessageEditor extends JPanel {
             sp.getVerticalScrollBar().setUnitIncrement(16);
             holder.setOpaque(false);
             holder.add(sp, "stack");
-            JPanel none = EmptyState.of(boxed(EmptyState.art(0.7), 97, 100), 32, "Inspector",
-                    "The Inspector breaks the current message into its parts, such as parameters, cookies and headers, which can be read and edited there without touching the raw text.",
+            JPanel none = EmptyState.of(boxed(EmptyState.art(0.7), 97, 100), 32, I18n.t("Inspector"),
+                    I18n.t("The Inspector breaks the current message into its parts, such as parameters, cookies and headers, which can be read and edited there without touching the raw text."),
                     250, Theme.BG, EmptyState.learnMore());
             // Centred a little above the middle of the pane.
             none.setBorder(Ui.pad(0, 0, 12, 0));
             holder.add(none, "empty");
             // A WebSocket message has no parameters, cookies or headers: the pane says what is left to do.
-            JPanel noneWs = EmptyState.of(boxed(EmptyState.art(0.7), 97, 100), 32, "Inspector",
-                    "The message inspector decodes data in WebSocket messages on the spot. Select the characters to decode.",
+            JPanel noneWs = EmptyState.of(boxed(EmptyState.art(0.7), 97, 100), 32, I18n.t("Inspector"),
+                    I18n.t("The message inspector decodes data in WebSocket messages on the spot. Select the characters to decode."),
                     250, Theme.BG, EmptyState.learnMore());
             noneWs.setBorder(Ui.pad(0, 0, 12, 0));
             holder.add(noneWs, "emptyWebSocket");
@@ -2813,8 +2815,8 @@ public class MessageEditor extends JPanel {
             private final JPanel steps = new JPanel();
             private final List<String> codecs = new ArrayList<>();
             private final List<JTextArea> results = new ArrayList<>();
-            private final JButton cancel = Ui.button("Cancel");
-            private final JButton apply = Ui.primaryButton("Apply changes", null);
+            private final JButton cancel = Ui.button(I18n.t("Cancel"));
+            private final JButton apply = Ui.primaryButton(I18n.t("Apply changes"), null);
             private final JPanel buttons = new JPanel(new FlowLayout(FlowLayout.RIGHT, 6, 0));
             private MessageEditor owner;
             private String selected = "";
@@ -2944,8 +2946,8 @@ public class MessageEditor extends JPanel {
 
                     JPanel actions = new JPanel(new FlowLayout(FlowLayout.RIGHT, 0, 0));
                     actions.setOpaque(false);
-                    if (i > 0) actions.add(Glyphs.button(Glyphs.minusRing(17, Theme.TEXT), "Remove this decoding step", () -> removeStep(index)));
-                    actions.add(Glyphs.button(Glyphs.plusRing(17, Theme.TEXT), "Add a decoding step", () -> addStep(index)));
+                    if (i > 0) actions.add(Glyphs.button(Glyphs.minusRing(17, Theme.TEXT), I18n.t("Remove this decoding step"), () -> removeStep(index)));
+                    actions.add(Glyphs.button(Glyphs.plusRing(17, Theme.TEXT), I18n.t("Add a decoding step"), () -> addStep(index)));
 
                     steps.add(Box.createVerticalStrut(8));
                     steps.add(row(band(left, actions)));
@@ -3054,7 +3056,7 @@ public class MessageEditor extends JPanel {
             if (attributes) {
                 JPanel proto = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 4));
                 proto.setOpaque(false);
-                proto.add(Ui.label("Protocol"));
+                proto.add(Ui.label(I18n.t("Protocol")));
                 JToggleButton h1 = new JToggleButton("HTTP/1"), h2 = new JToggleButton("HTTP/2");
                 h1.setFont(Ui.PLAIN); h2.setFont(Ui.PLAIN);
                 h1.setFocusable(false); h2.setFocusable(false);
@@ -3071,10 +3073,10 @@ public class MessageEditor extends JPanel {
                 empty.setLayout(new BoxLayout(empty, BoxLayout.Y_AXIS));
                 empty.setOpaque(false);
                 empty.setBorder(Ui.pad(14, 0, 14, 0));
-                JLabel l = Ui.label("It's empty in here");
+                JLabel l = Ui.label(I18n.t("It's empty in here"));
                 l.setForeground(Theme.MUTED);
                 l.setAlignmentX(CENTER_ALIGNMENT);
-                JButton add = Ui.button("Add");
+                JButton add = Ui.button(I18n.t("Add"));
                 add.setEnabled(editable);
                 add.setAlignmentX(CENTER_ALIGNMENT);
                 add.addActionListener(e -> addRow());
@@ -3150,10 +3152,10 @@ public class MessageEditor extends JPanel {
             col.add(sp);
             JPanel foot = new JPanel(new FlowLayout(FlowLayout.RIGHT, 2, 2));
             foot.setOpaque(false);
-            foot.add(Glyphs.button(Glyphs.trash(14, Theme.MUTED), "Delete the selected row", () -> { if (editable) { int r = t.getSelectedRow(); if (r >= 0) { data.remove(r); m.fireTableDataChanged(); } } }));
-            foot.add(Glyphs.button(Glyphs.chevron(14, Theme.MUTED, 1), "Move down", () -> moveRow(t, m, data, 1)));
-            foot.add(Glyphs.button(Glyphs.chevron(14, Theme.MUTED, 2), "Move up", () -> moveRow(t, m, data, -1)));
-            foot.add(Glyphs.button(Glyphs.plus(14, Theme.MUTED), "Add a row", this::addRow));
+            foot.add(Glyphs.button(Glyphs.trash(14, Theme.MUTED), I18n.t("Delete the selected row"), () -> { if (editable) { int r = t.getSelectedRow(); if (r >= 0) { data.remove(r); m.fireTableDataChanged(); } } }));
+            foot.add(Glyphs.button(Glyphs.chevron(14, Theme.MUTED, 1), I18n.t("Move down"), () -> moveRow(t, m, data, 1)));
+            foot.add(Glyphs.button(Glyphs.chevron(14, Theme.MUTED, 2), I18n.t("Move up"), () -> moveRow(t, m, data, -1)));
+            foot.add(Glyphs.button(Glyphs.plus(14, Theme.MUTED), I18n.t("Add a row"), this::addRow));
             foot.setAlignmentX(LEFT_ALIGNMENT);
             foot.setMaximumSize(new Dimension(Integer.MAX_VALUE, foot.getPreferredSize().height));
             col.add(foot);
@@ -3169,10 +3171,10 @@ public class MessageEditor extends JPanel {
         }
 
         private void addRow() {
-            if (!editable) { JOptionPane.showMessageDialog(this, "This message is read-only. Send it to Repeater to edit it.", "Inspector", JOptionPane.INFORMATION_MESSAGE); return; }
+            if (!editable) { JOptionPane.showMessageDialog(this, I18n.t("This message is read-only. Send it to Repeater to edit it."), I18n.t("Inspector"), JOptionPane.INFORMATION_MESSAGE); return; }
             JTextField name = Ui.field(""), value = Ui.field("");
-            JPanel f = Ui.form("Name:", name, "Value:", value);
-            if (JOptionPane.showConfirmDialog(this, f, "Add", JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE) == JOptionPane.OK_OPTION && !name.getText().isBlank()) {
+            JPanel f = Ui.form(I18n.t("Name:"), name, I18n.t("Value:"), value);
+            if (JOptionPane.showConfirmDialog(this, f, I18n.t("Add"), JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE) == JOptionPane.OK_OPTION && !name.getText().isBlank()) {
                 String line = name.getText().strip() + ": " + value.getText();
                 // Show Raw first: it is filled from the message when it becomes
                 // the shown view, and the insert below must land in that text.
@@ -3194,7 +3196,7 @@ public class MessageEditor extends JPanel {
             d.setFont(Ui.MONO);
             d.setLineWrap(true);
             d.setEditable(false);
-            p.add(Ui.vbox(Ui.bold(row[0]), Ui.scroll(v), Ui.label("URL-decoded:"), Ui.scroll(d)), BorderLayout.CENTER);
+            p.add(Ui.vbox(Ui.bold(row[0]), Ui.scroll(v), Ui.label(I18n.t("URL-decoded:")), Ui.scroll(d)), BorderLayout.CENTER);
             JOptionPane.showMessageDialog(this, p, row[0], JOptionPane.PLAIN_MESSAGE);
         }
 
@@ -3271,7 +3273,7 @@ public class MessageEditor extends JPanel {
             for (String t : ordered) {
                 JMenuItem mi = headerless && t.equals("repeater") ? frameRepeaterItem() : sendItem(t);
                 if (mi == null) continue;
-                mi.setText("Send to " + capitalise(t));
+                mi.setText(I18n.t("Send to {0}", capitalise(t)));
                 KeyStroke ks = Hotkeys.keyStroke(Hotkeys.bindingOf(settings(), "Send to " + capitalise(t)));
                 if (ks != null) mi.setAccelerator(ks);
                 menu.add(mi);
@@ -3293,13 +3295,13 @@ public class MessageEditor extends JPanel {
 
         boolean browser = false;
         if (resp != null && service != null) {
-            addItem(menu, "Open response in browser", null, e -> openResponseInBrowser());
+            addItem(menu, I18n.t("Open response in browser"), null, e -> openResponseInBrowser());
             browser = true;
         }
         if (req != null && service != null) {
-            JMenu inBrowser = sub("Request in browser");
-            addItem(inBrowser, "In original session", null, e -> MessageActions.openRequestInBrowser(this, service, req));
-            addItem(inBrowser, "In current browser session", null, e -> MessageActions.openRequestInBrowser(this, service, req));
+            JMenu inBrowser = sub(I18n.t("Request in browser"));
+            addItem(inBrowser, I18n.t("In original session"), null, e -> MessageActions.openRequestInBrowser(this, service, req));
+            addItem(inBrowser, I18n.t("In current browser session"), null, e -> MessageActions.openRequestInBrowser(this, service, req));
             menu.add(inBrowser);
             browser = true;
             if (ctx != null) {
@@ -3333,12 +3335,12 @@ public class MessageEditor extends JPanel {
 
         // Editing.
         boolean editsRequest = (flags & REQUEST) != 0 && editable;
-        if (editsRequest) addItem(menu, "Change request method", null, e -> toggleMethod());
+        if (editsRequest) addItem(menu, I18n.t("Change request method"), null, e -> toggleMethod());
         if (editable) addItem(menu, "Cut", KeyStroke.getKeyStroke(KeyEvent.VK_X, mask), e -> {
             opensuite.core.ClipboardHistory.shared().add(activeText().getSelectedText());
             activeText().cut();
         });
-        if (editsRequest) addItem(menu, "Paste host / URL as request", null, e -> pasteUrlAsRequest());
+        if (editsRequest) addItem(menu, I18n.t("Paste host / URL as request"), null, e -> pasteUrlAsRequest());
         addItem(menu, "Copy", KeyStroke.getKeyStroke(KeyEvent.VK_C, mask), e -> {
             String sel = activeText().getSelectedText();
             clip(sel == null || sel.isEmpty() ? activeText().getText() : sel);
@@ -3351,7 +3353,7 @@ public class MessageEditor extends JPanel {
                 activeText().paste();
             });
             addItem(menu, "Paste text from file", null, e -> pasteFromFile());
-            JCheckBoxMenuItem asYouType = new JCheckBoxMenuItem("URL-encode as you type", urlEncodeAsYouType);
+            JCheckBoxMenuItem asYouType = new JCheckBoxMenuItem(I18n.t("URL-encode as you type"), urlEncodeAsYouType);
             asYouType.setFont(Ui.PLAIN);
             asYouType.addActionListener(e -> urlEncodeAsYouType = asYouType.isSelected());
             menu.add(asYouType);
@@ -3359,7 +3361,7 @@ public class MessageEditor extends JPanel {
                     e -> PasteHistory.open(activeText()));
 
             String sel = activeText().getSelectedText();
-            JMenu convert = new JMenu("Convert selection");
+            JMenu convert = new JMenu(I18n.t("Convert selection"));
             convert.setFont(Ui.PLAIN);
             convert.setEnabled(sel != null && !sel.isEmpty());   // only with a selection
 
@@ -3461,8 +3463,8 @@ public class MessageEditor extends JPanel {
     private void insertCollaboratorPayload() {
         String host = ctx.collaborator().payloadHost();
         if (host == null) {
-            JOptionPane.showMessageDialog(this, "The collaborator is not running. Start it in the Collaborator tab first.",
-                    "Insert Collaborator payload", JOptionPane.INFORMATION_MESSAGE);
+            JOptionPane.showMessageDialog(this, I18n.t("The collaborator is not running. Start it in the Collaborator tab first."),
+                    I18n.t("Insert Collaborator payload"), JOptionPane.INFORMATION_MESSAGE);
             return;
         }
         activeText().replaceSelection(host);
@@ -3482,7 +3484,7 @@ public class MessageEditor extends JPanel {
         String text = clip.strip();
         HttpMessage made = requestFor(text);
         if (made == null) {
-            JOptionPane.showMessageDialog(this, "The clipboard does not hold a host or a URL.", "Paste host / URL as request", JOptionPane.INFORMATION_MESSAGE);
+            JOptionPane.showMessageDialog(this, I18n.t("The clipboard does not hold a host or a URL."), I18n.t("Paste host / URL as request"), JOptionPane.INFORMATION_MESSAGE);
             return;
         }
         HttpService svc = HttpService.parse(text.contains("://") ? text : "http://" + text);
@@ -3521,7 +3523,7 @@ public class MessageEditor extends JPanel {
             if (req != null && resp != null) out.write(Bytes.bytes("\n\n"));
             if (resp != null) out.write(resp.raw());
         } catch (java.io.IOException ex) {
-            JOptionPane.showMessageDialog(this, "Could not write the file: " + ex.getMessage(), "Save item", JOptionPane.ERROR_MESSAGE);
+            JOptionPane.showMessageDialog(this, "Could not write the file: " + ex.getMessage(), I18n.t("Save item"), JOptionPane.ERROR_MESSAGE);
         }
     }
 
@@ -3551,7 +3553,7 @@ public class MessageEditor extends JPanel {
     /** Send to Repeater for a WebSocket message: a WebSocket tab, never an HTTP one. */
     private JMenuItem frameRepeaterItem() {
         if (sendFrameToRepeater == null) return null;
-        JMenuItem mi = new JMenuItem("Send to repeater");
+        JMenuItem mi = new JMenuItem(I18n.t("Send to repeater"));
         mi.setFont(Ui.PLAIN);
         Runnable send = sendFrameToRepeater;
         mi.addActionListener(e -> send.run());
@@ -3563,7 +3565,7 @@ public class MessageEditor extends JPanel {
         boolean haveMessage = message != null && message.raw().length > 0;
         if (ctx.sinkTakesSingleItem(t)) {
             if (!haveMessage) return null;
-            JMenuItem mi = new JMenuItem("Send to " + t);
+            JMenuItem mi = new JMenuItem(I18n.t("Send to {0}", t));
             mi.setFont(Ui.PLAIN);
             mi.addActionListener(e -> {
                 HttpMessage own = message.copy();
@@ -3573,7 +3575,7 @@ public class MessageEditor extends JPanel {
             return mi;
         }
         if (service == null || !haveRequest) return null;
-        JMenuItem mi = new JMenuItem("Send to " + t);
+        JMenuItem mi = new JMenuItem(I18n.t("Send to {0}", t));
         mi.setFont(Ui.PLAIN);
         mi.addActionListener(e -> {
             HttpMessage own = message.copy();
@@ -3686,7 +3688,7 @@ public class MessageEditor extends JPanel {
         try { java.nio.file.Files.write(fc.getSelectedFile().toPath(), data); }
         catch (Exception ex) {
             JOptionPane.showMessageDialog(this, "Could not write the file: " + ex.getMessage(),
-                    "Save selected text to file", JOptionPane.ERROR_MESSAGE);
+                    I18n.t("Save selected text to file"), JOptionPane.ERROR_MESSAGE);
         }
     }
 
@@ -3700,7 +3702,7 @@ public class MessageEditor extends JPanel {
             activeText().replaceSelection(new String(data, charsetOf(message)));
         } catch (Exception ex) {
             JOptionPane.showMessageDialog(this, "Could not read the file: " + ex.getMessage(),
-                    "Paste text from file", JOptionPane.ERROR_MESSAGE);
+                    I18n.t("Paste text from file"), JOptionPane.ERROR_MESSAGE);
         }
     }
 

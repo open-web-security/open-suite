@@ -1,5 +1,7 @@
 package opensuite.proxy;
 
+import opensuite.i18n.I18n;
+
 import opensuite.core.*;
 
 import javax.swing.table.AbstractTableModel;
@@ -69,7 +71,29 @@ public class HistoryModel extends AbstractTableModel {
 
     @Override public int getRowCount() { return shown.size(); }
     @Override public int getColumnCount() { return COLS.length; }
-    @Override public String getColumnName(int c) { return COLS[c]; }
+    @Override public String getColumnName(int c) {
+        return switch (c) {
+            case 0 -> "#";
+            case 1 -> I18n.t("Host");
+            case 2 -> I18n.t("Method");
+            case 3 -> "URL";
+            case 4 -> I18n.t("Params");
+            case 5 -> I18n.t("Edited");
+            case 6 -> I18n.t("Status code");
+            case 7 -> I18n.t("Length");
+            case 8 -> I18n.t("MIME type");
+            case 9 -> I18n.t("Extension");
+            case 10 -> I18n.t("Title");
+            case 11 -> I18n.t("Notes");
+            case 12 -> "TLS";
+            case 13 -> "IP";
+            case 14 -> I18n.t("Time");
+            case 15 -> I18n.t("Cookies");
+            case 16 -> I18n.t("Start response timer");
+            case 17 -> I18n.t("Listener port");
+            default -> COLS[c];
+        };
+    }
 
     @Override public Class<?> getColumnClass(int c) {
         if (c == 4 || c == 5 || c == 12) return Boolean.class;

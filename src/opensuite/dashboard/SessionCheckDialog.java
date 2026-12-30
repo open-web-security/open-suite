@@ -1,5 +1,7 @@
 package opensuite.dashboard;
 
+
+import opensuite.i18n.I18n;
 import opensuite.engine.ScanAuth;
 import opensuite.ui.Theme;
 import opensuite.ui.Ui;
@@ -54,7 +56,7 @@ final class SessionCheckDialog {
      * @return the proven check to add, or null when the window was closed without one
      */
     static ScanAuth.Check show(Component parent, List<ScanAuth.Check> candidates, List<ScanAuth.Header> session, List<ScanAuth.Header> extra) {
-        JDialog dialog = new JDialog(SwingUtilities.getWindowAncestor(parent), "Session check", java.awt.Dialog.ModalityType.APPLICATION_MODAL);
+        JDialog dialog = new JDialog(SwingUtilities.getWindowAncestor(parent), I18n.t("Session check"), java.awt.Dialog.ModalityType.APPLICATION_MODAL);
         List<ScanAuth.Header> all = new ArrayList<>(extra);
         all.addAll(session);
 
@@ -68,23 +70,23 @@ final class SessionCheckDialog {
         list.setVisibleRowCount(6);
         JTextField search = new JTextField();
         search.setFont(Ui.PLAIN);
-        search.setToolTipText("Show only requests whose URL contains this text. Multiple words must all match");
+        search.setToolTipText(I18n.t("Show only requests whose URL contains this text. Multiple words must all match"));
         JLabel count = Ui.label(" ");
         count.setForeground(Theme.MUTED);
 
         JTextArea with = area(), without = area(), withSent = area(), withoutSent = area();
         JTabbedPane answers = new JTabbedPane();
         answers.setFont(Ui.PLAIN);
-        answers.addTab("With the session", pair(withSent, with));
-        answers.addTab("Without the session", pair(withoutSent, without));
+        answers.addTab(I18n.t("With the session"), pair(withSent, with));
+        answers.addTab(I18n.t("Without the session"), pair(withoutSent, without));
 
         JTextField text = Ui.field("", 34);
-        JButton verify = Ui.button("Verify", "Send the request " + ScanAuth.TIMES + " times with the session and once without it, and check for the text each time");
-        JButton clear = Ui.button("Clear", "Remove the logged-in text and its result, to highlight other text");
-        JLabel result = Ui.label("Select a request.");
+        JButton verify = Ui.button(I18n.t("Verify"), "Send the request " + ScanAuth.TIMES + " times with the session and once without it, and check for the text each time");
+        JButton clear = Ui.button(I18n.t("Clear"), I18n.t("Remove the logged-in text and its result, to highlight other text"));
+        JLabel result = Ui.label(I18n.t("Select a request."));
         result.setForeground(Theme.TEXT);
-        JButton add = Ui.button("OK", "Add this request and its logged-in text as a session check. Available once the text has been verified");
-        JButton cancel = Ui.button("Cancel");
+        JButton add = Ui.button(I18n.t("OK"), I18n.t("Add this request and its logged-in text as a session check. Available once the text has been verified"));
+        JButton cancel = Ui.button(I18n.t("Cancel"));
         // What the result line says, and how: plainly, or as a test that passed or failed.
         java.util.function.BiConsumer<String, Color> say = (words, colour) -> {
             result.setText(words);
@@ -212,16 +214,16 @@ final class SessionCheckDialog {
         fill.run();
         JPanel find = new JPanel(new BorderLayout(8, 0));
         find.setOpaque(false);
-        find.add(Ui.label("Search:"), BorderLayout.WEST);
+        find.add(Ui.label(I18n.t("Search:")), BorderLayout.WEST);
         find.add(search, BorderLayout.CENTER);
         find.add(count, BorderLayout.EAST);
         JScrollPane listScroll = Ui.scroll(list);
         listScroll.setPreferredSize(new Dimension(Ui.em(WIDE), Ui.em(104)));
         JPanel top = new JPanel(new BorderLayout(0, 6));
         top.setOpaque(false);
-        JTextArea note = Ui.note("Select a request whose response shows that you are logged in, such as an account page or an API call that returns your details. "
+        JTextArea note = Ui.note(I18n.t("Select a request whose response shows that you are logged in, such as an account page or an API call that returns your details. "
                 + "It is sent with the scan's session and without it, and both requests and responses are shown below. Highlight text that appears "
-                + "only while logged in, then press Verify: the session is treated as valid for as long as the response contains that text.");
+                + "only while logged in, then press Verify: the session is treated as valid for as long as the response contains that text."));
         Ui.sizeNote(note, Ui.em(WIDE));
         top.add(note, BorderLayout.NORTH);
         top.add(find, BorderLayout.CENTER);
@@ -237,7 +239,7 @@ final class SessionCheckDialog {
         for (JButton b : four) { b.setPreferredSize(new Dimension(bw, bh)); b.setMinimumSize(new Dimension(bw, bh)); }
         JPanel textRow = new JPanel(new BorderLayout(8, 0));
         textRow.setOpaque(false);
-        textRow.add(Ui.label("Logged-in text:"), BorderLayout.WEST);
+        textRow.add(Ui.label(I18n.t("Logged-in text:")), BorderLayout.WEST);
         textRow.add(text, BorderLayout.CENTER);
         JPanel buttons = new JPanel(new BorderLayout(8, 0));
         buttons.setOpaque(false);

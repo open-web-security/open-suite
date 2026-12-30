@@ -1,5 +1,7 @@
 package opensuite.ui.settings;
 
+
+import opensuite.i18n.I18n;
 import opensuite.ui.SystemClipboard;
 import opensuite.core.Digests;
 import opensuite.core.Settings;
@@ -18,27 +20,27 @@ public final class NetworkPages {
     public static SettingsPage connections(SuiteContext ctx) {
         Settings s = ctx.settings();
         SettingsPage p = new SettingsPage();
-        p.block("Platform authentication", SettingsPage.Kind.BOTH,
-                "Credentials for web servers that ask for platform authentication (Basic, NTLM or Digest). Add an entry for each destination host and Open Suite signs in to that host by itself.",
+        p.block(I18n.t("Platform authentication"), SettingsPage.Kind.BOTH,
+                I18n.t("Credentials for web servers that ask for platform authentication (Basic, NTLM or Digest). Add an entry for each destination host and Open Suite signs in to that host by itself."),
                 () -> { s.setBool("auth.platform", true); s.set("auth.platform.rows", ""); s.setBool("auth.prompt", false); },
                 SettingsPage.overrideRow(s, "auth.overrideProject"),
-                SettingsPage.check(s, "auth.platform", true, "Do platform authentication"),
+                SettingsPage.check(s, "auth.platform", true, I18n.t("Do platform authentication")),
                 opensuite.ui.Sections.gap(5),
                 new KeyedTable(s, "auth.platform.rows", new String[]{"Enabled", "Destination host", "Type", "Username", "Password", "Domain", "Domain hostname"}, 150)
                         .hide("Password").choices("Type", "Basic", "NTLMv2", "Digest").size(510, 150).buttons(87, 32, 10).widths(60, 149, 72, 60, 60, 109),
                 opensuite.ui.Sections.gap(5),
-                SettingsPage.check(s, "auth.prompt", false, "Prompt for credentials on platform authentication failure"));
-        p.block("Timeouts", SettingsPage.Kind.PROJECT,
-                "How long Open Suite waits during each kind of network task, in seconds. Zero, or an empty box, means that task has no time limit.",
+                SettingsPage.check(s, "auth.prompt", false, I18n.t("Prompt for credentials on platform authentication failure")));
+        p.block(I18n.t("Timeouts"), SettingsPage.Kind.PROJECT,
+                I18n.t("How long Open Suite waits during each kind of network task, in seconds. Zero, or an empty box, means that task has no time limit."),
                 () -> { s.setInt("timeout.connect", 120); s.setInt("timeout.read", 120); s.setInt("timeout.openEnded", 10); s.setInt("timeout.dns", 300); s.setInt("timeout.dnsFailed", 60); },
                 OptionsPage.fieldRow("Connect:", SettingsPage.number(s, "timeout.connect", 120, 6), ""),
                 OptionsPage.fieldRow("Normal:", SettingsPage.number(s, "timeout.read", 120, 6), ""),
                 OptionsPage.fieldRow("Open-ended responses:", SettingsPage.number(s, "timeout.openEnded", 10, 6), ""),
                 OptionsPage.fieldRow("Domain name resolution:", SettingsPage.number(s, "timeout.dns", 300, 6), ""),
                 OptionsPage.fieldRow("Failed domain name resolution:", SettingsPage.number(s, "timeout.dnsFailed", 60, 6), ""));
-        p.block("Upstream proxy servers", SettingsPage.Kind.BOTH,
-                "Rules that decide whether a request goes straight to its web server or through another proxy first. "
-              + "For each destination host the first matching rule applies. A rule with * as its destination host sends everything through one proxy.",
+        p.block(I18n.t("Upstream proxy servers"), SettingsPage.Kind.BOTH,
+                I18n.t("Rules that decide whether a request goes straight to its web server or through another proxy first. "
+              + "For each destination host the first matching rule applies. A rule with * as its destination host sends everything through one proxy."),
                 null,
                 SettingsPage.overrideRow(s, "upstream.overrideProject"),
                 new opensuite.proxy.UpstreamProxyPanel(ctx));
@@ -46,35 +48,35 @@ public final class NetworkPages {
         opensuite.ui.SmallSwitch socksSwitch = new opensuite.ui.SmallSwitch(s.getBool("socks.enabled", false));
         socksSwitch.setOnToggle(() -> s.setBool("socks.enabled", socksSwitch.isOn()));
         s.addListener(k -> { if (k.equals("socks.enabled")) SwingUtilities.invokeLater(() -> socksSwitch.setOn(s.getBool("socks.enabled", false))); });
-        JLabel socksLabel = opensuite.ui.Sections.caption("Use SOCKS proxy");
+        JLabel socksLabel = opensuite.ui.Sections.caption(I18n.t("Use SOCKS proxy"));
         socksLabel.addMouseListener(new java.awt.event.MouseAdapter() {
             @Override public void mousePressed(java.awt.event.MouseEvent e) { socksSwitch.dispatchEvent(SwingUtilities.convertMouseEvent(socksLabel, e, socksSwitch)); }
         });
         JPanel useSocks = SettingsPage.line(20, 2, socksSwitch, 6, socksLabel);
         JLabel socksStatus = Ui.label(s.get("socks.host", "").isEmpty() ? "No proxy configured." : "SOCKS proxy: " + s.get("socks.host", "") + ":" + s.get("socks.port", "1080"));
-        JButton configure = Ui.button("Configure", "set the SOCKS proxy host, port and credentials");
+        JButton configure = Ui.button(I18n.t("Configure"), I18n.t("set the SOCKS proxy host, port and credentials"));
         configure.addActionListener(e -> {
             JTextField host = Ui.field(s.get("socks.host", "")), port = Ui.shortField(s.get("socks.port", "1080")), user = Ui.field(s.get("socks.user", ""));
             JPasswordField pass = Ui.passwordField(s.get("socks.password", ""));
             pass.setFont(Ui.PLAIN);
-            JCheckBox dns = Ui.check("Do DNS lookups over SOCKS proxy", s.getBool("socks.dns", true));
-            JPanel form = Ui.vbox(Ui.form("Host:", host, "Port:", port, "Username:", user, "Password:", pass), dns);
+            JCheckBox dns = Ui.check(I18n.t("Do DNS lookups over SOCKS proxy"), s.getBool("socks.dns", true));
+            JPanel form = Ui.vbox(Ui.form(I18n.t("Host:"), host, I18n.t("Port:"), port, I18n.t("Username:"), user, I18n.t("Password:"), pass), dns);
             form.setBorder(Ui.pad(10, 10, 10, 10));
-            if (JOptionPane.showConfirmDialog(configure, form, "SOCKS proxy", JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE) != JOptionPane.OK_OPTION) return;
+            if (JOptionPane.showConfirmDialog(configure, form, I18n.t("SOCKS proxy"), JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE) != JOptionPane.OK_OPTION) return;
             s.set("socks.host", host.getText().strip()); s.set("socks.port", port.getText().strip()); s.set("socks.user", user.getText().strip());
             s.set("socks.password", new String(pass.getPassword())); s.setBool("socks.dns", dns.isSelected());
             socksStatus.setText(host.getText().isBlank() ? "No proxy configured." : "SOCKS proxy: " + host.getText().strip() + ":" + port.getText().strip());
         });
         Ui.sized(configure, 98);
         int in = 22 + 3 * Ui.fontGrowth();   // what belongs to the switch stands in from it
-        p.block("SOCKS proxy", SettingsPage.Kind.BOTH,
-                "Send every outgoing connection through a SOCKS proxy. It works at the TCP level, so the requests of every tool go through it.",
+        p.block(I18n.t("SOCKS proxy"), SettingsPage.Kind.BOTH,
+                I18n.t("Send every outgoing connection through a SOCKS proxy. It works at the TCP level, so the requests of every tool go through it."),
                 () -> SettingsPage.clearPrefix(s, "socks."),
                 SettingsPage.overrideRow(s, "socks.overrideProject"),
                 useSocks, opensuite.ui.Sections.gap(0),
                 OptionsPage.indent(socksStatus, in), opensuite.ui.Sections.gap(2),
                 OptionsPage.indent(configure, in), opensuite.ui.Sections.gap(3),
-                OptionsPage.indent(opensuite.ui.Sections.caption("Hosts listed here are reached directly, without the SOCKS proxy."), in),
+                OptionsPage.indent(opensuite.ui.Sections.caption(I18n.t("Hosts listed here are reached directly, without the SOCKS proxy.")), in),
                 opensuite.ui.Sections.fill(hostList(s, "socks.bypass", in)));
         return p;
     }
@@ -104,9 +106,9 @@ public final class NetworkPages {
         JList<String> list = new JList<>(model);
         list.setFont(Ui.PLAIN);
         JTextField entry = Ui.field("");
-        entry.putClientProperty("JTextField.placeholderText", "Enter a new item");
+        entry.putClientProperty("JTextField.placeholderText", I18n.t("Enter a new item"));
         entry.putClientProperty(Ui.ITALIC_PLACEHOLDER, Boolean.TRUE);
-        JButton paste = Ui.button("Paste"), load = Ui.button("Load..."), remove = Ui.button("Remove"), clear = Ui.button("Clear"), add = Ui.button("Add");
+        JButton paste = Ui.button(I18n.t("Paste")), load = Ui.button(I18n.t("Load...")), remove = Ui.button(I18n.t("Remove")), clear = Ui.button(I18n.t("Clear")), add = Ui.button(I18n.t("Add"));
         paste.addActionListener(e -> {
             String text = SystemClipboard.text();
             if (text != null) addAll.accept(text);
@@ -115,7 +117,7 @@ public final class NetworkPages {
             JFileChooser fc = new opensuite.ui.FileChooser();
             if (fc.showOpenDialog(list) != JFileChooser.APPROVE_OPTION) return;
             try { addAll.accept(java.nio.file.Files.readString(fc.getSelectedFile().toPath())); }
-            catch (Exception ex) { JOptionPane.showMessageDialog(list, "The file could not be read: " + ex.getMessage(), "Load", JOptionPane.ERROR_MESSAGE); }
+            catch (Exception ex) { JOptionPane.showMessageDialog(list, "The file could not be read: " + ex.getMessage(), I18n.t("Load"), JOptionPane.ERROR_MESSAGE); }
         });
         remove.addActionListener(e -> {
             int[] sel = list.getSelectedIndices();
@@ -150,7 +152,7 @@ public final class NetworkPages {
 
     /** The button that forgets every address looked up, and a line beside it saying how many names that was. */
     private static JComponent clearDnsCache() {
-        JButton clear = Ui.button("Clear DNS cache", "Forget every address looked up, so the next request to each hostname asks the name server again");
+        JButton clear = Ui.button(I18n.t("Clear DNS cache"), I18n.t("Forget every address looked up, so the next request to each hostname asks the name server again"));
         JLabel said = Ui.label(" ");
         clear.addActionListener(e -> {
             int n = opensuite.core.NetworkConfig.clearDnsCache();
@@ -165,12 +167,12 @@ public final class NetworkPages {
         Settings s = ctx.settings();
         SettingsPage p = new SettingsPage();
         JRadioButton[] r = SettingsPage.radios(s, "dns.mode", "system", new String[]{"system", "ipv4", "ipv6"},
-                "Use system's default behavior", "Prefer IPv4", "Prefer IPv6");
-        p.block("DNS resolution", SettingsPage.Kind.PROJECT,
-                "Which kind of IP address Open Suite tries first when a hostname has both IPv4 and IPv6 addresses.",
+                I18n.t("Use system's default behavior"), I18n.t("Prefer IPv4"), I18n.t("Prefer IPv6"));
+        p.block(I18n.t("DNS resolution"), SettingsPage.Kind.PROJECT,
+                I18n.t("Which kind of IP address Open Suite tries first when a hostname has both IPv4 and IPv6 addresses."),
                 () -> { s.set("dns.mode", "system"); r[0].setSelected(true); }, r[0], r[1], r[2], clearDnsCache());
-        p.block("Hostname resolution overrides", SettingsPage.Kind.PROJECT,
-                "IP addresses to use for the hostnames listed here, in place of a DNS lookup.",
+        p.block(I18n.t("Hostname resolution overrides"), SettingsPage.Kind.PROJECT,
+                I18n.t("IP addresses to use for the hostnames listed here, in place of a DNS lookup."),
                 null, new KeyedTable(s, "dns.overrides", new String[]{"Enabled", "Hostname", "IP address"}, 150)
                         .size(360, 150).widths(60, 149, 150));
         return p;
@@ -180,9 +182,9 @@ public final class NetworkPages {
         Settings s = ctx.settings();
         SettingsPage p = new SettingsPage();
         JRadioButton[] r = SettingsPage.radios(s, "tls.protocols", "all", new String[]{"all", "default", "custom"},
-                "Use all supported protocols and ciphers of your Java installation",
-                "Use the default protocols and ciphers of your Java installation",
-                "Use custom protocols and ciphers");
+                I18n.t("Use all supported protocols and ciphers of your Java installation"),
+                I18n.t("Use the default protocols and ciphers of your Java installation"),
+                I18n.t("Use custom protocols and ciphers"));
         // The custom lists show only while they are the ones in use.
         JPanel custom = customTls(s);
         // The holder is always there and has no height while they are hidden, so the rows below keep their place.
@@ -196,32 +198,32 @@ public final class NetworkPages {
         Runnable showCustom = () -> { custom.setVisible(r[2].isSelected()); customHolder.revalidate(); };
         for (JRadioButton b : r) b.addItemListener(e -> showCustom.run());
         showCustom.run();
-        p.block("TLS negotiation", SettingsPage.Kind.PROJECT,
-                "The TLS protocols and ciphers Open Suite offers when it connects to a server. Change them with care: a wrong choice can stop outgoing TLS connections from working.",
+        p.block(I18n.t("TLS negotiation"), SettingsPage.Kind.PROJECT,
+                I18n.t("The TLS protocols and ciphers Open Suite offers when it connects to a server. Change them with care: a wrong choice can stop outgoing TLS connections from working."),
                 () -> { SettingsPage.clearPrefix(s, "tls."); r[0].setSelected(true); },
-                opensuite.ui.Sections.caption("TLS trust"),
-                SettingsPage.check(s, "tls.verifyUpstream", false, "Verify upstream TLS"),
+                opensuite.ui.Sections.caption(I18n.t("TLS trust")),
+                SettingsPage.check(s, "tls.verifyUpstream", false, I18n.t("Verify upstream TLS")),
                 opensuite.ui.Sections.gap(5),
                 r[0], r[1], r[2],
                 customHolder,
                 opensuite.ui.Sections.gap(5),
-                opensuite.ui.Sections.caption("TLS negotiation workarounds"),
-                SettingsPage.check(s, "tls.unsafeRenegotiation", false, "Allow unsafe renegotiation (required for some client certificates)"),
-                SettingsPage.check(s, "tls.noSessionResume", false, "Disable TLS session resume"));
+                opensuite.ui.Sections.caption(I18n.t("TLS negotiation workarounds")),
+                SettingsPage.check(s, "tls.unsafeRenegotiation", false, I18n.t("Allow unsafe renegotiation (required for some client certificates)")),
+                SettingsPage.check(s, "tls.noSessionResume", false, I18n.t("Disable TLS session resume")));
         KeyedTable clientCerts = new KeyedTable(s, "tls.client.rows",
                 new String[]{"Enabled", "Host", "Type", "Alias", "Subject", "Issuer", "Intermediate CA", "Key", "File", "Password"}, 150, "Add", "Remove", "Up", "Down")
                 .hide("File").hide("Password").size(672, 150).widths(48, 96, 36, 72, 119, 120, 119, 61);
         clientCerts.adder(() -> addClientCertificate(clientCerts));
-        p.block("Client TLS certificates", SettingsPage.Kind.BOTH,
-                "Certificates Open Suite presents when a server asks for a client certificate. Each is tied to the hosts it is meant for. When a server asks, the first certificate in the list whose hosts match that server's name is used.",
+        p.block(I18n.t("Client TLS certificates"), SettingsPage.Kind.BOTH,
+                I18n.t("Certificates Open Suite presents when a server asks for a client certificate. Each is tied to the hosts it is meant for. When a server asks, the first certificate in the list whose hosts match that server's name is used."),
                 null,
                 SettingsPage.overrideRow(s, "tls.client.overrideProject"),
                 clientCerts);
         KeyedTable serverCerts = new KeyedTable(s, "tls.server.rows", new String[]{"Host", "Name", "Issuer", "Certificate"}, 150)
                 .hide("Certificate").size(540, 150).widths(150, 190, 198);
         serverCerts.onOpen(row -> showCertificate(serverCerts, row.length > 3 ? row[3] : ""));
-        p.restoreMark().block("Server TLS certificates", SettingsPage.Kind.PROJECT,
-                "Each distinct TLS certificate that a web server has presented. Double-click one to see it in full.",
+        p.restoreMark().block(I18n.t("Server TLS certificates"), SettingsPage.Kind.PROJECT,
+                I18n.t("Each distinct TLS certificate that a web server has presented. Double-click one to see it in full."),
                 () -> { s.remove("tls.server.rows"); serverCerts.reload(); },
                 serverCerts);
         KeyedTable caCerts = new KeyedTable(s, "tls.ca.rows", new String[]{"Name", "File"}, 150, "Add", "Remove").hide("File").size(360, 150);
@@ -235,18 +237,18 @@ public final class NetworkPages {
                         java.security.cert.CertificateFactory.getInstance("X.509").generateCertificate(in);
                 return new String[] { opensuite.core.NetworkConfig.commonName(x.getSubjectX500Principal().getName()), f.getAbsolutePath() };
             } catch (Exception ex) {
-                JOptionPane.showMessageDialog(caCerts, "The file is not a certificate: " + ex.getMessage(), "Custom CA certificates", JOptionPane.ERROR_MESSAGE);
+                JOptionPane.showMessageDialog(caCerts, "The file is not a certificate: " + ex.getMessage(), I18n.t("Custom CA certificates"), JOptionPane.ERROR_MESSAGE);
                 return null;
             }
         });
-        p.block("Custom CA certificates", SettingsPage.Kind.USER,
-                "Additional certificate authorities to trust when verifying upstream TLS.",
+        p.block(I18n.t("Custom CA certificates"), SettingsPage.Kind.USER,
+                I18n.t("Additional certificate authorities to trust when verifying upstream TLS."),
                 null, caCerts);
-        p.block("Java TLS settings", SettingsPage.Kind.USER,
-                "Low-level settings for the Java runtime TLS stack. Both require a restart to take effect.",
+        p.block(I18n.t("Java TLS settings"), SettingsPage.Kind.USER,
+                I18n.t("Low-level settings for the Java runtime TLS stack. Both require a restart to take effect."),
                 () -> { s.setBool("tls.java.unblockAlgorithms", true); s.setBool("tls.java.disableSni", false); },
-                SettingsPage.check(s, "tls.java.unblockAlgorithms", true, "Enable algorithms blocked by Java security policy (requires restart)"),
-                SettingsPage.check(s, "tls.java.disableSni", false, "Disable Java SNI extension (requires restart)"));
+                SettingsPage.check(s, "tls.java.unblockAlgorithms", true, I18n.t("Enable algorithms blocked by Java security policy (requires restart)")),
+                SettingsPage.check(s, "tls.java.disableSni", false, I18n.t("Disable Java SNI extension (requires restart)")));
         return p;
     }
 
@@ -302,24 +304,24 @@ public final class NetworkPages {
         JTextField host = Ui.field("", 24), file = Ui.field("", 24);
         JPasswordField password = Ui.passwordField("");
         password.setFont(Ui.PLAIN);
-        JButton pick = Ui.button("Select file ...");
+        JButton pick = Ui.button(I18n.t("Select file ..."));
         pick.addActionListener(e -> {
             JFileChooser fc = new opensuite.ui.FileChooser();
             fc.setFileFilter(new javax.swing.filechooser.FileNameExtensionFilter("PKCS#12 (*.p12, *.pfx)", "p12", "pfx"));
             if (fc.showOpenDialog(pick) == JFileChooser.APPROVE_OPTION) file.setText(fc.getSelectedFile().getAbsolutePath());
         });
-        JPanel form = Ui.vbox(Ui.label("Destination host (leave blank for any host; * matches any sequence of characters):"), host,
-                Box.createVerticalStrut(8), Ui.label("Certificate file (PKCS#12):"), Ui.row(file, pick),
-                Box.createVerticalStrut(8), Ui.label("Password:"), password);
+        JPanel form = Ui.vbox(Ui.label(I18n.t("Destination host (leave blank for any host; * matches any sequence of characters):")), host,
+                Box.createVerticalStrut(8), Ui.label(I18n.t("Certificate file (PKCS#12):")), Ui.row(file, pick),
+                Box.createVerticalStrut(8), Ui.label(I18n.t("Password:")), password);
         form.setBorder(Ui.pad(10, 10, 10, 10));
         while (true) {
-            if (JOptionPane.showConfirmDialog(parent, form, "Client TLS certificate", JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE) != JOptionPane.OK_OPTION) return null;
+            if (JOptionPane.showConfirmDialog(parent, form, I18n.t("Client TLS certificate"), JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE) != JOptionPane.OK_OPTION) return null;
             String pw = new String(password.getPassword());
             try {
                 String[] d = opensuite.core.NetworkConfig.describeClientCertificate(file.getText().strip(), pw);
                 return new String[] { "true", host.getText().strip(), "PKCS12", d[0], d[1], d[2], d[3], d[4], file.getText().strip(), pw };
             } catch (Exception ex) {
-                JOptionPane.showMessageDialog(parent, "The certificate could not be read: " + ex.getMessage(), "Client TLS certificate", JOptionPane.ERROR_MESSAGE);
+                JOptionPane.showMessageDialog(parent, "The certificate could not be read: " + ex.getMessage(), I18n.t("Client TLS certificate"), JOptionPane.ERROR_MESSAGE);
             }
         }
     }
@@ -350,53 +352,53 @@ public final class NetworkPages {
         JTextArea area = new JTextArea(text, 12, 80);
         area.setEditable(false);
         area.setFont(Ui.MONO);
-        JOptionPane.showMessageDialog(parent, Ui.scroll(area), "Server TLS certificate", JOptionPane.PLAIN_MESSAGE);
+        JOptionPane.showMessageDialog(parent, Ui.scroll(area), I18n.t("Server TLS certificate"), JOptionPane.PLAIN_MESSAGE);
     }
 
     public static SettingsPage http(SuiteContext ctx) {
         Settings s = ctx.settings();
         SettingsPage p = new SettingsPage();
-        p.block("Allowed redirect types", SettingsPage.Kind.PROJECT,
-                "The kinds of redirection Open Suite follows, wherever it is set to follow redirections.",
+        p.block(I18n.t("Allowed redirect types"), SettingsPage.Kind.PROJECT,
+                I18n.t("The kinds of redirection Open Suite follows, wherever it is set to follow redirections."),
                 () -> SettingsPage.clearPrefix(s, "http.redirect."),
-                opensuite.ui.Sections.text("When following redirections, understand the following types:"),
+                opensuite.ui.Sections.text(I18n.t("When following redirections, understand the following types:")),
                 opensuite.ui.Sections.gap(5),
-                SettingsPage.check(s, "http.redirect.3xx", true, "3xx status code with Location header"),
-                SettingsPage.check(s, "http.redirect.refreshHeader", true, "Refresh header"),
-                SettingsPage.check(s, "http.redirect.metaRefresh", true, "Meta refresh tag"),
-                SettingsPage.check(s, "http.redirect.javascript", false, "JavaScript-driven"),
-                SettingsPage.check(s, "http.redirect.anyLocation", false, "Any status code with Location header"));
+                SettingsPage.check(s, "http.redirect.3xx", true, I18n.t("3xx status code with Location header")),
+                SettingsPage.check(s, "http.redirect.refreshHeader", true, I18n.t("Refresh header")),
+                SettingsPage.check(s, "http.redirect.metaRefresh", true, I18n.t("Meta refresh tag")),
+                SettingsPage.check(s, "http.redirect.javascript", false, I18n.t("JavaScript-driven")),
+                SettingsPage.check(s, "http.redirect.anyLocation", false, I18n.t("Any status code with Location header")));
         // The same tables as the target scope, over the URLs whose responses do not end.
         opensuite.ui.ScopeEditor streaming = new opensuite.ui.ScopeEditor(ctx, ctx.streamingScope(), "http.streaming.advanced", true);
         ctx.addScopeListener(ctx::saveDropScope);
-        p.block("Streaming responses", SettingsPage.Kind.PROJECT,
-                "URLs whose responses are \"streaming\": they keep arriving and never end.",
+        p.block(I18n.t("Streaming responses"), SettingsPage.Kind.PROJECT,
+                I18n.t("URLs whose responses are \"streaming\": they keep arriving and never end."),
                 () -> { SettingsPage.clearPrefix(s, "http.streaming."); streaming.refresh(); },
-                opensuite.ui.Sections.text("How a streaming response is treated depends on the tool:\n"
+                opensuite.ui.Sections.text(I18n.t("How a streaming response is treated depends on the tool:\n"
                         + "\u2022 Proxy hands the data on to the client as it arrives.\n"
                         + "\u2022 Repeater shows the response growing as the data arrives. Its time limit is under Tools > Repeater > Streaming responses timeout.\n"
-                        + "\u2022 The other tools do not read streaming responses and close the connection.", 1),
+                        + "\u2022 The other tools do not read streaming responses and close the connection."), 1),
                 opensuite.ui.Sections.gap(5),
                 streaming,
                 opensuite.ui.Sections.gap(10),
-                SettingsPage.check(s, "http.streaming.store", true, "Store streaming responses (may result in large temp files)"),
-                SettingsPage.check(s, "http.streaming.stripChunked", true, "Strip chunked encoding metadata in streaming responses"),
-                SettingsPage.check(s, "http.streaming.eventStream", true, "<html>Treat responses with the <code>text/event-stream</code> MIME type as streaming</html>"));
-        p.block("Status 100 response handling", SettingsPage.Kind.PROJECT,
-                "Controls how interim 100 Continue responses are handled.",
+                SettingsPage.check(s, "http.streaming.store", true, I18n.t("Store streaming responses (may result in large temp files)")),
+                SettingsPage.check(s, "http.streaming.stripChunked", true, I18n.t("Strip chunked encoding metadata in streaming responses")),
+                SettingsPage.check(s, "http.streaming.eventStream", true, I18n.t("<html>Treat responses with the <code>text/event-stream</code> MIME type as streaming</html>")));
+        p.block(I18n.t("Status 100 response handling"), SettingsPage.Kind.PROJECT,
+                I18n.t("Controls how interim 100 Continue responses are handled."),
                 () -> { s.setBool("http.100.understand", true); s.setBool("http.100.remove", false); },
-                SettingsPage.check(s, "http.100.understand", true, "Understand 100 Continue responses"),
-                SettingsPage.check(s, "http.100.remove", false, "Remove 100 Continue headers"));
-        p.block("HTTP/1", SettingsPage.Kind.PROJECT, "Connection reuse for HTTP/1.",
+                SettingsPage.check(s, "http.100.understand", true, I18n.t("Understand 100 Continue responses")),
+                SettingsPage.check(s, "http.100.remove", false, I18n.t("Remove 100 Continue headers")));
+        p.block("HTTP/1", SettingsPage.Kind.PROJECT, I18n.t("Connection reuse for HTTP/1."),
                 () -> s.setBool("http.keepAlive", false),
-                SettingsPage.check(s, "http.keepAlive", false, "Use keep-alive for HTTP/1 if the server supports it"));
-        p.block("HTTP/2", SettingsPage.Kind.PROJECT, "Controls whether the tools use HTTP/2 with servers that offer it over TLS.",
+                SettingsPage.check(s, "http.keepAlive", false, I18n.t("Use keep-alive for HTTP/1 if the server supports it")));
+        p.block("HTTP/2", SettingsPage.Kind.PROJECT, I18n.t("Controls whether the tools use HTTP/2 with servers that offer it over TLS."),
                 () -> s.setBool("http.http2", true),
-                SettingsPage.check(s, "http.http2", true, "Default to HTTP/2 if the server supports it"));
-        p.block("Response handling", SettingsPage.Kind.PROJECT, "Controls how the tools handle response bodies and rendered pages.",
+                SettingsPage.check(s, "http.http2", true, I18n.t("Default to HTTP/2 if the server supports it")));
+        p.block(I18n.t("Response handling"), SettingsPage.Kind.PROJECT, I18n.t("Controls how the tools handle response bodies and rendered pages."),
                 () -> { s.setBool("http.unpackGzip", true); s.setBool("render.allowHttp", false); },
-                SettingsPage.check(s, "http.unpackGzip", true, "Unpack gzip / deflate in responses"),
-                SettingsPage.check(s, "render.allowHttp", false, "Allow the renderer to make HTTP requests (for images, etc.)"));
+                SettingsPage.check(s, "http.unpackGzip", true, I18n.t("Unpack gzip / deflate in responses")),
+                SettingsPage.check(s, "render.allowHttp", false, I18n.t("Allow the renderer to make HTTP requests (for images, etc.)")));
         return p;
     }
 }

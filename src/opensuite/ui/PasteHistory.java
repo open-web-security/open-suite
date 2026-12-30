@@ -1,5 +1,7 @@
 package opensuite.ui;
 
+
+import opensuite.i18n.I18n;
 import opensuite.core.ClipboardHistory;
 
 import javax.swing.*;
@@ -120,7 +122,7 @@ public final class PasteHistory {
 
             field = Ui.field("");
             field.setFont(Ui.PLAIN.deriveFont(Ui.PLAIN.getSize2D() + 3f));
-            field.putClientProperty("JTextField.placeholderText", "Search clipboard history...");
+            field.putClientProperty("JTextField.placeholderText", I18n.t("Search clipboard history..."));
             field.setBorder(BorderFactory.createEmptyBorder(0, Ui.em(16), 0, 0));
             field.setOpaque(false);
             mark = new JLabel(Glyphs.search(Ui.em(12), Theme.ICON));

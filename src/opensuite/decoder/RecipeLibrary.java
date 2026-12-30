@@ -1,5 +1,7 @@
 package opensuite.decoder;
 
+
+import opensuite.i18n.I18n;
 import opensuite.ui.SystemClipboard;
 import opensuite.ui.Glyphs;
 import opensuite.ui.NoticeDialog;
@@ -39,12 +41,12 @@ final class RecipeLibrary extends JPanel {
     private final JTable table = new JTable(model);
     private final JTextField search = Ui.field("");
     private final JLabel said = Ui.label(" ");
-    final JButton useButton = Ui.button("Use", "Run the selected recipe on the data in the first pane");
-    final JButton save = Glyphs.button(Glyphs.save(16, Theme.ICON), "Save the steps of this chain as a recipe", this::saveChain);
-    final JButton rename = Glyphs.button(Glyphs.pencil(), "Rename", this::renameSelected);
-    final JButton copy = Glyphs.button(Glyphs.copy(), "Copy the recipe as one line of text, to send to someone", this::copySelected);
-    final JButton paste = Glyphs.button(Glyphs.clipboard(16, Theme.ICON), "Add a recipe copied as text", this::pasteRecipe);
-    final JButton delete = Glyphs.button(Glyphs.trash(), "Delete", this::deleteSelected);
+    final JButton useButton = Ui.button(I18n.t("Use"), I18n.t("Run the selected recipe on the data in the first pane"));
+    final JButton save = Glyphs.button(Glyphs.save(16, Theme.ICON), I18n.t("Save the steps of this chain as a recipe"), this::saveChain);
+    final JButton rename = Glyphs.button(Glyphs.pencil(), I18n.t("Rename"), this::renameSelected);
+    final JButton copy = Glyphs.button(Glyphs.copy(), I18n.t("Copy the recipe as one line of text, to send to someone"), this::copySelected);
+    final JButton paste = Glyphs.button(Glyphs.clipboard(16, Theme.ICON), I18n.t("Add a recipe copied as text"), this::pasteRecipe);
+    final JButton delete = Glyphs.button(Glyphs.trash(), I18n.t("Delete"), this::deleteSelected);
     private String problem = "";
 
     RecipeLibrary(Supplier<Recipe> chain, Consumer<Recipe> use) {
@@ -60,13 +62,13 @@ final class RecipeLibrary extends JPanel {
         tools.add(useButton);
         for (JButton b : new JButton[] { save, rename, copy, paste, delete }) tools.add(b);
 
-        JLabel filter = Ui.label("Filter");
+        JLabel filter = Ui.label(I18n.t("Filter"));
         filter.setIcon(Glyphs.funnel(14, Theme.ICON));
-        JToggleButton saved = Ui.chip("Saved recipes", true, on -> { });
-        JToggleButton templates = Ui.chip("Attack templates", false, on -> { });
+        JToggleButton saved = Ui.chip(I18n.t("Saved recipes"), true, on -> { });
+        JToggleButton templates = Ui.chip(I18n.t("Attack templates"), false, on -> { });
         templates.setEnabled(false);
         templates.setToolTipText(ATTACK_TEMPLATES_NOT_YET);
-        search.putClientProperty("JTextField.placeholderText", "Search");
+        search.putClientProperty("JTextField.placeholderText", I18n.t("Search"));
         search.setColumns(9);
         search.setMinimumSize(search.getPreferredSize());
         search.setMaximumSize(search.getPreferredSize());

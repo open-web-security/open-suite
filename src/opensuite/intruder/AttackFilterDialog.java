@@ -1,5 +1,7 @@
 package opensuite.intruder;
 
+
+import opensuite.i18n.I18n;
 import opensuite.ui.Glyphs;
 import opensuite.ui.Theme;
 import opensuite.ui.Ui;
@@ -17,17 +19,17 @@ final class AttackFilterDialog extends JDialog {
     private final AttackFilter opened;
     private AttackFilter result;
 
-    private final JCheckBox unanswered = Ui.check("Discard items without responses", false);
+    private final JCheckBox unanswered = Ui.check(I18n.t("Discard items without responses"), false);
     private final JTextField term = Ui.field("");
-    private final JCheckBox regex = Ui.check("Regex", false);
-    private final JCheckBox caseSensitive = Ui.check("Case sensitive", false);
-    private final JCheckBox negative = Ui.check("Negative search", false);
-    private final JCheckBox s2 = Ui.check("2xx  [success]", true);
-    private final JCheckBox s3 = Ui.check("3xx  [redirection]", true);
-    private final JCheckBox s4 = Ui.check("4xx  [request error]", true);
-    private final JCheckBox s5 = Ui.check("5xx  [server error]", true);
-    private final JCheckBox notes = Ui.check("Show only items with notes", false);
-    private final JCheckBox highlighted = Ui.check("Show only highlighted items", false);
+    private final JCheckBox regex = Ui.check(I18n.t("Regex"), false);
+    private final JCheckBox caseSensitive = Ui.check(I18n.t("Case sensitive"), false);
+    private final JCheckBox negative = Ui.check(I18n.t("Negative search"), false);
+    private final JCheckBox s2 = Ui.check(I18n.t("2xx  [success]"), true);
+    private final JCheckBox s3 = Ui.check(I18n.t("3xx  [redirection]"), true);
+    private final JCheckBox s4 = Ui.check(I18n.t("4xx  [request error]"), true);
+    private final JCheckBox s5 = Ui.check(I18n.t("5xx  [server error]"), true);
+    private final JCheckBox notes = Ui.check(I18n.t("Show only items with notes"), false);
+    private final JCheckBox highlighted = Ui.check(I18n.t("Show only highlighted items"), false);
 
     /** A figure measured at the usual 13px, as it is at the font in use. */
     private static int px(float at13) { return Math.round(at13 * Theme.FONT_SIZE / 13f); }
@@ -38,7 +40,7 @@ final class AttackFilterDialog extends JDialog {
         this.opened = filter.copy();
         final String verb = capture ? "Capture" : "Filter";
         // Ui.check gives a label a leading capital, which these four must not have.
-        s2.setText("2xx  [success]"); s3.setText("3xx  [redirection]"); s4.setText("4xx  [request error]"); s5.setText("5xx  [server error]");
+        s2.setText(I18n.t("2xx  [success]")); s3.setText(I18n.t("3xx  [redirection]")); s4.setText(I18n.t("4xx  [request error]")); s5.setText(I18n.t("5xx  [server error]"));
 
         // Every figure below is measured from the top left of the dialog's contents.
         JPanel root = new JPanel(null);
@@ -87,10 +89,10 @@ final class AttackFilterDialog extends JDialog {
         root.add(help);
         help.setBounds(px(capture ? 858 : 11) + (capture ? moved : 0), px(capture ? 12 : 13), px(22), px(22));
 
-        JButton showAll = Ui.button("Show all");
-        JButton hideAll = Ui.button("Hide all");
-        JButton revert = Ui.button("Revert changes");
-        JButton cancel = Ui.button("Cancel");
+        JButton showAll = Ui.button(I18n.t("Show all"));
+        JButton hideAll = Ui.button(I18n.t("Hide all"));
+        JButton revert = Ui.button(I18n.t("Revert changes"));
+        JButton cancel = Ui.button(I18n.t("Cancel"));
         JButton apply = Ui.primaryButton(capture ? "Save settings" : "Apply", null);
         showAll.addActionListener(e -> load(new AttackFilter()));
         hideAll.addActionListener(e -> { for (JCheckBox b : codes) b.setSelected(false); });

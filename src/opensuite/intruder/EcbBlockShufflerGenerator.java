@@ -1,5 +1,7 @@
 package opensuite.intruder;
 
+
+import opensuite.i18n.I18n;
 import opensuite.ui.Ui;
 
 import javax.swing.*;
@@ -36,7 +38,7 @@ class EcbBlockShufflerGenerator extends AbstractGenerator {
             group.add(ways[i]);
         }
         fireOnEdit(blockSize);
-        List<Component> choices = new ArrayList<>(List.of(Ui.row(Ui.label("block size (bytes):"), Ui.natural(blockSize)), Ui.label("rearrange by:")));
+        List<Component> choices = new ArrayList<>(List.of(Ui.row(Ui.label(I18n.t("block size (bytes):")), Ui.natural(blockSize)), Ui.label(I18n.t("rearrange by:"))));
         choices.addAll(List.of(ways));
         panel = source.panel(choices.toArray(new Component[0]));
     }

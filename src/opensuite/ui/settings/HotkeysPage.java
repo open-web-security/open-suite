@@ -1,5 +1,7 @@
 package opensuite.ui.settings;
 
+
+import opensuite.i18n.I18n;
 import opensuite.core.Settings;
 import opensuite.ui.Glyphs;
 import opensuite.ui.Hotkeys;
@@ -26,7 +28,7 @@ public final class HotkeysPage extends SettingsPage {
     private final AbstractTableModel model = new AbstractTableModel() {
         @Override public int getRowCount() { return shown.size(); }
         @Override public int getColumnCount() { return 3; }
-        @Override public String getColumnName(int c) { return c == 0 ? "Action" : c == 1 ? "Category" : "Hotkey"; }
+        @Override public String getColumnName(int c) { return c == 0 ? I18n.t("Action") : c == 1 ? I18n.t("Category") : I18n.t("Hotkey"); }
         @Override public Object getValueAt(int r, int c) {
             Hotkeys.Action a = shown.get(r);
             return c == 0 ? a.name() : c == 1 ? a.category() : Hotkeys.binding(s, a);
@@ -70,14 +72,14 @@ public final class HotkeysPage extends SettingsPage {
         // The table spans the page: 815 by 475 at the smallest font, 993 by 529 at the usual 13px.
         sp.setPreferredSize(new Dimension(815 + 89 * Ui.fontGrowth(), 475 + 27 * Ui.fontGrowth()));
 
-        JTextArea note = Sections.text("Double-click an action to give it a different hotkey. Every hotkey must include the Control key (the Command key on a Mac) and may add modifiers such as Shift.");
+        JTextArea note = Sections.text(I18n.t("Double-click an action to give it a different hotkey. Every hotkey must include the Control key (the Command key on a Mac) and may add modifiers such as Shift."));
         note.setBorder(Ui.pad(1, 0, 0, 0));
         JPanel searchBox = new JPanel(new BorderLayout());
         searchBox.setOpaque(false);
         searchBox.add(search, BorderLayout.CENTER);
         Ui.sized(searchBox, 233);
-        block("Hotkeys", Kind.USER,
-                "Keyboard shortcuts for common actions.",
+        block(I18n.t("Hotkeys"), Kind.USER,
+                I18n.t("Keyboard shortcuts for common actions."),
                 () -> { clearPrefix(s, "hotkey."); model.fireTableDataChanged(); },
                 note, Sections.gap(6), searchBox, Sections.gap(10), sp);
     }
@@ -113,13 +115,13 @@ public final class HotkeysPage extends SettingsPage {
                 problem.setText(other != null && other != a ? "Already assigned to \"" + other.name() + "\", which will be unassigned." : " ");
             }
         });
-        JButton reset = Ui.button("Reset to default");
+        JButton reset = Ui.button(I18n.t("Reset to default"));
         reset.addActionListener(e -> { f.setText(a.def()); problem.setText(" "); f.requestFocusInWindow(); });
-        JButton clear = Ui.button("Clear");
+        JButton clear = Ui.button(I18n.t("Clear"));
         clear.addActionListener(e -> { f.setText(""); problem.setText(" "); f.requestFocusInWindow(); });
         JPanel form = Ui.vbox(Ui.label("Press the new hotkey for \"" + a.name() + "\":"), Ui.row(f, reset, clear), problem);
         form.setBorder(Ui.pad(10, 10, 10, 10));
-        if (JOptionPane.showConfirmDialog(this, form, "Edit hotkey", JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE) != JOptionPane.OK_OPTION) return;
+        if (JOptionPane.showConfirmDialog(this, form, I18n.t("Edit hotkey"), JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE) != JOptionPane.OK_OPTION) return;
         String chosen = f.getText().strip();
         // One key, one action: whichever had it before gives it up.
         if (!chosen.isEmpty()) {

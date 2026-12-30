@@ -1,5 +1,7 @@
 package opensuite.intruder;
 
+
+import opensuite.i18n.I18n;
 import opensuite.ui.Ui;
 
 import javax.swing.*;
@@ -57,7 +59,7 @@ public class PayloadSet extends JPanel {
         });
 
         this.typeRow = summary(Ui.label("0"), Ui.label("0"));
-        JPanel config = Ui.section("Payload configuration", generators[0].description(), cards);
+        JPanel config = Ui.section(I18n.t("Payload configuration"), generators[0].description(), cards);
         // The sentence under the heading says what the chosen type makes.
         description = text(config, generators[0].description());
         setLayout(new BorderLayout());
@@ -72,9 +74,9 @@ public class PayloadSet extends JPanel {
     /** Type, then the two counts: a 22px row and two of 20, 5px apart, 10px above the first rule. */
     private JPanel summary(javax.swing.JLabel payloadCount, javax.swing.JLabel requestCount) {
         JPanel p = opensuite.ui.Sections.column(5,
-                Ui.labelled("Payload type:", PayloadsPanel.LABEL_WIDTH, typeCombo, 22),
-                Ui.labelled("Payload count:", PayloadsPanel.LABEL_WIDTH, payloadCount, 20),
-                Ui.labelled("Request count:", PayloadsPanel.LABEL_WIDTH, requestCount, 20));
+                Ui.labelled(I18n.t("Payload type:"), PayloadsPanel.LABEL_WIDTH, typeCombo, 22),
+                Ui.labelled(I18n.t("Payload count:"), PayloadsPanel.LABEL_WIDTH, payloadCount, 20),
+                Ui.labelled(I18n.t("Request count:"), PayloadsPanel.LABEL_WIDTH, requestCount, 20));
         p.setBorder(Ui.pad(0, 10, 10, 10));
         return p;
     }

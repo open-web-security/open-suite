@@ -1,5 +1,7 @@
 package opensuite.ui;
 
+
+import opensuite.i18n.I18n;
 import javax.swing.*;
 import java.awt.*;
 
@@ -52,9 +54,9 @@ public final class TargetDetails {
             @Override public void ancestorRemoved(javax.swing.event.AncestorEvent e) {}
             @Override public void ancestorMoved(javax.swing.event.AncestorEvent e) {}
         });
-        JCheckBox sniBox = sni == null ? null : Ui.check("Override SNI", sni);
+        JCheckBox sniBox = sni == null ? null : Ui.check(I18n.t("Override SNI"), sni);
         JTextField portField = Ui.field(port == null ? "" : port);
-        JCheckBox httpsBox = Ui.check("Use HTTPS", https);
+        JCheckBox httpsBox = Ui.check(I18n.t("Use HTTPS"), https);
         httpsBox.addActionListener(e -> {
             String p = portField.getText().trim();
             if (p.equals("80") && httpsBox.isSelected()) portField.setText("443");
@@ -69,10 +71,10 @@ public final class TargetDetails {
             box.setBorder(BorderFactory.createCompoundBorder(Ui.pad(0, 8, 0, 0), box.getBorder()));
         }
         JPanel panel = sniBox == null
-                ? Ui.vbox(about, Box.createVerticalStrut(16), Ui.form("Host:", hostField), Box.createVerticalStrut(8),
-                        Ui.form("Port:", portField), httpsBox)
-                : Ui.vbox(about, Box.createVerticalStrut(16), Ui.form("Host:", hostField), sniBox, Box.createVerticalStrut(8),
-                        Ui.form("Port:", portField), httpsBox);
+                ? Ui.vbox(about, Box.createVerticalStrut(16), Ui.form(I18n.t("Host:"), hostField), Box.createVerticalStrut(8),
+                        Ui.form(I18n.t("Port:"), portField), httpsBox)
+                : Ui.vbox(about, Box.createVerticalStrut(16), Ui.form(I18n.t("Host:"), hostField), sniBox, Box.createVerticalStrut(8),
+                        Ui.form(I18n.t("Port:"), portField), httpsBox);
         panel.setBorder(Ui.pad(0, 0, 22, 0));
         panel.setPreferredSize(new Dimension(291, panel.getPreferredSize().height));
         return new Form(panel, hostField, portField, httpsBox, sniBox, about);
@@ -88,7 +90,7 @@ public final class TargetDetails {
         // OK comes first and Cancel after it here. Option windows lay their buttons out last to first, so the choices are
         // given in that order.
         String[] choices = { "Cancel", "OK" };
-        int chosen = JOptionPane.showOptionDialog(parent, f.panel, "Configure target details", JOptionPane.DEFAULT_OPTION,
+        int chosen = JOptionPane.showOptionDialog(parent, f.panel, I18n.t("Configure target details"), JOptionPane.DEFAULT_OPTION,
                 JOptionPane.PLAIN_MESSAGE, null, choices, choices[1]);
         return chosen == 1 ? f.choice() : null;
     }

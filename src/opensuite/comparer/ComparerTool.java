@@ -1,5 +1,7 @@
 package opensuite.comparer;
 
+
+import opensuite.i18n.I18n;
 import opensuite.ui.SystemClipboard;
 import opensuite.core.Bytes;
 import opensuite.core.HttpMessage;
@@ -38,8 +40,8 @@ public class ComparerTool implements ToolModule {
     private final JTable secondList = new JTable(model);
     private final JPanel firstCards = new JPanel(new CardLayout());
     private final JPanel secondCards = new JPanel(new CardLayout());
-    private final JButton words = compareButton("Words");
-    private final JButton bytes = compareButton("Bytes");
+    private final JButton words = compareButton(I18n.t("Words"));
+    private final JButton bytes = compareButton(I18n.t("Bytes"));
     // As measured at 11px, and at the usual 13px where the rows stand a little further apart.
     private static final boolean BIG = Ui.fontGrowth() > 0;
     private static final int HEAD_GAP = BIG ? 8 : 7, INTRO_GAP = BIG ? 15 : 14, LIST_GAP = BIG ? 15 : 14, LABEL_H = 16,
@@ -55,14 +57,14 @@ public class ComparerTool implements ToolModule {
         cards(secondCards, secondList);
 
         // Heading and a one-line description.
-        JTextArea intro = opensuite.ui.Sections.text("Compare two pieces of data word by word or byte by byte. Load or paste data here, or send it from another tool, then pick the comparison to run.");
+        JTextArea intro = opensuite.ui.Sections.text(I18n.t("Compare two pieces of data word by word or byte by byte. Load or paste data here, or send it from another tool, then pick the comparison to run."));
         JPanel headRow = new JPanel(new BorderLayout());
         headRow.setOpaque(false);
         JLabel title = Ui.heading("Comparer");
         title.setBorder(Ui.pad(0, 0, 2, 0));
         headRow.add(title, BorderLayout.WEST);
-        headRow.add(opensuite.ui.Glyphs.button(opensuite.ui.Glyphs.help(BIG ? 22 : 21, opensuite.ui.Theme.TEXT), "About Comparer", () ->
-                JOptionPane.showMessageDialog(root, "Select one item in each list, then compare by words or bytes.", "Comparer", JOptionPane.INFORMATION_MESSAGE)), BorderLayout.EAST);
+        headRow.add(opensuite.ui.Glyphs.button(opensuite.ui.Glyphs.help(BIG ? 22 : 21, opensuite.ui.Theme.TEXT), I18n.t("About Comparer"), () ->
+                JOptionPane.showMessageDialog(root, I18n.t("Select one item in each list, then compare by words or bytes."), "Comparer", JOptionPane.INFORMATION_MESSAGE)), BorderLayout.EAST);
         headRow.setPreferredSize(new Dimension(10, BIG ? 22 : 21));
         headRow.setMaximumSize(new Dimension(Integer.MAX_VALUE, 21));
         if (((BorderLayout) headRow.getLayout()).getLayoutComponent(BorderLayout.EAST) instanceof JComponent hb) hb.setBorder(null);
@@ -71,8 +73,8 @@ public class ComparerTool implements ToolModule {
 
         JPanel lists = new JPanel(new GridLayout(2, 1, 0, LIST_GAP));
         lists.setOpaque(false);
-        lists.add(titled("Select item 1:", firstCards));
-        lists.add(titled("Select item 2:", secondCards));
+        lists.add(titled(I18n.t("Select item 1:"), firstCards));
+        lists.add(titled(I18n.t("Select item 2:"), secondCards));
 
         root.setBackground(opensuite.ui.Theme.BG);
         root.setBorder(BIG ? Ui.pad(11, 10, 9, 10) : Ui.pad(10, 10, 10, 10));
@@ -181,10 +183,15 @@ public class ComparerTool implements ToolModule {
 
     /** The right-hand column: item actions at the top, the compare choice at the bottom. */
     private JComponent buttons() {
-        JButton paste = Ui.button("Paste", "Add the clipboard contents as an item");
-        JButton load = Ui.button("Load", "Add the contents of a file as an item");
-        JButton remove = Ui.button("Remove", "Remove the selected items");
-        JButton clear = Ui.button("Clear", "Remove every item");
+        JLabel compareLabel = Ui.label(I18n.t("Compare ..."));
+        compareLabel.setBorder(Ui.pad(0, 10, 0, 0));
+        // The label sits above the Words button; give it its full width so it is
+        // not cut off when the translated text is wider than the buttons.
+        int columnWidth = Math.max(Ui.buttonBlock(1).width, compareLabel.getPreferredSize().width + 4);
+        JButton paste = Ui.button(I18n.t("Paste"), I18n.t("Add the clipboard contents as an item"));
+        JButton load = Ui.button(I18n.t("Load"), I18n.t("Add the contents of a file as an item"));
+        JButton remove = Ui.button(I18n.t("Remove"), I18n.t("Remove the selected items"));
+        JButton clear = Ui.button(I18n.t("Clear"), I18n.t("Remove every item"));
         paste.addActionListener(e -> paste());
         load.addActionListener(e -> load());
         remove.addActionListener(e -> remove());
@@ -194,7 +201,7 @@ public class ComparerTool implements ToolModule {
 
         for (JButton b : new JButton[] { paste, load, remove, clear, words, bytes }) b.setBorder(Ui.pad(0, 0, 0, 0));
         JPanel actions = new JPanel(new GridLayout(4, 1, 0, 5));
-        actions.setPreferredSize(Ui.buttonBlock(4));
+        actions.setPreferredSize(new Dimension(columnWidth, Ui.buttonBlock(4).height));
         actions.setOpaque(false);
         actions.add(paste);
         actions.add(load);
@@ -202,22 +209,20 @@ public class ComparerTool implements ToolModule {
         actions.add(clear);
 
         JPanel compares = new JPanel(new GridLayout(2, 1, 0, 5));
-        compares.setPreferredSize(Ui.buttonBlock(2));
-        compares.setMaximumSize(Ui.buttonBlock(2));
+        compares.setPreferredSize(new Dimension(columnWidth, Ui.buttonBlock(2).height));
+        compares.setMaximumSize(new Dimension(columnWidth, Ui.buttonBlock(2).height));
         compares.setAlignmentX(Component.LEFT_ALIGNMENT);
         compares.setOpaque(false);
         compares.add(words);
         compares.add(bytes);
-        JLabel compareLabel = Ui.label("Compare ...");
-        compareLabel.setBorder(Ui.pad(0, 10, 0, 0));
         JPanel compareBox = new JPanel(new BorderLayout(0, 5));
         compareBox.setOpaque(false);
         compareBox.add(compareLabel, BorderLayout.NORTH);
         compareBox.add(compares, BorderLayout.CENTER);
 
-        JButton masks = Ui.button("Masks...", "Leave dates, ids and other values that differ every time out of a comparison");
+        JButton masks = Ui.button(I18n.t("Masks..."), I18n.t("Leave dates, ids and other values that differ every time out of a comparison"));
         masks.setBorder(Ui.pad(0, 0, 0, 0));
-        masks.setPreferredSize(Ui.buttonBlock(1));
+        masks.setPreferredSize(new Dimension(columnWidth, Ui.buttonBlock(1).height));
         masks.addActionListener(e -> { if (ctx != null) MaskDialog.ask(root, ctx.settings()); });
         JPanel maskBox = new JPanel(new BorderLayout());
         maskBox.setOpaque(false);
@@ -273,7 +278,7 @@ public class ComparerTool implements ToolModule {
 
     private void load() {
         JFileChooser chooser = new opensuite.ui.FileChooser();
-        chooser.setDialogTitle("load file");
+        chooser.setDialogTitle(I18n.t("Load file"));
         if (chooser.showOpenDialog(root) != JFileChooser.APPROVE_OPTION) return;
         try {
             add(Files.readAllBytes(chooser.getSelectedFile().toPath()));

@@ -1,5 +1,7 @@
 package opensuite.proxy;
 
+
+import opensuite.i18n.I18n;
 import opensuite.core.SuiteContext;
 
 import javax.swing.*;
@@ -35,19 +37,19 @@ final class CertificateActions {
         ButtonGroup group = new ButtonGroup();
         JPanel page = new JPanel();
         page.setLayout(new BoxLayout(page, BoxLayout.Y_AXIS));
-        JLabel intro = new JLabel("<html><body style='width:420px'>Export the certificate and key to use them in another tool or another installation of Open Suite, or import a certificate and key for this installation to use. The current certificate can also be downloaded by opening http://opensuite/cert in your browser.</body></html>");
+        JLabel intro = new JLabel(I18n.t("<html><body style='width:420px'>Export the certificate and key to use them in another tool or another installation of Open Suite, or import a certificate and key for this installation to use. The current certificate can also be downloaded by opening http://opensuite/cert in your browser.</body></html>"));
         intro.setAlignmentX(Component.LEFT_ALIGNMENT);
         page.add(intro);
         for (int i = 0; i < labels.length; i++) {
             if (i == 0 || i == 3) {
                 page.add(Box.createVerticalStrut(12));
-                JLabel head = new JLabel(i == 0 ? "Export" : "Import");
+                JLabel head = new JLabel(opensuite.i18n.I18n.t(i == 0 ? "Export" : "Import"));
                 head.setFont(head.getFont().deriveFont(java.awt.Font.BOLD));
                 head.setAlignmentX(Component.LEFT_ALIGNMENT);
                 page.add(head);
                 page.add(Box.createVerticalStrut(4));
             }
-            pick[i] = new JRadioButton(labels[i]);
+            pick[i] = new JRadioButton(opensuite.i18n.I18n.t(labels[i]));
             pick[i].setAlignmentX(Component.LEFT_ALIGNMENT);
             group.add(pick[i]);
             page.add(pick[i]);
@@ -102,18 +104,18 @@ final class CertificateActions {
         JPasswordField password = new JPasswordField(24);
         String[] next = {"Next", "Back"};
         while (true) {
-            int go = JOptionPane.showOptionDialog(parent, opensuite.ui.Ui.form("Password for the keystore:", password), TITLE,
+            int go = JOptionPane.showOptionDialog(parent, opensuite.ui.Ui.form(I18n.t("Password for the keystore:"), password), TITLE,
                     JOptionPane.DEFAULT_OPTION, JOptionPane.PLAIN_MESSAGE, null, next, next[0]);
             if (go != 0) throw new Back();
             if (password.getPassword().length > 0) break;
-            JOptionPane.showMessageDialog(parent, "Password is required", TITLE, JOptionPane.WARNING_MESSAGE);
+            JOptionPane.showMessageDialog(parent, I18n.t("Password is required"), TITLE, JOptionPane.WARNING_MESSAGE);
         }
         export(parent, ctx, "opensuite-ca.p12", "certificate and private key", ca.storeBytes(password.getPassword()));
     }
 
     /** A text field with a button that fills it from a file chooser. */
     private static JPanel fileRow(Component parent, JTextField field) {
-        JButton select = opensuite.ui.Ui.button("Select file ...");
+        JButton select = opensuite.ui.Ui.button(I18n.t("Select file ..."));
         select.addActionListener(e -> {
             JFileChooser fc = new opensuite.ui.FileChooser();
             if (fc.showOpenDialog(parent) == JFileChooser.APPROVE_OPTION) field.setText(fc.getSelectedFile().getPath());
@@ -142,7 +144,7 @@ final class CertificateActions {
             int go = JOptionPane.showOptionDialog(parent, page, TITLE, JOptionPane.DEFAULT_OPTION, JOptionPane.PLAIN_MESSAGE, null, next, next[0]);
             if (go != 0) throw new Back();
             if (!cert.getText().isBlank() && !key.getText().isBlank()) break;
-            JOptionPane.showMessageDialog(parent, "Both files are required", TITLE, JOptionPane.WARNING_MESSAGE);
+            JOptionPane.showMessageDialog(parent, I18n.t("Both files are required"), TITLE, JOptionPane.WARNING_MESSAGE);
         }
         adopt(parent, ctx, ca, CertificateAuthority.readFiles(Path.of(cert.getText().trim()), Path.of(key.getText().trim())));
     }
@@ -152,19 +154,19 @@ final class CertificateActions {
         JPasswordField password = new JPasswordField(24);
         JPanel page = new JPanel();
         page.setLayout(new BoxLayout(page, BoxLayout.Y_AXIS));
-        JLabel l = new JLabel("Pick the keystore file to import and give its password.");
+        JLabel l = new JLabel(I18n.t("Pick the keystore file to import and give its password."));
         l.setAlignmentX(Component.LEFT_ALIGNMENT);
         JPanel r = fileRow(parent, file);
         r.setAlignmentX(Component.LEFT_ALIGNMENT);
-        JPanel pw = opensuite.ui.Ui.form("Password:", password);
+        JPanel pw = opensuite.ui.Ui.form(I18n.t("Password:"), password);
         pw.setAlignmentX(Component.LEFT_ALIGNMENT);
         page.add(l); page.add(Box.createVerticalStrut(4)); page.add(r); page.add(Box.createVerticalStrut(8)); page.add(pw);
         String[] next = {"Next", "Back"};
         while (true) {
             int go = JOptionPane.showOptionDialog(parent, page, TITLE, JOptionPane.DEFAULT_OPTION, JOptionPane.PLAIN_MESSAGE, null, next, next[0]);
             if (go != 0) throw new Back();
-            if (file.getText().isBlank()) { JOptionPane.showMessageDialog(parent, "A file is required", TITLE, JOptionPane.WARNING_MESSAGE); continue; }
-            if (password.getPassword().length == 0) { JOptionPane.showMessageDialog(parent, "Password is required", TITLE, JOptionPane.WARNING_MESSAGE); continue; }
+            if (file.getText().isBlank()) { JOptionPane.showMessageDialog(parent, I18n.t("A file is required"), TITLE, JOptionPane.WARNING_MESSAGE); continue; }
+            if (password.getPassword().length == 0) { JOptionPane.showMessageDialog(parent, I18n.t("Password is required"), TITLE, JOptionPane.WARNING_MESSAGE); continue; }
             break;
         }
         adopt(parent, ctx, ca, CertificateAuthority.readStore(Path.of(file.getText().trim()), password.getPassword()));
@@ -173,8 +175,8 @@ final class CertificateActions {
     private static void adopt(Component parent, SuiteContext ctx, CertificateAuthority ca, CertificateAuthority.Pair pair) throws Exception {
         ca.adopt(pair);
         ctx.alert("proxy", "imported a CA certificate: " + pair.cert().getSubjectX500Principal().getName());
-        JOptionPane.showMessageDialog(parent, "The CA certificate was successfully imported. The proxy uses it for new"
-                + " connections from now on.\nA browser already open may need restarting.", TITLE, JOptionPane.INFORMATION_MESSAGE);
+        JOptionPane.showMessageDialog(parent, I18n.t("The CA certificate was successfully imported. The proxy uses it for new"
+                + " connections from now on.\nA browser already open may need restarting."), TITLE, JOptionPane.INFORMATION_MESSAGE);
     }
 
     /**
@@ -184,21 +186,21 @@ final class CertificateActions {
      */
     static void regenerate(Component parent, SuiteContext ctx, ProxyServer server) {
         int ok = JOptionPane.showConfirmDialog(parent,
-                "Generate a new CA certificate?\n\n"
+                I18n.t("Generate a new CA certificate?\n\n"
                 + "Every browser and tool that trusts the current certificate will stop trusting "
-                + "this proxy until the new certificate is installed.",
-                "Regenerate CA certificate", JOptionPane.OK_CANCEL_OPTION, JOptionPane.WARNING_MESSAGE);
+                + "this proxy until the new certificate is installed."),
+                I18n.t("Regenerate CA certificate"), JOptionPane.OK_CANCEL_OPTION, JOptionPane.WARNING_MESSAGE);
         if (ok != JOptionPane.OK_OPTION) return;
         try {
             Files.deleteIfExists(server.ca().storePath());
             ctx.alert("proxy", "deleted the CA store; a new authority is generated at the next start");
             JOptionPane.showMessageDialog(parent,
-                    "The CA store has been removed. A new certificate is generated when Open Suite "
-                    + "next starts and must then be trusted in your browser.",
-                    "Regenerate CA certificate", JOptionPane.INFORMATION_MESSAGE);
+                    I18n.t("The CA store has been removed. A new certificate is generated when Open Suite "
+                    + "next starts and must then be trusted in your browser."),
+                    I18n.t("Regenerate CA certificate"), JOptionPane.INFORMATION_MESSAGE);
         } catch (Exception e) {
             JOptionPane.showMessageDialog(parent, "Could not remove the CA store: " + e.getMessage(),
-                    "Regenerate CA certificate", JOptionPane.WARNING_MESSAGE);
+                    I18n.t("Regenerate CA certificate"), JOptionPane.WARNING_MESSAGE);
         }
     }
 }

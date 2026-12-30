@@ -1,5 +1,7 @@
 package opensuite.extensions;
 
+
+import opensuite.i18n.I18n;
 import opensuite.ui.SystemClipboard;
 import opensuite.ui.Glyphs;
 import opensuite.ui.Theme;
@@ -46,18 +48,18 @@ public final class ApisPanel extends JPanel {
         // Header: heading left, starter project + help right.
         JPanel head = new JPanel(new BorderLayout());
         head.setOpaque(false);
-        JPanel titleCol = Ui.vbox(Ui.heading("Extender APIs"),
-                Ui.note("The Extender APIs let you write extensions of your own that change how Open Suite behaves."));
+        JPanel titleCol = Ui.vbox(Ui.heading(I18n.t("Extender APIs")),
+                Ui.note(I18n.t("The Extender APIs let you write extensions of your own that change how Open Suite behaves.")));
         head.add(titleCol, BorderLayout.WEST);
         JPanel right = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
         right.setOpaque(false);
-        JButton starter = Ui.primaryButton("Download starter project", "Open the project page with the module contract and a skeleton");
+        JButton starter = Ui.primaryButton(I18n.t("Download starter project"), I18n.t("Open the project page with the module contract and a skeleton"));
         starter.addActionListener(e -> opensuite.ui.Unbuilt.openProject(this));
         right.add(starter);
-        right.add(Glyphs.button(Glyphs.help(), "About the extension APIs", () -> JOptionPane.showMessageDialog(this,
-                "Implement opensuite.core.ToolModule in a jar and load it from Extensions > Installed.\n"
-              + "The tree lists every type available to an extension; select a type to view its contract.",
-                "Extender APIs", JOptionPane.INFORMATION_MESSAGE)));
+        right.add(Glyphs.button(Glyphs.help(), I18n.t("About the extension APIs"), () -> JOptionPane.showMessageDialog(this,
+                I18n.t("Implement opensuite.core.ToolModule in a jar and load it from Extensions > Installed.\n"
+              + "The tree lists every type available to an extension; select a type to view its contract."),
+                I18n.t("Extender APIs"), JOptionPane.INFORMATION_MESSAGE)));
         head.add(right, BorderLayout.EAST);
         add(head, BorderLayout.NORTH);
 
@@ -97,8 +99,8 @@ public final class ApisPanel extends JPanel {
         bar.setOpaque(false);
         JPanel icons = new JPanel(new FlowLayout(FlowLayout.LEFT, 2, 0));
         icons.setOpaque(false);
-        icons.add(Glyphs.button(opensuite.ui.Glyphs.help(14, Theme.MUTED), "Types an extension can use", null));
-        icons.add(Glyphs.button(Glyphs.copy(14, Theme.MUTED), "Copy the displayed reference to the clipboard", () ->
+        icons.add(Glyphs.button(opensuite.ui.Glyphs.help(14, Theme.MUTED), I18n.t("Types an extension can use"), null));
+        icons.add(Glyphs.button(Glyphs.copy(14, Theme.MUTED), I18n.t("Copy the displayed reference to the clipboard"), () ->
                 SystemClipboard.copy(view.getText())));
         bar.add(icons, BorderLayout.WEST);
         bar.add(search, BorderLayout.CENTER);
@@ -133,11 +135,11 @@ public final class ApisPanel extends JPanel {
         footer.setBorder(Ui.pad(4, 0, 0, 0));
         JPanel fl = new JPanel(new FlowLayout(FlowLayout.LEFT, 2, 0));
         fl.setOpaque(false);
-        fl.add(Glyphs.button(Glyphs.help(), "Reference text for the selected type", null));
+        fl.add(Glyphs.button(Glyphs.help(), I18n.t("Reference text for the selected type"), null));
         // The same search bar as a message editor: options on the cog, previous and next, the box, the count.
-        JButton cog = Glyphs.button(Glyphs.gear(), "Search settings", null);
+        JButton cog = Glyphs.button(Glyphs.gear(), I18n.t("Search settings"), null);
         JTextField find = Ui.field("");
-        find.putClientProperty("JTextField.placeholderText", "Search");
+        find.putClientProperty("JTextField.placeholderText", I18n.t("Search"));
         final java.util.List<int[]> hits = new java.util.ArrayList<>();
         final int[] at = {-1};
         final Object[] marks = {null};
@@ -195,12 +197,12 @@ public final class ApisPanel extends JPanel {
             menu.add(box);
             menu.show(cog, 0, -menu.getPreferredSize().height);
         });
-        JButton prev = Glyphs.button(Glyphs.arrow(15, Theme.TEXT, 3), "Previous match", () -> {
+        JButton prev = Glyphs.button(Glyphs.arrow(15, Theme.TEXT, 3), I18n.t("Previous match"), () -> {
             if (hits.isEmpty()) return;
             at[0] = (at[0] - 1 + hits.size()) % hits.size();
             show.run();
         });
-        JButton next = Glyphs.button(Glyphs.arrow(15, Theme.TEXT, 0), "Next match", () -> {
+        JButton next = Glyphs.button(Glyphs.arrow(15, Theme.TEXT, 0), I18n.t("Next match"), () -> {
             if (hits.isEmpty()) return;
             at[0] = (at[0] + 1) % hits.size();
             show.run();
@@ -221,7 +223,7 @@ public final class ApisPanel extends JPanel {
             public void removeUpdate(javax.swing.event.DocumentEvent e) { later(); }
             public void changedUpdate(javax.swing.event.DocumentEvent e) { }
         });
-        count.setText("0 highlights");
+        count.setText(I18n.t("0 highlights"));
         footer.add(fl, BorderLayout.WEST);
         footer.add(find, BorderLayout.CENTER);
         footer.add(count, BorderLayout.EAST);

@@ -1,5 +1,7 @@
 package opensuite.mcp;
 
+
+import opensuite.i18n.I18n;
 import opensuite.ui.SystemClipboard;
 import opensuite.core.SuiteContext;
 import opensuite.core.ToolModule;
@@ -51,23 +53,23 @@ public final class AgentsTool implements ToolModule {
             setOpaque(true);
             setBackground(Theme.BG);
 
-            JButton connectFirst = Ui.primaryButton(CONNECT, "Add an agent and see how to connect it");
+            JButton connectFirst = Ui.primaryButton(CONNECT, I18n.t("Add an agent and see how to connect it"));
             connectFirst.addActionListener(e -> connect());
             add(EmptyState.of(EmptyState.art(), 24, "Agents",
-                    "Let AI tools on this computer, such as Claude Code and Codex, work with Open Suite through MCP. "
-                            + "Each one is an agent with its own token, a switch that pauses it, and a record of every call it makes.",
+                    I18n.t("Let AI tools on this computer, such as Claude Code and Codex, work with Open Suite through MCP. "
+                            + "Each one is an agent with its own token, a switch that pauses it, and a record of every call it makes."),
                     420, Theme.BG, connectFirst), "empty");
 
             // The cards, with All agents above them and Connect below.
             cardList.setLayout(new BoxLayout(cardList, BoxLayout.Y_AXIS));
             cardList.setOpaque(false);
-            all.setToolTipText("Pause every agent at once, or let them all run");
+            all.setToolTipText(I18n.t("Pause every agent at once, or let them all run"));
             all.addActionListener(e -> { if (!refreshing) agents.setAllPaused(!all.isSelected()); });
             JPanel top = new JPanel(new BorderLayout());
             top.setOpaque(false);
             top.setBorder(Ui.pad(12, 14, 8, 14));
             top.add(all, BorderLayout.WEST);
-            JButton connect = Ui.primaryButton(CONNECT, "Add an agent and see how to connect it");
+            JButton connect = Ui.primaryButton(CONNECT, I18n.t("Add an agent and see how to connect it"));
             connect.addActionListener(e -> connect());
             JPanel bottom = new JPanel(new FlowLayout(FlowLayout.LEFT, 14, 10));
             bottom.setOpaque(false);
@@ -99,8 +101,8 @@ public final class AgentsTool implements ToolModule {
             toolHolder.add(toolList, BorderLayout.NORTH);
             JTabbedPane tabs = new JTabbedPane();
             tabs.setFont(Ui.PLAIN);
-            tabs.addTab("Activity", Ui.scroll(callTable));
-            tabs.addTab("Tools", Ui.scroll(toolHolder));
+            tabs.addTab(I18n.t("Activity"), Ui.scroll(callTable));
+            tabs.addTab(I18n.t("Tools"), Ui.scroll(toolHolder));
             server.setForeground(Theme.MUTED);
             JPanel head = new JPanel(new BorderLayout(0, 4));
             head.setOpaque(false);
@@ -200,9 +202,9 @@ public final class AgentsTool implements ToolModule {
                 text.add(name);
                 text.add(line);
                 on = Ui.switchBox("", !a.paused());
-                on.setToolTipText("Pause this agent, or let it run");
+                on.setToolTipText(I18n.t("Pause this agent, or let it run"));
                 on.addActionListener(e -> agents.setPaused(a, !on.isSelected()));
-                JButton menu = Glyphs.button(Glyphs.gear(16, Theme.ICON), "Agent settings", null);
+                JButton menu = Glyphs.button(Glyphs.gear(16, Theme.ICON), I18n.t("Agent settings"), null);
                 menu.addActionListener(e -> agentMenu(a).show(menu, 0, menu.getHeight()));
                 JPanel controls = new JPanel(new FlowLayout(FlowLayout.RIGHT, 6, 0));
                 controls.setOpaque(false);
@@ -229,23 +231,23 @@ public final class AgentsTool implements ToolModule {
 
         private JPopupMenu agentMenu(Agents.Agent a) {
             JPopupMenu m = new JPopupMenu();
-            JMenuItem rename = new JMenuItem("Rename...");
+            JMenuItem rename = new JMenuItem(I18n.t("Rename..."));
             rename.setFont(Ui.PLAIN);
             rename.addActionListener(e -> {
-                String n = (String) JOptionPane.showInputDialog(this, "Name of the agent:", "Rename agent", JOptionPane.PLAIN_MESSAGE, null, null, a.name());
+                String n = (String) JOptionPane.showInputDialog(this, I18n.t("Name of the agent:"), I18n.t("Rename agent"), JOptionPane.PLAIN_MESSAGE, null, null, a.name());
                 if (n != null && !n.isBlank()) agents.rename(a, n);
             });
-            JMenuItem token = new JMenuItem("New token...");
+            JMenuItem token = new JMenuItem(I18n.t("New token..."));
             token.setFont(Ui.PLAIN);
             token.addActionListener(e -> {
-                if (JOptionPane.showConfirmDialog(this, "The agent's present token stops working at once. Make a new one?", "New token",
+                if (JOptionPane.showConfirmDialog(this, I18n.t("The agent's present token stops working at once. Make a new one?"), I18n.t("New token"),
                         JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE) != JOptionPane.OK_OPTION) return;
                 showConnection(a.name(), agents.renewToken(a));
             });
-            JMenuItem delete = new JMenuItem("Delete agent");
+            JMenuItem delete = new JMenuItem(I18n.t("Delete agent"));
             delete.setFont(Ui.PLAIN);
             delete.addActionListener(e -> {
-                if (JOptionPane.showConfirmDialog(this, "Delete " + a.name() + "? Its token stops working at once.", "Delete agent",
+                if (JOptionPane.showConfirmDialog(this, "Delete " + a.name() + "? Its token stops working at once.", I18n.t("Delete agent"),
                         JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE) == JOptionPane.OK_OPTION) agents.remove(a);
             });
             m.add(rename);
@@ -257,7 +259,7 @@ public final class AgentsTool implements ToolModule {
 
         /** Connect MCP agent: a name, then how to connect it, with its token shown this once. */
         private void connect() {
-            String name = (String) JOptionPane.showInputDialog(this, "Name of the agent, such as the tool that will use it:", CONNECT,
+            String name = (String) JOptionPane.showInputDialog(this, I18n.t("Name of the agent, such as the tool that will use it:"), CONNECT,
                     JOptionPane.PLAIN_MESSAGE, null, null, "Agent " + (agents.all().size() + 1));
             if (name == null) return;
             String token = agents.add(name);
@@ -280,14 +282,14 @@ public final class AgentsTool implements ToolModule {
             JTextArea config = new JTextArea(configuration(endpoint, token), 8, 50);
             config.setFont(Ui.MONO);
             config.setEditable(false);
-            JButton copyToken = Ui.button("Copy token", "Copy the token to the clipboard");
+            JButton copyToken = Ui.button(I18n.t("Copy token"), I18n.t("Copy the token to the clipboard"));
             copyToken.addActionListener(e -> copy(token));
-            JButton copyConfig = Ui.button("Copy configuration", "Copy the configuration to the clipboard");
+            JButton copyConfig = Ui.button(I18n.t("Copy configuration"), I18n.t("Copy the configuration to the clipboard"));
             copyConfig.addActionListener(e -> copy(config.getText()));
-            JTextArea about = Ui.note("Give the agent this address and token. The token is shown only now: if it is lost, make a new one "
-                    + "from the agent's menu. Most MCP clients read a configuration like the one below.");
+            JTextArea about = Ui.note(I18n.t("Give the agent this address and token. The token is shown only now: if it is lost, make a new one "
+                    + "from the agent's menu. Most MCP clients read a configuration like the one below."));
             Ui.sizeNote(about, Ui.em(520));
-            JPanel p = Ui.vbox(about, Box.createVerticalStrut(10), Ui.form("Server:", address, "Token:", Ui.row(tokenField, copyToken)),
+            JPanel p = Ui.vbox(about, Box.createVerticalStrut(10), Ui.form(I18n.t("Server:"), address, I18n.t("Token:"), Ui.row(tokenField, copyToken)),
                     Box.createVerticalStrut(10), Ui.scroll(config), Box.createVerticalStrut(6), Ui.row(copyConfig));
             p.setBorder(Ui.pad(4, 4, 4, 4));
             return p;

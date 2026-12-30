@@ -1,5 +1,7 @@
 package opensuite.target;
 
+
+import opensuite.i18n.I18n;
 import opensuite.core.Escapes;
 import opensuite.core.Issue;
 import opensuite.engine.ZapApi;
@@ -30,7 +32,7 @@ public class IssueDefinitionsPanel extends JPanel {
     private final Model model = new Model();
     private final JTextPane detail = new JTextPane();
     private final Supplier<List<Issue>> raised;
-    private final JButton open = Ui.button("Open in browser", "Open the scan engine's page for the selected definition");
+    private final JButton open = Ui.button(I18n.t("Open in browser"), I18n.t("Open the scan engine's page for the selected definition"));
     private JTable table;
     private boolean loaded;
 
@@ -42,8 +44,8 @@ public class IssueDefinitionsPanel extends JPanel {
         this.raised = raised == null ? List::of : raised;
         setBackground(Theme.BG);
 
-        JLabel title = Ui.heading("Issue definitions");
-        JLabel note = Ui.label("The definitions of every issue the scan engine can detect.");
+        JLabel title = Ui.heading(I18n.t("Issue definitions"));
+        JLabel note = Ui.label(I18n.t("The definitions of every issue the scan engine can detect."));
         note.setForeground(Theme.TEXT);
         open.setIcon(globe());
         open.setIconTextGap(8);
@@ -146,8 +148,8 @@ public class IssueDefinitionsPanel extends JPanel {
         loaded = true;
         ZapEngine ze = ZapEngine.shared();
         if (ze == null || !ze.available()) {
-            detail.setText("<html><body style='font-family:sans-serif'><i>Scan engine (ZAP) not installed. "
-                    + "Run ./fetch-zap.sh to add it.</i></body></html>");
+            detail.setText(I18n.t("<html><body style='font-family:sans-serif'><i>Scan engine (ZAP) not installed. "
+                    + "Run ./fetch-zap.sh to add it.</i></body></html>"));
             return;
         }
         new Thread(() -> {

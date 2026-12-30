@@ -1,5 +1,7 @@
 package opensuite.ui;
 
+
+import opensuite.i18n.I18n;
 import javax.swing.*;
 import javax.swing.table.DefaultTableModel;
 import java.awt.*;
@@ -46,7 +48,7 @@ public final class LibraryDialog {
             Files.createDirectories(dir(kind));
             Files.writeString(dir(kind).resolve(name.replaceAll("[^A-Za-z0-9 _.-]", "_") + ".txt"), text);
         } catch (IOException e) {
-            JOptionPane.showMessageDialog(null, "Could not save to the library: " + e.getMessage(), "Save to library", JOptionPane.ERROR_MESSAGE);
+            JOptionPane.showMessageDialog(null, "Could not save to the library: " + e.getMessage(), I18n.t("Save to library"), JOptionPane.ERROR_MESSAGE);
         }
     }
 
@@ -56,17 +58,17 @@ public final class LibraryDialog {
         final JDialog d = new JDialog(owner, title, Dialog.ModalityType.APPLICATION_MODAL);
         final String[] out = {null};
 
-        JToggleButton builtIn = new JToggleButton("Built-in");
-        JToggleButton custom = new JToggleButton("Custom");
+        JToggleButton builtIn = new JToggleButton(I18n.t("Built-in"));
+        JToggleButton custom = new JToggleButton(I18n.t("Custom"));
         builtIn.setFont(Ui.PLAIN); custom.setFont(Ui.PLAIN);
         builtIn.setFocusable(false); custom.setFocusable(false);
         custom.setSelected(true);
         JTextField search = Ui.field("");
-        search.putClientProperty("JTextField.placeholderText", "Search");
+        search.putClientProperty("JTextField.placeholderText", I18n.t("Search"));
         JPanel bar = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 0));
         bar.setOpaque(false);
         bar.add(new JLabel(Glyphs.funnel(14, Theme.MUTED)));
-        bar.add(Ui.label("Filter"));
+        bar.add(Ui.label(I18n.t("Filter")));
         bar.add(builtIn); bar.add(custom);
         bar.add(Box.createHorizontalStrut(12));
         bar.add(search);
@@ -102,8 +104,8 @@ public final class LibraryDialog {
             }
         });
 
-        JButton select = Ui.primaryButton("Select", "use the selected item");
-        JButton close = Ui.button("Close");
+        JButton select = Ui.primaryButton(I18n.t("Select"), I18n.t("use the selected item"));
+        JButton close = Ui.button(I18n.t("Close"));
         select.addActionListener(e -> { int r = table.getSelectedRow(); if (r >= 0) { out[0] = String.valueOf(model.getValueAt(r, 0)); d.dispose(); } });
         close.addActionListener(e -> d.dispose());
         JPanel buttons = new JPanel(new FlowLayout(FlowLayout.RIGHT, 6, 6));

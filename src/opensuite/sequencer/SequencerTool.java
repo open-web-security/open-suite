@@ -1,5 +1,7 @@
 package opensuite.sequencer;
 
+
+import opensuite.i18n.I18n;
 import opensuite.ui.SystemClipboard;
 import opensuite.core.Bytes;
 import opensuite.core.Debug;
@@ -86,9 +88,9 @@ public class SequencerTool implements ToolModule {
 
     @Override public Tab[] tabs() {
         return new Tab[] {
-            new Tab("Live capture", liveTab),
-            new Tab("Manual load", manualTab),
-            new Tab("Sequencer settings", opensuite.ui.SettingsDialog.launcher(ctx, "Sequencer", "Sequencer settings",
+            new Tab(I18n.t("Live capture"), liveTab),
+            new Tab(I18n.t("Manual load"), manualTab),
+            new Tab(I18n.t("Sequencer settings"), opensuite.ui.SettingsDialog.launcher(ctx, "Sequencer", "Sequencer settings",
                     "The randomness tests applied to captured tokens are configured under "
                     + "Settings > Sequencer.")),
         };
@@ -148,26 +150,26 @@ public class SequencerTool implements ToolModule {
     // ================================================================
 
     private JComponent buildOptions() {
-        optCount       = Ui.check("Count", true);
-        optTransitions = Ui.check("Transitions", true);
-        optMonobit     = Ui.check("FIPS monobit", true);
-        optPoker       = Ui.check("FIPS poker", true);
-        optRuns        = Ui.check("FIPS runs", true);
-        optLongRun     = Ui.check("FIPS long run", true);
-        optSpectral    = Ui.check("Spectral", true);
-        optSerial      = Ui.check("Correlation", true);
-        optCompression = Ui.check("Compression", true);
-        optChiSquare   = Ui.check("Chi-square", true);
+        optCount       = Ui.check(I18n.t("Count"), true);
+        optTransitions = Ui.check(I18n.t("Transitions"), true);
+        optMonobit     = Ui.check(I18n.t("FIPS monobit"), true);
+        optPoker       = Ui.check(I18n.t("FIPS poker"), true);
+        optRuns        = Ui.check(I18n.t("FIPS runs"), true);
+        optLongRun     = Ui.check(I18n.t("FIPS long run"), true);
+        optSpectral    = Ui.check(I18n.t("Spectral"), true);
+        optSerial      = Ui.check(I18n.t("Correlation"), true);
+        optCompression = Ui.check(I18n.t("Compression"), true);
+        optChiSquare   = Ui.check(I18n.t("Chi-square"), true);
         if (threadsField == null) threadsField = Ui.shortField("5");
         if (throttleField == null) throttleField = Ui.shortField("0");
 
         // "Ignore tokens whose length deviates by [5] characters", on one line.
         optIgnoreLength.setBorder(null);
-        JPanel ignore = line(22, optIgnoreLength, 5, deviationField, 5, opensuite.ui.Sections.caption("characters"));
+        JPanel ignore = line(22, optIgnoreLength, 5, deviationField, 5, opensuite.ui.Sections.caption(I18n.t("characters")));
         // The two fields above stand in the same column as this one.
         int column = optIgnoreLength.getPreferredSize().width;
-        JLabel threadsLabel = opensuite.ui.Sections.caption("Number of threads:");
-        JLabel throttleLabel = opensuite.ui.Sections.caption("Throttle between requests (milliseconds):");
+        JLabel threadsLabel = opensuite.ui.Sections.caption(I18n.t("Number of threads:"));
+        JLabel throttleLabel = opensuite.ui.Sections.caption(I18n.t("Throttle between requests (milliseconds):"));
         threadsLabel.setPreferredSize(new Dimension(column, Ui.tall(22)));
         throttleLabel.setPreferredSize(new Dimension(column, Ui.tall(22)));
 
@@ -176,8 +178,8 @@ public class SequencerTool implements ToolModule {
         pad.add(padEnd);
         padStart.setBorder(null);
         padEnd.setBorder(null);
-        JPanel padRow = line(16, Ui.label("Pad short tokens at:"), 5, padStart, 5, padEnd);
-        JPanel padWith = line(22, Ui.label("Pad with (single character or 2-digit ASCII hex code):"), 5, padCharField);
+        JPanel padRow = line(16, Ui.label(I18n.t("Pad short tokens at:")), 5, padStart, 5, padEnd);
+        JPanel padWith = line(22, Ui.label(I18n.t("Pad with (single character or 2-digit ASCII hex code):")), 5, padCharField);
 
         // The bit-level tests stand in two columns.
         JPanel bitTests = new JPanel(new GridBagLayout());
@@ -199,18 +201,18 @@ public class SequencerTool implements ToolModule {
 
         opensuite.ui.OptionsPage page = new opensuite.ui.OptionsPage();
         page.section("Live capture",
-                Ui.note("How the live capture sends its requests and collects tokens."),
+                Ui.note(I18n.t("How the live capture sends its requests and collects tokens.")),
                 line(22, threadsLabel, 5, threadsField),
                 line(22, throttleLabel, 5, throttleField),
                 ignore);
         page.section("Token handling",
-                Ui.note("How tokens are prepared before they are analysed."),
+                Ui.note(I18n.t("How tokens are prepared before they are analysed.")),
                 padRow, padWith, optBase64);
         page.section("Token analysis",
-                Ui.note("Which kinds of analysis Sequencer carries out."),
+                Ui.note(I18n.t("Which kinds of analysis Sequencer carries out.")),
                 optCount, optTransitions,
                 opensuite.ui.Sections.gap(5),
-                opensuite.ui.Sections.text("The options below choose the analyses carried out at the bit level."),
+                opensuite.ui.Sections.text(I18n.t("The options below choose the analyses carried out at the bit level.")),
                 opensuite.ui.Sections.gap(5),
                 bitTests);
         return page;
@@ -234,12 +236,12 @@ public class SequencerTool implements ToolModule {
 
     // Token handling and the extra tests, set on the Settings page.
     private JCheckBox optSpectral;
-    private final JCheckBox optIgnoreLength = Ui.check("Ignore tokens whose length deviates by", true);
+    private final JCheckBox optIgnoreLength = Ui.check(I18n.t("Ignore tokens whose length deviates by"), true);
     private final JTextField deviationField = Ui.shortField("5");
-    private final JRadioButton padStart = Ui.radio("Start", true);
-    private final JRadioButton padEnd = Ui.radio("End", false);
+    private final JRadioButton padStart = Ui.radio(I18n.t("Start"), true);
+    private final JRadioButton padEnd = Ui.radio(I18n.t("End"), false);
     private final JTextField padCharField = Ui.shortField("0");
-    private final JCheckBox optBase64 = Ui.check("Base64-decode before analyzing", false);
+    private final JCheckBox optBase64 = Ui.check(I18n.t("Base64-decode before analyzing"), false);
 
     /**
      * The sample as the analysis sees it: decoded from Base64 if asked, without
@@ -344,10 +346,10 @@ public class SequencerTool implements ToolModule {
     // ================================================================
 
     private JComponent buildManualLoad() {
-        JButton analyse = Ui.primaryButton("Analyze now", "Run the statistical analysis on the loaded tokens");
-        JButton paste = Ui.button("Paste", "Add tokens from the clipboard, one per line");
-        JButton load  = Ui.button("Load ...", "Add tokens from a file, one per line");
-        JButton clear = Ui.button("Clear", "Remove every loaded token");
+        JButton analyse = Ui.primaryButton(I18n.t("Analyze now"), I18n.t("Run the statistical analysis on the loaded tokens"));
+        JButton paste = Ui.button(I18n.t("Paste"), I18n.t("Add tokens from the clipboard, one per line"));
+        JButton load  = Ui.button(I18n.t("Load ..."), I18n.t("Add tokens from a file, one per line"));
+        JButton clear = Ui.button(I18n.t("Clear"), I18n.t("Remove every loaded token"));
 
         // The three counts: names in one column, values in the next.
         manualLoaded   = Ui.label("0");
@@ -375,8 +377,8 @@ public class SequencerTool implements ToolModule {
         JScrollPane list = Ui.scroll(table);
         list.setPreferredSize(new Dimension(240, 100));
 
-        JPanel head = opensuite.ui.Sections.section("Manual load",
-                "Load a sample of tokens you already have, and run the statistical analysis on it.",
+        JPanel head = opensuite.ui.Sections.section(I18n.t("Manual load"),
+                I18n.t("Load a sample of tokens you already have, and run the statistical analysis on it."),
                 analyse, opensuite.ui.Sections.gap(10), counters);
         head.setBorder(Ui.pad(8, opensuite.ui.Sections.MARGIN, 15, opensuite.ui.Sections.MARGIN));
 
@@ -421,7 +423,7 @@ public class SequencerTool implements ToolModule {
             }
         } catch (Exception ex) {
             JOptionPane.showMessageDialog(panelAnchor(), "Could not read file: " + ex.getMessage(),
-                "error", JOptionPane.ERROR_MESSAGE);
+                I18n.t("error"), JOptionPane.ERROR_MESSAGE);
             return;
         }
         manualTokens.addAll(loaded);
@@ -448,7 +450,7 @@ public class SequencerTool implements ToolModule {
     private void analyseManual() {
         if (manualTokens.size() < 100) {
             JOptionPane.showMessageDialog(panelAnchor(),
-                "At least 100 tokens must be loaded", "error", JOptionPane.ERROR_MESSAGE);
+                I18n.t("At least 100 tokens must be loaded"), I18n.t("error"), JOptionPane.ERROR_MESSAGE);
             return;
         }
         analysisCounter++;
@@ -479,12 +481,12 @@ public class SequencerTool implements ToolModule {
         requestTable.getSelectionModel().addListSelectionListener(e -> {
             if (!e.getValueIsAdjusting()) selectReceived(requestTable.getSelectedRow());
         });
-        requestTable.setToolTipText("Find a request in the application that returns the token whose randomness you want to test, and send it here");
+        requestTable.setToolTipText(I18n.t("Find a request in the application that returns the token whose randomness you want to test, and send it here"));
         JScrollPane reqScroll = Ui.scroll(requestTable);
         // This list is held to a fixed, narrow width with the start
         // arrow beside it, rather than stretching it across the whole tab.
-        JButton remove = Ui.button("Remove", "Remove the selected request");
-        JButton clearReq = Ui.button("Clear", "Remove every request");
+        JButton remove = Ui.button(I18n.t("Remove"), I18n.t("Remove the selected request"));
+        JButton clearReq = Ui.button(I18n.t("Clear"), I18n.t("Remove every request"));
         remove.addActionListener(e -> {
             int r = requestTable.getSelectedRow();
             if (r >= 0) requestModel.remove(requestTable.convertRowIndexToModel(r));
@@ -494,7 +496,7 @@ public class SequencerTool implements ToolModule {
         JComponent reqRow = opensuite.ui.Sections.besideTable(Ui.buttonColumn(remove, clearReq),
                 opensuite.ui.Sections.withArrow(reqScroll, 420, 150));
 
-        startCaptureButton = Ui.primaryButton("Start live capture", "Start sampling tokens from the selected request");
+        startCaptureButton = Ui.primaryButton(I18n.t("Start live capture"), I18n.t("Start sampling tokens from the selected request"));
         startCaptureButton.setFont(Ui.BOLD);
         startCaptureButton.setEnabled(false);
         startCaptureButton.addActionListener(e -> toggleCapture());
@@ -506,25 +508,25 @@ public class SequencerTool implements ToolModule {
         if (throttleField == null) throttleField = Ui.shortField("0");
         panel.setBorder(null);
         panel.add(opensuite.ui.Sections.page(
-            opensuite.ui.Sections.section("Select live capture request",
-                "Requests sent here from other tools can be used for a live capture. Pick the request, set the options below, then click \"Start live capture\".",
+            opensuite.ui.Sections.section(I18n.t("Select live capture request"),
+                I18n.t("Requests sent here from other tools can be used for a live capture. Pick the request, set the options below, then click \"Start live capture\"."),
                 reqRow, opensuite.ui.Sections.gap(20), startRow),
-            opensuite.ui.Sections.section("Token location within response",
-                "Mark where in the response the token appears.",
+            opensuite.ui.Sections.section(I18n.t("Token location within response"),
+                I18n.t("Mark where in the response the token appears."),
                 buildTokenLocation())), BorderLayout.CENTER);
         return panel;
     }
 
     private JComponent buildTokenLocation() {
-        rCookie = Ui.radio("Cookie:", false);
-        rForm   = Ui.radio("Form field:", false);
-        rManual = Ui.radio("Custom location:", true);
+        rCookie = Ui.radio(I18n.t("Cookie:"), false);
+        rForm   = Ui.radio(I18n.t("Form field:"), false);
+        rManual = Ui.radio(I18n.t("Custom location:"), true);
         ButtonGroup g = new ButtonGroup();
         g.add(rCookie); g.add(rForm); g.add(rManual);
         rCookie.setEnabled(false);
         rManual.setEnabled(false);
         rForm.setEnabled(false);
-        for (JRadioButton r : new JRadioButton[] { rCookie, rForm, rManual }) r.setToolTipText("Choose a request above first");
+        for (JRadioButton r : new JRadioButton[] { rCookie, rForm, rManual }) r.setToolTipText(I18n.t("Choose a request above first"));
 
         cookieCombo = Ui.combo(new String[0]);
         formCombo   = Ui.combo(new String[0]);
@@ -532,15 +534,15 @@ public class SequencerTool implements ToolModule {
         formCombo.setEnabled(false);
         startDelim = Ui.field("");
         endDelim   = Ui.field("");
-        startDelim.setToolTipText("The token starts after this expression");
-        endDelim.setToolTipText("The token ends at this delimiter");
+        startDelim.setToolTipText(I18n.t("The token starts after this expression"));
+        endDelim.setToolTipText(I18n.t("The token ends at this delimiter"));
         JTextField customSummary = Ui.field("");
         customSummary.setEditable(false);
-        JButton configure = Ui.button("Configure", "Define the expressions that delimit the token");
+        JButton configure = Ui.button(I18n.t("Configure"), I18n.t("Define the expressions that delimit the token"));
         configure.addActionListener(e -> {
-            JPanel f = Ui.form("Starts after:", startDelim, "Ends at:", endDelim);
+            JPanel f = Ui.form(I18n.t("Starts after:"), startDelim, I18n.t("Ends at:"), endDelim);
             f.setBorder(Ui.pad(10, 10, 10, 10));
-            if (JOptionPane.showConfirmDialog(this.liveTab, f, "Custom token location", JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE) == JOptionPane.OK_OPTION)
+            if (JOptionPane.showConfirmDialog(this.liveTab, f, I18n.t("Custom token location"), JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE) == JOptionPane.OK_OPTION)
                 customSummary.setText(startDelim.getText().isEmpty() && endDelim.getText().isEmpty() ? "" : "after \"" + startDelim.getText() + "\" until \"" + endDelim.getText() + "\"");
         });
         JPanel custom = Ui.row(customSummary, configure);
@@ -663,7 +665,7 @@ public class SequencerTool implements ToolModule {
         liveRequests.set(0);
         liveErrors.set(0);
         capturing = true;
-        startCaptureButton.setText("Stop live capture");
+        startCaptureButton.setText(I18n.t("Stop live capture"));
 
         captureCounter++;
         String id = "[live capture #" + captureCounter + ": "
@@ -769,7 +771,7 @@ public class SequencerTool implements ToolModule {
 
     private void stopCapture() {
         capturing = false;
-        startCaptureButton.setText("Start live capture");
+        startCaptureButton.setText(I18n.t("Start live capture"));
         for (Thread t : captureThreads) t.interrupt();
         captureThreads.clear();
         if (liveWindow != null) liveWindow.setTokens(new ArrayList<>(liveTokens));
@@ -800,9 +802,9 @@ public class SequencerTool implements ToolModule {
             setLocationByPlatform(true);
 
             JTabbedPane tabs = new JTabbedPane();
-            tabs.addTab("summary", Ui.scroll(summaryArea));
-            tabs.addTab("character-level analysis", Ui.scroll(charArea));
-            tabs.addTab("bit-level analysis", Ui.scroll(bitArea));
+            tabs.addTab(I18n.t("summary"), Ui.scroll(summaryArea));
+            tabs.addTab(I18n.t("character-level analysis"), Ui.scroll(charArea));
+            tabs.addTab(I18n.t("bit-level analysis"), Ui.scroll(bitArea));
             setContentPane(tabs);
         }
 
@@ -1012,7 +1014,7 @@ public class SequencerTool implements ToolModule {
         JTextArea a = new JTextArea();
         a.setFont(Ui.MONO);
         a.setEditable(false);
-        a.setText("collecting tokens...");
+        a.setText(I18n.t("collecting tokens..."));
         return a;
     }
 

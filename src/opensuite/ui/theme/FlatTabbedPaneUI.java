@@ -181,9 +181,27 @@ public class FlatTabbedPaneUI extends BasicTabbedPaneUI {
         }
     }
 
+    /** Translate a tab's display title while preserving any trailing unread count (" (3)") and dot (" \u2022"). */
+    public static String displayTitle(String title) {
+        if (title == null || title.isEmpty()) return "";
+        String dot = title.endsWith(" \u2022") ? " \u2022" : "";
+        String rest = dot.isEmpty() ? title : title.substring(0, title.length() - dot.length());
+        String count = "";
+        int lp = rest.lastIndexOf(" (");
+        if (lp > 0 && rest.endsWith(")")) {
+            String mid = rest.substring(lp + 2, rest.length() - 1);
+            if (!mid.isEmpty() && mid.chars().allMatch(Character::isDigit)) {
+                count = rest.substring(lp);
+                rest = rest.substring(0, lp);
+            }
+        }
+        String cap = rest.isEmpty() ? rest : Character.toUpperCase(rest.charAt(0)) + rest.substring(1);
+        return opensuite.i18n.I18n.t(cap) + count + dot;
+    }
+
     @Override protected void paintText(Graphics g, int p, Font font, FontMetrics fm, int i, String title,
                                        Rectangle r, boolean sel) {
-        String shown = title == null || title.isEmpty() ? "" : Character.toUpperCase(title.charAt(0)) + title.substring(1);
+        String shown = displayTitle(title);
         Graphics2D g2 = (Graphics2D) g.create();
         opensuite.ui.Theme.textSmoothing(g2);
         g2.setFont(font);
@@ -215,13 +233,13 @@ public class FlatTabbedPaneUI extends BasicTabbedPaneUI {
     @Override protected void paintFocusIndicator(Graphics g, int p, Rectangle[] rects, int i, Rectangle ir, Rectangle tr, boolean sel) {}
 
     @Override protected int calculateTabWidth(int p, int i, FontMetrics fm) {
-        // Measure the capitalised title so the label is never clipped.
+        // Measure the displayed (capitalised / translated) title so the label is never clipped.
         String t = tabPane.getTitleAt(i);
         int base = super.calculateTabWidth(p, i, fm);
         if (t != null && !t.isEmpty()) {
-            String shown = Character.toUpperCase(t.charAt(0)) + t.substring(1);
-            base += Math.max(0, fm.stringWidth(shown) - fm.stringWidth(t));
+            String shown = displayTitle(t);
+            base += fm.stringWidth(shown) - fm.stringWidth(t);
         }
-        return base;
+        return Math.max(24, base);
     }
 }

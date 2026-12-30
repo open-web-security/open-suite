@@ -1,5 +1,7 @@
 package opensuite.ui;
 
+
+import opensuite.i18n.I18n;
 import javax.swing.*;
 import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
@@ -140,8 +142,8 @@ public class FileChooser extends JFileChooser {
         crumbScroll.getViewport().setOpaque(false);
 
         narrow = Ui.field("", 14);
-        narrow.putClientProperty("JTextField.placeholderText", "Filter");
-        narrow.setToolTipText("Show only the names that contain this text");
+        narrow.putClientProperty("JTextField.placeholderText", I18n.t("Filter"));
+        narrow.setToolTipText(I18n.t("Show only the names that contain this text"));
         narrow.getDocument().addDocumentListener(onChange(this::relist));
 
         JPanel tools = new JPanel(new FlowLayout(FlowLayout.LEFT, 4, 0));
@@ -298,7 +300,7 @@ public class FileChooser extends JFileChooser {
         // Bottom: the name, the kinds of file shown, and the two buttons.
         nameField = Ui.field(suggested != null ? suggested.getName() : "", 30);
         nameField.addActionListener(e -> accept());
-        JLabel nameLabel = Ui.label(foldersOnly ? "Folder:" : "File name:");
+        JLabel nameLabel = Ui.label(foldersOnly ? I18n.t("Folder:") : I18n.t("File name:"));
 
         List<FileFilter> filters = new ArrayList<>(Arrays.asList(getChoosableFileFilters()));
         FileFilter chosen = getFileFilter();
@@ -311,7 +313,7 @@ public class FileChooser extends JFileChooser {
             int i = types.getSelectedIndex();
             if (i >= 0 && i < filters.size()) { setFileFilter(filters.get(i)); relist(); }
         });
-        JCheckBox hidden = Ui.check("Show hidden files", false);
+        JCheckBox hidden = Ui.check(I18n.t("Show hidden files"), false);
         hidden.setOpaque(false);
         hidden.addActionListener(e -> { showHidden = hidden.isSelected(); relist(); });
 
@@ -328,7 +330,7 @@ public class FileChooser extends JFileChooser {
         if (word == null || word.isBlank()) word = foldersOnly ? "Select folder" : save ? "Save" : "Open";
         approve = primary(word);
         approve.addActionListener(e -> accept());
-        JButton cancel = Ui.button("Cancel");
+        JButton cancel = Ui.button(I18n.t("Cancel"));
         cancel.addActionListener(e -> dialog.dispose());
         Ui.sizedAlike(Math.max(96, approve.getPreferredSize().width + 8), approve, cancel);
         JPanel buttons = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
@@ -443,11 +445,11 @@ public class FileChooser extends JFileChooser {
     }
 
     private void newFolder() {
-        String name = JOptionPane.showInputDialog(dialog, "Name of the new folder:", "New folder", JOptionPane.PLAIN_MESSAGE);
+        String name = JOptionPane.showInputDialog(dialog, I18n.t("Name of the new folder:"), I18n.t("New folder"), JOptionPane.PLAIN_MESSAGE);
         if (name == null || name.isBlank()) return;
         File made = new File(folder, name.strip());
         if (!made.mkdir()) {
-            JOptionPane.showMessageDialog(dialog, "The folder could not be made here.", "New folder", JOptionPane.WARNING_MESSAGE);
+            JOptionPane.showMessageDialog(dialog, I18n.t("The folder could not be made here."), I18n.t("New folder"), JOptionPane.WARNING_MESSAGE);
             return;
         }
         relist();
@@ -484,7 +486,7 @@ public class FileChooser extends JFileChooser {
         if (!named.isAbsolute()) named = new File(folder, typed);
         if (named.isDirectory() && !foldersOnly) { nameField.setText(""); show(named); return; }
         if (foldersOnly && !named.isDirectory()) {
-            JOptionPane.showMessageDialog(dialog, "There is no folder of that name here.", dialog.getTitle(), JOptionPane.WARNING_MESSAGE);
+            JOptionPane.showMessageDialog(dialog, I18n.t("There is no folder of that name here."), dialog.getTitle(), JOptionPane.WARNING_MESSAGE);
             return;
         }
         if (!save && !named.exists()) {
