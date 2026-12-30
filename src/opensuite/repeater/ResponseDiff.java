@@ -1,5 +1,7 @@
 package opensuite.repeater;
 
+
+import opensuite.i18n.I18n;
 import opensuite.comparer.Diff;
 import opensuite.core.Bytes;
 import opensuite.core.HttpClient;
@@ -57,10 +59,10 @@ final class ResponseDiff extends JPanel {
 
         JPanel head = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 3));
         head.setOpaque(false);
-        head.add(Ui.label("Compare with:"));
+        head.add(Ui.label(I18n.t("Compare with:")));
         head.add(against);
-        head.add(Glyphs.button(Glyphs.arrow(16, Theme.ICON, 3), "Previous difference", () -> step(-1)));
-        head.add(Glyphs.button(Glyphs.arrow(16, Theme.ICON, 0), "Next difference", () -> step(1)));
+        head.add(Glyphs.button(Glyphs.arrow(16, Theme.ICON, 3), I18n.t("Previous difference"), () -> step(-1)));
+        head.add(Glyphs.button(Glyphs.arrow(16, Theme.ICON, 0), I18n.t("Next difference"), () -> step(1)));
         head.add(count);
 
         JPanel key = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 2));
@@ -174,7 +176,7 @@ final class ResponseDiff extends JPanel {
     }
 
     private static JLabel chip(String s, Color background) {
-        JLabel l = Ui.bold(s);
+        JLabel l = Ui.bold(opensuite.i18n.I18n.t(s));
         l.setOpaque(true);
         l.setBackground(background);
         l.setForeground(Theme.TEXT);

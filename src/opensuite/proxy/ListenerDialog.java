@@ -1,5 +1,7 @@
 package opensuite.proxy;
 
+
+import opensuite.i18n.I18n;
 import opensuite.ui.Ui;
 
 import javax.swing.*;
@@ -44,9 +46,9 @@ final class ListenerDialog {
 
         // ---- Binding -------------------------------------------------------
         JTextField port = Ui.shortField(String.valueOf(l.port));
-        JRadioButton loopback = Ui.radio("Loopback only", l.bind == ProxyListener.Bind.LOOPBACK);
-        JRadioButton all = Ui.radio("All interfaces", l.bind == ProxyListener.Bind.ALL);
-        JRadioButton specific = Ui.radio("Specific address:", l.bind == ProxyListener.Bind.SPECIFIC);
+        JRadioButton loopback = Ui.radio(I18n.t("Loopback only"), l.bind == ProxyListener.Bind.LOOPBACK);
+        JRadioButton all = Ui.radio(I18n.t("All interfaces"), l.bind == ProxyListener.Bind.ALL);
+        JRadioButton specific = Ui.radio(I18n.t("Specific address:"), l.bind == ProxyListener.Bind.SPECIFIC);
         ButtonGroup bindGroup = new ButtonGroup();
         bindGroup.add(loopback); bindGroup.add(all); bindGroup.add(specific);
         JComboBox<String> address = Ui.combo(LocalAddresses.all().toArray(new String[0]));
@@ -57,43 +59,43 @@ final class ListenerDialog {
         }
 
         JPanel binding = tab("The address and port this proxy listener binds to.",
-                Ui.form("Bind to port:", Ui.natural(port),
-                        "Bind to address:", Ui.natural(loopback),
+                Ui.form(I18n.t("Bind to port:"), Ui.natural(port),
+                        I18n.t("Bind to address:"), Ui.natural(loopback),
                         "", Ui.natural(all),
                         "", Ui.natural(Ui.row(specific, address))));
 
         // ---- Request handling ---------------------------------------------
         JTextField redirectHost = Ui.field(l.redirectHost == null ? "" : l.redirectHost);
         JTextField redirectPort = Ui.shortField(l.redirectPort > 0 ? String.valueOf(l.redirectPort) : "");
-        JCheckBox forceTls = Ui.check("Force use of TLS", l.forceTls);
-        JCheckBox invisible = Ui.check("Support invisible proxying (enable only if needed)", l.invisible);
+        JCheckBox forceTls = Ui.check(I18n.t("Force use of TLS"), l.forceTls);
+        JCheckBox invisible = Ui.check(I18n.t("Support invisible proxying (enable only if needed)"), l.invisible);
         JPanel handlingBody = new JPanel();
         handlingBody.setLayout(new BoxLayout(handlingBody, BoxLayout.Y_AXIS));
         handlingBody.setOpaque(false);
-        addLeft(handlingBody, Ui.form("Redirect to host:", redirectHost,
-                                          "Redirect to port:", Ui.natural(redirectPort)));
+        addLeft(handlingBody, Ui.form(I18n.t("Redirect to host:"), redirectHost,
+                                          I18n.t("Redirect to port:"), Ui.natural(redirectPort)));
         addLeft(handlingBody, Box.createVerticalStrut(8));
         addLeft(handlingBody, forceTls);
         addLeft(handlingBody, Box.createVerticalStrut(14));
-        JTextArea note = Ui.note("Invisible proxying lets a client that knows nothing of proxies connect straight to the listener.");
+        JTextArea note = Ui.note(I18n.t("Invisible proxying lets a client that knows nothing of proxies connect straight to the listener."));
         addLeft(handlingBody, note);
         addLeft(handlingBody, Box.createVerticalStrut(6));
         addLeft(handlingBody, invisible);
         JPanel handling = tab("Whether requests received by this listener are redirected elsewhere.", handlingBody);
 
         // ---- Certificate ---------------------------------------------------
-        JRadioButton selfSigned = Ui.radio("Use a self-signed certificate", l.cert == ProxyListener.Cert.SELF_SIGNED);
-        JRadioButton perHost = Ui.radio("Generate CA-signed per-host certificates", l.cert == ProxyListener.Cert.PER_HOST);
-        JRadioButton named = Ui.radio("Generate a CA-signed certificate with a specific hostname:",
+        JRadioButton selfSigned = Ui.radio(I18n.t("Use a self-signed certificate"), l.cert == ProxyListener.Cert.SELF_SIGNED);
+        JRadioButton perHost = Ui.radio(I18n.t("Generate CA-signed per-host certificates"), l.cert == ProxyListener.Cert.PER_HOST);
+        JRadioButton named = Ui.radio(I18n.t("Generate a CA-signed certificate with a specific hostname:"),
                 l.cert == ProxyListener.Cert.SPECIFIC_HOSTNAME);
-        JRadioButton custom = Ui.radio("Use a custom certificate (PKCS#12):", l.cert == ProxyListener.Cert.CUSTOM);
+        JRadioButton custom = Ui.radio(I18n.t("Use a custom certificate (PKCS#12):"), l.cert == ProxyListener.Cert.CUSTOM);
         ButtonGroup certGroup = new ButtonGroup();
         certGroup.add(selfSigned); certGroup.add(perHost); certGroup.add(named); certGroup.add(custom);
         JTextField certHost = Ui.field(l.certHostname == null ? "" : l.certHostname);
         JTextField certFile = Ui.field(l.certFile == null ? "" : l.certFile);
         JPasswordField certPass = Ui.passwordField(l.certPassword == null ? "" : l.certPassword);
         certPass.setFont(Ui.PLAIN);
-        JButton pick = Ui.button("Select file ...", "Choose a PKCS#12 file");
+        JButton pick = Ui.button(I18n.t("Select file ..."), I18n.t("Choose a PKCS#12 file"));
         pick.addActionListener(e -> {
             JFileChooser fc = new opensuite.ui.FileChooser();
             if (fc.showOpenDialog(pick) == JFileChooser.APPROVE_OPTION) {
@@ -117,16 +119,16 @@ final class ListenerDialog {
                 selfSigned, null,
                 perHost, null,
                 named, null,
-                "Hostname:", certHost,
+                I18n.t("Hostname:"), certHost,
                 custom, null,
-                "File:", Ui.fieldWith(certFile, pick),
-                "Password:", certPass);
+                I18n.t("File:"), Ui.fieldWith(certFile, pick),
+                I18n.t("Password:"), certPass);
         JPanel certificate = tab("The server TLS certificate shown to TLS clients.", certBody);
 
         // ---- TLS Protocols -------------------------------------------------
         boolean customProtocols = l.tlsProtocols != null && !l.tlsProtocols.isBlank();
-        JRadioButton defaultProtocols = Ui.radio("Use the default protocols of your Java installation", !customProtocols);
-        JRadioButton pickProtocols = Ui.radio("Use custom protocols", customProtocols);
+        JRadioButton defaultProtocols = Ui.radio(I18n.t("Use the default protocols of your Java installation"), !customProtocols);
+        JRadioButton pickProtocols = Ui.radio(I18n.t("Use custom protocols"), customProtocols);
         ButtonGroup tlsGroup = new ButtonGroup();
         tlsGroup.add(defaultProtocols); tlsGroup.add(pickProtocols);
         JTextField protocols = Ui.field(customProtocols ? l.tlsProtocols : "TLSv1.2, TLSv1.3");
@@ -139,12 +141,12 @@ final class ListenerDialog {
         tlsBody.setOpaque(false);
         addLeft(tlsBody, defaultProtocols);
         addLeft(tlsBody, pickProtocols);
-        addLeft(tlsBody, indent(Ui.form("Protocols:", protocols)));
+        addLeft(tlsBody, indent(Ui.form(I18n.t("Protocols:"), protocols)));
         JPanel tlsTab = tab("The TLS protocols this listener offers when it negotiates TLS with the browser. If TLS negotiation is failing, ask for particular protocols here.", tlsBody);
 
         // ---- HTTP ----------------------------------------------------------
-        JCheckBox http2 = Ui.check("Support HTTP/2", l.http2);
-        http2.setToolTipText("Offer h2 in the TLS handshake. Requests then arrive in the history as HTTP/1.1, with their pseudo-header fields as the request line and the Host header.");
+        JCheckBox http2 = Ui.check(I18n.t("Support HTTP/2"), l.http2);
+        http2.setToolTipText(I18n.t("Offer h2 in the TLS handshake. Requests then arrive in the history as HTTP/1.1, with their pseudo-header fields as the request line and the Host header."));
         JPanel httpBody = new JPanel();
         httpBody.setLayout(new BoxLayout(httpBody, BoxLayout.Y_AXIS));
         httpBody.setOpaque(false);
@@ -153,17 +155,17 @@ final class ListenerDialog {
 
         JTabbedPane tabs = new JTabbedPane();
         tabs.setFont(Ui.PLAIN);
-        tabs.addTab("Binding", binding);
-        tabs.addTab("Request handling", handling);
-        tabs.addTab("Certificate", certificate);
-        tabs.addTab("TLS Protocols", tlsTab);
+        tabs.addTab(I18n.t("Binding"), binding);
+        tabs.addTab(I18n.t("Request handling"), handling);
+        tabs.addTab(I18n.t("Certificate"), certificate);
+        tabs.addTab(I18n.t("TLS Protocols"), tlsTab);
         tabs.addTab("HTTP", httpTab);
         tabs.setPreferredSize(new Dimension(700, 430));
 
         return new Form(tabs, () -> {
             try { l.port = Integer.parseInt(port.getText().trim()); }
             catch (NumberFormatException e) {
-                JOptionPane.showMessageDialog(parent, "The port must be a number.", title,
+                JOptionPane.showMessageDialog(parent, I18n.t("The port must be a number."), title,
                         JOptionPane.WARNING_MESSAGE);
                 return null;
             }

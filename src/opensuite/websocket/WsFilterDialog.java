@@ -1,5 +1,7 @@
 package opensuite.websocket;
 
+
+import opensuite.i18n.I18n;
 import opensuite.ui.Glyphs;
 import opensuite.ui.Theme;
 import opensuite.ui.Ui;
@@ -29,15 +31,15 @@ final class WsFilterDialog extends JDialog {
         this.f = filter;
         this.opened = filter.copy();
         this.onApply = onApply;
-        inScope = Ui.check("Show only in-scope items", f.inScopeOnly);
-        hideOut = Ui.check("Hide outgoing messages", f.hideOutgoing);
-        hideIn = Ui.check("Hide incoming messages", f.hideIncoming);
+        inScope = Ui.check(I18n.t("Show only in-scope items"), f.inScopeOnly);
+        hideOut = Ui.check(I18n.t("Hide outgoing messages"), f.hideOutgoing);
+        hideIn = Ui.check(I18n.t("Hide incoming messages"), f.hideIncoming);
         term = Ui.field(f.searchTerm);
-        regex = Ui.check("Regex", f.searchRegex);
-        caseSensitive = Ui.check("Case sensitive", f.searchCaseSensitive);
-        negative = Ui.check("Negative search", f.searchNegative);
-        notes = Ui.check("Show only items with notes", f.notesOnly);
-        highlighted = Ui.check("Show only highlighted items", f.highlightedOnly);
+        regex = Ui.check(I18n.t("Regex"), f.searchRegex);
+        caseSensitive = Ui.check(I18n.t("Case sensitive"), f.searchCaseSensitive);
+        negative = Ui.check(I18n.t("Negative search"), f.searchNegative);
+        notes = Ui.check(I18n.t("Show only items with notes"), f.notesOnly);
+        highlighted = Ui.check(I18n.t("Show only highlighted items"), f.highlightedOnly);
         port = Ui.field(f.port);
         port.setColumns(6);
         setContentPane(build());
@@ -59,22 +61,22 @@ final class WsFilterDialog extends JDialog {
         c.gridx = 2; grid.add(section("Filter by annotation", centred(stack(notes, highlighted))), c);
         c.gridx = 3; c.insets = new Insets(0, 0, 0, 0);
         JPanel portRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 4, 0));
-        portRow.add(Ui.label("Port"));
+        portRow.add(Ui.label(I18n.t("Port")));
         portRow.add(port);
         grid.add(section("Filter by listener", centred(portRow)), c);
 
-        JButton showAll = Ui.button("Show all", "Show all items and clear all filters");
-        JButton revert = Ui.button("Revert changes", "Restore the settings in effect when the window opened");
-        JButton cancel = Ui.button("Cancel");
-        JButton apply = Ui.button("Apply");
-        JButton applyClose = Ui.primaryButton("Apply & close", "Apply the filter and close");
+        JButton showAll = Ui.button(I18n.t("Show all"), I18n.t("Show all items and clear all filters"));
+        JButton revert = Ui.button(I18n.t("Revert changes"), I18n.t("Restore the settings in effect when the window opened"));
+        JButton cancel = Ui.button(I18n.t("Cancel"));
+        JButton apply = Ui.button(I18n.t("Apply"));
+        JButton applyClose = Ui.primaryButton(I18n.t("Apply & close"), I18n.t("Apply the filter and close"));
         showAll.addActionListener(e -> { WsHistoryFilter c2 = f.copy(); c2.showAll(); load(c2); });
         revert.addActionListener(e -> load(opened));
         cancel.addActionListener(e -> dispose());
         apply.addActionListener(e -> commit());
         applyClose.addActionListener(e -> { commit(); dispose(); });
 
-        JButton convert = Ui.button("Convert to script", SCRIPT_NOT_YET);
+        JButton convert = Ui.button(I18n.t("Convert to script"), SCRIPT_NOT_YET);
         convert.setIcon(Glyphs.exchange(14, Theme.TEXT));
         convert.setIconTextGap(6);
         convert.setEnabled(false);
@@ -96,9 +98,9 @@ final class WsFilterDialog extends JDialog {
         Component scriptMode = modes.getComponent(modes.getComponentCount() - 1);
         scriptMode.setEnabled(false);
         if (scriptMode instanceof JComponent jc) jc.setToolTipText(SCRIPT_NOT_YET);
-        JButton help = Glyphs.button(Glyphs.help(20, Theme.TEXT), "About the filter", () -> JOptionPane.showMessageDialog(this,
-                "The history lists only the messages that pass every part of the filter set here.\n"
-              + "Apply puts it in force; Show all clears it.", getTitle(), JOptionPane.INFORMATION_MESSAGE));
+        JButton help = Glyphs.button(Glyphs.help(20, Theme.TEXT), I18n.t("About the filter"), () -> JOptionPane.showMessageDialog(this,
+                I18n.t("The history lists only the messages that pass every part of the filter set here.\n"
+              + "Apply puts it in force; Show all clears it."), getTitle(), JOptionPane.INFORMATION_MESSAGE));
         JPanel top = new JPanel(new BorderLayout());
         top.setBorder(Ui.pad(12, 12, 0, 12));
         top.add(modes, BorderLayout.WEST);
@@ -131,7 +133,7 @@ final class WsFilterDialog extends JDialog {
 
     private static JComponent section(String title, JComponent body) {
         JPanel p = new JPanel(new BorderLayout());
-        TitledBorder tb = new TitledBorder(title);
+        TitledBorder tb = new TitledBorder(opensuite.i18n.I18n.t(title));
         tb.setTitleFont(Ui.PLAIN);
         p.setBorder(tb);
         body.setBorder(Ui.pad(4, 6, 6, 6));

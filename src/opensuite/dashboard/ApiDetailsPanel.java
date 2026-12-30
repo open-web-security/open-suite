@@ -1,5 +1,7 @@
 package opensuite.dashboard;
 
+
+import opensuite.i18n.I18n;
 import opensuite.ui.Glyphs;
 import opensuite.ui.Theme;
 import opensuite.ui.Ui;
@@ -33,10 +35,10 @@ public final class ApiDetailsPanel extends JPanel {
         col.setLayout(new BoxLayout(col, BoxLayout.Y_AXIS));
         col.setOpaque(false);
         JLabel icon = new JLabel(Glyphs.book(48, Theme.MUTED));
-        JLabel h = Ui.heading("API details not populated");
-        JTextArea t = Ui.note("To populate the API details, upload an API definition.");
+        JLabel h = Ui.heading(I18n.t("API details not populated"));
+        JTextArea t = Ui.note(I18n.t("To populate the API details, upload an API definition."));
         Ui.sizeNote(t, 380);
-        JButton upload = Ui.primaryButton("Upload API definition", "Go to the API definition step");
+        JButton upload = Ui.primaryButton(I18n.t("Upload API definition"), I18n.t("Go to the API definition step"));
         upload.addActionListener(e -> goToDefinition.run());
         for (JComponent c : new JComponent[]{icon, h, t, upload}) { c.setAlignmentX(Component.CENTER_ALIGNMENT); col.add(c); col.add(Box.createVerticalStrut(10)); }
         empty.add(col, new GridBagConstraints());

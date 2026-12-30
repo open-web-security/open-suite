@@ -1,5 +1,7 @@
 package opensuite.session;
 
+
+import opensuite.i18n.I18n;
 import opensuite.core.HttpMessage;
 import opensuite.core.LogEntry;
 import opensuite.core.SuiteContext;
@@ -26,7 +28,7 @@ public final class MacroRecorder extends JDialog {
     private final HistoryFilter filter = HistoryFilter.proxyDefaults();
     private final JButton filterBar = Ui.filterButton();
     private final JTextField search = Ui.searchField(18);
-    private final JButton intercept = Ui.button("Intercept is off");
+    private final JButton intercept = Ui.button(I18n.t("Intercept is off"));
     private final MessageEditor request = new MessageEditor(null, MessageEditor.REQUEST, false);
     private final MessageEditor response = new MessageEditor(null, MessageEditor.RESPONSE, false);
     private List<LogEntry> chosen;
@@ -43,9 +45,9 @@ public final class MacroRecorder extends JDialog {
         this.ctx = ctx;
         setDefaultCloseOperation(DISPOSE_ON_CLOSE);
 
-        JLabel heading = Ui.heading("Macro recorder");
-        JTextArea what = Ui.note("Choose the requests the macro sends from the Proxy history, then click OK. "
-                + "To make new ones with the browser now, interception must be off.");
+        JLabel heading = Ui.heading(I18n.t("Macro recorder"));
+        JTextArea what = Ui.note(I18n.t("Choose the requests the macro sends from the Proxy history, then click OK. "
+                + "To make new ones with the browser now, interception must be off."));
         Ui.sizeNote(what, Ui.em(560));
         intercept.addActionListener(e -> {
             Boolean on = ctx.interceptOn();
@@ -93,8 +95,8 @@ public final class MacroRecorder extends JDialog {
         split.setDividerSize(1);
         Ui.balance(split, 0.5);
 
-        JButton ok = Ui.primaryButton("OK", "Use the chosen requests as the macro's items");
-        JButton cancel = Ui.button("Cancel");
+        JButton ok = Ui.primaryButton(I18n.t("OK"), I18n.t("Use the chosen requests as the macro's items"));
+        JButton cancel = Ui.button(I18n.t("Cancel"));
         ok.addActionListener(e -> { chosen = chosenRows(); dispose(); });
         cancel.addActionListener(e -> dispose());
         getRootPane().registerKeyboardAction(e -> dispose(), KeyStroke.getKeyStroke(java.awt.event.KeyEvent.VK_ESCAPE, 0),
@@ -124,7 +126,7 @@ public final class MacroRecorder extends JDialog {
     private void refilter() {
         filter.urlSearch = search.getText().strip();
         model.setFilter(filter::test);
-        filterBar.setText("Filter settings: " + filter.summary());
+        filterBar.setText(I18n.t("Filter settings: {0}", filter.displaySummary()));
     }
 
     private void showChosen() {

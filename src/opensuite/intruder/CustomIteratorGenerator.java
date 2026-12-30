@@ -1,5 +1,7 @@
 package opensuite.intruder;
 
+
+import opensuite.i18n.I18n;
 import opensuite.ui.Ui;
 
 import javax.swing.*;
@@ -40,12 +42,12 @@ class CustomIteratorGenerator extends AbstractGenerator {
         JScrollPane sp = Ui.scroll(list);
         sp.setPreferredSize(new Dimension(320, 120));
         panel = Ui.vbox(
-                Ui.note("Each position holds a list of items, one per line. Each payload combines one "
+                Ui.note(I18n.t("Each position holds a list of items, one per line. Each payload combines one "
                         + "item from every non-empty position, each followed by that "
-                        + "position's separator."),
-                Ui.form("position:", Ui.natural(position),
-                        "items for this position:", sp,
-                        "separator after this position:", Ui.natural(separator)));
+                        + "position's separator.")),
+                Ui.form(I18n.t("position:"), Ui.natural(position),
+                        I18n.t("items for this position:"), sp,
+                        I18n.t("separator after this position:"), Ui.natural(separator)));
     }
 
     private void edited() { if (loading) return; store(); fire(); }

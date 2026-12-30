@@ -1,5 +1,7 @@
 package opensuite.proxy;
 
+
+import opensuite.i18n.I18n;
 import opensuite.core.SuiteContext;
 import opensuite.core.UpstreamProxy;
 import opensuite.core.UpstreamProxyManager;
@@ -30,11 +32,11 @@ public class UpstreamProxyPanel extends JPanel {
         table.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
         Ui.exactWidths(table, 60, 149, 150, 60, 60, 61);
 
-        JButton add = Ui.button("Add", "Add an upstream proxy rule");
-        JButton edit = Ui.button("Edit");
-        JButton del = Ui.button("Remove");
-        JButton up = Ui.button("Up", "Try the selected rule earlier");
-        JButton down = Ui.button("Down", "Try the selected rule later");
+        JButton add = Ui.button(I18n.t("Add"), I18n.t("Add an upstream proxy rule"));
+        JButton edit = Ui.button(I18n.t("Edit"));
+        JButton del = Ui.button(I18n.t("Remove"));
+        JButton up = Ui.button(I18n.t("Up"), I18n.t("Try the selected rule earlier"));
+        JButton down = Ui.button(I18n.t("Down"), I18n.t("Try the selected rule later"));
         add.addActionListener(e -> { UpstreamProxy p = new UpstreamProxy(); if (editRule(p)) { mgr.rules().add(p); persist(); } });
         edit.addActionListener(e -> { int i = table.getSelectedRow(); if (i >= 0 && editRule(mgr.rules().get(i))) persist(); });
         del.addActionListener(e -> { int i = table.getSelectedRow(); if (i >= 0) { mgr.rules().remove(i); persist(); } });
@@ -82,17 +84,17 @@ public class UpstreamProxyPanel extends JPanel {
         JPasswordField pass = Ui.passwordField(p.pass);
         pass.setFont(Ui.PLAIN);
         JTextField pattern = Ui.field(p.hostPattern);
-        JCheckBox enabled = Ui.check("enabled", p.enabled);
+        JCheckBox enabled = Ui.check(I18n.t("enabled"), p.enabled);
 
         JPanel form = Ui.form(
-                "type", type,
-                "proxy host", host,
-                "proxy port", port,
-                "username (HTTP only)", user,
-                "password", pass,
-                "destination host (blank = all, *.example.com allowed)", pattern,
+                I18n.t("type"), type,
+                I18n.t("proxy host"), host,
+                I18n.t("proxy port"), port,
+                I18n.t("username (HTTP only)"), user,
+                I18n.t("password"), pass,
+                I18n.t("destination host (blank = all, *.example.com allowed)"), pattern,
                 "", enabled);
-        int ok = JOptionPane.showConfirmDialog(ctx.frame(), form, "upstream proxy",
+        int ok = JOptionPane.showConfirmDialog(ctx.frame(), form, I18n.t("upstream proxy"),
                 JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE);
         if (ok != JOptionPane.OK_OPTION) return false;
         p.type = (UpstreamProxy.Type) type.getSelectedItem();

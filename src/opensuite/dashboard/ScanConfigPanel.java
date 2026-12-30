@@ -1,5 +1,7 @@
 package opensuite.dashboard;
 
+
+import opensuite.i18n.I18n;
 import opensuite.engine.ScanConfig;
 import opensuite.engine.ScanConfigStore;
 import opensuite.ui.Glyphs;
@@ -73,39 +75,39 @@ public final class ScanConfigPanel extends JPanel {
     private final JSpinner ajaxDepth = spin(10, 0, 100, 1);
     private final JSpinner ajaxStates = spin(0, 0, 10000, 10);
     // ---- Login behaviour
-    private final JCheckBox authenticatedOnly = Ui.check("Only perform an authenticated crawl using the provided credentials", false);
-    private final JCheckBox selfRegister = Ui.check("Try to self-register a user", true);
-    private final JCheckBox triggerFailures = Ui.check("Use invalid usernames to trigger login failures", true);
+    private final JCheckBox authenticatedOnly = Ui.check(I18n.t("Only perform an authenticated crawl using the provided credentials"), false);
+    private final JCheckBox selfRegister = Ui.check(I18n.t("Try to self-register a user"), true);
+    private final JCheckBox triggerFailures = Ui.check(I18n.t("Use invalid usernames to trigger login failures"), true);
     // ---- API crawling
-    private final JCheckBox apiDefinitions = Ui.check("Parse API definitions", true);
-    private final JCheckBox apiWsdl = Ui.check("Parse SOAP WSDL definitions", true);
-    private final JCheckBox apiGraphql = Ui.check("Perform GraphQL introspection", true);
-    private final JCheckBox apiGraphqlCommon = Ui.check("Test common GraphQL endpoints", false);
+    private final JCheckBox apiDefinitions = Ui.check(I18n.t("Parse API definitions"), true);
+    private final JCheckBox apiWsdl = Ui.check(I18n.t("Parse SOAP WSDL definitions"), true);
+    private final JCheckBox apiGraphql = Ui.check(I18n.t("Perform GraphQL introspection"), true);
+    private final JCheckBox apiGraphqlCommon = Ui.check(I18n.t("Test common GraphQL endpoints"), false);
     // ---- Browser behaviour
     private final JComboBox<String> browserUse = Ui.combo(new String[]{"Use if my hardware appears to support it", "Always", "Never"});
-    private final JCheckBox customAgent = Ui.check("Customize User-Agent header", false);
+    private final JCheckBox customAgent = Ui.check(I18n.t("Customize User-Agent header"), false);
     private final JTextField userAgent = num("", 358);
-    private final JCheckBox fetchOutOfScope = Ui.check("Fetch required resources and data from out-of-scope hosts", true);
+    private final JCheckBox fetchOutOfScope = Ui.check(I18n.t("Fetch required resources and data from out-of-scope hosts"), true);
     private final JTextField resourceTimeout = num("10", 280);
     // ---- Discovery logic
-    private final JCheckBox submitForms = Ui.check("Submit forms", true);
-    private final JCheckBox requestRobots = Ui.check("Request robots.txt", true);
-    private final JCheckBox requestSitemap = Ui.check("Request site map", true);
+    private final JCheckBox submitForms = Ui.check(I18n.t("Submit forms"), true);
+    private final JCheckBox requestRobots = Ui.check(I18n.t("Request robots.txt"), true);
+    private final JCheckBox requestSitemap = Ui.check(I18n.t("Request site map"), true);
     private final JTextField sitemapItems = num("1000", 134);
-    private final JCheckBox hiddenLinks = Ui.check("Follow hidden links in comments and JavaScript", true);
+    private final JCheckBox hiddenLinks = Ui.check(I18n.t("Follow hidden links in comments and JavaScript"), true);
     private final JTextField hiddenLinkCount = num("1000", 134);
-    private final JCheckBox clickAll = Ui.check("Click all clickable elements", true);
-    private final JCheckBox clickPointer = Ui.check("Click all pointer clickable elements", false);
+    private final JCheckBox clickAll = Ui.check(I18n.t("Click all clickable elements"), true);
+    private final JCheckBox clickPointer = Ui.check(I18n.t("Click all pointer clickable elements"), false);
     private final JComboBox<String> fragments = Ui.combo(new String[]{"Unsure", "Yes", "No"});
     // ---- Audit behaviour
     private final JComboBox<String> auditSpeed = Ui.combo(new String[]{"Fast", "Normal", "Thorough"});
     private final JComboBox<String> auditAccuracy = Ui.combo(new String[]{"Minimize false negatives", "Normal", "Minimize false positives"});
-    private final JCheckBox skipIneffective = Ui.check("Skip checks unlikely to be effective", true);
-    private final JCheckBox maintainSession = Ui.check("Automatically maintain session (doesn't apply to audit-only scans)", true);
-    private final JCheckBox followRedirects = Ui.check("Follow redirections when necessary", true);
-    private final JCheckBox parallelPhases = Ui.check("Allow crawl and audit phases to run in parallel", true);
+    private final JCheckBox skipIneffective = Ui.check(I18n.t("Skip checks unlikely to be effective"), true);
+    private final JCheckBox maintainSession = Ui.check(I18n.t("Automatically maintain session (doesn't apply to audit-only scans)"), true);
+    private final JCheckBox followRedirects = Ui.check(I18n.t("Follow redirections when necessary"), true);
+    private final JCheckBox parallelPhases = Ui.check(I18n.t("Allow crawl and audit phases to run in parallel"), true);
     private final JTextField maxScanMin = num("", 86);
-    private final JCheckBox consolidatePassive = Ui.check("Consolidate frequently occurring passive issues", true);
+    private final JCheckBox consolidatePassive = Ui.check(I18n.t("Consolidate frequently occurring passive issues"), true);
     private final JTextField connectTimeout = num("", 86);
     private final JTextField requestTimeout = num("", 86);
     private final JTextField failChecks = num("2", 62);
@@ -114,10 +116,10 @@ public final class ScanConfigPanel extends JPanel {
     private final JTextField failPct = num("", 62);
     private final JTextField followUpPasses = num("1", 62);
     // ---- JavaScript analysis
-    private final JCheckBox jsDynamic = Ui.check("Use dynamic analysis techniques", true);
-    private final JCheckBox jsStatic = Ui.check("Use static analysis techniques", false);
-    private final JCheckBox jsMissing = Ui.check("Make requests for missing site resources", true);
-    private final JCheckBox jsOutOfScope = Ui.check("Fetch previously undiscovered resources and data from out-of-scope hosts", true);
+    private final JCheckBox jsDynamic = Ui.check(I18n.t("Use dynamic analysis techniques"), true);
+    private final JCheckBox jsStatic = Ui.check(I18n.t("Use static analysis techniques"), false);
+    private final JCheckBox jsMissing = Ui.check(I18n.t("Make requests for missing site resources"), true);
+    private final JCheckBox jsOutOfScope = Ui.check(I18n.t("Fetch previously undiscovered resources and data from out-of-scope hosts"), true);
     private final JTextField jsDynamicSecs = num("30", 110);
     private final JTextField jsStaticSecs = num("30", 110);
     // ---- Insertion points
@@ -140,12 +142,12 @@ public final class ScanConfigPanel extends JPanel {
     }
     /** The structured body formats the entire-body insertion point covers; a loaded configuration can narrow them. */
     private int rpcFormats = ScanConfig.RPC_MULTIPART | ScanConfig.RPC_XML | ScanConfig.RPC_JSON | ScanConfig.RPC_GWT | ScanConfig.RPC_ODATA;
-    private final JCheckBox nested = Ui.check("Use nested insertion points", true);
-    private final JCheckBox arrayPoints = Ui.check("Create insertion points for all array elements", false);
+    private final JCheckBox nested = Ui.check(I18n.t("Use nested insertion points"), true);
+    private final JCheckBox arrayPoints = Ui.check(I18n.t("Create insertion points for all array elements"), false);
     private final JTextField maxPoints = num("30", 74);
     private final JCheckBox[] relocate = {
-            Ui.check("URL to body", false), Ui.check("URL to cookie", false), Ui.check("Body to URL", false),
-            Ui.check("Body to cookie", false), Ui.check("Cookie to URL", false), Ui.check("Cookie to body", false)};
+            Ui.check(I18n.t("URL to body"), false), Ui.check(I18n.t("URL to cookie"), false), Ui.check(I18n.t("Body to URL"), false),
+            Ui.check(I18n.t("Body to cookie"), false), Ui.check(I18n.t("Cookie to URL"), false), Ui.check(I18n.t("Cookie to body"), false)};
     private final SkipTable skipInjection = new SkipTable(defaultSkipInjection());
     private final SkipTable skipAll = new SkipTable(defaultSkipAll());
     // ---- Scan checks
@@ -154,14 +156,14 @@ public final class ScanConfigPanel extends JPanel {
     /** The table of scan checks, for a test. */
     ChecksTable checksTable() { return checks; }
     // ---- Live passive crawl
-    private final JCheckBox pcLinks = Ui.check("Links", true);
-    private final JCheckBox pcForms = Ui.check("Form submissions", false);
-    private final JCheckBox pcEverything = Ui.check("Everything", false);
-    private final JCheckBox pcItself = Ui.check("The item itself", true);
-    private final JCheckBox pcSameDomain = Ui.check("Items on the same domain", true);
-    private final JCheckBox pcInScope = Ui.check("URLs in scope with", true);
-    private final JRadioButton pcSuiteScope = Ui.radio("Suite scope", true);
-    private final JRadioButton pcCustomScope = Ui.radio("Custom scope", false);
+    private final JCheckBox pcLinks = Ui.check(I18n.t("Links"), true);
+    private final JCheckBox pcForms = Ui.check(I18n.t("Form submissions"), false);
+    private final JCheckBox pcEverything = Ui.check(I18n.t("Everything"), false);
+    private final JCheckBox pcItself = Ui.check(I18n.t("The item itself"), true);
+    private final JCheckBox pcSameDomain = Ui.check(I18n.t("Items on the same domain"), true);
+    private final JCheckBox pcInScope = Ui.check(I18n.t("URLs in scope with"), true);
+    private final JRadioButton pcSuiteScope = Ui.radio(I18n.t("Suite scope"), true);
+    private final JRadioButton pcCustomScope = Ui.radio(I18n.t("Custom scope"), false);
 
     public ScanConfigPanel(Mode mode) {
         super(new BorderLayout(0, 10));
@@ -169,8 +171,8 @@ public final class ScanConfigPanel extends JPanel {
         setOpaque(false);
 
         // Header row: Save / Load on the right, preset combo beneath the note.
-        JButton save = Ui.button("Save", "Save this configuration to the library");
-        JButton load = Ui.button("Load", "Load a configuration from the library");
+        JButton save = Ui.button(I18n.t("Save"), I18n.t("Save this configuration to the library"));
+        JButton load = Ui.button(I18n.t("Load"), I18n.t("Load a configuration from the library"));
         save.setIcon(Glyphs.save(15, Theme.ICON));
         load.setIcon(Glyphs.download(15, Theme.ICON));
         save.setIconTextGap(8);
@@ -336,11 +338,11 @@ public final class ScanConfigPanel extends JPanel {
 
     private static JPanel row(Component... c) { return Ui.row(c); }
 
-    private static JTextArea para(String s) { return opensuite.ui.Sections.text(s); }
+    private static JTextArea para(String s) { return opensuite.ui.Sections.text(s == null ? null : opensuite.i18n.I18n.t(s)); }
 
     /** Words that follow a box, in the case they are written: Ui.label would start them with a capital. */
     private static JLabel plain(String s) {
-        JLabel l = new JLabel(s);
+        JLabel l = new JLabel(s == null ? null : opensuite.i18n.I18n.t(s));
         l.setFont(Ui.PLAIN);
         l.setForeground(Theme.TEXT);
         return l;
@@ -362,18 +364,18 @@ public final class ScanConfigPanel extends JPanel {
         crawlSpeed.setSelectedItem("Normal");
         Ui.sized(crawlStrategy, 126);
         Runnable note = () -> strategyNote.setText(STRATEGY_NOTES.getOrDefault(String.valueOf(crawlStrategy.getSelectedItem()), ""));
-        crawlStrategy.setToolTipText("For the browser crawl only: it has no effect when the browser is not used");
-        crawlSpeed.setToolTipText("How many pages and browsers the crawl uses at once; the audit is not slowed. Slow: two page-fetching threads for a site, one each for several");
+        crawlStrategy.setToolTipText(I18n.t("For the browser crawl only: it has no effect when the browser is not used"));
+        crawlSpeed.setToolTipText(I18n.t("How many pages and browsers the crawl uses at once; the audit is not slowed. Slow: two page-fetching threads for a site, one each for several"));
         crawlStrategy.addActionListener(e -> note.run());
         note.run();
-        JButton advanced = Ui.button("View advanced settings", "Crawl speed (how many pages and browsers at once) and the limits of the browser's exploring");
+        JButton advanced = Ui.button(I18n.t("View advanced settings"), I18n.t("Crawl speed (how many pages and browsers at once) and the limits of the browser's exploring"));
         advanced.addActionListener(e -> JOptionPane.showMessageDialog(this,
-                Ui.form("Crawl speed:", Ui.natural(crawlSpeed), "Maximum click depth:", Ui.natural(ajaxDepth), "Maximum page states explored (0 for no limit):", Ui.natural(ajaxStates)),
-                "Advanced crawl settings", JOptionPane.PLAIN_MESSAGE));
-        JLabel depthLabel = Ui.label("Maximum crawl depth:"), strategyLabel = Ui.label("Crawl strategy:");
+                Ui.form(I18n.t("Crawl speed:"), Ui.natural(crawlSpeed), I18n.t("Maximum click depth:"), Ui.natural(ajaxDepth), I18n.t("Maximum page states explored (0 for no limit):"), Ui.natural(ajaxStates)),
+                I18n.t("Advanced crawl settings"), JOptionPane.PLAIN_MESSAGE));
+        JLabel depthLabel = Ui.label(I18n.t("Maximum crawl depth:")), strategyLabel = Ui.label(I18n.t("Crawl strategy:"));
         strategyLabel.setPreferredSize(depthLabel.getPreferredSize());
         p.section("Crawl strategy",
-                Ui.note("Pick a strategy and a crawl depth that suit how your application is built, weighing coverage against speed."),
+                Ui.note(I18n.t("Pick a strategy and a crawl depth that suit how your application is built, weighing coverage against speed.")),
                 row(depthLabel, maxDepth, plain("steps from start URL")),
                 row(strategyLabel, crawlStrategy),
                 strategyNote,
@@ -381,7 +383,7 @@ public final class ScanConfigPanel extends JPanel {
                 row(advanced),
                 para("Change the advanced settings only when an application calls for it."));
         p.section("Crawl limits",
-                Ui.note("How long the crawl runs and how much content it visits. Most distinct content turns up early, so a limit saves time at little cost."),
+                Ui.note(I18n.t("How long the crawl runs and how much content it visits. Most distinct content turns up early, so a limit saves time at little cost.")),
                 para("To disable a limit, leave it blank."),
                 Box.createVerticalStrut(3),
                 OptionsPage.fieldRow("Maximum crawl time:", maxCrawlMin, "minutes"),
@@ -389,32 +391,32 @@ public final class ScanConfigPanel extends JPanel {
                 OptionsPage.fieldRow("Maximum request count:", maxRequests, ""),
                 para("These limits apply to the crawl only. A crawl and audit scan can also have a limit on its whole run, under Audit behaviour > Total scan time; when that is reached the scan stops, whatever it is doing."));
         p.section("Crawl network timeouts",
-                Ui.note("Time limits for network tasks during the crawl. They take the place of the general ones under Settings > Network > Connections > Timeouts."),
+                Ui.note(I18n.t("Time limits for network tasks during the crawl. They take the place of the general ones under Settings > Network > Connections > Timeouts.")),
                 para("A value of 0 turns a timeout off. An empty box takes your general setting."),
                 Box.createVerticalStrut(3),
                 OptionsPage.fieldRow("Maximum wait to establish a connection:", crawlConnectSecs, "seconds"),
                 OptionsPage.fieldRow("Maximum wait to complete the request after connecting:", crawlRequestSecs, "seconds"));
         p.section("Handling repeated timeouts during crawl",
-                Ui.note("What Open Suite does when requests keep timing out during the crawl."),
+                Ui.note(I18n.t("What Open Suite does when requests keep timing out during the crawl.")),
                 para("Pause the crawl if:"),
                 Box.createVerticalStrut(3),
                 OptionsPage.indent(row(crawlTimeouts, plain("consecutive requests time out")), 5),
                 OptionsPage.indent(row(crawlTimeoutPct, plain("% of all requests time out")), 5),
                 OptionsPage.indent(row(crawlAuthFailures, plain("consecutive authentication failures")), 5),
                 Box.createVerticalStrut(4),
-                row(Ui.label("After the crawl, do"), crawlRetries, plain("follow-up passes to retry requests that timed out.")));
+                row(Ui.label(I18n.t("After the crawl, do")), crawlRetries, plain("follow-up passes to retry requests that timed out.")));
         return p;
     }
 
     private JComponent loginBehaviourPage() {
         OptionsPage p = new OptionsPage();
         p.section("Authenticated crawl only",
-                Ui.note("Whether to crawl only while signed in, with the credentials from the Application login tab. With no credentials set, the crawl runs signed out."),
+                Ui.note(I18n.t("Whether to crawl only while signed in, with the credentials from the Application login tab. With no credentials set, the crawl runs signed out.")),
                 para("With credentials set and this setting off, the site is crawled both signed out and signed in. Sometimes the signed-in crawl then finds little more."),
                 Box.createVerticalStrut(3),
                 authenticatedOnly);
         p.section("Testing login functions",
-                Ui.note("How login functions are tested in the part of the crawl that runs signed out."),
+                Ui.note(I18n.t("How login functions are tested in the part of the crawl that runs signed out.")),
                 para("These settings have no effect with a recorded login sequence, or with Authenticated crawl only turned on."),
                 Box.createVerticalStrut(3),
                 selfRegister, triggerFailures);
@@ -434,7 +436,7 @@ public final class ScanConfigPanel extends JPanel {
         apiDefinitions.addActionListener(e -> onApiDefinitions());
         apiGraphql.addActionListener(e -> onApiDefinitions());
         p.section("API crawling",
-                Ui.note("How APIs are found and explored during the crawl."),
+                Ui.note(I18n.t("How APIs are found and explored during the crawl.")),
                 apiDefinitions, apiWsdl, apiGraphql, OptionsPage.indent(apiGraphqlCommon, 21));
         return p;
     }
@@ -443,14 +445,14 @@ public final class ScanConfigPanel extends JPanel {
         OptionsPage p = new OptionsPage();
         Ui.sized(browserUse, 280);
         userAgent.setEnabled(false);
-        JLabel agentLabel = Ui.label("User-Agent:"), timeoutLabel = Ui.label("Read timeout for site resources:");
+        JLabel agentLabel = Ui.label(I18n.t("User-Agent:")), timeoutLabel = Ui.label(I18n.t("Read timeout for site resources:"));
         agentLabel.setPreferredSize(new Dimension(timeoutLabel.getPreferredSize().width + 22, agentLabel.getPreferredSize().height));
         timeoutLabel.setPreferredSize(agentLabel.getPreferredSize());
         agentLabel.setEnabled(false);
         customAgent.addItemListener(e -> { userAgent.setEnabled(customAgent.isSelected()); agentLabel.setEnabled(customAgent.isSelected()); });
         p.section("Browser behaviour",
-                Ui.note("How pages are loaded and operated during the crawl."),
-                row(Ui.label("Use the browser for Crawl and Audit"), browserUse),
+                Ui.note(I18n.t("How pages are loaded and operated during the crawl.")),
+                row(Ui.label(I18n.t("Use the browser for Crawl and Audit")), browserUse),
                 Box.createVerticalStrut(4),
                 customAgent,
                 OptionsPage.indent(row(agentLabel, userAgent), 21),
@@ -462,13 +464,13 @@ public final class ScanConfigPanel extends JPanel {
     private JComponent discoveryLogicPage() {
         OptionsPage p = new OptionsPage();
         Ui.sized(fragments, 134);
-        JLabel a = Ui.label("Maximum items to request from site map:"), b = Ui.label("Maximum hidden links to follow:"),
-                c = Ui.label("Application uses fragments for routing");
+        JLabel a = Ui.label(I18n.t("Maximum items to request from site map:")), b = Ui.label(I18n.t("Maximum hidden links to follow:")),
+                c = Ui.label(I18n.t("Application uses fragments for routing"));
         b.setPreferredSize(a.getPreferredSize());
         c.setPreferredSize(new Dimension(a.getPreferredSize().width + 21, c.getPreferredSize().height));
         requestSitemap.addItemListener(e -> sitemapItems.setEnabled(requestSitemap.isSelected()));
         p.section("Discovery logic",
-                Ui.note("How each kind of content is found and handled during the crawl."),
+                Ui.note(I18n.t("How each kind of content is found and handled during the crawl.")),
                 submitForms, requestRobots, requestSitemap,
                 OptionsPage.indent(row(a, sitemapItems), 21),
                 hiddenLinks,
@@ -483,10 +485,10 @@ public final class ScanConfigPanel extends JPanel {
         auditSpeed.setSelectedItem("Normal");
         auditAccuracy.setSelectedItem("Normal");
         Ui.sized(auditSpeed, 180); Ui.sized(auditAccuracy, 180);
-        JLabel speed = Ui.label("Audit speed:"), accuracy = Ui.label("Audit accuracy:");
+        JLabel speed = Ui.label(I18n.t("Audit speed:")), accuracy = Ui.label(I18n.t("Audit accuracy:"));
         speed.setPreferredSize(accuracy.getPreferredSize());
         p.section("Audit strategy",
-                Ui.note("Weigh how much the audit covers against how long it takes, to suit how your application is built."),
+                Ui.note(I18n.t("Weigh how much the audit covers against how long it takes, to suit how your application is built.")),
                 para("How many requests are sent and how thoroughly vulnerabilities are looked for."),
                 Box.createVerticalStrut(3),
                 row(speed, auditSpeed),
@@ -496,38 +498,38 @@ public final class ScanConfigPanel extends JPanel {
                 Box.createVerticalStrut(4),
                 skipIneffective, maintainSession, followRedirects, parallelPhases);
         p.section("Total scan time",
-                Ui.note("The longest a scan may run in total. At the limit the scan stops at once, even with the crawl or the audit unfinished."),
+                Ui.note(I18n.t("The longest a scan may run in total. At the limit the scan stops at once, even with the crawl or the audit unfinished.")),
                 para("This doesn't apply to audit-only scans."),
                 Box.createVerticalStrut(3),
                 OptionsPage.fieldRow("Maximum scan time:", maxScanMin, "minutes"));
         p.section("Issue noise reduction",
-                Ui.note("Reduce noise by grouping repeated passive issues in the scan results."),
+                Ui.note(I18n.t("Reduce noise by grouping repeated passive issues in the scan results.")),
                 consolidatePassive);
         p.section("Audit network timeouts",
-                Ui.note("Time limits for network tasks during the audit. They take the place of the general ones under Settings > Network > Connections > Timeouts."),
+                Ui.note(I18n.t("Time limits for network tasks during the audit. They take the place of the general ones under Settings > Network > Connections > Timeouts.")),
                 para("A value of 0 turns a timeout off. An empty box takes your general setting."),
                 Box.createVerticalStrut(3),
                 OptionsPage.fieldRow("Maximum time to establish a connection:", connectTimeout, "seconds"),
                 OptionsPage.fieldRow("Maximum time to complete the request after connecting:", requestTimeout, "seconds"));
         p.section("Handling repeated timeouts during audit",
-                Ui.note("What Open Suite does when requests keep timing out during the audit."),
-                row(Ui.label("If"), failChecks, plain("consecutive audit checks fail, skip remaining checks in the current insertion point")),
-                row(Ui.label("If"), failPoints, plain("consecutive insertion points fail, skip remaining insertion points, and flag audit item as failed")),
+                Ui.note(I18n.t("What Open Suite does when requests keep timing out during the audit.")),
+                row(Ui.label(I18n.t("If")), failChecks, plain("consecutive audit checks fail, skip remaining checks in the current insertion point")),
+                row(Ui.label(I18n.t("If")), failPoints, plain("consecutive insertion points fail, skip remaining insertion points, and flag audit item as failed")),
                 para("Pause the audit if:"),
                 Box.createVerticalStrut(3),
                 OptionsPage.indent(row(failItems, plain("consecutive audit items fail")), 13),
                 OptionsPage.indent(row(failPct, plain("% of audit items fail")), 13),
                 Box.createVerticalStrut(4),
-                row(Ui.label("On completion of each audit phase, do"), followUpPasses, plain("follow-up passes to retry failed operations")));
+                row(Ui.label(I18n.t("On completion of each audit phase, do")), followUpPasses, plain("follow-up passes to retry failed operations")));
         return p;
     }
 
     private JComponent javascriptPage() {
         OptionsPage p = new OptionsPage();
-        JLabel a = Ui.label("Maximum dynamic analysis time per item:"), b = Ui.label("Maximum static analysis time per item:");
+        JLabel a = Ui.label(I18n.t("Maximum dynamic analysis time per item:")), b = Ui.label(I18n.t("Maximum static analysis time per item:"));
         b.setPreferredSize(a.getPreferredSize());
         p.section("JavaScript analysis",
-                Ui.note("How DOM-based vulnerabilities in JavaScript are looked for."),
+                Ui.note(I18n.t("How DOM-based vulnerabilities in JavaScript are looked for.")),
                 jsDynamic, jsStatic, jsMissing, OptionsPage.indent(jsOutOfScope, 21),
                 Box.createVerticalStrut(4),
                 row(a, jsDynamicSecs, plain("seconds")),
@@ -538,35 +540,35 @@ public final class ScanConfigPanel extends JPanel {
     private JComponent insertionPointsPage() {
         OptionsPage p = new OptionsPage();
         p.section("Set insertion point types",
-                Ui.note("The parts of a request that payloads are placed in:"),
+                Ui.note(I18n.t("The parts of a request that payloads are placed in:")),
                 ipQuery, ipBody, ipCookie, ipName, ipHeaders, ipEntireBody, ipFilename, ipFolders);
         p.section("Ignore specific insertion points",
-                Ui.note("Skip server-side injection tests for these parameters:"),
+                Ui.note(I18n.t("Skip server-side injection tests for these parameters:")),
                 opensuite.ui.Sections.fill(skipInjection),
                 Box.createVerticalStrut(6),
                 para("Skip all tests for these parameters:"),
                 Box.createVerticalStrut(3),
                 opensuite.ui.Sections.fill(skipAll));
         List<Component> often = new ArrayList<>();
-        often.add(Ui.note("When an insertion point keeps recurring and its results do not change, Open Suite audits it more lightly to save time."));
+        often.add(Ui.note(I18n.t("When an insertion point keeps recurring and its results do not change, Open Suite audits it more lightly to save time.")));
         often.add(para("Select the insertion point types this applies to:"));
         often.addAll(List.of(frequent));
         p.section("Handling frequent insertion points", often.toArray(new Component[0]));
         p.section("Nested insertion points",
-                Ui.note("Whether payloads are also placed inside data nested within a value, such as JSON carried in a URL parameter."),
+                Ui.note(I18n.t("Whether payloads are also placed inside data nested within a value, such as JSON carried in a URL parameter.")),
                 nested);
         p.section("Array insertion points",
-                Ui.note("Whether payloads go into every element of an array or into one value only. This covers JSON arrays and repeated or array-style URL, body and multipart parameters."),
+                Ui.note(I18n.t("Whether payloads go into every element of an array or into one value only. This covers JSON arrays and repeated or array-style URL, body and multipart parameters.")),
                 arrayPoints);
         p.section("Insertion point limits",
-                Ui.note("The most insertion points used in one base request. A limit shortens the audit of requests with many parameters."),
+                Ui.note(I18n.t("The most insertion points used in one base request. A limit shortens the audit of requests with many parameters.")),
                 OptionsPage.fieldRow("Maximum insertion points per base request:", maxPoints, ""));
         // Two columns: where a payload starts, then each place it can be moved to.
         JPanel grid = new JPanel(new GridLayout(3, 2, 12, opensuite.ui.Sections.ROW_GAP));
         grid.setOpaque(false);
         for (JCheckBox b : relocate) grid.add(b);
         p.section("Payload relocation rules",
-                Ui.note("Also place the payloads meant for one type of insertion point into the other types. This can get past some filters, at the cost of many more requests."),
+                Ui.note(I18n.t("Also place the payloads meant for one type of insertion point into the other types. This can get past some filters, at the cost of many more requests.")),
                 para("Select new payload destinations:"),
                 Box.createVerticalStrut(3),
                 row(grid));
@@ -745,30 +747,30 @@ public final class ScanConfigPanel extends JPanel {
 
     private void save() {
         String suggested = "Custom".equals(presetName()) ? "" : presetName() + " (copy)";
-        String name = JOptionPane.showInputDialog(this, "Name for this configuration:", suggested);
+        String name = JOptionPane.showInputDialog(this, I18n.t("Name for this configuration:"), suggested);
         if (name == null || name.isBlank()) return;
         name = name.strip();
         if (ScanConfigStore.exists(name) && JOptionPane.showConfirmDialog(this, "\"" + name + "\" already exists. Replace it?",
-                "Save configuration", JOptionPane.YES_NO_OPTION) != JOptionPane.YES_OPTION) return;
+                I18n.t("Save configuration"), JOptionPane.YES_NO_OPTION) != JOptionPane.YES_OPTION) return;
         try { ScanConfigStore.save(name, config()); }
-        catch (java.io.IOException e) { JOptionPane.showMessageDialog(this, "Could not save the configuration: " + e.getMessage(), "Save configuration", JOptionPane.ERROR_MESSAGE); }
+        catch (java.io.IOException e) { JOptionPane.showMessageDialog(this, "Could not save the configuration: " + e.getMessage(), I18n.t("Save configuration"), JOptionPane.ERROR_MESSAGE); }
     }
 
     private void load() {
         List<String> names = ScanConfigStore.names();
         if (names.isEmpty()) {
-            JOptionPane.showMessageDialog(this, "No saved configurations. Configure a scan and click Save to add it to the library.",
-                    "Load configuration", JOptionPane.INFORMATION_MESSAGE);
+            JOptionPane.showMessageDialog(this, I18n.t("No saved configurations. Configure a scan and click Save to add it to the library."),
+                    I18n.t("Load configuration"), JOptionPane.INFORMATION_MESSAGE);
             return;
         }
-        Object pick = JOptionPane.showInputDialog(this, "Saved configuration:", "Load configuration",
+        Object pick = JOptionPane.showInputDialog(this, I18n.t("Saved configuration:"), I18n.t("Load configuration"),
                 JOptionPane.PLAIN_MESSAGE, null, names.toArray(), names.get(0));
         if (pick == null) return;
         try {
             preset.setSelectedIndex(4);
             apply(ScanConfigStore.load(pick.toString()));
         } catch (java.io.IOException e) {
-            JOptionPane.showMessageDialog(this, "Could not load the configuration: " + e.getMessage(), "Load configuration", JOptionPane.ERROR_MESSAGE);
+            JOptionPane.showMessageDialog(this, "Could not load the configuration: " + e.getMessage(), I18n.t("Load configuration"), JOptionPane.ERROR_MESSAGE);
         }
     }
 
@@ -881,7 +883,7 @@ public final class ScanConfigPanel extends JPanel {
             JTable t = new JTable(model);
             Ui.styleTable(t);
             Ui.distributeWidths(t, 110, 130, 110, 140, 240);
-            JButton add = Ui.button("Add"), edit = Ui.button("Edit"), remove = Ui.button("Remove");
+            JButton add = Ui.button(I18n.t("Add")), edit = Ui.button(I18n.t("Edit")), remove = Ui.button(I18n.t("Remove"));
             add.addActionListener(e -> { SkipRule r = dialog(null); if (r != null) { rules.add(r); model.fireTableDataChanged(); } });
             edit.addActionListener(e -> { int i = t.getSelectedRow(); if (i >= 0) { SkipRule r = dialog(rules.get(i)); if (r != null) { rules.set(i, r); model.fireTableDataChanged(); } } });
             remove.addActionListener(e -> { int i = t.getSelectedRow(); if (i >= 0) { rules.remove(i); model.fireTableDataChanged(); } });
@@ -896,7 +898,7 @@ public final class ScanConfigPanel extends JPanel {
             JComboBox<String> match = Ui.combo(new String[]{"Is", "Matches regex"});
             JTextField expr = Ui.field(editing == null ? "" : editing.expression());
             if (editing != null) { param.setSelectedItem(editing.parameter()); item.setSelectedItem(editing.item()); match.setSelectedItem(editing.matchType()); }
-            JPanel form = Ui.form("Parameter:", param, "Item:", item, "Match type:", match, "Expression:", expr);
+            JPanel form = Ui.form(I18n.t("Parameter:"), param, I18n.t("Item:"), item, I18n.t("Match type:"), match, I18n.t("Expression:"), expr);
             form.setBorder(Ui.pad(10, 10, 10, 10));
             int ok = JOptionPane.showConfirmDialog(this, form, (editing == null ? "Add" : "Edit") + " parameter rule", JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE);
             if (ok != JOptionPane.OK_OPTION || expr.getText().isBlank()) return null;
@@ -977,9 +979,9 @@ public final class ScanConfigPanel extends JPanel {
             setOpaque(false);
             JTabbedPane tabs = new JTabbedPane();
             tabs.setFont(Ui.PLAIN);
-            tabs.addTab("Built-in", builtIn());
-            tabs.addTab("Custom", customTab());
-            tabs.addTab("Extension", extensionTab());
+            tabs.addTab(I18n.t("Built-in"), builtIn());
+            tabs.addTab(I18n.t("Custom"), customTab());
+            tabs.addTab(I18n.t("Extension"), extensionTab());
             add(tabs, BorderLayout.CENTER);
             // The help mark stands in the gutter beside the tabs, as it does beside a section's title.
             JLabel help = new JLabel(Glyphs.help());
@@ -997,9 +999,9 @@ public final class ScanConfigPanel extends JPanel {
             JPanel chips = new JPanel(new FlowLayout(FlowLayout.LEFT, 4, 0));
             chips.setOpaque(false);
             chips.add(new JLabel(Glyphs.funnel(14, Theme.MUTED)));
-            chips.add(Ui.label("Filter"));
+            chips.add(Ui.label(I18n.t("Filter")));
             for (String t : new String[]{"Passive", "Light", "Medium", "Intrusive", "JavaScript"}) {
-                JToggleButton b = new JToggleButton(t, true) {
+                JToggleButton b = new JToggleButton("Light".equals(t) && !java.util.Locale.ENGLISH.getLanguage().equals(opensuite.i18n.I18n.locale().getLanguage()) ? "轻度" : opensuite.i18n.I18n.t(t), true) {
                     // A grey pill when its type is shown, an outline when it is filtered out.
                     @Override protected void paintComponent(Graphics g) {
                         Graphics2D g2 = (Graphics2D) g.create();
@@ -1017,12 +1019,12 @@ public final class ScanConfigPanel extends JPanel {
                 };
                 b.setFont(Ui.BOLD); b.setFocusable(false);
                 b.setContentAreaFilled(false); b.setBorderPainted(false); b.setOpaque(false);
-                b.setPreferredSize(new Dimension(b.getFontMetrics(Ui.BOLD).stringWidth(t) + 18, Ui.tall(22)));
+                b.setPreferredSize(new Dimension(b.getFontMetrics(Ui.BOLD).stringWidth(b.getText()) + 18, Ui.tall(22)));
                 b.addActionListener(e -> { if (b.isSelected()) typeFilter.add(t); else typeFilter.remove(t); refilter(); });
                 chips.add(b);
             }
             JTextField search = Ui.field("");
-            search.putClientProperty("JTextField.placeholderText", "Search");
+            search.putClientProperty("JTextField.placeholderText", I18n.t("Search"));
             search.getDocument().addDocumentListener(new javax.swing.event.DocumentListener() {
                 public void insertUpdate(javax.swing.event.DocumentEvent e) { query = search.getText(); refilter(); }
                 public void removeUpdate(javax.swing.event.DocumentEvent e) { query = search.getText(); refilter(); }
@@ -1031,10 +1033,10 @@ public final class ScanConfigPanel extends JPanel {
             JPanel right = new JPanel(new FlowLayout(FlowLayout.RIGHT, 4, 0));
             right.setOpaque(false);
             right.add(search);
-            right.add(Glyphs.button(Glyphs.help(), "The scanner's built-in checks, from the engine's policy", null));
-            right.add(Glyphs.menuButton("More", () -> {
+            right.add(Glyphs.button(Glyphs.help(), I18n.t("The scanner's built-in checks, from the engine's policy"), null));
+            right.add(Glyphs.menuButton(I18n.t("More"), () -> {
                 JPopupMenu m = new JPopupMenu();
-                JMenuItem on = new JMenuItem("Enable all shown"), off = new JMenuItem("Disable all shown");
+                JMenuItem on = new JMenuItem(I18n.t("Enable all shown")), off = new JMenuItem(I18n.t("Disable all shown"));
                 on.setFont(Ui.PLAIN); off.setFont(Ui.PLAIN);
                 on.addActionListener(e -> setAll(true)); off.addActionListener(e -> setAll(false));
                 m.add(on); m.add(off);
@@ -1046,7 +1048,7 @@ public final class ScanConfigPanel extends JPanel {
             bar.add(right, BorderLayout.EAST);
             JPanel north = new JPanel(new BorderLayout(0, 8));
             north.setOpaque(false);
-            north.add(Ui.label("These are scan checks that are included with the scanner."), BorderLayout.NORTH);
+            north.add(Ui.label(I18n.t("These are scan checks that are included with the scanner.")), BorderLayout.NORTH);
             north.add(bar, BorderLayout.CENTER);
             p.add(north, BorderLayout.NORTH);
             Ui.styleTable(table);
@@ -1070,12 +1072,12 @@ public final class ScanConfigPanel extends JPanel {
             col.setLayout(new BoxLayout(col, BoxLayout.Y_AXIS));
             col.setOpaque(false);
             JLabel icon = new JLabel(Glyphs.bolt(48, Ui.ACCENT));
-            JLabel h = Ui.heading("Extend the scanner with custom scan checks");
-            JTextArea t = Ui.note("Enabled custom checks read each response a scan crawls, and proxied responses while live audit is on, in scope. Scans let them send requests. Custom checks are stored in the Script library under Extensions.");
+            JLabel h = Ui.heading(I18n.t("Extend the scanner with custom scan checks"));
+            JTextArea t = Ui.note(I18n.t("Enabled custom checks read each response a scan crawls, and proxied responses while live audit is on, in scope. Scans let them send requests. Custom checks are stored in the Script library under Extensions."));
             Ui.sizeNote(t, 420);
-            JButton learn = Ui.button("Learn more");
+            JButton learn = Ui.button(I18n.t("Learn more"));
             learn.addActionListener(e -> opensuite.ui.Unbuilt.openProject(this));
-            JButton go = Ui.primaryButton("Go to custom scan checks", "Open Extensions > Custom scan checks");
+            JButton go = Ui.primaryButton(I18n.t("Go to custom scan checks"), I18n.t("Open Extensions > Custom scan checks"));
             go.addActionListener(e -> {
                 java.awt.Window w = SwingUtilities.getWindowAncestor(this);
                 for (java.awt.Frame f : java.awt.Frame.getFrames()) if (f instanceof opensuite.ui.SuiteFrame sf) {
@@ -1096,8 +1098,8 @@ public final class ScanConfigPanel extends JPanel {
             JPanel p = new JPanel(new BorderLayout(0, 6));
             p.setOpaque(false);
             p.setBorder(Ui.pad(8, 4, 4, 4));
-            JCheckBox enabled = Ui.check("Enabled", true);
-            p.add(Ui.row(enabled, Ui.note("Run checks provided by loaded extensions.")), BorderLayout.NORTH);
+            JCheckBox enabled = Ui.check(I18n.t("Enabled"), true);
+            p.add(Ui.row(enabled, Ui.note(I18n.t("Run checks provided by loaded extensions."))), BorderLayout.NORTH);
             javax.swing.table.DefaultTableModel m = new javax.swing.table.DefaultTableModel(new Object[]{"Check", "Extension", "Type", "Check runs"}, 0) {
                 @Override public boolean isCellEditable(int r, int c) { return false; }
             };
@@ -1143,7 +1145,7 @@ public final class ScanConfigPanel extends JPanel {
 
         /** Read the engine's policy off the EDT; the engine starts on first use. */
         private void load() {
-            status.setText("Loading the scanner's checks from the engine...");
+            status.setText(I18n.t("Loading the scanner's checks from the engine..."));
             new Thread(() -> {
                 List<Check> out = new ArrayList<>();
                 String note;

@@ -1,5 +1,7 @@
 package opensuite.discover;
 
+
+import opensuite.i18n.I18n;
 import opensuite.core.ToolModule;
 import opensuite.ui.AppIcon;
 import opensuite.ui.Glyphs;
@@ -27,8 +29,8 @@ public class DiscoverTool implements ToolModule {
 
     @Override public Tab[] tabs() {
         return new Tab[]{
-                new Tab("Getting started", fromTheTop(Ui.scroll(landing()))),
-                new Tab("Roadmap", roadmap()),
+                new Tab(I18n.t("Getting started"), fromTheTop(Ui.scroll(landing()))),
+                new Tab(I18n.t("Roadmap"), roadmap()),
         };
     }
 
@@ -90,16 +92,16 @@ public class DiscoverTool implements ToolModule {
         JLabel blurb = new JLabel(blurbHtml(560));
         blurb.setFont(new Font("Dialog", Font.PLAIN, 16));
         blurb.setForeground(new Color(0xE6, 0xE6, 0xEA));
-        JLabel small = new JLabel("Free under the AGPL. No accounts, no licence keys.");
+        JLabel small = new JLabel(I18n.t("Free under the AGPL. No accounts, no licence keys."));
         small.setFont(Ui.PLAIN);
         small.setForeground(new Color(0xB0, 0xB4, 0xC0));
-        JButton start = Ui.primaryButton("Get started", "Go to the four-step guide below");
+        JButton start = Ui.primaryButton(I18n.t("Get started"), I18n.t("Go to the four-step guide below"));
         start.addActionListener(e -> {
             Container p = root.getParent();
             while (p != null && !(p instanceof JScrollPane)) p = p.getParent();
             if (p instanceof JScrollPane sp) sp.getVerticalScrollBar().setValue(sp.getVerticalScrollBar().getMaximum());
         });
-        JButton learn = Ui.button("Learn more", "Open the project page");
+        JButton learn = Ui.button(I18n.t("Learn more"), I18n.t("Open the project page"));
         learn.setIcon(Glyphs.help(14, Theme.ICON));
         learn.addActionListener(e -> Unbuilt.openProject(root));
         for (JComponent c : new JComponent[]{headline, blurb, small, Ui.row(start, learn)}) {
@@ -135,7 +137,7 @@ public class DiscoverTool implements ToolModule {
         root.add(cards);
 
         // Discover more: feature tiles.
-        JLabel more = new JLabel("Discover more");
+        JLabel more = new JLabel(I18n.t("Discover more"));
         more.setFont(new Font("Dialog", Font.BOLD, 22));
         more.setAlignmentX(Component.CENTER_ALIGNMENT);
         more.setBorder(Ui.pad(16, 0, 8, 0));
@@ -155,8 +157,7 @@ public class DiscoverTool implements ToolModule {
 
     /** The hero sentence as a block of the given width. */
     private static String blurbHtml(int width) {
-        return "<html><div style='width:" + width + "px'>A free, open-source web security testing suite: proxy, crawler, scanner, "
-                + "Intruder, Repeater and more, built on the ZAP engine and shaped by its community.</div></html>";
+        return "<html><div style='width:" + width + "px'>" + I18n.t("A free, open-source web security testing suite: proxy, crawler, scanner, Intruder, Repeater and more, built on the ZAP engine and shaped by its community.") + "</div></html>";
     }
 
     /** The style width that makes the hero sentence, which shows {@code shown} wide at {@code base}, fit {@code room}: not below 220 shown. */
@@ -175,8 +176,8 @@ public class DiscoverTool implements ToolModule {
         p.add(ic, BorderLayout.WEST);
         JPanel text = new JPanel(new GridLayout(2, 1));
         text.setOpaque(false);
-        JLabel t = Ui.bold(title);
-        JLabel s = Ui.label(sub);
+        JLabel t = Ui.bold(I18n.t(title));
+        JLabel s = Ui.label(I18n.t(sub));
         s.setForeground(Theme.MUTED);
         text.add(t); text.add(s);
         p.add(text, BorderLayout.CENTER);
@@ -201,8 +202,8 @@ public class DiscoverTool implements ToolModule {
         p.add(code, BorderLayout.CENTER);
         JPanel text = new JPanel(new BorderLayout());
         text.setOpaque(false);
-        text.add(Ui.bold(title), BorderLayout.NORTH);
-        JTextArea d = Ui.note(desc);
+        text.add(Ui.bold(I18n.t(title)), BorderLayout.NORTH);
+        JTextArea d = Ui.note(I18n.t(desc));
         Ui.sizeNote(d, 260);
         text.add(d, BorderLayout.CENTER);
         p.add(text, BorderLayout.SOUTH);
@@ -217,10 +218,10 @@ public class DiscoverTool implements ToolModule {
         JPanel head = new JPanel();
         head.setLayout(new BoxLayout(head, BoxLayout.Y_AXIS));
         head.setOpaque(false);
-        JLabel h = Ui.heading("Getting started");
+        JLabel h = Ui.heading(I18n.t("Getting started"));
         h.setAlignmentX(Component.LEFT_ALIGNMENT);
-        JComponent intro = Ui.note("Open Suite is a free, open-source web security "
-                + "testing suite. A typical workflow follows these four steps.");
+        JComponent intro = Ui.note(I18n.t("Open Suite is a free, open-source web security "
+                + "testing suite. A typical workflow follows these four steps."));
         intro.setAlignmentX(Component.LEFT_ALIGNMENT);
         intro.setMaximumSize(new Dimension(900, intro.getPreferredSize().height));
         head.add(h);
@@ -231,17 +232,13 @@ public class DiscoverTool implements ToolModule {
         JPanel cards = new JPanel(new GridLayout(2, 2, 12, 12));
         cards.setOpaque(false);
         cards.add(card("1. Set the target scope",
-                "Choose which hosts and URLs are in scope on the Target > Scope tab, "
-              + "so that the tools act only on the targets you intend to test."));
+                "Choose which hosts and URLs are in scope on the Target > Scope tab, so that the tools act only on the targets you intend to test."));
         cards.add(card("2. Map the website",
-                "Browse the target through the proxy, or run a crawl, to build the "
-              + "site map on the Target tab and discover content and features."));
+                "Browse the target through the proxy, or run a crawl, to build the site map on the Target tab and discover content and features."));
         cards.add(card("3. Analyse the attack surface",
-                "Review the site map and proxy history to understand parameters, "
-              + "endpoints and technologies worth testing."));
+                "Review the site map and proxy history to understand parameters, endpoints and technologies worth testing."));
         cards.add(card("4. Test for vulnerabilities",
-                "Run a scan from the Dashboard, and use Intruder, Repeater and the "
-              + "other tools to investigate findings manually."));
+                "Run a scan from the Dashboard, and use Intruder, Repeater and the other tools to investigate findings manually."));
         JPanel cardsWrap = new JPanel(new BorderLayout());
         cardsWrap.setOpaque(false);
         cardsWrap.add(cards, BorderLayout.NORTH);
@@ -255,8 +252,8 @@ public class DiscoverTool implements ToolModule {
         p.setBorder(BorderFactory.createCompoundBorder(
                 BorderFactory.createLineBorder(Ui.GRID), Ui.pad(12, 14, 12, 14)));
         p.setPreferredSize(new Dimension(420, 104));
-        JLabel t = Ui.bold(title);
-        JComponent d = Ui.note(desc);
+        JLabel t = Ui.bold(I18n.t(title));
+        JComponent d = Ui.note(I18n.t(desc));
         p.add(t, BorderLayout.NORTH);
         p.add(d, BorderLayout.CENTER);
         return p;
@@ -270,16 +267,16 @@ public class DiscoverTool implements ToolModule {
         JPanel head = new JPanel();
         head.setLayout(new BoxLayout(head, BoxLayout.Y_AXIS));
         head.setOpaque(false);
-        JLabel h = Ui.heading("Roadmap");
+        JLabel h = Ui.heading(I18n.t("Roadmap"));
         h.setAlignmentX(Component.LEFT_ALIGNMENT);
-        JComponent intro = Ui.note("Open Suite is developed in the open. The features below are present "
+        JComponent intro = Ui.note(I18n.t("Open Suite is developed in the open. The features below are present "
                 + "in the interface but not yet implemented, each with a reference code. "
                 + "To implement one, open a pull request on the main project: "
                 + "accepted work is merged with full credit. To discuss a feature or "
-                + "request that it be prioritised, open an issue on the project.");
+                + "request that it be prioritised, open an issue on the project."));
         intro.setAlignmentX(Component.LEFT_ALIGNMENT);
         intro.setMaximumSize(new Dimension(900, intro.getPreferredSize().height));
-        JButton gh = Ui.primaryButton("Open project on GitHub", "Open the Open Suite project page");
+        JButton gh = Ui.primaryButton(I18n.t("Open project on GitHub"), I18n.t("Open the Open Suite project page"));
         gh.addActionListener(e -> Unbuilt.openProject(root));
         JPanel ghRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
         ghRow.setOpaque(false);

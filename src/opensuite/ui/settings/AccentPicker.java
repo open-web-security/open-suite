@@ -1,5 +1,7 @@
 package opensuite.ui.settings;
 
+
+import opensuite.i18n.I18n;
 import opensuite.ui.Theme;
 import opensuite.ui.Ui;
 
@@ -45,7 +47,7 @@ final class AccentPicker {
     /** The picker, built and laid out but not shown; Apply puts the colour in {@code out[0]}. */
     static JDialog dialog(Component parent, Color current, Color[] out) {
         Window owner = parent == null ? null : SwingUtilities.getWindowAncestor(parent);
-        JDialog d = new JDialog(owner, "Accent colour", Dialog.ModalityType.APPLICATION_MODAL);
+        JDialog d = new JDialog(owner, I18n.t("Accent colour"), Dialog.ModalityType.APPLICATION_MODAL);
         Model m = new Model(current);
 
         // Ready-made colours.
@@ -85,7 +87,7 @@ final class AccentPicker {
 
         JPanel hexRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 0));
         hexRow.setOpaque(false);
-        hexRow.add(opensuite.ui.Sections.caption("Hex:"));
+        hexRow.add(opensuite.ui.Sections.caption(I18n.t("Hex:")));
         hexRow.add(hex);
         hexRow.add(hexNote);
 
@@ -126,9 +128,9 @@ final class AccentPicker {
         note.setBorder(Ui.pad(4, 18, 0, 18));
         note.add(contrast);
 
-        JButton reset = Ui.button("Default", "the project's own colour, " + Theme.hex(Theme.DEFAULT_ACCENT));
-        JButton ok = Ui.primaryButton("Apply", "use this colour; the application restarts");
-        JButton cancel = Ui.button("Cancel");
+        JButton reset = Ui.button(I18n.t("Default"), "the project's own colour, " + Theme.hex(Theme.DEFAULT_ACCENT));
+        JButton ok = Ui.primaryButton(I18n.t("Apply"), I18n.t("use this colour; the application restarts"));
+        JButton cancel = Ui.button(I18n.t("Cancel"));
         reset.addActionListener(e -> m.set(Theme.DEFAULT_ACCENT));
         ok.addActionListener(e -> { out[0] = m.colour; d.dispose(); });
         cancel.addActionListener(e -> d.dispose());
@@ -157,7 +159,7 @@ final class AccentPicker {
     }
 
     private static JLabel section(String text) {
-        JLabel l = new JLabel(text);
+        JLabel l = new JLabel(opensuite.i18n.I18n.t(text));
         l.setFont(l.getFont().deriveFont(Font.BOLD));
         l.setBorder(Ui.pad(0, 0, 6, 0));
         return l;

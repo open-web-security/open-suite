@@ -1,5 +1,7 @@
 package opensuite.ui;
 
+
+import opensuite.i18n.I18n;
 import javax.swing.*;
 import javax.swing.table.DefaultTableModel;
 import java.awt.*;
@@ -19,14 +21,14 @@ public final class ProjectStartupDialog extends JDialog {
     /** Fixed width of the "Name:" / "File:" label column so every field aligns. */
     private static final int LABEL_W = 56;
 
-    private final JRadioButton temporary = new JRadioButton("Temporary project in memory", true);
-    private final JRadioButton newOnDisk = new JRadioButton("New project on disk");
-    private final JRadioButton openExisting = new JRadioButton("Open existing project");
+    private final JRadioButton temporary = new JRadioButton(I18n.t("Temporary project in memory"), true);
+    private final JRadioButton newOnDisk = new JRadioButton(I18n.t("New project on disk"));
+    private final JRadioButton openExisting = new JRadioButton(I18n.t("Open existing project"));
     private final JTextField newName = Ui.field("");
     private final JTextField newFile = Ui.field("");
     private final JTextField openFile = Ui.field("");
-    private final JCheckBox trust = new JCheckBox("Trust this project file", true);
-    private final JCheckBox pause = new JCheckBox("Pause automated tasks");
+    private final JCheckBox trust = new JCheckBox(I18n.t("Trust this project file"), true);
+    private final JCheckBox pause = new JCheckBox(I18n.t("Pause automated tasks"));
     private final List<RecentProjects.Entry> recents = RecentProjects.load();
     private final JTable recentsTable = new JTable();
 
@@ -175,7 +177,7 @@ public final class ProjectStartupDialog extends JDialog {
         JPanel leftSide = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
         leftSide.setOpaque(false);
         leftSide.add(helpGlyph());
-        JLabel welcome = new JLabel("Welcome to Open Suite. Create a project or open one with the options below.");
+        JLabel welcome = new JLabel(I18n.t("Welcome to Open Suite. Create a project or open one with the options below."));
         welcome.setFont(Ui.PLAIN);
         leftSide.add(welcome);
         p.add(leftSide, BorderLayout.WEST);
@@ -309,7 +311,7 @@ public final class ProjectStartupDialog extends JDialog {
 
     private JComponent fileRow(JTextField field) {
         boolean isNew = field == newFile;
-        JButton choose = Ui.button("Choose file...");
+        JButton choose = Ui.button(I18n.t("Choose file..."));
         choose.addActionListener(e -> {
             JFileChooser fc = new opensuite.ui.FileChooser();
             if (isNew) {
@@ -409,8 +411,8 @@ public final class ProjectStartupDialog extends JDialog {
     }
 
     private JComponent buttons() {
-        JButton cancel = Ui.button("Cancel");
-        JButton next = Ui.primaryButton("Next", "open the project");
+        JButton cancel = Ui.button(I18n.t("Cancel"));
+        JButton next = Ui.primaryButton(I18n.t("Next"), I18n.t("open the project"));
         cancel.addActionListener(e -> { proceeded = false; dispose(); });
         next.addActionListener(e -> onNext());
         Ui.sameSize(cancel, next);
@@ -435,13 +437,13 @@ public final class ProjectStartupDialog extends JDialog {
 
     private void onNext() {
         if (newOnDisk.isSelected() && newFile.getText().trim().isEmpty()) {
-            JOptionPane.showMessageDialog(this, "Choose a file for the new project.",
-                    "New project", JOptionPane.WARNING_MESSAGE);
+            JOptionPane.showMessageDialog(this, I18n.t("Choose a file for the new project."),
+                    I18n.t("New project"), JOptionPane.WARNING_MESSAGE);
             return;
         }
         if (openExisting.isSelected() && openFile.getText().trim().isEmpty()) {
-            JOptionPane.showMessageDialog(this, "Choose a project file to open.",
-                    "Open project", JOptionPane.WARNING_MESSAGE);
+            JOptionPane.showMessageDialog(this, I18n.t("Choose a project file to open."),
+                    I18n.t("Open project"), JOptionPane.WARNING_MESSAGE);
             return;
         }
         proceeded = true;

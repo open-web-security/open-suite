@@ -1,5 +1,7 @@
 package opensuite.ui.settings;
 
+
+import opensuite.i18n.I18n;
 import opensuite.ui.Theme;
 import opensuite.ui.Ui;
 import opensuite.ui.theme.CheckIcon;
@@ -59,7 +61,7 @@ public final class CheckTable extends JPanel {
         this.widths = new int[widths.length];
         for (int i = 0; i < widths.length; i++) this.widths[i] = Math.round(widths[i] * (1 + 0.1167f * Ui.fontGrowth()));   // 737 becomes 909, leaving room for the buttons
         setOpaque(false);
-        JButton up = Ui.button("Up"), down = Ui.button("Down");
+        JButton up = Ui.button(I18n.t("Up")), down = Ui.button(I18n.t("Down"));
         Ui.sizedAlike(73, up, down);
         Ui.wholeWords(up, down);
         up.addActionListener(e -> move(-1));

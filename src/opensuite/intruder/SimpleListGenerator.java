@@ -1,5 +1,7 @@
 package opensuite.intruder;
 
+
+import opensuite.i18n.I18n;
 import opensuite.ui.SystemClipboard;
 import opensuite.ui.Ui;
 
@@ -20,7 +22,7 @@ class SimpleListGenerator extends AbstractGenerator {
             };
     private final JTable table = new JTable(model);
     private final JTextField entry = Ui.field("");
-    private final JLabel countLabel = Ui.label("0 items");
+    private final JLabel countLabel = Ui.label(I18n.t("0 items"));
     private final JPanel panel;
 
     SimpleListGenerator() {
@@ -29,14 +31,14 @@ class SimpleListGenerator extends AbstractGenerator {
         JScrollPane sp = Ui.scroll(table);
         sp.setPreferredSize(new Dimension(200, 150));
 
-        JButton add    = Ui.button("Add");
-        JButton load   = Ui.button("Load...", "Load payloads from a file");
-        JButton paste  = Ui.button("Paste");
-        JButton delete = Ui.button("Remove");
-        JButton clear  = Ui.button("Clear");
-        JButton dedupe = Ui.button("Deduplicate", "Remove duplicate items, keeping the first occurrence of each");
+        JButton add    = Ui.button(I18n.t("Add"));
+        JButton load   = Ui.button(I18n.t("Load..."), I18n.t("Load payloads from a file"));
+        JButton paste  = Ui.button(I18n.t("Paste"));
+        JButton delete = Ui.button(I18n.t("Remove"));
+        JButton clear  = Ui.button(I18n.t("Clear"));
+        JButton dedupe = Ui.button(I18n.t("Deduplicate"), I18n.t("Remove duplicate items, keeping the first occurrence of each"));
 
-        entry.putClientProperty("JTextField.placeholderText", "Enter a new item");
+        entry.putClientProperty("JTextField.placeholderText", I18n.t("Enter a new item"));
         entry.putClientProperty(Ui.ITALIC_PLACEHOLDER, Boolean.TRUE);
         add.addActionListener(e -> addEntry());
         entry.addActionListener(e -> addEntry());
@@ -74,7 +76,7 @@ class SimpleListGenerator extends AbstractGenerator {
                 try { choose(offered.get(i), Integer.MAX_VALUE); }
                 catch (java.io.UncheckedIOException ex) {
                     JOptionPane.showMessageDialog(fromList, "Could not read " + offered.get(i).name() + ": " + ex.getCause().getMessage(),
-                            "Add from list", JOptionPane.ERROR_MESSAGE);
+                            I18n.t("Add from list"), JOptionPane.ERROR_MESSAGE);
                 }
             }
             fromList.setSelectedIndex(0);

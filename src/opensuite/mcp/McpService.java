@@ -1,5 +1,7 @@
 package opensuite.mcp;
 
+
+import opensuite.i18n.I18n;
 import opensuite.core.SuiteContext;
 
 import javax.swing.*;
@@ -115,7 +117,7 @@ public final class McpService {
             shown.setLineWrap(true);
             shown.setCaretPosition(0);
             int chosen = JOptionPane.showOptionDialog(null, new JScrollPane(shown),
-                    "Agent request", JOptionPane.DEFAULT_OPTION, JOptionPane.QUESTION_MESSAGE, null, choices, choices[0]);
+                    I18n.t("Agent request"), JOptionPane.DEFAULT_OPTION, JOptionPane.QUESTION_MESSAGE, null, choices, choices[0]);
             answer.set(chosen == 1 ? 0 : 1);
         };
         try {

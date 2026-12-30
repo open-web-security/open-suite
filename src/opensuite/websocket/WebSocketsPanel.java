@@ -1,5 +1,7 @@
 package opensuite.websocket;
 
+
+import opensuite.i18n.I18n;
 import opensuite.core.*;
 import opensuite.proxy.WebSocketConnection;
 import opensuite.ui.*;
@@ -30,7 +32,7 @@ public class WebSocketsPanel extends JPanel {
     private final MessageEditor viewer;
     private final WsHistoryFilter filter = new WsHistoryFilter();
     private final JButton filterButton = Ui.filterButton();
-    private final JCheckBox filterOn = Ui.switchBox("Filter on", true);
+    private final JCheckBox filterOn = Ui.switchBox(I18n.t("Filter on"), true);
 
     public WebSocketsPanel(SuiteContext ctx) {
         super(new BorderLayout());
@@ -52,7 +54,7 @@ public class WebSocketsPanel extends JPanel {
         model.reload(ctx.wsStore().all());
 
         viewer = new MessageEditor(ctx, MessageEditor.REQUEST | MessageEditor.RESPONSE, false);
-        viewer.setTitle("Message");
+        viewer.setTitle(I18n.t("Message"));
         viewer.setHeaderless();
         viewer.setCharset(StandardCharsets.UTF_8);
         viewer.keepInspectorClosed();
@@ -90,14 +92,14 @@ public class WebSocketsPanel extends JPanel {
         content.add(split, BorderLayout.CENTER);
 
         // Until a message has been seen the page says so.
-        JButton open = Ui.primaryButton("Open browser", "Launch a browser routed through the proxy");
+        JButton open = Ui.primaryButton(I18n.t("Open browser"), I18n.t("Launch a browser routed through the proxy"));
         open.addActionListener(e -> {
             for (Frame f : Frame.getFrames()) if (f instanceof SuiteFrame sf) { sf.launchBrowserPublic(); break; }
         });
         CardLayout cards = new CardLayout();
         JPanel body = new JPanel(cards);
-        body.add(EmptyState.of(EmptyState.art(0.77), 33, "WebSockets history is empty",
-                "The history of all WebSocket traffic between Open Suite's browser and your target applications. A WebSocket is a long-lived connection used for streaming data and other asynchronous traffic.",
+        body.add(EmptyState.of(EmptyState.art(0.77), 33, I18n.t("WebSockets history is empty"),
+                I18n.t("The history of all WebSocket traffic between Open Suite's browser and your target applications. A WebSocket is a long-lived connection used for streaming data and other asynchronous traffic."),
                 325, Theme.BG, EmptyState.learnMore(), open), "empty");
         body.add(content, "content");
         Runnable sync = () -> cards.show(body, model.all.isEmpty() ? "empty" : "content");
@@ -141,19 +143,19 @@ public class WebSocketsPanel extends JPanel {
     private JPanel filterBar() {
         filterButton.addActionListener(e -> new WsFilterDialog(SwingUtilities.getWindowAncestor(this), filter, this::applyFilter).setVisible(true));
         JTextField search = Ui.searchField(22);
-        search.setToolTipText("Search the messages");
+        search.setToolTipText(I18n.t("Search the messages"));
         search.getDocument().addDocumentListener(new javax.swing.event.DocumentListener() {
             void changed() { filter.quickSearch = search.getText(); applyFilter(); }
             @Override public void insertUpdate(javax.swing.event.DocumentEvent e) { changed(); }
             @Override public void removeUpdate(javax.swing.event.DocumentEvent e) { changed(); }
             @Override public void changedUpdate(javax.swing.event.DocumentEvent e) { changed(); }
         });
-        filterOn.setToolTipText("Apply the filter settings to the history");
+        filterOn.setToolTipText(I18n.t("Apply the filter settings to the history"));
         filterOn.addActionListener(e -> applyFilter());
-        JButton help = Glyphs.button(Glyphs.help(), "About the WebSockets history", () -> JOptionPane.showMessageDialog(this,
-                "All WebSocket messages that have passed through the proxy.\nClick the filter bar to choose which messages are shown.",
-                "WebSockets history", JOptionPane.INFORMATION_MESSAGE));
-        JButton kebab = Glyphs.menuButton("Table layout and custom columns", () -> TableLayoutMenu.build(table, rows()));
+        JButton help = Glyphs.button(Glyphs.help(), I18n.t("About the WebSockets history"), () -> JOptionPane.showMessageDialog(this,
+                I18n.t("All WebSocket messages that have passed through the proxy.\nClick the filter bar to choose which messages are shown."),
+                I18n.t("WebSockets history"), JOptionPane.INFORMATION_MESSAGE));
+        JButton kebab = Glyphs.menuButton(I18n.t("Table layout and custom columns"), () -> TableLayoutMenu.build(table, rows()));
         if (Ui.fontGrowth() > 0) {
             int h = search.getPreferredSize().height;
             for (JComponent c : new JComponent[]{ filterOn, help, kebab }) {
@@ -172,7 +174,7 @@ public class WebSocketsPanel extends JPanel {
                 return filter.test(m);
             }
         });
-        filterButton.setText("Filter settings: " + (on ? filter.summary() : "Showing all items"));
+        filterButton.setText(I18n.t("Filter settings: {0}", on ? filter.displaySummary() : I18n.t("Showing all items")));
     }
 
     private boolean quick(WebSocketMessage m) {
@@ -265,7 +267,7 @@ public class WebSocketsPanel extends JPanel {
         menu.addSeparator();
 
         item(menu, "Add notes", null, Glyphs.note(17, Theme.TEXT), () -> {
-            String v = JOptionPane.showInputDialog(table, "Notes:", first.notes());
+            String v = JOptionPane.showInputDialog(table, I18n.t("Notes:"), first.notes());
             if (v != null) { for (WebSocketMessage m : sel) m.setNotes(v); model.fireTableDataChanged(); }
         });
         JMenu highlight = sub("Highlight");
@@ -285,7 +287,7 @@ public class WebSocketsPanel extends JPanel {
         item(menu, "Delete item", null, Glyphs.trash(17, Theme.TEXT), () -> { for (WebSocketMessage m : sel) ctx.wsStore().remove(m); });
         menu.addSeparator();
         item(menu, "Clear history", null, null, () -> {
-            if (JOptionPane.showConfirmDialog(table, "Clear the entire WebSockets history?", "Clear history",
+            if (JOptionPane.showConfirmDialog(table, I18n.t("Clear the entire WebSockets history?"), I18n.t("Clear history"),
                     JOptionPane.OK_CANCEL_OPTION, JOptionPane.WARNING_MESSAGE) == JOptionPane.OK_OPTION) {
                 ctx.wsStore().clear();
                 model.reload(List.of());
@@ -325,7 +327,7 @@ public class WebSocketsPanel extends JPanel {
     }
 
     private void newHistoryWindow() {
-        JFrame f = new JFrame("WebSockets history");
+        JFrame f = new JFrame(I18n.t("WebSockets history"));
         f.setDefaultCloseOperation(WindowConstants.DISPOSE_ON_CLOSE);
         f.setContentPane(new WebSocketsPanel(ctx));
         f.setSize(1100, 700);

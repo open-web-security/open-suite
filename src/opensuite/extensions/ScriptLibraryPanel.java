@@ -1,5 +1,7 @@
 package opensuite.extensions;
 
+
+import opensuite.i18n.I18n;
 import opensuite.script.ScriptKind;
 import opensuite.script.ScriptLibrary;
 import opensuite.ui.Glyphs;
@@ -102,20 +104,20 @@ public final class ScriptLibraryPanel extends JPanel {
         head.add(Ui.vbox(Ui.heading(title), Ui.note(blurb)), BorderLayout.CENTER);
         JPanel hr = new JPanel(new FlowLayout(FlowLayout.RIGHT, 4, 0));
         hr.setOpaque(false);
-        hr.add(Glyphs.button(Glyphs.github(18, Theme.ICON), "Ready-to-use scripts on GitHub", () -> opensuite.ui.Unbuilt.openProject(this)));
-        hr.add(Glyphs.button(Glyphs.help(), "About scripts", () -> JOptionPane.showMessageDialog(this,
-                aboutText(), "Script library", JOptionPane.INFORMATION_MESSAGE)));
+        hr.add(Glyphs.button(Glyphs.github(18, Theme.ICON), I18n.t("Ready-to-use scripts on GitHub"), () -> opensuite.ui.Unbuilt.openProject(this)));
+        hr.add(Glyphs.button(Glyphs.help(), I18n.t("About scripts"), () -> JOptionPane.showMessageDialog(this,
+                aboutText(), I18n.t("Script library"), JOptionPane.INFORMATION_MESSAGE)));
         head.add(hr, BorderLayout.EAST);
         add(head, BorderLayout.NORTH);
 
         // Left column: toolbar, filter bar, table.
-        JButton neu = Ui.primaryButton("New", "create a script");
+        JButton neu = Ui.primaryButton(I18n.t("New"), I18n.t("create a script"));
         neu.setIcon(Glyphs.plusRing(14, Color.WHITE));
-        JButton importB = Ui.button("Import", "Import a script file");
-        edit = Glyphs.button(Glyphs.pencil(), "Edit", this::editSelected);
-        duplicate = Glyphs.button(Glyphs.copy(), "Duplicate", this::duplicateSelected);
-        export = Glyphs.button(Glyphs.export(), "Export", this::exportSelected);
-        delete = Glyphs.button(Glyphs.trash(), "Delete", this::deleteSelected);
+        JButton importB = Ui.button(I18n.t("Import"), I18n.t("Import a script file"));
+        edit = Glyphs.button(Glyphs.pencil(), I18n.t("Edit"), this::editSelected);
+        duplicate = Glyphs.button(Glyphs.copy(), I18n.t("Duplicate"), this::duplicateSelected);
+        export = Glyphs.button(Glyphs.export(), I18n.t("Export"), this::exportSelected);
+        delete = Glyphs.button(Glyphs.trash(), I18n.t("Delete"), this::deleteSelected);
         edit.getAccessibleContext().setAccessibleName("Edit script");
         duplicate.getAccessibleContext().setAccessibleName("Duplicate script");
         export.getAccessibleContext().setAccessibleName("Export script");
@@ -129,12 +131,12 @@ public final class ScriptLibraryPanel extends JPanel {
         tools.add(edit); tools.add(duplicate); tools.add(export); tools.add(delete);
 
         JButton filter = Ui.filterButton();
-        filter.setText("Filter settings: Showing all items");
+        filter.setText(I18n.t("Filter settings: {0}", I18n.t("Showing all items")));
         JTextField search = Ui.field("");
-        search.putClientProperty("JTextField.placeholderText", "Search");
-        JButton kebab = Glyphs.menuButton("More", () -> {
+        search.putClientProperty("JTextField.placeholderText", I18n.t("Search"));
+        JButton kebab = Glyphs.menuButton(I18n.t("More"), () -> {
             JPopupMenu m = new JPopupMenu();
-            JMenuItem open = new JMenuItem("Open scripts folder");
+            JMenuItem open = new JMenuItem(I18n.t("Open scripts folder"));
             open.setFont(Ui.PLAIN);
             open.addActionListener(e -> { try { Desktop.getDesktop().open(root().toFile()); } catch (Exception ignore) { } });
             m.add(open);
@@ -213,16 +215,16 @@ public final class ScriptLibraryPanel extends JPanel {
         JTextArea t = Ui.note(emptyBody);
         Ui.sizeNote(t, 420);
         t.setAlignmentX(Component.CENTER_ALIGNMENT);
-        JButton learn = Ui.button("Learn more");
+        JButton learn = Ui.button(I18n.t("Learn more"));
         learn.addActionListener(e -> opensuite.ui.Unbuilt.openProject(this));
-        JButton neu = Ui.primaryButton("New script", "create a script");
+        JButton neu = Ui.primaryButton(I18n.t("New script"), I18n.t("create a script"));
         neu.setIcon(Glyphs.plusRing(14, Color.WHITE));
         neu.addActionListener(e -> newScript());
         List<JComponent> buttons = new ArrayList<>(List.of(learn, neu));
         buttons.addAll(extras.emptyButtons());
         JPanel btns = Ui.row(buttons.toArray(new JComponent[0]));
         btns.setAlignmentX(Component.CENTER_ALIGNMENT);
-        JLabel gh = new JLabel("<html><u>View GitHub repository</u></html>");
+        JLabel gh = new JLabel(I18n.t("<html><u>View GitHub repository</u></html>"));
         gh.setFont(Ui.PLAIN);
         gh.setForeground(new Color(0x1A, 0x5F, 0xB4));
         gh.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
@@ -259,14 +261,14 @@ public final class ScriptLibraryPanel extends JPanel {
         editor.setFont(Ui.MONO);
         editor.setCaretPosition(0);
 
-        JPanel form = Ui.form("Name", nameField, "Function", functionBox);
+        JPanel form = Ui.form(I18n.t("Name"), nameField, I18n.t("Function"), functionBox);
         JLabel sig = Ui.label(ScriptKind.of(String.valueOf(functionBox.getSelectedItem())).signature);
         sig.setFont(Ui.MONO);
         sig.setForeground(Theme.MUTED);
         functionBox.addActionListener(e -> sig.setText(ScriptKind.of(String.valueOf(functionBox.getSelectedItem())).signature));
-        JButton save = Ui.primaryButton("Save", "Save the script to the library");
-        JButton cancel = Ui.button("Cancel");
-        JButton check = Ui.button("Check", "compile the script and list its errors");
+        JButton save = Ui.primaryButton(I18n.t("Save"), I18n.t("Save the script to the library"));
+        JButton cancel = Ui.button(I18n.t("Cancel"));
+        JButton check = Ui.button(I18n.t("Check"), I18n.t("compile the script and list its errors"));
         save.addActionListener(e -> save());
         cancel.addActionListener(e -> { onSelect(); });
         check.addActionListener(e -> checkInBackground(check));
@@ -358,7 +360,7 @@ public final class ScriptLibraryPanel extends JPanel {
         String text = editor.getText();
         ScriptKind kind = ScriptKind.of(String.valueOf(functionBox.getSelectedItem()));
         check.setEnabled(false);
-        checkResult.setText("checking...");
+        checkResult.setText(I18n.t("checking..."));
         Thread t = new Thread(() -> {
             List<String> errors = errorsOf(kind, text);
             SwingUtilities.invokeLater(() -> { showCheck(errors); check.setEnabled(checkable()); });
@@ -409,7 +411,7 @@ public final class ScriptLibraryPanel extends JPanel {
 
     private void save() {
         String name = nameField.getText().strip();
-        if (name.isEmpty()) { JOptionPane.showMessageDialog(this, "Enter a name for the script.", "Save", JOptionPane.WARNING_MESSAGE); return; }
+        if (name.isEmpty()) { JOptionPane.showMessageDialog(this, I18n.t("Enter a name for the script."), I18n.t("Save"), JOptionPane.WARNING_MESSAGE); return; }
         ScriptKind f = ScriptKind.of(String.valueOf(functionBox.getSelectedItem()));
         Path file = f.dir(root()).resolve(safe(name) + ".java");
         try {
@@ -419,7 +421,7 @@ public final class ScriptLibraryPanel extends JPanel {
             texts.remove(file);
             extras.saved(safe(name), editor.getText());
         } catch (IOException e) {
-            JOptionPane.showMessageDialog(this, "Could not save: " + e.getMessage(), "Save", JOptionPane.ERROR_MESSAGE);
+            JOptionPane.showMessageDialog(this, "Could not save: " + e.getMessage(), I18n.t("Save"), JOptionPane.ERROR_MESSAGE);
             return;
         }
         reload("");
@@ -449,7 +451,7 @@ public final class ScriptLibraryPanel extends JPanel {
     private void deleteSelected() {
         Script s = selected();
         if (s == null) return;
-        if (JOptionPane.showConfirmDialog(this, "Delete \"" + s.name() + "\"?", "Delete script",
+        if (JOptionPane.showConfirmDialog(this, "Delete \"" + s.name() + "\"?", I18n.t("Delete script"),
                 JOptionPane.OK_CANCEL_OPTION, JOptionPane.WARNING_MESSAGE) != JOptionPane.OK_OPTION) return;
         try { Files.deleteIfExists(s.file()); texts.remove(s.file()); } catch (IOException ignore) { }
         reload("");
@@ -461,7 +463,7 @@ public final class ScriptLibraryPanel extends JPanel {
         Path src = fc.getSelectedFile().toPath();
         ScriptKind f = only == null ? ScriptKind.FILTER : only;
         if (only == null) {
-            String pick = (String) JOptionPane.showInputDialog(this, "Function of the imported script:", "Import",
+            String pick = (String) JOptionPane.showInputDialog(this, I18n.t("Function of the imported script:"), I18n.t("Import"),
                     JOptionPane.QUESTION_MESSAGE, null, functionBox.getModel().getSize() > 0
                             ? java.util.stream.IntStream.range(0, functionBox.getItemCount()).mapToObj(functionBox::getItemAt).toArray(String[]::new)
                             : new String[]{ScriptKind.FILTER.label}, ScriptKind.FILTER.label);
@@ -475,7 +477,7 @@ public final class ScriptLibraryPanel extends JPanel {
             Files.copy(src, dst, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
             texts.remove(dst);
         } catch (IOException e) {
-            JOptionPane.showMessageDialog(this, "Could not import: " + e.getMessage(), "Import", JOptionPane.ERROR_MESSAGE);
+            JOptionPane.showMessageDialog(this, "Could not import: " + e.getMessage(), I18n.t("Import"), JOptionPane.ERROR_MESSAGE);
             return;
         }
         reload("");

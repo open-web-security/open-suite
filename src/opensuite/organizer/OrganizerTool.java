@@ -1,5 +1,7 @@
 package opensuite.organizer;
 
+
+import opensuite.i18n.I18n;
 import opensuite.core.*;
 import opensuite.ui.*;
 
@@ -72,17 +74,27 @@ public class OrganizerTool implements ToolModule {
 
     /** What the filter bar says: what the settings hide, then what the search box narrows to. */
     private String filterText() {
+        boolean english = java.util.Locale.ENGLISH.getLanguage().equals(I18n.locale().getLanguage());
         List<String> parts = new ArrayList<>();
         String usual = filter.summary();
-        if (!usual.equals("Showing all items")) parts.add(usual);
+        if (!usual.equals("Showing all items")) parts.add(english ? usual : filter.displaySummary());
         for (var g : filterGroups.entrySet()) {
             List<String> off = new ArrayList<>();
-            for (var b : g.getValue().entrySet()) if (!b.getValue()) off.add(b.getKey());
-            if (!off.isEmpty()) parts.add((parts.isEmpty() ? "Hiding " : "hiding ") + String.join(", ", off)
-                    + (g.getKey().equals(BY_TOOL) ? " items" : " status"));
+            for (var b : g.getValue().entrySet()) if (!b.getValue()) off.add(english ? b.getKey() : I18n.t(b.getKey()));
+            if (off.isEmpty()) continue;
+            if (english) {
+                parts.add((parts.isEmpty() ? "Hiding " : "hiding ") + String.join(", ", off)
+                        + (g.getKey().equals(BY_TOOL) ? " items" : " status"));
+            } else {
+                String list = opensuite.proxy.HistoryFilter.joinDisplay(off);
+                parts.add(I18n.t(g.getKey().equals(BY_TOOL) ? "hiding {0} items" : "hiding {0} status", list));
+            }
         }
-        if (!search.isEmpty()) parts.add((parts.isEmpty() ? "Showing" : "showing") + " items matching \"" + search + "\"");
-        return "Filter settings: " + (parts.isEmpty() ? "Showing all items" : String.join("; ", parts));
+        if (!search.isEmpty()) parts.add(english
+                ? (parts.isEmpty() ? "Showing" : "showing") + " items matching \"" + search + "\""
+                : I18n.t("showing only items matching \"{0}\"", search));
+        return I18n.t("Filter settings: {0}", parts.isEmpty() ? I18n.t("Showing all items")
+                : String.join(english ? "; " : I18n.t("; "), parts));
     }
 
     /** The open tool's name as the Tool column shows it: "Proxy", "Repeater". Empty when it cannot be told. */
@@ -177,7 +189,7 @@ public class OrganizerTool implements ToolModule {
 
         JTabbedPane sub = new JTabbedPane();
         sub.setFont(Ui.PLAIN);
-        sub.addTab("Contents", contentsArea);
+        sub.addTab(I18n.t("Contents"), contentsArea);
 
         JPanel filled = new JPanel(new BorderLayout());
         filled.add(buildCollectionHeader(), BorderLayout.NORTH);
@@ -206,7 +218,7 @@ public class OrganizerTool implements ToolModule {
     private JPanel rightArea;
 
     private JComponent buildCollections() {
-        JButton add = Ui.button("New", "create a collection");
+        JButton add = Ui.button(I18n.t("New"), I18n.t("create a collection"));
         // At the usual 13px the cross is smaller, further from the word, and the button 2px wider.
         boolean big = Ui.fontGrowth() > 0;
         add.setIcon(Glyphs.trimmed(Glyphs.plus(big ? 12 : 15, Theme.TEXT)));
@@ -214,7 +226,7 @@ public class OrganizerTool implements ToolModule {
         add.setBorder(Ui.pad(0, 0, 0, big ? 8 : 0));
         Ui.sized(add, big ? 83 : 81);
         add.addActionListener(e -> {
-            String name = JOptionPane.showInputDialog(collectionList, "Collection name:", "New collection",
+            String name = JOptionPane.showInputDialog(collectionList, I18n.t("Collection name:"), I18n.t("New collection"),
                     JOptionPane.PLAIN_MESSAGE);
             if (name == null || name.isBlank()) return;
             if (!collections.contains(name.strip())) collections.add(name.strip());
@@ -242,7 +254,7 @@ public class OrganizerTool implements ToolModule {
             private boolean band;
             @Override public Component getListCellRendererComponent(JList<?> l, Object v, int i,
                     boolean sel, boolean focus) {
-                super.getListCellRendererComponent(l, v, i, false, false);
+                super.getListCellRendererComponent(l, v instanceof String s ? shownCollection(s) : v, i, false, false);
                 band = sel;
                 setOpaque(false);
                 setIcon(Glyphs.inbox(16, Theme.TEXT));
@@ -264,7 +276,7 @@ public class OrganizerTool implements ToolModule {
         });
         collectionList.addListSelectionListener(e -> {
             if (e.getValueIsAdjusting()) return;
-            if (titleLabel != null) titleLabel.setText(selectedCollection());
+            if (titleLabel != null) titleLabel.setText(shownCollection(selectedCollection()));
             model.refresh();
             updateEmpty();
         });
@@ -275,7 +287,7 @@ public class OrganizerTool implements ToolModule {
         head.setBorder(Ui.pad(10, 10, 10, 10));
         JPanel row = new JPanel(new BorderLayout());
         row.setOpaque(false);
-        row.add(Ui.heading("Collections"), BorderLayout.WEST);
+        row.add(Ui.heading(I18n.t("Collections")), BorderLayout.WEST);
         Ui.sized(row, 10);
         row.add(add, BorderLayout.EAST);
         collectionSearch.setColumns(0);
@@ -296,7 +308,7 @@ public class OrganizerTool implements ToolModule {
 
     /** The chosen collection's icon and name above its contents. */
     private JComponent buildCollectionHeader() {
-        titleLabel = new JLabel(INBOX, Glyphs.inbox(18, Theme.ICON), SwingConstants.LEFT);
+        titleLabel = new JLabel(I18n.t(INBOX), Glyphs.inbox(18, Theme.ICON), SwingConstants.LEFT);
         titleLabel.setFont(Ui.HEADING.deriveFont(15f));
         titleLabel.setIconTextGap(8);
         titleLabel.setBorder(Ui.pad(8, 10, 6, 10));
@@ -304,6 +316,9 @@ public class OrganizerTool implements ToolModule {
         p.add(titleLabel, BorderLayout.WEST);
         return p;
     }
+
+    /** The built-in Inbox is shown translated; a collection the user named stays as named. */
+    private static String shownCollection(String name) { return INBOX.equals(name) ? I18n.t(INBOX) : name; }
 
     private String selectedCollection() {
         String v = collectionList.getSelectedValue();
@@ -330,9 +345,9 @@ public class OrganizerTool implements ToolModule {
 
     private JComponent buildFilterBar() {
         filterButton = Ui.filterButton();
-        filterButton.setText("Filter settings: Showing all items");
+        filterButton.setText(I18n.t("Filter settings: {0}", I18n.t("Showing all items")));
         filterButton.addActionListener(e -> new opensuite.proxy.FilterDialog(
-                SwingUtilities.getWindowAncestor(filterButton), "Organizer filter", filter, false, filterGroups,
+                SwingUtilities.getWindowAncestor(filterButton), I18n.t("Organizer filter"), filter, false, filterGroups,
                 () -> { model.refresh(); updateEmpty(); refreshFilterText(); }).setVisible(true));
         JTextField find = Ui.searchField(16);
         find.getDocument().addDocumentListener(new javax.swing.event.DocumentListener() {
@@ -342,9 +357,9 @@ public class OrganizerTool implements ToolModule {
             public void changedUpdate(javax.swing.event.DocumentEvent e) { go(); }
         });
         JButton help = Ui.helpButton("Organizer",
-                "Items sent to the Organizer are stored with the project. Assign each item a status "
-                + "and notes, and move it to a collection.");
-        JButton kebab = Glyphs.menuButton("Table layout", () -> TableLayoutMenu.build(table));
+                I18n.t("Items sent to the Organizer are stored with the project. Assign each item a status ")
+                + I18n.t("and notes, and move it to a collection."));
+        JButton kebab = Glyphs.menuButton(I18n.t("Table layout"), () -> TableLayoutMenu.build(table));
         return Ui.filterBar(filterButton, find, help, kebab);
     }
 
@@ -370,7 +385,7 @@ public class OrganizerTool implements ToolModule {
     private JPopupMenu menu() {
         JPopupMenu m = new JPopupMenu();
         OrganizerItem it = model.at(table.getSelectedRow());
-        JMenu move = new JMenu("Move to collection");
+        JMenu move = new JMenu(I18n.t("Move to collection"));
         move.setFont(Ui.PLAIN);
         for (String c : collections) {
             JMenuItem mi = new JMenuItem(c);
@@ -381,12 +396,12 @@ public class OrganizerTool implements ToolModule {
         move.setEnabled(it != null);
         m.add(move);
         m.addSeparator();
-        JMenuItem del = new JMenuItem("Delete item");
+        JMenuItem del = new JMenuItem(I18n.t("Delete item"));
         del.setFont(Ui.PLAIN);
         del.setEnabled(it != null);
         del.addActionListener(e -> { if (it != null) store.remove(it); });
         m.add(del);
-        JMenuItem clear = new JMenuItem("Clear all items");
+        JMenuItem clear = new JMenuItem(I18n.t("Clear all items"));
         clear.setFont(Ui.PLAIN);
         clear.addActionListener(e -> store.clear());
         m.add(clear);
@@ -405,8 +420,8 @@ public class OrganizerTool implements ToolModule {
                 art.paintIcon(c, g, x, y + (96 - art.getIconHeight()) / 2);
             }
         };
-        JPanel hint = opensuite.ui.EmptyState.of(boxed, ART_GAP, "Organizer inbox is empty",
-                "To begin, send a message to Organizer from anywhere in Open Suite.", 280, Theme.CONTENT,
+        JPanel hint = opensuite.ui.EmptyState.of(boxed, ART_GAP, I18n.t("Organizer inbox is empty"),
+                I18n.t("To begin, send a message to Organizer from anywhere in Open Suite."), 280, Theme.CONTENT,
                 opensuite.ui.EmptyState.learnMore());
         hint.setBorder(Ui.pad(HINT_DROP, Ui.fontGrowth() > 0 ? 13 : 15, HINT_LIFT, 0));
         return hint;

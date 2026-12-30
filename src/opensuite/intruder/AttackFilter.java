@@ -76,6 +76,24 @@ final class AttackFilter {
         return Character.toUpperCase(s.charAt(0)) + s.substring(1);
     }
 
+    /** {@link #summary(String)} in the interface language. {@code nothing} is the English text for no filter. */
+    String displaySummary(String nothing) {
+        if (java.util.Locale.ENGLISH.getLanguage().equals(opensuite.i18n.I18n.locale().getLanguage())) return summary(nothing);
+        List<String> parts = new ArrayList<>();
+        if (discardUnanswered) parts.add(opensuite.i18n.I18n.t("discarding items without responses"));
+        if (!term.isEmpty()) parts.add(opensuite.i18n.I18n.t(negative ? "hiding items matching \"{0}\"" : "showing only items matching \"{0}\"", term));
+        List<String> codes = new ArrayList<>();
+        if (!show2xx) codes.add("2xx");
+        if (!show3xx) codes.add("3xx");
+        if (!show4xx) codes.add("4xx");
+        if (!show5xx) codes.add("5xx");
+        if (!codes.isEmpty()) parts.add(opensuite.i18n.I18n.t("hiding {0} responses", opensuite.proxy.HistoryFilter.joinDisplay(codes)));
+        if (notesOnly) parts.add(opensuite.i18n.I18n.t("showing only items with notes"));
+        if (highlightedOnly) parts.add(opensuite.i18n.I18n.t("showing only highlighted items"));
+        if (parts.isEmpty()) return opensuite.i18n.I18n.t(nothing);
+        return String.join(opensuite.i18n.I18n.t("; "), parts);
+    }
+
     private static String join(List<String> items) {
         if (items.size() == 1) return items.get(0);
         return String.join(", ", items.subList(0, items.size() - 1)) + " and " + items.get(items.size() - 1);

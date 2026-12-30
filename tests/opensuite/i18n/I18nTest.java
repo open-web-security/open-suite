@@ -6,6 +6,20 @@ import opensuite.testkit.Harness;
 import opensuite.ui.Theme;
 
 import java.util.Locale;
+import opensuite.ui.SettingsDialog;
+
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Properties;
+import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import java.util.stream.Stream;
 
 /** Tests for {@link I18n} bundle loading, fallback, template formatting, precedence, persistence and CJK font selection. */
 public final class I18nTest {
@@ -106,5 +120,283 @@ public final class I18nTest {
             Expect.isTrue("Noto Sans CJK SC".equals(picked) || "Dialog".equals(picked),
                     "picks preferred CJK font when installed and capable, otherwise Dialog");
         });
+
+        Harness.test("settings search matches both English and translated labels", () -> {
+            try {
+                I18n.load("opensuite.i18n.messages", Locale.SIMPLIFIED_CHINESE, I18nTest.class.getClassLoader());
+                Expect.isTrue(SettingsDialog.matchesSearch("User interface", "Display", "display"),
+                        "English page name matches");
+                Expect.isTrue(SettingsDialog.matchesSearch("User interface", "Display", "user interface"),
+                        "English section name matches");
+                Expect.isTrue(SettingsDialog.matchesSearch("User interface", "Display", "显示"),
+                        "Chinese page name matches");
+                Expect.isTrue(SettingsDialog.matchesSearch("User interface", "Display", "用户界面"),
+                        "Chinese section name matches");
+                Expect.isFalse(SettingsDialog.matchesSearch("User interface", "Display", "proxy"),
+                        "unrelated query does not match");
+                Expect.isTrue(SettingsDialog.matchesSearch("Tools", "Proxy", "工具"),
+                        "Chinese section matches even when tool page name stays English");
+            } finally {
+                I18n.init();
+            }
+        });
+
+        Harness.test("zh_CN catalogue is valid, has matching placeholders, no duplicates or orphans, and covers all static I18n.t literals", () -> {
+            try {
+            Path propsPath = Path.of("src/opensuite/i18n/messages_zh_CN.properties");
+            Expect.isTrue(Files.isRegularFile(propsPath), "messages_zh_CN.properties exists");
+
+            // 1. Check for duplicate keys in raw file and load via Properties (UTF-8)
+            List<String> rawLines = Files.readAllLines(propsPath, StandardCharsets.UTF_8);
+            Set<String> seenRawKeys = new HashSet<>();
+            List<String> duplicates = new ArrayList<>();
+            for (String line : rawLines) {
+                String trimmed = line.stripLeading();
+                if (trimmed.isEmpty() || trimmed.startsWith("#") || trimmed.startsWith("!")) continue;
+                String rawKey = extractRawKey(trimmed);
+                if (!seenRawKeys.add(rawKey)) duplicates.add(rawKey);
+            }
+            Expect.equal(String.join(", ", duplicates), "", "no duplicate keys in messages_zh_CN.properties");
+
+            Properties props = new Properties();
+            try (var reader = Files.newBufferedReader(propsPath, StandardCharsets.UTF_8)) {
+                props.load(reader);
+            }
+            Expect.isTrue(props.size() > 1000, "zh_CN catalogue has comprehensive entries: " + props.size());
+
+            // 2. Check no empty values & placeholder parity, and verify ResourceBundle lookup matches
+            List<String> emptyValues = new ArrayList<>();
+            List<String> badPlaceholders = new ArrayList<>();
+            Pattern placeholder = Pattern.compile("\\{(\\d+)\\}");
+            try {
+                I18n.load("opensuite.i18n.messages", Locale.SIMPLIFIED_CHINESE, I18nTest.class.getClassLoader());
+                for (String key : props.stringPropertyNames()) {
+                    String val = props.getProperty(key);
+                    if (val == null || val.isBlank()) {
+                        emptyValues.add(key);
+                        continue;
+                    }
+                    Expect.equal(I18n.t(key), val, "ResourceBundle resolves key: " + key);
+                    Set<String> kPh = placeholdersOf(placeholder, key);
+                    Set<String> vPh = placeholdersOf(placeholder, val);
+                    if (!kPh.equals(vPh)) {
+                        badPlaceholders.add(key + " (key=" + kPh + ", val=" + vPh + ")");
+                    }
+                }
+            } finally {
+                I18n.init();
+            }
+            Expect.equal(String.join(", ", emptyValues), "", "no empty translations");
+            Expect.equal(String.join("; ", badPlaceholders), "", "placeholders match between key and translation");
+
+            // 3. Collect all static I18n.t("...") literals in src/ + SettingsDialog page/section labels
+            Set<String> usedKeys = collectStaticI18nKeys(Path.of("src"));
+            Set<String> sourceLiterals = collectSourceLiterals(Path.of("src"));
+            Set<String> dynamicSettingsKeys = collectSettingsDialogLabels(Path.of("src/opensuite/ui/SettingsDialog.java"));
+
+            List<String> missing = new ArrayList<>();
+            for (String used : usedKeys) {
+                if (!props.containsKey(used)) missing.add(used);
+            }
+            Expect.equal(String.join(" | ", missing), "", "every static I18n.t literal has a zh_CN translation");
+
+            Set<String> dynamicViewTabs = Set.of("Pretty", "Raw", "Render");
+            List<String> orphans = new ArrayList<>();
+            for (String key : props.stringPropertyNames()) {
+                // Keys translated when drawn rather than at an I18n.t("...") literal: table column
+                // titles, section titles, segmented buttons and similar helpers.
+                if (!usedKeys.contains(key) && !dynamicSettingsKeys.contains(key)
+                        && !dynamicViewTabs.contains(key)
+                        && !sourceLiterals.contains(key) && !sourceLiterals.contains(lowerFirst(key))) orphans.add(key);
+            }
+            Expect.equal(String.join(" | ", orphans), "", "every zh_CN key is used in src");
+            } catch (IOException e) { throw new RuntimeException(e); }
+        });
+    }
+
+    private static String extractRawKey(String line) {
+        StringBuilder sb = new StringBuilder();
+        boolean esc = false;
+        for (int i = 0; i < line.length(); i++) {
+            char c = line.charAt(i);
+            if (esc) {
+                sb.append('\\').append(c);
+                esc = false;
+            } else if (c == '\\') {
+                esc = true;
+            } else if (c == '=' || c == ':' || c == ' ' || c == '\t') {
+                break;
+            } else {
+                sb.append(c);
+            }
+        }
+        return sb.toString();
+    }
+
+    private static Set<String> placeholdersOf(Pattern p, String s) {
+        Set<String> out = new HashSet<>();
+        Matcher m = p.matcher(s);
+        while (m.find()) out.add(m.group(1));
+        return out;
+    }
+
+    /** Every string literal in src, so keys translated at draw time still count as used. */
+    private static Set<String> collectSourceLiterals(Path srcRoot) throws IOException {
+        Set<String> out = new HashSet<>();
+        try (Stream<Path> walk = Files.walk(srcRoot)) {
+            for (Path f : walk.filter(p -> p.toString().endsWith(".java")).toList()) {
+                String src = Files.readString(f, StandardCharsets.UTF_8);
+                int n = src.length(), i = 0;
+                while (i < n) {
+                    char c = src.charAt(i);
+                    if (c == '/' && i + 1 < n && src.charAt(i + 1) == '/') {
+                        int nl = src.indexOf('\n', i);
+                        i = nl < 0 ? n : nl + 1;
+                    } else if (c == '/' && i + 1 < n && src.charAt(i + 1) == '*') {
+                        int end = src.indexOf("*/", i + 2);
+                        i = end < 0 ? n : end + 2;
+                    } else if (src.startsWith("\"\"\"", i)) {
+                        int end = src.indexOf("\"\"\"", i + 3);
+                        i = end < 0 ? n : end + 3;
+                    } else if (c == '\'') {
+                        i = skipChar(src, i);
+                    } else if (c == '"') {
+                        StringBuilder sb = new StringBuilder();
+                        i = readString(src, i, sb);
+                        out.add(sb.toString());
+                    } else {
+                        i++;
+                    }
+                }
+            }
+        }
+        return out;
+    }
+
+    private static String lowerFirst(String s) {
+        return s.isEmpty() ? s : Character.toLowerCase(s.charAt(0)) + s.substring(1);
+    }
+
+    private static Set<String> collectSettingsDialogLabels(Path file) throws IOException {
+        Set<String> out = new HashSet<>();
+        String src = Files.readString(file, StandardCharsets.UTF_8);
+        Matcher m = Pattern.compile("new\\s+Page\\((null|\"[^\"]+\"),\\s*\"([^\"]+)\"").matcher(src);
+        while (m.find()) {
+            String sec = m.group(1);
+            if (!"null".equals(sec)) out.add(sec.substring(1, sec.length() - 1));
+            out.add(m.group(2));
+        }
+        return out;
+    }
+
+    private static Set<String> collectStaticI18nKeys(Path srcRoot) throws IOException {
+        Set<String> keys = new HashSet<>();
+        try (Stream<Path> walk = Files.walk(srcRoot)) {
+            List<Path> files = walk.filter(p -> p.toString().endsWith(".java")).toList();
+            for (Path f : files) {
+                String src = Files.readString(f, StandardCharsets.UTF_8);
+                if (!src.contains("I18n.t(")) continue;
+                extractI18nLiterals(src, keys);
+            }
+        }
+        return keys;
+    }
+
+    private static void extractI18nLiterals(String src, Set<String> out) {
+        int n = src.length();
+        int i = 0;
+        while (i < n) {
+            char c = src.charAt(i);
+            if (c == '/' && i + 1 < n && src.charAt(i + 1) == '/') {
+                int nl = src.indexOf('\n', i);
+                i = nl < 0 ? n : nl + 1;
+            } else if (c == '/' && i + 1 < n && src.charAt(i + 1) == '*') {
+                int end = src.indexOf("*/", i + 2);
+                i = end < 0 ? n : end + 2;
+            } else if (c == '"') {
+                i = skipString(src, i);
+            } else if (c == '\'') {
+                i = skipChar(src, i);
+            } else if (src.startsWith("I18n.t(", i) && (i == 0 || !Character.isJavaIdentifierPart(src.charAt(i - 1)))) {
+                int pos = skipWs(src, i + 7);
+                if (pos < n && src.charAt(pos) == '"') {
+                    StringBuilder sb = new StringBuilder();
+                    boolean pure = true;
+                    while (true) {
+                        int next = readString(src, pos, sb);
+                        pos = skipWs(src, next);
+                        if (pos < n && src.charAt(pos) == '+') {
+                            pos = skipWs(src, pos + 1);
+                            if (pos < n && src.charAt(pos) == '"') continue;
+                            pure = false;
+                            break;
+                        }
+                        if (pos < n && (src.charAt(pos) == ')' || src.charAt(pos) == ',')) break;
+                        pure = false;
+                        break;
+                    }
+                    if (pure) out.add(sb.toString());
+                    i = pos;
+                } else {
+                    i += 7;
+                }
+            } else {
+                i++;
+            }
+        }
+    }
+
+    private static int skipWs(String s, int i) {
+        while (i < s.length() && Character.isWhitespace(s.charAt(i))) i++;
+        return i;
+    }
+
+    private static int skipString(String s, int i) {
+        i++;
+        while (i < s.length()) {
+            char c = s.charAt(i++);
+            if (c == '\\') i++;
+            else if (c == '"') break;
+        }
+        return i;
+    }
+
+    private static int skipChar(String s, int i) {
+        i++;
+        while (i < s.length()) {
+            char c = s.charAt(i++);
+            if (c == '\\') i++;
+            else if (c == '\'') break;
+        }
+        return i;
+    }
+
+    private static int readString(String s, int i, StringBuilder out) {
+        i++; // skip opening "
+        while (i < s.length()) {
+            char c = s.charAt(i++);
+            if (c == '"') break;
+            if (c == '\\' && i < s.length()) {
+                char esc = s.charAt(i++);
+                switch (esc) {
+                    case 'n' -> out.append('\n');
+                    case 'r' -> out.append('\r');
+                    case 't' -> out.append('\t');
+                    case '"' -> out.append('"');
+                    case '\\' -> out.append('\\');
+                    case '\'' -> out.append('\'');
+                    case 'u' -> {
+                        if (i + 4 <= s.length()) {
+                            out.append((char) Integer.parseInt(s.substring(i, i + 4), 16));
+                            i += 4;
+                        }
+                    }
+                    default -> out.append(esc);
+                }
+            } else {
+                out.append(c);
+            }
+        }
+        return i;
     }
 }

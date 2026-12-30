@@ -1,5 +1,7 @@
 package opensuite.discovery;
 
+
+import opensuite.i18n.I18n;
 import opensuite.core.*;
 import opensuite.ui.*;
 
@@ -25,11 +27,11 @@ public class DiscoveryWindow extends JFrame {
     private final JTextField extensions = Ui.field("php,bak,txt,zip,old");
     private final JTextField threads = Ui.shortField("10");
     private final JTextField throttle = Ui.shortField("0");
-    private final JCheckBox follow = Ui.check("Spider from discovered content", true);
+    private final JCheckBox follow = Ui.check(I18n.t("Spider from discovered content"), true);
     private final JTextArea words = new JTextArea(String.join("\n", Wordlist.DEFAULT));
     private final ResultModel results = new ResultModel();
     private final JProgressBar progress = new JProgressBar();
-    private final JLabel status = Ui.label("ready");
+    private final JLabel status = Ui.label(I18n.t("ready"));
     private JButton start, stop;
 
     public DiscoveryWindow(SuiteContext ctx, HttpService svc) {
@@ -39,21 +41,21 @@ public class DiscoveryWindow extends JFrame {
         if (svc != null) target.setText(svc.url());
 
         words.setFont(Ui.MONO);
-        JButton load = Ui.button("load wordlist...", "Replace the wordlist from a file");
+        JButton load = Ui.button(I18n.t("load wordlist..."), I18n.t("Replace the wordlist from a file"));
         load.addActionListener(e -> loadWordlist());
-        follow.setToolTipText("Also request every same-host address the pages, scripts, sitemap and robots.txt point to, "
-                + "starting from the target's path. Reaches the whole site, not just the typed folder.");
-        start = Ui.primaryButton("start", "Begin content discovery");
-        stop = Ui.button("stop");
+        follow.setToolTipText(I18n.t("Also request every same-host address the pages, scripts, sitemap and robots.txt point to, "
+                + "starting from the target's path. Reaches the whole site, not just the typed folder."));
+        start = Ui.primaryButton(I18n.t("start"), I18n.t("Begin content discovery"));
+        stop = Ui.button(I18n.t("stop"));
         stop.setEnabled(false);
         start.addActionListener(e -> start());
         stop.addActionListener(e -> stop());
 
         JPanel top = Ui.form(
-                "target", target,
-                "extensions (comma-separated)", extensions,
-                "threads", threads,
-                "throttle (ms)", throttle);
+                I18n.t("target"), target,
+                I18n.t("extensions (comma-separated)"), extensions,
+                I18n.t("threads"), threads,
+                I18n.t("throttle (ms)"), throttle);
         JPanel controls = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 4));
         controls.add(start); controls.add(stop); controls.add(load); controls.add(status);
 
@@ -113,7 +115,7 @@ public class DiscoveryWindow extends JFrame {
             base = HttpService.parse(url);
             if (base == null || base.host().isEmpty()) throw new IllegalArgumentException("bad target");
         } catch (Exception e) {
-            status.setText("enter a valid target, e.g. http://host");
+            status.setText(I18n.t("enter a valid target, e.g. http://host"));
             return;
         }
         List<String> ext = new ArrayList<>();
@@ -130,7 +132,7 @@ public class DiscoveryWindow extends JFrame {
         results.clear();
         progress.setMaximum(Math.max(1, paths.size()));
         progress.setValue(0);
-        status.setText("running...");
+        status.setText(I18n.t("running..."));
         start.setEnabled(false);
         stop.setEnabled(true);
 
@@ -167,7 +169,7 @@ public class DiscoveryWindow extends JFrame {
 
     private void stop() {
         engine.stop();
-        status.setText("stopped");
+        status.setText(I18n.t("stopped"));
         start.setEnabled(true);
         stop.setEnabled(false);
     }

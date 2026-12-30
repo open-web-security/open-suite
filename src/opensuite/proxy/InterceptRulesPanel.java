@@ -1,5 +1,7 @@
 package opensuite.proxy;
 
+
+import opensuite.i18n.I18n;
 import opensuite.ui.Ui;
 
 import javax.swing.*;
@@ -45,11 +47,11 @@ final class InterceptRulesPanel extends JPanel {
         Ui.styleTable(table);
         table.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
         Ui.exactWidths(table, 60, 60, 96, 119, 179);
-        JButton add = Ui.button("Add", "Add a rule to the chain");
-        JButton edit = Ui.button("Edit", "Edit the selected rule");
-        JButton remove = Ui.button("Remove", "Delete the selected rule");
-        JButton up = Ui.button("Up", "Evaluate the selected rule earlier");
-        JButton down = Ui.button("Down", "Evaluate the selected rule later");
+        JButton add = Ui.button(I18n.t("Add"), I18n.t("Add a rule to the chain"));
+        JButton edit = Ui.button(I18n.t("Edit"), I18n.t("Edit the selected rule"));
+        JButton remove = Ui.button(I18n.t("Remove"), I18n.t("Delete the selected rule"));
+        JButton up = Ui.button(I18n.t("Up"), I18n.t("Evaluate the selected rule earlier"));
+        JButton down = Ui.button(I18n.t("Down"), I18n.t("Evaluate the selected rule later"));
         add.addActionListener(e -> {
             ProxyRule r = InterceptRuleDialog.show(this, null, response, rules.isEmpty());
             if (r != null) { rules.add(r); model.fireTableDataChanged(); }

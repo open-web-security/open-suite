@@ -1,5 +1,7 @@
 package opensuite.intruder;
 
+
+import opensuite.i18n.I18n;
 import opensuite.core.Bytes;
 import opensuite.ui.Ui;
 
@@ -27,7 +29,7 @@ class BitFlipperGenerator extends AbstractGenerator {
             bits[i].addActionListener(e -> fire());
             bitRow.add(bits[i]);
         }
-        panel = source.panel(Ui.label("select bits to flip (1 is the least significant):"), bitRow);
+        panel = source.panel(Ui.label(I18n.t("select bits to flip (1 is the least significant):")), bitRow);
     }
 
     private List<String> sources() { return source.values(base); }

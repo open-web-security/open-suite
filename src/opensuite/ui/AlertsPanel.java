@@ -1,5 +1,7 @@
 package opensuite.ui;
 
+
+import opensuite.i18n.I18n;
 import opensuite.core.Alert;
 import opensuite.core.SuiteContext;
 
@@ -25,7 +27,7 @@ public class AlertsPanel extends JPanel {
         add(Ui.scroll(table), BorderLayout.CENTER);
 
         JPanel south = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 4));
-        JButton clear = Ui.button("clear");
+        JButton clear = Ui.button(I18n.t("clear"));
         clear.addActionListener(e -> { ctx.clearAlerts(); model.fireTableDataChanged(); });
         south.add(clear);
         add(south, BorderLayout.SOUTH);

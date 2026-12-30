@@ -37,16 +37,16 @@ public final class InterfacePages {
     public static SettingsPage sidePanel(SuiteContext ctx) {
         Settings s = ctx.settings();
         SettingsPage p = new SettingsPage();
-        JRadioButton[] pos = SettingsPage.radios(s, "sidepanel.position", "right", new String[]{"left", "right"}, "Left", "Right");
+        JRadioButton[] pos = SettingsPage.radios(s, "sidepanel.position", "right", new String[]{"left", "right"}, I18n.t("Left"), I18n.t("Right"));
         JRadioButton[] mode = SettingsPage.radios(s, "sidepanel.mode", "auto", new String[]{"auto", "collapsed"},
-                "Auto-expanded when there is enough space", "Always collapsed");
+                I18n.t("Auto-expanded when there is enough space"), I18n.t("Always collapsed"));
         JPanel layout = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
         layout.setOpaque(false);
         layout.add(SettingsPage.radioGroup("Position", 15, pos));
         layout.add(SettingsPage.groupRule());
         layout.add(SettingsPage.radioGroup("Display mode", 12, mode));
-        p.block("Default side panel layout", SettingsPage.Kind.USER,
-                "The layout side panels start with, in every tool except Intruder.",
+        p.block(I18n.t("Default side panel layout"), SettingsPage.Kind.USER,
+                I18n.t("The layout side panels start with, in every tool except Intruder."),
                 () -> { s.remove("sidepanel.position"); s.remove("sidepanel.mode"); pos[1].setSelected(true); mode[0].setSelected(true); },
                 layout);
 
@@ -64,8 +64,8 @@ public final class InterfacePages {
                 s.set("inspector.order", String.join("|", names));
             }
         }, "Widget", new String[] { "Show", "Open by default", "Wrap text" }, 83, 205, 120, 179, 150);
-        p.block("Inspector widgets", SettingsPage.Kind.USER,
-                "How the widgets in the Inspector are shown.",
+        p.block(I18n.t("Inspector widgets"), SettingsPage.Kind.USER,
+                I18n.t("How the widgets in the Inspector are shown."),
                 () -> { SettingsPage.clearPrefix(s, "inspector."); names.clear(); names.addAll(List.of(INSPECTOR_WIDGETS)); table.repaint(); },
                 table);
         return p;
@@ -114,11 +114,11 @@ public final class InterfacePages {
         Runnable[] resetRequest = new Runnable[1], resetResponse = new Runnable[1];
         CheckTable requestViews = viewsTable(s, "editor.request.", REQUEST_VIEWS, resetRequest);
         CheckTable responseViews = viewsTable(s, "editor.response.", RESPONSE_VIEWS, resetResponse);
-        p.block("Message editor request views", SettingsPage.Kind.USER,
-                "The views offered in the toolbar above each request, and their order.",
+        p.block(I18n.t("Message editor request views"), SettingsPage.Kind.USER,
+                I18n.t("The views offered in the toolbar above each request, and their order."),
                 () -> resetRequest[0].run(), requestViews);
-        p.block("Message editor response views", SettingsPage.Kind.USER,
-                "The views offered in the toolbar above each response, and their order.",
+        p.block(I18n.t("Message editor response views"), SettingsPage.Kind.USER,
+                I18n.t("The views offered in the toolbar above each response, and their order."),
                 () -> resetResponse[0].run(), responseViews);
         JTextField font = Ui.field(s.get("editor.font", "Monospaced " + Theme.FONT_SIZE + "pt"));
         font.setEditable(false);
@@ -128,57 +128,57 @@ public final class InterfacePages {
         JPanel fontRow = new JPanel();
         fontRow.setLayout(new BoxLayout(fontRow, BoxLayout.X_AXIS));
         fontRow.setOpaque(false);
-        JButton change = Ui.button("Change font ...");
+        JButton change = Ui.button(I18n.t("Change font ..."));
         change.addActionListener(e -> {
             String[] families = GraphicsEnvironment.getLocalGraphicsEnvironment().getAvailableFontFamilyNames();
             JComboBox<String> fam = Ui.combo(families);
             fam.setSelectedItem(s.get("editor.font", "Monospaced " + Theme.FONT_SIZE + "pt").replaceAll(" \\d+pt$", ""));
             JSpinner size = new JSpinner(new SpinnerNumberModel(Theme.FONT_SIZE, 6, 40, 1));
-            JPanel f = Ui.form("Family:", fam, "Size:", size);
+            JPanel f = Ui.form(I18n.t("Family:"), fam, I18n.t("Size:"), size);
             f.setBorder(Ui.pad(10, 10, 10, 10));
-            if (JOptionPane.showConfirmDialog(change, f, "Message editor font", JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE) == JOptionPane.OK_OPTION) {
+            if (JOptionPane.showConfirmDialog(change, f, I18n.t("Message editor font"), JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE) == JOptionPane.OK_OPTION) {
                 String v = opensuite.ui.EditorFont.format(String.valueOf(fam.getSelectedItem()), (Integer) size.getValue());
                 s.set("editor.font", v); font.setText(v);
             }
         });
-        JLabel fontLabel = opensuite.ui.Sections.caption("Font:");
+        JLabel fontLabel = opensuite.ui.Sections.caption(I18n.t("Font:"));
         for (Component c : new Component[] { fontLabel, Box.createHorizontalStrut(5), font, Box.createHorizontalStrut(5), change }) fontRow.add(c);
         fontRow.setPreferredSize(new Dimension(fontLabel.getPreferredSize().width + 10 + 314 + change.getPreferredSize().width, Ui.tall(22)));
-        p.block("HTTP message display", SettingsPage.Kind.USER,
-                "How HTTP messages are shown in the message editor.",
+        p.block(I18n.t("HTTP message display"), SettingsPage.Kind.USER,
+                I18n.t("How HTTP messages are shown in the message editor."),
                 () -> { SettingsPage.clearPrefix(s, "editor.display."); s.remove(opensuite.ui.EditorFont.KEY); font.setText("Monospaced " + Theme.FONT_SIZE + "pt"); },
                 fontRow, opensuite.ui.Sections.gap(10),
-                SettingsPage.check(s, "editor.display.highlightRequest", true, "Highlight request syntax"),
-                SettingsPage.check(s, "editor.display.highlightResponse", true, "Highlight response syntax"),
-                SettingsPage.check(s, "editor.display.prettyByDefault", true, "Pretty print by default"),
-                SettingsPage.check(s, "editor.display.hideDecodedOnHover", false, "Hide decoded text on hover"));
+                SettingsPage.check(s, "editor.display.highlightRequest", true, I18n.t("Highlight request syntax")),
+                SettingsPage.check(s, "editor.display.highlightResponse", true, I18n.t("Highlight response syntax")),
+                SettingsPage.check(s, "editor.display.prettyByDefault", true, I18n.t("Pretty print by default")),
+                SettingsPage.check(s, "editor.display.hideDecodedOnHover", false, I18n.t("Hide decoded text on hover")));
         JRadioButton[] cs = SettingsPage.radios(s, "editor.charset", "auto", new String[]{"auto", "platform", "raw", "specific"},
-                "Recognize automatically based on message headers", "Use the platform default (UTF-8)", "Display as raw bytes", "Use a specific character set:");
+                I18n.t("Recognize automatically based on message headers"), I18n.t("Use the platform default (UTF-8)"), I18n.t("Display as raw bytes"), I18n.t("Use a specific character set:"));
         JComboBox<String> charset = SettingsPage.combo(s, "editor.charset.name", java.nio.charset.Charset.availableCharsets().keySet().toArray(new String[0]), "UTF-8");
-        p.block("Character sets", SettingsPage.Kind.USER,
-                "The character set the message editors show a message's text in. A message whose bytes are not valid in the set chosen is shown byte for byte instead, so that editing it never replaces any of them.",
+        p.block(I18n.t("Character sets"), SettingsPage.Kind.USER,
+                I18n.t("The character set the message editors show a message's text in. A message whose bytes are not valid in the set chosen is shown byte for byte instead, so that editing it never replaces any of them."),
                 () -> { s.set("editor.charset", "auto"); s.set("editor.charset.name", "UTF-8"); },
                 cs[0], cs[1], cs[2], Ui.row(cs[3], charset));
-        p.block("HTML rendering", SettingsPage.Kind.USER,
-                "Controls whether the Render view may fetch images, stylesheets and scripts referenced by a page.",
+        p.block(I18n.t("HTML rendering"), SettingsPage.Kind.USER,
+                I18n.t("Controls whether the Render view may fetch images, stylesheets and scripts referenced by a page."),
                 () -> s.setBool("render.allowHttp", false),
-                SettingsPage.check(s, "render.allowHttp", false, "Make additional HTTP requests if required to render the page"));
-        p.block("HTTP message search", SettingsPage.Kind.USER,
-                "Default options for the search bar at the bottom of each message editor.",
+                SettingsPage.check(s, "render.allowHttp", false, I18n.t("Make additional HTTP requests if required to render the page")));
+        p.block(I18n.t("HTTP message search"), SettingsPage.Kind.USER,
+                I18n.t("Default options for the search bar at the bottom of each message editor."),
                 () -> SettingsPage.clearPrefix(s, "editor.search."),
-                Ui.row(SettingsPage.check(s, "editor.search.caseSensitive", false, "Case sensitive"),
+                Ui.row(SettingsPage.check(s, "editor.search.caseSensitive", false, I18n.t("Case sensitive")),
                        SettingsPage.check(s, "editor.search.regex", false, "Regex"),
-                       SettingsPage.check(s, "editor.search.autoScroll", false, "Auto-scroll to match when text changes")));
-        JCheckBox hideRequest = SettingsPage.check(s, "editor.hideRequestHeaders", false, "Hide the following headers by default:");
+                       SettingsPage.check(s, "editor.search.autoScroll", false, I18n.t("Auto-scroll to match when text changes"))));
+        JCheckBox hideRequest = SettingsPage.check(s, "editor.hideRequestHeaders", false, I18n.t("Hide the following headers by default:"));
         ListBox hideRequestList = new ListBox(s, "editor.hideRequestHeaders.list", opensuite.ui.HeaderHiding.DEFAULT_REQUEST, "Enter a new header");
-        p.block("Hide request headers", SettingsPage.Kind.USER,
-                "Headers the Pretty view leaves out of a request that is only read, so that the relevant part is in view. Raw still shows them, and the eye mark above a message switches this for that message.",
+        p.block(I18n.t("Hide request headers"), SettingsPage.Kind.USER,
+                I18n.t("Headers the Pretty view leaves out of a request that is only read, so that the relevant part is in view. Raw still shows them, and the eye mark above a message switches this for that message."),
                 () -> { s.setBool("editor.hideRequestHeaders", false); s.set("editor.hideRequestHeaders.list", ""); },
                 hideRequest, hideRequestList);
-        JCheckBox hideResponse = SettingsPage.check(s, "editor.hideResponseHeaders", false, "Hide the following headers by default:");
+        JCheckBox hideResponse = SettingsPage.check(s, "editor.hideResponseHeaders", false, I18n.t("Hide the following headers by default:"));
         ListBox hideResponseList = new ListBox(s, "editor.hideResponseHeaders.list", opensuite.ui.HeaderHiding.DEFAULT_RESPONSE, "Enter a new header");
-        p.block("Hide response headers", SettingsPage.Kind.USER,
-                "Headers the Pretty view leaves out of a response. Raw still shows them, and the eye mark above a message switches this for that message.",
+        p.block(I18n.t("Hide response headers"), SettingsPage.Kind.USER,
+                I18n.t("Headers the Pretty view leaves out of a response. Raw still shows them, and the eye mark above a message switches this for that message."),
                 () -> { s.setBool("editor.hideResponseHeaders", false); s.set("editor.hideResponseHeaders.list", ""); },
                 hideResponse, hideResponseList);
         return p;
@@ -195,12 +195,12 @@ public final class InterfacePages {
             Runnable save = () -> { StringBuilder sb = new StringBuilder(); for (int i = 0; i < m.size(); i++) sb.append(m.get(i)).append('\n'); s.set(key, sb.toString()); };
             JList<String> list = new JList<>(m);
             list.setFont(Ui.PLAIN);
-            JButton remove = Ui.button("Remove"), clear = Ui.button("Clear");
+            JButton remove = Ui.button(I18n.t("Remove")), clear = Ui.button(I18n.t("Clear"));
             remove.addActionListener(e -> { int i = list.getSelectedIndex(); if (i >= 0) { m.remove(i); save.run(); } });
             clear.addActionListener(e -> { m.clear(); save.run(); });
             JTextField entry = Ui.field("");
             entry.putClientProperty("JTextField.placeholderText", placeholder);
-            JButton add = Ui.button("Add");
+            JButton add = Ui.button(I18n.t("Add"));
             add.addActionListener(e -> { if (!entry.getText().isBlank()) { m.addElement(entry.getText().strip()); entry.setText(""); save.run(); } });
             entry.addActionListener(e -> add.doClick());
             JScrollPane sp = Ui.scroll(list);
@@ -405,16 +405,16 @@ public final class InterfacePages {
                 I18n.t("The look of tables throughout Open Suite."),
                 () -> { s.set("ui.zebra", "on"); zebra[0].setSelected(true); },
                 previews);
-        JRadioButton[] ev = SettingsPage.radios(s, "ui.issueEvidence", "grouped", new String[]{"grouped", "ungrouped"}, "Grouped evidence", "Ungrouped evidence");
-        p.block("Issues", SettingsPage.Kind.USER,
-                "Control how the evidence for an issue is displayed: grouped by request, or one item per piece of evidence.",
+        JRadioButton[] ev = SettingsPage.radios(s, "ui.issueEvidence", "grouped", new String[]{"grouped", "ungrouped"}, I18n.t("Grouped evidence"), I18n.t("Ungrouped evidence"));
+        p.block(I18n.t("Issues"), SettingsPage.Kind.USER,
+                I18n.t("Control how the evidence for an issue is displayed: grouped by request, or one item per piece of evidence."),
                 () -> { s.set("ui.issueEvidence", "grouped"); s.setBool("ui.expandEvidence", false); },
                 Ui.row(ev[0], Box.createHorizontalStrut(60), ev[1]),
-                SettingsPage.check(s, "ui.expandEvidence", false, "Expand evidence groups by default"));
-        p.block("Title bar actions", SettingsPage.Kind.USER,
-                "Choose the actions shown as icons in the title bar, and the order in which they appear. The settings cog is always shown at the end.",
+                SettingsPage.check(s, "ui.expandEvidence", false, I18n.t("Expand evidence groups by default")));
+        p.block(I18n.t("Title bar actions"), SettingsPage.Kind.USER,
+                I18n.t("Choose the actions shown as icons in the title bar, and the order in which they appear. The settings cog is always shown at the end."),
                 () -> s.set("ui.titleActions", ""),
-                Ui.note("Drag to reorder. Click the X to remove."),
+                Ui.note(I18n.t("Drag to reorder. Click the X to remove.")),
                 new TitleActions(s));
         return p;
     }
@@ -489,11 +489,11 @@ public final class InterfacePages {
             removeAll();
             JPanel top = new JPanel(new BorderLayout());
             top.setOpaque(false);
-            JButton add = Glyphs.button(Glyphs.plus(16, Theme.ICON), "Add an action", () -> {
+            JButton add = Glyphs.button(Glyphs.plus(16, Theme.ICON), I18n.t("Add an action"), () -> {
                 List<String> missing = new ArrayList<>();
                 for (String a : ALL) if (!order.contains(a)) missing.add(a);
                 if (missing.isEmpty()) return;
-                Object pick = JOptionPane.showInputDialog(this, "Action:", "Add title bar action", JOptionPane.PLAIN_MESSAGE, null, missing.toArray(), missing.get(0));
+                Object pick = JOptionPane.showInputDialog(this, I18n.t("Action:"), I18n.t("Add title bar action"), JOptionPane.PLAIN_MESSAGE, null, missing.toArray(), missing.get(0));
                 if (pick != null) { order.add(String.valueOf(pick)); save(); rebuild(); }
             });
             top.add(add, BorderLayout.EAST);
@@ -514,9 +514,9 @@ public final class InterfacePages {
                 l.setFont(Ui.PLAIN);
                 JPanel right = new JPanel(new FlowLayout(FlowLayout.RIGHT, 2, 0));
                 right.setOpaque(false);
-                right.add(Glyphs.button(Glyphs.arrow(14, Theme.ICON, 2), "Move up", () -> { if (idx > 0) { order.add(idx - 1, order.remove(idx)); save(); rebuild(); } }));
-                right.add(Glyphs.button(Glyphs.arrow(14, Theme.ICON, 1), "Move down", () -> { if (idx < order.size() - 1) { order.add(idx + 1, order.remove(idx)); save(); rebuild(); } }));
-                right.add(Glyphs.button(Glyphs.cross(14, Theme.ICON), "Remove", () -> { order.remove(idx); save(); rebuild(); }));
+                right.add(Glyphs.button(Glyphs.arrow(14, Theme.ICON, 2), I18n.t("Move up"), () -> { if (idx > 0) { order.add(idx - 1, order.remove(idx)); save(); rebuild(); } }));
+                right.add(Glyphs.button(Glyphs.arrow(14, Theme.ICON, 1), I18n.t("Move down"), () -> { if (idx < order.size() - 1) { order.add(idx + 1, order.remove(idx)); save(); rebuild(); } }));
+                right.add(Glyphs.button(Glyphs.cross(14, Theme.ICON), I18n.t("Remove"), () -> { order.remove(idx); save(); rebuild(); }));
                 row.add(l, BorderLayout.CENTER);
                 row.add(right, BorderLayout.EAST);
                 rows.add(row);

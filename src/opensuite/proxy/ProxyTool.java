@@ -1,5 +1,7 @@
 package opensuite.proxy;
 
+
+import opensuite.i18n.I18n;
 import opensuite.core.*;
 import opensuite.ui.*;
 import opensuite.ui.settings.SettingsPage;
@@ -90,13 +92,13 @@ public class ProxyTool implements ToolModule {
         // With no window there is no one to ask: the traffic stays recorded, as when the answer is "no".
         if (java.awt.GraphicsEnvironment.isHeadless() || !server.logOutOfScope) return;
         JTextArea text = Ui.note(
-                "You have added an item to the target scope. Should the Proxy stop sending out-of-scope items to the history and the other tools?\n\nChoosing \"yes\" keeps out-of-scope items from building up in the project.");
+                I18n.t("You have added an item to the target scope. Should the Proxy stop sending out-of-scope items to the history and the other tools?\n\nChoosing \"yes\" keeps out-of-scope items from building up in the project."));
         Ui.sizeNote(text, 440);
-        JCheckBox always = Ui.check("Always take the same action in future", false);
+        JCheckBox always = Ui.check(I18n.t("Always take the same action in future"), false);
         JPanel body = new JPanel(new BorderLayout(0, 10));
         body.add(text, BorderLayout.CENTER);
         body.add(always, BorderLayout.SOUTH);
-        int r = JOptionPane.showOptionDialog(ctx.frame(), body, "Proxy history logging",
+        int r = JOptionPane.showOptionDialog(ctx.frame(), body, I18n.t("Proxy history logging"),
                 JOptionPane.YES_NO_OPTION, JOptionPane.QUESTION_MESSAGE, null,
                 new Object[]{"Yes", "No"}, "Yes");
         if (r == JOptionPane.CLOSED_OPTION) return;
@@ -181,11 +183,11 @@ public class ProxyTool implements ToolModule {
         SettingsDialog.register("Proxy", () -> options);
         SettingsDialog.register("Browser", () -> new BrowserSettingsPanel(ctx));
         return new Tab[]{
-            new Tab("Intercept", interceptPanel),
-            new Tab("HTTP history", historyPanel),
-            new Tab("WebSockets history", wsPanel = new opensuite.websocket.WebSocketsPanel(ctx)),
-            new Tab("Match and replace", new MatchReplacePanel(server)),
-            new Tab("Proxy settings", SettingsDialog.launcher(ctx, "Proxy", "Proxy settings",
+            new Tab(I18n.t("Intercept"), interceptPanel),
+            new Tab(I18n.t("HTTP history"), historyPanel),
+            new Tab(I18n.t("WebSockets history"), wsPanel = new opensuite.websocket.WebSocketsPanel(ctx)),
+            new Tab(I18n.t("Match and replace"), new MatchReplacePanel(server)),
+            new Tab(I18n.t("Proxy settings"), SettingsDialog.launcher(ctx, "Proxy", "Proxy settings",
                     "Listeners, interception, response modification and the upstream proxy "
                     + "are configured under Settings > Proxy. The testing browser is configured under "
                     + "Settings > Browser."))
@@ -207,8 +209,8 @@ public class ProxyTool implements ToolModule {
      * says so, with a button that starts the listeners again.
      */
     static final class NoListenersBanner extends JPanel {
-        private final JLabel text = Ui.label("No proxy listeners are currently running");
-        private final JButton enable = Ui.button("Enable", "Start the proxy listeners");
+        private final JLabel text = Ui.label(I18n.t("No proxy listeners are currently running"));
+        private final JButton enable = Ui.button(I18n.t("Enable"), I18n.t("Start the proxy listeners"));
         private static final Color BAND = Theme.dark ? new Color(0x2F, 0x3A, 0x45) : new Color(0xEB, 0xF1, 0xF6);
 
         NoListenersBanner(SuiteContext ctx, ProxyServer server) {
@@ -478,7 +480,7 @@ public class ProxyTool implements ToolModule {
             Runnable launchBrowser = () -> BrowserSetup.open(this, ctx, server);
 
             // Toolbar.
-            toggle = new JToggleButton("Intercept off", false);
+            toggle = new JToggleButton(I18n.t("Intercept off"), false);
             toggle.setFont(Ui.BOLD);
             toggle.setIcon(switchIcon(false));
             toggle.setSelectedIcon(switchIcon(true));
@@ -486,30 +488,30 @@ public class ProxyTool implements ToolModule {
             toggle.setIconTextGap(usual ? 10 : 8);
             // At the usual 13px the switch and its words stand 5px left of centre.
             if (usual) toggle.setBorder(Ui.pad(3, 16, 3, 26));
-            toggle.setToolTipText("Toggle message interception");
+            toggle.setToolTipText(I18n.t("Toggle message interception"));
             toggle.setPreferredSize(new Dimension(BUTTON_WIDTH, BUTTON_HEIGHT));
-            forward = Ui.button("Forward", "Forward the displayed message");
+            forward = Ui.button(I18n.t("Forward"), I18n.t("Forward the displayed message"));
             forward.setFont(Ui.BOLD);
             forward.setIcon(opensuite.ui.Glyphs.arrow(14, Theme.ICON, 0));
             forward.setIconTextGap(usual ? 12 : 8);
-            drop = Ui.button("Drop", "Drop the displayed message");
+            drop = Ui.button(I18n.t("Drop"), I18n.t("Drop the displayed message"));
             drop.setFont(Ui.BOLD);
-            action = Ui.button("Action", "Perform additional actions");
+            action = Ui.button(I18n.t("Action"), I18n.t("Perform additional actions"));
             forward.setEnabled(false); drop.setEnabled(false); action.setEnabled(false);
             status.setForeground(Theme.MUTED);
-            JButton forwardMenu = opensuite.ui.Glyphs.button(usual ? opensuite.ui.Glyphs.fold(Theme.MUTED, false, 1.1f) : opensuite.ui.Glyphs.chevron(14, Theme.MUTED, 1, 1.2f), "Forward options", null);
+            JButton forwardMenu = opensuite.ui.Glyphs.button(usual ? opensuite.ui.Glyphs.fold(Theme.MUTED, false, 1.1f) : opensuite.ui.Glyphs.chevron(14, Theme.MUTED, 1, 1.2f), I18n.t("Forward options"), null);
             forwardMenu.addActionListener(ev -> {
                 JPopupMenu m = new JPopupMenu();
-                JMenuItem all = new JMenuItem("Forward all");
+                JMenuItem all = new JMenuItem(I18n.t("Forward all"));
                 all.setFont(Ui.PLAIN);
                 all.addActionListener(x -> server.interceptQueue().releaseAll());
                 m.add(all);
                 m.show(forwardMenu, 0, forwardMenu.getHeight());
             });
-            JButton dropMenu = opensuite.ui.Glyphs.button(usual ? opensuite.ui.Glyphs.fold(Theme.MUTED, false, 1.1f) : opensuite.ui.Glyphs.chevron(14, Theme.MUTED, 1, 1.2f), "Drop options", null);
+            JButton dropMenu = opensuite.ui.Glyphs.button(usual ? opensuite.ui.Glyphs.fold(Theme.MUTED, false, 1.1f) : opensuite.ui.Glyphs.chevron(14, Theme.MUTED, 1, 1.2f), I18n.t("Drop options"), null);
             dropMenu.addActionListener(ev -> {
                 JPopupMenu m = new JPopupMenu();
-                JMenuItem all = new JMenuItem("Drop all");
+                JMenuItem all = new JMenuItem(I18n.t("Drop all"));
                 all.setFont(Ui.PLAIN);
                 all.addActionListener(x -> server.interceptQueue().resolveAll(InterceptQueue.Action.DROP));
                 m.add(all);
@@ -525,8 +527,8 @@ public class ProxyTool implements ToolModule {
             left.add(splitButton(forward, forwardMenu, BUTTON_WIDTH + (usual ? 1 : 0), true));
             left.add(Box.createHorizontalStrut(usual ? 9 : 10));
             left.add(splitButton(drop, dropMenu, BUTTON_WIDTH, false));
-            JButton openBrowser = Ui.button("Open browser",
-                    "Launch a browser routed through the proxy, with the CA already trusted");
+            JButton openBrowser = Ui.button(I18n.t("Open browser"),
+                    I18n.t("Launch a browser routed through the proxy, with the CA already trusted"));
             openBrowser.setFont(Ui.BOLD);
             openBrowser.setIcon(globeIcon());
             openBrowser.setIconTextGap(8);
@@ -534,14 +536,14 @@ public class ProxyTool implements ToolModule {
             // At least what its icon, text and padding need: a fixed width cut the label to "Open bro..." in a wider font.
             openBrowser.setPreferredSize(new Dimension(Math.max(Ui.column(134, openBrowser.getFont(), "Open browser"), openBrowser.getPreferredSize().width), BUTTON_HEIGHT));
             openBrowser.addActionListener(ev -> launchBrowser.run());
-            JButton help = opensuite.ui.Glyphs.button(opensuite.ui.Glyphs.help(20, Theme.TEXT), "About interception", () -> JOptionPane.showMessageDialog(this,
-                    "When interception is on, each request and response from the browser is held here until it is forwarded or dropped.\n"
-                  + "The rules under Settings > Tools > Proxy determine which messages are held.", "Intercept", JOptionPane.INFORMATION_MESSAGE));
+            JButton help = opensuite.ui.Glyphs.button(opensuite.ui.Glyphs.help(20, Theme.TEXT), I18n.t("About interception"), () -> JOptionPane.showMessageDialog(this,
+                    I18n.t("When interception is on, each request and response from the browser is held here until it is forwarded or dropped.\n"
+                  + "The rules under Settings > Tools > Proxy determine which messages are held."), I18n.t("Intercept"), JOptionPane.INFORMATION_MESSAGE));
             help.setPreferredSize(new Dimension(20, BUTTON_HEIGHT));
-            JButton more = opensuite.ui.Glyphs.menuButton("More", () -> {
+            JButton more = opensuite.ui.Glyphs.menuButton(I18n.t("More"), () -> {
                 JPopupMenu m = current == null ? new JPopupMenu() : editor.buildMenu();
                 if (m.getComponentCount() > 0) m.addSeparator();
-                JMenuItem settings = new JMenuItem("Proxy settings");
+                JMenuItem settings = new JMenuItem(I18n.t("Proxy settings"));
                 settings.setFont(Ui.PLAIN);
                 settings.addActionListener(ev -> SettingsDialog.open(SwingUtilities.getWindowAncestor(this), ctx, "Proxy"));
                 m.add(settings);
@@ -550,7 +552,7 @@ public class ProxyTool implements ToolModule {
             more.setPreferredSize(new Dimension(18, BUTTON_HEIGHT));
             JPanel right = new JPanel(new FlowLayout(FlowLayout.RIGHT, 0, 0));
             right.setOpaque(false);
-            pencil = opensuite.ui.Glyphs.button(opensuite.ui.Glyphs.headerPencil(Theme.TEXT), "Configure target details", this::editTarget);
+            pencil = opensuite.ui.Glyphs.button(opensuite.ui.Glyphs.headerPencil(Theme.TEXT), I18n.t("Configure target details"), this::editTarget);
             pencil.setBorder(null);
             pencil.setVisible(false);
             right.add(status);
@@ -570,12 +572,12 @@ public class ProxyTool implements ToolModule {
 
             // Idle cards, one for each state of the switch.
             for (boolean on : new boolean[] { false, true }) {
-                JButton idleBrowser = Ui.primaryButton("Open browser",
-                        "Launch a browser routed through the proxy, with the CA already trusted");
+                JButton idleBrowser = Ui.primaryButton(I18n.t("Open browser"),
+                        I18n.t("Launch a browser routed through the proxy, with the CA already trusted"));
                 idleBrowser.addActionListener(ev -> launchBrowser.run());
-                body.add(opensuite.ui.EmptyState.of(trafficLights(), 34, on ? "Intercept is on" : "Intercept is off",
-                        on ? "Waiting for a message. Requests and responses going through the proxy stop here for you to read, edit, forward or drop."
-                           : "With Intercept on, messages passing between Open Suite's browser and your target servers stop here, where you can study and change them before forwarding them.",
+                body.add(opensuite.ui.EmptyState.of(trafficLights(), 34, on ? I18n.t("Intercept is on") : I18n.t("Intercept is off"),
+                        on ? I18n.t("Waiting for a message. Requests and responses going through the proxy stop here for you to read, edit, forward or drop.")
+                           : I18n.t("With Intercept on, messages passing between Open Suite's browser and your target servers stop here, where you can study and change them before forwarding them."),
                         520, Theme.BG, opensuite.ui.EmptyState.learnMore(), idleBrowser), on ? "idleOn" : "idleOff");
             }
 
@@ -629,7 +631,7 @@ public class ProxyTool implements ToolModule {
             });
             toggle.addActionListener(e -> {
                 boolean on = toggle.isSelected();
-                toggle.setText(on ? "Intercept on" : "Intercept off");
+                toggle.setText(on ? I18n.t("Intercept on") : I18n.t("Intercept off"));
                 server.interceptingEnabled = on;
                 // One switch holds WebSocket messages as well, by the rules under Proxy settings.
                 WebSocketConnection.intercepting = on;
@@ -721,7 +723,7 @@ public class ProxyTool implements ToolModule {
                 for (int k = 0; k < inner.getTabCount(); k++) if (SwingUtilities.isDescendingFrom(this, inner.getComponentAt(k))) i = k;
             }
             if (i < 0) return;
-            String title = "Intercept" + (held ? " \u2022" : "");
+            String title = I18n.t("Intercept") + (held ? " \u2022" : "");
             if (!title.equals(inner.getTitleAt(i))) inner.setTitleAt(i, title);
         }
 
@@ -811,16 +813,16 @@ public class ProxyTool implements ToolModule {
             title.setEnabled(false);
             title.setDisabledIcon(null);
             m.add(title);
-            JMenuItem fwd = new JMenuItem("Forward");
+            JMenuItem fwd = new JMenuItem(I18n.t("Forward"));
             fwd.setFont(Ui.PLAIN);
             fwd.addActionListener(x -> resolve(InterceptQueue.Action.FORWARD));
             m.add(fwd);
-            JMenuItem drp = new JMenuItem("Drop");
+            JMenuItem drp = new JMenuItem(I18n.t("Drop"));
             drp.setFont(Ui.PLAIN);
             drp.addActionListener(x -> resolve(InterceptQueue.Action.DROP));
             m.add(drp);
             if (p.isRequest && p.frame == null) {
-                JMenu dont = new JMenu("Don't intercept requests");
+                JMenu dont = new JMenu(I18n.t("Don't intercept requests"));
                 dont.setFont(Ui.PLAIN);
                 for (InterceptExclusion.Kind k : InterceptExclusion.Kind.values()) {
                     if (!InterceptExclusion.applies(k, p.message)) continue;
@@ -835,9 +837,9 @@ public class ProxyTool implements ToolModule {
                     dont.add(mi);
                 }
                 m.add(dont);
-                JMenu doIntercept = new JMenu("Do intercept");
+                JMenu doIntercept = new JMenu(I18n.t("Do intercept"));
                 doIntercept.setFont(Ui.PLAIN);
-                JMenuItem response = new JMenuItem("Response to this request");
+                JMenuItem response = new JMenuItem(I18n.t("Response to this request"));
                 response.setFont(Ui.PLAIN);
                 response.addActionListener(x -> change(context, p, () -> p.holdResponse(true)));
                 // A WebSocket upgrade is answered with its 101, which is never held; its messages are, one by one.
@@ -849,13 +851,13 @@ public class ProxyTool implements ToolModule {
             JMenu highlight = null;
             if (p.isRequest && p.frame == null) {
                 // Notes and a highlight for the request, kept with it until it is logged and then on its history row.
-                notes = new JMenuItem("Add notes", Glyphs.note(17, Theme.TEXT));
+                notes = new JMenuItem(I18n.t("Add notes"), Glyphs.note(17, Theme.TEXT));
                 notes.setFont(Ui.PLAIN);
                 notes.addActionListener(x -> {
-                    String v = JOptionPane.showInputDialog(this, "Notes:", p.notes());
+                    String v = JOptionPane.showInputDialog(this, I18n.t("Notes:"), p.notes());
                     if (v != null) p.setNotes(v);
                 });
-                highlight = new JMenu("Highlight");
+                highlight = new JMenu(I18n.t("Highlight"));
                 highlight.setFont(Ui.PLAIN);
                 for (String[] c : Theme.HIGHLIGHTS) {
                     JMenuItem mi = new JMenuItem(p.service == null ? " " : opensuite.ui.Untrusted.text(p.service.host()));
@@ -871,7 +873,7 @@ public class ProxyTool implements ToolModule {
                 m.addSeparator();
                 String path = p.message.path();
                 boolean in = context.scope().isInScope(p.service, path);
-                JMenuItem scope = new JMenuItem(in ? "Remove from scope" : "Add to scope");
+                JMenuItem scope = new JMenuItem(in ? I18n.t("Remove from scope") : I18n.t("Add to scope"));
                 scope.setFont(Ui.PLAIN);
                 scope.addActionListener(x -> {
                     if (in) context.scope().removeUrl(p.service, path, false); else context.scope().includeUrl(p.service, path, false);
@@ -1047,25 +1049,25 @@ public class ProxyTool implements ToolModule {
         private JPanel buildFilterBar() {
             // A clickable filter bar that opens the full filter popup, with the
             // fast URL search beside it, both at one uniform height.
-            filterButton.setText("Filter settings: " + filter.summary());
+            filterButton.setText(I18n.t("Filter settings: {0}", filter.displaySummary()));
             filterButton.addActionListener(e -> openFilter());
             JTextField urlSearch = Ui.searchField(22);
-            urlSearch.setToolTipText("Quick search of the URL only");
+            urlSearch.setToolTipText(I18n.t("Quick search of the URL only"));
             urlSearch.getDocument().addDocumentListener(new SimpleDoc(() -> {
                 filter.urlSearch = urlSearch.getText(); applyFilter();
             }));
-            JCheckBox filterOn = Ui.switchBox("Filter on", true);
-            filterOn.setToolTipText("Apply the filter settings to the history");
+            JCheckBox filterOn = Ui.switchBox(I18n.t("Filter on"), true);
+            filterOn.setToolTipText(I18n.t("Apply the filter settings to the history"));
             final HistoryFilter saved = filter;
             filterOn.addActionListener(e -> {
                 if (filterOn.isSelected()) { model.setFilter(saved::test); }
                 else model.setFilter(null);
-                filterButton.setText("Filter settings: " + (filterOn.isSelected() ? filter.summary() : "Showing all items"));
+                filterButton.setText(I18n.t("Filter settings: {0}", filterOn.isSelected() ? filter.displaySummary() : I18n.t("Showing all items")));
             });
-            JButton help = opensuite.ui.Glyphs.button(opensuite.ui.Glyphs.help(), "About the history", () -> JOptionPane.showMessageDialog(this,
-                    "All requests that have passed through the proxy, newest first.\nClick the filter bar to configure which items are shown.",
-                    "HTTP history", JOptionPane.INFORMATION_MESSAGE));
-            JButton kebab = opensuite.ui.Glyphs.menuButton("Table layout and custom columns",
+            JButton help = opensuite.ui.Glyphs.button(opensuite.ui.Glyphs.help(), I18n.t("About the history"), () -> JOptionPane.showMessageDialog(this,
+                    I18n.t("All requests that have passed through the proxy, newest first.\nClick the filter bar to configure which items are shown."),
+                    I18n.t("HTTP history"), JOptionPane.INFORMATION_MESSAGE));
+            JButton kebab = opensuite.ui.Glyphs.menuButton(I18n.t("Table layout and custom columns"),
                     () -> opensuite.ui.TableLayoutMenu.build(table, rows()));
             if (Ui.fontGrowth() > 0) {
                 // At the usual 13px the bar is as tall as its search field and no taller.
@@ -1084,7 +1086,7 @@ public class ProxyTool implements ToolModule {
 
         void applyFilter() {
             model.setFilter(filter::test);
-            filterButton.setText("Filter settings: " + filter.summary());
+            filterButton.setText(I18n.t("Filter settings: {0}", filter.displaySummary()));
         }
 
         private void showSelected() {
@@ -1119,28 +1121,28 @@ public class ProxyTool implements ToolModule {
             SettingsPage page = new SettingsPage();
             page.setMinWidth(969);
 
-            page.block("Proxy listeners", SettingsPage.Kind.PROJECT,
-                    "A listener is an address and port where the Proxy accepts requests from your browser. Set your browser to use one of them as its proxy server.",
+            page.block(I18n.t("Proxy listeners"), SettingsPage.Kind.PROJECT,
+                    I18n.t("A listener is an address and port where the Proxy accepts requests from your browser. Set your browser to use one of them as its proxy server."),
                     null, new ListenersPanel(ctx, server));
 
             // The two chains, each with its own switch. The chain itself is evaluated by ProxyRule.
-            JCheckBox interceptReq = option(s, "interceptRequests", true, "Intercept requests based on the following rules:", v -> server.interceptRequests = v);
-            page.block("Request interception rules", SettingsPage.Kind.PROJECT,
-                    "Which requests are held in the Intercept tab, so that you can read and edit them before they are sent on.",
+            JCheckBox interceptReq = option(s, "interceptRequests", true, I18n.t("Intercept requests based on the following rules:"), v -> server.interceptRequests = v);
+            page.block(I18n.t("Request interception rules"), SettingsPage.Kind.PROJECT,
+                    I18n.t("Which requests are held in the Intercept tab, so that you can read and edit them before they are sent on."),
                     null,
                     new InterceptRulesPanel(server, false, interceptReq),
                     Sections.gap(5),
-                    option(s, "fixNewlines", false, "Automatically fix missing or superfluous new lines at end of request", v -> server.fixRequestNewlines = v),
-                    option(s, "clRequests", true, "Automatically update Content-Length header when the request is edited", v -> server.updateContentLengthRequests = v),
+                    option(s, "fixNewlines", false, I18n.t("Automatically fix missing or superfluous new lines at end of request"), v -> server.fixRequestNewlines = v),
+                    option(s, "clRequests", true, I18n.t("Automatically update Content-Length header when the request is edited"), v -> server.updateContentLengthRequests = v),
                     tail());
 
-            JCheckBox interceptResp = option(s, "interceptResponses", false, "Intercept responses based on the following rules:", v -> server.interceptResponses = v);
-            page.block("Response interception rules", SettingsPage.Kind.PROJECT,
-                    "Which responses are held in the Intercept tab, so that you can read and edit them before they reach the browser.",
+            JCheckBox interceptResp = option(s, "interceptResponses", false, I18n.t("Intercept responses based on the following rules:"), v -> server.interceptResponses = v);
+            page.block(I18n.t("Response interception rules"), SettingsPage.Kind.PROJECT,
+                    I18n.t("Which responses are held in the Intercept tab, so that you can read and edit them before they reach the browser."),
                     null,
                     new InterceptRulesPanel(server, true, interceptResp),
                     Sections.gap(5),
-                    option(s, "clResponses", true, "Automatically update Content-Length header when the response is edited", v -> server.updateContentLengthResponses = v),
+                    option(s, "clResponses", true, I18n.t("Automatically update Content-Length header when the response is edited"), v -> server.updateContentLengthResponses = v),
                     tail());
 
             WebSocketConnection.inScope = host -> {
@@ -1148,11 +1150,11 @@ public class ProxyTool implements ToolModule {
                     if (ctx.scope().isInScope(new opensuite.core.HttpService(host, secure ? 443 : 80, secure), "/")) return true;
                 return false;
             };
-            page.block("WebSocket interception rules", SettingsPage.Kind.PROJECT,
-                    "Which WebSocket messages are held in the Intercept tab, so that you can read and edit them before they are passed on.",
+            page.block(I18n.t("WebSocket interception rules"), SettingsPage.Kind.PROJECT,
+                    I18n.t("Which WebSocket messages are held in the Intercept tab, so that you can read and edit them before they are passed on."),
                     null,
-                    option(s, "wsClientToServer", true, "Intercept client-to-server messages", v -> WebSocketConnection.interceptClientToServer = v),
-                    option(s, "wsServerToClient", true, "Intercept server-to-client messages", v -> WebSocketConnection.interceptServerToClient = v),
+                    option(s, "wsClientToServer", true, I18n.t("Intercept client-to-server messages"), v -> WebSocketConnection.interceptClientToServer = v),
+                    option(s, "wsServerToClient", true, I18n.t("Intercept server-to-client messages"), v -> WebSocketConnection.interceptServerToClient = v),
                     option(s, "wsInScopeOnly", false, "Only intercept in-scope messages", v -> WebSocketConnection.interceptInScopeOnly = v));
 
             JCheckBox highlight = option(s, "highlightUnhidden", false, "Prominently highlight unhidden fields", v -> server.highlightUnhidden = v);
@@ -1163,8 +1165,8 @@ public class ProxyTool implements ToolModule {
             stripSec.addActionListener(e -> ctx.alert("proxy", stripSec.isSelected()
                     ? "stripping response security headers for the browser; the scanner still audits the server's original response"
                     : "no longer stripping response security headers"));
-            page.block("Response modification rules", SettingsPage.Kind.PROJECT,
-                    "Changes the Proxy makes to responses by itself, before they reach the browser.",
+            page.block(I18n.t("Response modification rules"), SettingsPage.Kind.PROJECT,
+                    I18n.t("Changes the Proxy makes to responses by itself, before they reach the browser."),
                     null,
                     unhide,
                     OptionsPage.indent(highlight, 19),
@@ -1176,56 +1178,56 @@ public class ProxyTool implements ToolModule {
                     option(s, "httpsToHttp", false, "Convert HTTPS links to HTTP", v -> server.httpsLinksToHttp = v),
                     option(s, "removeSecure", false, "Remove secure flag from cookies", v -> server.removeSecureFlag = v),
                     stripSec,
-                    Sections.text("Stripping security headers allows an injected payload to execute in the browser, so that you can build and demonstrate a working "
-                            + "proof of concept. Only the response delivered to the browser is affected; the scanner always audits the server's original response."));
+                    Sections.text(I18n.t("Stripping security headers allows an injected payload to execute in the browser, so that you can build and demonstrate a working "
+                            + "proof of concept. Only the response delivered to the browser is affected; the scanner always audits the server's original response.")));
 
-            page.block("HTTP match and replace rules", SettingsPage.Kind.PROJECT,
-                    "Rules that find parts of the requests and responses going through the Proxy and replace them.",
+            page.block(I18n.t("HTTP match and replace rules"), SettingsPage.Kind.PROJECT,
+                    I18n.t("Rules that find parts of the requests and responses going through the Proxy and replace them."),
                     null, MatchReplacePanel.block(server, false));
 
-            page.block("WebSocket match and replace rules", SettingsPage.Kind.PROJECT,
-                    "Rules that find parts of the WebSocket messages going through the Proxy and replace them.",
+            page.block(I18n.t("WebSocket match and replace rules"), SettingsPage.Kind.PROJECT,
+                    I18n.t("Rules that find parts of the WebSocket messages going through the Proxy and replace them."),
                     null, MatchReplacePanel.block(server, true));
 
-            page.block("TLS pass through", SettingsPage.Kind.PROJECT,
-                    "For the web servers listed here, the Proxy hands the TLS connection on untouched. It cannot read that traffic, so none of it appears in the Intercept tab or the history.",
+            page.block(I18n.t("TLS pass through"), SettingsPage.Kind.PROJECT,
+                    I18n.t("For the web servers listed here, the Proxy hands the TLS connection on untouched. It cannot read that traffic, so none of it appears in the Intercept tab or the history."),
                     null, new TlsPassThroughPanel(ctx));
 
             // What happens to out-of-scope history when something is added to the target scope.
             JRadioButton[] onScope = SettingsPage.radios(s, ProjectOptions.OUT_OF_SCOPE_CHOICE, "ask", new String[]{ "stop", "ask", "keep" },
-                    "Stop logging out-of-scope items", "Ask the user what to do", "Do nothing");
-            page.block("Proxy history logging", SettingsPage.Kind.PROJECT,
-                    "When you add a target to the scope, Open Suite can stop sending out-of-scope items to the history and the other tools from then on. Choose whether it does.",
+                    I18n.t("Stop logging out-of-scope items"), I18n.t("Ask the user what to do"), I18n.t("Do nothing"));
+            page.block(I18n.t("Proxy history logging"), SettingsPage.Kind.PROJECT,
+                    I18n.t("When you add a target to the scope, Open Suite can stop sending out-of-scope items to the history and the other tools from then on. Choose whether it does."),
                     () -> { s.set(ProjectOptions.OUT_OF_SCOPE_CHOICE, "ask"); onScope[1].setSelected(true); },
                     onScope[0], onScope[1], onScope[2]);
 
             JRadioButton[] startup = SettingsPage.radios(s, INTERCEPT_STARTUP, "never", new String[]{ "always", "never", "restore" },
-                    "Always enable", "Always disable", "Restore setting from when Open Suite was last closed");
-            page.block("Default Proxy interception state", SettingsPage.Kind.USER,
-                    "Whether interception is on when Open Suite starts.",
+                    I18n.t("Always enable"), I18n.t("Always disable"), I18n.t("Restore setting from when Open Suite was last closed"));
+            page.block(I18n.t("Default Proxy interception state"), SettingsPage.Kind.USER,
+                    I18n.t("Whether interception is on when Open Suite starts."),
                     () -> { s.set(INTERCEPT_STARTUP, "never"); startup[1].setSelected(true); },
-                    Sections.caption("Enable interception at startup:"),
+                    Sections.caption(I18n.t("Enable interception at startup:")),
                     startup[0], startup[1], startup[2]);
 
             // "Don't send items ... if out of scope" is the one switch the scope prompt also sets.
-            JCheckBox notOutOfScope = Ui.check("Don't send items to Proxy history or live tasks, if out of scope", !ProjectOptions.logOutOfScope(s));
+            JCheckBox notOutOfScope = Ui.check(I18n.t("Don't send items to Proxy history or live tasks, if out of scope"), !ProjectOptions.logOutOfScope(s));
             notOutOfScope.addActionListener(e -> s.setBool(ProjectOptions.LOG_OUT_OF_SCOPE, !notOutOfScope.isSelected()));
             s.addListener(key -> {
                 if (ProjectOptions.LOG_OUT_OF_SCOPE.equals(key))
                     SwingUtilities.invokeLater(() -> notOutOfScope.setSelected(!ProjectOptions.logOutOfScope(s)));
             });
-            JCheckBox unpack = SettingsPage.check(s, "http.unpackGzip", true, "Unpack gzip / deflate in responses");
-            page.block("Miscellaneous", SettingsPage.Kind.PROJECT,
-                    "Further details of how the Proxy behaves.",
+            JCheckBox unpack = SettingsPage.check(s, "http.unpackGzip", true, I18n.t("Unpack gzip / deflate in responses"));
+            page.block(I18n.t("Miscellaneous"), SettingsPage.Kind.PROJECT,
+                    I18n.t("Further details of how the Proxy behaves."),
                     null,
                     option(s, "http10", false, "Use HTTP/1.0 in requests to server", v -> server.http10 = v),
-                    option(s, "http10Responses", false, "Use HTTP/1.0 in responses to client", v -> server.http10Responses = v),
-                    option(s, "closeResponses", false, "Set response header \"Connection: close\"", v -> server.closeResponses = v),
-                    option(s, "closeRequests", false, "Set \"Connection: close\" on incoming requests", v -> server.closeRequests = v),
+                    option(s, "http10Responses", false, I18n.t("Use HTTP/1.0 in responses to client"), v -> server.http10Responses = v),
+                    option(s, "closeResponses", false, I18n.t("Set response header \"Connection: close\""), v -> server.closeResponses = v),
+                    option(s, "closeRequests", false, I18n.t("Set \"Connection: close\" on incoming requests"), v -> server.closeRequests = v),
                     option(s, "stripProxyHeaders", true, "Strip Proxy-* headers in incoming requests", v -> server.stripProxyHeaders = v),
                     option(s, "removeEncodings", true, "Remove unsupported encodings from Accept-Encoding headers in incoming requests", v -> server.removeUnsupportedEncodings = v),
                     option(s, "stripWsExtensions", true, "Strip Sec-WebSocket-Extensions headers in incoming requests", v -> server.stripWsExtensions = v),
-                    option(s, "unpackRequests", false, "Unpack gzip / deflate in requests", v -> server.unpackRequests = v),
+                    option(s, "unpackRequests", false, I18n.t("Unpack gzip / deflate in requests"), v -> server.unpackRequests = v),
                     unpack,
                     option(s, "disableWebInterface", false, "Disable web interface at http://opensuite", v -> server.disableWebInterface = v),
                     option(s, "suppressErrors", false, "Suppress Open Suite error messages in browser", v -> server.suppressErrors = v),

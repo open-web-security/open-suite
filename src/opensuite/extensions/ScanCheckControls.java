@@ -1,5 +1,7 @@
 package opensuite.extensions;
 
+
+import opensuite.i18n.I18n;
 import opensuite.script.EnabledScripts;
 import opensuite.script.Samples;
 import opensuite.script.ScanChecks;
@@ -36,7 +38,7 @@ final class ScanCheckControls implements LibraryExtras {
 
     private final JTextArea status = Ui.note("");
     private final JLabel liveLine = Ui.label("");
-    private final JButton runHistory = Ui.button("run on history"), removeFindings = Ui.button("remove 0 findings");
+    private final JButton runHistory = Ui.button(I18n.t("run on history")), removeFindings = Ui.button(I18n.t("remove 0 findings"));
     private AtomicBoolean historyStop;                                  // the run on history under way, or null
     private final Timer refresher = new Timer(1000, e -> tick());       // what the checks have done lately
     private final Timer typing = new Timer(150, e -> update());         // a burst of keystrokes is one update
@@ -97,7 +99,7 @@ final class ScanCheckControls implements LibraryExtras {
     @Override public String starter() { return Samples.SCAN_CHECKS.values().iterator().next(); }
 
     @Override public List<JComponent> emptyButtons() {
-        JButton samples = Ui.primaryButton("Add sample", "add the sample check to the library");
+        JButton samples = Ui.primaryButton(I18n.t("Add sample"), I18n.t("add the sample check to the library"));
         samples.addActionListener(e -> addSamples());
         return List.of(samples);
     }
@@ -130,10 +132,10 @@ final class ScanCheckControls implements LibraryExtras {
         ScriptLibraryPanel.Script s = host.editing();
         boolean running = historyStop != null;
         if (s == null) {
-            status.setText("save the script to try it on the history");
+            status.setText(I18n.t("save the script to try it on the history"));
             runHistory.setEnabled(false);
-            runHistory.setToolTipText("save first: checks run the saved script");
-            removeFindings.setText("remove 0 findings");
+            runHistory.setToolTipText(I18n.t("save first: checks run the saved script"));
+            removeFindings.setText(I18n.t("remove 0 findings"));
             removeFindings.setEnabled(false);
             return;
         }
@@ -183,7 +185,7 @@ final class ScanCheckControls implements LibraryExtras {
         if (s == null || changed(s)) return;
         AtomicBoolean stop = new AtomicBoolean();
         historyStop = stop;
-        runHistory.setText("stop");
+        runHistory.setText(I18n.t("stop"));
         update();
         Thread t = new Thread(() -> {
             try {
@@ -192,7 +194,7 @@ final class ScanCheckControls implements LibraryExtras {
                 // Whatever the run did, the button must not stay on "stop".
                 SwingUtilities.invokeLater(() -> {
                     historyStop = null;
-                    runHistory.setText("run on history");
+                    runHistory.setText(I18n.t("run on history"));
                     update();
                 });
             }
@@ -219,7 +221,7 @@ final class ScanCheckControls implements LibraryExtras {
 
     private boolean askToRemove(String name, int count) {
         String[] options = {"Remove", REMOVE_DEFAULT};
-        return JOptionPane.showOptionDialog(host.component(), removeQuestion(name, count), "Remove findings", JOptionPane.DEFAULT_OPTION,
+        return JOptionPane.showOptionDialog(host.component(), removeQuestion(name, count), I18n.t("Remove findings"), JOptionPane.DEFAULT_OPTION,
                 JOptionPane.WARNING_MESSAGE, null, options, REMOVE_DEFAULT) == 0;
     }
 
@@ -232,7 +234,7 @@ final class ScanCheckControls implements LibraryExtras {
                 if (!Files.exists(f)) Files.writeString(f, e.getValue());
             }
         } catch (IOException e) {
-            JOptionPane.showMessageDialog(host.component(), "Could not write the sample: " + e.getMessage(), "Add sample", JOptionPane.ERROR_MESSAGE);
+            JOptionPane.showMessageDialog(host.component(), "Could not write the sample: " + e.getMessage(), I18n.t("Add sample"), JOptionPane.ERROR_MESSAGE);
         }
         host.reload();
     }

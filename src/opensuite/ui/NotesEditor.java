@@ -1,5 +1,7 @@
 package opensuite.ui;
 
+
+import opensuite.i18n.I18n;
 import javax.swing.*;
 import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
@@ -80,7 +82,7 @@ public final class NotesEditor extends JPanel {
         plainToggle = Glyphs.markToggle(c -> letter("T", false, false, false, c), PLAIN_TIP, false);
         plainToggle.addActionListener(e -> setPlain(plainToggle.isSelected()));
         style = Ui.combo(STYLES);
-        style.setToolTipText("Text style");
+        style.setToolTipText(I18n.t("Text style"));
         style.addActionListener(e -> { if (!followingCaret) applyStyle(style.getSelectedIndex()); });
         bold = Glyphs.markToggle(c -> letter("B", true, false, false, c), BOLD_TIP, false);
         italic = Glyphs.markToggle(c -> letter("I", false, true, false, c), ITALIC_TIP, false);
@@ -648,7 +650,7 @@ public final class NotesEditor extends JPanel {
     private void askLink() {
         JTextField text = Ui.field(formatted.getSelectedText() == null ? "" : formatted.getSelectedText());
         JTextField url = Ui.field("");
-        JPanel form = Ui.vbox(Ui.label("Text"), Box.createVerticalStrut(4), text, Box.createVerticalStrut(10), Ui.label("URL"),
+        JPanel form = Ui.vbox(Ui.label(I18n.t("Text")), Box.createVerticalStrut(4), text, Box.createVerticalStrut(10), Ui.label("URL"),
                 Box.createVerticalStrut(4), url);
         form.setPreferredSize(new Dimension(Ui.em(300), form.getPreferredSize().height));
         // Cancel comes first and OK after it. Option windows lay their buttons out last to first, so the choices are given in that
@@ -690,7 +692,7 @@ public final class NotesEditor extends JPanel {
     void popOut() {
         if (popped != null) return;
         Window owner = SwingUtilities.getWindowAncestor(this);
-        popped = new JDialog(owner, "Markdown Editor", Dialog.ModalityType.MODELESS);
+        popped = new JDialog(owner, I18n.t("Markdown Editor"), Dialog.ModalityType.MODELESS);
         popped.setDefaultCloseOperation(WindowConstants.DO_NOTHING_ON_CLOSE);
         popped.addWindowListener(new java.awt.event.WindowAdapter() {
             @Override public void windowClosing(java.awt.event.WindowEvent e) { dockBack(); }
@@ -725,10 +727,10 @@ public final class NotesEditor extends JPanel {
         JPanel p = new JPanel(new GridBagLayout());
         p.setOpaque(true);
         p.setBackground(Theme.CONTENT);
-        JLabel said = Ui.label("Editor is open in a separate window");
-        JButton front = Ui.button("Bring to front", "Show the window the notes are in");
+        JLabel said = Ui.label(I18n.t("Editor is open in a separate window"));
+        JButton front = Ui.button(I18n.t("Bring to front"), I18n.t("Show the window the notes are in"));
         front.addActionListener(e -> { if (popped != null) { popped.toFront(); popped.requestFocus(); } });
-        JButton back = Ui.primaryButton("Re-attach", "Put the notes back here");
+        JButton back = Ui.primaryButton(I18n.t("Re-attach"), I18n.t("Put the notes back here"));
         back.addActionListener(e -> dockBack());
         JPanel buttons = new JPanel(new FlowLayout(FlowLayout.CENTER, 8, 0));
         buttons.setOpaque(false);

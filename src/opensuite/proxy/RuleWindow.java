@@ -1,5 +1,7 @@
 package opensuite.proxy;
 
+
+import opensuite.i18n.I18n;
 import opensuite.ui.Glyphs;
 import opensuite.ui.LineGutter;
 import opensuite.ui.Theme;
@@ -42,16 +44,16 @@ final class RuleWindow {
         match = Ui.field(from == null ? "" : from.match);
         replace = Ui.field(from == null ? "" : from.replace);
         comment = Ui.field(from == null ? "" : from.comment);
-        regex = Ui.check("Regex match", from == null || !from.literal);
+        regex = Ui.check(I18n.t("Regex match"), from == null || !from.literal);
 
         if (ws) {
             for (JTextField f : new JTextField[] { match, replace, comment }) f.setColumns(30);
-            match.setToolTipText("Text to match in a message");
-            replace.setToolTipText("Replacement text");
+            match.setToolTipText(I18n.t("Text to match in a message"));
+            replace.setToolTipText(I18n.t("Replacement text"));
             original = modified = null;
             originalTitle = modifiedTitle = null;
             test = reset = null;
-            panel = Ui.form("Direction:", type, "Match:", match, "Replace:", replace, "Comment:", comment, "", regex);
+            panel = Ui.form(I18n.t("Direction:"), type, I18n.t("Match:"), match, I18n.t("Replace:"), replace, I18n.t("Comment:"), comment, "", regex);
             return;
         }
 
@@ -63,10 +65,10 @@ final class RuleWindow {
         Component scriptMode = modes.getComponent(modes.getComponentCount() - 1);
         scriptMode.setEnabled(false);
         if (scriptMode instanceof JComponent jc) jc.setToolTipText("Script mode: not yet implemented (" + Unbuilt.PROXY_MR_SCRIPT.code() + ")");
-        JButton help = Glyphs.button(Glyphs.help(20, Theme.TEXT), "About match and replace rules", () -> JOptionPane.showMessageDialog(panelOf(type),
-                "A rule changes each request or response that passes through the proxy and matches it.\n"
-              + "Choose what part it works on, what to find and what to put in its place, then try it on the sample below with Test.",
-                "Match and replace rule", JOptionPane.INFORMATION_MESSAGE));
+        JButton help = Glyphs.button(Glyphs.help(20, Theme.TEXT), I18n.t("About match and replace rules"), () -> JOptionPane.showMessageDialog(panelOf(type),
+                I18n.t("A rule changes each request or response that passes through the proxy and matches it.\n"
+              + "Choose what part it works on, what to find and what to put in its place, then try it on the sample below with Test."),
+                I18n.t("Match and replace rule"), JOptionPane.INFORMATION_MESSAGE));
         JPanel top = new JPanel(new BorderLayout());
         top.setOpaque(false);
         top.add(modes, BorderLayout.WEST);
@@ -75,10 +77,10 @@ final class RuleWindow {
         // The fields in two columns, each name above its input.
         JPanel fields = new JPanel(new GridLayout(2, 2, 12, 8));
         fields.setOpaque(false);
-        fields.add(labelled("Type", type));
-        fields.add(labelled("Comment", comment));
-        fields.add(labelled("Match", match));
-        fields.add(labelled("Replace", replace));
+        fields.add(labelled(I18n.t("Type"), type));
+        fields.add(labelled(I18n.t("Comment"), comment));
+        fields.add(labelled(I18n.t("Match"), match));
+        fields.add(labelled(I18n.t("Replace"), replace));
         JPanel regexRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
         regexRow.setOpaque(false);
         regexRow.add(regex);
@@ -90,8 +92,8 @@ final class RuleWindow {
         modified = sampleArea(false);
         originalTitle = Ui.bold("Original request");
         modifiedTitle = Ui.bold("Auto-modified request");
-        reset = Glyphs.button(Glyphs.reset(16, Theme.TEXT), "Put the sample back", this::resetSample);
-        test = Ui.button("Test", "Run the rule on the sample and show what it makes of it");
+        reset = Glyphs.button(Glyphs.reset(16, Theme.TEXT), I18n.t("Put the sample back"), this::resetSample);
+        test = Ui.button(I18n.t("Test"), I18n.t("Run the rule on the sample and show what it makes of it"));
         test.addActionListener(e -> testInBackground());
         JPanel leftHead = new JPanel(new BorderLayout(8, 0));
         leftHead.setOpaque(false);

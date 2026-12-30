@@ -1,5 +1,7 @@
 package opensuite.extensions;
 
+
+import opensuite.i18n.I18n;
 import opensuite.ui.Ui;
 
 import javax.swing.*;
@@ -18,29 +20,29 @@ public final class LoadExtensionDialog {
 
     public static Result show(Component parent) {
         Window owner = parent == null ? null : SwingUtilities.getWindowAncestor(parent);
-        final JDialog d = new JDialog(owner, "Load extension", Dialog.ModalityType.APPLICATION_MODAL);
+        final JDialog d = new JDialog(owner, I18n.t("Load extension"), Dialog.ModalityType.APPLICATION_MODAL);
         final Result[] out = {null};
 
         JRadioButton java = Ui.radio("Java", true);
-        JRadioButton python = Ui.radio("Python", false);
+        JRadioButton python = Ui.radio(I18n.t("Python"), false);
         JRadioButton ruby = Ui.radio("Ruby", false);
         ButtonGroup types = new ButtonGroup();
         types.add(java); types.add(python); types.add(ruby);
 
         JTextField file = Ui.field("");
-        JButton pick = Ui.button("Select file ...");
+        JButton pick = Ui.button(I18n.t("Select file ..."));
         pick.addActionListener(e -> {
             JFileChooser fc = new opensuite.ui.FileChooser(file.getText().isBlank() ? System.getProperty("user.home") : file.getText());
             if (fc.showOpenDialog(d) == JFileChooser.APPROVE_OPTION) file.setText(fc.getSelectedFile().getAbsolutePath());
         });
 
-        JRadioButton toConsole = Ui.radio("Output to system console", true);
-        JRadioButton toFile = Ui.radio("Save to file:", false);
-        JRadioButton toUi = Ui.radio("Show in UI", false);
+        JRadioButton toConsole = Ui.radio(I18n.t("Output to system console"), true);
+        JRadioButton toFile = Ui.radio(I18n.t("Save to file:"), false);
+        JRadioButton toUi = Ui.radio(I18n.t("Show in UI"), false);
         ButtonGroup outs = new ButtonGroup();
         outs.add(toConsole); outs.add(toFile); outs.add(toUi);
         JTextField outFile = Ui.field("");
-        JButton pickOut = Ui.button("Select file ...");
+        JButton pickOut = Ui.button(I18n.t("Select file ..."));
         outFile.setEnabled(false); pickOut.setEnabled(false);
         toFile.addItemListener(e -> { outFile.setEnabled(toFile.isSelected()); pickOut.setEnabled(toFile.isSelected()); });
         pickOut.addActionListener(e -> {
@@ -51,22 +53,22 @@ public final class LoadExtensionDialog {
         JPanel body = new JPanel();
         body.setLayout(new BoxLayout(body, BoxLayout.Y_AXIS));
         body.setBorder(Ui.pad(16, 20, 10, 20));
-        body.add(left(Ui.heading("Extension details")));
-        body.add(left(Ui.row(Ui.label("Extension type:"), java, python, ruby)));
-        body.add(left(Ui.row(Ui.label("Extension file (.jar, .py, .rb):"), file, pick)));
+        body.add(left(Ui.heading(I18n.t("Extension details"))));
+        body.add(left(Ui.row(Ui.label(I18n.t("Extension type:")), java, python, ruby)));
+        body.add(left(Ui.row(Ui.label(I18n.t("Extension file (.jar, .py, .rb):")), file, pick)));
         body.add(Box.createVerticalStrut(12));
-        body.add(left(Ui.heading("Standard output and error")));
-        body.add(left(Ui.note("Choose where the extension's standard output and standard error are written.")));
+        body.add(left(Ui.heading(I18n.t("Standard output and error"))));
+        body.add(left(Ui.note(I18n.t("Choose where the extension's standard output and standard error are written."))));
         body.add(left(toConsole));
         body.add(left(Ui.row(toFile, outFile, pickOut)));
         body.add(left(toUi));
 
-        JButton cancel = Ui.button("Cancel");
-        JButton next = Ui.primaryButton("Next", "Load the extension");
+        JButton cancel = Ui.button(I18n.t("Cancel"));
+        JButton next = Ui.primaryButton(I18n.t("Next"), I18n.t("Load the extension"));
         cancel.addActionListener(e -> d.dispose());
         next.addActionListener(e -> {
             if (file.getText().isBlank()) {
-                JOptionPane.showMessageDialog(d, "Choose the extension file.", "Load extension", JOptionPane.WARNING_MESSAGE);
+                JOptionPane.showMessageDialog(d, I18n.t("Choose the extension file."), I18n.t("Load extension"), JOptionPane.WARNING_MESSAGE);
                 return;
             }
             String type = python.isSelected() ? "Python" : ruby.isSelected() ? "Ruby" : "Java";

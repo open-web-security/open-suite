@@ -1,5 +1,7 @@
 package opensuite.csrf;
 
+
+import opensuite.i18n.I18n;
 import opensuite.core.*;
 import opensuite.ui.*;
 
@@ -28,10 +30,10 @@ public class CsrfWindow extends JFrame {
         reqEditor.setMessage(svc, req == null ? new HttpMessage(new byte[0]) : req.copy());
         output.setFont(Ui.MONO);
 
-        JButton gen = Ui.primaryButton("generate", "Build the CSRF proof of concept");
-        JButton save = Ui.button("save...");
-        JButton copy = Ui.button("copy");
-        JButton open = Ui.button("open in browser", "Write to a temporary file and open it");
+        JButton gen = Ui.primaryButton(I18n.t("generate"), I18n.t("Build the CSRF proof of concept"));
+        JButton save = Ui.button(I18n.t("save..."));
+        JButton copy = Ui.button(I18n.t("copy"));
+        JButton open = Ui.button(I18n.t("open in browser"), I18n.t("Write to a temporary file and open it"));
         gen.addActionListener(e -> generate());
         save.addActionListener(e -> save());
         copy.addActionListener(e -> copy());
@@ -39,8 +41,8 @@ public class CsrfWindow extends JFrame {
 
         JPanel north = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 6));
         north.add(gen); north.add(save); north.add(copy); north.add(open);
-        north.add(Ui.label("host")); north.add(hostField);
-        north.add(Ui.label("port")); north.add(portField);
+        north.add(Ui.label(I18n.t("host"))); north.add(hostField);
+        north.add(Ui.label(I18n.t("port"))); north.add(portField);
         north.add(sslBox);
 
         JPanel reqPanel = new JPanel(new BorderLayout());

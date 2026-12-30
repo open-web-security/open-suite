@@ -1,5 +1,7 @@
 package opensuite.proxy;
 
+
+import opensuite.i18n.I18n;
 import opensuite.core.*;
 import opensuite.ui.Glyphs;
 import opensuite.ui.Theme;
@@ -163,12 +165,12 @@ public class HistoryContextMenu {
             addK(eng, label, null, () -> ctx.sendTo(t, first.service(), first.request() == null ? null : first.request().copy(),
                     first.response() == null ? null : first.response().copy(), null));
         }
-        addK(eng, "Schedule task", null, () -> JOptionPane.showMessageDialog(table, "Scheduled tasks are configured under Settings > Tasks > Schedule tasks.", "Schedule task", JOptionPane.INFORMATION_MESSAGE));
+        addK(eng, "Schedule task", null, () -> JOptionPane.showMessageDialog(table, I18n.t("Scheduled tasks are configured under Settings > Tasks > Schedule tasks."), I18n.t("Schedule task"), JOptionPane.INFORMATION_MESSAGE));
         menu.add(eng);
 
         menu.addSeparator();
         addK(menu, "Add notes", null, () -> {
-            String v = JOptionPane.showInputDialog(table, "Notes:", first.notes());
+            String v = JOptionPane.showInputDialog(table, I18n.t("Notes:"), first.notes());
             if (v != null) { first.setNotes(v); refresh(); }
         }, Glyphs.note(17, Theme.TEXT));
         JMenu highlight = sub("Highlight");
@@ -189,7 +191,7 @@ public class HistoryContextMenu {
         if (model != null) {
             menu.addSeparator();
             addK(menu, "Clear history", null, () -> {
-                if (JOptionPane.showConfirmDialog(table, "Clear the entire history?", "Clear history", JOptionPane.OK_CANCEL_OPTION, JOptionPane.WARNING_MESSAGE) == JOptionPane.OK_OPTION) model.clear();
+                if (JOptionPane.showConfirmDialog(table, I18n.t("Clear the entire history?"), I18n.t("Clear history"), JOptionPane.OK_CANCEL_OPTION, JOptionPane.WARNING_MESSAGE) == JOptionPane.OK_OPTION) model.clear();
             });
             menu.addSeparator();
             addK(menu, "Show new history window", null, () -> newHistoryWindow());
@@ -245,9 +247,9 @@ public class HistoryContextMenu {
         JComboBox<Issue.Confidence> conf = Ui.combo(Issue.Confidence.values());
         JTextArea detail = new JTextArea(5, 30);
         detail.setFont(Ui.PLAIN);
-        JPanel form = Ui.vbox(Ui.form("Issue name:", title, "Severity:", sev, "Confidence:", conf), Ui.label("Detail:"), Ui.scroll(detail));
+        JPanel form = Ui.vbox(Ui.form(I18n.t("Issue name:"), title, I18n.t("Severity:"), sev, I18n.t("Confidence:"), conf), Ui.label(I18n.t("Detail:")), Ui.scroll(detail));
         form.setBorder(Ui.pad(10, 10, 10, 10));
-        if (JOptionPane.showConfirmDialog(table, form, "Create a new issue", JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE) != JOptionPane.OK_OPTION) return;
+        if (JOptionPane.showConfirmDialog(table, form, I18n.t("Create a new issue"), JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE) != JOptionPane.OK_OPTION) return;
         if (title.getText().isBlank()) return;
         Issue i = new Issue(title.getText().strip(), (Issue.Severity) sev.getSelectedItem(), (Issue.Confidence) conf.getSelectedItem(),
                 e.service(), e.request() == null ? "/" : e.request().path(), "", detail.getText(), "", "", e.request(), e.response());
@@ -256,18 +258,18 @@ public class HistoryContextMenu {
 
     private void addToIssue(LogEntry e) {
         List<Issue> issues = ctx.issues();
-        if (issues.isEmpty()) { JOptionPane.showMessageDialog(table, "No issues exist. Create a new issue instead.", "Add to existing issue", JOptionPane.INFORMATION_MESSAGE); return; }
-        Object pick = JOptionPane.showInputDialog(table, "Issue:", "Add to existing issue", JOptionPane.PLAIN_MESSAGE, null,
+        if (issues.isEmpty()) { JOptionPane.showMessageDialog(table, I18n.t("No issues exist. Create a new issue instead."), I18n.t("Add to existing issue"), JOptionPane.INFORMATION_MESSAGE); return; }
+        Object pick = JOptionPane.showInputDialog(table, I18n.t("Issue:"), I18n.t("Add to existing issue"), JOptionPane.PLAIN_MESSAGE, null,
                 issues.stream().map(Issue::title).toArray(), issues.get(0).title());
         if (pick != null) ctx.alert("proxy", "Added " + e.url() + " as evidence to \"" + pick + "\"");
     }
 
     private void openInBrowser(LogEntry e) {
-        if (!opensuite.ui.WebLinks.launch(e.url())) { clip(e.url()); JOptionPane.showMessageDialog(table, "Could not open a browser. The URL has been copied to the clipboard.", "Open in browser", JOptionPane.INFORMATION_MESSAGE); }
+        if (!opensuite.ui.WebLinks.launch(e.url())) { clip(e.url()); JOptionPane.showMessageDialog(table, I18n.t("Could not open a browser. The URL has been copied to the clipboard."), I18n.t("Open in browser"), JOptionPane.INFORMATION_MESSAGE); }
     }
 
     private void newHistoryWindow() {
-        JFrame f = new JFrame("Proxy history");
+        JFrame f = new JFrame(I18n.t("Proxy history"));
         JTable t = new JTable(model);
         Ui.styleTable(t);
         f.setContentPane(Ui.scroll(t));

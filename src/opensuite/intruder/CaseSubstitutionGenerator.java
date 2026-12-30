@@ -1,5 +1,7 @@
 package opensuite.intruder;
 
+
+import opensuite.i18n.I18n;
 import opensuite.ui.Ui;
 
 import javax.swing.*;
@@ -13,11 +15,11 @@ import java.util.Set;
 /** Generates case variants of each base item from a set of modifications. */
 class CaseSubstitutionGenerator extends AbstractGenerator {
 
-    private final JCheckBox noChange = Ui.check("no change", true);
-    private final JCheckBox lower    = Ui.check("to lower case", false);
-    private final JCheckBox upper    = Ui.check("to upper case", false);
-    private final JCheckBox proper1  = Ui.check("to Propername", false);
-    private final JCheckBox proper2  = Ui.check("to ProperName", false);
+    private final JCheckBox noChange = Ui.check(I18n.t("no change"), true);
+    private final JCheckBox lower    = Ui.check(I18n.t("to lower case"), false);
+    private final JCheckBox upper    = Ui.check(I18n.t("to upper case"), false);
+    private final JCheckBox proper1  = Ui.check(I18n.t("to Propername"), false);
+    private final JCheckBox proper2  = Ui.check(I18n.t("to ProperName"), false);
     private final JPanel panel;
 
     CaseSubstitutionGenerator() {

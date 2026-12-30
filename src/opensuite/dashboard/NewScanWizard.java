@@ -1,5 +1,7 @@
 package opensuite.dashboard;
 
+
+import opensuite.i18n.I18n;
 import opensuite.core.SuiteContext;
 import opensuite.ui.CustomScopePanel;
 import opensuite.ui.Theme;
@@ -40,9 +42,9 @@ public class NewScanWizard extends JDialog {
     private final JRadioButton typeCrawl = new JRadioButton();
     private final JRadioButton typeApiOnly = new JRadioButton();
     private final JTextArea urls = new JTextArea();
-    private final JRadioButton pHttpHttps = Ui.radio("Scan using HTTP & HTTPS", true);
-    private final JRadioButton pSpecified = Ui.radio("Scan using my specified protocols", false);
-    private final JCheckBox isolated = Ui.check("Run isolated scan", false);
+    private final JRadioButton pHttpHttps = Ui.radio(I18n.t("Scan using HTTP & HTTPS"), true);
+    private final JRadioButton pSpecified = Ui.radio(I18n.t("Scan using my specified protocols"), false);
+    private final JCheckBox isolated = Ui.check(I18n.t("Run isolated scan"), false);
     private CustomScopePanel scopePanel;
     private final ScanConfigPanel webConfig = new ScanConfigPanel(ScanConfigPanel.Mode.CRAWL_AND_AUDIT);
     private final ScanConfigPanel apiConfig = new ScanConfigPanel(ScanConfigPanel.Mode.AUDIT);
@@ -151,7 +153,7 @@ public class NewScanWizard extends JDialog {
         for (int i = 0; i < steps.length; i++) {
             final int idx = i;
             JToggleButton b = new JToggleButton(
-                    "<html><div style='text-align:center'>" + railLabel(steps[i]) + "</div></html>");
+                    "<html><div style='text-align:center'>" + railLabel(opensuite.i18n.I18n.t(steps[i])) + "</div></html>");
             b.setFont(Ui.PLAIN);
             b.setFocusable(false);
             b.setContentAreaFilled(false);
@@ -377,7 +379,7 @@ public class NewScanWizard extends JDialog {
 
         JScrollPane sp = Ui.scroll(urls);
         sp.setPreferredSize(new Dimension(500, 160));
-        JTextArea urlsNote = Ui.note("The crawl starts from these URLs. Unless you set it otherwise, it covers everything under each URL's folder. One URL per line.");
+        JTextArea urlsNote = Ui.note(I18n.t("The crawl starts from these URLs. Unless you set it otherwise, it covers everything under each URL's folder. One URL per line."));
 
         ButtonGroup pg = new ButtonGroup();
         pg.add(pHttpHttps); pg.add(pSpecified);
@@ -388,7 +390,7 @@ public class NewScanWizard extends JDialog {
         // Detailed scope configuration: an expander revealing the full scope control.
         scopePanel = new CustomScopePanel(sb.toString());
         scopePanel.setVisible(false);
-        JButton scopeToggle = new JButton("› Detailed scope configuration");
+        JButton scopeToggle = new JButton(I18n.t("› Detailed scope configuration"));
         scopeToggle.setFont(Ui.PLAIN);
         scopeToggle.setBorder(Ui.pad(2, 0, 2, 0));
         scopeToggle.setContentAreaFilled(false);
@@ -401,7 +403,7 @@ public class NewScanWizard extends JDialog {
             scopeToggle.setText((now ? "⌄ " : "› ") + "Detailed scope configuration");
         });
 
-        isolated.setToolTipText("The scan's findings are kept with the task rather than merged into the site map and issue log");
+        isolated.setToolTipText(I18n.t("The scan's findings are kept with the task rather than merged into the site map and issue log"));
 
         // The page is as wide as the window gives it: notes wrap rather than push it sideways.
         JPanel body = new FitWidth();
@@ -418,7 +420,7 @@ public class NewScanWizard extends JDialog {
         c.gridy = row++; c.insets = new Insets(0, 0, 14, 0); body.add(scopePanel, c);
         c.gridy = row++; c.insets = new Insets(0, 0, 6, 0); body.add(sectionLabel("Advanced scan parameters"), c);
         c.gridy = row++; c.insets = new Insets(0, 0, 4, 0);
-        body.add(Ui.note("An isolated scan keeps its results to itself: they are not added to the Target site map or the Issue activity log."), c);
+        body.add(Ui.note(I18n.t("An isolated scan keeps its results to itself: they are not added to the Target site map or the Issue activity log.")), c);
         c.gridy = row++; c.insets = new Insets(0, 0, 0, 0); body.add(isolated, c);
         c.gridy = row; c.weighty = 1; c.fill = GridBagConstraints.BOTH; body.add(Box.createGlue(), c);
 
@@ -464,13 +466,13 @@ public class NewScanWizard extends JDialog {
     // ---- bottom buttons ----
 
     private JComponent buildButtons() {
-        JButton help = opensuite.ui.Glyphs.button(opensuite.ui.Glyphs.help(), "About the New scan wizard", () ->
-                JOptionPane.showMessageDialog(this, "Select a scan type, then complete the steps on the left.\n"
-                        + "The Scan button starts the task on the dashboard.", "New scan", JOptionPane.INFORMATION_MESSAGE));
-        JButton cancel = Ui.button("Cancel");
-        prevButton = Ui.button("← Previous");
-        nextButton = Ui.button("Next →");
-        scanButton = Ui.button("Scan");
+        JButton help = opensuite.ui.Glyphs.button(opensuite.ui.Glyphs.help(), I18n.t("About the New scan wizard"), () ->
+                JOptionPane.showMessageDialog(this, I18n.t("Select a scan type, then complete the steps on the left.\n"
+                        + "The Scan button starts the task on the dashboard."), I18n.t("New scan"), JOptionPane.INFORMATION_MESSAGE));
+        JButton cancel = Ui.button(I18n.t("Cancel"));
+        prevButton = Ui.button(I18n.t("← Previous"));
+        nextButton = Ui.button(I18n.t("Next →"));
+        scanButton = Ui.button(I18n.t("Scan"));
         scanButton.setIcon(scanMarkIcon(java.awt.Color.WHITE, 1.25f));   // white, as the word beside it is on this button
         scanButton.setHorizontalTextPosition(SwingConstants.LEADING);
         scanButton.setIconTextGap(6);

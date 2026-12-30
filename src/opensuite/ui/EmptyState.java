@@ -1,5 +1,7 @@
 package opensuite.ui;
 
+
+import opensuite.i18n.I18n;
 import opensuite.core.Escapes;
 import javax.swing.*;
 import java.awt.*;
@@ -20,7 +22,7 @@ public final class EmptyState {
     public static JPanel of(Icon art, String title, String text, Runnable learnMore) {
         JButton more = null;
         if (learnMore != null) {
-            more = Ui.button("Learn more");
+            more = Ui.button(I18n.t("Learn more"));
             more.addActionListener(e -> learnMore.run());
         }
         return build(0, 26, art, 43, title, text, 300, Theme.CONTENT, more);
@@ -28,7 +30,7 @@ public final class EmptyState {
 
     /** A "Learn more" button that opens the project's documentation. */
     public static JButton learnMore() {
-        JButton more = Ui.button("Learn more", "open the project documentation");
+        JButton more = Ui.button(I18n.t("Learn more"), I18n.t("open the project documentation"));
         more.addActionListener(e -> openDocs());
         return more;
     }
