@@ -1,5 +1,7 @@
 package opensuite.comparer;
 
+
+import opensuite.i18n.I18n;
 import opensuite.ui.Ui;
 
 import javax.swing.*;
@@ -74,8 +76,8 @@ final class CompareWindow extends JFrame {
         // Painted whole, so the row beside the two tabs shows the window's colour and not what lies behind it.
         tabs.setOpaque(true);
         tabs.setBackground(root.getBackground());
-        tabs.addTab("Differences", root);
-        tabs.addTab("Semantic", semantic(one, two, a, b));
+        tabs.addTab(I18n.t("Differences"), root);
+        tabs.addTab(I18n.t("Semantic"), semantic(one, two, a, b));
         setContentPane(tabs);
         setSize(1100, 720);
         setLocationRelativeTo(owner);
@@ -113,10 +115,10 @@ final class CompareWindow extends JFrame {
         p.setOpaque(false);
         JTabbedPane tabs = new JTabbedPane();
         tabs.setFont(Ui.PLAIN);
-        tabs.addTab("Text", scroll);
+        tabs.addTab(I18n.t("Text"), scroll);
         opensuite.ui.HexView hex = new opensuite.ui.HexView(false);
         hex.setData(data);
-        tabs.addTab("Hex", hex);
+        tabs.addTab(I18n.t("Hex"), hex);
         // The wrap mark sits on the tab row's right end, over the tabbed pane, as the message editor's marks do.
         JToggleButton wrap = opensuite.ui.Glyphs.markToggle(c -> opensuite.ui.Glyphs.wrap(14, c), WRAP_TIP, wrapOn);
         pane.setWrap(wrapOn);
@@ -145,8 +147,8 @@ final class CompareWindow extends JFrame {
         JPanel arrows = new JPanel(new FlowLayout(FlowLayout.RIGHT, 2, 0));
         arrows.setOpaque(false);
         JScrollBar bar = scroll.getVerticalScrollBar();
-        arrows.add(opensuite.ui.Glyphs.button(opensuite.ui.Glyphs.arrow(16, opensuite.ui.Theme.ICON, 3), "Previous difference", () -> bar.setValue(Math.max(0, bar.getValue() - bar.getVisibleAmount()))));
-        arrows.add(opensuite.ui.Glyphs.button(opensuite.ui.Glyphs.arrow(16, opensuite.ui.Theme.ICON, 0), "Next difference", () -> bar.setValue(bar.getValue() + bar.getVisibleAmount())));
+        arrows.add(opensuite.ui.Glyphs.button(opensuite.ui.Glyphs.arrow(16, opensuite.ui.Theme.ICON, 3), I18n.t("Previous difference"), () -> bar.setValue(Math.max(0, bar.getValue() - bar.getVisibleAmount()))));
+        arrows.add(opensuite.ui.Glyphs.button(opensuite.ui.Glyphs.arrow(16, opensuite.ui.Theme.ICON, 0), I18n.t("Next difference"), () -> bar.setValue(bar.getValue() + bar.getVisibleAmount())));
         foot.add(arrows, BorderLayout.EAST);
         p.add(foot, BorderLayout.SOUTH);
         return p;
@@ -190,7 +192,7 @@ final class CompareWindow extends JFrame {
         // Ticked, the two panes' bars follow each other, up and down and sideways: the position of the one that moved is given to the
         // other, which keeps to its own range (a short side stops where it ends). The models are not shared, because each pane's
         // viewport writes its own size into its bar and one pane's size would wipe the other's.
-        JCheckBox sync = Ui.check("Sync views", false);
+        JCheckBox sync = Ui.check(I18n.t("Sync views"), false);
         SyncedBars synced = new SyncedBars(left, right);
         sync.addActionListener(e -> synced.on(sync.isSelected()));
         if (syncOn) sync.doClick();
@@ -242,7 +244,7 @@ final class CompareWindow extends JFrame {
     }
 
     private static JLabel chip(String text, Color background) {
-        JLabel l = Ui.bold(text);
+        JLabel l = Ui.bold(opensuite.i18n.I18n.t(text));
         l.setOpaque(true);
         l.setBackground(background);
         l.setForeground(opensuite.ui.Theme.TEXT);

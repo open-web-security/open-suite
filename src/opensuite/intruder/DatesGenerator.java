@@ -1,5 +1,7 @@
 package opensuite.intruder;
 
+
+import opensuite.i18n.I18n;
 import opensuite.ui.Ui;
 
 import javax.swing.*;
@@ -36,7 +38,7 @@ class DatesGenerator extends AbstractGenerator {
         unit.addActionListener(e -> fire());
 
         panel = Ui.vbox(
-                Ui.form("From:", from, "To:", to, "Step:", Ui.row(step, unit), "Format:", pattern));
+                Ui.form(I18n.t("From:"), from, I18n.t("To:"), to, I18n.t("Step:"), Ui.row(step, unit), I18n.t("Format:"), pattern));
     }
 
     private LocalDate date(JTextField f) {

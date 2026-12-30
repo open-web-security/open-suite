@@ -1,6 +1,7 @@
 package opensuite.ui;
 
 import opensuite.core.SuiteContext;
+import opensuite.i18n.I18n;
 
 import java.awt.Component;
 import java.awt.Window;
@@ -22,12 +23,12 @@ public final class Restart {
 
     /** What the restart means for the work that is open, as the sentences of the question. */
     static String cost(String change, boolean temporary, boolean hasContents, boolean scanning) {
-        StringBuilder b = new StringBuilder(change == null ? "Open Suite closes and starts again."
-                : "Open Suite restarts to apply " + change + ".");
-        if (!temporary) b.append(" The project is saved first and opened again.");
-        else if (hasContents) b.append(" This project is temporary and not saved to a file, so its contents will be lost.");
-        else b.append(" It comes back with a new temporary project.");
-        if (scanning) b.append(" A scan is running and will be stopped.");
+        StringBuilder b = new StringBuilder(change == null ? I18n.t("Open Suite closes and starts again.")
+                : I18n.t("Open Suite restarts to apply {0}.", change));
+        if (!temporary) b.append(" ").append(I18n.t("The project is saved first and opened again."));
+        else if (hasContents) b.append(" ").append(I18n.t("This project is temporary and not saved to a file, so its contents will be lost."));
+        else b.append(" ").append(I18n.t("It comes back with a new temporary project."));
+        if (scanning) b.append(" ").append(I18n.t("A scan is running and will be stopped."));
         return b.toString();
     }
 
@@ -61,8 +62,8 @@ public final class Restart {
         Runnable go = () -> { StateIO.saveBeforeRestart(ctx); apply.run(); };
         Window w = from instanceof Window ? (Window) from : SwingUtilities.getWindowAncestor(from);
         if (!(w instanceof RootPaneContainer)) { go.run(); return; }
-        ExitPrompt.ask((RootPaneContainer) w, "Restart Open Suite?", cost, "Restart",
-                change == null ? "Close Open Suite and start it again" : "Apply the change and start Open Suite again",
-                "Leave the setting as it is", go, refused);
+        ExitPrompt.ask((RootPaneContainer) w, I18n.t("Restart Open Suite?"), cost, I18n.t("Restart"),
+                change == null ? I18n.t("Close Open Suite and start it again") : I18n.t("Apply the change and start Open Suite again"),
+                I18n.t("Leave the setting as it is"), go, refused);
     }
 }

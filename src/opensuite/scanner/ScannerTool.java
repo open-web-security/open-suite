@@ -1,5 +1,7 @@
 package opensuite.scanner;
 
+
+import opensuite.i18n.I18n;
 import opensuite.core.Debug;
 import opensuite.core.SuiteContext;
 import opensuite.core.ToolModule;
@@ -47,8 +49,8 @@ public class ScannerTool implements ToolModule {
 
     @Override public Tab[] tabs() {
         return new Tab[]{
-            new Tab("passive", buildRules()),
-            new Tab("active policy", new ActiveScanPanel(ctx))
+            new Tab(I18n.t("passive"), buildRules()),
+            new Tab(I18n.t("active policy"), new ActiveScanPanel(ctx))
         };
     }
 
@@ -86,18 +88,18 @@ public class ScannerTool implements ToolModule {
         JPanel top = new JPanel(new BorderLayout(8, 0));
         top.setOpaque(false);
         top.setBorder(Ui.pad(8, 10, 8, 10));
-        JPanel left = Ui.row(Ui.label("Filter:"), filterField, Ui.button("Clear", "Clear the filter and show all rules"));
+        JPanel left = Ui.row(Ui.label(I18n.t("Filter:")), filterField, Ui.button(I18n.t("Clear"), I18n.t("Clear the filter and show all rules")));
         ((JButton) left.getComponent(2)).addActionListener(e -> { filterField.setText(""); applyFilter(); });
         top.add(left, BorderLayout.WEST);
         top.add(summary, BorderLayout.EAST);
 
-        JButton enableAll  = Ui.button("Enable all", "Enable all rules matching the current filter");
-        JButton disableAll = Ui.button("Disable all", "Disable all rules matching the current filter");
-        JButton setLow     = Ui.button("Threshold low", "Report on weaker evidence, more false positives");
-        JButton setMed     = Ui.button("Threshold medium", "The balanced setting");
-        JButton setHigh    = Ui.button("Threshold high", "Report only on strong evidence, more false negatives");
-        JButton setDef     = Ui.button("Threshold default", "Use each rule's own default");
-        JButton refresh    = Ui.button("Refresh", "Reload the rules from the engine");
+        JButton enableAll  = Ui.button(I18n.t("Enable all"), I18n.t("Enable all rules matching the current filter"));
+        JButton disableAll = Ui.button(I18n.t("Disable all"), I18n.t("Disable all rules matching the current filter"));
+        JButton setLow     = Ui.button(I18n.t("Threshold low"), I18n.t("Report on weaker evidence, more false positives"));
+        JButton setMed     = Ui.button(I18n.t("Threshold medium"), I18n.t("The balanced setting"));
+        JButton setHigh    = Ui.button(I18n.t("Threshold high"), I18n.t("Report only on strong evidence, more false negatives"));
+        JButton setDef     = Ui.button(I18n.t("Threshold default"), I18n.t("Use each rule's own default"));
+        JButton refresh    = Ui.button(I18n.t("Refresh"), I18n.t("Reload the rules from the engine"));
 
         enableAll.addActionListener(e -> bulkEnabled(true));
         disableAll.addActionListener(e -> bulkEnabled(false));
@@ -121,10 +123,10 @@ public class ScannerTool implements ToolModule {
         buttons.add(refresh);
 
         JTextArea note = Ui.note(
-            "Passive rules of the scan engine (ZAP). Disable a rule when it "
+            I18n.t("Passive rules of the scan engine (ZAP). Disable a rule when it "
             + "is not relevant, or adjust its alert threshold: low reports on weaker evidence and "
             + "finds more at the cost of false positives, high reports only on strong evidence. "
-            + "Changes apply to the engine that runs your scans.");
+            + "Changes apply to the engine that runs your scans."));
         note.setBorder(Ui.pad(0, 10, 4, 10));
 
         JPanel head = new JPanel();
@@ -158,10 +160,10 @@ public class ScannerTool implements ToolModule {
         loadStarted = true;
         ZapEngine ze = ZapEngine.shared();
         if (ze == null || !ze.available()) {
-            status.setText("Scan engine (ZAP) not installed. Run ./fetch-zap.sh to install it.");
+            status.setText(I18n.t("Scan engine (ZAP) not installed. Run ./fetch-zap.sh to install it."));
             return;
         }
-        status.setText("Starting scan engine and loading rules...");
+        status.setText(I18n.t("Starting scan engine and loading rules..."));
         new Thread(() -> {
             try {
                 ze.start();

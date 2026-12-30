@@ -1,5 +1,7 @@
 package opensuite.locator;
 
+
+import opensuite.i18n.I18n;
 import opensuite.core.HttpMessage;
 import opensuite.core.LogEntry;
 import opensuite.core.SuiteContext;
@@ -27,9 +29,9 @@ public final class ReferencesWindow extends JFrame {
     private final SuiteContext ctx;
     private final JTextField address = Ui.field("", 48);
     private final JComboBox<String> scope = Ui.combo(new String[]{FULL, SUITE_SCOPE});
-    private final JButton search = Ui.primaryButton("Search", "List the responses that link to this address or beneath it");
-    private final JButton inLocator = Ui.button("Open in Locator", "Run this search in the Locator tool");
-    private final JButton watch = Ui.button("Watch", "Keep this search running in the Locator on new traffic");
+    private final JButton search = Ui.primaryButton(I18n.t("Search"), I18n.t("List the responses that link to this address or beneath it"));
+    private final JButton inLocator = Ui.button(I18n.t("Open in Locator"), I18n.t("Run this search in the Locator tool"));
+    private final JButton watch = Ui.button(I18n.t("Watch"), I18n.t("Keep this search running in the Locator on new traffic"));
     private final JComboBox<String> tools = Ui.combo(new String[]{"All", "Proxy", "Repeater", "Intruder", "Scanner", "Extensions"});
     private final JLabel count = Ui.label(" ");
     private final List<LocatorSearch.Hit> hits = new ArrayList<>();
@@ -56,9 +58,9 @@ public final class ReferencesWindow extends JFrame {
         setDefaultCloseOperation(DISPOSE_ON_CLOSE);
         address.setText(url == null ? "" : url);
 
-        JLabel heading = new JLabel("References");
+        JLabel heading = new JLabel(I18n.t("References"));
         heading.setFont(Ui.BOLD);
-        JLabel what = Ui.label("Responses that link to this address, or to anything beneath it.");
+        JLabel what = Ui.label(I18n.t("Responses that link to this address, or to anything beneath it."));
         JPanel line = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
         line.setOpaque(false);
         line.add(heading);
@@ -74,12 +76,12 @@ public final class ReferencesWindow extends JFrame {
         field.add(actions, BorderLayout.EAST);
         JPanel options = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 0));
         options.setOpaque(false);
-        options.add(Ui.label("Tools:"));
+        options.add(Ui.label(I18n.t("Tools:")));
         options.add(tools);
         options.add(Box.createHorizontalStrut(8));
-        options.add(Ui.label("Scope:"));
+        options.add(Ui.label(I18n.t("Scope:")));
         options.add(scope);
-        JLabel results = new JLabel("Results");
+        JLabel results = new JLabel(I18n.t("Results"));
         results.setFont(Ui.BOLD);
         JPanel resultsLine = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
         resultsLine.setOpaque(false);
@@ -131,7 +133,7 @@ public final class ReferencesWindow extends JFrame {
         boolean inScope = SUITE_SCOPE.equals(scope.getSelectedItem());
         String tool = String.valueOf(tools.getSelectedItem());
         int run = ++runs;
-        count.setText("Searching...");
+        count.setText(I18n.t("Searching..."));
         LocatorSearch.Options o = new LocatorSearch.Options(LocatorSearch.Type.REFERENCES, url, false, false, false, LocatorSearch.Parts.ALL);
         Thread t = new Thread(() -> {
             List<LogEntry> items = ctx.store().all();

@@ -1,5 +1,7 @@
 package opensuite.extensions;
 
+
+import opensuite.i18n.I18n;
 import opensuite.ui.Glyphs;
 import opensuite.ui.Theme;
 import opensuite.ui.Ui;
@@ -76,7 +78,7 @@ public final class StorePanel extends JPanel {
                 + "The three dots hold the table's layout, Refresh list, and Import add-on file for a .zap file you already have.");
         // Filter at the left. Of Featured, Recently updated and the maker's own, the marketplace
         // says nothing of the first two, so the one that can be told is offered.
-        JButton filterButton = new JButton("Filter", Glyphs.funnel(15, Theme.TEXT));
+        JButton filterButton = new JButton(I18n.t("Filter"), Glyphs.funnel(15, Theme.TEXT));
         filterButton.setFont(Ui.PLAIN);
         filterButton.setFocusPainted(false);
         filterButton.setContentAreaFilled(false);
@@ -105,22 +107,22 @@ public final class StorePanel extends JPanel {
         filterSide.add(arrow);
 
         // The three dots: the table's layout, reading the list again, and an add-on file from disk.
-        JButton more = Glyphs.button(Glyphs.kebab(), "More actions", null);
+        JButton more = Glyphs.button(Glyphs.kebab(), I18n.t("More actions"), null);
         more.addActionListener(e -> {
             JPopupMenu m = new JPopupMenu();
-            JMenu layout = new JMenu("Table layout");
+            JMenu layout = new JMenu(I18n.t("Table layout"));
             layout.setFont(Ui.PLAIN);
             javax.swing.table.TableColumnModel cm = list.getColumnModel();
             for (int c = 0; c < model.getColumnCount(); c++) {
                 javax.swing.table.TableColumn col = cm.getColumn(list.convertColumnIndexToView(c));
                 int width = COLUMN_WIDTHS[c];
-                JCheckBoxMenuItem it = new JCheckBoxMenuItem(model.getColumnName(c), col.getMaxWidth() > 0);
+                JCheckBoxMenuItem it = new JCheckBoxMenuItem(Ui.headerText(model.getColumnName(c)), col.getMaxWidth() > 0);
                 it.setFont(Ui.PLAIN);
                 it.addActionListener(a -> showColumn(col, it.isSelected(), width));
                 layout.add(it);
             }
             layout.addSeparator();
-            JMenuItem restore = new JMenuItem("Restore default layout");
+            JMenuItem restore = new JMenuItem(I18n.t("Restore default layout"));
             restore.setFont(Ui.PLAIN);
             restore.addActionListener(a -> {
                 for (int c = 0; c < model.getColumnCount(); c++) showColumn(cm.getColumn(list.convertColumnIndexToView(c)), true, COLUMN_WIDTHS[c]);
@@ -128,11 +130,11 @@ public final class StorePanel extends JPanel {
             });
             layout.add(restore);
             m.add(layout);
-            JMenuItem again = new JMenuItem("Refresh list", Glyphs.restore(15, Theme.ICON));
+            JMenuItem again = new JMenuItem(I18n.t("Refresh list"), Glyphs.restore(15, Theme.ICON));
             again.setFont(Ui.PLAIN);
             again.addActionListener(a -> { all.clear(); all.addAll(Catalogue.load()); readInstalled(); filter(query); });
             m.add(again);
-            JMenuItem file = new JMenuItem("Import add-on file", Glyphs.download(15, Theme.ICON));
+            JMenuItem file = new JMenuItem(I18n.t("Import add-on file"), Glyphs.download(15, Theme.ICON));
             file.setFont(Ui.PLAIN);
             file.addActionListener(a -> importFile());
             m.add(file);
@@ -241,7 +243,7 @@ public final class StorePanel extends JPanel {
         actions.setOpaque(false);
         boolean busy = x.id().equals(installing);
         if (included.contains(x.id())) {
-            JButton b = Ui.primaryButton("Included", "This add-on is included with the engine");
+            JButton b = Ui.primaryButton(I18n.t("Included"), I18n.t("This add-on is included with the engine"));
             b.setEnabled(false);
             actions.add(b);
         } else {
@@ -315,7 +317,7 @@ public final class StorePanel extends JPanel {
         add(col, impactHead);
         JPanel impact = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 0));
         impact.setOpaque(false);
-        impact.add(Ui.label("Overall:"));
+        impact.add(Ui.label(I18n.t("Overall:")));
         impact.add(Ui.bold(x.impact().isBlank() ? "Not measured" : x.impact()));
         add(col, impact);
         return col;
@@ -325,7 +327,7 @@ public final class StorePanel extends JPanel {
         if (installing != null) return;
         // Its code runs in the engine, so it is asked first, as for an extension.
         int answer = JOptionPane.showConfirmDialog(this, "Download " + x.name() + " from the ZAP marketplace and add it to the scan engine?\n"
-                + "Anything it needs is downloaded too. Its code runs with your account's access.", "Install add-on",
+                + "Anything it needs is downloaded too. Its code runs with your account's access.", I18n.t("Install add-on"),
                 JOptionPane.OK_CANCEL_OPTION, JOptionPane.QUESTION_MESSAGE);
         if (answer != JOptionPane.OK_OPTION) return;
         installing = x.id();
@@ -358,7 +360,7 @@ public final class StorePanel extends JPanel {
         if (pick.showOpenDialog(this) != JFileChooser.APPROVE_OPTION) return;
         java.io.File f = pick.getSelectedFile();
         int answer = JOptionPane.showConfirmDialog(this, "Add " + f.getName() + " to the scan engine?\n"
-                + "Its code runs with your account's access. Only add a file from a maker you trust.", "Import add-on file",
+                + "Its code runs with your account's access. Only add a file from a maker you trust.", I18n.t("Import add-on file"),
                 JOptionPane.OK_CANCEL_OPTION, JOptionPane.WARNING_MESSAGE);
         if (answer != JOptionPane.OK_OPTION) return;
         try {
@@ -366,9 +368,9 @@ public final class StorePanel extends JPanel {
             outcomes.put(id, "Installed from " + f.getName() + "." + whenUsed());
             refresh();
             JOptionPane.showMessageDialog(this, ("Added " + id + ". It is listed on the Installed tab." + whenUsed()).strip(),
-                    "Import add-on file", JOptionPane.INFORMATION_MESSAGE);
+                    I18n.t("Import add-on file"), JOptionPane.INFORMATION_MESSAGE);
         } catch (java.io.IOException | RuntimeException e) {
-            JOptionPane.showMessageDialog(this, "Could not add it: " + e.getMessage(), "Import add-on file", JOptionPane.ERROR_MESSAGE);
+            JOptionPane.showMessageDialog(this, "Could not add it: " + e.getMessage(), I18n.t("Import add-on file"), JOptionPane.ERROR_MESSAGE);
         }
     }
 

@@ -1,5 +1,7 @@
 package opensuite.ui;
 
+
+import opensuite.i18n.I18n;
 import opensuite.core.ResourcePool;
 
 import javax.swing.*;
@@ -15,24 +17,24 @@ import java.awt.*;
  */
 public final class ResourcePoolPanel extends JPanel {
 
-    private final JRadioButton useExisting = Ui.radio("Use existing resource pool", true);
-    private final JRadioButton createNew = Ui.radio("Create new resource pool", false);
+    private final JRadioButton useExisting = Ui.radio(I18n.t("Use existing resource pool"), true);
+    private final JRadioButton createNew = Ui.radio(I18n.t("Create new resource pool"), false);
     private final PoolModel model = new PoolModel();
     private final JTable table = new JTable(model);
 
     private final JTextField name = Ui.field("");
-    private final JCheckBox limitConcurrent = Ui.check("Maximum concurrent requests:", false);
+    private final JCheckBox limitConcurrent = Ui.check(I18n.t("Maximum concurrent requests:"), false);
     private final JTextField concurrent = number("");
-    private final JCheckBox delayOn = Ui.check("Delay between requests:", false);
+    private final JCheckBox delayOn = Ui.check(I18n.t("Delay between requests:"), false);
     private final JTextField delayMs = number("");
-    private final JRadioButton fixed = Ui.radio("Fixed", true);
-    private final JRadioButton random = Ui.radio("With random variations", false);
-    private final JRadioButton increment = Ui.radio("Increase delay in increments of", false);
+    private final JRadioButton fixed = Ui.radio(I18n.t("Fixed"), true);
+    private final JRadioButton random = Ui.radio(I18n.t("With random variations"), false);
+    private final JRadioButton increment = Ui.radio(I18n.t("Increase delay in increments of"), false);
     private final JTextField incrementMs = number("");
-    private final JCheckBox throttleOn = Ui.check("Automatic throttling", false);
+    private final JCheckBox throttleOn = Ui.check(I18n.t("Automatic throttling"), false);
     private final JCheckBox t429 = Ui.check("429", true);
     private final JCheckBox t503 = Ui.check("503", false);
-    private final JCheckBox tOther = Ui.check("Other", false);
+    private final JCheckBox tOther = Ui.check(I18n.t("Other"), false);
     private final JTextField tOtherCodes = Ui.field("");
 
     public ResourcePoolPanel() { this("task"); }
@@ -74,11 +76,11 @@ public final class ResourcePoolPanel extends JPanel {
 
         JPanel nameRow = new JPanel(new BorderLayout(5, 0));
         nameRow.setOpaque(false);
-        nameRow.add(Ui.label("Name:"), BorderLayout.WEST);
+        nameRow.add(Ui.label(I18n.t("Name:")), BorderLayout.WEST);
         nameRow.add(name, BorderLayout.CENTER);
         Ui.sized(nameRow, 100);
 
-        JLabel csv = Ui.label("CSV format (e.g. 504,505)");
+        JLabel csv = Ui.label(I18n.t("CSV format (e.g. 504,505)"));
         csv.setBorder(Ui.pad(0, 34, 0, 0));
         Ui.sized(tOtherCodes, 214);
         JPanel csvField = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));

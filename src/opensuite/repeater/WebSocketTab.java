@@ -1,5 +1,7 @@
 package opensuite.repeater;
 
+
+import opensuite.i18n.I18n;
 import opensuite.core.Digests;
 import opensuite.core.HttpClient;
 import opensuite.core.HttpMessage;
@@ -95,13 +97,13 @@ public class WebSocketTab extends JPanel {
     private final JTextField search = Ui.searchField(18);
     /** Text (1) or binary (2): the type of the message last loaded into the editor, text otherwise. */
     private int sendOpcode = 0x1;
-    private final JButton send = Ui.primaryButton("Send", "Send the message");
-    private final JButton reconnect = Ui.button("Reconnect");
+    private final JButton send = Ui.primaryButton(I18n.t("Send"), I18n.t("Send the message"));
+    private final JButton reconnect = Ui.button(I18n.t("Reconnect"));
     private final JComboBox<String> direction = Ui.combo(new String[0]);
     private final JCheckBox nextReceived = Ui.check(NEXT_RECEIVED, true);   // ticked from the start
     /** On while the connection is open; turning it off closes it, on again reconnects. */
     private final opensuite.ui.SmallSwitch toggle = opensuite.ui.SmallSwitch.large(false);   // 42 by 24
-    private final JLabel idLabel = Ui.label("WebSocket ID:");
+    private final JLabel idLabel = Ui.label(I18n.t("WebSocket ID:"));
     /** The ID this tab's own connection was given, numbered with the proxy's connections; 0 before one. */
     private volatile int ownId;
     /** Builds the history row menu. Repeater sets it, since most of its items act on the tabs. */
@@ -216,12 +218,12 @@ public class WebSocketTab extends JPanel {
 
     /** The left half: the connection line, "Send WebSocket message" and the editor. */
     private JComponent sendSide() {
-        JButton pencil = Glyphs.button(Glyphs.headerPencil(Theme.TEXT), "Select WebSocket", this::selectWebSocket);
+        JButton pencil = Glyphs.button(Glyphs.headerPencil(Theme.TEXT), I18n.t("Select WebSocket"), this::selectWebSocket);
         pencil.setBorder(null);
-        JButton help = Glyphs.button(Glyphs.headerHelp(Theme.TEXT), "About WebSocket tabs", () ->
-                JOptionPane.showMessageDialog(this, "Edit a message in the left pane and click Send to send it on the connection.\n"
-                        + "The history on the right lists every message on the connection. Use the pencil to choose the connection.",
-                        "Repeater", JOptionPane.INFORMATION_MESSAGE));
+        JButton help = Glyphs.button(Glyphs.headerHelp(Theme.TEXT), I18n.t("About WebSocket tabs"), () ->
+                JOptionPane.showMessageDialog(this, I18n.t("Edit a message in the left pane and click Send to send it on the connection.\n"
+                        + "The history on the right lists every message on the connection. Use the pencil to choose the connection."),
+                        I18n.t("Repeater"), JOptionPane.INFORMATION_MESSAGE));
         help.setBorder(null);
         JPanel marks = new JPanel(new FlowLayout(FlowLayout.RIGHT, 0, 0));
         marks.setOpaque(false);
@@ -257,7 +259,7 @@ public class WebSocketTab extends JPanel {
         row.setOpaque(false);
         row.add(buttons, BorderLayout.WEST);
         row.add(nextReceived, BorderLayout.EAST);
-        JLabel title = new JLabel("Send WebSocket message");
+        JLabel title = new JLabel(I18n.t("Send WebSocket message"));
         title.setFont(Ui.HEADING);
         title.setForeground(Theme.TEXT);
         JPanel compose = new JPanel(new BorderLayout(0, 10));
@@ -293,7 +295,7 @@ public class WebSocketTab extends JPanel {
             }
         });
 
-        JButton more = Glyphs.button(Glyphs.kebab(), "More actions", null);
+        JButton more = Glyphs.button(Glyphs.kebab(), I18n.t("More actions"), null);
         more.setBorder(null);
         more.addActionListener(e -> {
             JPopupMenu m = new JPopupMenu();
@@ -306,7 +308,7 @@ public class WebSocketTab extends JPanel {
         tools.add(Box.createHorizontalStrut(10));
         tools.add(more);
         tools.add(Box.createRigidArea(new Dimension(0, Ui.tall(23))));
-        JLabel title = new JLabel("History");
+        JLabel title = new JLabel(I18n.t("History"));
         title.setFont(Ui.HEADING);
         title.setForeground(Theme.TEXT);
         JPanel head = new JPanel(new BorderLayout());
@@ -404,7 +406,7 @@ public class WebSocketTab extends JPanel {
         if (fc.showSaveDialog(this) != JFileChooser.APPROVE_OPTION) return;
         try { java.nio.file.Files.write(fc.getSelectedFile().toPath(), p); }
         catch (IOException ex) {
-            JOptionPane.showMessageDialog(this, "Could not write the file: " + ex.getMessage(), "Save selected text to file", JOptionPane.ERROR_MESSAGE);
+            JOptionPane.showMessageDialog(this, "Could not write the file: " + ex.getMessage(), I18n.t("Save selected text to file"), JOptionPane.ERROR_MESSAGE);
         }
     }
 
@@ -551,7 +553,7 @@ public class WebSocketTab extends JPanel {
         byte[] p = payload == null ? new byte[0] : payload;
         WebSocketConnection relay = attached;
         if (relay == null) {
-            status.setText("Sending to client needs an attached live connection");
+            status.setText(I18n.t("Sending to client needs an attached live connection"));
             return false;
         }
         return inject(relay, false, opcode, p);
@@ -571,7 +573,7 @@ public class WebSocketTab extends JPanel {
 
     private boolean inject(WebSocketConnection relay, boolean toServer, int opcode, byte[] p) {
         if (!relay.isOpen()) {
-            status.setText("Send failed: the connection is not open");
+            status.setText(I18n.t("Send failed: the connection is not open"));
             return false;
         }
         relayWriter.execute(() -> {
@@ -632,7 +634,7 @@ public class WebSocketTab extends JPanel {
         // Remember what was asked for, so Edit connection can show it and reconnect with changes.
         URI uri = webSocketUri(urlField.getText());
         if (uri == null) {
-            onEdt(() -> status.setText("Enter a ws:// or wss:// URL with a host"));
+            onEdt(() -> status.setText(I18n.t("Enter a ws:// or wss:// URL with a host")));
             return;
         }
         disconnect();   // clear any old connection first
@@ -965,7 +967,7 @@ public class WebSocketTab extends JPanel {
      */
     void selectWebSocket() {
         Window window = SwingUtilities.getWindowAncestor(this);
-        JDialog dlg = new JDialog(window, "Select WebSocket", JDialog.ModalityType.APPLICATION_MODAL);
+        JDialog dlg = new JDialog(window, I18n.t("Select WebSocket"), JDialog.ModalityType.APPLICATION_MODAL);
         List<WebSocketConnection> rows = new ArrayList<>(WebSocketConnection.seen());
         java.util.Collections.reverse(rows);
         java.time.format.DateTimeFormatter when = java.time.format.DateTimeFormatter.ofPattern("HH:mm:ss d MMM yyyy");
@@ -992,7 +994,7 @@ public class WebSocketTab extends JPanel {
             { setHorizontalAlignment(CENTER); }
         });
 
-        JButton cancel = Ui.button("Cancel"), fresh = Ui.button("New WebSocket"), clone = Ui.button("Clone"), attach = Ui.button("Attach");
+        JButton cancel = Ui.button(I18n.t("Cancel")), fresh = Ui.button(I18n.t("New WebSocket")), clone = Ui.button(I18n.t("Clone")), attach = Ui.button(I18n.t("Attach"));
         Runnable refresh = () -> {
             int r = list.getSelectedRow();
             WebSocketConnection w = r < 0 ? null : rows.get(r);
@@ -1027,7 +1029,7 @@ public class WebSocketTab extends JPanel {
             }
         });
 
-        JLabel note = Ui.label("Select a WebSocket to attach to or create a new one.");
+        JLabel note = Ui.label(I18n.t("Select a WebSocket to attach to or create a new one."));
         JPanel buttons = new JPanel(new FlowLayout(FlowLayout.RIGHT, 10, 0));
         buttons.setOpaque(false);
         buttons.add(cancel); buttons.add(fresh); buttons.add(clone); buttons.add(attach);
@@ -1051,16 +1053,16 @@ public class WebSocketTab extends JPanel {
         JPanel form = new JPanel(new GridLayout(0, 1, 0, 4));
         form.add(Ui.label("URL"));
         form.add(wsUrl);
-        form.add(Ui.label("Extra handshake headers (Name: value, comma-separated)"));
+        form.add(Ui.label(I18n.t("Extra handshake headers (Name: value, comma-separated)")));
         form.add(extra);
-        form.add(Ui.label("Sec-WebSocket-Protocol (comma-separated)"));
+        form.add(Ui.label(I18n.t("Sec-WebSocket-Protocol (comma-separated)")));
         form.add(protocols);
         Object[] options = {"Cancel", "Connect"};
-        int chosen = JOptionPane.showOptionDialog(this, form, "New WebSocket", JOptionPane.DEFAULT_OPTION,
+        int chosen = JOptionPane.showOptionDialog(this, form, I18n.t("New WebSocket"), JOptionPane.DEFAULT_OPTION,
                 JOptionPane.PLAIN_MESSAGE, null, options, options[1]);
         if (chosen != 1) return;
         if (webSocketUri(wsUrl.getText()) == null) {
-            JOptionPane.showMessageDialog(this, "Enter a ws:// or wss:// URL.", "New WebSocket", JOptionPane.WARNING_MESSAGE);
+            JOptionPane.showMessageDialog(this, I18n.t("Enter a ws:// or wss:// URL."), I18n.t("New WebSocket"), JOptionPane.WARNING_MESSAGE);
             return;
         }
         disconnect();

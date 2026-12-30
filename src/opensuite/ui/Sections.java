@@ -1,5 +1,7 @@
 package opensuite.ui;
 
+import opensuite.i18n.I18n;
+
 import javax.swing.*;
 import java.awt.*;
 import java.awt.geom.Path2D;
@@ -264,7 +266,8 @@ public final class Sections {
             gutter.add(second);
         }
 
-        JLabel heading = Ui.heading(title);
+        // Titles and descriptions are translated here, when drawn, so callers may pass the English text.
+        JLabel heading = Ui.heading(title == null ? null : I18n.t(title));
         JPanel head = new JPanel(new BorderLayout());
         head.setOpaque(false);
         // The row is 25px so that a badge can sit 5px down in it; the heading keeps to its top 22.
@@ -282,7 +285,7 @@ public final class Sections {
         content.add(head);
         if (description != null && !description.isBlank()) {
             content.add(gap(5));
-            content.add(text(description));
+            content.add(text(I18n.t(description)));
             // A body that opens with a lift() stands that much closer to the description.
             int lift = body.length > 0 && body[0] instanceof Lift l ? l.px : 0;
             content.add(gap(Math.max(0, 15 - lift)));
@@ -322,7 +325,7 @@ public final class Sections {
                 g2.dispose();
             }
         });
-        arrow.setToolTipText("Show more rows");
+        arrow.setToolTipText(I18n.t("Show more rows"));
         arrow.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
         JPanel row = new JPanel(new BorderLayout(4, 0));
         row.setOpaque(false);
@@ -334,7 +337,7 @@ public final class Sections {
             @Override public void mouseClicked(java.awt.event.MouseEvent e) {
                 grown = !grown;
                 table.setPreferredSize(new Dimension(width, grown ? height * 2 : height));
-                arrow.setToolTipText(grown ? "Show fewer rows" : "Show more rows");
+                arrow.setToolTipText(grown ? I18n.t("Show fewer rows") : I18n.t("Show more rows"));
                 for (Container c = row; c != null; c = c.getParent()) { c.invalidate(); }
                 row.revalidate();
                 Container top = row.getTopLevelAncestor();

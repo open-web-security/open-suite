@@ -273,6 +273,67 @@ public class HistoryFilter implements Serializable {
         return Character.toUpperCase(s.charAt(0)) + s.substring(1);
     }
 
+    /**
+     * {@link #summary()} as the filter bar shows it, in the interface language.
+     * The English summary itself stays as it is, because tests and the Organizer
+     * compare it with "Showing all items".
+     */
+    public String displaySummary() {
+        if (java.util.Locale.ENGLISH.getLanguage().equals(opensuite.i18n.I18n.locale().getLanguage())) return summary();
+        if (scriptMode) return opensuite.i18n.I18n.t("Script mode");
+        java.util.List<String> parts = new java.util.ArrayList<>();
+
+        java.util.List<String> items = new java.util.ArrayList<>();
+        if (inScopeOnly) items.add(opensuite.i18n.I18n.t("out of scope"));
+        if (hideNotFound) items.add(opensuite.i18n.I18n.t("not found"));
+        if (hideWithoutResponses) items.add(opensuite.i18n.I18n.t("unanswered"));
+        if (parameterisedOnly) items.add(opensuite.i18n.I18n.t("unparameterised"));
+        if (!items.isEmpty()) parts.add(opensuite.i18n.I18n.t("hiding {0} items", joinDisplay(items)));
+
+        java.util.List<String> methods = hiddenInOrder();
+        methods.replaceAll(m -> m.equals(OTHER_METHOD) ? opensuite.i18n.I18n.t("other-method") : m);
+        if (methods.size() == METHODS.size() + 1) parts.add(opensuite.i18n.I18n.t("hiding requests of every method"));
+        else if (!methods.isEmpty()) parts.add(opensuite.i18n.I18n.t("hiding {0} requests", joinDisplay(methods)));
+
+        java.util.List<String> content = new java.util.ArrayList<>();
+        if (!showHtml) content.add("HTML");
+        if (!showScript) content.add(opensuite.i18n.I18n.t("script"));
+        if (!showXml) content.add("XML");
+        if (!showJson) content.add("JSON");
+        if (!showCss) content.add("CSS");
+        if (!showImages) content.add(opensuite.i18n.I18n.t("image"));
+        if (!showOtherText) content.add(opensuite.i18n.I18n.t("other text"));
+        if (!showOtherBinary) content.add(opensuite.i18n.I18n.t("general binary"));
+        if (content.size() == 8) parts.add(opensuite.i18n.I18n.t("hiding all content types"));
+        else if (!content.isEmpty()) parts.add(opensuite.i18n.I18n.t("hiding {0} content", joinDisplay(content)));
+
+        java.util.List<String> codes = new java.util.ArrayList<>();
+        if (!show2xx) codes.add("2xx");
+        if (!show3xx) codes.add("3xx");
+        if (!show4xx) codes.add("4xx");
+        if (!show5xx) codes.add("5xx");
+        if (!codes.isEmpty()) parts.add(opensuite.i18n.I18n.t("hiding {0} responses", joinDisplay(codes)));
+
+        if (extShowOnlyOn && !extShowOnly.isBlank()) parts.add(opensuite.i18n.I18n.t("showing only {0} extensions", extShowOnly.replace(",", ", ")));
+        if (extHideOn && !extHide.isBlank()) parts.add(opensuite.i18n.I18n.t("hiding specific extensions"));
+        if (notesOnly) parts.add(opensuite.i18n.I18n.t("showing only items with notes"));
+        if (highlightedOnly) parts.add(opensuite.i18n.I18n.t("showing only highlighted items"));
+        if (listenerChosen()) parts.add(opensuite.i18n.I18n.t("showing only listener {0}", listenerPort.trim()));
+        if (searchTerm != null && !searchTerm.isBlank())
+            parts.add(opensuite.i18n.I18n.t(searchNegative ? "hiding items matching \"{0}\"" : "showing only items matching \"{0}\"", searchTerm));
+        if (hideEmptyFolders) parts.add(opensuite.i18n.I18n.t("hiding empty folders"));
+
+        if (parts.isEmpty()) return opensuite.i18n.I18n.t("Showing all items");
+        return String.join(opensuite.i18n.I18n.t("; "), parts);
+    }
+
+    /** List words the way the interface language joins them: "a, b and c", or "a、b和c". */
+    public static String joinDisplay(java.util.List<String> words) {
+        if (words.size() == 1) return words.get(0);
+        return String.join(opensuite.i18n.I18n.t(", "), words.subList(0, words.size() - 1))
+                + opensuite.i18n.I18n.t(" and ") + words.get(words.size() - 1);
+    }
+
     private static String join(java.util.List<String> words) {
         if (words.size() == 1) return words.get(0);
         return String.join(", ", words.subList(0, words.size() - 1)) + " and " + words.get(words.size() - 1);

@@ -1,5 +1,7 @@
 package opensuite.clickjack;
 
+
+import opensuite.i18n.I18n;
 import opensuite.ui.SystemClipboard;
 import opensuite.core.HttpMessage;
 import opensuite.core.HttpService;
@@ -33,10 +35,10 @@ public class ClickjackWindow extends JFrame {
         output.setFont(Ui.MONO);
         output.setEditable(false);
 
-        JButton gen = Ui.primaryButton("generate", "Build the clickjacking proof of concept");
-        JButton save = Ui.button("save...");
-        JButton copy = Ui.button("copy");
-        JButton open = Ui.button("open in browser", "Write to a temporary file and open it");
+        JButton gen = Ui.primaryButton(I18n.t("generate"), I18n.t("Build the clickjacking proof of concept"));
+        JButton save = Ui.button(I18n.t("save..."));
+        JButton copy = Ui.button(I18n.t("copy"));
+        JButton open = Ui.button(I18n.t("open in browser"), I18n.t("Write to a temporary file and open it"));
         gen.addActionListener(e -> generate());
         save.addActionListener(e -> save());
         copy.addActionListener(e -> copy());
@@ -50,11 +52,11 @@ public class ClickjackWindow extends JFrame {
         controls.add(gen); controls.add(save); controls.add(copy); controls.add(open);
 
         JPanel form = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 6));
-        form.add(Ui.label("target URL")); form.add(urlField);
-        form.add(Ui.label("overlay opacity %")); form.add(opacity);
-        form.add(Ui.label("offset x")); form.add(offsetX);
-        form.add(Ui.label("offset y")); form.add(offsetY);
-        form.add(Ui.label("decoy text")); form.add(decoy);
+        form.add(Ui.label(I18n.t("target URL"))); form.add(urlField);
+        form.add(Ui.label(I18n.t("overlay opacity %"))); form.add(opacity);
+        form.add(Ui.label(I18n.t("offset x"))); form.add(offsetX);
+        form.add(Ui.label(I18n.t("offset y"))); form.add(offsetY);
+        form.add(Ui.label(I18n.t("decoy text"))); form.add(decoy);
         urlField.setColumns(28);
         decoy.setColumns(14);
 

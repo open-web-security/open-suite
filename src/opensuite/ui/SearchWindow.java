@@ -1,5 +1,7 @@
 package opensuite.ui;
 
+
+import opensuite.i18n.I18n;
 import opensuite.core.*;
 
 import javax.swing.*;
@@ -14,16 +16,16 @@ public class SearchWindow extends JFrame {
 
     private final SuiteContext ctx;
     private final JTextField term = Ui.field("", 32);
-    private final JCheckBox caseSensitive = Ui.check("Case sensitive", false);
-    private final JCheckBox regex = Ui.check("Regex", false);
-    private final JCheckBox inScope = Ui.check("In-scope only", false);
-    private final JCheckBox negative = Ui.check("Negative search", false);
-    private final JCheckBox dynamic = Ui.check("Dynamic update", false);
-    private final JCheckBox reqHeaders = Ui.check("Request headers", true);
-    private final JCheckBox respHeaders = Ui.check("Response headers", true);
-    private final JCheckBox reqBody = Ui.check("Request body", true);
-    private final JCheckBox respBody = Ui.check("Response body", true);
-    private final JLabel count = Ui.label("0 results");
+    private final JCheckBox caseSensitive = Ui.check(I18n.t("Case sensitive"), false);
+    private final JCheckBox regex = Ui.check(I18n.t("Regex"), false);
+    private final JCheckBox inScope = Ui.check(I18n.t("In-scope only"), false);
+    private final JCheckBox negative = Ui.check(I18n.t("Negative search"), false);
+    private final JCheckBox dynamic = Ui.check(I18n.t("Dynamic update"), false);
+    private final JCheckBox reqHeaders = Ui.check(I18n.t("Request headers"), true);
+    private final JCheckBox respHeaders = Ui.check(I18n.t("Response headers"), true);
+    private final JCheckBox reqBody = Ui.check(I18n.t("Request body"), true);
+    private final JCheckBox respBody = Ui.check(I18n.t("Response body"), true);
+    private final JLabel count = Ui.label(I18n.t("0 results"));
     private final List<LogEntry> results = new ArrayList<>();
     private final Model model = new Model();
     private final JTable table = new JTable(model);
@@ -41,18 +43,18 @@ public class SearchWindow extends JFrame {
         root.setBorder(Ui.pad(10, 10, 10, 10));
 
         // Two groups under bold captions, as every other page sets its groups out.
-        JButton go = Ui.button("Go");
+        JButton go = Ui.button(I18n.t("Go"));
         JPanel termRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
         termRow.setOpaque(false);
         termRow.add(term); termRow.add(Box.createHorizontalStrut(5)); termRow.add(go);
         JPanel optionRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
         optionRow.setOpaque(false);
         for (JCheckBox c : new JCheckBox[]{ caseSensitive, regex, inScope, negative, dynamic }) { optionRow.add(c); optionRow.add(Box.createHorizontalStrut(12)); }
-        JPanel s = Sections.column(0, Sections.caption("Search"), termRow, optionRow);
+        JPanel s = Sections.column(0, Sections.caption(I18n.t("Search")), termRow, optionRow);
         JPanel locRow = new JPanel(new GridLayout(2, 2, 12, 2));
         locRow.setOpaque(false);
         locRow.add(reqHeaders); locRow.add(respHeaders); locRow.add(reqBody); locRow.add(respBody);
-        JPanel loc = Sections.column(0, Sections.caption("Locations"), locRow);
+        JPanel loc = Sections.column(0, Sections.caption(I18n.t("Locations")), locRow);
         JPanel north = new JPanel(new BorderLayout(30, 0));
         north.setOpaque(false);
         north.add(s, BorderLayout.WEST);
@@ -104,7 +106,7 @@ public class SearchWindow extends JFrame {
             if (regex.isSelected()) {
                 p = opensuite.core.GuardedPattern.forTerm(t, caseSensitive.isSelected());
                 if (p == null) {
-                    JOptionPane.showMessageDialog(this, "Invalid regex: " + t, "Search", JOptionPane.ERROR_MESSAGE);
+                    JOptionPane.showMessageDialog(this, "Invalid regex: " + t, I18n.t("Search"), JOptionPane.ERROR_MESSAGE);
                     return;
                 }
             }

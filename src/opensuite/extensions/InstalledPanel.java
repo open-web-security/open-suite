@@ -1,5 +1,7 @@
 package opensuite.extensions;
 
+
+import opensuite.i18n.I18n;
 import opensuite.ui.Glyphs;
 import opensuite.ui.Theme;
 import opensuite.ui.Ui;
@@ -42,8 +44,8 @@ public final class InstalledPanel extends JPanel {
     };
     private final JTextArea output = console();
     private final JTextArea errors = console();
-    private final JCheckBox loadedBox = Ui.check("Extension loaded", false);
-    private final JButton resume = Ui.button("Resume", "Start sending events to this extension again");
+    private final JCheckBox loadedBox = Ui.check(I18n.t("Extension loaded"), false);
+    private final JButton resume = Ui.button(I18n.t("Resume"), I18n.t("Start sending events to this extension again"));
 
     public InstalledPanel(ExtensionLoader loader) {
         super(new BorderLayout());
@@ -51,10 +53,10 @@ public final class InstalledPanel extends JPanel {
         setOpaque(true);
         setBackground(Theme.BG);
 
-        JButton add = Ui.button("Add", "Load an extension from a file");
-        JButton remove = Ui.button("Remove", "Unload the selected extension");
-        JButton up = Ui.button("Up");
-        JButton down = Ui.button("Down");
+        JButton add = Ui.button(I18n.t("Add"), I18n.t("Load an extension from a file"));
+        JButton remove = Ui.button(I18n.t("Remove"), I18n.t("Unload the selected extension"));
+        JButton up = Ui.button(I18n.t("Up"));
+        JButton down = Ui.button(I18n.t("Down"));
         // Nothing to remove or move until a row is picked.
         Runnable picked = () -> { boolean on = selected() != null; remove.setEnabled(on || selectedAddon() != null); up.setEnabled(on); down.setEnabled(on);
             LoadedExtension x = selected(); resume.setEnabled(x != null && x.unresponsive && x.module != null); };
@@ -125,7 +127,7 @@ public final class InstalledPanel extends JPanel {
 
         // The heading with the help mark at the far right, then the one-line
         // description with the search box at its right.
-        JLabel blurb = Ui.label("Extensions change how Open Suite behaves, with code of your own or from others.");
+        JLabel blurb = Ui.label(I18n.t("Extensions change how Open Suite behaves, with code of your own or from others."));
         blurb.setForeground(Theme.TEXT);
         JTextField find = Ui.searchField(18);
         javax.swing.table.TableRowSorter<DefaultTableModel> sorter = new opensuite.ui.NumberSorter<>(model);
@@ -142,7 +144,7 @@ public final class InstalledPanel extends JPanel {
         });
         find.setColumns(0);
         Ui.sized(find, Ui.fontGrowth() > 0 ? 230 : 233);
-        JButton help = Ui.helpButton("Extensions",
+        JButton help = Ui.helpButton(I18n.t("Extensions"),
                 "An extension is a jar whose classes implement the suite's tool-module contract, or a Python or Ruby file "
                 + "that sets extension (in Ruby, $extension) to an object that does. "
                 + "Loading an extension runs its entry point and adds the tabs and menus it declares.");
@@ -150,7 +152,7 @@ public final class InstalledPanel extends JPanel {
         help.setBorder(Ui.fontGrowth() > 0 ? Ui.pad(0, 0, 0, 1) : null);
         JPanel headRow = new JPanel(new BorderLayout());
         headRow.setOpaque(false);
-        JLabel title = Ui.heading("Open Suite extensions");
+        JLabel title = Ui.heading(I18n.t("Open Suite extensions"));
         title.setBorder(Ui.fontGrowth() > 0 ? Ui.pad(0, 0, 2, 0) : Ui.pad(1, 0, 1, 0));
         headRow.add(title, BorderLayout.WEST);
         headRow.add(help, BorderLayout.EAST);
@@ -229,9 +231,9 @@ public final class InstalledPanel extends JPanel {
         // These three are underlined in the text's own grey, not the accent.
         detail.putClientProperty(opensuite.ui.theme.FlatTabbedPaneUI.UNDERLINE,
                 Theme.dark ? new Color(0xBB, 0xBB, 0xBB) : new Color(0x4B, 0x4B, 0x4B));
-        detail.addTab("Details", detailsTab);
-        detail.addTab("Output", padded(Ui.scroll(output)));
-        detail.addTab("Errors", padded(Ui.scroll(errors)));
+        detail.addTab(I18n.t("Details"), detailsTab);
+        detail.addTab(I18n.t("Output"), padded(Ui.scroll(output)));
+        detail.addTab(I18n.t("Errors"), padded(Ui.scroll(errors)));
 
         add(detail, BorderLayout.CENTER);
         updateTotalImpact();
@@ -246,7 +248,7 @@ public final class InstalledPanel extends JPanel {
                 + "your network and everything in this project. It also loads again each\n"
                 + "time Open Suite starts, while its Auto-reload box is ticked.\n\n"
                 + "Load " + jar.getName() + " only if you trust where it came from.",
-                "Load extension", JOptionPane.DEFAULT_OPTION, JOptionPane.WARNING_MESSAGE, null,
+                I18n.t("Load extension"), JOptionPane.DEFAULT_OPTION, JOptionPane.WARNING_MESSAGE, null,
                 new Object[]{ "Load", "Cancel" }, "Cancel");
         return go == 0;
     }
@@ -340,7 +342,7 @@ public final class InstalledPanel extends JPanel {
         totalImpactWord.setForeground(Theme.TEXT);
         totalImpactBar = new Meter();
         strip.add(new JLabel(dial()));
-        strip.add(Ui.label("Total estimated system impact:"));
+        strip.add(Ui.label(I18n.t("Total estimated system impact:")));
         strip.add(totalImpactWord);
         strip.add(totalImpactBar);
         return strip;
@@ -420,9 +422,9 @@ public final class InstalledPanel extends JPanel {
             opensuite.engine.ZapEngine engine = opensuite.engine.ZapEngine.shared();
             String said = (also.isEmpty() ? "" : "Removed with it, since nothing else needs " + (also.size() == 1 ? "it" : "them") + ": " + String.join(", ", also) + ". ")
                     + (engine != null && engine.running() ? "The engine is running, so this takes effect when Open Suite is next started." : "");
-            if (!said.isBlank()) JOptionPane.showMessageDialog(this, said.strip(), "Remove add-on", JOptionPane.INFORMATION_MESSAGE);
+            if (!said.isBlank()) JOptionPane.showMessageDialog(this, said.strip(), I18n.t("Remove add-on"), JOptionPane.INFORMATION_MESSAGE);
         } catch (java.io.IOException | RuntimeException e) {
-            JOptionPane.showMessageDialog(this, "Could not remove it: " + e.getMessage(), "Remove add-on", JOptionPane.ERROR_MESSAGE);
+            JOptionPane.showMessageDialog(this, "Could not remove it: " + e.getMessage(), I18n.t("Remove add-on"), JOptionPane.ERROR_MESSAGE);
         }
         changed();
     }

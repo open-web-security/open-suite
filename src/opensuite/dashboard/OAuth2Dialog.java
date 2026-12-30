@@ -1,5 +1,7 @@
 package opensuite.dashboard;
 
+
+import opensuite.i18n.I18n;
 import opensuite.engine.ClientCredentialsSource;
 import opensuite.engine.TokenSource;
 import opensuite.ui.Theme;
@@ -38,12 +40,12 @@ final class OAuth2Dialog {
         JLabel result = Ui.label(" ");
         result.setForeground(Theme.MUTED);
         java.util.function.Supplier<Entry> typed = () -> new Entry(url.getText().strip(), id.getText().strip(), new String(secret.getPassword()), scopes.getText().strip());
-        JButton test = Ui.button("Get token", "Ask the token URL for a token now, to check the credentials");
+        JButton test = Ui.button(I18n.t("Get token"), I18n.t("Ask the token URL for a token now, to check the credentials"));
         test.addActionListener(e -> {
             Entry entry = typed.get();
-            if (!entry.complete()) { result.setText("Enter the token URL, the client id and the secret."); return; }
+            if (!entry.complete()) { result.setText(I18n.t("Enter the token URL, the client id and the secret.")); return; }
             test.setEnabled(false);
-            result.setText("Asking for a token ...");
+            result.setText(I18n.t("Asking for a token ..."));
             new Thread(() -> {
                 String said;
                 try {
@@ -54,7 +56,7 @@ final class OAuth2Dialog {
                 SwingUtilities.invokeLater(() -> { result.setText(shown); test.setEnabled(true); });
             }, "oauth2-get-token").start();
         });
-        JLabel plain = Ui.label("Warning: http sends the secret unencrypted. Use https.");
+        JLabel plain = Ui.label(I18n.t("Warning: http sends the secret unencrypted. Use https."));
         plain.setForeground(Theme.MUTED);
         plain.setVisible(plainHttp(url.getText()));
         url.getDocument().addDocumentListener(new javax.swing.event.DocumentListener() {
@@ -63,7 +65,7 @@ final class OAuth2Dialog {
             @Override public void removeUpdate(javax.swing.event.DocumentEvent e) { sync(); }
             @Override public void changedUpdate(javax.swing.event.DocumentEvent e) { sync(); }
         });
-        JPanel form = Ui.form("Token URL:", url, "Client id:", id, "Client secret:", secret, "Scopes:", scopes);
+        JPanel form = Ui.form(I18n.t("Token URL:"), url, I18n.t("Client id:"), id, I18n.t("Client secret:"), secret, I18n.t("Scopes:"), scopes);
         JPanel body = new JPanel(new BorderLayout(0, 6));
         body.setOpaque(false);
         body.add(form, BorderLayout.CENTER);
@@ -76,7 +78,7 @@ final class OAuth2Dialog {
         notes.add(plain, BorderLayout.NORTH);
         notes.add(south, BorderLayout.SOUTH);
         body.add(notes, BorderLayout.SOUTH);
-        if (JOptionPane.showConfirmDialog(parent, body, "OAuth2 client credentials", JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE)
+        if (JOptionPane.showConfirmDialog(parent, body, I18n.t("OAuth2 client credentials"), JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE)
                 != JOptionPane.OK_OPTION) return null;
         return typed.get();
     }

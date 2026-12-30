@@ -1,5 +1,7 @@
 package opensuite.extensions;
 
+import opensuite.i18n.I18n;
+
 import opensuite.core.SuiteContext;
 import opensuite.core.ToolModule;
 import opensuite.ui.SettingsDialog;
@@ -64,12 +66,12 @@ public class ExtensionsTool implements ToolModule {
             scanChecks.showTab();
         });
         return new Tab[]{
-                new Tab("Installed", new InstalledPanel(extensions)),
-                new Tab("Store", new StorePanel()),
+                new Tab(I18n.t("Installed"), new InstalledPanel(extensions)),
+                new Tab(I18n.t("Store"), new StorePanel()),
                 new Tab("APIs", new ApisPanel(ctx == null ? null : ctx.settings())),
-                new Tab("Custom scan checks", scanChecks),
-                new Tab("Script library", library),
-                new Tab("Extensions settings", settings),
+                new Tab(I18n.t("Custom scan checks"), scanChecks),
+                new Tab(I18n.t("Script library"), library),
+                new Tab(I18n.t("Extensions settings"), settings),
         };
     }
 }

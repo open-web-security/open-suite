@@ -1,5 +1,7 @@
 package opensuite.proxy;
 
+
+import opensuite.i18n.I18n;
 import opensuite.ui.Ui;
 
 import javax.swing.*;
@@ -44,14 +46,14 @@ final class InterceptRuleDialog {
         });
 
         JPanel body = Ui.form(
-                "Boolean operator:", Ui.natural(op),
-                "Match type:", Ui.natural(item),
-                "Relationship:", Ui.natural(rel),
-                "Condition:", condition);
+                I18n.t("Boolean operator:"), Ui.natural(op),
+                I18n.t("Match type:"), Ui.natural(item),
+                I18n.t("Relationship:"), Ui.natural(rel),
+                I18n.t("Condition:"), condition);
         body.setBorder(Ui.pad(10, 12, 10, 12));
 
         int ok = JOptionPane.showConfirmDialog(parent, body,
-                existing == null ? "Add interception rule" : "Edit interception rule",
+                existing == null ? I18n.t("Add interception rule") : I18n.t("Edit interception rule"),
                 JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE);
         if (ok != JOptionPane.OK_OPTION) return null;
 

@@ -1,5 +1,7 @@
 package opensuite.intruder;
 
+
+import opensuite.i18n.I18n;
 import opensuite.ui.Ui;
 
 import javax.swing.*;
@@ -14,8 +16,8 @@ import java.util.List;
  */
 class NullPayloadsGenerator extends AbstractGenerator {
 
-    private final JRadioButton fixed      = Ui.radio("generate", true);
-    private final JRadioButton indefinite = Ui.radio("continue indefinitely", false);
+    private final JRadioButton fixed      = Ui.radio(I18n.t("generate"), true);
+    private final JRadioButton indefinite = Ui.radio(I18n.t("continue indefinitely"), false);
     private final JTextField countField = Ui.shortField("100");
     private final JPanel panel;
 
@@ -30,7 +32,7 @@ class NullPayloadsGenerator extends AbstractGenerator {
             public void changedUpdate(DocumentEvent e) { fire(); }
         });
         panel = Ui.vbox(
-                Ui.row(fixed, countField, Ui.label("payloads")),
+                Ui.row(fixed, countField, Ui.label(I18n.t("payloads"))),
                 Ui.row(indefinite));
     }
 

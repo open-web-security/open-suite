@@ -1,5 +1,7 @@
 package opensuite.ui;
 
+
+import opensuite.i18n.I18n;
 import opensuite.core.Issue;
 import opensuite.core.SuiteContext;
 
@@ -51,13 +53,13 @@ public final class IssueMenu {
         for (Issue i : chosen) allFalse &= i.falsePositive();
         add(m, "Report selected " + many, () -> opensuite.report.Export.reportDialog(ctx.frame(), chosen, "opensuite-report"));
         m.addSeparator();
-        JMenu sev = new JMenu("Set severity");
+        JMenu sev = new JMenu(I18n.t("Set severity"));
         sev.setFont(Ui.PLAIN);
-        JMenuItem fp = new JMenuItem("False positive");
+        JMenuItem fp = new JMenuItem(I18n.t("False positive"));
         fp.setFont(Ui.PLAIN);
         fp.setEnabled(!allFalse);
         fp.addActionListener(e -> { for (Issue i : chosen) i.setFalsePositive(true); ctx.issuesChanged(); });
-        JMenuItem real = new JMenuItem("As reported");
+        JMenuItem real = new JMenuItem(I18n.t("As reported"));
         real.setFont(Ui.PLAIN);
         boolean anyFalse = false;
         for (Issue i : chosen) anyFalse |= i.falsePositive();

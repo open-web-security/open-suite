@@ -1,5 +1,7 @@
 package opensuite.intruder;
 
+
+import opensuite.i18n.I18n;
 import opensuite.core.HttpMode;
 import opensuite.core.HttpService;
 import opensuite.core.SuiteContext;
@@ -54,11 +56,11 @@ public class IntruderTool implements ToolModule {
         }
 
         private JPanel payloadsIntro() {
-            JButton close = Ui.button("Close");
+            JButton close = Ui.button(I18n.t("Close"));
             close.addActionListener(e -> { introClosed = true; showPayloadPane(); });
-            JButton more = Ui.primaryButton("Learn more", "Open the project documentation");
+            JButton more = Ui.primaryButton(I18n.t("Learn more"), I18n.t("Open the project documentation"));
             more.addActionListener(e -> opensuite.ui.EmptyState.openDocs());
-            JLabel never = new JLabel("Don't show this again");
+            JLabel never = new JLabel(I18n.t("Don't show this again"));
             never.setFont(Ui.PLAIN);
             never.setForeground(opensuite.ui.Theme.ACCENT);
             never.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
@@ -69,8 +71,8 @@ public class IntruderTool implements ToolModule {
                     showPayloadPane();
                 }
             });
-            JPanel p = opensuite.ui.EmptyState.of(opensuite.ui.EmptyState.art(0.85), 33, "Payloads",
-                    "To begin, highlight the part of the request or target that payloads should replace, then click \u0001Add \u00a7\u0002 to set a payload position.",
+            JPanel p = opensuite.ui.EmptyState.of(opensuite.ui.EmptyState.art(0.85), 33, I18n.t("Payloads"),
+                    I18n.t("To begin, highlight the part of the request or target that payloads should replace, then click \u0001Add \u00a7\u0002 to set a payload position."),
                     239, opensuite.ui.Theme.BG, close, more);
             return opensuite.ui.EmptyState.withFooter(p, never, 30);
         }
@@ -100,9 +102,9 @@ public class IntruderTool implements ToolModule {
             positions.setTargetRow(target);
 
             JSplitPane split = opensuite.ui.SideDock.build(positions, java.util.List.of(
-                    new opensuite.ui.SideDock.Item("Payloads", payloadPane, opensuite.ui.Glyphs.section(18, opensuite.ui.Theme.TEXT)),
-                    new opensuite.ui.SideDock.Item("Resource pool", resourcePool, opensuite.ui.Glyphs.clock(18, opensuite.ui.Theme.TEXT)),
-                    new opensuite.ui.SideDock.Item("Settings", options, opensuite.ui.Glyphs.gear(18, opensuite.ui.Theme.TEXT))),
+                    new opensuite.ui.SideDock.Item(I18n.t("Payloads"), payloadPane, opensuite.ui.Glyphs.section(18, opensuite.ui.Theme.TEXT)),
+                    new opensuite.ui.SideDock.Item(I18n.t("Resource pool"), resourcePool, opensuite.ui.Glyphs.clock(18, opensuite.ui.Theme.TEXT)),
+                    new opensuite.ui.SideDock.Item(I18n.t("Settings"), options, opensuite.ui.Glyphs.gear(18, opensuite.ui.Theme.TEXT))),
                     leftSide[0], startCollapsed, "Intruder settings", () -> {
                         if (ctx != null) opensuite.ui.SettingsDialog.open(SwingUtilities.getWindowAncestor(this), ctx, "Intruder");
                     });
@@ -266,7 +268,7 @@ public class IntruderTool implements ToolModule {
         pages.setOpaque(false);
         pages.add(opensuite.ui.TabStrip.wrap(tabs, () -> newTab(null)), "tabs");
         pages.add(new opensuite.ui.ToolIntro("Intruder",
-                "Set up automated attacks that send one request over and over, each time with chosen values swapped for payloads from your lists.",
+                I18n.t("Set up automated attacks that send one request over and over, each time with chosen values swapped for payloads from your lists."),
                 opensuite.ui.ToolIntro.volley(), 48, 306, this::closeIntro, () -> {
                     ctx.settings().setBool(INTRO_HIDDEN, true);
                     closeIntro();
@@ -403,7 +405,7 @@ public class IntruderTool implements ToolModule {
         fc.setSelectedFile(new java.io.File("intruder-attack-config.properties"));
         if (fc.showSaveDialog(ctx.frame()) != JFileChooser.APPROVE_OPTION) return;
         try { java.nio.file.Files.writeString(fc.getSelectedFile().toPath(), configText(t.config())); }
-        catch (java.io.IOException e) { JOptionPane.showMessageDialog(ctx.frame(), "Could not save: " + e.getMessage(), "Save attack config", JOptionPane.ERROR_MESSAGE); }
+        catch (java.io.IOException e) { JOptionPane.showMessageDialog(ctx.frame(), "Could not save: " + e.getMessage(), I18n.t("Save attack config"), JOptionPane.ERROR_MESSAGE); }
     }
 
     private void loadConfigFromFile() {
@@ -413,17 +415,17 @@ public class IntruderTool implements ToolModule {
         if (fc.showOpenDialog(ctx.frame()) != JFileChooser.APPROVE_OPTION) return;
         try {
             java.util.Map<String, String> m = configFrom(java.nio.file.Files.readString(fc.getSelectedFile().toPath()));
-            if (m.isEmpty()) { JOptionPane.showMessageDialog(ctx.frame(), "The file does not contain an attack configuration.", "Load attack config", JOptionPane.WARNING_MESSAGE); return; }
+            if (m.isEmpty()) { JOptionPane.showMessageDialog(ctx.frame(), I18n.t("The file does not contain an attack configuration."), I18n.t("Load attack config"), JOptionPane.WARNING_MESSAGE); return; }
             t.applyConfig(m);
         } catch (java.io.IOException e) {
-            JOptionPane.showMessageDialog(ctx.frame(), "Could not read: " + e.getMessage(), "Load attack config", JOptionPane.ERROR_MESSAGE);
+            JOptionPane.showMessageDialog(ctx.frame(), "Could not read: " + e.getMessage(), I18n.t("Load attack config"), JOptionPane.ERROR_MESSAGE);
         }
     }
 
     private void saveConfigToLibrary() {
         AttackTab t = current();
         if (t == null) return;
-        String name = JOptionPane.showInputDialog(ctx.frame(), "Name for this attack configuration", "Save attack config", JOptionPane.PLAIN_MESSAGE);
+        String name = JOptionPane.showInputDialog(ctx.frame(), I18n.t("Name for this attack configuration"), I18n.t("Save attack config"), JOptionPane.PLAIN_MESSAGE);
         if (name == null || name.isBlank()) return;
         opensuite.ui.LibraryDialog.write(CONFIG_KIND, name.trim(), configText(t.config()));
     }
@@ -448,13 +450,13 @@ public class IntruderTool implements ToolModule {
 
     private void choosePayloadLists() {
         opensuite.core.Settings s = ctx.settings();
-        Object[] options = { "Use the built-in lists", "Choose a directory...", "Cancel" };
+        Object[] options = { I18n.t("Use the built-in lists"), I18n.t("Choose a directory..."), I18n.t("Cancel") };
         String dir = s.get(IntruderSettingsPanel.LISTS_DIR, "");
         boolean custom = "custom".equals(s.get(IntruderSettingsPanel.LISTS, "builtin")) && !dir.isBlank();
         int pick = JOptionPane.showOptionDialog(ctx.frame(),
                 "Predefined payload lists are loaded from " + (custom ? dir : "the built-in lists") + ".\n"
               + "Each text file in a custom directory is offered as a list, one payload per line.",
-                "Configure predefined payload lists", JOptionPane.DEFAULT_OPTION, JOptionPane.PLAIN_MESSAGE, null, options, options[2]);
+                I18n.t("Configure predefined payload lists"), JOptionPane.DEFAULT_OPTION, JOptionPane.PLAIN_MESSAGE, null, options, options[2]);
         if (pick == 0) { s.set(IntruderSettingsPanel.LISTS, "builtin"); return; }
         if (pick != 1) return;
         JFileChooser fc = new opensuite.ui.FileChooser(dir.isBlank() ? null : new java.io.File(dir));
@@ -479,17 +481,17 @@ public class IntruderTool implements ToolModule {
     private void fillMenu(JMenu menu) {
         menu.removeAll();
         AttackTab cur = current();
-        menu.add(item("Start attack", () -> { if (current() != null) startAttack(current()); }));
-        menu.add(item("Open saved attack", () -> ResultsWindow.openSaved(ctx, ctx.frame())));
-        menu.add(item("Send to Repeater", this::sendToRepeater));
+        menu.add(item(I18n.t("Start attack"), () -> { if (current() != null) startAttack(current()); }));
+        menu.add(item(I18n.t("Open saved attack"), () -> ResultsWindow.openSaved(ctx, ctx.frame())));
+        menu.add(item(I18n.t("Send to Repeater"), this::sendToRepeater));
         menu.addSeparator();
         JMenu save = sub("Save attack config");
-        save.add(item("To file", this::saveConfigToFile));
-        save.add(item("To configuration library", this::saveConfigToLibrary));
+        save.add(item(I18n.t("To file"), this::saveConfigToFile));
+        save.add(item(I18n.t("To configuration library"), this::saveConfigToLibrary));
         menu.add(save);
         JMenu load = sub("Load attack config");
-        load.add(item("From file", this::loadConfigFromFile));
-        load.add(item("From configuration library", this::loadConfigFromLibrary));
+        load.add(item(I18n.t("From file"), this::loadConfigFromFile));
+        load.add(item(I18n.t("From configuration library"), this::loadConfigFromLibrary));
         menu.add(load);
         JMenu copy = sub("Copy attack config");
         for (AttackTab t : attackTabs()) {
@@ -497,7 +499,7 @@ public class IntruderTool implements ToolModule {
             copy.add(item("To tab " + tabs.getTitleAt(tabs.indexOfComponent(t)), () -> { if (current() != null) t.applyConfig(current().config()); }));
         }
         if (copy.getItemCount() > 0) copy.addSeparator();
-        copy.add(item("To a new tab", () -> {
+        copy.add(item(I18n.t("To a new tab"), () -> {
             AttackTab from = current();
             if (from == null) return;
             java.util.Map<String, String> config = from.config();
@@ -514,8 +516,8 @@ public class IntruderTool implements ToolModule {
                 "Replace base parameter value", "Append to base parameter value");
         menu.add(auto);
         menu.addSeparator();
-        menu.add(item("Configure predefined payload lists", this::choosePayloadLists));
-        menu.add(item("Close attack results preferences", () -> opensuite.ui.SettingsDialog.open(
+        menu.add(item(I18n.t("Configure predefined payload lists"), this::choosePayloadLists));
+        menu.add(item(I18n.t("Close attack results preferences"), () -> opensuite.ui.SettingsDialog.open(
                 ctx.frame() instanceof Window w ? w : null, ctx, "Intruder")));
         for (int k = 0; k < menu.getItemCount(); k++) {
             JMenuItem mi = menu.getItem(k);
@@ -552,18 +554,18 @@ public class IntruderTool implements ToolModule {
             String why = positionCount == 0 ? "No payload positions defined." : s.problem(positions.attackType());
             // Nothing is sent from a chain that cannot run, so this is not one of the problems that can be ignored.
             if (why != null) {
-                JOptionPane.showMessageDialog(ctx.frame(), why, "Payload set", JOptionPane.WARNING_MESSAGE);
+                JOptionPane.showMessageDialog(ctx.frame(), why, I18n.t("Payload set"), JOptionPane.WARNING_MESSAGE);
                 return;
             }
         }
         String tooMany = ChainRun.problem(positions.attackType(), chains);
         if (tooMany != null) {
-            JOptionPane.showMessageDialog(ctx.frame(), tooMany, "Payload set", JOptionPane.WARNING_MESSAGE);
+            JOptionPane.showMessageDialog(ctx.frame(), tooMany, I18n.t("Payload set"), JOptionPane.WARNING_MESSAGE);
             return;
         }
         String badCopy = CopiedPayloads.problem(sets, positions.attackType());
         if (badCopy != null) {
-            JOptionPane.showMessageDialog(ctx.frame(), badCopy, "Payload set", JOptionPane.WARNING_MESSAGE);
+            JOptionPane.showMessageDialog(ctx.frame(), badCopy, I18n.t("Payload set"), JOptionPane.WARNING_MESSAGE);
             return;
         }
         final int[] copies = CopiedPayloads.sources(sets);

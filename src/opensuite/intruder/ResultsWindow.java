@@ -1,5 +1,7 @@
 package opensuite.intruder;
 
+
+import opensuite.i18n.I18n;
 import opensuite.core.HttpMessage;
 import opensuite.core.HttpService;
 import opensuite.core.SuiteContext;
@@ -40,7 +42,7 @@ public class ResultsWindow extends JFrame {
     private final List<Result> rows = new ArrayList<>();
 
     private final opensuite.ui.MessagePair pair;
-    private final JLabel status = Ui.label("Waiting");
+    private final JLabel status = Ui.label(I18n.t("Waiting"));
     private final ThinBar progress = new ThinBar();
     private java.util.function.Consumer<Boolean> pauseControl;
     private Runnable repeat;
@@ -65,7 +67,7 @@ public class ResultsWindow extends JFrame {
     private final JPanel mainView = new JPanel(new BorderLayout());
     private final JButton captureButton = Ui.filterButton();
     private final JButton viewButton = Ui.filterButton();
-    private final JCheckBox applyCapture = Ui.switchBox("Apply capture filter", false);
+    private final JCheckBox applyCapture = Ui.switchBox(I18n.t("Apply capture filter"), false);
 
     public ResultsWindow(SuiteContext ctx, int attackNumber, ResponseGrep grep, HttpService svc) {
         this(ctx, attackNumber + ". Intruder attack of " + (svc == null ? "" : svc.url()), grep.columnNames(), grep.columnClasses(), false);
@@ -122,7 +124,7 @@ public class ResultsWindow extends JFrame {
         table.setRowSorter(new opensuite.ui.NumberSorter<>(table.getModel()));
         // Newest first, so the latest result is on the top row while an attack runs.
         table.getRowSorter().setSortKeys(List.of(new javax.swing.RowSorter.SortKey(0, javax.swing.SortOrder.DESCENDING)));
-        table.getTableHeader().setToolTipText("Click a column header to sort by that column");
+        table.getTableHeader().setToolTipText(I18n.t("Click a column header to sort by that column"));
         opensuite.ui.RowSelection.watch(table, r -> r >= 0 && r < rows.size() ? rows.get(r) : null, this::showSelected);
         int[] widths = new int[cols.size()];
         int[] measured = { 159, 397, 191, 180, 162, 162, 127, 127, 159, 200, 398 };
@@ -157,12 +159,12 @@ public class ResultsWindow extends JFrame {
         // applies it, then what is shown, with the table's menu.
         captureButton.addActionListener(e -> askFilter(true));
         viewButton.addActionListener(e -> askFilter(false));
-        applyCapture.setToolTipText("Store only results that match the capture filter");
+        applyCapture.setToolTipText(I18n.t("Store only results that match the capture filter"));
         applyCapture.setBorder(Ui.pad(0, 2, 0, 0));
         applyCapture.setPreferredSize(new Dimension(applyCapture.getPreferredSize().width, Ui.tall(22)));
         JPanel captureBar = Ui.filterBar(captureButton, applyCapture);
         captureBar.setBorder(Ui.pad(10, 20, 5, 19));
-        JButton kebab = opensuite.ui.Glyphs.menuButton("Columns", this::columnMenu);
+        JButton kebab = opensuite.ui.Glyphs.menuButton(I18n.t("Columns"), this::columnMenu);
         kebab.setBorder(Ui.pad(3, 10, 3, 0));
         kebab.setPreferredSize(new Dimension(kebab.getPreferredSize().width, Ui.tall(22)));
         JPanel viewBar = Ui.filterBar(viewButton, kebab);
@@ -252,9 +254,9 @@ public class ResultsWindow extends JFrame {
 
         body.remove(mainView);
         body.add(opensuite.ui.SideDock.build(mainView, List.of(
-                new opensuite.ui.SideDock.Item("Payloads", payloads, opensuite.ui.Glyphs.section(18, opensuite.ui.Theme.TEXT)),
-                new opensuite.ui.SideDock.Item("Resource pool", pool, opensuite.ui.Glyphs.clock(18, opensuite.ui.Theme.TEXT)),
-                new opensuite.ui.SideDock.Item("Settings", options, opensuite.ui.Glyphs.gear(18, opensuite.ui.Theme.TEXT))),
+                new opensuite.ui.SideDock.Item(I18n.t("Payloads"), payloads, opensuite.ui.Glyphs.section(18, opensuite.ui.Theme.TEXT)),
+                new opensuite.ui.SideDock.Item(I18n.t("Resource pool"), pool, opensuite.ui.Glyphs.clock(18, opensuite.ui.Theme.TEXT)),
+                new opensuite.ui.SideDock.Item(I18n.t("Settings"), options, opensuite.ui.Glyphs.gear(18, opensuite.ui.Theme.TEXT))),
                 false, true, 520, "Intruder settings", () -> {
                     if (suite != null) opensuite.ui.SettingsDialog.open(this, suite, "Intruder");
                 }), BorderLayout.CENTER);
@@ -282,7 +284,7 @@ public class ResultsWindow extends JFrame {
 
     /** The line under the title bar: a mark that brings the main window forward, the attack's name, and its menus. */
     private JComponent buildHeader(String title) {
-        JButton back = opensuite.ui.Glyphs.button(backMark(), "Show the main window", () -> {
+        JButton back = opensuite.ui.Glyphs.button(backMark(), I18n.t("Show the main window"), () -> {
             if (suite != null && suite.frame() != null) suite.frame().toFront();
         });
         back.setBorder(BorderFactory.createEmptyBorder());
@@ -297,7 +299,7 @@ public class ResultsWindow extends JFrame {
 
         JButton attack = dropButton("Attack", 104, this::attackItems);
         JButton save = dropButton("Save", 91, this::saveItems);
-        JButton help = opensuite.ui.Glyphs.button(opensuite.ui.Glyphs.help(), "About attack results",
+        JButton help = opensuite.ui.Glyphs.button(opensuite.ui.Glyphs.help(), I18n.t("About attack results"),
                 opensuite.ui.EmptyState::openDocs);
         help.setBorder(BorderFactory.createEmptyBorder());
         JPanel east = new JPanel(new FlowLayout(FlowLayout.RIGHT, 0, 0));
@@ -397,15 +399,15 @@ public class ResultsWindow extends JFrame {
                     pauseControl.accept(paused);
                     status.setText(paused ? "Paused" : "Running");
                 }),
-                item("Repeat", repeat != null, () -> repeat.run()));
+                item(I18n.t("Repeat"), repeat != null, () -> repeat.run()));
     }
 
     private List<JMenuItem> saveItems() {
         return List.of(
-                item("Results table", true, this::exportCsv),
-                item("Server responses", true, this::saveResponses),
-                item("Attack configuration", attackConfig != null, this::saveConfiguration),
-                item("Project File", true, this::saveWithProject));
+                item(I18n.t("Results table"), true, this::exportCsv),
+                item(I18n.t("Server responses"), true, this::saveResponses),
+                item(I18n.t("Attack configuration"), attackConfig != null, this::saveConfiguration),
+                item(I18n.t("Project File"), true, this::saveWithProject));
     }
 
     /** The attack tab's configuration, kept for Save > Attack configuration. */
@@ -429,7 +431,7 @@ public class ResultsWindow extends JFrame {
             }
             status.setText("Saved " + kept + " responses to " + fc.getSelectedFile().getName());
         } catch (Exception ex) {
-            JOptionPane.showMessageDialog(this, "Could not save the responses: " + ex.getMessage(), "Save server responses", JOptionPane.ERROR_MESSAGE);
+            JOptionPane.showMessageDialog(this, "Could not save the responses: " + ex.getMessage(), I18n.t("Save server responses"), JOptionPane.ERROR_MESSAGE);
         }
     }
 
@@ -444,7 +446,7 @@ public class ResultsWindow extends JFrame {
             props.store(w, getTitle());
             status.setText("Saved the configuration to " + fc.getSelectedFile().getName());
         } catch (Exception ex) {
-            JOptionPane.showMessageDialog(this, "Could not save the configuration: " + ex.getMessage(), "Save attack configuration", JOptionPane.ERROR_MESSAGE);
+            JOptionPane.showMessageDialog(this, "Could not save the configuration: " + ex.getMessage(), I18n.t("Save attack configuration"), JOptionPane.ERROR_MESSAGE);
         }
     }
 
@@ -501,14 +503,14 @@ public class ResultsWindow extends JFrame {
         JPopupMenu m = new JPopupMenu();
         for (javax.swing.table.TableColumn col : allColumns) {
             // A tick box before each name, as on a form, not the menu's bare tick.
-            JMenuItem it = new JMenuItem(String.valueOf(col.getHeaderValue()), UIManager.getIcon("CheckBox.icon"));
+            JMenuItem it = new JMenuItem(Ui.headerText(col.getHeaderValue()), UIManager.getIcon("CheckBox.icon"));
             it.setSelected(shown(col));
             it.setIconTextGap(8);
             it.setFont(Ui.PLAIN);
             it.addActionListener(e -> setShown(col, !shown(col)));
             m.add(it);
         }
-        JMenuItem restore = new JMenuItem("Restore default", opensuite.ui.Glyphs.restore(14, opensuite.ui.Theme.TEXT));
+        JMenuItem restore = new JMenuItem(I18n.t("Restore default"), opensuite.ui.Glyphs.restore(14, opensuite.ui.Theme.TEXT));
         restore.setFont(Ui.PLAIN);
         restore.addActionListener(e -> defaultColumns());
         m.add(restore);
@@ -530,8 +532,8 @@ public class ResultsWindow extends JFrame {
     }
 
     private void describeFilters() {
-        captureButton.setText("Capture filter: " + captureFilter.summary("Capturing all items"));
-        viewButton.setText("View filter: " + viewFilter.summary("Showing all items"));
+        captureButton.setText(I18n.t("Capture filter: {0}", captureFilter.displaySummary("Capturing all items")));
+        viewButton.setText(I18n.t("View filter: {0}", viewFilter.displaySummary("Showing all items")));
     }
 
     /** Whether the capture filter, when it is applied, keeps this result. */
@@ -590,7 +592,7 @@ public class ResultsWindow extends JFrame {
         final List<Result> chosen = new ArrayList<>();
         for (int v : table.getSelectedRows()) chosen.add(rows.get(table.convertRowIndexToModel(v)));
         JPopupMenu m = new JPopupMenu();
-        JMenu highlight = new JMenu("Highlight");
+        JMenu highlight = new JMenu(I18n.t("Highlight"));
         highlight.setFont(Ui.PLAIN);
         for (String[] c : opensuite.ui.Theme.HIGHLIGHTS) {
             JMenuItem mi = new JMenuItem(Character.toUpperCase(c[1].charAt(0)) + c[1].substring(1));
@@ -607,12 +609,12 @@ public class ResultsWindow extends JFrame {
             highlight.add(mi);
         }
         m.add(highlight);
-        JMenuItem comment = new JMenuItem("Add comment");
+        JMenuItem comment = new JMenuItem(I18n.t("Add comment"));
         comment.setFont(Ui.PLAIN);
         comment.addActionListener(a -> {
             int first = rows.indexOf(chosen.get(0));
             Object now = first < 0 ? null : model.getValueAt(first, 10);
-            String typed = JOptionPane.showInputDialog(this, "Comment:", now == null ? "" : now.toString());
+            String typed = JOptionPane.showInputDialog(this, I18n.t("Comment:"), now == null ? "" : now.toString());
             if (typed == null) return;
             // The box is modal and results keep arriving, so look the rows up again.
             for (Result r : chosen) {
@@ -665,14 +667,14 @@ public class ResultsWindow extends JFrame {
         if (fc.showSaveDialog(this) != JFileChooser.APPROVE_OPTION) return false;
         java.io.File f = fc.getSelectedFile();
         if (!f.getName().contains(".")) f = new java.io.File(f.getParentFile(), f.getName() + "." + AttackFile.EXTENSION);
-        if (f.exists() && JOptionPane.showConfirmDialog(this, f.getName() + " already exists. Replace it?", "Save attack",
+        if (f.exists() && JOptionPane.showConfirmDialog(this, f.getName() + " already exists. Replace it?", I18n.t("Save attack"),
                 JOptionPane.OK_CANCEL_OPTION, JOptionPane.WARNING_MESSAGE) != JOptionPane.OK_OPTION) return false;
         try (java.io.OutputStream out = new java.io.FileOutputStream(f)) {
             AttackFile.write(out, getTitle(), extraNames, extraClasses, new ArrayList<>(rows));
             status.setText("Saved to " + f.getName());
             return true;
         } catch (Exception ex) {
-            JOptionPane.showMessageDialog(this, "Could not save the attack: " + ex.getMessage(), "Save attack", JOptionPane.ERROR_MESSAGE);
+            JOptionPane.showMessageDialog(this, "Could not save the attack: " + ex.getMessage(), I18n.t("Save attack"), JOptionPane.ERROR_MESSAGE);
             return false;
         }
     }
@@ -697,7 +699,7 @@ public class ResultsWindow extends JFrame {
             w.finished();
             w.setVisible(true);
         } catch (Exception ex) {
-            JOptionPane.showMessageDialog(parent, "Could not open the attack: " + ex.getMessage(), "Open saved attack", JOptionPane.ERROR_MESSAGE);
+            JOptionPane.showMessageDialog(parent, "Could not open the attack: " + ex.getMessage(), I18n.t("Open saved attack"), JOptionPane.ERROR_MESSAGE);
         }
     }
 
@@ -776,7 +778,7 @@ public class ResultsWindow extends JFrame {
             AttackFile.write(out, getTitle(), extraNames, extraClasses, new ArrayList<>(rows));
             return true;
         } catch (Exception ex) {
-            JOptionPane.showMessageDialog(this, "Could not save the attack: " + ex.getMessage(), "Save attack", JOptionPane.ERROR_MESSAGE);
+            JOptionPane.showMessageDialog(this, "Could not save the attack: " + ex.getMessage(), I18n.t("Save attack"), JOptionPane.ERROR_MESSAGE);
             return false;
         }
     }

@@ -1,5 +1,7 @@
 package opensuite.ui;
 
+import opensuite.i18n.I18n;
+
 import javax.swing.*;
 import java.awt.*;
 import java.awt.event.KeyEvent;
@@ -33,7 +35,7 @@ final class ExitPrompt extends JPanel {
 
     /** Ask in {@code frame} whether to exit. A second request while one is showing changes nothing. */
     static void ask(JFrame frame, String risk, Runnable onExit) {
-        ask(frame, "Exit Open Suite?", risk, "Exit", "Close Open Suite", "Keep Open Suite open", onExit, null);
+        ask(frame, I18n.t("Exit Open Suite?"), risk, I18n.t("Exit"), I18n.t("Close Open Suite"), I18n.t("Keep Open Suite open"), onExit, null);
     }
 
     /**
@@ -76,7 +78,7 @@ final class ExitPrompt extends JPanel {
 
     private ExitPrompt(String heading, String risk, String yes, String yesTip, String noTip) {
         super(new GridBagLayout());
-        cancel = Ui.button("Cancel", noTip);
+        cancel = Ui.button(I18n.t("Cancel"), noTip);
         exit = Ui.button(yes, yesTip);
         setOpaque(false);
         // Nothing underneath takes a click or the pointer while the question stands.

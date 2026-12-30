@@ -1,5 +1,7 @@
 package opensuite.ui;
 
+
+import opensuite.i18n.I18n;
 import opensuite.core.Issue;
 import opensuite.core.SuiteContext;
 
@@ -56,7 +58,7 @@ public final class IssuesPanel extends JPanel {
             advisory.setCaretPosition(0);
         });
         JButton filter = Ui.filterButton();
-        filter.setText("Filter: Showing all issues");
+        filter.setText(I18n.t("Filter: Showing all issues"));
         JTextField search = Ui.searchField(16);
         javax.swing.table.TableRowSorter<AbstractTableModel> sorter = new opensuite.ui.NumberSorter<>(model);
         table.setRowSorter(sorter);
@@ -66,7 +68,7 @@ public final class IssuesPanel extends JPanel {
             public void removeUpdate(javax.swing.event.DocumentEvent e) { go(); }
             public void changedUpdate(javax.swing.event.DocumentEvent e) { go(); }
         });
-        JPanel bar = Ui.filterBar(filter, search, Glyphs.menuButton("Table layout", () -> TableLayoutMenu.build(table)));
+        JPanel bar = Ui.filterBar(filter, search, Glyphs.menuButton(I18n.t("Table layout"), () -> TableLayoutMenu.build(table)));
         add(bar, BorderLayout.NORTH);
         JSplitPane split = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, Ui.scroll(table), Ui.scroll(advisory));
         split.setDividerSize(1);

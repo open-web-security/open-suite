@@ -1,6 +1,7 @@
 package opensuite.ui.settings;
 
 import opensuite.core.Settings;
+import opensuite.i18n.I18n;
 import opensuite.ui.Glyphs;
 import opensuite.ui.OptionsPage;
 import opensuite.ui.Theme;
@@ -51,21 +52,21 @@ public class SettingsPage extends OptionsPage {
         // action is going back to its defaults shows that instead.
         boolean plain = restoreMark && restore != null;
         restoreMark = false;
-        JButton mark = plain ? Glyphs.button(Glyphs.restore(21, Theme.TEXT), "Restore defaults", null)
-                : Glyphs.button(Glyphs.gear(21, Theme.TEXT), "Settings for this section", null);
+        JButton mark = plain ? Glyphs.button(Glyphs.restore(21, Theme.TEXT), I18n.t("Restore defaults"), null)
+                : Glyphs.button(Glyphs.gear(21, Theme.TEXT), I18n.t("Settings for this section"), null);
         mark.setBorder(plain ? Ui.pad(6, 0, 0, 0) : null);   // the arrow sits lower than the gear
         mark.addActionListener(e -> {
             if (plain) { restore.run(); return; }
             JPopupMenu m = new JPopupMenu();
-            JMenuItem reset = new JMenuItem("Restore defaults");
+            JMenuItem reset = new JMenuItem(I18n.t("Restore defaults"));
             reset.setFont(Ui.PLAIN);
             reset.setEnabled(restore != null);
             if (restore != null) reset.addActionListener(ev -> restore.run());
             m.add(reset);
             m.show(mark, 0, mark.getHeight());
         });
-        JComponent badges = kind == Kind.BOTH ? opensuite.ui.Sections.badges("User setting", "Project setting")
-                : opensuite.ui.Sections.badges(kind == Kind.USER ? "User setting" : "Project setting");
+        JComponent badges = kind == Kind.BOTH ? opensuite.ui.Sections.badges(I18n.t("User setting"), I18n.t("Project setting"))
+                : opensuite.ui.Sections.badges(kind == Kind.USER ? I18n.t("User setting") : I18n.t("Project setting"));
         // Where a block can be overridden for the project, the badge of the scope in force is lit.
         if (kind == Kind.BOTH) {
             opensuite.ui.SmallSwitch sw = null;
@@ -88,7 +89,7 @@ public class SettingsPage extends OptionsPage {
     // ---- small binding helpers shared by the pages ----
 
     public static JCheckBox check(Settings s, String key, boolean def, String text) {
-        JCheckBox c = Ui.check(text, s.getBool(key, def));
+        JCheckBox c = Ui.check(text == null ? null : opensuite.i18n.I18n.t(text), s.getBool(key, def));
         c.addItemListener(e -> s.setBool(key, c.isSelected()));
         s.addListener(k -> { if (k.equals(key)) SwingUtilities.invokeLater(() -> { boolean v = s.getBool(key, def); if (c.isSelected() != v) c.setSelected(v); }); });
         return c;
@@ -104,7 +105,7 @@ public class SettingsPage extends OptionsPage {
      */
     public static <T extends Component> T notYet(T c, opensuite.ui.Unbuilt feature) {
         disableAll(c);
-        if (c instanceof JComponent j) j.setToolTipText("not yet implemented (" + feature.code() + ")");
+        if (c instanceof JComponent j) j.setToolTipText(I18n.t("not yet implemented ({0})", feature.code()));
         return c;
     }
 
@@ -141,7 +142,7 @@ public class SettingsPage extends OptionsPage {
         String cur = s.get(key, def);
         for (int i = 0; i < labels.length; i++) {
             final String v = values[i];
-            out[i] = Ui.radio(labels[i], v.equals(cur));
+            out[i] = Ui.radio(I18n.t(labels[i]), v.equals(cur));
             out[i].addItemListener(e -> { if (out2(out, v, values).isSelected()) s.set(key, v); });
             g.add(out[i]);
         }
@@ -173,7 +174,7 @@ public class SettingsPage extends OptionsPage {
     public static JComponent[] path(Settings s, String key, String def, boolean folder, String buttonText, int width) {
         JTextField f = text(s, key, def, 40);
         if (width > 0) Ui.sized(f, width);   // a field grows in proportion to the font
-        JButton pick = Ui.button(buttonText);
+        JButton pick = Ui.button(I18n.t(buttonText));
         pick.addActionListener(e -> {
             JFileChooser fc = new opensuite.ui.FileChooser(f.getText().isBlank() ? System.getProperty("user.home") : f.getText());
             if (folder) fc.setFileSelectionMode(JFileChooser.DIRECTORIES_ONLY);
@@ -195,7 +196,7 @@ public class SettingsPage extends OptionsPage {
         sw.putClientProperty("opensuite.switch.bound", store);
         sw.setOnToggle(store);
         s.addListener(k -> { if (k.equals(key)) SwingUtilities.invokeLater(() -> sw.setOn(s.getBool(key, false))); });
-        JLabel text = Ui.label("Override options for this project only");
+        JLabel text = Ui.label(I18n.t("Override options for this project only"));
         text.setForeground(Theme.TEXT);
         text.addMouseListener(new java.awt.event.MouseAdapter() {
             @Override public void mousePressed(java.awt.event.MouseEvent e) { sw.dispatchEvent(SwingUtilities.convertMouseEvent(text, e, sw)); }
@@ -261,7 +262,7 @@ public class SettingsPage extends OptionsPage {
             radios[i].setIconTextGap(radios[i].getIconTextGap() + 3);
             row.add(radios[i]);
         }
-        JLabel head = opensuite.ui.Sections.caption(caption);
+        JLabel head = opensuite.ui.Sections.caption(I18n.t(caption));
         // Measured: the caption is 13px with 14 beneath it, 17 and 15 at the usual 13px.
         head.setPreferredSize(new Dimension(head.getPreferredSize().width, 13 + 2 * Ui.fontGrowth()));
         return opensuite.ui.Sections.column(0, head, opensuite.ui.Sections.gap(14 + Ui.fontGrowth() / 2), row);
@@ -283,7 +284,7 @@ public class SettingsPage extends OptionsPage {
         boolean big = Ui.fontGrowth() > 0;
         JPanel p = new JPanel(big ? new FlowLayout(FlowLayout.LEFT, 0, 0) : new FlowLayout(FlowLayout.LEFT, 6, 2));
         p.setOpaque(false);
-        JLabel l = Ui.label(label);
+        JLabel l = Ui.label(I18n.t(label));
         if (big) l.setBorder(Ui.pad(0, 0, 0, 10));
         p.add(l);
         for (Component c : items) p.add(c);

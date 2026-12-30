@@ -1,5 +1,7 @@
 package opensuite.proxy;
 
+
+import opensuite.i18n.I18n;
 import opensuite.ui.Glyphs;
 import opensuite.ui.Sections;
 import opensuite.ui.Theme;
@@ -25,9 +27,9 @@ public class MatchReplacePanel extends JPanel {
         this.server = server;
         setOpaque(false);
 
-        JCheckBox httpScope = Ui.check("Only apply to in-scope items", server.matchReplaceInScopeOnly);
+        JCheckBox httpScope = Ui.check(I18n.t("Only apply to in-scope items"), server.matchReplaceInScopeOnly);
         httpScope.addActionListener(e -> server.matchReplaceInScopeOnly = httpScope.isSelected());
-        JCheckBox wsScope = Ui.check("Only apply to in-scope items", server.wsMatchReplaceInScopeOnly);
+        JCheckBox wsScope = Ui.check(I18n.t("Only apply to in-scope items"), server.wsMatchReplaceInScopeOnly);
         wsScope.addActionListener(e -> server.wsMatchReplaceInScopeOnly = wsScope.isSelected());
 
         Model http = new Model(server.matchReplace, false);
@@ -40,13 +42,13 @@ public class MatchReplacePanel extends JPanel {
         JComponent wsRules = rules(ws, true, 654, 60, 96, 131, 168, 48, 149);
 
         add(Sections.page(
-                Sections.section("HTTP match and replace rules",
-                        "Rules that find parts of the requests and responses going through the Proxy and replace them.",
+                Sections.section(I18n.t("HTTP match and replace rules"),
+                        I18n.t("Rules that find parts of the requests and responses going through the Proxy and replace them."),
                         options(() -> { server.matchReplace.clear(); server.matchReplace.addAll(MatchReplaceRule.defaults());
                                         http.fireTableDataChanged(); }), null,
                         httpScope, Sections.gap(12), httpRules),
-                Sections.section("WebSocket match and replace rules",
-                        "Rules that find parts of the WebSocket messages going through the Proxy and replace them.",
+                Sections.section(I18n.t("WebSocket match and replace rules"),
+                        I18n.t("Rules that find parts of the WebSocket messages going through the Proxy and replace them."),
                         options(() -> { server.wsMatchReplace.clear(); ws.fireTableDataChanged(); }), null,
                         wsScope, Sections.gap(12), wsRules)), BorderLayout.CENTER);
     }
@@ -58,7 +60,7 @@ public class MatchReplacePanel extends JPanel {
      */
     static JComponent block(ProxyServer server, boolean ws) {
         MatchReplacePanel owner = new MatchReplacePanel(server, true);
-        JCheckBox scope = Ui.check("Only apply to in-scope items", ws ? server.wsMatchReplaceInScopeOnly : server.matchReplaceInScopeOnly);
+        JCheckBox scope = Ui.check(I18n.t("Only apply to in-scope items"), ws ? server.wsMatchReplaceInScopeOnly : server.matchReplaceInScopeOnly);
         scope.addActionListener(e -> { if (ws) server.wsMatchReplaceInScopeOnly = scope.isSelected(); else server.matchReplaceInScopeOnly = scope.isSelected(); });
         scope.setBorder(Ui.pad(0, 2, 0, 0));
         scope.setPreferredSize(new Dimension(scope.getPreferredSize().width + 2, 21));
@@ -84,11 +86,11 @@ public class MatchReplacePanel extends JPanel {
 
     /** The gear under a section's help mark: a menu that puts the section back as it shipped. */
     private static JButton options(Runnable restore) {
-        JButton b = Glyphs.button(Glyphs.gear(21, Theme.TEXT), "Options", null);
+        JButton b = Glyphs.button(Glyphs.gear(21, Theme.TEXT), I18n.t("Options"), null);
         b.setBorder(null);
         b.addActionListener(e -> {
             JPopupMenu m = new JPopupMenu();
-            JMenuItem item = new JMenuItem("Restore defaults");
+            JMenuItem item = new JMenuItem(I18n.t("Restore defaults"));
             item.setFont(Ui.PLAIN);
             item.addActionListener(x -> restore.run());
             m.add(item);
@@ -111,11 +113,11 @@ public class MatchReplacePanel extends JPanel {
         }
         table.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
 
-        JButton add = Ui.button("Add", "add a rule");
-        JButton edit = Ui.button("Edit", "Change the selected rule");
-        JButton remove = Ui.button("Remove", "Remove the selected rule");
-        JButton up = Ui.button("Up", "Move the selected rule earlier");
-        JButton down = Ui.button("Down", "Move the selected rule later");
+        JButton add = Ui.button(I18n.t("Add"), I18n.t("add a rule"));
+        JButton edit = Ui.button(I18n.t("Edit"), I18n.t("Change the selected rule"));
+        JButton remove = Ui.button(I18n.t("Remove"), I18n.t("Remove the selected rule"));
+        JButton up = Ui.button(I18n.t("Up"), I18n.t("Move the selected rule earlier"));
+        JButton down = Ui.button(I18n.t("Down"), I18n.t("Move the selected rule later"));
 
         Supplier<Integer> sel = table::getSelectedRow;
         add.addActionListener(e -> {
@@ -162,6 +164,9 @@ public class MatchReplacePanel extends JPanel {
         return RuleWindow.ask(this, from, ws);
     }
 
+    private static final java.util.Set<String> STOCK_COMMENTS = MatchReplaceRule.defaults().stream()
+            .map(r -> r.comment).collect(java.util.stream.Collectors.toUnmodifiableSet());
+
     /** A rule list as a table. Only the tick is edited in place; the rest goes through the dialog. */
     private static final class Model extends AbstractTableModel {
         private final String[] cols;
@@ -181,23 +186,23 @@ public class MatchReplacePanel extends JPanel {
 
         @Override public Object getValueAt(int r, int c) {
             MatchReplaceRule x = rules.get(r);
-            String kind = x.literal ? "Literal" : "Regex";
+            String kind = x.literal ? I18n.t("Literal") : I18n.t("Regex");
             if (ws) return switch (c) {
                 case 0 -> x.enabled;
-                case 1 -> MatchReplaceRule.shown(x.type);
+                case 1 -> I18n.t(MatchReplaceRule.shown(x.type));
                 case 2 -> x.match;
                 case 3 -> x.replace;
                 case 4 -> kind;
-                default -> x.comment;
+                default -> x.comment == null ? "" : STOCK_COMMENTS.contains(x.comment) ? I18n.t(x.comment) : x.comment;
             };
             return switch (c) {
                 case 0 -> x.enabled;
-                case 1 -> MatchReplaceRule.shown(x.type);
+                case 1 -> I18n.t(MatchReplaceRule.shown(x.type));
                 case 2 -> x.name == null ? "" : x.name;
                 case 3 -> x.match;
                 case 4 -> x.replace;
                 case 5 -> kind;
-                default -> x.comment;
+                default -> x.comment == null ? "" : STOCK_COMMENTS.contains(x.comment) ? I18n.t(x.comment) : x.comment;
             };
         }
 

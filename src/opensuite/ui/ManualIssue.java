@@ -1,5 +1,7 @@
 package opensuite.ui;
 
+
+import opensuite.i18n.I18n;
 import opensuite.core.HttpMessage;
 import opensuite.core.HttpService;
 import opensuite.core.Issue;
@@ -33,11 +35,11 @@ public final class ManualIssue {
         addRow(p, c, row++, "Severity", sev);
         addRow(p, c, row++, "Confidence", conf);
         c.gridx = 0; c.gridy = row; c.anchor = GridBagConstraints.NORTHWEST;
-        p.add(Ui.label("Detail"), c);
+        p.add(Ui.label(I18n.t("Detail")), c);
         c.gridx = 1; c.gridy = row; c.weightx = 1;
         p.add(new JScrollPane(detail), c);
 
-        int r = JOptionPane.showConfirmDialog(parent, p, "Record an issue",
+        int r = JOptionPane.showConfirmDialog(parent, p, I18n.t("Record an issue"),
                 JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE);
         if (r != JOptionPane.OK_OPTION) return;
         String t = title.getText().trim();

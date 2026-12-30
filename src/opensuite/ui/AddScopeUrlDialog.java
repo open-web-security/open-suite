@@ -1,5 +1,7 @@
 package opensuite.ui;
 
+
+import opensuite.i18n.I18n;
 import opensuite.core.Scope;
 
 import javax.swing.*;
@@ -25,9 +27,9 @@ public final class AddScopeUrlDialog {
         JTextField host = Ui.field(editing == null ? "" : editing.host);
         JTextField port = Ui.field(editing == null ? "" : editing.port);
         JTextField file = Ui.field(editing == null ? "" : editing.file);
-        host.putClientProperty("JTextField.placeholderText", "Enter regex, IP range or leave blank");
-        port.putClientProperty("JTextField.placeholderText", "Enter regex or leave blank");
-        file.putClientProperty("JTextField.placeholderText", "Enter regex or leave blank");
+        host.putClientProperty("JTextField.placeholderText", I18n.t("Enter regex, IP range or leave blank"));
+        port.putClientProperty("JTextField.placeholderText", I18n.t("Enter regex or leave blank"));
+        file.putClientProperty("JTextField.placeholderText", I18n.t("Enter regex or leave blank"));
         if (editing != null) protocol.setSelectedItem(switch (editing.protocol == null ? "any" : editing.protocol.toLowerCase(java.util.Locale.ROOT)) {
             case "http" -> "HTTP"; case "https" -> "HTTPS"; default -> "Any"; });
 
@@ -37,17 +39,17 @@ public final class AddScopeUrlDialog {
         JPanel lead = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 0));
         lead.setOpaque(false);
         lead.add(new JLabel(Glyphs.help(16, Theme.MUTED)));
-        JTextArea note = Ui.note("Give a regular expression for each part of the URL, or leave a box empty to match anything. In place of a hostname you may give an IP range.");
+        JTextArea note = Ui.note(I18n.t("Give a regular expression for each part of the URL, or leave a box empty to match anything. In place of a hostname you may give an IP range."));
         Ui.sizeNote(note, 480);
         lead.add(note);
         lead.setAlignmentX(Component.LEFT_ALIGNMENT);
         body.add(lead);
         body.add(Box.createVerticalStrut(10));
-        JPanel form = Ui.form("Protocol:", protocol, "Host or IP range:", host, "Port:", port, "File:", file);
+        JPanel form = Ui.form(I18n.t("Protocol:"), protocol, I18n.t("Host or IP range:"), host, I18n.t("Port:"), port, I18n.t("File:"), file);
         form.setAlignmentX(Component.LEFT_ALIGNMENT);
         body.add(form);
 
-        JButton paste = Ui.button("Paste URL", "fill the fields from a URL on the clipboard");
+        JButton paste = Ui.button(I18n.t("Paste URL"), I18n.t("fill the fields from a URL on the clipboard"));
         paste.addActionListener(e -> {
             try {
                 String t = SystemClipboard.text();
@@ -61,8 +63,8 @@ public final class AddScopeUrlDialog {
                 // not a URL on the clipboard: leave the fields alone
             }
         });
-        JButton ok = Ui.primaryButton("OK", "add the rule");
-        JButton cancel = Ui.button("Cancel");
+        JButton ok = Ui.primaryButton(I18n.t("OK"), I18n.t("add the rule"));
+        JButton cancel = Ui.button(I18n.t("Cancel"));
         ok.addActionListener(e -> {
             Scope.Rule r = editing == null ? new Scope.Rule() : editing;
             r.protocol = String.valueOf(protocol.getSelectedItem()).toLowerCase(java.util.Locale.ROOT);

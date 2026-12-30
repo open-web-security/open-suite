@@ -1,5 +1,7 @@
 package opensuite.ui;
 
+import opensuite.i18n.I18n;
+
 import javax.swing.*;
 import javax.swing.event.HyperlinkEvent;
 import java.awt.*;
@@ -52,9 +54,9 @@ public final class AboutDialog {
         });
         panel.add(text, BorderLayout.CENTER);
 
-        JDialog d = new JDialog(owner, "About Open Suite", Dialog.ModalityType.MODELESS);
+        JDialog d = new JDialog(owner, I18n.t("About Open Suite"), Dialog.ModalityType.MODELESS);
         d.setIconImages(AppIcon.images());
-        JButton close = Ui.button("Close");
+        JButton close = Ui.button(I18n.t("Close"));
         close.addActionListener(e -> d.dispose());
         JPanel south = new JPanel(new FlowLayout(FlowLayout.RIGHT, 0, 0));
         south.setOpaque(false);
@@ -78,24 +80,24 @@ public final class AboutDialog {
         String accent = String.format("#%06x", Theme.ACCENT.getRGB() & 0xFFFFFF);
         String muted = String.format("#%06x", Theme.MUTED.getRGB() & 0xFFFFFF);
         StringBuilder sb = new StringBuilder();
-        sb.append("<html><body style='font-family:Dialog;font-size:12pt;width:380px'>");
+        sb.append("<html><body style='font-family:").append(Theme.uiFontFamily()).append(";font-size:12pt;width:380px'>");
         sb.append("<div style='font-size:16pt;font-weight:bold'>Open Suite</div>");
-        sb.append("<p>An open-source web security testing suite built around an intercepting proxy.</p>");
+        sb.append("<p>").append(I18n.t("An open-source web security testing suite built around an intercepting proxy.")).append("</p>");
         sb.append("<table cellpadding='1' cellspacing='0'>");
-        row(sb, "Build", Main.VERSION);
-        row(sb, "Scan engine", engineVersion());
+        row(sb, I18n.t("Build"), Main.VERSION);
+        row(sb, I18n.t("Scan engine"), engineVersion());
         row(sb, "Java", System.getProperty("java.vendor") + " " + System.getProperty("java.version"));
-        row(sb, "System", System.getProperty("os.name") + " " + System.getProperty("os.version")
+        row(sb, I18n.t("System"), System.getProperty("os.name") + " " + System.getProperty("os.version")
                 + " (" + System.getProperty("os.arch") + ")");
-        row(sb, "Licence", "GNU AGPL v3.0");
+        row(sb, I18n.t("Licence"), "GNU AGPL v3.0");
         sb.append("</table>");
         sb.append("<p>");
-        link(sb, accent, REPO, "Source and issues on GitHub");
-        link(sb, accent, REPO + "/releases/latest", "Latest release");
-        link(sb, accent, SITE, "Project site");
-        link(sb, accent, REPO + "/blob/main/CONTRIBUTING.md", "How to contribute");
+        link(sb, accent, REPO, I18n.t("Source and issues on GitHub"));
+        link(sb, accent, REPO + "/releases/latest", I18n.t("Latest release"));
+        link(sb, accent, SITE, I18n.t("Project site"));
+        link(sb, accent, REPO + "/blob/main/CONTRIBUTING.md", I18n.t("How to contribute"));
         sb.append("</p>");
-        sb.append("<div style='color:").append(muted).append("'>Built by its community. Every contribution is credited.</div>");
+        sb.append("<div style='color:").append(muted).append("'>").append(I18n.t("Built by its community. Every contribution is credited.")).append("</div>");
         sb.append("</body></html>");
         return sb.toString();
     }

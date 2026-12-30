@@ -1,5 +1,7 @@
 package opensuite.ui;
 
+
+import opensuite.i18n.I18n;
 import opensuite.core.ProjectOptions;
 import opensuite.core.Scope;
 import opensuite.core.SuiteContext;
@@ -49,8 +51,8 @@ public class ScopeEditor extends JPanel {
         setLayout(new BorderLayout());
         setOpaque(false);
 
-        advanced = Ui.check("Use advanced scope control", ctx.settings().getBool(advancedKey, false));
-        advanced.setToolTipText("edit the rules as protocol, host, port and file regexes");
+        advanced = Ui.check(I18n.t("Use advanced scope control"), ctx.settings().getBool(advancedKey, false));
+        advanced.setToolTipText(I18n.t("edit the rules as protocol, host, port and file regexes"));
         advanced.setAlignmentX(LEFT_ALIGNMENT);
         advanced.addActionListener(e -> {
             ctx.settings().setBool(advancedKey, advanced.isSelected());
@@ -74,9 +76,9 @@ public class ScopeEditor extends JPanel {
 
     private static JPanel tables(RulePanel include, RulePanel exclude) {
         return Sections.column(0,
-                Sections.caption("Include in scope"), Sections.gap(10), include,
+                Sections.caption(I18n.t("Include in scope")), Sections.gap(10), include,
                 Sections.gap(20),
-                Sections.caption("Exclude from scope"), Sections.gap(10), exclude);
+                Sections.caption(I18n.t("Exclude from scope")), Sections.gap(10), exclude);
     }
 
     private void showMode() {
@@ -96,10 +98,12 @@ public class ScopeEditor extends JPanel {
      * Cancel. Returns the rule, or null when cancelled or not a URL.
      */
     public static Scope.Rule prefixDialog(Component parent, boolean include, Scope.Rule editing) {
-        String title = (editing == null ? "Add" : "Edit") + " prefix for " + (include ? "in-scope" : "out-of-scope") + " URLs";
+        String title = editing == null
+                ? (include ? I18n.t("Add prefix for in-scope URLs") : I18n.t("Add prefix for out-of-scope URLs"))
+                : (include ? I18n.t("Edit prefix for in-scope URLs") : I18n.t("Edit prefix for out-of-scope URLs"));
         JTextField prefix = Ui.field(editing == null ? "" : editing.prefix);
-        JCheckBox subdomains = Ui.check("Include subdomains", editing != null && editing.subdomains);
-        JButton paste = Ui.button("Paste URL", "fill the prefix from the clipboard");
+        JCheckBox subdomains = Ui.check(I18n.t("Include subdomains"), editing != null && editing.subdomains);
+        JButton paste = Ui.button(I18n.t("Paste URL"), I18n.t("fill the prefix from the clipboard"));
         paste.addActionListener(e -> {
             String t = SystemClipboard.text();
             if (t != null) prefix.setText(t.trim());
@@ -108,11 +112,11 @@ public class ScopeEditor extends JPanel {
         JPanel form = new JPanel();
         form.setLayout(new BoxLayout(form, BoxLayout.Y_AXIS));
         form.setBorder(Ui.pad(12, 16, 8, 16));
-        JLabel lead = Ui.label("Specify a prefix for URLs you want to match.");
+        JLabel lead = Ui.label(I18n.t("Specify a prefix for URLs you want to match."));
         lead.setAlignmentX(LEFT_ALIGNMENT);
         form.add(lead);
         form.add(Box.createVerticalStrut(12));
-        JPanel row = Ui.form("Prefix:", prefix);
+        JPanel row = Ui.form(I18n.t("Prefix:"), prefix);
         row.setAlignmentX(LEFT_ALIGNMENT);
         form.add(row);
         form.add(Box.createVerticalStrut(10));
@@ -128,12 +132,12 @@ public class ScopeEditor extends JPanel {
         Window owner = parent == null ? null : SwingUtilities.getWindowAncestor(parent);
         final JDialog d = new JDialog(owner, title, Dialog.ModalityType.APPLICATION_MODAL);
         final Scope.Rule[] result = new Scope.Rule[1];
-        JButton ok = Ui.primaryButton("OK", "add the prefix");
-        JButton cancel = Ui.button("Cancel");
+        JButton ok = Ui.primaryButton(I18n.t("OK"), I18n.t("add the prefix"));
+        JButton cancel = Ui.button(I18n.t("Cancel"));
         ok.addActionListener(e -> {
             String p = Scope.normalisePrefix(prefix.getText());
             if (p == null) {
-                JOptionPane.showMessageDialog(d, "Enter a URL prefix such as https://example.com/app.",
+                JOptionPane.showMessageDialog(d, I18n.t("Enter a URL prefix such as https://example.com/app."),
                         title, JOptionPane.INFORMATION_MESSAGE);
                 return;
             }
@@ -169,7 +173,7 @@ public class ScopeEditor extends JPanel {
         private final JTextField host = Ui.field("");
         private final JTextField port = Ui.shortField("");
         private final JTextField file = Ui.field("");
-        private final JButton addBtn = Ui.button("Add", "add the item");
+        private final JButton addBtn = Ui.button(I18n.t("Add"), I18n.t("add the item"));
         private int editingRow = -1;
 
         RulePanel(List<Scope.Rule> rules, boolean include, boolean advancedMode) {
@@ -185,10 +189,10 @@ public class ScopeEditor extends JPanel {
             if (advancedMode) Ui.exactWidths(table, 60, 80, 190, 60, 150);
             else Ui.exactWidths(table, 60, 358, 120);
 
-            JButton edit = Ui.button("Edit", "edit the selected item");
-            JButton remove = Ui.button("Remove", "remove the selected item");
-            JButton pasteUrl = Ui.button("Paste URL", "add the URL on the clipboard as an item");
-            JButton load = Ui.button("Load ...", "add every URL listed in a file, one per line");
+            JButton edit = Ui.button(I18n.t("Edit"), I18n.t("edit the selected item"));
+            JButton remove = Ui.button(I18n.t("Remove"), I18n.t("remove the selected item"));
+            JButton pasteUrl = Ui.button(I18n.t("Paste URL"), I18n.t("add the URL on the clipboard as an item"));
+            JButton load = Ui.button(I18n.t("Load ..."), I18n.t("add every URL listed in a file, one per line"));
             // The button column sits to the left of the table, 97px wide.
             Ui.sizedAlike(97, addBtn, edit, remove, pasteUrl, load);
             Ui.wholeWords(addBtn, edit, remove, pasteUrl, load);
@@ -198,8 +202,8 @@ public class ScopeEditor extends JPanel {
                 String text = SystemClipboard.text();
                 if (text == null) text = "";
                 if (!addUrl(text)) {
-                    JOptionPane.showMessageDialog(this, "The clipboard does not contain a URL.",
-                            "Paste URL", JOptionPane.INFORMATION_MESSAGE);
+                    JOptionPane.showMessageDialog(this, I18n.t("The clipboard does not contain a URL."),
+                            I18n.t("Paste URL"), JOptionPane.INFORMATION_MESSAGE);
                 }
             });
             load.addActionListener(e -> {
@@ -212,22 +216,22 @@ public class ScopeEditor extends JPanel {
                         if (addUrl(line)) n++;
                     }
                 } catch (Exception ex) {
-                    JOptionPane.showMessageDialog(this, "Could not read the file: " + ex.getMessage(),
-                            "Load URLs", JOptionPane.WARNING_MESSAGE);
+                    JOptionPane.showMessageDialog(this, I18n.t("Could not read the file: {0}", ex.getMessage()),
+                            I18n.t("Load URLs"), JOptionPane.WARNING_MESSAGE);
                     return;
                 }
-                if (n == 0) JOptionPane.showMessageDialog(this, "No URLs were found in the file.",
-                        "Load URLs", JOptionPane.INFORMATION_MESSAGE);
+                if (n == 0) JOptionPane.showMessageDialog(this, I18n.t("No URLs were found in the file."),
+                        I18n.t("Load URLs"), JOptionPane.INFORMATION_MESSAGE);
             });
 
             if (advancedMode) {
-                protocol.setToolTipText("choose the protocol to match");
-                host.setToolTipText("hostname regex or IP range to match (leave blank to match any)");
-                port.setToolTipText("port regex to match (leave blank to match any)");
-                file.setToolTipText("file regex to match (leave blank to match any)");
+                protocol.setToolTipText(I18n.t("choose the protocol to match"));
+                host.setToolTipText(I18n.t("hostname regex or IP range to match (leave blank to match any)"));
+                port.setToolTipText(I18n.t("port regex to match (leave blank to match any)"));
+                file.setToolTipText(I18n.t("file regex to match (leave blank to match any)"));
                 JPanel entry = new JPanel(new FlowLayout(FlowLayout.LEFT, 5, 2));
                 entry.setOpaque(false);
-                entry.add(Ui.label("New rule:"));
+                entry.add(Ui.label(I18n.t("New rule:")));
                 entry.add(protocol);
                 entry.add(host);
                 entry.add(port);
@@ -248,8 +252,8 @@ public class ScopeEditor extends JPanel {
                     Scope.Rule r = rules.get(i);
                     if (!r.isPrefix()) {
                         JOptionPane.showMessageDialog(this,
-                                "This rule matches by regex. Select \"Use advanced scope control\" to edit it.",
-                                "Edit rule", JOptionPane.INFORMATION_MESSAGE);
+                                I18n.t("This rule matches by regex. Select \"Use advanced scope control\" to edit it."),
+                                I18n.t("Edit rule"), JOptionPane.INFORMATION_MESSAGE);
                         return;
                     }
                     if (prefixDialog(this, include, r) != null) changed();
@@ -290,7 +294,7 @@ public class ScopeEditor extends JPanel {
             r.subdomains = false;
             if (editingRow < 0) { r.enabled = true; rules.add(r); }
             editingRow = -1;
-            addBtn.setText("Add");
+            addBtn.setText(I18n.t("Add"));
             host.setText(""); port.setText(""); file.setText("");
             model.fireTableDataChanged();
             ctx.scopeChanged();
@@ -320,7 +324,7 @@ public class ScopeEditor extends JPanel {
                 file.setText(Scope.display(r.file));
             }
             editingRow = i;
-            addBtn.setText("Update");
+            addBtn.setText(I18n.t("Update"));
         }
 
         /** On edit, keep a field's stored pattern verbatim when the user left the
@@ -340,11 +344,11 @@ public class ScopeEditor extends JPanel {
 
         private class Model extends AbstractTableModel {
             private final String[] advancedCols = {"Enabled", "Protocol", "Host / IP range", "Port", "File"};
-            private final String[] includeCols = {"Enabled", "Prefix", "Include subdomains"};
+            private final String[] includeCols = {I18n.t("Enabled"), I18n.t("Prefix"), I18n.t("Include subdomains")};
             private String[] cols() { return advancedMode ? advancedCols : includeCols; }
             @Override public int getRowCount() { return rules.size(); }
             @Override public int getColumnCount() { return cols().length; }
-            @Override public String getColumnName(int c) { return cols()[c]; }
+            @Override public String getColumnName(int c) { return I18n.t(cols()[c]); }
             @Override public Class<?> getColumnClass(int c) {
                 if (c == 0) return Boolean.class;
                 if (!advancedMode && c == 2) return Boolean.class;

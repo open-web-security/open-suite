@@ -1,5 +1,7 @@
 package opensuite.session;
 
+
+import opensuite.i18n.I18n;
 import opensuite.core.*;
 import opensuite.ui.*;
 import opensuite.ui.settings.SettingsPage;
@@ -40,16 +42,16 @@ public class SessionPanel extends SettingsPage {
         this.sm = ctx.sessions();
         Settings s = ctx.settings();
 
-        JButton openTracer = Ui.button("Open sessions tracer");
+        JButton openTracer = Ui.button(I18n.t("Open sessions tracer"));
         openTracer.addActionListener(e -> openTracer());
-        block("Session handling rules", Kind.PROJECT,
-                "A session handling rule makes Open Suite do something each time it sends a request. "
+        block(I18n.t("Session handling rules"), Kind.PROJECT,
+                I18n.t("A session handling rule makes Open Suite do something each time it sends a request. "
               + "A rule has a scope (certain tools, URLs or parameters) and one or more actions, for example adding session cookies, "
               + "logging in to the application or checking that the session is still valid. Before a request goes out, every rule whose scope covers it "
-              + "is applied, in the order listed.",
+              + "is applied, in the order listed."),
                 () -> { sm.rules().clear(); sm.rules().add(SessionManager.defaultRule()); ruleModel.fireTableDataChanged(); },
                 underDescription(), buildRules(), Sections.gap(15),
-                Sections.text("The sessions tracer shows what your session handling rules are doing, for checking or fault-finding."),
+                Sections.text(I18n.t("The sessions tracer shows what your session handling rules are doing, for checking or fault-finding.")),
                 Sections.gap(5), openTracer);
 
         JCheckBox[] feeds = new JCheckBox[SessionManager.JAR_TOOLS.length];
@@ -59,26 +61,26 @@ public class SessionPanel extends SettingsPage {
         int[] order = { 0, 2, 4, 1, 3, 5 };
         for (int n = 0; n < order.length; n++) {
             String tool = SessionManager.JAR_TOOLS[order[n]];
-            feeds[n] = check(s, SessionManager.jarKey(tool), "proxy".equals(tool), label(tool));
+            feeds[n] = check(s, SessionManager.jarKey(tool), "proxy".equals(tool), I18n.t(label(tool)));
             GridBagConstraints gc = new GridBagConstraints();
             gc.gridx = n / 3; gc.gridy = n % 3; gc.anchor = GridBagConstraints.WEST;
             gc.insets = new Insets(0, n / 3 == 0 ? 2 : 0, n % 3 < 2 ? 3 : 0, n / 3 == 0 ? 10 : 0);
             grid.add(feeds[n], gc);
         }
-        JButton openJar = Ui.button("Open cookie jar");
+        JButton openJar = Ui.button(I18n.t("Open cookie jar"));
         openJar.addActionListener(e -> openCookieJar());
-        block("Cookie jar", Kind.PROJECT,
-                "Open Suite keeps a cookie jar holding every cookie that visited web sites have issued. Session handling rules read and update these cookies to keep sessions with the tested applications valid. The settings below decide which tools' traffic updates the cookie jar automatically.",
+        block(I18n.t("Cookie jar"), Kind.PROJECT,
+                I18n.t("Open Suite keeps a cookie jar holding every cookie that visited web sites have issued. Session handling rules read and update these cookies to keep sessions with the tested applications valid. The settings below decide which tools' traffic updates the cookie jar automatically."),
                 () -> { for (int n = 0; n < feeds.length; n++) {
                             s.remove(SessionManager.jarKey(SessionManager.JAR_TOOLS[order[n]]));
                             feeds[n].setSelected(order[n] == 0);
                         } },
-                Sections.text("The tools whose traffic may update the cookie jar."),
+                Sections.text(I18n.t("The tools whose traffic may update the cookie jar.")),
                 Sections.gap(4), grid, Sections.gap(4), openJar);
 
-        block("Macros", Kind.PROJECT,
-                "A macro is one request or several, sent in order. Session handling rules run macros for jobs such as "
-              + "logging in to the application or fetching an anti-CSRF token.",
+        block(I18n.t("Macros"), Kind.PROJECT,
+                I18n.t("A macro is one request or several, sent in order. Session handling rules run macros for jobs such as "
+              + "logging in to the application or fetching an anti-CSRF token."),
                 () -> { sm.macros().clear(); macroModel.fireTableDataChanged(); },
                 underDescription(), buildMacros());
 
@@ -130,12 +132,12 @@ public class SessionPanel extends SettingsPage {
         table.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
         Ui.exactWidths(table, 60, 239, 239);
 
-        JButton add = Ui.button("Add", "Create a session handling rule");
-        JButton edit = Ui.button("Edit", "Edit the selected rule");
-        JButton remove = Ui.button("Remove", "Remove the selected rule");
-        JButton duplicate = Ui.button("Duplicate", "Add a copy of the selected rule");
-        JButton up = Ui.button("Up", "Apply the selected rule earlier");
-        JButton down = Ui.button("Down", "Apply the selected rule later");
+        JButton add = Ui.button(I18n.t("Add"), I18n.t("Create a session handling rule"));
+        JButton edit = Ui.button(I18n.t("Edit"), I18n.t("Edit the selected rule"));
+        JButton remove = Ui.button(I18n.t("Remove"), I18n.t("Remove the selected rule"));
+        JButton duplicate = Ui.button(I18n.t("Duplicate"), I18n.t("Add a copy of the selected rule"));
+        JButton up = Ui.button(I18n.t("Up"), I18n.t("Apply the selected rule earlier"));
+        JButton down = Ui.button(I18n.t("Down"), I18n.t("Apply the selected rule later"));
         add.addActionListener(e -> { SessionRule r = new SessionRule(); if (editRule(r)) { sm.rules().add(r); ruleModel.fireTableDataChanged(); } });
         Runnable editSelected = () -> {
             int i = table.getSelectedRow();
@@ -212,7 +214,7 @@ public class SessionPanel extends SettingsPage {
 
     /** Show a field under {@code label}, or switch it off and say so when the signature has no use for it. */
     private static void use(JLabel label, JComponent field, String text) {
-        label.setText(text == null ? "(not used)" : Character.toUpperCase(text.charAt(0)) + text.substring(1));
+        label.setText(text == null ? I18n.t("(not used)") : I18n.t(Character.toUpperCase(text.charAt(0)) + text.substring(1)));
         label.setEnabled(text != null);
         field.setEnabled(text != null);
     }
@@ -220,8 +222,8 @@ public class SessionPanel extends SettingsPage {
     private boolean editRule(SessionRule r) {
         JTextField name = Ui.field(r.name);
         JTextField host = Ui.field(r.hostPattern);
-        JCheckBox jar = Ui.check("Add cookies from the cookie jar to matching requests", r.useCookieJar);
-        JComboBox<String> macro = Ui.combo(macroNames());
+        JCheckBox jar = Ui.check(I18n.t("Add cookies from the cookie jar to matching requests"), r.useCookieJar);
+        JComboBox<String> macro = Ui.comboUntranslated(macroNames());
         macro.setSelectedItem(r.macroName);
         JComboBox<SessionRule.Trigger> trig = Ui.combo(SessionRule.Trigger.values());
         trig.setSelectedItem(r.trigger);
@@ -231,7 +233,7 @@ public class SessionPanel extends SettingsPage {
         tools.setOpaque(false);
         JCheckBox[] toolBoxes = new JCheckBox[TOOLS.length];
         for (int i = 0; i < TOOLS.length; i++) {
-            toolBoxes[i] = Ui.check(label(TOOLS[i]), r.tools.isEmpty() || r.tools.contains(TOOLS[i]));
+            toolBoxes[i] = Ui.check(I18n.t(label(TOOLS[i])), r.tools.isEmpty() || r.tools.contains(TOOLS[i]));
             tools.add(toolBoxes[i]);
         }
 
@@ -274,31 +276,31 @@ public class SessionPanel extends SettingsPage {
         enableSign.run();
 
         JPanel form = Ui.form(
-                "Rule description", name,
-                "Host (blank = all, *.example.com allowed)", host,
-                "Tools", tools,
-                "Cookies", jar,
-                "Authentication", auth,
-                "User name (Basic)", authUser,
-                "Password, token or key", authSecret,
-                "Header or parameter name (API key)", authName,
-                "", Ui.note("Credentials replace what a request already has under that header or parameter, "
-                        + "and are kept in the project file as written. They go to every host this rule covers."),
-                "Sign request", sign,
+                I18n.t("Rule description"), name,
+                I18n.t("Host (blank = all, *.example.com allowed)"), host,
+                I18n.t("Tools"), tools,
+                I18n.t("Cookies"), jar,
+                I18n.t("Authentication"), auth,
+                I18n.t("User name (Basic)"), authUser,
+                I18n.t("Password, token or key"), authSecret,
+                I18n.t("Header or parameter name (API key)"), authName,
+                "", Ui.note(I18n.t("Credentials replace what a request already has under that header or parameter, "
+                        + "and are kept in the project file as written. They go to every host this rule covers.")),
+                I18n.t("Sign request"), sign,
                 signKeyLabel, signKey,
                 signSecretLabel, signSecret,
                 signRegionLabel, signRegion,
                 signServiceLabel, signService,
                 signTokenLabel, signToken,
                 signTokenSecretLabel, signTokenSecret,
-                "", Ui.note("The signature is worked out afresh for each request, after the credentials above are added, "
-                        + "and takes the place of any signature the request already carries."),
-                "Macro to run", macro,
-                "Run macro when", trig,
-                "Status codes, or response text", trigVal);
+                "", Ui.note(I18n.t("The signature is worked out afresh for each request, after the credentials above are added, "
+                        + "and takes the place of any signature the request already carries.")),
+                I18n.t("Macro to run"), macro,
+                I18n.t("Run macro when"), trig,
+                I18n.t("Status codes, or response text"), trigVal);
 
         while (true) {
-            int ok = JOptionPane.showConfirmDialog(window(), form, "Session handling rule editor",
+            int ok = JOptionPane.showConfirmDialog(window(), form, I18n.t("Session handling rule editor"),
                     JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE);
             if (ok != JOptionPane.OK_OPTION) return false;
             String problem = authProblem(SessionRule.Auth.values()[Math.max(0, auth.getSelectedIndex())], authUser.getText(),
@@ -307,7 +309,7 @@ public class SessionPanel extends SettingsPage {
                     new String(signSecret.getPassword()), signRegion.getText(), signService.getText(),
                     new String(signToken.getPassword()), new String(signTokenSecret.getPassword()));
             if (problem == null) break;
-            JOptionPane.showMessageDialog(window(), problem, "Session handling rule editor", JOptionPane.WARNING_MESSAGE);
+            JOptionPane.showMessageDialog(window(), I18n.t(problem), I18n.t("Session handling rule editor"), JOptionPane.WARNING_MESSAGE);
         }
         r.auth = SessionRule.Auth.values()[Math.max(0, auth.getSelectedIndex())];
         r.authUser = authUser.getText().strip();
@@ -376,14 +378,14 @@ public class SessionPanel extends SettingsPage {
                 model.fireTableDataChanged();
             });
         };
-        JButton clear = Ui.button("Clear");
+        JButton clear = Ui.button(I18n.t("Clear"));
         clear.addActionListener(e -> sm.clearTrace());
         JPanel bar = new JPanel(new BorderLayout());
         bar.setBorder(Ui.pad(8, 10, 8, 10));
-        bar.add(Ui.note("Lists each request processed by a session handling rule while this window is open."), BorderLayout.CENTER);
+        bar.add(Ui.note(I18n.t("Lists each request processed by a session handling rule while this window is open.")), BorderLayout.CENTER);
         bar.add(clear, BorderLayout.EAST);
 
-        JFrame f = new JFrame("Sessions tracer");
+        JFrame f = new JFrame(I18n.t("Sessions tracer"));
         f.setIconImages(ctx.frame().getIconImages());
         JPanel root = new JPanel(new BorderLayout());
         root.add(bar, BorderLayout.NORTH);
@@ -417,12 +419,12 @@ public class SessionPanel extends SettingsPage {
         table.removeColumn(table.getColumnModel().getColumn(1));
         table.setTableHeader(null);
 
-        JButton add = Ui.button("Add", "create a macro");
-        JButton edit = Ui.button("Edit", "Edit the selected macro");
-        JButton remove = Ui.button("Remove", "Remove the selected macro");
-        JButton duplicate = Ui.button("Duplicate", "Add a copy of the selected macro");
-        JButton up = Ui.button("Up");
-        JButton down = Ui.button("Down");
+        JButton add = Ui.button(I18n.t("Add"), I18n.t("create a macro"));
+        JButton edit = Ui.button(I18n.t("Edit"), I18n.t("Edit the selected macro"));
+        JButton remove = Ui.button(I18n.t("Remove"), I18n.t("Remove the selected macro"));
+        JButton duplicate = Ui.button(I18n.t("Duplicate"), I18n.t("Add a copy of the selected macro"));
+        JButton up = Ui.button(I18n.t("Up"));
+        JButton down = Ui.button(I18n.t("Down"));
         add.addActionListener(e -> {
             Macro m = new Macro(freeName("Macro " + (sm.macros().size() + 1)));
             sm.macros().add(m);
@@ -482,11 +484,11 @@ public class SessionPanel extends SettingsPage {
     /** The macro editor: the macro's name, its requests in order, and the values taken from its responses. */
     private void editMacro(Macro m, boolean record) {
         editing = m;
-        JDialog d = new JDialog(window(), "Macro editor", Dialog.ModalityType.APPLICATION_MODAL);
+        JDialog d = new JDialog(window(), I18n.t("Macro editor"), Dialog.ModalityType.APPLICATION_MODAL);
         JTextField name = Ui.field(m.name);
         JPanel top = new JPanel(new BorderLayout(8, 0));
         top.setBorder(Ui.pad(10, 10, 6, 10));
-        top.add(Ui.label("Macro description:"), BorderLayout.WEST);
+        top.add(Ui.label(I18n.t("Macro description:")), BorderLayout.WEST);
         top.add(name, BorderLayout.CENTER);
 
         itemTable = new JTable(itemModel);
@@ -494,16 +496,16 @@ public class SessionPanel extends SettingsPage {
         itemTable.getSelectionModel().addListSelectionListener(e -> showSelectedItem());
         itemPreview = new MessageEditor(ctx, MessageEditor.REQUEST, false);
 
-        JButton up = Ui.button("Move up"); JButton down = Ui.button("Move down"); JButton rm = Ui.button("Remove item");
+        JButton up = Ui.button(I18n.t("Move up")); JButton down = Ui.button(I18n.t("Move down")); JButton rm = Ui.button(I18n.t("Remove item"));
         up.addActionListener(e -> moveItem(-1));
         down.addActionListener(e -> moveItem(1));
         rm.addActionListener(e -> {
             int i = itemTable.getSelectedRow();
             if (i >= 0 && i < m.items.size()) { m.items.remove(i); itemModel.fireTableDataChanged(); }
         });
-        JButton rerecord = Ui.button("Re-record macro", "Choose the macro's requests from the Proxy history again");
+        JButton rerecord = Ui.button(I18n.t("Re-record macro"), I18n.t("Choose the macro's requests from the Proxy history again"));
         rerecord.addActionListener(e -> recordInto(m, d));
-        JButton run = Ui.primaryButton("Test macro", "Replay this macro and capture cookies");
+        JButton run = Ui.primaryButton(I18n.t("Test macro"), I18n.t("Replay this macro and capture cookies"));
         runStatus = Ui.label("");
         run.addActionListener(e -> runSelectedMacro());
 
@@ -512,7 +514,7 @@ public class SessionPanel extends SettingsPage {
         itemBar.add(rerecord); itemBar.add(run); itemBar.add(runStatus);
 
         JPanel itemsPanel = new JPanel(new BorderLayout());
-        itemsPanel.add(Ui.label(" Macro items:"), BorderLayout.NORTH);
+        itemsPanel.add(Ui.label(" " + I18n.t("Macro items:")), BorderLayout.NORTH);
         JSplitPane itemSplit = new JSplitPane(JSplitPane.VERTICAL_SPLIT, Ui.scroll(itemTable), itemPreview);
         itemSplit.setDividerSize(1);
         Ui.balance(itemSplit, 0.4);
@@ -527,9 +529,9 @@ public class SessionPanel extends SettingsPage {
         java.util.List<Macro.Item> itemsBefore = new java.util.ArrayList<>(m.items);
         java.util.List<Extraction> extractionsBefore = new java.util.ArrayList<>(m.extractions);
         boolean[] cancelled = { false };
-        JButton ok = Ui.primaryButton("OK", "");
+        JButton ok = Ui.primaryButton(I18n.t("OK"), "");
         ok.addActionListener(e -> d.dispose());
-        JButton cancel = Ui.button("Cancel");
+        JButton cancel = Ui.button(I18n.t("Cancel"));
         cancel.addActionListener(e -> {
             opensuite.ui.NoticeDialog.Answer a = opensuite.ui.NoticeDialog.ask(d, opensuite.ui.NoticeDialog.Kind.INFO, "Cancel macro",
                     "Are you sure you want to cancel this macro?", null, null, null, 1, "No", "Yes");
@@ -575,7 +577,7 @@ public class SessionPanel extends SettingsPage {
     private JComponent buildExtractions() {
         JTable table = new JTable(extractionModel);
         Ui.styleTable(table);
-        JButton add = Ui.button("Add"); JButton del = Ui.button("Remove");
+        JButton add = Ui.button(I18n.t("Add")); JButton del = Ui.button(I18n.t("Remove"));
         add.addActionListener(e -> {
             Macro m = editing;
             if (m == null) return;
@@ -598,9 +600,9 @@ public class SessionPanel extends SettingsPage {
         JPanel buttons = new JPanel(new FlowLayout(FlowLayout.LEFT, 4, 4));
         buttons.add(add); buttons.add(del);
         JPanel bar = withNote(buttons,
-                "Values extracted from the macro's responses for reuse (double-click to edit).");
+                I18n.t("Values extracted from the macro's responses for reuse (double-click to edit)."));
         JPanel panel = new JPanel(new BorderLayout());
-        panel.add(Ui.bold(" Extractions"), BorderLayout.NORTH);
+        panel.add(Ui.bold(" " + I18n.t("Extractions")), BorderLayout.NORTH);
         panel.add(Ui.scroll(table), BorderLayout.CENTER);
         panel.add(bar, BorderLayout.SOUTH);
         return panel;
@@ -611,8 +613,8 @@ public class SessionPanel extends SettingsPage {
         JComboBox<Extraction.From> from = Ui.combo(Extraction.From.values());
         from.setSelectedItem(ex.from);
         JTextField pattern = Ui.field(ex.pattern);
-        JPanel form = Ui.form("Name", name, "Source", from, "Pattern, name or regex", pattern);
-        int ok = JOptionPane.showConfirmDialog(window(), form, "Extraction",
+        JPanel form = Ui.form(I18n.t("Name"), name, I18n.t("Source"), from, I18n.t("Pattern, name or regex"), pattern);
+        int ok = JOptionPane.showConfirmDialog(window(), form, I18n.t("Extraction"),
                 JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE);
         if (ok != JOptionPane.OK_OPTION) return false;
         ex.name = name.getText().trim();
@@ -655,18 +657,18 @@ public class SessionPanel extends SettingsPage {
     private void runSelectedMacro() {
         Macro m = editing;
         if (m == null) return;
-        runStatus.setText("Running...");
+        runStatus.setText(I18n.t("Running..."));
         final Macro macro = m;
         Thread t = new Thread(() -> {
             try {
                 Map<String, String> vals = sm.runMacro(macro);
                 SwingUtilities.invokeLater(() -> {
-                    runStatus.setText(vals.isEmpty() ? "Done (no extractions)" : "Done, extracted " + vals);
+                    runStatus.setText(vals.isEmpty() ? I18n.t("Done (no extractions)") : I18n.t("Done, extracted {0}", vals));
                     cookieModel.refresh();
                 });
             } catch (Exception e) {
                 Debug.error("macro '" + macro.name + "' failed", e);
-                SwingUtilities.invokeLater(() -> runStatus.setText("Failed: " + e.getMessage()));
+                SwingUtilities.invokeLater(() -> runStatus.setText(I18n.t("Failed: {0}", e.getMessage())));
             }
         }, "session-macro-run");
         t.setDaemon(true);
@@ -684,7 +686,7 @@ public class SessionPanel extends SettingsPage {
     // ---------------- cookie jar ----------------
 
     private void openCookieJar() {
-        JDialog d = new JDialog(window(), "Cookie jar", Dialog.ModalityType.MODELESS);
+        JDialog d = new JDialog(window(), I18n.t("Cookie jar"), Dialog.ModalityType.MODELESS);
         d.setContentPane(buildCookieJar());
         d.setSize(820, 480);
         d.setLocationRelativeTo(window());
@@ -696,10 +698,10 @@ public class SessionPanel extends SettingsPage {
         Ui.styleTable(table);
         Ui.distributeWidths(table, 160, 120, 220, 90, 60);
 
-        JButton add = Ui.button("Add", "Add a cookie to the jar");
-        JButton del = Ui.button("Remove");
-        JButton clear = Ui.button("Empty cookie jar");
-        JButton refresh = Ui.button("Refresh");
+        JButton add = Ui.button(I18n.t("Add"), I18n.t("Add a cookie to the jar"));
+        JButton del = Ui.button(I18n.t("Remove"));
+        JButton clear = Ui.button(I18n.t("Empty cookie jar"));
+        JButton refresh = Ui.button(I18n.t("Refresh"));
         add.addActionListener(e -> {
             Cookie c = new Cookie("", "", "", "/", false, 0);
             if (editCookie(c) && !c.name.isEmpty()) { sm.jar().set(c); cookieModel.refresh(); }
@@ -715,7 +717,7 @@ public class SessionPanel extends SettingsPage {
         JPanel buttons = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 4));
         buttons.add(add); buttons.add(del); buttons.add(clear); buttons.add(refresh);
         JPanel bar = withNote(buttons,
-                "Stores cookies observed by any tool and supplies them to matching requests.");
+                I18n.t("Stores cookies observed by any tool and supplies them to matching requests."));
 
         JPanel root = new JPanel(new BorderLayout());
         root.add(bar, BorderLayout.NORTH);
@@ -729,9 +731,9 @@ public class SessionPanel extends SettingsPage {
         JTextField value = Ui.field(c.value);
         JTextField domain = Ui.field(c.domain);
         JTextField path = Ui.field(c.path);
-        JCheckBox secure = Ui.check("HTTPS only", c.secure);
-        JPanel form = Ui.form("Name", name, "Value", value, "Domain", domain, "Path", path, "Secure", secure);
-        int ok = JOptionPane.showConfirmDialog(window(), form, "Cookie",
+        JCheckBox secure = Ui.check(I18n.t("HTTPS only"), c.secure);
+        JPanel form = Ui.form(I18n.t("Name"), name, I18n.t("Value"), value, I18n.t("Domain"), domain, I18n.t("Path"), path, I18n.t("Secure"), secure);
+        int ok = JOptionPane.showConfirmDialog(window(), form, I18n.t("Cookie"),
                 JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE);
         if (ok != JOptionPane.OK_OPTION) return false;
         c.name = name.getText().trim();
@@ -771,10 +773,10 @@ public class SessionPanel extends SettingsPage {
         @Override public Object getValueAt(int r, int c) {
             SessionRule rule = sm.rules().get(r);
             if (c == 0) return rule.enabled;
-            if (c == 1) return rule.name;
-            if (rule.tools.isEmpty()) return "All tools";
+            if (c == 1) return rule.name == null ? "" : rule.name.equals("Use cookies from the cookie jar") ? I18n.t("Use cookies from the cookie jar") : rule.name;
+            if (rule.tools.isEmpty()) return I18n.t("All tools");
             StringBuilder sb = new StringBuilder();
-            for (String t : rule.tools) sb.append(sb.length() > 0 ? ", " : "").append(label(t));
+            for (String t : rule.tools) sb.append(sb.length() > 0 ? ", " : "").append(I18n.t(label(t)));
             return sb.toString();
         }
     }

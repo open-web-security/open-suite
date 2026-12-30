@@ -1,5 +1,7 @@
 package opensuite.ui;
 
+
+import opensuite.i18n.I18n;
 import javax.swing.*;
 import java.awt.*;
 import java.nio.file.Files;
@@ -39,7 +41,7 @@ public final class CustomActionsPanel extends JPanel {
     private final CardLayout cards = new CardLayout();
     private final DefaultListModel<String> model = new DefaultListModel<>();
     private final JList<String> list = new JList<>(model);
-    private final JButton run = Ui.primaryButton("Run", "run the selected action on this message");
+    private final JButton run = Ui.primaryButton(I18n.t("Run"), I18n.t("run the selected action on this message"));
     private final JTextArea output = new JTextArea(8, 20);
     private String lastRun;
     private AtomicBoolean stop;   // the run under way, or null
@@ -54,16 +56,16 @@ public final class CustomActionsPanel extends JPanel {
         col.setLayout(new BoxLayout(col, BoxLayout.Y_AXIS));
         col.setOpaque(false);
         JLabel icon = new JLabel(Glyphs.bolt(64, new Color(0x5C, 0x9A, 0xCF)));
-        JLabel h = new JLabel("No custom actions");
+        JLabel h = new JLabel(I18n.t("No custom actions"));
         h.setFont(new Font("Dialog", Font.BOLD, 16));
-        JTextArea t = Ui.note("The sample scripts show how custom actions work. You can also load a script from your library or write a new one.");
+        JTextArea t = Ui.note(I18n.t("The sample scripts show how custom actions work. You can also load a script from your library or write a new one."));
         Ui.sizeNote(t, 240);
-        JButton samples = Ui.primaryButton("Add samples", "Add sample custom actions to the library");
+        JButton samples = Ui.primaryButton(I18n.t("Add samples"), I18n.t("Add sample custom actions to the library"));
         samples.addActionListener(e -> { addSamples(); reload(); });
-        JButton load = Ui.button("Load", "Select a script from the library");
+        JButton load = Ui.button(I18n.t("Load"), I18n.t("Select a script from the library"));
         load.setIcon(Glyphs.arrow(14, Theme.ICON, 1));
         load.addActionListener(e -> load());
-        JButton neu = Ui.button("New", "Create a custom action");
+        JButton neu = Ui.button(I18n.t("New"), I18n.t("Create a custom action"));
         neu.setIcon(Glyphs.plus(14, Theme.ICON));
         neu.addActionListener(e -> goToLibrary(null));
         JComponent learn = CustomScopePanel.link("Learn more", () -> Unbuilt.openProject(CustomActionsPanel.this));
@@ -80,9 +82,9 @@ public final class CustomActionsPanel extends JPanel {
         list.setFont(Ui.PLAIN);
         list.setFixedCellHeight(26);
         run.addActionListener(e -> { if (stop != null) stop.set(true); else runSelected(); });
-        JButton edit = Ui.button("Edit");
+        JButton edit = Ui.button(I18n.t("Edit"));
         edit.addActionListener(e -> goToLibrary(list.getSelectedValue()));
-        JButton more = Ui.button("Load");
+        JButton more = Ui.button(I18n.t("Load"));
         more.addActionListener(e -> load());
 
         output.setEditable(false);
@@ -219,7 +221,7 @@ public final class CustomActionsPanel extends JPanel {
                 if (!Files.exists(f)) Files.writeString(f, e.getValue());
             }
         } catch (java.io.IOException e) {
-            JOptionPane.showMessageDialog(this, "Could not write the samples: " + e.getMessage(), "Add samples", JOptionPane.ERROR_MESSAGE);
+            JOptionPane.showMessageDialog(this, "Could not write the samples: " + e.getMessage(), I18n.t("Add samples"), JOptionPane.ERROR_MESSAGE);
         }
     }
 
@@ -233,7 +235,7 @@ public final class CustomActionsPanel extends JPanel {
             String base = src.getFileName().toString().replaceAll("\\.[^.]+$", "");
             Files.copy(src, dir().resolve(base + ".java"), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
         } catch (java.io.IOException e) {
-            JOptionPane.showMessageDialog(this, "Could not load: " + e.getMessage(), "Load", JOptionPane.ERROR_MESSAGE);
+            JOptionPane.showMessageDialog(this, "Could not load: " + e.getMessage(), I18n.t("Load"), JOptionPane.ERROR_MESSAGE);
         }
         reload();
     }

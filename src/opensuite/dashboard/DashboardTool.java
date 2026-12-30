@@ -1,5 +1,7 @@
 package opensuite.dashboard;
 
+
+import opensuite.i18n.I18n;
 import opensuite.ui.SystemClipboard;
 import opensuite.core.Escapes;
 import opensuite.core.HttpMessage;
@@ -64,7 +66,7 @@ public class DashboardTool implements ToolModule {
     private final Map<ScanTask, TaskCard> cards = new IdentityHashMap<>();
     /** Re-run action per task, so "Scan again" relaunches the original scan. */
     private final Map<ScanTask, Runnable> rerun = new IdentityHashMap<>();
-    // The engine settings each scan ran with, for "View configuration".
+    // The engine settings each scan ran with, for I18n.t("View configuration").
     private final Map<ScanTask, opensuite.engine.ScanConfig> taskConfigs = new IdentityHashMap<>();
     // Tasks whose finish has already triggered a project save.
     private final java.util.Set<ScanTask> savedOnFinish =
@@ -313,7 +315,7 @@ public class DashboardTool implements ToolModule {
 
     /** A choice in the Issues filter: a name in a rounded outline, fainter while it is off. */
     private static JToggleButton filterChip(String text, boolean on, java.util.function.Consumer<Boolean> changed) {
-        return Ui.chip(text, on, changed);
+        return Ui.chip(I18n.t(text), on, changed);
     }
 
     /** Where an issue came from, as the Issues filter names it. */
@@ -352,8 +354,8 @@ public class DashboardTool implements ToolModule {
         JPanel left = new JPanel(new BorderLayout());
         left.setBackground(Theme.CONTENT);
 
-        JButton newScan = Ui.primaryButton("New scan", "Crawl and audit a target");
-        JButton newLiveTask = Ui.primaryButton("New live task", "Start a live task");
+        JButton newScan = Ui.primaryButton(I18n.t("New scan"), I18n.t("Crawl and audit a target"));
+        JButton newLiveTask = Ui.primaryButton(I18n.t("New live task"), I18n.t("Start a live task"));
         accentise(newScan);
         accentise(newLiveTask);
         newScan.setBorder(Ui.pad(0, 0, 0, 0));
@@ -366,7 +368,7 @@ public class DashboardTool implements ToolModule {
         JPanel header = new JPanel(new BorderLayout());
         header.setOpaque(false);
         header.setBorder(Ui.pad(15, 15, 0, 15));
-        JLabel tasksTitle = Ui.heading("Tasks");
+        JLabel tasksTitle = Ui.heading(I18n.t("Tasks"));
         tasksTitle.setBorder(Ui.pad(0, 0, Ui.fontGrowth(), 0));   // the title keeps its place as the buttons beside it grow
         header.add(tasksTitle, BorderLayout.WEST);
         JPanel btns = new JPanel(new FlowLayout(FlowLayout.RIGHT, 0, 0));
@@ -391,7 +393,7 @@ public class DashboardTool implements ToolModule {
         // The pane is 400 wide. When the title, the two buttons and the three
         // marks do not fit on one line (they do not at the usual desktop font
         // size), the marks drop to a line of their own.
-        int oneLine = Ui.heading("Tasks").getPreferredSize().width + 20 + btns.getPreferredSize().width + 20 + marks.getPreferredSize().width;
+        int oneLine = Ui.heading(I18n.t("Tasks")).getPreferredSize().width + 20 + btns.getPreferredSize().width + 20 + marks.getPreferredSize().width;
         if (oneLine <= 400 - 30) {
             btns.add(Box.createHorizontalStrut(20));
             btns.add(marks);
@@ -411,8 +413,8 @@ public class DashboardTool implements ToolModule {
             @Override public void removeUpdate(DocumentEvent e)  { rebuildTasks(); }
             @Override public void changedUpdate(DocumentEvent e) { rebuildTasks(); }
         });
-        JButton filterBtn = opensuite.ui.Glyphs.button(opensuite.ui.Glyphs.funnel(Ui.em(17), Theme.TEXT), "Filter tasks", null);
-        filterBtn.setText("Filter");
+        JButton filterBtn = opensuite.ui.Glyphs.button(opensuite.ui.Glyphs.funnel(Ui.em(17), Theme.TEXT), I18n.t("Filter tasks"), null);
+        filterBtn.setText(I18n.t("Filter"));
         filterBtn.setFont(Ui.PLAIN);
         filterBtn.setBorder(null);
         filterBtn.setHorizontalTextPosition(SwingConstants.RIGHT);
@@ -487,7 +489,7 @@ public class DashboardTool implements ToolModule {
 
         // Task head: the back mark and the task title on the left, three
         // controls (play or pause, settings, help) on the right; 74px in all.
-        rightHeader.setText("Dashboard");
+        rightHeader.setText(I18n.t("Dashboard"));
         rightHeader.setIcon(backIcon());
         rightHeader.setIconTextGap(21 + Ui.fontGrowth() / 2);
         rightHeader.setBorder(Ui.pad(2, 0, 0, 0));
@@ -541,13 +543,13 @@ public class DashboardTool implements ToolModule {
         taskTabs.setTabLayoutPolicy(JTabbedPane.SCROLL_TAB_LAYOUT);
         taskTabs.setBorder(Ui.pad(0, 0, 0, 0));
         taskTabs.putClientProperty(opensuite.ui.theme.FlatTabbedPaneUI.LEFT_INSET, 20);
-        allTabs.add(new Object[] { "Summary", buildSummaryTab() });
-        allTabs.add(new Object[] { "Audit items", buildAuditItemsTab() });
-        allTabs.add(new Object[] { "Issues", buildIssuesTab() });
-        allTabs.add(new Object[] { "Event log", buildEventLogTab() });
+        allTabs.add(new Object[] { I18n.t("Summary"), buildSummaryTab() });
+        allTabs.add(new Object[] { I18n.t("Audit items"), buildAuditItemsTab() });
+        allTabs.add(new Object[] { I18n.t("Issues"), buildIssuesTab() });
+        allTabs.add(new Object[] { I18n.t("Event log"), buildEventLogTab() });
         allTabs.add(new Object[] { "Logger", buildTaskLoggerTab() });
-        allTabs.add(new Object[] { "Audit log", buildAuditLogTab() });
-        allTabs.add(new Object[] { "Live crawl view", crawlGraph });
+        allTabs.add(new Object[] { I18n.t("Audit log"), buildAuditLogTab() });
+        allTabs.add(new Object[] { I18n.t("Live crawl view"), crawlGraph });
         // The page the scan's own browser has open: shown live while the tab is open on that scan.
         new opensuite.engine.CrawlWatch(this::zapEngine).start(
                 () -> watchedScan() != null,
@@ -608,8 +610,8 @@ public class DashboardTool implements ToolModule {
         taskTabs.removeAll();
         for (Object[] t : allTabs) {
             String title = (String) t[0];
-            if (mode == 0 && !"Summary".equals(title)) continue;
-            if (mode == 1 && "Live crawl view".equals(title)) continue;
+            if (mode == 0 && !I18n.t("Summary").equals(title)) continue;
+            if (mode == 1 && I18n.t("Live crawl view").equals(title)) continue;
             taskTabs.addTab(title, (Component) t[1]);
         }
         if (keep != null && taskTabs.indexOfComponent(keep) >= 0) taskTabs.setSelectedComponent(keep);
@@ -678,7 +680,7 @@ public class DashboardTool implements ToolModule {
 
         JTabbedPane tabs = new JTabbedPane();
         tabs.addTab("Logger", logger);
-        tabs.addTab("Event log", Ui.scroll(crawlLog));
+        tabs.addTab(I18n.t("Event log"), Ui.scroll(crawlLog));
         p.add(tabs, BorderLayout.CENTER);
         return p;
     }
@@ -752,7 +754,7 @@ public class DashboardTool implements ToolModule {
         leftCards.add(framed(added, "No items to show", "Items found in the crawl will display here."), "added");
         leftCards.add(framed(summaryTable), "issues");
 
-        leftHead = sectionHeader("Items added to site map", sectionIcon("folder"), "View site map", () -> {
+        leftHead = sectionHeader(I18n.t("Items added to site map"), sectionIcon("folder"), I18n.t("View site map"), () -> {
             if (selected == liveCrawl || selected == null) {
                 if (ctx != null && ctx.frame() instanceof opensuite.ui.SuiteFrame sf) sf.selectTool("target");
             } else selectIssuesTab();
@@ -775,21 +777,21 @@ public class DashboardTool implements ToolModule {
         logScroll.setOpaque(false);
         logScroll.getViewport().setOpaque(false);
 
-        JPanel cfgHead = sectionHeader("Task configuration", NewScanWizard.scanMarkIcon(Theme.TEXT, 1.2f),
-                "View configuration", () -> openTaskSettings(selected, cfgType));
+        JPanel cfgHead = sectionHeader(I18n.t("Task configuration"), NewScanWizard.scanMarkIcon(Theme.TEXT, 1.2f),
+                I18n.t("View configuration"), () -> openTaskSettings(selected, cfgType));
         cfgLink = (JComponent) ((BorderLayout) ((JPanel) cfgHead.getComponent(0)).getLayout()).getLayoutComponent(BorderLayout.EAST);
         JPanel stateCard = card();
         stateCard.setLayout(new BorderLayout());
         stateCard.add(opensuite.ui.Sections.column(0,
                 opensuite.ui.Sections.fill(cfgHead), opensuite.ui.Sections.fill(configGrid()),
                 opensuite.ui.Sections.gap(35),
-                opensuite.ui.Sections.fill(sectionHeader("Task progress", sectionIcon("pie"), null, null)),
+                opensuite.ui.Sections.fill(sectionHeader(I18n.t("Task progress"), sectionIcon("pie"), null, null)),
                 opensuite.ui.Sections.fill(progressGrid()),
                 opensuite.ui.Sections.gap(10)), BorderLayout.CENTER);
 
         JPanel logCard = card();
         logCard.setLayout(new BorderLayout());
-        logCard.add(sectionHeader("Task log", sectionIcon("clock"), null, null), BorderLayout.NORTH);
+        logCard.add(sectionHeader(I18n.t("Task log"), sectionIcon("clock"), null, null), BorderLayout.NORTH);
         logCard.add(logScroll, BorderLayout.CENTER);
 
         JPanel rightCol = new JPanel(new BorderLayout(0, 20));
@@ -825,7 +827,7 @@ public class DashboardTool implements ToolModule {
                 JPopupMenu m = new JPopupMenu();
                 JMenuItem only = new JMenuItem("Show only " + st.host());
                 only.addActionListener(a -> showSite(st.site()));
-                JMenuItem every = new JMenuItem("Show all sites");
+                JMenuItem every = new JMenuItem(I18n.t("Show all sites"));
                 every.setEnabled(siteFilter != null);
                 every.addActionListener(a -> showSite(null));
                 JMenuItem skip = new JMenuItem("Skip " + st.host());
@@ -991,7 +993,7 @@ public class DashboardTool implements ToolModule {
     }
 
     private void selectIssuesTab() {
-        // "View all" jumps to the full Issues tab.
+        // I18n.t("View all") jumps to the full Issues tab.
         if (summaryTable == null) return;
         java.awt.Container c = summaryTable;
         while (c != null && !(c instanceof JTabbedPane)) c = c.getParent();
@@ -1097,7 +1099,7 @@ public class DashboardTool implements ToolModule {
 
     private void showTaskConfig(ScanTask task, Component near) {
         if (task == null) {
-            JOptionPane.showMessageDialog(near, "Select a task first.", "Task configuration",
+            JOptionPane.showMessageDialog(near, I18n.t("Select a task first."), I18n.t("Task configuration"),
                     JOptionPane.INFORMATION_MESSAGE);
             return;
         }
@@ -1109,17 +1111,17 @@ public class DashboardTool implements ToolModule {
         addKv(g, row++, "Type:", Ui.label(task.configuration()));
         addKv(g, row++, "Scope:", Ui.label(task.scope()));
         if (c == null) {
-            addKv(g, row, "Configuration:", Ui.label("not recorded for this task"));
+            addKv(g, row, I18n.t("Configuration:"), Ui.label(I18n.t("not recorded for this task")));
         } else {
-            addKv(g, row++, "Configuration:", Ui.label(c.name()));
-            addKv(g, row++, "Crawl depth:", Ui.label(c.crawlDepth() == 0 ? "unlimited" : String.valueOf(c.crawlDepth())));
+            addKv(g, row++, I18n.t("Configuration:"), Ui.label(c.name()));
+            addKv(g, row++, "Crawl depth:", Ui.label(c.crawlDepth() == 0 ? I18n.t("unlimited") : String.valueOf(c.crawlDepth())));
             addKv(g, row++, "Crawl time limit:", Ui.label(minutes(c.crawlDurationMin())));
-            addKv(g, row++, "Submit forms:", Ui.label(c.submitForms() ? "yes" : "no"));
-            addKv(g, row++, "AJAX crawl:", Ui.label(c.ajaxSpider() ? "on" : "off"));
+            addKv(g, row++, "Submit forms:", Ui.label(c.submitForms() ? I18n.t("yes") : I18n.t("no")));
+            addKv(g, row++, "AJAX crawl:", Ui.label(c.ajaxSpider() ? I18n.t("on") : I18n.t("off")));
             if (c.ajaxSpider()) {
                 addKv(g, row++, "AJAX time limit:", Ui.label(minutes(c.ajaxMaxDurationMin())));
-                addKv(g, row++, "AJAX depth:", Ui.label(c.ajaxMaxDepth() == 0 ? "unlimited" : String.valueOf(c.ajaxMaxDepth())));
-                addKv(g, row++, "AJAX states:", Ui.label(c.ajaxMaxStates() == 0 ? "unlimited" : String.valueOf(c.ajaxMaxStates())));
+                addKv(g, row++, "AJAX depth:", Ui.label(c.ajaxMaxDepth() == 0 ? I18n.t("unlimited") : String.valueOf(c.ajaxMaxDepth())));
+                addKv(g, row++, "AJAX states:", Ui.label(c.ajaxMaxStates() == 0 ? I18n.t("unlimited") : String.valueOf(c.ajaxMaxStates())));
             }
             addKv(g, row++, "Attack strength:", Ui.label(c.attackStrength()));
             addKv(g, row++, "Alert threshold:", Ui.label(c.alertThreshold()));
@@ -1137,15 +1139,15 @@ public class DashboardTool implements ToolModule {
                             opensuite.engine.ScanConfig.RPC_JSON, opensuite.engine.ScanConfig.RPC_GWT,
                             opensuite.engine.ScanConfig.RPC_ODATA},
                     new String[]{"multipart", "XML", "JSON", "GWT", "OData"})));
-            addKv(g, row++, "Request delay:", Ui.label(c.delayMs() == 0 ? "none" : c.delayMs() + " ms"));
+            addKv(g, row++, "Request delay:", Ui.label(c.delayMs() == 0 ? I18n.t("none") : c.delayMs() + " ms"));
             addKv(g, row, "Audit time limit:", Ui.label(minutes(c.scanDurationMin())));
         }
         JPanel body = new JPanel(new BorderLayout());
         body.setBorder(Ui.pad(16, 20, 12, 20));
         body.add(g, BorderLayout.NORTH);
         Window owner = near == null ? null : SwingUtilities.getWindowAncestor(near);
-        JDialog d = new JDialog(owner, "Task configuration", Dialog.ModalityType.APPLICATION_MODAL);
-        JButton close = Ui.button("Close");
+        JDialog d = new JDialog(owner, I18n.t("Task configuration"), Dialog.ModalityType.APPLICATION_MODAL);
+        JButton close = Ui.button(I18n.t("Close"));
         close.addActionListener(e -> d.dispose());
         JPanel bar = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 6));
         bar.add(close);
@@ -1157,7 +1159,7 @@ public class DashboardTool implements ToolModule {
         d.setVisible(true);
     }
 
-    private static String minutes(int m) { return m == 0 ? "none" : m + " min"; }
+    private static String minutes(int m) { return m == 0 ? I18n.t("none") : m + " min"; }
 
     private static String mask(int value, int[] bits, String[] names) {
         StringBuilder b = new StringBuilder();
@@ -1169,11 +1171,11 @@ public class DashboardTool implements ToolModule {
         return b.length() == 0 ? "none" : b.toString();
     }
 
-    private static final int CONFIG_COLUMN = Ui.column(99, Ui.BOLD, "Configuration:");
+    private static final int CONFIG_COLUMN = Ui.column(99, Ui.BOLD, I18n.t("Configuration:"));
     /** Wide enough for the longest caption the progress rows ever carry, so none is cut short. */
-    private static final int PROGRESS_COLUMN = Math.max(Ui.column(144, Ui.BOLD, "Site map items added:"),
-            Ui.widest(Ui.BOLD, "Site map items added:", "Audit items in progress:", "Audit items completed:", "Responses processed:",
-                    "Responses queued:", "Total audit items:") + 8);
+    private static final int PROGRESS_COLUMN = Math.max(Ui.column(144, Ui.BOLD, I18n.t("Site map items added:")),
+            Ui.widest(Ui.BOLD, I18n.t("Site map items added:"), I18n.t("Audit items in progress:"), I18n.t("Audit items completed:"), I18n.t("Responses processed:"),
+                    I18n.t("Responses queued:"), I18n.t("Total audit items:")) + 8);
 
     /** One caption and value: an 18px row with the value {@code column} px in, rows 26px apart. */
     private static JPanel kv(JLabel caption, int column, JComponent value) {
@@ -1212,9 +1214,9 @@ public class DashboardTool implements ToolModule {
         sw.add(cfgCapturing);
         cfgCapturingRow = kv(Ui.bold("Capturing"), CONFIG_COLUMN, sw);
         return opensuite.ui.Sections.column(0,
-                opensuite.ui.Sections.fill(kv(Ui.bold("Task type:"), CONFIG_COLUMN, cfgType)),
+                opensuite.ui.Sections.fill(kv(Ui.bold(I18n.t("Task type:")), CONFIG_COLUMN, cfgType)),
                 opensuite.ui.Sections.fill(kv(Ui.bold("Scope:"), CONFIG_COLUMN, cfgScope)),
-                opensuite.ui.Sections.fill(kv(Ui.bold("Configuration:"), CONFIG_COLUMN, cfgConfig)),
+                opensuite.ui.Sections.fill(kv(Ui.bold(I18n.t("Configuration:")), CONFIG_COLUMN, cfgConfig)),
                 opensuite.ui.Sections.fill(cfgCapturingRow));
     }
 
@@ -1237,15 +1239,15 @@ public class DashboardTool implements ToolModule {
     private static void addKv(JPanel g, int row, String caption, JLabel value) {
         GridBagConstraints c = new GridBagConstraints();
         c.gridy = row; c.anchor = GridBagConstraints.WEST; c.insets = new Insets(2, 0, 2, 0);
-        c.gridx = 0; c.insets = new Insets(2, 0, 2, 14); g.add(Ui.bold(caption), c);
+        c.gridx = 0; c.insets = new Insets(2, 0, 2, 14); g.add(Ui.bold(I18n.t(caption)), c);
         c.gridx = 1; c.insets = new Insets(2, 0, 2, 0); c.weightx = 1; g.add(value, c);
     }
 
     // The progress captions are fields because a passive crawl counts different things from an audit.
-    private final JLabel capTotalItems  = Ui.bold("Total audit items:");
-    private final JLabel capItemsActive = Ui.bold("Audit items in progress:");
-    private final JLabel capItemsDone   = Ui.bold("Audit items completed:");
-    private final JLabel capRequests    = Ui.bold("Requests:");
+    private final JLabel capTotalItems  = Ui.bold(I18n.t("Total audit items:"));
+    private final JLabel capItemsActive = Ui.bold(I18n.t("Audit items in progress:"));
+    private final JLabel capItemsDone   = Ui.bold(I18n.t("Audit items completed:"));
+    private final JLabel capRequests    = Ui.bold(I18n.t("Requests:"));
 
     /** Give the summary table a light header with a bottom rule. */
     private static void lightHeader(JTable t) {
@@ -1362,7 +1364,7 @@ public class DashboardTool implements ToolModule {
             }
         });
 
-        JButton filter = new JButton("Filter", funnelIcon());
+        JButton filter = new JButton(I18n.t("Filter"), funnelIcon());
         filter.setFont(Ui.PLAIN);
         filter.setFocusPainted(false);
         filter.setContentAreaFilled(false);
@@ -1413,7 +1415,7 @@ public class DashboardTool implements ToolModule {
         JTextField search = Ui.field("", 12);
         search.setBorder(null);
         search.setOpaque(false);
-        search.putClientProperty("JTextField.placeholderText", "Search");
+        search.putClientProperty("JTextField.placeholderText", I18n.t("Search"));
         search.getDocument().addDocumentListener(new DocumentListener() {
             private void upd() { query[0] = search.getText().trim(); apply.run(); }
             @Override public void insertUpdate(DocumentEvent e) { upd(); }
@@ -1436,7 +1438,7 @@ public class DashboardTool implements ToolModule {
         // The advisory under its heading: the issue's badge and name, and a button that copies the advisory.
         issueHeading.setFont(Ui.BOLD.deriveFont(Ui.BOLD.getSize2D() + 2f));
         issueHeading.setIconTextGap(9);
-        JButton copyAdvisory = opensuite.ui.Glyphs.button(opensuite.ui.Glyphs.copy(), "Copy the advisory", () -> {
+        JButton copyAdvisory = opensuite.ui.Glyphs.button(opensuite.ui.Glyphs.copy(), I18n.t("Copy the advisory"), () -> {
             try {
                 String text = issueHeading.getText() + "\n\n" + issueDetail.getDocument().getText(0, issueDetail.getDocument().getLength()).strip();
                 SystemClipboard.copy(text);
@@ -1468,20 +1470,20 @@ public class DashboardTool implements ToolModule {
         JTabbedPane detailTabs = new JTabbedPane();
         detailTabs.setUI(new opensuite.ui.theme.GroupedTabbedPaneUI(3));
         detailTabs.setFont(Ui.PLAIN);
-        detailTabs.addTab("Advisory", advisory);
-        detailTabs.addTab("Path to issue", pathTab);
-        detailTabs.addTab("Log", Ui.scroll(issueLog));
+        detailTabs.addTab(I18n.t("Advisory"), advisory);
+        detailTabs.addTab(I18n.t("Path to issue"), pathTab);
+        detailTabs.addTab(I18n.t("Log"), Ui.scroll(issueLog));
         // The messages here are the scanner's own, sent in-band; the label names them and cannot be chosen.
-        detailTabs.addTab("In-band  \u2039", inBandIcon(), new JPanel());
+        detailTabs.addTab(I18n.t("In-band  \u2039"), inBandIcon(), new JPanel());
         detailTabs.setEnabledAt(3, false);
-        detailTabs.addTab("Request", issueRequestTab);
-        detailTabs.addTab("Response", issueResponseTab);
+        detailTabs.addTab(I18n.t("Request"), issueRequestTab);
+        detailTabs.addTab(I18n.t("Response"), issueResponseTab);
 
         JPanel issuesPanel = new JPanel(new BorderLayout());
         JSplitPane split = new JSplitPane(JSplitPane.VERTICAL_SPLIT, issuesPanel, detailTabs);
 
         // The menu of the three dots, and the list beside or above the detail.
-        JButton more = opensuite.ui.Glyphs.button(opensuite.ui.Glyphs.kebab(), "More actions", null);
+        JButton more = opensuite.ui.Glyphs.button(opensuite.ui.Glyphs.kebab(), I18n.t("More actions"), null);
         // Which columns show, and putting the list back as it was. A column that is hidden
         // keeps its place at no width, so the others keep their numbers.
         more.addActionListener(e -> {
@@ -1490,13 +1492,13 @@ public class DashboardTool implements ToolModule {
             for (int c = 0; c < issuesModel.getColumnCount(); c++) {
                 javax.swing.table.TableColumn col = cm.getColumn(issuesTable.convertColumnIndexToView(c));
                 int width = ISSUE_COLUMN_WIDTHS[c];
-                JCheckBoxMenuItem it = new JCheckBoxMenuItem(issuesModel.getColumnName(c), col.getMaxWidth() > 0);
+                JCheckBoxMenuItem it = new JCheckBoxMenuItem(Ui.headerText(issuesModel.getColumnName(c)), col.getMaxWidth() > 0);
                 it.setFont(Ui.PLAIN);
                 it.addActionListener(a -> showColumn(col, it.isSelected(), width));
                 m.add(it);
             }
             m.addSeparator();
-            JMenuItem restore = new JMenuItem("Restore default layout");
+            JMenuItem restore = new JMenuItem(I18n.t("Restore default layout"));
             restore.setFont(Ui.PLAIN);
             restore.addActionListener(a -> {
                 for (int c = 0; c < issuesModel.getColumnCount(); c++) {
@@ -1596,10 +1598,10 @@ public class DashboardTool implements ToolModule {
         JPanel chips = new JPanel(new FlowLayout(FlowLayout.LEFT, 4, 0));
         chips.setOpaque(false);
         chips.add(new JLabel(opensuite.ui.Glyphs.funnel(16, Theme.ICON)));
-        chips.add(Ui.label("Filter"));
+        chips.add(Ui.label(I18n.t("Filter")));
         java.util.Map<String, JToggleButton> kinds = new java.util.LinkedHashMap<>();
         for (String t : new String[]{"Critical", "Error", "Info", "Debug"}) {
-            JToggleButton b = new JToggleButton(t, !t.equals("Debug"));
+            JToggleButton b = new JToggleButton(I18n.t(t), !t.equals("Debug"));
             b.setFont(Ui.BOLD);
             b.setFocusable(false);
             b.setMargin(new Insets(2, 10, 2, 10));
@@ -1636,15 +1638,15 @@ public class DashboardTool implements ToolModule {
         JPanel right = new JPanel(new FlowLayout(FlowLayout.RIGHT, 4, 0));
         right.setOpaque(false);
         right.add(search);
-        right.add(opensuite.ui.Glyphs.menuButton("Table layout", () -> opensuite.ui.TableLayoutMenu.build(eventTable)));
+        right.add(opensuite.ui.Glyphs.menuButton(I18n.t("Table layout"), () -> opensuite.ui.TableLayoutMenu.build(eventTable)));
         JPanel bar = new JPanel(new BorderLayout());
         bar.setOpaque(false);
         bar.setBorder(Ui.pad(6, 4, 6, 4));
         bar.add(chips, BorderLayout.WEST);
         bar.add(right, BorderLayout.EAST);
 
-        JPanel empty = opensuite.ui.EmptyState.of("No event log items to show",
-                "The event log records the main events of a task: when it started, its alerts, and how far it has got.", null);
+        JPanel empty = opensuite.ui.EmptyState.of(I18n.t("No event log items to show"),
+                I18n.t("The event log records the main events of a task: when it started, its alerts, and how far it has got."), null);
         eventArea.setOpaque(false);
         eventArea.add(empty, "empty");
         JScrollPane sp = new JScrollPane(eventTable);
@@ -1730,7 +1732,7 @@ public class DashboardTool implements ToolModule {
         });
 
         // ---- Filter button (left): a real per-severity filter ----
-        JButton filter = new JButton("Filter", funnelIcon());
+        JButton filter = new JButton(I18n.t("Filter"), funnelIcon());
         filter.setFont(Ui.PLAIN);
         filter.setFocusPainted(false);
         filter.addActionListener(e -> {
@@ -2043,7 +2045,7 @@ public class DashboardTool implements ToolModule {
         JPanel row = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 0));
         row.setOpaque(false);
         for (String n : names) {
-            JToggleButton b = new JToggleButton(n, taskFilter.contains(n));
+            JToggleButton b = new JToggleButton(I18n.t(n), taskFilter.contains(n));
             b.setFont(Ui.PLAIN);
             b.setFocusable(false);
             b.setMargin(new Insets(2, 10, 2, 10));
@@ -2062,8 +2064,8 @@ public class DashboardTool implements ToolModule {
 
     /** Rename a task to any label the user types. */
     private void renameTask(ScanTask t) {
-        Object input = JOptionPane.showInputDialog(ownerFrame(), "Rename task:",
-                "Rename task", JOptionPane.PLAIN_MESSAGE, null, null, t.title());
+        Object input = JOptionPane.showInputDialog(ownerFrame(), I18n.t("Rename task:"),
+                I18n.t("Rename task"), JOptionPane.PLAIN_MESSAGE, null, null, t.title());
         if (input == null) return;
         String name = input.toString().trim();
         if (name.isEmpty()) return;
@@ -2076,7 +2078,7 @@ public class DashboardTool implements ToolModule {
         int ok = JOptionPane.showConfirmDialog(ownerFrame(),
                 "Remove task \"" + t.number + ". " + t.title() + "\" from the dashboard?\n"
                 + "Any findings it has already reported are kept.",
-                "Delete task", JOptionPane.OK_CANCEL_OPTION, JOptionPane.WARNING_MESSAGE);
+                I18n.t("Delete task"), JOptionPane.OK_CANCEL_OPTION, JOptionPane.WARNING_MESSAGE);
         if (ok != JOptionPane.OK_OPTION) return;
         // Really stop the task: cancel() signals its scan loop to stop the engine
         // (spider/active scan/AJAX spider) and exit, so nothing keeps running or
@@ -2128,7 +2130,7 @@ public class DashboardTool implements ToolModule {
     /** The gear / Settings: live tasks open their editor, scans show their configuration. */
     private void openTaskSettings(ScanTask task, Component near) {
         if (task == null) {
-            JOptionPane.showMessageDialog(near, "Select a task first.", "Task settings", JOptionPane.INFORMATION_MESSAGE);
+            JOptionPane.showMessageDialog(near, I18n.t("Select a task first."), I18n.t("Task settings"), JOptionPane.INFORMATION_MESSAGE);
             return;
         }
         boolean live = task.type() == ScanTask.Type.LIVE_PASSIVE || (task.type() == ScanTask.Type.LIVE_ACTIVE && !rerun.containsKey(task));
@@ -2162,7 +2164,7 @@ public class DashboardTool implements ToolModule {
         auditItemsTable.getColumnModel().getColumn(AuditItemsModel.RULES).setCellRenderer(new RulesRunRenderer());
         auditBaseRequest = newEditor(MessageEditor.REQUEST);
         JTextField search = Ui.field("");
-        search.putClientProperty("JTextField.placeholderText", "Search");
+        search.putClientProperty("JTextField.placeholderText", I18n.t("Search"));
         javax.swing.table.TableRowSorter<AuditItemsModel> sorter = new opensuite.ui.NumberSorter<>(auditItemsModel);
         auditItemsSorter = sorter;
         auditItemsTable.setRowSorter(sorter);
@@ -2175,7 +2177,7 @@ public class DashboardTool implements ToolModule {
             @Override public void removeUpdate(DocumentEvent e) { go(); }
             @Override public void changedUpdate(DocumentEvent e) { go(); }
         });
-        JButton kebab = opensuite.ui.Glyphs.menuButton("Table layout", () -> opensuite.ui.TableLayoutMenu.build(auditItemsTable));
+        JButton kebab = opensuite.ui.Glyphs.menuButton(I18n.t("Table layout"), () -> opensuite.ui.TableLayoutMenu.build(auditItemsTable));
         JPanel bar = new JPanel(new BorderLayout());
         bar.setOpaque(false);
         JPanel right = new JPanel(new FlowLayout(FlowLayout.RIGHT, 4, 0));
@@ -2204,7 +2206,7 @@ public class DashboardTool implements ToolModule {
         JLabel infoHead = Ui.bold("Information");
         infoHead.setBorder(Ui.pad(4, 0, 2, 0));
         info.add(infoHead, BorderLayout.NORTH);
-        info.add(Ui.note("Select an audit item to see the first request the audit sent to it and the parameters of that request."), BorderLayout.CENTER);
+        info.add(Ui.note(I18n.t("Select an audit item to see the first request the audit sent to it and the parameters of that request.")), BorderLayout.CENTER);
         points.add(info, BorderLayout.SOUTH);
         // Drawn again only when another item is selected, or when the selected item gets its first request:
         // a table that is filling moves its selection about without the choice changing.
@@ -2482,19 +2484,19 @@ public class DashboardTool implements ToolModule {
             if (en.response() != null) resp.setMessage(en.service(), en.response(), en.request());
         });
         JButton capture = Ui.filterButton();
-        capture.setText("Capture filter: this task's traffic | Capturing requests up to 1MB; capturing responses up to 1MB");
-        JCheckBox logging = Ui.check("Logging on", true);
-        JPanel captureBar = Ui.filterBar(capture, logging, opensuite.ui.Glyphs.button(opensuite.ui.Glyphs.help(), "Live traffic generated by this task", null));
+        capture.setText(I18n.t("Capture filter: this task's traffic | Capturing requests up to 1MB; capturing responses up to 1MB"));
+        JCheckBox logging = Ui.check(I18n.t("Logging on"), true);
+        JPanel captureBar = Ui.filterBar(capture, logging, opensuite.ui.Glyphs.button(opensuite.ui.Glyphs.help(), I18n.t("Live traffic generated by this task"), null));
         JButton view = Ui.filterButton();
         taskLogViewButton = view;
         view.setText(taskLogViewText(taskLogView, taskLogSearch));
         view.addActionListener(e -> new opensuite.proxy.FilterDialog(SwingUtilities.getWindowAncestor(view), "Logger view filter",
                 taskLogView, false, this::applyTaskLogFilter).setVisible(true));
         JTextField search = Ui.field("");
-        search.putClientProperty("JTextField.placeholderText", "Search");
-        search.setToolTipText("Show only entries containing this text");
+        search.putClientProperty("JTextField.placeholderText", I18n.t("Search"));
+        search.setToolTipText(I18n.t("Show only entries containing this text"));
         Ui.onEdit(search, () -> { taskLogSearch = search.getText(); applyTaskLogFilter(); });
-        JButton kebab = opensuite.ui.Glyphs.menuButton("Table layout", () -> opensuite.ui.TableLayoutMenu.build(table));
+        JButton kebab = opensuite.ui.Glyphs.menuButton(I18n.t("Table layout"), () -> opensuite.ui.TableLayoutMenu.build(table));
         JPanel viewBar = Ui.filterBar(view, search, kebab);
         JScrollPane logScroll = new JScrollPane(table);
         logScroll.setBorder(BorderFactory.createLineBorder(Ui.GRID));
@@ -2519,11 +2521,11 @@ public class DashboardTool implements ToolModule {
         col.setLayout(new BoxLayout(col, BoxLayout.Y_AXIS));
         col.setOpaque(false);
         JLabel icon = new JLabel(opensuite.ui.Glyphs.export(56, Theme.BORDER));
-        JLabel h = Ui.heading("Task is in detached view");
-        JLabel t = Ui.label("Task detail is open in another window.");
+        JLabel h = Ui.heading(I18n.t("Task is in detached view"));
+        JLabel t = Ui.label(I18n.t("Task detail is open in another window."));
         t.setForeground(Theme.MUTED);
-        JButton front = Ui.button("Bring to front", "Raise the task window");
-        JButton attach = Ui.primaryButton("Re-attach tab", "Return the task detail to the dashboard");
+        JButton front = Ui.button(I18n.t("Bring to front"), I18n.t("Raise the task window"));
+        JButton attach = Ui.primaryButton(I18n.t("Re-attach tab"), I18n.t("Return the task detail to the dashboard"));
         front.addActionListener(e -> { if (detachedFrame != null) { detachedFrame.toFront(); detachedFrame.requestFocus(); } });
         attach.addActionListener(e -> reattachTask());
         JPanel btns = Ui.row(front, attach);
@@ -2563,7 +2565,7 @@ public class DashboardTool implements ToolModule {
         JPanel head = new JPanel(new BorderLayout(8, 0));
         head.setOpaque(false);
         head.setBorder(Ui.pad(8, 10, 4, 10));
-        JButton back = opensuite.ui.Glyphs.button(opensuite.ui.Glyphs.arrow(16, Theme.ICON, 3), "Re-attach to the dashboard", this::reattachTask);
+        JButton back = opensuite.ui.Glyphs.button(opensuite.ui.Glyphs.arrow(16, Theme.ICON, 3), I18n.t("Re-attach to the dashboard"), this::reattachTask);
         JPanel left = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 0));
         left.setOpaque(false);
         left.add(back);
@@ -2668,7 +2670,7 @@ public class DashboardTool implements ToolModule {
             stateRow.setOpaque(false);
             if (passive && !finished) {
                 // On/off toggle for the continuous passive capture stage.
-                JLabel capturing = Ui.label("Capturing");
+                JLabel capturing = Ui.label(I18n.t("Capturing"));
                 capturing.setBorder(Ui.pad(0, 0, g, 0));   // the switch grows downwards; the word keeps its line
                 stateRow.add(capturing);
                 ToggleSwitch sw = new ToggleSwitch(running);
@@ -2787,7 +2789,7 @@ public class DashboardTool implements ToolModule {
             row.setOpaque(false);
             row.setLayout(new BoxLayout(row, BoxLayout.X_AXIS));
             row.add(Box.createHorizontalGlue());
-            JLabel lbl = Ui.label("Issues:");
+            JLabel lbl = Ui.label(I18n.t("Issues:"));
             lbl.setForeground(GREY_TEXT);
             row.add(lbl);
             int gap = 5 + 2 * Ui.fontGrowth() + Ui.fontGrowth() / 2;   // 10 at the usual 13px
@@ -3110,7 +3112,7 @@ public class DashboardTool implements ToolModule {
         if (t == null) {
             rightCards.show(rightBody, "scan");
             applyIssueTables();
-            rightHeader.setText("Dashboard");
+            rightHeader.setText(I18n.t("Dashboard"));
             cfgType.setText("-");
             cfgScope.setText("-");
             cfgConfig.setText("-");
@@ -3136,10 +3138,10 @@ public class DashboardTool implements ToolModule {
         boolean addedFace = t == liveCrawl;
         leftCardsLayout.show(leftCards, addedFace ? "added" : "issues");
         if (leftHead != null && leftHead.getClientProperty("heading") instanceof JLabel hl) {
-            hl.setText(addedFace ? "Items added to site map" : "Most serious vulnerabilities found (live)");
+            hl.setText(addedFace ? I18n.t("Items added to site map") : I18n.t("Most serious vulnerabilities found (live)"));
             hl.setIcon(boxed14(sectionIcon(addedFace ? "folder" : "warning")));
             Component link = ((BorderLayout) ((JPanel) leftHead.getComponent(0)).getLayout()).getLayoutComponent(BorderLayout.EAST);
-            if (link instanceof JLabel ll) ll.setText(addedFace ? "View site map" : "View all");
+            if (link instanceof JLabel ll) ll.setText(addedFace ? I18n.t("View site map") : I18n.t("View all"));
         }
         if (addedFace) addedModel.refresh();
 
@@ -3218,9 +3220,9 @@ public class DashboardTool implements ToolModule {
         }
         progRequests.setText(Integer.toString(t.requests()));
         boolean crawlTask = t == liveCrawl;
-        capTotalItems.setText(crawlTask ? "Site map items added:" : "Total audit items:");
-        capItemsActive.setText(crawlTask ? "Responses processed:" : "Audit items in progress:");
-        capItemsDone.setText(crawlTask ? "Responses queued:" : "Audit items completed:");
+        capTotalItems.setText(crawlTask ? I18n.t("Site map items added:") : I18n.t("Total audit items:"));
+        capItemsActive.setText(crawlTask ? I18n.t("Responses processed:") : I18n.t("Audit items in progress:"));
+        capItemsDone.setText(crawlTask ? I18n.t("Responses queued:") : I18n.t("Audit items completed:"));
         if (requestsRow != null) requestsRow.setVisible(!crawlTask);
         // A scan's network errors, from its audit items: only where it reports them, not for the live tasks.
         boolean counted = !passive && !crawlTask && t.rules().known();
@@ -3233,7 +3235,7 @@ public class DashboardTool implements ToolModule {
         // falls back to the rough percentage.
         boolean scan = !passive && !crawlTask && !t.rules().known();
         if (scan) {
-            capTotalItems.setText("Audit progress:");
+            capTotalItems.setText(I18n.t("Audit progress:"));
             int pct = (int) Math.max(0, Math.min(100, Math.round(frac * 100)));
             progTotalItems.setText(t.type() == ScanTask.Type.AUDIT ? pct + "%"
                     : t.state() == ScanTask.State.FINISHED ? "No audit" : "Not started");
@@ -3366,9 +3368,9 @@ public class DashboardTool implements ToolModule {
         opensuite.engine.ZapEngine ze = zapEngine();
         if (ze == null || !ze.available()) {
             JOptionPane.showMessageDialog(ctx.frame(),
-                    "The scan engine (ZAP) is not installed.\n"
-                    + "Run ./fetch-zap.sh to add it, then try again.",
-                    "Scan engine required", JOptionPane.WARNING_MESSAGE);
+                    I18n.t("The scan engine (ZAP) is not installed.\n"
+                    + "Run ./fetch-zap.sh to add it, then try again."),
+                    I18n.t("Scan engine required"), JOptionPane.WARNING_MESSAGE);
             return;
         }
         opensuite.engine.ScanConfig cfg = opensuite.engine.ScanConfig.preset("Balanced");
@@ -3429,9 +3431,9 @@ public class DashboardTool implements ToolModule {
         opensuite.engine.ZapEngine ze = zapEngine();
         if (ze == null || !ze.available()) {
             JOptionPane.showMessageDialog(ctx.frame(),
-                    "The scan engine (ZAP) is not installed.\n"
-                    + "Run ./fetch-zap.sh to add it, then try again.",
-                    "Scan engine required", JOptionPane.WARNING_MESSAGE);
+                    I18n.t("The scan engine (ZAP) is not installed.\n"
+                    + "Run ./fetch-zap.sh to add it, then try again."),
+                    I18n.t("Scan engine required"), JOptionPane.WARNING_MESSAGE);
             return;
         }
         // Parse every URL and collect the seeds. Each site (not the whole host: its other ports stay out) goes
@@ -3451,7 +3453,7 @@ public class DashboardTool implements ToolModule {
                 JOptionPane.showMessageDialog(ctx.frame(),
                         "Could not parse this URL, skipping it:\n" + url
                         + "\n\nUse the form https://host/path.",
-                        "Scan", JOptionPane.WARNING_MESSAGE);
+                        I18n.t("Scan"), JOptionPane.WARNING_MESSAGE);
                 continue;
             }
             String pathq = "/";
@@ -3667,8 +3669,9 @@ public class DashboardTool implements ToolModule {
 
     /** What the view filter's bar says. */
     static String taskLogViewText(opensuite.proxy.HistoryFilter view, String search) {
-        if (view.isEverything()) return search == null || search.isBlank() ? "View filter: Showing all items" : "View filter: Showing items containing \"" + search.strip() + "\"";
-        return "View filter: " + view.summary();
+        if (view.isEverything()) return search == null || search.isBlank() ? I18n.t("View filter: {0}", I18n.t("Showing all items"))
+                : I18n.t("View filter: Showing items containing \"{0}\"", search.strip());
+        return I18n.t("View filter: {0}", view.displaySummary());
     }
 
     /** Bring the list of sites, and the box that narrows the tabs to one, in line with the selected task. */

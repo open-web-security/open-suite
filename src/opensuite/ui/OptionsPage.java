@@ -117,7 +117,7 @@ public class OptionsPage extends JPanel {
     private static JPanel row(String label, Component control, String suffix) {
         JPanel p = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
         p.setOpaque(false);
-        JLabel l = Ui.label(label);
+        JLabel l = Ui.label(label == null ? null : opensuite.i18n.I18n.t(label));
         l.setPreferredSize(new Dimension(l.getPreferredSize().width, Ui.tall(22)));
         p.add(l);
         p.add(Box.createHorizontalStrut(5));
@@ -125,7 +125,7 @@ public class OptionsPage extends JPanel {
         if (suffix != null && !suffix.isEmpty()) {
             p.add(Box.createHorizontalStrut(5));
             // The unit after a box is written as given ("seconds"), not started with a capital.
-            JLabel unit = new JLabel(suffix);
+            JLabel unit = new JLabel(opensuite.i18n.I18n.t(suffix));
             unit.setFont(Ui.PLAIN);
             unit.setForeground(Theme.TEXT);
             p.add(unit);

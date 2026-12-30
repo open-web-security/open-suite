@@ -1,5 +1,7 @@
 package opensuite.locator;
 
+
+import opensuite.i18n.I18n;
 import opensuite.core.HttpMessage;
 import opensuite.core.LogEntry;
 import opensuite.core.SuiteContext;
@@ -29,15 +31,15 @@ public class LocatorTool implements ToolModule {
     private SuiteContext ctx;
     private final JComboBox<Type> type = Ui.combo(Type.values());
     private final JTextField text = Ui.field("", 32);
-    private final JButton go = Ui.primaryButton("Search", "Run the search");
-    private final JCheckBox live = Ui.check("Live", false);
-    private final JButton watchButton = Ui.button("Watch", "Keep this search running on new traffic, and keep what it finds");
-    private final JCheckBox regex = Ui.check("Regex", false), matchCase = Ui.check("Match case", false),
-            invert = Ui.check("Invert", false);
+    private final JButton go = Ui.primaryButton(I18n.t("Search"), I18n.t("Run the search"));
+    private final JCheckBox live = Ui.check(I18n.t("Live"), false);
+    private final JButton watchButton = Ui.button(I18n.t("Watch"), I18n.t("Keep this search running on new traffic, and keep what it finds"));
+    private final JCheckBox regex = Ui.check(I18n.t("Regex"), false), matchCase = Ui.check(I18n.t("Match case"), false),
+            invert = Ui.check(I18n.t("Invert"), false);
     private final JComboBox<String> scope = Ui.combo(new String[]{FULL, SUITE_SCOPE});
-    private final JCheckBox reqHeaders = Ui.check("Request headers", true), reqBody = Ui.check("Request body", true),
-            resHeaders = Ui.check("Response headers", true), resBody = Ui.check("Response body", true);
-    private final JLabel status = Ui.label("Choose what to look for and search.");
+    private final JCheckBox reqHeaders = Ui.check(I18n.t("Request headers"), true), reqBody = Ui.check(I18n.t("Request body"), true),
+            resHeaders = Ui.check(I18n.t("Response headers"), true), resBody = Ui.check(I18n.t("Response body"), true);
+    private final JLabel status = Ui.label(I18n.t("Choose what to look for and search."));
     private final List<Hit> hits = new ArrayList<>();
     private final Model model = new Model();
     private final JTable table = new JTable(model);
@@ -120,11 +122,11 @@ public class LocatorTool implements ToolModule {
 
     private void build() {
         root.setBorder(Ui.pad(10, 10, 10, 10));
-        text.putClientProperty("JTextField.placeholderText", "What to look for");
+        text.putClientProperty("JTextField.placeholderText", I18n.t("What to look for"));
 
         JPanel search = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 0));
         search.setOpaque(false);
-        search.add(Ui.label("Search for:"));
+        search.add(Ui.label(I18n.t("Search for:")));
         search.add(type);
         search.add(text);
         search.add(go);
@@ -133,10 +135,10 @@ public class LocatorTool implements ToolModule {
         JPanel options = new JPanel(new FlowLayout(FlowLayout.LEFT, 12, 0));
         options.setOpaque(false);
         options.add(regex); options.add(matchCase); options.add(invert);
-        options.add(Ui.label("Scope:")); options.add(scope);
+        options.add(Ui.label(I18n.t("Scope:"))); options.add(scope);
         JPanel parts = new JPanel(new FlowLayout(FlowLayout.LEFT, 12, 0));
         parts.setOpaque(false);
-        parts.add(Ui.label("Look in:"));
+        parts.add(Ui.label(I18n.t("Look in:")));
         parts.add(reqHeaders); parts.add(reqBody); parts.add(resHeaders); parts.add(resBody);
         JPanel north = opensuite.ui.Sections.column(4, search, options, parts);
         root.add(north, BorderLayout.NORTH);
@@ -187,13 +189,13 @@ public class LocatorTool implements ToolModule {
     /** The search the page is set up for, or null (and the reason in the status line) when it cannot be run. */
     private Options options() {
         Type t = (Type) type.getSelectedItem();
-        if (t == Type.TEXT && text.getText().isEmpty()) { status.setText("Enter the text to look for."); return null; }
+        if (t == Type.TEXT && text.getText().isEmpty()) { status.setText(I18n.t("Enter the text to look for.")); return null; }
         Options o = new Options(t, text.getText(), regex.isSelected(), matchCase.isSelected(), invert.isSelected(),
                 new LocatorSearch.Parts(reqHeaders.isSelected(), reqBody.isSelected(), resHeaders.isSelected(), resBody.isSelected()));
         String bad = LocatorSearch.problem(o);
         if (bad != null) { status.setText(bad); return null; }
         if (suiteScope() && ctx.scope().isEmpty()) {
-            status.setText("The suite scope is empty: set one in Target, or search the full project.");
+            status.setText(I18n.t("The suite scope is empty: set one in Target, or search the full project."));
             return null;
         }
         return o;
@@ -207,8 +209,8 @@ public class LocatorTool implements ToolModule {
         boolean suite = suiteScope();
         running = true;
         stop = false;
-        go.setText("Stop");
-        status.setText("Searching...");
+        go.setText(I18n.t("Stop"));
+        status.setText(I18n.t("Searching..."));
         viewing = null;
         watchTable.clearSelection();
         dropLive();
@@ -227,7 +229,7 @@ public class LocatorTool implements ToolModule {
             SwingUtilities.invokeLater(() -> {
                 for (Hit h : found) if (!rowOf.containsKey(h.entry())) addOrReplace(h);     // a live hit that came while it ran is newer
                 running = false;
-                go.setText("Search");
+                go.setText(I18n.t("Search"));
                 status.setText(hits.size() + (hits.size() == 1 ? " item" : " items") + " of " + items.size() + " searched"
                         + (stopped ? " (stopped)" : found.size() >= LocatorSearch.MAX_HITS ? " (stopped at " + LocatorSearch.MAX_HITS + ")" : "")
                         + (liveWatch != null ? ", live" : ""));
@@ -287,8 +289,8 @@ public class LocatorTool implements ToolModule {
     }
 
     private JComponent watchesPanel() {
-        JButton pause = Ui.button("Pause", "Stop looking at new traffic, and start again");
-        JButton remove = Ui.button("Remove", "Stop watching, and forget what it found");
+        JButton pause = Ui.button(I18n.t("Pause"), I18n.t("Stop looking at new traffic, and start again"));
+        JButton remove = Ui.button(I18n.t("Remove"), I18n.t("Stop watching, and forget what it found"));
         pause.addActionListener(e -> {
             Watch w = selectedWatch();
             if (w == null) return;
@@ -300,7 +302,7 @@ public class LocatorTool implements ToolModule {
             if (w == null) return;
             watcher.remove(w);
             watchList.remove(w);
-            if (viewing == w) { viewing = null; hits.clear(); rowOf.clear(); model.fireTableDataChanged(); status.setText("The watch was removed."); }
+            if (viewing == w) { viewing = null; hits.clear(); rowOf.clear(); model.fireTableDataChanged(); status.setText(I18n.t("The watch was removed.")); }
             structureChanged();
             showUnread();
         });
@@ -323,8 +325,8 @@ public class LocatorTool implements ToolModule {
         p.setOpaque(false);
         JPanel head = new JPanel(new BorderLayout(0, 2));
         head.setOpaque(false);
-        head.add(Ui.label("Watches"), BorderLayout.NORTH);
-        JTextArea note = Ui.note("A watch keeps a search running on new traffic and keeps what it finds. Set up a search, then press Watch.");
+        head.add(Ui.label(I18n.t("Watches")), BorderLayout.NORTH);
+        JTextArea note = Ui.note(I18n.t("A watch keeps a search running on new traffic and keeps what it finds. Set up a search, then press Watch."));
         Ui.sizeNote(note, Ui.em(290));                               // all its lines, at the width the panel opens at
         head.add(note, BorderLayout.CENTER);
         p.add(head, BorderLayout.NORTH);

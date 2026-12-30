@@ -1,5 +1,7 @@
 package opensuite.intruder;
 
+
+import opensuite.i18n.I18n;
 import opensuite.ui.Ui;
 
 import javax.swing.*;
@@ -13,11 +15,11 @@ import java.util.List;
  */
 final class ValueSource {
 
-    private final JRadioButton fromPosition = Ui.radio("base value of payload position", true);
-    private final JRadioButton fromString = Ui.radio("specific string:", false);
+    private final JRadioButton fromPosition = Ui.radio(I18n.t("base value of payload position"), true);
+    private final JRadioButton fromString = Ui.radio(I18n.t("specific string:"), false);
     private final JTextField literal = Ui.field("", 24);
-    private final JRadioButton asLiteral = Ui.radio("literal value", true);
-    private final JRadioButton asHex = Ui.radio("ASCII hex", false);
+    private final JRadioButton asLiteral = Ui.radio(I18n.t("literal value"), true);
+    private final JRadioButton asHex = Ui.radio(I18n.t("ASCII hex"), false);
 
     /** {@code onChange} is called whenever a choice or the typed string changes. */
     ValueSource(Runnable onChange) {
@@ -32,8 +34,8 @@ final class ValueSource {
     /** A panel of these controls with the payload type's own {@code choices} under them. */
     JPanel panel(Component... choices) {
         List<Component> all = new ArrayList<>(List.of(
-                Ui.label("operate on:"), fromPosition, Ui.row(fromString, literal),
-                Ui.label("format of original data:"), Ui.row(asLiteral, asHex)));
+                Ui.label(I18n.t("operate on:")), fromPosition, Ui.row(fromString, literal),
+                Ui.label(I18n.t("format of original data:")), Ui.row(asLiteral, asHex)));
         all.addAll(List.of(choices));
         return Ui.vbox(all.toArray(new Component[0]));
     }

@@ -1,5 +1,7 @@
 package opensuite.target;
 
+
+import opensuite.i18n.I18n;
 import opensuite.core.LogEntry;
 import opensuite.core.SuiteContext;
 import opensuite.ui.MessageEditor;
@@ -67,17 +69,17 @@ final class CompareSiteMaps {
 
     /** One page's choice of map: the one on screen, or the one in a project file. */
     private static final class Source {
-        final JRadioButton current = Ui.radio("Use current site map", true);
-        final JRadioButton fromFile = Ui.radio("Load from an Open Suite project file", false);
+        final JRadioButton current = Ui.radio(I18n.t("Use current site map"), true);
+        final JRadioButton fromFile = Ui.radio(I18n.t("Load from an Open Suite project file"), false);
         /** Only offered for the second map: the first map's requests sent again without the session they were made in. */
-        final JRadioButton again = Ui.radio("Request map 1 again without its session (no cookies, no Authorization header)", false);
+        final JRadioButton again = Ui.radio(I18n.t("Request map 1 again without its session (no cookies, no Authorization header)"), false);
         boolean second;
         final JTextField file = Ui.field("");
-        final JCheckBox inScope = Ui.check("Include in-scope items only", false);
+        final JCheckBox inScope = Ui.check(I18n.t("Include in-scope items only"), false);
 
         JComponent panel(Component parent) {
             ButtonGroup g = new ButtonGroup(); g.add(current); g.add(fromFile); g.add(again);
-            JButton choose = Ui.button("Choose file...");
+            JButton choose = Ui.button(I18n.t("Choose file..."));
             choose.addActionListener(e -> {
                 JFileChooser fc = new opensuite.ui.FileChooser();
                 if (fc.showOpenDialog(parent) == JFileChooser.APPROVE_OPTION) {
@@ -140,7 +142,7 @@ final class CompareSiteMaps {
     private static final class Wizard extends JDialog {
         private final CardLayout cards = new CardLayout();
         private final JPanel content = new JPanel(cards);
-        private final JButton back = Ui.button("Back"), next = Ui.primaryButton("Next", null);
+        private final JButton back = Ui.button(I18n.t("Back")), next = Ui.primaryButton(I18n.t("Next"), null);
         private int step;
         private static final int PAGES = 4;
 
@@ -149,10 +151,10 @@ final class CompareSiteMaps {
             setDefaultCloseOperation(DISPOSE_ON_CLOSE);
             Source one = new Source(), two = new Source();
             two.second = true;
-            JCheckBox method = Ui.check("HTTP method", true), query = Ui.check("Query string", true), host = Ui.check("Host", true);
-            JCheckBox status = Ui.check("Status code", true), headers = Ui.check("Response headers", false),
-                    body = Ui.check("Response body", true), space = Ui.check("Ignore differences in white space", true);
-            JCheckBox path = Ui.check("URL file path", true);
+            JCheckBox method = Ui.check(I18n.t("HTTP method"), true), query = Ui.check(I18n.t("Query string"), true), host = Ui.check(I18n.t("Host"), true);
+            JCheckBox status = Ui.check(I18n.t("Status code"), true), headers = Ui.check(I18n.t("Response headers"), false),
+                    body = Ui.check(I18n.t("Response body"), true), space = Ui.check(I18n.t("Ignore differences in white space"), true);
+            JCheckBox path = Ui.check(I18n.t("URL file path"), true);
             path.setEnabled(false);
 
             content.add(page("Site map 1", "Choose the first site map. This is the one the second is measured against.", one.panel(this)), "0");
@@ -163,7 +165,7 @@ final class CompareSiteMaps {
             content.add(page("Response comparison", "Choose what is compared in the responses of requests that match.",
                     stack(status, headers, body, Box.createVerticalStrut(10), space)), "3");
 
-            JButton cancel = Ui.button("Cancel");
+            JButton cancel = Ui.button(I18n.t("Cancel"));
             cancel.addActionListener(e -> dispose());
             back.addActionListener(e -> go(step - 1));
             next.addActionListener(e -> {
@@ -178,7 +180,7 @@ final class CompareSiteMaps {
                     if (two.again.isSelected()) {
                         // Sent in the background: the result opens when the last answer is in.
                         next.setEnabled(false); back.setEnabled(false);
-                        next.setText("Requesting...");
+                        next.setText(I18n.t("Requesting..."));
                         new SwingWorker<List<LogEntry>, Void>() {
                             @Override protected List<LogEntry> doInBackground() { return requestAgain(a); }
                             @Override protected void done() {
@@ -200,7 +202,7 @@ final class CompareSiteMaps {
                 } catch (Exception ex) {
                     for (Closeable c : keep) try { c.close(); } catch (Exception ignore) { }
                     JOptionPane.showMessageDialog(this, ex.getMessage() == null ? "The site map could not be loaded." : ex.getMessage(),
-                            "Compare site maps", JOptionPane.WARNING_MESSAGE);
+                            I18n.t("Compare site maps"), JOptionPane.WARNING_MESSAGE);
                 }
             });
             Ui.sameSize(cancel, back, next);
@@ -280,12 +282,12 @@ final class CompareSiteMaps {
 
             JPanel key = new JPanel(new FlowLayout(FlowLayout.LEFT, 10, 8));
             key.setBackground(Theme.BG);
-            key.add(Ui.label("Key:"));
-            key.add(chip("Modified: " + n[SiteMapDiff.State.MODIFIED.ordinal()], MODIFIED));
-            key.add(chip("Deleted: " + n[SiteMapDiff.State.DELETED.ordinal()], DELETED));
-            key.add(chip("Added: " + n[SiteMapDiff.State.ADDED.ordinal()], ADDED));
-            key.add(Ui.label("Unchanged: " + n[SiteMapDiff.State.SAME.ordinal()]));
-            JCheckBox sync = Ui.check("Sync selection", true);
+            key.add(Ui.label(I18n.t("Key:")));
+            key.add(chip(opensuite.i18n.I18n.t("Modified: {0}", n[SiteMapDiff.State.MODIFIED.ordinal()]), MODIFIED));
+            key.add(chip(opensuite.i18n.I18n.t("Deleted: {0}", n[SiteMapDiff.State.DELETED.ordinal()]), DELETED));
+            key.add(chip(opensuite.i18n.I18n.t("Added: {0}", n[SiteMapDiff.State.ADDED.ordinal()]), ADDED));
+            key.add(Ui.label(opensuite.i18n.I18n.t("Unchanged: {0}", n[SiteMapDiff.State.SAME.ordinal()])));
+            JCheckBox sync = Ui.check(I18n.t("Sync selection"), true);
             sync.setOpaque(false);
             sync.addActionListener(e -> apart = !sync.isSelected());
             key.add(sync);
@@ -355,8 +357,8 @@ final class CompareSiteMaps {
             head.add(Ui.label(count), BorderLayout.EAST);
             JTabbedPane tabs = new JTabbedPane();
             tabs.setFont(Ui.PLAIN);
-            tabs.addTab("Request", req);
-            tabs.addTab("Response", resp);
+            tabs.addTab(I18n.t("Request"), req);
+            tabs.addTab(I18n.t("Response"), resp);
             tabs.setSelectedIndex(1);
             JSplitPane sp = new JSplitPane(JSplitPane.VERTICAL_SPLIT, Ui.scroll(t), tabs);
             sp.setResizeWeight(0.45);

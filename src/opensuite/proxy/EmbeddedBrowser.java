@@ -1,5 +1,7 @@
 package opensuite.proxy;
 
+
+import opensuite.i18n.I18n;
 import java.io.File;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -399,7 +401,7 @@ public final class EmbeddedBrowser {
     static volatile java.util.function.Consumer<String> onStartFailure = why ->
             javax.swing.SwingUtilities.invokeLater(() -> javax.swing.JOptionPane.showMessageDialog(
                     java.awt.KeyboardFocusManager.getCurrentKeyboardFocusManager().getActiveWindow(),
-                    why, "Open browser", javax.swing.JOptionPane.WARNING_MESSAGE));
+                    why, I18n.t("Open browser"), javax.swing.JOptionPane.WARNING_MESSAGE));
 
     /**
      * Why a browser that ended straight after starting did so, from its exit

@@ -1,5 +1,7 @@
 package opensuite.intruder;
 
+
+import opensuite.i18n.I18n;
 import opensuite.ui.Ui;
 
 import javax.swing.*;
@@ -37,9 +39,9 @@ class CharacterSubstitutionGenerator extends AbstractGenerator {
         JScrollPane sp = Ui.scroll(table);
         sp.setPreferredSize(new Dimension(260, 150));
 
-        JButton add    = Ui.button("add");
-        JButton delete = Ui.button("delete");
-        JButton clear  = Ui.button("clear");
+        JButton add    = Ui.button(I18n.t("add"));
+        JButton delete = Ui.button(I18n.t("delete"));
+        JButton clear  = Ui.button(I18n.t("clear"));
         add.addActionListener(e -> { model.addRow(new Object[]{"", ""}); });
         delete.addActionListener(e -> {
             int[] rows = table.getSelectedRows();

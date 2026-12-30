@@ -347,6 +347,7 @@ public final class RunTests {
         opensuite.proxy.RenderBrowserTest.run();
         new opensuite.core.TaskScheduleTest().run();
         new opensuite.ui.RenderViewTest().run();
+        new opensuite.i18n.I18nTest().run();
         new opensuite.ui.FontSizingTest().run();
         new opensuite.ui.EditorSearchTest().run();
         new opensuite.ui.UntrustedTest().run();

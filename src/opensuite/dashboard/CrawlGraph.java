@@ -1,5 +1,7 @@
 package opensuite.dashboard;
 
+
+import opensuite.i18n.I18n;
 import opensuite.ui.Glyphs;
 import opensuite.ui.Theme;
 import opensuite.ui.Ui;
@@ -24,7 +26,7 @@ public final class CrawlGraph extends JPanel {
 
     private final CardLayout cards = new CardLayout();
     private final JPanel body = new JPanel(cards);
-    private final JToggleButton browserFace = Ui.chip("Browser"), activityFace = Ui.chip("Activity");
+    private final JToggleButton browserFace = Ui.chip(I18n.t("Browser")), activityFace = Ui.chip(I18n.t("Activity"));
     private final JPanel faces = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 0));
     private final JLabel stageValue = Ui.label(" "), sessionValue = Ui.label(" "), foundValue = Ui.label(" ");
     private final LatestModel latestModel = new LatestModel();
@@ -53,8 +55,8 @@ public final class CrawlGraph extends JPanel {
         ButtonGroup pick = new ButtonGroup();
         pick.add(browserFace);
         pick.add(activityFace);
-        browserFace.setToolTipText("The page currently or most recently open in the scan's browser");
-        activityFace.setToolTipText("Scan activity: stage, session, discovered items and latest requests");
+        browserFace.setToolTipText(I18n.t("The page currently or most recently open in the scan's browser"));
+        activityFace.setToolTipText(I18n.t("Scan activity: stage, session, discovered items and latest requests"));
         browserFace.addActionListener(e -> { chosen = Boolean.FALSE; arrange(); });
         activityFace.addActionListener(e -> { chosen = Boolean.TRUE; arrange(); });
         faces.setOpaque(false);
@@ -70,8 +72,8 @@ public final class CrawlGraph extends JPanel {
         col.setLayout(new BoxLayout(col, BoxLayout.Y_AXIS));
         col.setOpaque(false);
         JLabel icon = new JLabel(Glyphs.search(56, Theme.BORDER));
-        JLabel h = Ui.heading("Not currently crawling");
-        JLabel t = Ui.label("Display shows when live crawl is active.");
+        JLabel h = Ui.heading(I18n.t("Not currently crawling"));
+        JLabel t = Ui.label(I18n.t("Display shows when live crawl is active."));
         t.setForeground(Theme.MUTED);
         for (JComponent c : new JComponent[]{icon, h, t}) { c.setAlignmentX(Component.CENTER_ALIGNMENT); col.add(c); col.add(Box.createVerticalStrut(8)); }
         empty.add(col, new GridBagConstraints());
@@ -99,8 +101,9 @@ public final class CrawlGraph extends JPanel {
         latest.setRowSelectionAllowed(false);
         latest.setFocusable(false);
         latest.getTableHeader().setReorderingAllowed(false);
+        Ui.leftAlign(latest);
         int[] widths = {Ui.em(60), Ui.em(70), Ui.em(60), Ui.em(480), Ui.em(60), Ui.em(80)};
-        latest.getTableHeader().setToolTipText("Session: whether the request carried the scan's session headers");
+        latest.getTableHeader().setToolTipText(I18n.t("Session: whether the request carried the scan's session headers"));
         for (int i = 0; i < widths.length; i++) latest.getColumnModel().getColumn(i).setPreferredWidth(widths[i]);
         JPanel activityTop = new JPanel(new BorderLayout(0, Ui.em(8)));
         activityTop.setOpaque(false);

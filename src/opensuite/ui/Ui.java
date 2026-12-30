@@ -1,5 +1,7 @@
 package opensuite.ui;
 
+import opensuite.i18n.I18n;
+
 import javax.swing.*;
 import javax.swing.border.Border;
 import java.awt.*;
@@ -11,10 +13,10 @@ public final class Ui {
 
     // Base sizes; actual fonts derive from these through UiScale so the whole
     // interface scales from one factor.
-    public static final Font PLAIN   = new Font("Dialog", Font.PLAIN, Theme.FONT_SIZE);
-    public static final Font BOLD    = new Font("Dialog", Font.BOLD, Theme.FONT_SIZE);
+    public static final Font PLAIN   = Theme.FONT;
+    public static final Font BOLD    = Theme.FONT_BOLD;
     public static final Font MONO    = new Font(Font.MONOSPACED, Font.PLAIN, Theme.FONT_SIZE);
-    public static final Font HEADING = new Font("Dialog", Font.BOLD, Theme.FONT_SIZE + 2);
+    public static final Font HEADING = Theme.FONT_BOLD.deriveFont((float) (Theme.FONT_SIZE + 2));
 
     public static final Color ACCENT      = Theme.ACCENT;
     public static final Color PANEL_BG    = Theme.SURFACE;
@@ -419,7 +421,7 @@ public final class Ui {
             }
         };
         f.setFont(PLAIN);
-        f.putClientProperty("JTextField.placeholderText", "Search");
+        f.putClientProperty("JTextField.placeholderText", opensuite.i18n.I18n.t("Search"));
         f.setBorder(BorderFactory.createCompoundBorder(f.getBorder(),
                 BorderFactory.createEmptyBorder(0, fontGrowth() > 0 ? 2 : 0, 0, 18)));
         return f;
@@ -433,6 +435,21 @@ public final class Ui {
      */
     public static <T> JComboBox<T> comboAsWritten(T[] items) { return combo(items, false); }
 
+    /** A drop-down of user-defined names: capitalised like other items, but never translated. */
+    public static <T> JComboBox<T> comboUntranslated(T[] items) {
+        JComboBox<T> c = combo(items, true);
+        c.setRenderer(new DefaultListCellRenderer() {
+            @Override public Component getListCellRendererComponent(JList<?> l, Object v, int i,
+                    boolean sel, boolean focus) {
+                super.getListCellRendererComponent(l, v, i, sel, focus);
+                setText(v == null ? "" : sentence(String.valueOf(v)));
+                setFont(PLAIN);
+                return this;
+            }
+        });
+        return c;
+    }
+
     private static <T> JComboBox<T> combo(T[] items, boolean capital) {
         JComboBox<T> c = new JComboBox<>(items);
         c.setFont(PLAIN);
@@ -445,7 +462,7 @@ public final class Ui {
                     boolean sel, boolean focus) {
                 super.getListCellRendererComponent(l, v, i, sel, focus);
                 String text = v == null ? "" : String.valueOf(v);
-                setText(capital ? sentence(text) : text);
+                setText(capital ? I18n.t(sentence(text)) : text);
                 setFont(PLAIN);
                 return this;
             }
@@ -690,7 +707,7 @@ public final class Ui {
             if (v instanceof String s) c.setHeaderValue(sentence(s));
         }
         t.getTableHeader().setReorderingAllowed(false);
-        t.getTableHeader().setToolTipText("Click a column to sort ascending (Shift-click for descending)");
+        t.getTableHeader().setToolTipText(I18n.t("Click a column to sort ascending (Shift-click for descending)"));
         t.setAutoResizeMode(JTable.AUTO_RESIZE_OFF);
         t.setGridColor(GRID);
         t.setShowVerticalLines(false);
@@ -738,11 +755,21 @@ public final class Ui {
     private static final javax.swing.border.Border FIRST_CELL = BorderFactory.createEmptyBorder(1, 8, 1, 4);
 
     /** The stock header renderer, with the first column's title set 8px in and the sort mark beside the title. */
+    /**
+     * A column title as it is shown. The column keeps its English name (the
+     * header value, which menus and exports read), and only the painted text
+     * is translated, so lookups and saved layouts never depend on the language.
+     */
+    public static String headerText(Object v) {
+        if (!(v instanceof String s) || s.isBlank()) return v == null ? "" : String.valueOf(v);
+        return I18n.t(sentence(s));
+    }
+
     private static final class FirstColumnHeader implements javax.swing.table.TableCellRenderer {
         private final javax.swing.table.TableCellRenderer inner;
         FirstColumnHeader(javax.swing.table.TableCellRenderer inner) { this.inner = inner; }
         @Override public Component getTableCellRendererComponent(JTable t, Object v, boolean sel, boolean focus, int row, int column) {
-            Component c = inner.getTableCellRendererComponent(t, v, sel, focus, row, column);
+            Component c = inner.getTableCellRendererComponent(t, v instanceof String ? headerText(v) : v, sel, focus, row, column);
             if (c instanceof JLabel l) {
                 l.setHorizontalAlignment(SwingConstants.LEADING);
                 l.setHorizontalTextPosition(SwingConstants.LEADING);
@@ -796,7 +823,7 @@ public final class Ui {
         int cols = t.getColumnModel().getColumnCount();
         for (int i = 0; i < weights.length && i < cols; i++) {
             javax.swing.table.TableColumn c = t.getColumnModel().getColumn(i);
-            String name = String.valueOf(c.getHeaderValue());
+            String name = headerText(c.getHeaderValue());
             int headerMin = fm.stringWidth(name) + 10;
             c.setPreferredWidth(Math.max(weights[i], headerMin));
             c.setMinWidth(Math.max(Math.max(24, weights[i] / 3), headerMin));
@@ -860,7 +887,7 @@ public final class Ui {
         java.awt.FontMetrics fm = t.getTableHeader().getFontMetrics(t.getTableHeader().getFont());
         for (int i = 0; i < widths.length && i < t.getColumnCount(); i++) {
             javax.swing.table.TableColumn c = t.getColumnModel().getColumn(i);
-            int headerMin = fm.stringWidth(String.valueOf(c.getHeaderValue())) + 18;
+            int headerMin = fm.stringWidth(headerText(c.getHeaderValue())) + 18;
             c.setPreferredWidth(Math.max(widths[i], headerMin));
             c.setMinWidth(Math.max(Math.max(24, widths[i] / 3), headerMin));
         }
@@ -1007,7 +1034,7 @@ public final class Ui {
         b.setOpaque(true);
         b.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
         b.setBorder(new opensuite.ui.theme.RoundedBorder(GRID, null, Theme.RADIUS, new Insets(5, 9, 5, 8)));
-        b.setToolTipText("click to open the filter and full-text search");
+        b.setToolTipText(I18n.t("click to open the filter and full-text search"));
         return b;
     }
 
@@ -1066,13 +1093,13 @@ public final class Ui {
         JLabel heading = new JLabel(title);
         heading.setFont(PLAIN);
         heading.setForeground(Theme.TEXT);
-        JButton fold = Glyphs.button(foldMark(true), "Collapse this section", null);
+        JButton fold = Glyphs.button(foldMark(true), I18n.t("Collapse this section"), null);
         fold.setBorder(pad(0, 4, 0, 1));
         fold.addActionListener(e -> {
             boolean show = !inner.isVisible();
             inner.setVisible(show);
             fold.setIcon(foldMark(show));
-            fold.setToolTipText(show ? "Collapse this section" : "Expand this section");
+            fold.setToolTipText(show ? I18n.t("Collapse this section") : I18n.t("Expand this section"));
             p.revalidate();
         });
         JPanel head = new JPanel(new BorderLayout());
@@ -1222,7 +1249,7 @@ public final class Ui {
             c.fill = GridBagConstraints.NONE;
             c.insets = new Insets(0, 0, 5, 5);
             Object l = labelThenComponent[i];
-            Component labelComponent = l instanceof Component lc ? lc : label(String.valueOf(l));
+            Component labelComponent = l instanceof Component lc ? lc : label(I18n.t(String.valueOf(l)));
 
             // A null value means the row owns the whole width: a radio button
             // or a check box that the rows beneath it belong to. Its fields
@@ -1299,7 +1326,7 @@ public final class Ui {
         for (int i = 0; i < labels.length; i++) {
             final int idx = i;
             final boolean first = i == 0, last = i == labels.length - 1;
-            JToggleButton b = new JToggleButton(labels[i], i == 0) {
+            JToggleButton b = new JToggleButton(I18n.t(labels[i]), i == 0) {
                 @Override protected void paintComponent(Graphics gr) {
                     Graphics2D g2 = (Graphics2D) gr.create();
                     g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
