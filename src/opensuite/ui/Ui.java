@@ -11,10 +11,10 @@ public final class Ui {
 
     // Base sizes; actual fonts derive from these through UiScale so the whole
     // interface scales from one factor.
-    public static final Font PLAIN   = new Font("Dialog", Font.PLAIN, Theme.FONT_SIZE);
-    public static final Font BOLD    = new Font("Dialog", Font.BOLD, Theme.FONT_SIZE);
+    public static final Font PLAIN   = Theme.FONT;
+    public static final Font BOLD    = Theme.FONT_BOLD;
     public static final Font MONO    = new Font(Font.MONOSPACED, Font.PLAIN, Theme.FONT_SIZE);
-    public static final Font HEADING = new Font("Dialog", Font.BOLD, Theme.FONT_SIZE + 2);
+    public static final Font HEADING = Theme.FONT_BOLD.deriveFont((float) (Theme.FONT_SIZE + 2));
 
     public static final Color ACCENT      = Theme.ACCENT;
     public static final Color PANEL_BG    = Theme.SURFACE;

@@ -1,6 +1,7 @@
 package opensuite.ui;
 
 import opensuite.core.*;
+import opensuite.i18n.I18n;
 
 import javax.swing.*;
 import java.awt.*;
@@ -63,8 +64,8 @@ public class SuiteFrame extends JFrame implements ToolHost {
     private final JLabel memoryLabel = new JLabel();
     private final MemoryMeter memoryMeter = new MemoryMeter();
     private final JLabel memoryInfo = new JLabel(ToolIcons.info());
-    private final JButton eventLogLabel = new JButton("Event log");
-    private final JButton issuesLabel = new JButton("All issues");
+    private final JButton eventLogLabel = new JButton(I18n.t("Event log"));
+    private final JButton issuesLabel = new JButton(I18n.t("All issues"));
     private AlertsPanel alertsPanel;
     private IssuesPanel issuesPanel;
     private final JSplitPane centreSplit = new JSplitPane(JSplitPane.VERTICAL_SPLIT);
@@ -230,8 +231,8 @@ public class SuiteFrame extends JFrame implements ToolHost {
             JPanel head = new JPanel(new BorderLayout());
             head.setOpaque(false);
             head.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createMatteBorder(1, 0, 1, 0, Ui.GRID), Ui.pad(4, 10, 4, 6)));
-            head.add(Ui.bold(name), BorderLayout.WEST);
-            head.add(Glyphs.button(Glyphs.cross(14, Theme.ICON), "Close", () -> toggleBottom(name, panel)), BorderLayout.EAST);
+            head.add(Ui.bold(I18n.t(name)), BorderLayout.WEST);
+            head.add(Glyphs.button(Glyphs.cross(14, Theme.ICON), I18n.t("Close"), () -> toggleBottom(name, panel)), BorderLayout.EAST);
             bottomDock.add(head, BorderLayout.NORTH);
             bottomDock.add(panel, BorderLayout.CENTER);
             bottomDock.setVisible(true);
@@ -433,38 +434,38 @@ public class SuiteFrame extends JFrame implements ToolHost {
         // The standard entries in their order; what only Open Suite has comes after them.
         JMenu suite = new JMenu("Open Suite");
         suite.setFont(Ui.PLAIN);
-        addItem(suite, "Search", e -> new SearchWindow(ctx).setVisible(true));
+        addItem(suite, I18n.t("Search"), e -> new SearchWindow(ctx).setVisible(true));
         suite.addSeparator();
-        addItem(suite, "Settings", e -> SettingsDialog.open(this, ctx));
-        addItem(suite, "Configuration library", e -> SettingsDialog.open(this, ctx, "Configuration library"));
+        addItem(suite, I18n.t("Settings"), e -> SettingsDialog.open(this, ctx));
+        addItem(suite, I18n.t("Configuration library"), e -> SettingsDialog.open(this, ctx, "Configuration library"));
         suite.add(SettingsDialog.userSettingsMenu(this, ctx));
         suite.addSeparator();
-        addItem(suite, "Clickjacking proof of concept", e -> new opensuite.clickjack.ClickjackWindow(ctx, null, null).setVisible(true));
-        addItem(suite, "Collaborator client", e -> selectTool("collaborator"));
+        addItem(suite, I18n.t("Clickjacking proof of concept"), e -> new opensuite.clickjack.ClickjackWindow(ctx, null, null).setVisible(true));
+        addItem(suite, I18n.t("Collaborator client"), e -> selectTool("collaborator"));
         suite.addSeparator();
-        addItem(suite, "Restart", e -> restart());
-        addItem(suite, "Exit", e -> confirmExit());
+        addItem(suite, I18n.t("Restart"), e -> restart());
+        addItem(suite, I18n.t("Exit"), e -> confirmExit());
         menuBar.add(suite);
 
-        JMenu project = new JMenu("Project");
+        JMenu project = new JMenu(I18n.t("Project"));
         project.setFont(Ui.PLAIN);
         project.add(SettingsDialog.projectSettingsMenu(this, ctx));
-        addItem(project, "Rename", e -> renameProject());
-        addItem(project, "Save copy", e -> saveProjectCopy());
-        JMenuItem importFile = addItem(project, "Import project file", e -> StateIO.restoreDialog(ctx, this));
+        addItem(project, I18n.t("Rename"), e -> renameProject());
+        addItem(project, I18n.t("Save copy"), e -> saveProjectCopy());
+        JMenuItem importFile = addItem(project, I18n.t("Import project file"), e -> StateIO.restoreDialog(ctx, this));
         // Importing joins another project's file into this one's, so it is for a project on disk: a temporary project has no
         // file of its own to take it in. Told each time the menu opens.
         project.addMenuListener(new javax.swing.event.MenuListener() {
             @Override public void menuSelected(javax.swing.event.MenuEvent e) {
                 boolean disk = ctx.projectFile() != null;
                 importFile.setEnabled(disk);
-                importFile.setText(disk ? "Import project file" : "Import project file [disk projects only]");
+                importFile.setText(disk ? I18n.t("Import project file") : I18n.t("Import project file [disk projects only]"));
             }
             @Override public void menuDeselected(javax.swing.event.MenuEvent e) { }
             @Override public void menuCanceled(javax.swing.event.MenuEvent e) { }
         });
         project.addSeparator();
-        addItem(project, "Project size", e -> ProjectSizeDialog.show(this, ctx));
+        addItem(project, I18n.t("Project size"), e -> ProjectSizeDialog.show(this, ctx));
         menuBar.add(project);
 
         for (ToolModule m : modules) {
@@ -473,9 +474,9 @@ public class SuiteFrame extends JFrame implements ToolHost {
             for (JMenu x : ms) { x.setFont(Ui.PLAIN); x.setText(capitalise(x.getText())); menuBar.add(x); }
         }
 
-        JMenu view = new JMenu("View");
+        JMenu view = new JMenu(I18n.t("View"));
         view.setFont(Ui.PLAIN);
-        addItem(view, "Restore default tab layout", e -> {
+        addItem(view, I18n.t("Restore default tab layout"), e -> {
             if (bottomShowing != null) toggleBottom(bottomShowing, null);
             tabLayout.reset();
             tabs.setSelectedIndex(0);
@@ -488,7 +489,7 @@ public class SuiteFrame extends JFrame implements ToolHost {
         view.addSeparator();
         // Changing scale relaunches the JVM; the session is written to its
         // project file on the way past, exactly as on exit.
-        JMenu size = new JMenu("Text size");
+        JMenu size = new JMenu(I18n.t("Text size"));
         size.setFont(Ui.PLAIN);
         int shortcut = java.awt.Toolkit.getDefaultToolkit().getMenuShortcutKeyMaskEx();
         // Hotkeys are dispatched before menu accelerators, so a key a hotkey owns
@@ -517,7 +518,7 @@ public class SuiteFrame extends JFrame implements ToolHost {
         view.add(size);
         menuBar.add(view);
 
-        JMenu help = new JMenu("Help");
+        JMenu help = new JMenu(I18n.t("Help"));
         help.setFont(Ui.PLAIN);
         addItem(help, "Open Suite documentation", e -> AboutDialog.open(Unbuilt.DOCS_URL));
         addItem(help, "Getting started", e -> showProxyHelp());
@@ -525,17 +526,17 @@ public class SuiteFrame extends JFrame implements ToolHost {
         help.addSeparator();
         addItem(help, "Support Center", e -> AboutDialog.open(Unbuilt.PROJECT_URL + "/issues"));
         addItem(help, "Release notes", e -> AboutDialog.open(Unbuilt.PROJECT_URL + "/releases"));
-        addItem(help, "Report bug", e -> AboutDialog.open(Unbuilt.PROJECT_URL + "/issues/new"));
-        addItem(help, "Diagnostics", e -> HelpActions.showDiagnostics(this));
-        addItem(help, "Health check for Open Suite's browser", e -> {
+        addItem(help, I18n.t("Report bug"), e -> AboutDialog.open(Unbuilt.PROJECT_URL + "/issues/new"));
+        addItem(help, I18n.t("Diagnostics"), e -> HelpActions.showDiagnostics(this));
+        addItem(help, I18n.t("Health check for Open Suite's browser"), e -> {
             opensuite.proxy.ProxyServer server = null;
             for (ToolModule m : modules) if (m instanceof opensuite.proxy.ProxyTool p) { server = p.server(); break; }
             HelpActions.showBrowserHealth(this, server != null && server.anyRunning(), server != null && server.ca() != null);
         });
         help.addSeparator();
-        addItem(help, "About", e -> AboutDialog.show(this));
-        addItem(help, "Check for updates", e -> UpdateNotice.checkNow(this, ctx));
-        addItem(help, "Clean Open Suite from computer", e -> HelpActions.cleanFromComputer(this, ctx));
+        addItem(help, I18n.t("About"), e -> AboutDialog.show(this));
+        addItem(help, I18n.t("Check for updates"), e -> UpdateNotice.checkNow(this, ctx));
+        addItem(help, I18n.t("Clean Open Suite from computer"), e -> HelpActions.cleanFromComputer(this, ctx));
         menuBar.add(help);
     }
 

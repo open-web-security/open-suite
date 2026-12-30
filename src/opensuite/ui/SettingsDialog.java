@@ -1,6 +1,7 @@
 package opensuite.ui;
 
 import opensuite.core.SuiteContext;
+import opensuite.i18n.I18n;
 import opensuite.ui.settings.InterfacePages;
 import opensuite.ui.settings.NetworkPages;
 import opensuite.ui.settings.ProjectPages;
@@ -161,7 +162,7 @@ public final class SettingsDialog {
         }
         // A window of its own: titled, resizable, and
         // not modal, so the tools stay usable while it is open.
-        final JFrame d = new JFrame("Settings");
+        final JFrame d = new JFrame(I18n.t("Settings"));
         d.setIconImages(AppIcon.images());
         boolean ownBar = ctx.settings().getBool("ui.mergeTitleBar", !opensuite.core.Os.MAC);
         if (ownBar) TitleBar.install(d);
@@ -180,10 +181,10 @@ public final class SettingsDialog {
 
         final JPanel crumb = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
         crumb.setOpaque(false);
-        JLabel manageLabel = new JLabel("Manage global settings");
+        JLabel manageLabel = new JLabel(I18n.t("Manage global settings"));
         manageLabel.setFont(Ui.PLAIN);
         manageLabel.setForeground(Theme.TEXT);
-        JButton kebab = Glyphs.menuButton("Manage global settings", () -> manageMenu(d, ctx, built));
+        JButton kebab = Glyphs.menuButton(I18n.t("Manage global settings"), () -> manageMenu(d, ctx, built));
         kebab.setIcon(kebabIcon());
         kebab.setBorder(null);
         Ui.sized(kebab, 11);
@@ -222,7 +223,7 @@ public final class SettingsDialog {
                     boolean userPage = path.startsWith("User interface") || path.startsWith("Suite") || path.startsWith("Extensions") || path.equals("AI");
                     for (JPanel sec : op.sections()) {
                         if (!Sections.hasTrailing(sec)) {
-                            Sections.setTrailing(sec, Sections.badges(userPage ? "User setting" : "Project setting"));
+                            Sections.setTrailing(sec, Sections.badges(userPage ? I18n.t("User setting") : I18n.t("Project setting")));
                             undo.add(() -> Sections.setTrailing(sec, null));
                         }
                         if (!Sections.hasSecond(sec)) {
@@ -299,7 +300,7 @@ public final class SettingsDialog {
             @Override public Component getTreeCellRendererComponent(JTree t, Object v, boolean sel, boolean exp, boolean leaf, int row, boolean focus) {
                 super.getTreeCellRendererComponent(t, v, sel, exp, leaf, row, false);
                 Object o = ((DefaultMutableTreeNode) v).getUserObject();
-                setText(o instanceof Page p ? p.name() : String.valueOf(o));
+                setText(o instanceof Page p ? I18n.t(p.name()) : I18n.t(String.valueOf(o)));
                 setIcon(null);
                 setFont(Ui.PLAIN);
                 setForeground(Theme.TEXT);
@@ -326,8 +327,8 @@ public final class SettingsDialog {
         searchRow.setPreferredSize(new Dimension(10, Ui.tall(43)));
         searchRow.add(search);
 
-        JButton expand = Glyphs.button(foldIcon(true), "Expand all", () -> { for (int i = 0; i < tree.getRowCount(); i++) tree.expandRow(i); });
-        JButton collapse = Glyphs.button(foldIcon(false), "Collapse all", () -> { for (int i = tree.getRowCount() - 1; i >= 0; i--) tree.collapseRow(i); });
+        JButton expand = Glyphs.button(foldIcon(true), I18n.t("Expand all"), () -> { for (int i = 0; i < tree.getRowCount(); i++) tree.expandRow(i); });
+        JButton collapse = Glyphs.button(foldIcon(false), I18n.t("Collapse all"), () -> { for (int i = tree.getRowCount() - 1; i >= 0; i--) tree.collapseRow(i); });
         expand.setBorder(null);
         collapse.setBorder(null);
         // Pills at 20, 98 and 176; the two marks at 280 and 307.
