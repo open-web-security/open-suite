@@ -149,6 +149,7 @@ public final class RunTests {
         new opensuite.decoder.TransformFuzzTest().run();
         new opensuite.proxy.ResponseFramingTest().run();
         new opensuite.proxy.ClientGoneTest().run();
+        new opensuite.proxy.ConnectionLeakTest().run();
         new opensuite.proxy.PlainKeepAliveTest().run();
         new opensuite.proxy.RespondFirstTest().run();
         new opensuite.proxy.ProxySoakTest().run();
