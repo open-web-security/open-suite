@@ -285,5 +285,26 @@ public final class LiveCopiesTest {
                 ctx.scanChecks().close();
             }
         });
+
+        Harness.test("an error in the poller does not end it: it looks again, and the user is told once", () -> {
+            SuiteContext ctx = new SuiteContext();
+            try {
+                LivePassiveScanner live = new LivePassiveScanner(ctx);
+                live.everyMs = 20;
+                java.util.concurrent.atomic.AtomicInteger looks = new java.util.concurrent.atomic.AtomicInteger();
+                live.attach(() -> {
+                    int n = looks.incrementAndGet();
+                    if (n <= 2) throw new OutOfMemoryError("test: no room");
+                    return null;
+                });
+                live.setEnabled(true);
+                Expect.isTrue(await(() -> looks.get() >= 6, 5000), "the poller went on looking after two errors: " + looks.get());
+                long told = ctx.alerts().stream().filter(a -> a.message.contains("ran out of memory")).mapToLong(a -> a.repeats).sum();
+                Expect.equal(told, 1L, "the user was told once, however many times it happened");
+                live.setEnabled(false);
+            } finally {
+                ctx.scanChecks().close();
+            }
+        });
     }
 }
