@@ -146,7 +146,7 @@ public final class CheckTable extends JPanel {
             int x = left(c);
             if (x > 0) { g.setColor(Theme.BORDER); g.fillRect(x, 0, 1, HEADER); }
             g.setColor(Theme.TEXT);
-            if (c == 1) { g.drawString(first, x + (x == 0 ? 8 : 4), base); continue; }
+            if (c == 1) { g.drawString(I18n.t(first), x + (x == 0 ? 8 : 4), base); continue; }
             int state = columnState(c - 2);
             int by = (HEADER - BOX) / 2;
             if (state >= 0) box(g, x + 5, by, state == 1, true);
@@ -160,7 +160,7 @@ public final class CheckTable extends JPanel {
                 g2.dispose();
             }
             g.setColor(Theme.TEXT);
-            g.drawString(ticks[c - 2], x + 29 + Ui.fontGrowth(), base);
+            g.drawString(I18n.t(ticks[c - 2]), x + 29 + Ui.fontGrowth(), base);
         }
         // ---- rows ----
         for (int r = 0; r < rows.count(); r++) {
@@ -170,7 +170,7 @@ public final class CheckTable extends JPanel {
             boolean locked = rows.locked(r);
             if (locked && widths[0] > 0) padlock(g, widths[0] / 2 - 2, y + 4);
             g.setColor(Theme.TEXT);
-            g.drawString(rows.name(r), left(1) + (left(1) == 0 ? 8 : 4), y + (ROW - fm.getHeight()) / 2 + fm.getAscent());
+            g.drawString(I18n.t(rows.name(r)), left(1) + (left(1) == 0 ? 8 : 4), y + (ROW - fm.getHeight()) / 2 + fm.getAscent());
             for (int c = 0; c < ticks.length; c++) {
                 if (rows.has(r, c)) box(g, left(c + 2) + 5, y + (ROW - BOX) / 2, rows.get(r, c), !rows.fixed(r, c));
             }

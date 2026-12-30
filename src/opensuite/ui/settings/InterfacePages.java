@@ -199,7 +199,7 @@ public final class InterfacePages {
             remove.addActionListener(e -> { int i = list.getSelectedIndex(); if (i >= 0) { m.remove(i); save.run(); } });
             clear.addActionListener(e -> { m.clear(); save.run(); });
             JTextField entry = Ui.field("");
-            entry.putClientProperty("JTextField.placeholderText", placeholder);
+            entry.putClientProperty("JTextField.placeholderText", I18n.t(placeholder));
             JButton add = Ui.button(I18n.t("Add"));
             add.addActionListener(e -> { if (!entry.getText().isBlank()) { m.addElement(entry.getText().strip()); entry.setText(""); save.run(); } });
             entry.addActionListener(e -> add.doClick());
@@ -456,7 +456,7 @@ public final class InterfacePages {
                 int y = 12 + r * 26;
                 if (striped && r == 1) { g2.setColor(Theme.dark ? Theme.BG : new Color(0xFA, 0xFA, 0xFA)); g2.fillRect(13, y, w, 26); }
                 g2.setColor(Theme.TEXT);
-                g2.drawString("Data", 23, y + (26 - fm.getHeight()) / 2 + fm.getAscent());
+                g2.drawString(I18n.t("Data"), 23, y + (26 - fm.getHeight()) / 2 + fm.getAscent());
             }
             g2.setClip(before);
             if (choice.isSelected()) {
@@ -510,7 +510,7 @@ public final class InterfacePages {
                 row.setBorder(Ui.pad(4, 8, 4, 8));
                 row.setMaximumSize(new Dimension(420, 32));
                 Icon ic = switch (name) { case "Open browser" -> Glyphs.search(16, Theme.ICON); case "Open command palette" -> Glyphs.chevronRight(); default -> Glyphs.search(16, Theme.ICON); };
-                JLabel l = new JLabel(name, ic, SwingConstants.LEADING);
+                JLabel l = new JLabel(I18n.t(name), ic, SwingConstants.LEADING);
                 l.setFont(Ui.PLAIN);
                 JPanel right = new JPanel(new FlowLayout(FlowLayout.RIGHT, 2, 0));
                 right.setOpaque(false);

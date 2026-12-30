@@ -53,7 +53,7 @@ public final class NetworkPages {
             @Override public void mousePressed(java.awt.event.MouseEvent e) { socksSwitch.dispatchEvent(SwingUtilities.convertMouseEvent(socksLabel, e, socksSwitch)); }
         });
         JPanel useSocks = SettingsPage.line(20, 2, socksSwitch, 6, socksLabel);
-        JLabel socksStatus = Ui.label(s.get("socks.host", "").isEmpty() ? "No proxy configured." : "SOCKS proxy: " + s.get("socks.host", "") + ":" + s.get("socks.port", "1080"));
+        JLabel socksStatus = Ui.label(s.get("socks.host", "").isEmpty() ? I18n.t("No proxy configured.") : I18n.t("SOCKS proxy: {0}:{1}", s.get("socks.host", ""), s.get("socks.port", "1080")));
         JButton configure = Ui.button(I18n.t("Configure"), I18n.t("set the SOCKS proxy host, port and credentials"));
         configure.addActionListener(e -> {
             JTextField host = Ui.field(s.get("socks.host", "")), port = Ui.shortField(s.get("socks.port", "1080")), user = Ui.field(s.get("socks.user", ""));
@@ -65,7 +65,7 @@ public final class NetworkPages {
             if (JOptionPane.showConfirmDialog(configure, form, I18n.t("SOCKS proxy"), JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE) != JOptionPane.OK_OPTION) return;
             s.set("socks.host", host.getText().strip()); s.set("socks.port", port.getText().strip()); s.set("socks.user", user.getText().strip());
             s.set("socks.password", new String(pass.getPassword())); s.setBool("socks.dns", dns.isSelected());
-            socksStatus.setText(host.getText().isBlank() ? "No proxy configured." : "SOCKS proxy: " + host.getText().strip() + ":" + port.getText().strip());
+            socksStatus.setText(host.getText().isBlank() ? I18n.t("No proxy configured.") : I18n.t("SOCKS proxy: {0}:{1}", host.getText().strip(), port.getText().strip()));
         });
         Ui.sized(configure, 98);
         int in = 22 + 3 * Ui.fontGrowth();   // what belongs to the switch stands in from it
@@ -156,7 +156,7 @@ public final class NetworkPages {
         JLabel said = Ui.label(" ");
         clear.addActionListener(e -> {
             int n = opensuite.core.NetworkConfig.clearDnsCache();
-            said.setText(n == 1 ? "Cleared 1 name." : "Cleared " + n + " names.");
+            said.setText(n == 1 ? I18n.t("Cleared 1 name.") : I18n.t("Cleared {0} names.", n));
         });
         JPanel row = Ui.row(clear, said);
         row.setOpaque(false);

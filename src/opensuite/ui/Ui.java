@@ -435,6 +435,21 @@ public final class Ui {
      */
     public static <T> JComboBox<T> comboAsWritten(T[] items) { return combo(items, false); }
 
+    /** A drop-down of user-defined names: capitalised like other items, but never translated. */
+    public static <T> JComboBox<T> comboUntranslated(T[] items) {
+        JComboBox<T> c = combo(items, true);
+        c.setRenderer(new DefaultListCellRenderer() {
+            @Override public Component getListCellRendererComponent(JList<?> l, Object v, int i,
+                    boolean sel, boolean focus) {
+                super.getListCellRendererComponent(l, v, i, sel, focus);
+                setText(v == null ? "" : sentence(String.valueOf(v)));
+                setFont(PLAIN);
+                return this;
+            }
+        });
+        return c;
+    }
+
     private static <T> JComboBox<T> combo(T[] items, boolean capital) {
         JComboBox<T> c = new JComboBox<>(items);
         c.setFont(PLAIN);
@@ -447,7 +462,7 @@ public final class Ui {
                     boolean sel, boolean focus) {
                 super.getListCellRendererComponent(l, v, i, sel, focus);
                 String text = v == null ? "" : String.valueOf(v);
-                setText(capital ? sentence(text) : text);
+                setText(capital ? I18n.t(sentence(text)) : text);
                 setFont(PLAIN);
                 return this;
             }

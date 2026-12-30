@@ -1698,7 +1698,7 @@ public class RepeaterTool implements ToolModule {
             ButtonGroup fg = new ButtonGroup();
             for (int i = 0; i < RepeaterSettingsPanel.FOLLOW_VALUES.length; i++) {
                 String value = RepeaterSettingsPanel.FOLLOW_VALUES[i];
-                JRadioButtonMenuItem r = new JRadioButtonMenuItem(RepeaterSettingsPanel.FOLLOW_LABELS[i],
+                JRadioButtonMenuItem r = new JRadioButtonMenuItem(opensuite.i18n.I18n.t(RepeaterSettingsPanel.FOLLOW_LABELS[i]),
                         value.equals(setting(RepeaterSettingsPanel.FOLLOW)));
                 r.addActionListener(e -> overrides.put(RepeaterSettingsPanel.FOLLOW, value));
                 fg.add(r); follow.add(r);

@@ -48,7 +48,7 @@ public final class CoreExtensionSettingsPanel extends OptionsPage {
     }
 
     private static JCheckBox bind(Settings s, String key, boolean def, String text) {
-        JCheckBox c = Ui.check(text, s.getBool(key, def));
+        JCheckBox c = Ui.check(I18n.t(text), s.getBool(key, def));
         c.addItemListener(e -> s.setBool(key, c.isSelected()));
         return c;
     }

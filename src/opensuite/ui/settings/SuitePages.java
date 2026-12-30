@@ -20,7 +20,7 @@ public final class SuitePages {
         Settings s = ctx.settings();
         SettingsPage p = new SettingsPage();
         String def = opensuite.core.RestApi.DEFAULT_URL;
-        JLabel url = opensuite.ui.Sections.caption("Service URL: " + s.get("rest.url", def));
+        JLabel url = opensuite.ui.Sections.caption(I18n.t("Service URL: {0}", s.get("rest.url", def)));
         JButton change = Ui.button(I18n.t("Change..."));
         JCheckBox running = SettingsPage.check(s, "rest.running", false, I18n.t("Service running"));
         JLabel state = opensuite.ui.Sections.caption("");
@@ -28,7 +28,7 @@ public final class SuitePages {
         // The service follows the box; if it could not start, the reason is shown and the box says so.
         Runnable show = () -> SwingUtilities.invokeLater(() -> {
             String problem = ctx.restApi().problem();
-            state.setText(problem.isEmpty() ? "" : "Could not start: " + problem);
+            state.setText(problem.isEmpty() ? "" : I18n.t("Could not start: {0}", problem));
         });
         running.addActionListener(e -> show.run());
         change.addActionListener(e -> {
@@ -38,11 +38,11 @@ public final class SuitePages {
                 java.net.URI u = java.net.URI.create(v.strip());
                 if (u.getHost() == null || !"http".equalsIgnoreCase(u.getScheme())) throw new IllegalArgumentException();
             } catch (IllegalArgumentException ex) {
-                JOptionPane.showMessageDialog(change, "Enter the service URL as http://address:port, for example " + def, I18n.t("Service URL"), JOptionPane.ERROR_MESSAGE);
+                JOptionPane.showMessageDialog(change, I18n.t("Enter the service URL as http://address:port, for example {0}", def), I18n.t("Service URL"), JOptionPane.ERROR_MESSAGE);
                 return;
             }
             s.set("rest.url", v.strip());
-            url.setText("Service URL: " + v.strip());
+            url.setText(I18n.t("Service URL: {0}", v.strip()));
             show.run();
         });
         KeyedTable keys = new KeyedTable(s, "rest.keys", new String[]{"Enabled", "Name", "Created", "Key"}, 150, "Add", "Edit", "Remove")
@@ -143,7 +143,7 @@ public final class SuitePages {
         for (JRadioButton b : r) b.addItemListener(e -> show.run());
         show.run();
         p.restoreMark().block(I18n.t("Maximum memory usage"), SettingsPage.Kind.USER,
-                "The most system memory Open Suite may use. A change applies at the next start. The limit for this session is " + maxMb + " MB.",
+                I18n.t("The most system memory Open Suite may use. A change applies at the next start. The limit for this session is {0} MB.", maxMb),
                 () -> { r[0].setSelected(true); s.set("perf.memory.mode", "half"); custom.setText(String.valueOf(half)); },
                 opensuite.ui.Sections.text(I18n.t("A higher limit improves performance for large projects and long audits, at the expense of other processes on the system."), 1 + Ui.fontGrowth()),
                 opensuite.ui.Sections.gap(6 + Ui.fontGrowth()),

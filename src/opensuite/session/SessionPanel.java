@@ -61,7 +61,7 @@ public class SessionPanel extends SettingsPage {
         int[] order = { 0, 2, 4, 1, 3, 5 };
         for (int n = 0; n < order.length; n++) {
             String tool = SessionManager.JAR_TOOLS[order[n]];
-            feeds[n] = check(s, SessionManager.jarKey(tool), "proxy".equals(tool), label(tool));
+            feeds[n] = check(s, SessionManager.jarKey(tool), "proxy".equals(tool), I18n.t(label(tool)));
             GridBagConstraints gc = new GridBagConstraints();
             gc.gridx = n / 3; gc.gridy = n % 3; gc.anchor = GridBagConstraints.WEST;
             gc.insets = new Insets(0, n / 3 == 0 ? 2 : 0, n % 3 < 2 ? 3 : 0, n / 3 == 0 ? 10 : 0);
@@ -214,7 +214,7 @@ public class SessionPanel extends SettingsPage {
 
     /** Show a field under {@code label}, or switch it off and say so when the signature has no use for it. */
     private static void use(JLabel label, JComponent field, String text) {
-        label.setText(text == null ? "(not used)" : Character.toUpperCase(text.charAt(0)) + text.substring(1));
+        label.setText(text == null ? I18n.t("(not used)") : I18n.t(Character.toUpperCase(text.charAt(0)) + text.substring(1)));
         label.setEnabled(text != null);
         field.setEnabled(text != null);
     }
@@ -223,7 +223,7 @@ public class SessionPanel extends SettingsPage {
         JTextField name = Ui.field(r.name);
         JTextField host = Ui.field(r.hostPattern);
         JCheckBox jar = Ui.check(I18n.t("Add cookies from the cookie jar to matching requests"), r.useCookieJar);
-        JComboBox<String> macro = Ui.combo(macroNames());
+        JComboBox<String> macro = Ui.comboUntranslated(macroNames());
         macro.setSelectedItem(r.macroName);
         JComboBox<SessionRule.Trigger> trig = Ui.combo(SessionRule.Trigger.values());
         trig.setSelectedItem(r.trigger);
@@ -233,7 +233,7 @@ public class SessionPanel extends SettingsPage {
         tools.setOpaque(false);
         JCheckBox[] toolBoxes = new JCheckBox[TOOLS.length];
         for (int i = 0; i < TOOLS.length; i++) {
-            toolBoxes[i] = Ui.check(label(TOOLS[i]), r.tools.isEmpty() || r.tools.contains(TOOLS[i]));
+            toolBoxes[i] = Ui.check(I18n.t(label(TOOLS[i])), r.tools.isEmpty() || r.tools.contains(TOOLS[i]));
             tools.add(toolBoxes[i]);
         }
 
@@ -309,7 +309,7 @@ public class SessionPanel extends SettingsPage {
                     new String(signSecret.getPassword()), signRegion.getText(), signService.getText(),
                     new String(signToken.getPassword()), new String(signTokenSecret.getPassword()));
             if (problem == null) break;
-            JOptionPane.showMessageDialog(window(), problem, I18n.t("Session handling rule editor"), JOptionPane.WARNING_MESSAGE);
+            JOptionPane.showMessageDialog(window(), I18n.t(problem), I18n.t("Session handling rule editor"), JOptionPane.WARNING_MESSAGE);
         }
         r.auth = SessionRule.Auth.values()[Math.max(0, auth.getSelectedIndex())];
         r.authUser = authUser.getText().strip();
@@ -600,9 +600,9 @@ public class SessionPanel extends SettingsPage {
         JPanel buttons = new JPanel(new FlowLayout(FlowLayout.LEFT, 4, 4));
         buttons.add(add); buttons.add(del);
         JPanel bar = withNote(buttons,
-                "Values extracted from the macro's responses for reuse (double-click to edit).");
+                I18n.t("Values extracted from the macro's responses for reuse (double-click to edit)."));
         JPanel panel = new JPanel(new BorderLayout());
-        panel.add(Ui.bold(" Extractions"), BorderLayout.NORTH);
+        panel.add(Ui.bold(" " + I18n.t("Extractions")), BorderLayout.NORTH);
         panel.add(Ui.scroll(table), BorderLayout.CENTER);
         panel.add(bar, BorderLayout.SOUTH);
         return panel;
@@ -663,12 +663,12 @@ public class SessionPanel extends SettingsPage {
             try {
                 Map<String, String> vals = sm.runMacro(macro);
                 SwingUtilities.invokeLater(() -> {
-                    runStatus.setText(vals.isEmpty() ? "Done (no extractions)" : "Done, extracted " + vals);
+                    runStatus.setText(vals.isEmpty() ? I18n.t("Done (no extractions)") : I18n.t("Done, extracted {0}", vals));
                     cookieModel.refresh();
                 });
             } catch (Exception e) {
                 Debug.error("macro '" + macro.name + "' failed", e);
-                SwingUtilities.invokeLater(() -> runStatus.setText("Failed: " + e.getMessage()));
+                SwingUtilities.invokeLater(() -> runStatus.setText(I18n.t("Failed: {0}", e.getMessage())));
             }
         }, "session-macro-run");
         t.setDaemon(true);
@@ -717,7 +717,7 @@ public class SessionPanel extends SettingsPage {
         JPanel buttons = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 4));
         buttons.add(add); buttons.add(del); buttons.add(clear); buttons.add(refresh);
         JPanel bar = withNote(buttons,
-                "Stores cookies observed by any tool and supplies them to matching requests.");
+                I18n.t("Stores cookies observed by any tool and supplies them to matching requests."));
 
         JPanel root = new JPanel(new BorderLayout());
         root.add(bar, BorderLayout.NORTH);
@@ -773,10 +773,10 @@ public class SessionPanel extends SettingsPage {
         @Override public Object getValueAt(int r, int c) {
             SessionRule rule = sm.rules().get(r);
             if (c == 0) return rule.enabled;
-            if (c == 1) return rule.name;
-            if (rule.tools.isEmpty()) return "All tools";
+            if (c == 1) return rule.name == null ? "" : rule.name.equals("Use cookies from the cookie jar") ? I18n.t("Use cookies from the cookie jar") : rule.name;
+            if (rule.tools.isEmpty()) return I18n.t("All tools");
             StringBuilder sb = new StringBuilder();
-            for (String t : rule.tools) sb.append(sb.length() > 0 ? ", " : "").append(label(t));
+            for (String t : rule.tools) sb.append(sb.length() > 0 ? ", " : "").append(I18n.t(label(t)));
             return sb.toString();
         }
     }

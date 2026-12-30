@@ -58,7 +58,7 @@ final class ListenerDialog {
             r.addActionListener(e -> address.setEnabled(specific.isSelected()));
         }
 
-        JPanel binding = tab("The address and port this proxy listener binds to.",
+        JPanel binding = tab(I18n.t("The address and port this proxy listener binds to."),
                 Ui.form(I18n.t("Bind to port:"), Ui.natural(port),
                         I18n.t("Bind to address:"), Ui.natural(loopback),
                         "", Ui.natural(all),
@@ -81,7 +81,7 @@ final class ListenerDialog {
         addLeft(handlingBody, note);
         addLeft(handlingBody, Box.createVerticalStrut(6));
         addLeft(handlingBody, invisible);
-        JPanel handling = tab("Whether requests received by this listener are redirected elsewhere.", handlingBody);
+        JPanel handling = tab(I18n.t("Whether requests received by this listener are redirected elsewhere."), handlingBody);
 
         // ---- Certificate ---------------------------------------------------
         JRadioButton selfSigned = Ui.radio(I18n.t("Use a self-signed certificate"), l.cert == ProxyListener.Cert.SELF_SIGNED);
@@ -123,7 +123,7 @@ final class ListenerDialog {
                 custom, null,
                 I18n.t("File:"), Ui.fieldWith(certFile, pick),
                 I18n.t("Password:"), certPass);
-        JPanel certificate = tab("The server TLS certificate shown to TLS clients.", certBody);
+        JPanel certificate = tab(I18n.t("The server TLS certificate shown to TLS clients."), certBody);
 
         // ---- TLS Protocols -------------------------------------------------
         boolean customProtocols = l.tlsProtocols != null && !l.tlsProtocols.isBlank();
@@ -142,7 +142,7 @@ final class ListenerDialog {
         addLeft(tlsBody, defaultProtocols);
         addLeft(tlsBody, pickProtocols);
         addLeft(tlsBody, indent(Ui.form(I18n.t("Protocols:"), protocols)));
-        JPanel tlsTab = tab("The TLS protocols this listener offers when it negotiates TLS with the browser. If TLS negotiation is failing, ask for particular protocols here.", tlsBody);
+        JPanel tlsTab = tab(I18n.t("The TLS protocols this listener offers when it negotiates TLS with the browser. If TLS negotiation is failing, ask for particular protocols here."), tlsBody);
 
         // ---- HTTP ----------------------------------------------------------
         JCheckBox http2 = Ui.check(I18n.t("Support HTTP/2"), l.http2);
@@ -151,7 +151,7 @@ final class ListenerDialog {
         httpBody.setLayout(new BoxLayout(httpBody, BoxLayout.Y_AXIS));
         httpBody.setOpaque(false);
         addLeft(httpBody, http2);
-        JPanel httpTab = tab("Lets this listener speak HTTP/2 to a browser that asks for it. With it off, every browser connection is HTTP/1.1.", httpBody);
+        JPanel httpTab = tab(I18n.t("Lets this listener speak HTTP/2 to a browser that asks for it. With it off, every browser connection is HTTP/1.1."), httpBody);
 
         JTabbedPane tabs = new JTabbedPane();
         tabs.setFont(Ui.PLAIN);

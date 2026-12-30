@@ -213,11 +213,21 @@ public final class I18nTest {
                     "Dashboard", "Target", "Proxy", "Intruder", "Repeater", "Collaborator",
                     "Sequencer", "Decoder", "Comparer", "Logger", "Organizer", "Scanner",
                     "Extensions", "Agents", "Locator", "Discover");
+            // Keys built at run time: enum names shown by combo boxes, column names followed by
+            // a colon, and the session authentication messages.
+            Set<String> dynamicBuiltKeys = new HashSet<>(Set.of(
+                    "Time:", "Repeat:",
+                    "Enter the password to send.", "Enter the token to send.", "Enter the key to send.",
+                    "Enter the name of the header that carries the key.",
+                    "Enter the name of the parameter that carries the key."));
+            for (Enum<?> e : opensuite.session.SessionRule.Trigger.values()) dynamicBuiltKeys.add(e.name());
+            for (Enum<?> e : opensuite.session.Extraction.From.values()) dynamicBuiltKeys.add(e.name());
+
             List<String> orphans = new ArrayList<>();
             for (String key : props.stringPropertyNames()) {
                 // Keys translated when drawn rather than at an I18n.t("...") literal: table column
                 // titles, section titles, segmented buttons and similar helpers.
-                if (!usedKeys.contains(key) && !dynamicSettingsKeys.contains(key)
+                if (!usedKeys.contains(key) && !dynamicSettingsKeys.contains(key) && !dynamicBuiltKeys.contains(key)
                         && !dynamicViewTabs.contains(key) && !dynamicToolNames.contains(key)
                         && !sourceLiterals.contains(key) && !sourceLiterals.contains(lowerFirst(key))) orphans.add(key);
             }

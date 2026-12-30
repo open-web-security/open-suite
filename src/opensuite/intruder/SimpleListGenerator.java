@@ -55,6 +55,15 @@ class SimpleListGenerator extends AbstractGenerator {
         JPanel buttons = Ui.buttonColumn(paste, load, delete, clear, dedupe);
         // List names are shown as written: "a-z", "3 letter words", the user's own file names.
         JComboBox<String> fromList = Ui.comboAsWritten(new String[]{ListChoices.FIRST_ROW});
+        fromList.setRenderer(new javax.swing.DefaultListCellRenderer() {
+            @Override public java.awt.Component getListCellRendererComponent(javax.swing.JList<?> l, Object v, int i, boolean sel, boolean focus) {
+                super.getListCellRendererComponent(l, v, i, sel, focus);
+                String text = v == null ? "" : String.valueOf(v);
+                setText(ListChoices.FIRST_ROW.equals(text) ? opensuite.i18n.I18n.t(ListChoices.FIRST_ROW) : text);
+                setFont(Ui.PLAIN);
+                return this;
+            }
+        });
         // The lists on offer are the built-in ones, or the text files of the directory chosen under
         // Settings > Tools > Intruder, then the SQL injection lists; made each time the list opens.
         final java.util.List<ListChoices.Choice> offered = new java.util.ArrayList<>();

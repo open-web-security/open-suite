@@ -53,7 +53,7 @@ final class InterceptRuleDialog {
         body.setBorder(Ui.pad(10, 12, 10, 12));
 
         int ok = JOptionPane.showConfirmDialog(parent, body,
-                existing == null ? "Add interception rule" : "Edit interception rule",
+                existing == null ? I18n.t("Add interception rule") : I18n.t("Edit interception rule"),
                 JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE);
         if (ok != JOptionPane.OK_OPTION) return null;
 

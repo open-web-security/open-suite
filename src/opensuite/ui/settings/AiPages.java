@@ -19,8 +19,8 @@ public final class AiPages {
         SettingsPage p = new SettingsPage();
         JCheckBox run = SettingsPage.check(s, McpService.RUN, true, I18n.t("Run the MCP server for agents"));
         JTextField port = Ui.shortField(Integer.toString(s.getInt(McpService.PORT, McpService.DEFAULT_PORT)));
-        JLabel status = Sections.caption(ctx.mcp().status());
-        Runnable show = () -> SwingUtilities.invokeLater(() -> status.setText(ctx.mcp().status()));
+        JLabel status = Sections.caption(mcpStatus(ctx.mcp().status()));
+        Runnable show = () -> SwingUtilities.invokeLater(() -> status.setText(mcpStatus(ctx.mcp().status())));
         ctx.mcp().addListener(show);
         // The port is taken when it is a port: 1 to 65535. Anything else is put back as it was.
         Runnable takePort = () -> {
@@ -45,5 +45,12 @@ public final class AiPages {
                 Sections.gap(4),
                 SettingsPage.line(22, Ui.label(I18n.t("Status:")), 8, status));
         return p;
+    }
+
+    /** The MCP server's status, as the settings page shows it. */
+    private static String mcpStatus(String status) {
+        String prefix = "Could not start: ";
+        if (status.startsWith(prefix)) return opensuite.i18n.I18n.t("Could not start: {0}", status.substring(prefix.length()));
+        return opensuite.i18n.I18n.t(status);
     }
 }

@@ -164,6 +164,9 @@ public class MatchReplacePanel extends JPanel {
         return RuleWindow.ask(this, from, ws);
     }
 
+    private static final java.util.Set<String> STOCK_COMMENTS = MatchReplaceRule.defaults().stream()
+            .map(r -> r.comment).collect(java.util.stream.Collectors.toUnmodifiableSet());
+
     /** A rule list as a table. Only the tick is edited in place; the rest goes through the dialog. */
     private static final class Model extends AbstractTableModel {
         private final String[] cols;
@@ -183,23 +186,23 @@ public class MatchReplacePanel extends JPanel {
 
         @Override public Object getValueAt(int r, int c) {
             MatchReplaceRule x = rules.get(r);
-            String kind = x.literal ? "Literal" : "Regex";
+            String kind = x.literal ? I18n.t("Literal") : I18n.t("Regex");
             if (ws) return switch (c) {
                 case 0 -> x.enabled;
-                case 1 -> MatchReplaceRule.shown(x.type);
+                case 1 -> I18n.t(MatchReplaceRule.shown(x.type));
                 case 2 -> x.match;
                 case 3 -> x.replace;
                 case 4 -> kind;
-                default -> x.comment;
+                default -> x.comment == null ? "" : STOCK_COMMENTS.contains(x.comment) ? I18n.t(x.comment) : x.comment;
             };
             return switch (c) {
                 case 0 -> x.enabled;
-                case 1 -> MatchReplaceRule.shown(x.type);
+                case 1 -> I18n.t(MatchReplaceRule.shown(x.type));
                 case 2 -> x.name == null ? "" : x.name;
                 case 3 -> x.match;
                 case 4 -> x.replace;
                 case 5 -> kind;
-                default -> x.comment;
+                default -> x.comment == null ? "" : STOCK_COMMENTS.contains(x.comment) ? I18n.t(x.comment) : x.comment;
             };
         }
 

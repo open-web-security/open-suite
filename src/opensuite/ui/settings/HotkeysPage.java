@@ -31,7 +31,7 @@ public final class HotkeysPage extends SettingsPage {
         @Override public String getColumnName(int c) { return c == 0 ? I18n.t("Action") : c == 1 ? I18n.t("Category") : I18n.t("Hotkey"); }
         @Override public Object getValueAt(int r, int c) {
             Hotkeys.Action a = shown.get(r);
-            return c == 0 ? a.name() : c == 1 ? a.category() : Hotkeys.binding(s, a);
+            return c == 0 ? I18n.t(a.name()) : c == 1 ? I18n.t(a.category()) : Hotkeys.binding(s, a);
         }
     };
 
@@ -48,7 +48,7 @@ public final class HotkeysPage extends SettingsPage {
         JTable t = new JTable(model);
         Ui.styleTable(t);
         t.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
-        Ui.proportionalWidths(t, 490, 248, 255);
+        Ui.proportionalWidths(t, I18n.isCjk() ? 700 : 490, I18n.isCjk() ? 140 : 248, I18n.isCjk() ? 153 : 255);
         t.getColumnModel().getColumn(0).setCellRenderer(new DefaultTableCellRenderer() {
             @Override public Component getTableCellRendererComponent(JTable tb, Object v, boolean sel, boolean focus, int row, int col) {
                 super.getTableCellRendererComponent(tb, v, sel, focus, row, col);
@@ -89,6 +89,7 @@ public final class HotkeysPage extends SettingsPage {
         String n = q.strip().toLowerCase(java.util.Locale.ROOT);
         for (Hotkeys.Action a : Hotkeys.ACTIONS) {
             if (n.isEmpty() || a.name().toLowerCase(java.util.Locale.ROOT).contains(n) || a.category().toLowerCase(java.util.Locale.ROOT).contains(n)
+                || I18n.t(a.name()).toLowerCase(java.util.Locale.ROOT).contains(n) || I18n.t(a.category()).toLowerCase(java.util.Locale.ROOT).contains(n)
                     || Hotkeys.binding(s, a).toLowerCase(java.util.Locale.ROOT).contains(n)) shown.add(a);
         }
         model.fireTableDataChanged();
@@ -109,17 +110,17 @@ public final class HotkeysPage extends SettingsPage {
                         || code == java.awt.event.KeyEvent.VK_META || code == java.awt.event.KeyEvent.VK_TAB || code == java.awt.event.KeyEvent.VK_ENTER || code == java.awt.event.KeyEvent.VK_ESCAPE) return;
                 String pressed = Hotkeys.text(e);
                 e.consume();
-                if (pressed == null) { problem.setText(opensuite.core.Os.MAC ? "A hotkey must use the Command or Control key." : "A hotkey must use the Control key."); return; }
+                if (pressed == null) { problem.setText(opensuite.core.Os.MAC ? I18n.t("A hotkey must use the Command or Control key.") : I18n.t("A hotkey must use the Control key.")); return; }
                 f.setText(pressed);
                 Hotkeys.Action other = Hotkeys.bound(s, pressed);
-                problem.setText(other != null && other != a ? "Already assigned to \"" + other.name() + "\", which will be unassigned." : " ");
+                problem.setText(other != null && other != a ? I18n.t("Already assigned to \"{0}\", which will be unassigned.", I18n.t(other.name())) : " ");
             }
         });
         JButton reset = Ui.button(I18n.t("Reset to default"));
         reset.addActionListener(e -> { f.setText(a.def()); problem.setText(" "); f.requestFocusInWindow(); });
         JButton clear = Ui.button(I18n.t("Clear"));
         clear.addActionListener(e -> { f.setText(""); problem.setText(" "); f.requestFocusInWindow(); });
-        JPanel form = Ui.vbox(Ui.label("Press the new hotkey for \"" + a.name() + "\":"), Ui.row(f, reset, clear), problem);
+        JPanel form = Ui.vbox(Ui.label(I18n.t("Press the new hotkey for \"{0}\":", I18n.t(a.name()))), Ui.row(f, reset, clear), problem);
         form.setBorder(Ui.pad(10, 10, 10, 10));
         if (JOptionPane.showConfirmDialog(this, form, I18n.t("Edit hotkey"), JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE) != JOptionPane.OK_OPTION) return;
         String chosen = f.getText().strip();
