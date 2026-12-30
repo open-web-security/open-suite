@@ -2,6 +2,7 @@ package opensuite.ui.settings;
 
 import opensuite.core.Settings;
 import opensuite.core.SuiteContext;
+import opensuite.i18n.I18n;
 import opensuite.ui.Glyphs;
 import opensuite.ui.OptionsPage;
 import opensuite.ui.Theme;
@@ -216,8 +217,8 @@ public final class InterfacePages {
         Settings s = ctx.settings();
         SettingsPage p = new SettingsPage();
         JComboBox<String> fontSize = SettingsPage.combo(s, "ui.fontSize", new String[]{"10", "11", "12", "13", "14", "15", "16", "18", "20"}, String.valueOf(Theme.FONT_SIZE));   // unset, it follows the desktop
-        JRadioButton light = Ui.radio("Light", !Theme.darkPreferred());
-        JRadioButton dark = Ui.radio("Dark", Theme.darkPreferred());
+        JRadioButton light = Ui.radio(I18n.t("Light"), !Theme.darkPreferred());
+        JRadioButton dark = Ui.radio(I18n.t("Dark"), Theme.darkPreferred());
         ButtonGroup g = new ButtonGroup(); g.add(light); g.add(dark);
         java.awt.event.ItemListener theme = e -> {
             boolean wantDark = dark.isSelected();
@@ -232,7 +233,7 @@ public final class InterfacePages {
         Ui.sized(fontSize, 72);
         light.setBorder(Ui.pad(0, 2, 0, 0));
         dark.setBorder(Ui.pad(0, 2, 0, 0));
-        JLabel themeLabel = opensuite.ui.Sections.caption("Theme:");
+        JLabel themeLabel = opensuite.ui.Sections.caption(I18n.t("Theme:"));
         themeLabel.setPreferredSize(new Dimension(54, 18));
         JPanel themeRow = SettingsPage.line(22, themeLabel, light, 30, dark);
         themeRow.setBorder(Ui.pad(5, 0, 0, 0));
@@ -242,8 +243,8 @@ public final class InterfacePages {
         JButton accent = Ui.button(" ");
         accent.setIcon(new AccentSwatch());
         accent.setText(Theme.hex(Theme.ACCENT));
-        accent.setToolTipText("Choose the accent colour");
-        JButton accentDefault = Ui.button("Default");
+        accent.setToolTipText(I18n.t("Choose the accent colour"));
+        JButton accentDefault = Ui.button(I18n.t("Default"));
         accentDefault.setEnabled(!Theme.ACCENT.equals(Theme.DEFAULT_ACCENT));
         java.util.function.Consumer<Color> changeAccent = want -> {
             Color target = want == null ? Theme.DEFAULT_ACCENT : want;
@@ -264,23 +265,81 @@ public final class InterfacePages {
             if (picked != null) changeAccent.accept(picked.equals(Theme.DEFAULT_ACCENT) ? null : picked);
         });
         accentDefault.addActionListener(e -> changeAccent.accept(null));
-        JLabel accentLabel = opensuite.ui.Sections.caption("Accent colour:");
+        JLabel accentLabel = opensuite.ui.Sections.caption(I18n.t("Accent colour:"));
         JPanel accentRow = SettingsPage.line(22, accentLabel, 5, accent, 8, accentDefault);
         accentRow.setBorder(Ui.pad(5, 0, 0, 0));
-        p.block("Appearance", SettingsPage.Kind.USER,
-                "The look of the interface. A change of theme or accent colour restarts the application, so that every panel takes it up.",
+        p.block(I18n.t("Appearance"), SettingsPage.Kind.USER,
+                I18n.t("The look of the interface. A change of theme or accent colour restarts the application, so that every panel takes it up."),
                 () -> { s.remove("ui.fontSize"); },   // back to following the desktop
-                SettingsPage.line(22, opensuite.ui.Sections.caption("Font size:"), 5, fontSize), themeRow, accentRow);
+                SettingsPage.line(22, opensuite.ui.Sections.caption(I18n.t("Font size:")), 5, fontSize), themeRow, accentRow);
+
+        // Language: System / English / 简体中文. Stored under ui.language and applied on restart.
+        record LangOption(String code, String label) {
+            @Override public String toString() { return label; }
+        }
+        LangOption[] langOptions = {
+            new LangOption(I18n.SYSTEM, I18n.t("System")),
+            new LangOption(I18n.ENGLISH, "English"),
+            new LangOption(I18n.SIMPLIFIED_CHINESE, "简体中文")
+        };
+        JComboBox<LangOption> language = new JComboBox<>(langOptions);
+        language.setFont(Ui.PLAIN);
+        Ui.sized(language, 140);
+        String[] currentLang = { I18n.savedSetting() };
+        boolean[] updatingLang = { false };
+        java.util.function.Consumer<String> selectLang = code -> {
+            updatingLang[0] = true;
+            try {
+                LangOption match = langOptions[0];
+                for (LangOption o : langOptions) if (o.code().equalsIgnoreCase(code)) { match = o; break; }
+                language.setSelectedItem(match);
+            } finally {
+                updatingLang[0] = false;
+            }
+        };
+        selectLang.accept(currentLang[0]);
+        JLabel restartNotice = new JLabel(I18n.t("Restart Open Suite to apply the new language."));
+        restartNotice.setFont(Ui.PLAIN);
+        restartNotice.setForeground(Theme.MUTED);
+        restartNotice.setVisible(false);
+        language.addActionListener(e -> {
+            if (updatingLang[0]) return;
+            LangOption picked = (LangOption) language.getSelectedItem();
+            if (picked == null || picked.code().equalsIgnoreCase(currentLang[0])) return;
+            String previous = currentLang[0];
+            opensuite.ui.Restart.ask(language, ctx, I18n.t("the new language"), () -> {
+                currentLang[0] = picked.code();
+                I18n.saveSetting(s, picked.code());
+                if (opensuite.ui.UiScale.relaunchWith(opensuite.ui.UiScale.desired(), opensuite.ui.Restart.arguments(ctx))) {
+                    System.exit(0);
+                }
+                restartNotice.setVisible(true);
+            }, () -> selectLang.accept(previous));
+        });
+        JPanel langRow = SettingsPage.line(22, opensuite.ui.Sections.caption(I18n.t("Language:")), 5, language);
+        String langOverride = I18n.activeOverrideSource();
+        if (langOverride != null) {
+            JComponent overrideNote = Ui.note(I18n.t("Currently overridden by {0}.", langOverride));
+            p.block(I18n.t("Language"), SettingsPage.Kind.USER,
+                    I18n.t("The display language of the interface. A change takes effect after a restart."),
+                    () -> { currentLang[0] = I18n.SYSTEM; I18n.saveSetting(s, I18n.SYSTEM); selectLang.accept(I18n.SYSTEM); restartNotice.setVisible(true); },
+                    langRow, overrideNote, restartNotice);
+        } else {
+            p.block(I18n.t("Language"), SettingsPage.Kind.USER,
+                    I18n.t("The display language of the interface. A change takes effect after a restart."),
+                    () -> { currentLang[0] = I18n.SYSTEM; I18n.saveSetting(s, I18n.SYSTEM); selectLang.accept(I18n.SYSTEM); restartNotice.setVisible(true); },
+                    langRow, restartNotice);
+        }
         if (existingDisplay != null) p.addSection(existingDisplay);
 
         // A scale chosen by hand is what "configure" means here; left alone, the system's own setting applies.
         boolean byHand = opensuite.ui.UiScale.hasSaved();
-        JCheckBox configure = Ui.check("Configure scaling settings", byHand);
-        JCheckBox systemDpi = Ui.check("Use system DPI settings", false);
+        JCheckBox configure = Ui.check(I18n.t("Configure scaling settings"), byHand);
+        JCheckBox systemDpi = Ui.check(I18n.t("Use system DPI settings"), false);
         JComboBox<String> factor = Ui.combo(new String[]{"1.0", "1.25", "1.5", "1.75", "2.0", "2.5", "3.0"});
         factor.setSelectedItem(String.valueOf(opensuite.ui.UiScale.desired()));
         Ui.sized(factor, 72);
-        JLabel factorLabel = opensuite.ui.Sections.caption("Scale factor:");
+        JLabel factorLabel = opensuite.ui.Sections.caption(I18n.t("Scale factor:"));
         Runnable enable = () -> {
             systemDpi.setEnabled(configure.isSelected());
             boolean manual = configure.isSelected() && !systemDpi.isSelected();
@@ -313,15 +372,15 @@ public final class InterfacePages {
         JComponent dpiRow = OptionsPage.indent(systemDpi, 32), factorIndented = OptionsPage.indent(factorRow, 30);
         dpiRow.setBorder(BorderFactory.createCompoundBorder(Ui.pad(4, 0, 0, 0), dpiRow.getBorder()));
         factorIndented.setBorder(BorderFactory.createCompoundBorder(Ui.pad(4, 0, 0, 0), factorIndented.getBorder()));
-        p.restoreMark().block("Scaling", SettingsPage.Kind.USER,
-                "The size of the interface on high-resolution displays. A change of scale restarts the application.",
+        p.restoreMark().block(I18n.t("Scaling"), SettingsPage.Kind.USER,
+                I18n.t("The size of the interface on high-resolution displays. A change of scale restarts the application."),
                 () -> { opensuite.ui.UiScale.clearSaved(); configure.setSelected(false); systemDpi.setSelected(false); enable.run(); },
                 configure, dpiRow, factorIndented);
-        p.block("Title bar appearance", SettingsPage.Kind.USER,
-                "The top-level menu can sit in the window's title bar. Turn this off to have your operating system's own title bar. A change takes effect at the next start.",
+        p.block(I18n.t("Title bar appearance"), SettingsPage.Kind.USER,
+                I18n.t("The top-level menu can sit in the window's title bar. Turn this off to have your operating system's own title bar. A change takes effect at the next start."),
                 () -> s.setBool("ui.mergeTitleBar", !opensuite.core.Os.MAC),
-                SettingsPage.check(s, "ui.mergeTitleBar", !opensuite.core.Os.MAC, "Merge top-level menu with system title bar"));
-        JRadioButton[] zebra = SettingsPage.radios(s, "ui.zebra", "on", new String[]{"on", "off"}, "Zebra stripe", "No zebra stripe");
+                SettingsPage.check(s, "ui.mergeTitleBar", !opensuite.core.Os.MAC, I18n.t("Merge top-level menu with system title bar")));
+        JRadioButton[] zebra = SettingsPage.radios(s, "ui.zebra", "on", new String[]{"on", "off"}, I18n.t("Zebra stripe"), I18n.t("No zebra stripe"));
         TablePreview striped = new TablePreview(true, zebra[0]), plain = new TablePreview(false, zebra[1]);
         // Tables everywhere follow the choice at once.
         java.awt.event.ItemListener restripe = e -> {
@@ -342,8 +401,8 @@ public final class InterfacePages {
         zebra[0].setBounds(2, th + 16, 200, Ui.tall(18));
         zebra[1].setBounds(second, th + 16, 200, Ui.tall(18));
         for (JComponent c : new JComponent[] { striped, plain, zebra[0], zebra[1] }) previews.add(c);
-        p.block("Table appearance", SettingsPage.Kind.USER,
-                "The look of tables throughout Open Suite.",
+        p.block(I18n.t("Table appearance"), SettingsPage.Kind.USER,
+                I18n.t("The look of tables throughout Open Suite."),
                 () -> { s.set("ui.zebra", "on"); zebra[0].setSelected(true); },
                 previews);
         JRadioButton[] ev = SettingsPage.radios(s, "ui.issueEvidence", "grouped", new String[]{"grouped", "ungrouped"}, "Grouped evidence", "Ungrouped evidence");
