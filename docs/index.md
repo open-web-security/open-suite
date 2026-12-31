@@ -19,7 +19,7 @@ description: Free and open-source web security testing - an intercepting proxy a
     </div>
     <div class="hshot">
       <a href="{{ site.baseurl }}/images/dashboard.png">
-        <img src="{{ site.baseurl }}/images/dashboard.png" alt="OSERT Suite dashboard showing a finished crawl, a running audit and a table of findings" width="1920" height="1040">
+        <img src="{{ site.baseurl }}/images/dashboard.png" alt="OSERT Suite dashboard showing a finished crawl, a running audit and a table of findings" width="1920" height="1080">
       </a>
     </div>
   </div>
@@ -46,7 +46,7 @@ description: Free and open-source web security testing - an intercepting proxy a
     <div class="grid">
       <div class="shot">
         <a href="{{ site.baseurl }}/images/target.png">
-          <img src="{{ site.baseurl }}/images/target.png" alt="OSERT Suite target tab with a site map tree and the scope controls" width="1920" height="1040" loading="lazy">
+          <img src="{{ site.baseurl }}/images/target.png" alt="OSERT Suite target tab with a site map tree and the scope controls" width="1920" height="1080" loading="lazy">
         </a>
       </div>
       <ul class="checks">
@@ -72,11 +72,11 @@ description: Free and open-source web security testing - an intercepting proxy a
     </div>
     <div class="gallery">
       <a class="card" href="{{ site.baseurl }}/images/target.png">
-        <img src="{{ site.baseurl }}/images/target.png" alt="Site map tree with filtered hosts and issue counts" width="1920" height="1040" loading="lazy">
+        <img src="{{ site.baseurl }}/images/target.png" alt="Site map tree with filtered hosts and issue counts" width="1920" height="1080" loading="lazy">
         <span class="cap"><b>Target</b><span>The site map, filters and suite-wide scope that keeps every tool and scan bounded.</span></span>
       </a>
       <a class="card" href="{{ site.baseurl }}/images/logger.png">
-        <img src="{{ site.baseurl }}/images/logger.png" alt="Logger table listing requests made by the application and the scan engine" width="1920" height="1040" loading="lazy">
+        <img src="{{ site.baseurl }}/images/logger.png" alt="Logger table listing requests made by the application and the scan engine" width="1920" height="1080" loading="lazy">
         <span class="cap"><b>Logger</b><span>Every request OSERT Suite and the scan engine make, newest first and tagged by tool.</span></span>
       </a>
     </div>

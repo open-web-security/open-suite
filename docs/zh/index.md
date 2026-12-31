@@ -19,7 +19,7 @@ description: 免费开源的 Web 安全测试工具 - 基于 ZAP 引擎的拦截
     </div>
     <div class="hshot">
       <a href="{{ site.baseurl }}/images/dashboard.png">
-        <img src="{{ site.baseurl }}/images/dashboard.png" alt="OSERT Suite Dashboard，显示已完成的爬虫、正在运行的审计以及问题列表" width="1920" height="1040">
+        <img src="{{ site.baseurl }}/images/dashboard.png" alt="OSERT Suite Dashboard，显示已完成的爬虫、正在运行的审计以及问题列表" width="1920" height="1080">
       </a>
     </div>
   </div>
@@ -46,7 +46,7 @@ description: 免费开源的 Web 安全测试工具 - 基于 ZAP 引擎的拦截
     <div class="grid">
       <div class="shot">
         <a href="{{ site.baseurl }}/images/target.png">
-          <img src="{{ site.baseurl }}/images/target.png" alt="OSERT Suite 目标标签页，显示站点地图树和作用域控件" width="1920" height="1040" loading="lazy">
+          <img src="{{ site.baseurl }}/images/target.png" alt="OSERT Suite 目标标签页，显示站点地图树和作用域控件" width="1920" height="1080" loading="lazy">
         </a>
       </div>
       <ul class="checks">
@@ -69,11 +69,11 @@ description: 免费开源的 Web 安全测试工具 - 基于 ZAP 引擎的拦截
     </div>
     <div class="gallery">
       <a class="card" href="{{ site.baseurl }}/images/target.png">
-        <img src="{{ site.baseurl }}/images/target.png" alt="站点地图树，显示筛选后的主机和问题数量" width="1920" height="1040" loading="lazy">
+        <img src="{{ site.baseurl }}/images/target.png" alt="站点地图树，显示筛选后的主机和问题数量" width="1920" height="1080" loading="lazy">
         <span class="cap"><b>Target</b><span>站点地图、筛选器，以及约束每个工具和扫描的全局作用域。</span></span>
       </a>
       <a class="card" href="{{ site.baseurl }}/images/logger.png">
-        <img src="{{ site.baseurl }}/images/logger.png" alt="Logger 表格，列出应用程序和扫描引擎发出的请求" width="1920" height="1040" loading="lazy">
+        <img src="{{ site.baseurl }}/images/logger.png" alt="Logger 表格，列出应用程序和扫描引擎发出的请求" width="1920" height="1080" loading="lazy">
         <span class="cap"><b>Logger</b><span>OSERT Suite 和扫描引擎发出的每个请求，最新的排在最前，并按工具标记。</span></span>
       </a>
     </div>
