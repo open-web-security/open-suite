@@ -10,7 +10,7 @@ lead: 简短的回答，并附上详细说明页面的链接。
 
 ## Open Suite 是做什么用的？
 
-可以。Open Suite 提供以拦截代理为核心的工作流程，包含代理（Proxy）、HTTP 历史、重放器（Repeater）、测试器（Intruder）、协作器（Collaborator）、序列器（Sequencer）、解码器（Decoder）和比较器（Comparer），采用 GNU AGPL v3.0 许可证，没有付费版本，也没有功能限制。可以从[快速入门]({{ site.baseurl }}/zh/docs/getting-started/)开始。
+可以。Open Suite 提供以拦截代理为核心的工作流程，包含 Proxy、HTTP 历史、Repeater、Intruder、Collaborator、Sequencer、Decoder 和 Comparer，采用 GNU AGPL v3.0 许可证，没有付费版本，也没有功能限制。可以从[快速入门]({{ site.baseurl }}/zh/docs/getting-started/)开始。
 
 Open Suite 是一个独立的社区项目。
 
@@ -20,7 +20,7 @@ Open Suite 使用 ZAP 引擎进行爬虫和扫描，并在其上提供以代理�
 
 ## 它支持哪些工具和平台？
 
-工具集包括仪表盘（Dashboard）、目标（Target）、代理（Proxy）、日志记录器（Logger）、测试器（Intruder）、重放器（Repeater）、协作器（Collaborator）、序列器（Sequencer）、解码器（Decoder）、比较器（Comparer）、整理器（Organizer）、扩展（Extensions）和探索（Discover）（扫描器检查项位于设置中）。它可以在 Linux x86-64（glibc 2.25 或更高版本）、Apple Silicon 或 Intel 上的 macOS 12 或更高版本，以及 64 位 Windows 10 或 11 上运行。没有 Linux ARM64 或 32 位构建。见[工具]({{ site.baseurl }}/zh/docs/tools/)和[安装]({{ site.baseurl }}/zh/docs/install/)。
+工具集包括 Dashboard、Target、Proxy、Logger、Intruder、Repeater、Collaborator、Sequencer、Decoder、Comparer、Organizer、Extensions 和 Discover（扫描器检查项位于设置中）。它可以在 Linux x86-64（glibc 2.25 或更高版本）、Apple Silicon 或 Intel 上的 macOS 12 或更高版本，以及 64 位 Windows 10 或 11 上运行。没有 Linux ARM64 或 32 位构建。见[工具]({{ site.baseurl }}/zh/docs/tools/)和[安装]({{ site.baseurl }}/zh/docs/install/)。
 
 ## 下载包中包含什么？
 
@@ -40,7 +40,7 @@ Open Suite 使用 ZAP 引擎进行爬虫和扫描，并在其上提供以代理�
 
 ## 项目文件会有多大？
 
-相对于它保存的内容来说很小。项目保存爬虫获取的每个页面、你手动完成的所有操作，以及每个问题及其完整的请求和响应。审计会对每个端点发送数千个探测请求，这些探测响应默认只保存响应头，因此扫描较多的项目大约只有原本大小的十分之一。会话打开期间，日志记录器仍会列出每个探测请求。**设置 > 项目 > 日志**可以保留探测响应体并限制大型响应体的大小，**设置 > 项目 > 作用域**可以停止记录作用域外的流量。**项目 > 项目大小**显示字节用在了哪里，**项目 > 保存副本**会写出一个只包含作用域内条目的较小副本。
+相对于它保存的内容来说很小。项目保存爬虫获取的每个页面、你手动完成的所有操作，以及每个问题及其完整的请求和响应。审计会对每个端点发送数千个探测请求，这些探测响应默认只保存响应头，因此扫描较多的项目大约只有原本大小的十分之一。会话打开期间，Logger 仍会列出每个探测请求。**设置 > 项目 > 日志**可以保留探测响应体并限制大型响应体的大小，**设置 > 项目 > 作用域**可以停止记录作用域外的流量。**项目 > 项目大小**显示字节用在了哪里，**项目 > 保存副本**会写出一个只包含作用域内条目的较小副本。
 
 ## 它真的免费吗？
 
@@ -48,7 +48,7 @@ Open Suite 使用 ZAP 引擎进行爬虫和扫描，并在其上提供以代理�
 
 ## 我可以编写扩展吗？
 
-可以。扩展是通过**扩展 > 已安装**添加的 jar，其入口点是一个实现 `opensuite.core.ToolModule` 的类。它运行在自己的线程上，它的标签页会加入标签栏，它声明的 sink 会出现在“发送到”菜单中。它可以向报文编辑器添加标签页，向右键菜单添加菜单项，以及添加一个查看并可以修改每个请求和响应的处理器。保存的状态只能包含 JDK 的值类型和集合类型以及套件自身的类。扩展列表保存在 `~/.opensuite/extensions.tsv` 中，当全局自动重新加载选项和该行的“自动重新加载”复选框都勾选时，扩展会在启动时重新加载。见[工具]({{ site.baseurl }}/zh/docs/tools/)以及项目的 `CONTRACT.md` 和 `CONTRIBUTING.md`。
+可以。扩展是通过**Extensions > 已安装**添加的 jar，其入口点是一个实现 `opensuite.core.ToolModule` 的类。它运行在自己的线程上，它的标签页会加入标签栏，它声明的 sink 会出现在“发送到”菜单中。它可以向报文编辑器添加标签页，向右键菜单添加菜单项，以及添加一个查看并可以修改每个请求和响应的处理器。保存的状态只能包含 JDK 的值类型和集合类型以及套件自身的类。扩展列表保存在 `~/.opensuite/extensions.tsv` 中，当全局自动重新加载选项和该行的“自动重新加载”复选框都勾选时，扩展会在启动时重新加载。见[工具]({{ site.baseurl }}/zh/docs/tools/)以及项目的 `CONTRACT.md` 和 `CONTRIBUTING.md`。
 
 ## 如何更新或移除 Open Suite？
 
@@ -60,4 +60,4 @@ Open Suite 使用 ZAP 引擎进行爬虫和扫描，并在其上提供以代理�
 
 ## 如何参与贡献？还有哪些功能尚未完成？
 
-欢迎任何规模的贡献，从一行修复到一整个工具，每项更改都会经过审查、合并并署名致谢。[路线图](https://github.com/open-web-security/open-suite/blob/main/ROADMAP.md)列出了界面中已经布局但尚未实现的功能，每项都有一个参考编号；应用中的 探索 > 路线图 标签页显示同样的列表。入门请参见 [CONTRIBUTING.md](https://github.com/open-web-security/open-suite/blob/main/CONTRIBUTING.md)。发现 Open Suite 本身的安全问题？请使用[安全页面]({{ site.baseurl }}/zh/docs/security/)上说明的私下渠道。
+欢迎任何规模的贡献，从一行修复到一整个工具，每项更改都会经过审查、合并并署名致谢。[路线图](https://github.com/open-web-security/open-suite/blob/main/ROADMAP.md)列出了界面中已经布局但尚未实现的功能，每项都有一个参考编号；应用中的 Discover > 路线图 标签页显示同样的列表。入门请参见 [CONTRIBUTING.md](https://github.com/open-web-security/open-suite/blob/main/CONTRIBUTING.md)。发现 Open Suite 本身的安全问题？请使用[安全页面]({{ site.baseurl }}/zh/docs/security/)上说明的私下渠道。

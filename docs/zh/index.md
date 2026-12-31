@@ -1,7 +1,7 @@
 ---
 layout: default
 title: Open Suite
-description: 免费开源的 Web 安全测试工具 - 基于 ZAP 引擎的拦截代理与 Web 应用安全测试套件，内置重放器、测试器和协作器。
+description: 免费开源的 Web 安全测试工具 - 基于 ZAP 引擎的拦截代理与 Web 应用安全测试套件，内置 Repeater、Intruder 和 Collaborator。
 ---
 
 <section class="hero">
@@ -19,7 +19,7 @@ description: 免费开源的 Web 安全测试工具 - 基于 ZAP 引擎的拦截
     </div>
     <div class="hshot">
       <a href="{{ site.baseurl }}/images/dashboard.png">
-        <img src="{{ site.baseurl }}/images/dashboard.png" alt="Open Suite 仪表盘，显示已完成的爬虫、正在运行的审计以及问题列表" width="1920" height="1080">
+        <img src="{{ site.baseurl }}/images/dashboard.png" alt="Open Suite Dashboard，显示已完成的爬虫、正在运行的审计以及问题列表" width="1920" height="1080">
       </a>
     </div>
   </div>
@@ -65,16 +65,16 @@ description: 免费开源的 Web 安全测试工具 - 基于 ZAP 引擎的拦截
   <div class="wrap">
     <div class="section-head">
       <h2>实际效果</h2>
-      <p>同一个工作台跟随一个请求，从代理到站点地图、日志记录器和问题列表。</p>
+      <p>同一个工作台跟随一个请求，从代理到站点地图、Logger 和问题列表。</p>
     </div>
     <div class="gallery">
       <a class="card" href="{{ site.baseurl }}/images/target.png">
         <img src="{{ site.baseurl }}/images/target.png" alt="站点地图树，显示筛选后的主机和问题数量" width="1920" height="1080" loading="lazy">
-        <span class="cap"><b>目标（Target）</b><span>站点地图、筛选器，以及约束每个工具和扫描的全局作用域。</span></span>
+        <span class="cap"><b>Target</b><span>站点地图、筛选器，以及约束每个工具和扫描的全局作用域。</span></span>
       </a>
       <a class="card" href="{{ site.baseurl }}/images/logger.png">
-        <img src="{{ site.baseurl }}/images/logger.png" alt="日志记录器表格，列出应用程序和扫描引擎发出的请求" width="1920" height="1080" loading="lazy">
-        <span class="cap"><b>日志记录器（Logger）</b><span>Open Suite 和扫描引擎发出的每个请求，最新的排在最前，并按工具标记。</span></span>
+        <img src="{{ site.baseurl }}/images/logger.png" alt="Logger 表格，列出应用程序和扫描引擎发出的请求" width="1920" height="1080" loading="lazy">
+        <span class="cap"><b>Logger</b><span>Open Suite 和扫描引擎发出的每个请求，最新的排在最前，并按工具标记。</span></span>
       </a>
     </div>
   </div>
@@ -122,7 +122,7 @@ description: 免费开源的 Web 安全测试工具 - 基于 ZAP 引擎的拦截
       <p>对大家最常问的问题给出简短回答。<a href="{{ site.baseurl }}/zh/docs/faq/">完整的常见问题</a>有更详细的说明。</p>
     </div>
     <div class="faq">
-      <details><summary>Open Suite 是做什么用的？</summary><p>Open Suite 提供以拦截代理为核心的工作流程，包含代理（Proxy）、重放器（Repeater）、测试器（Intruder）、协作器（Collaborator）、序列器（Sequencer）、解码器（Decoder）和比较器（Comparer），采用 AGPL v3.0 许可证，没有付费版本。Open Suite 是一个独立的社区项目。</p></details>
+      <details><summary>Open Suite 是做什么用的？</summary><p>Open Suite 提供以拦截代理为核心的工作流程，包含 Proxy、Repeater、Intruder、Collaborator、Sequencer、Decoder 和 Comparer，采用 AGPL v3.0 许可证，没有付费版本。Open Suite 是一个独立的社区项目。</p></details>
       <details><summary>它和 ZAP 有什么不同？</summary><p>Open Suite 使用 ZAP 引擎进行爬虫和扫描，并在其上提供以代理为核心的界面。所有检测都来自 ZAP。</p></details>
       <details><summary>支持哪些平台？</summary><p>64 位 Linux 通过 AppImage，macOS（Apple Silicon 或 Intel）通过磁盘映像，64 位 Windows 通过便携版 zip。每个包都自带运行时、引擎和浏览器。目前还没有 Linux ARM64、Intel Mac 专用或 32 位的构建。</p></details>
       <details><summary>需要安装什么吗？</summary><p>不需要。Java、扫描引擎和测试浏览器都包含在每个下载包中。在 macOS 上把应用拖到“应用程序”文件夹；在 Windows 上解压 zip 并运行 OpenSuite.exe。</p></details>

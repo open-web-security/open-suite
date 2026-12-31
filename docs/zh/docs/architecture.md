@@ -17,16 +17,16 @@ lead: Open Suite 是一个外壳，围绕一个共享上下文承载各个相互
   <figcaption>外壳、工具模块和共享上下文。工具之间不直接通信。</figcaption>
 </figure>
 
-<p><code>SuiteContext</code> 是中枢。它保存包含所有已捕获流量的报文存储、目标作用域、设置、问题列表、扫描任务和协作器。工具在 <code>init(ctx)</code> 中接收它一次，然后通过 <code>tabs()</code> 贡献组件。内置工具在 <code>Bootstrap.registerTools</code> 中注册；Java 扩展在窗口构建之后通过 <code>ToolHost</code> 贡献它的标签页。</p>
+<p><code>SuiteContext</code> 是中枢。它保存包含所有已捕获流量的报文存储、目标作用域、设置、问题列表、扫描任务和 Collaborator。工具在 <code>init(ctx)</code> 中接收它一次，然后通过 <code>tabs()</code> 贡献组件。内置工具在 <code>Bootstrap.registerTools</code> 中注册；Java 扩展在窗口构建之后通过 <code>ToolHost</code> 贡献它的标签页。</p>
 
 <h2>共享上下文与数据流</h2>
 
 <figure class="figure">
-  <img src="{{ site.baseurl }}/assets/diagrams/context-data-flow.svg" alt="示意图：流量从代理流入报文存储，再传给更新站点地图、日志记录器和仪表盘的监听器，扫描器把发现的问题写回共享上下文" loading="lazy">
+  <img src="{{ site.baseurl }}/assets/diagrams/context-data-flow.svg" alt="示意图：流量从代理流入报文存储，再传给更新站点地图、Logger 和 Dashboard 的监听器，扫描器把发现的问题写回共享上下文" loading="lazy">
   <figcaption>流量单向流入存储；监听器更新各个视图；扫描器把引擎发现的问题映射为问题列表。</figcaption>
 </figure>
 
-<p>代理把一次交互捕获到 <code>ctx.store()</code> 中。存储会通知监听器，站点地图、日志记录器和仪表盘根据这些事件更新。扫描工作交给 <code>opensuite.engine</code>，它负责爬虫和审计，并把 ZAP 发现的问题映射到共享的问题列表，把它的流量映射到日志记录器。</p>
+<p>代理把一次交互捕获到 <code>ctx.store()</code> 中。存储会通知监听器，站点地图、Logger 和 Dashboard 根据这些事件更新。扫描工作交给 <code>opensuite.engine</code>，它负责爬虫和审计，并把 ZAP 发现的问题映射到共享的问题列表，把它的流量映射到 Logger。</p>
 
 <h2>Java 应用、浏览器与 ZAP</h2>
 
