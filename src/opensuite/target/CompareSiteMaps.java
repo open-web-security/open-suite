@@ -222,7 +222,7 @@ final class CompareSiteMaps {
             step = Math.max(0, Math.min(PAGES - 1, i));
             cards.show(content, String.valueOf(step));
             back.setEnabled(step > 0);
-            next.setText(step == PAGES - 1 ? "Compare" : "Next");
+            next.setText(I18n.t(step == PAGES - 1 ? "Compare" : "Next"));
         }
     }
 

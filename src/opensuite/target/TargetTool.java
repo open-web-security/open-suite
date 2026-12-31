@@ -1413,12 +1413,12 @@ public class TargetTool implements ToolModule {
             links.setEnabled(le.response() != null);
             addItem(menu, "Save item", () -> opensuite.report.Export.saveItemsDialog(ctx.frame(), java.util.List.of(le)));
         } else {
-            JMenuItem urls = addItem(menu, "Copy URLs in this " + word, () -> {
+            JMenuItem urls = addItem(menu, "host".equals(word) ? "Copy URLs in this host" : "Copy URLs in this branch", () -> {
                 StringBuilder sb = new StringBuilder();
                 for (LogEntry e : ents) sb.append(e.url()).append('\n');
                 opensuite.ui.MessageActions.clip(sb.toString().trim());
             });
-            JMenuItem links = addItem(menu, "Copy links in this " + word, () -> {
+            JMenuItem links = addItem(menu, "host".equals(word) ? "Copy links in this host" : "Copy links in this branch", () -> {
                 java.util.LinkedHashSet<String> found = new java.util.LinkedHashSet<>();
                 for (LogEntry e : ents) if (e.response() != null) {
                     String t2 = opensuite.ui.MessageActions.linksIn(e.response(), e.url());
@@ -1442,7 +1442,8 @@ public class TargetTool implements ToolModule {
     static void withIcons(JPopupMenu menu) {
         for (java.awt.Component c : menu.getComponents()) {
             if (!(c instanceof JMenuItem mi) || c instanceof JMenu || mi.getText() == null) continue;
-            String t = mi.getText();
+            Object k = mi.getClientProperty("opensuite.menuKey");
+            String t = k instanceof String s ? s : mi.getText();
             Icon icon = t.startsWith("Add to scope") || t.startsWith("Add selection to scope") ? Glyphs.plusRing(17, Theme.TEXT)
                     : t.startsWith("Remove from scope") ? Glyphs.minusRing(17, Theme.TEXT)
                     : t.startsWith("Delete item") || t.startsWith("Delete selected") ? Glyphs.trash(17, Theme.TEXT)
@@ -1587,7 +1588,9 @@ public class TargetTool implements ToolModule {
     }
 
     private JMenuItem addItem(JPopupMenu menu, String label, Runnable r) {
-        JMenuItem mi = new JMenuItem(I18n.t(Ui.sentence(label)));
+        String key = Ui.sentence(label);
+        JMenuItem mi = new JMenuItem(I18n.t(key));
+        mi.putClientProperty("opensuite.menuKey", key);
         mi.setFont(Ui.PLAIN);
         mi.addActionListener(e -> r.run());
         menu.add(mi);
