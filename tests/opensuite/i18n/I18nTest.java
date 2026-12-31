@@ -177,6 +177,13 @@ public final class I18nTest {
                 }
                 Expect.equal(I18n.t("Crawl"), "爬虫", "crawl term uses 爬虫");
                 Expect.equal(I18n.t("First"), "首次", "First translates as 首次");
+                // Multi-select Proxy history context menu & alerts & highlight colours
+                Expect.equal(I18n.t("Add selection to scope"), "将所选项添加到作用域", "multi-select add to scope");
+                Expect.equal(I18n.t("Delete selected items"), "删除所选条目", "multi-select delete");
+                Expect.equal(I18n.t("Copy selected URLs"), "复制所选 URL", "multi-select copy URLs");
+                Expect.equal(I18n.t("Save selected items"), "保存所选条目", "multi-select save");
+                Expect.equal(I18n.t("Red"), "红色", "highlight colour Red");
+                Expect.equal(I18n.t("Copy URLs in this host"), "复制此主机下的 URL", "target site map copy host URLs");
             } finally {
                 I18n.init();
             }

@@ -54,7 +54,7 @@ final class CertificateActions {
             group.add(pick[i]);
             page.add(pick[i]);
         }
-        String[] next = {"Next", "Cancel"};
+        String[] next = {I18n.t("Next"), I18n.t("Cancel")};
         while (true) {
             int go = JOptionPane.showOptionDialog(parent, page, TITLE, JOptionPane.DEFAULT_OPTION,
                     JOptionPane.PLAIN_MESSAGE, null, next, next[0]);
@@ -102,7 +102,7 @@ final class CertificateActions {
 
     private static void exportStore(Component parent, SuiteContext ctx, CertificateAuthority ca) throws Exception {
         JPasswordField password = new JPasswordField(24);
-        String[] next = {"Next", "Back"};
+        String[] next = {I18n.t("Next"), I18n.t("Back")};
         while (true) {
             int go = JOptionPane.showOptionDialog(parent, opensuite.ui.Ui.form(I18n.t("Password for the keystore:"), password), TITLE,
                     JOptionPane.DEFAULT_OPTION, JOptionPane.PLAIN_MESSAGE, null, next, next[0]);
@@ -139,7 +139,7 @@ final class CertificateActions {
             r.setAlignmentX(Component.LEFT_ALIGNMENT);
             page.add(l); page.add(Box.createVerticalStrut(4)); page.add(r); page.add(Box.createVerticalStrut(10));
         }
-        String[] next = {"Next", "Back"};
+        String[] next = {I18n.t("Next"), I18n.t("Back")};
         while (true) {
             int go = JOptionPane.showOptionDialog(parent, page, TITLE, JOptionPane.DEFAULT_OPTION, JOptionPane.PLAIN_MESSAGE, null, next, next[0]);
             if (go != 0) throw new Back();
@@ -161,7 +161,7 @@ final class CertificateActions {
         JPanel pw = opensuite.ui.Ui.form(I18n.t("Password:"), password);
         pw.setAlignmentX(Component.LEFT_ALIGNMENT);
         page.add(l); page.add(Box.createVerticalStrut(4)); page.add(r); page.add(Box.createVerticalStrut(8)); page.add(pw);
-        String[] next = {"Next", "Back"};
+        String[] next = {I18n.t("Next"), I18n.t("Back")};
         while (true) {
             int go = JOptionPane.showOptionDialog(parent, page, TITLE, JOptionPane.DEFAULT_OPTION, JOptionPane.PLAIN_MESSAGE, null, next, next[0]);
             if (go != 0) throw new Back();

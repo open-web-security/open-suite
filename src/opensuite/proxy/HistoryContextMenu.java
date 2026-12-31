@@ -232,7 +232,7 @@ public class HistoryContextMenu {
     /** Hand the chosen requests to the scanner: an audit of each, or a passive read of each. */
     private void scan(List<LogEntry> sel, boolean active) {
         if (!ctx.hasSink("scanner")) {
-            ctx.alert("proxy", "The scanner is not available in this window");
+            ctx.alert("proxy", I18n.t("The scanner is not available in this window"));
             return;
         }
         for (LogEntry e : sel) {
@@ -262,7 +262,7 @@ public class HistoryContextMenu {
         if (issues.isEmpty()) { JOptionPane.showMessageDialog(table, I18n.t("No issues exist. Create a new issue instead."), I18n.t("Add to existing issue"), JOptionPane.INFORMATION_MESSAGE); return; }
         Object pick = JOptionPane.showInputDialog(table, I18n.t("Issue:"), I18n.t("Add to existing issue"), JOptionPane.PLAIN_MESSAGE, null,
                 issues.stream().map(Issue::title).toArray(), issues.get(0).title());
-        if (pick != null) ctx.alert("proxy", "Added " + e.url() + " as evidence to \"" + pick + "\"");
+        if (pick != null) ctx.alert("proxy", I18n.t("Added {0} as evidence to \"{1}\"", e.url(), pick));
     }
 
     private void openInBrowser(LogEntry e) {
