@@ -8,7 +8,7 @@ lead: OSERT Suite 是一款免费开源的拦截代理和 Web 应用安全测试
 
 # 文档
 
-OSERT Suite 是一款免费开源（AGPL-3.0）的拦截代理和 Web 应用安全测试套件。它在 ZAP 扫描引擎之上提供以代理为核心的工作台，包含 Proxy、Repeater、Intruder 和 Collaborator。每个版本都自带 Java 运行时、扫描引擎和测试浏览器，因此只需下载一个文件。
+OSERT Suite 是一款免费开源（AGPL-3.0）的拦截代理和 Web 应用安全测试套件。它把 Proxy、Repeater、Intruder、Collaborator 等工具集中在一个应用中，并内置 ZAP 引擎用于爬虫和扫描。每个版本都自带 Java 运行时、扫描引擎和测试浏览器，因此只需下载一个文件。
 
 ## 从这里开始
 

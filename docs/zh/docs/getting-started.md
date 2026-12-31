@@ -3,7 +3,7 @@ layout: default
 title: 快速入门
 description: OSERT Suite 简介、支持的平台、首次启动、界面，以及一个基本的完整工作流程。
 nav_order: 2
-lead: 以代理为核心的 Web 应用测试工作台，下载一个文件即可运行。
+lead: 完整的 Web 应用安全测试工作台，下载一个文件即可运行。
 ---
 
 # 快速入门

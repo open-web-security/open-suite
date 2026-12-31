@@ -42,7 +42,7 @@ description: Free and open-source web security testing - an intercepting proxy a
 <section class="band" id="features">
   <div class="wrap">
     <h2>Everything in one window</h2>
-    <p class="intro">A proxy-first workflow with the tools around it, so a request you just intercepted is a request you can scan, replay, fuzz or compare without changing applications.</p>
+    <p class="intro">Every tool in one application, so a request you just intercepted is a request you can scan, replay, fuzz or compare without changing applications.</p>
     <div class="grid">
       <div class="shot">
         <a href="{{ site.baseurl }}/images/target.png">
@@ -50,7 +50,7 @@ description: Free and open-source web security testing - an intercepting proxy a
         </a>
       </div>
       <ul class="checks">
-        <li>{% include check.html %}<div><strong>A complete proxy-first suite.</strong><span>Intercept, inspect, replay, fuzz and log HTTP and WebSocket traffic.</span></div></li>
+        <li>{% include check.html %}<div><strong>A complete testing suite.</strong><span>Intercept, inspect, replay, fuzz and log HTTP and WebSocket traffic.</span></div></li>
         <li>{% include check.html %}<div><strong>Scanning on the ZAP engine.</strong><span>Crawl and audit with a widely trusted detection engine, from a guided wizard.</span></div></li>
         <li>{% include check.html %}<div><strong>Guided from the first launch.</strong><span>Open or create a project, then drive a scan through a step-by-step configuration.</span></div></li>
         <li>{% include check.html %}<div><strong>Scan tiers that fit the job.</strong><span>Pick Lightweight, Fast, Balanced or Deep, or build a Custom scan with full control over depth and strength.</span></div></li>
@@ -125,8 +125,8 @@ description: Free and open-source web security testing - an intercepting proxy a
       <p>Short answers to the questions people ask most. The <a href="{{ site.baseurl }}/docs/faq/">full FAQ</a> goes into more detail.</p>
     </div>
     <div class="faq">
-      <details><summary>What is OSERT Suite for?</summary><p>OSERT Suite offers an intercepting-proxy workflow with Proxy, Repeater, Intruder, Collaborator, Sequencer, Decoder and Comparer, under the AGPL v3.0 with no paid tier. OSERT Suite is an independent, community-built project.</p></details>
-      <details><summary>How is this different from ZAP?</summary><p>OSERT Suite uses the ZAP engine for crawling and scanning and puts a proxy-first interface on top of it. All detection comes from ZAP.</p></details>
+      <details><summary>What is OSERT Suite for?</summary><p>Testing the security of web applications, by hand and with automated scans: Proxy, Repeater, Intruder, Collaborator, Sequencer, Decoder, Comparer and a scanner in one application, under the AGPL v3.0 with no paid tier. OSERT Suite is an independent, community-built project.</p></details>
+      <details><summary>How is this different from ZAP?</summary><p>OSERT Suite is its own application, with its own interface and tools such as Repeater, Intruder and Collaborator. It bundles the ZAP engine for crawling and automated scanning.</p></details>
       <details><summary>Which platforms are supported?</summary><p>64-bit Linux through an AppImage, macOS (Apple Silicon or Intel) through a disk image, and 64-bit Windows through a portable zip. Each bundles its own runtime, engine and browser. There are no Linux ARM64, Intel Mac or 32-bit builds yet.</p></details>
       <details><summary>Does anything need installing?</summary><p>No. Java, the scan engine and the testing browser are inside each download. On macOS you drag the app to Applications; on Windows you unpack the zip and run OSERTSuite.exe.</p></details>
       <details><summary>Is it really free?</summary><p>Yes. OSERT Suite is released under the GNU AGPL v3.0. Every capability is open, with nothing reserved for a paid edition.</p></details>

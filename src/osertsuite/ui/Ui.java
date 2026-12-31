@@ -719,8 +719,7 @@ public final class Ui {
     }
 
     /**
-     * Left-align the header labels and every cell, the convention used by other
-     * proxy-first suites. The Metal look and feel centres headers and
+     * Left-align the header labels and every cell. The Metal look and feel centres headers and
      * right-aligns numbers by default, which looks untidy, so override both.
      */
     public static void leftAlign(JTable t) {

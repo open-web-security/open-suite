@@ -42,7 +42,7 @@ description: 免费开源的 Web 安全测试工具 - 基于 ZAP 引擎的拦截
 <section class="band" id="features">
   <div class="wrap">
     <h2>一切尽在一个窗口</h2>
-    <p class="intro">以代理为核心的工作流程，周围配齐各种工具：刚拦截到的请求，无需切换应用就能扫描、重放、模糊测试或比较。</p>
+    <p class="intro">所有工具都在一个应用中：刚拦截到的请求，无需切换应用就能扫描、重放、模糊测试或比较。</p>
     <div class="grid">
       <div class="shot">
         <a href="{{ site.baseurl }}/images/target.png">
@@ -50,7 +50,7 @@ description: 免费开源的 Web 安全测试工具 - 基于 ZAP 引擎的拦截
         </a>
       </div>
       <ul class="checks">
-        <li>{% include check.html %}<div><strong>完整的代理优先套件。</strong><span>拦截、查看、重放、模糊测试并记录 HTTP 和 WebSocket 流量。</span></div></li>
+        <li>{% include check.html %}<div><strong>完整的测试套件。</strong><span>拦截、查看、重放、模糊测试并记录 HTTP 和 WebSocket 流量。</span></div></li>
         <li>{% include check.html %}<div><strong>基于 ZAP 引擎的扫描。</strong><span>通过引导式向导，用广受信任的检测引擎进行爬虫和审计。</span></div></li>
         <li>{% include check.html %}<div><strong>从首次启动开始引导。</strong><span>打开或新建项目，然后按步骤配置并启动扫描。</span></div></li>
         <li>{% include check.html %}<div><strong>适合不同任务的扫描级别。</strong><span>选择 Lightweight、Fast、Balanced 或 Deep，或者构建一个可完全控制深度和强度的 Custom 扫描。</span></div></li>
@@ -122,8 +122,8 @@ description: 免费开源的 Web 安全测试工具 - 基于 ZAP 引擎的拦截
       <p>对大家最常问的问题给出简短回答。<a href="{{ site.baseurl }}/zh/docs/faq/">完整的常见问题</a>有更详细的说明。</p>
     </div>
     <div class="faq">
-      <details><summary>OSERT Suite 是做什么用的？</summary><p>OSERT Suite 提供以拦截代理为核心的工作流程，包含 Proxy、Repeater、Intruder、Collaborator、Sequencer、Decoder 和 Comparer，采用 AGPL v3.0 许可证，没有付费版本。OSERT Suite 是一个独立的社区项目。</p></details>
-      <details><summary>它和 ZAP 有什么不同？</summary><p>OSERT Suite 使用 ZAP 引擎进行爬虫和扫描，并在其上提供以代理为核心的界面。所有检测都来自 ZAP。</p></details>
+      <details><summary>OSERT Suite 是做什么用的？</summary><p>用于测试 Web 应用的安全性，既可以手动测试，也可以自动扫描：Proxy、Repeater、Intruder、Collaborator、Sequencer、Decoder、Comparer 和扫描器都在一个应用中，采用 AGPL v3.0 许可证，没有付费版本。OSERT Suite 是一个独立的社区项目。</p></details>
+      <details><summary>它和 ZAP 有什么不同？</summary><p>OSERT Suite 是一个独立的应用程序，拥有自己的界面和工具，例如 Repeater、Intruder 和 Collaborator。爬虫和自动扫描使用内置的 ZAP 引擎。</p></details>
       <details><summary>支持哪些平台？</summary><p>64 位 Linux 通过 AppImage，macOS（Apple Silicon 或 Intel）通过磁盘映像，64 位 Windows 通过便携版 zip。每个包都自带运行时、引擎和浏览器。目前还没有 Linux ARM64、Intel Mac 专用或 32 位的构建。</p></details>
       <details><summary>需要安装什么吗？</summary><p>不需要。Java、扫描引擎和测试浏览器都包含在每个下载包中。在 macOS 上把应用拖到“应用程序”文件夹；在 Windows 上解压 zip 并运行 OSERTSuite.exe。</p></details>
       <details><summary>它真的免费吗？</summary><p>是的。OSERT Suite 以 GNU AGPL v3.0 许可证发布。所有功能都是开放的，没有任何功能保留给付费版本。</p></details>

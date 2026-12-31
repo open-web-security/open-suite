@@ -8,7 +8,7 @@ lead: OSERT Suite is a free, open-source intercepting proxy and web application 
 
 # Documentation
 
-OSERT Suite is a free, open-source (AGPL-3.0) intercepting proxy and web application security testing suite. It puts a proxy-first workspace, with Proxy, Repeater, Intruder and Collaborator, on top of the ZAP scan engine. Each release bundles its own Java runtime, scan engine and testing browser, so one download is all you need.
+OSERT Suite is a free, open-source (AGPL-3.0) intercepting proxy and web application security testing suite. It brings Proxy, Repeater, Intruder, Collaborator and more together in one application, with the ZAP engine bundled for crawling and scanning. Each release bundles its own Java runtime, scan engine and testing browser, so one download is all you need.
 
 ## Start here
 

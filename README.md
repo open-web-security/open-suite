@@ -164,14 +164,14 @@ possible; if OSERT Suite is useful to you, consider supporting them.
 ## FAQ
 
 **What is OSERT Suite for?**
-Yes. OSERT Suite gives you an intercepting-proxy workflow with Proxy, Repeater,
-Intruder, Collaborator, Sequencer, Decoder and Comparer, under the AGPL-3.0 with no
-paid tier and no feature gate. OSERT Suite is an independent, community-built project.
+Testing the security of web applications, by hand and with automated scans: Proxy,
+Repeater, Intruder, Collaborator, Sequencer, Decoder, Comparer, Logger and a scanner in
+one desktop application, under the AGPL-3.0 with no paid tier and no feature gate. OSERT Suite is an independent, community-built project.
 
 **What is the difference between OSERT Suite and ZAP?**
-OSERT Suite uses the ZAP engine for crawling and scanning, and puts a proxy-first
-interface and workflow on top of it. If you trust ZAP's detection but want
-a proxy-first workspace, OSERT Suite is that front end.
+OSERT Suite is its own application, with its own interface and tools such as Repeater,
+Intruder, Collaborator and AI agents over MCP. It bundles the ZAP engine for crawling
+and automated scanning, and shows the findings in its own Dashboard and issue views.
 
 **Which platforms does it run on?**
 Linux on 64-bit x86 and ARM64 (an AppImage each), Apple Silicon and Intel Macs (a disk image

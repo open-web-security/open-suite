@@ -3,7 +3,7 @@ layout: default
 title: Getting started
 description: An introduction to OSERT Suite, its supported platforms, first launch, interface and a basic end-to-end workflow.
 nav_order: 2
-lead: A proxy-first workspace for web application testing, ready to run from one download.
+lead: A complete workspace for web application security testing, ready to run from one download.
 ---
 
 # Getting started

@@ -10,13 +10,13 @@ lead: 简短的回答，并附上详细说明页面的链接。
 
 ## OSERT Suite 是做什么用的？
 
-可以。OSERT Suite 提供以拦截代理为核心的工作流程，包含 Proxy、HTTP 历史、Repeater、Intruder、Collaborator、Sequencer、Decoder 和 Comparer，采用 GNU AGPL v3.0 许可证，没有付费版本，也没有功能限制。可以从[快速入门]({{ site.baseurl }}/zh/docs/getting-started/)开始。
+用于测试 Web 应用的安全性，既可以手动测试，也可以自动扫描。OSERT Suite 在一个桌面应用中提供 Proxy、HTTP 历史、Repeater、Intruder、Collaborator、Sequencer、Decoder、Comparer、Logger 以及爬虫和审计扫描器，采用 GNU AGPL v3.0 许可证，没有付费版本，也没有功能限制。可以从[快速入门]({{ site.baseurl }}/zh/docs/getting-started/)开始。
 
 OSERT Suite 是一个独立的社区项目。
 
 ## OSERT Suite 与 ZAP 是什么关系？
 
-OSERT Suite 使用 ZAP 引擎进行爬虫和扫描，并在其上提供以代理为核心的界面和工作流程。ZAP 作为独立进程以无界面方式运行；所有检测都来自它，它发现的问题会被映射到 OSERT Suite 的问题视图中。如果你信任 ZAP 的检测能力，但想要一个以代理为核心的工作台，OSERT Suite 就是这样一个前端。我们自己编写的一个小型附加组件运行在引擎内部，用于处理其 API 没有提供的功能。见[工具与参考]({{ site.baseurl }}/zh/docs/tools/)。
+OSERT Suite 是一个独立的应用程序，拥有自己的界面和工具：Proxy、Repeater、Intruder、Collaborator、Sequencer、Decoder、Comparer、Logger、Organizer、通过 MCP 使用的 AI 智能体等。爬虫和自动扫描使用内置的 ZAP 引擎，它作为独立进程以无界面方式运行；发现的问题显示在 OSERT Suite 自己的 Dashboard 和问题视图中。我们自己编写的一个小型附加组件运行在引擎内部，用于处理其 API 没有提供的功能。见[工具与参考]({{ site.baseurl }}/zh/docs/tools/)。
 
 ## 它支持哪些工具和平台？
 
