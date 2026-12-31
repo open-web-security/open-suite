@@ -69,10 +69,11 @@ final class ListChoices {
     static String placeholderNote(List<String> items) {
         boolean base = items.stream().anyMatch(i -> i.contains("{base}")), domain = items.stream().anyMatch(i -> i.contains("{domain}"));
         if (!base && !domain) return null;
-        return "Holds " + (base && domain ? "{base} and {domain}" : base ? "{base}" : "{domain}") + ": under Payload processing, add "
-                + (base ? "the rule \"Replace placeholder with base value\"" : "")
-                + (base && domain ? " and " : "")
-                + (domain ? "the rule \"Replace placeholder with collaborator payload\"" : "") + ".";
+        if (base && domain)
+            return opensuite.i18n.I18n.t("Holds {base} and {domain}: under Payload processing, add the rule \"Replace placeholder with base value\" and the rule \"Replace placeholder with collaborator payload\".");
+        if (base)
+            return opensuite.i18n.I18n.t("Holds {base}: under Payload processing, add the rule \"Replace placeholder with base value\".");
+        return opensuite.i18n.I18n.t("Holds {domain}: under Payload processing, add the rule \"Replace placeholder with collaborator payload\".");
     }
 
     private static String[] read(File f) {

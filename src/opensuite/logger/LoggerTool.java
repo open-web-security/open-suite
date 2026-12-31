@@ -89,7 +89,7 @@ public class LoggerTool implements ToolModule {
         JButton view = Ui.filterButton();
         view.setText(viewFilterLabel.getText());
         viewFilterLabel.addPropertyChangeListener("text", e -> view.setText(viewFilterLabel.getText()));
-        view.addActionListener(e -> new opensuite.proxy.FilterDialog(SwingUtilities.getWindowAncestor(view), "Logger view filter",
+        view.addActionListener(e -> new opensuite.proxy.FilterDialog(SwingUtilities.getWindowAncestor(view), I18n.t("Logger view filter"),
                 viewFilter, false, () -> model.reapply()).setVisible(true));
         JTextField search = Ui.searchField(22);
         search.setToolTipText(I18n.t("Show only entries containing this text"));

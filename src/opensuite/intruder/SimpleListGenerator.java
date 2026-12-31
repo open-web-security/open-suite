@@ -54,19 +54,25 @@ class SimpleListGenerator extends AbstractGenerator {
         table.setTableHeader(null);
         JPanel buttons = Ui.buttonColumn(paste, load, delete, clear, dedupe);
         // List names are shown as written: "a-z", "3 letter words", the user's own file names.
+        final java.util.List<ListChoices.Choice> offered = new java.util.ArrayList<>();
         JComboBox<String> fromList = Ui.comboAsWritten(new String[]{ListChoices.FIRST_ROW});
         fromList.setRenderer(new javax.swing.DefaultListCellRenderer() {
             @Override public java.awt.Component getListCellRendererComponent(javax.swing.JList<?> l, Object v, int i, boolean sel, boolean focus) {
                 super.getListCellRendererComponent(l, v, i, sel, focus);
                 String text = v == null ? "" : String.valueOf(v);
-                setText(ListChoices.FIRST_ROW.equals(text) ? opensuite.i18n.I18n.t(ListChoices.FIRST_ROW) : text);
+                if (ListChoices.FIRST_ROW.equals(text)) {
+                    setText(opensuite.i18n.I18n.t(ListChoices.FIRST_ROW));
+                } else if (i > 0 && i < offered.size() && !offered.get(i).adds() && ListChoices.SQL_HEADER.equals(text)) {
+                    setText(opensuite.i18n.I18n.t("SQL injection detection"));
+                } else {
+                    setText(text);
+                }
                 setFont(Ui.PLAIN);
                 return this;
             }
         });
         // The lists on offer are the built-in ones, or the text files of the directory chosen under
         // Settings > Tools > Intruder, then the SQL injection lists; made each time the list opens.
-        final java.util.List<ListChoices.Choice> offered = new java.util.ArrayList<>();
         fromList.addPopupMenuListener(new javax.swing.event.PopupMenuListener() {
             @Override public void popupMenuWillBecomeVisible(javax.swing.event.PopupMenuEvent e) {
                 offered.clear();
@@ -84,7 +90,7 @@ class SimpleListGenerator extends AbstractGenerator {
             if (i < offered.size() && offered.get(i).adds()) {
                 try { choose(offered.get(i), Integer.MAX_VALUE); }
                 catch (java.io.UncheckedIOException ex) {
-                    JOptionPane.showMessageDialog(fromList, "Could not read " + offered.get(i).name() + ": " + ex.getCause().getMessage(),
+                    JOptionPane.showMessageDialog(fromList, I18n.t("Could not read {0}: {1}", offered.get(i).name(), ex.getCause().getMessage()),
                             I18n.t("Add from list"), JOptionPane.ERROR_MESSAGE);
                 }
             }
@@ -136,8 +142,8 @@ class SimpleListGenerator extends AbstractGenerator {
         }
         addRows(fresh);
         changed();
-        if (skipped > 0) countLabel.setText(model.getRowCount() + " items, " + skipped + " already in the list");
-        if (c.note() != null) countLabel.setText(countLabel.getText() + ". " + c.note());
+        if (skipped > 0) countLabel.setText(I18n.t("{0} items, {1} already in the list", model.getRowCount(), skipped));
+        if (c.note() != null) countLabel.setText(I18n.t("{0}. {1}", countLabel.getText(), c.note()));
     }
 
     /** Add rows in one go: a list of thousands of items tells the table once, not once for each. */
@@ -185,7 +191,7 @@ class SimpleListGenerator extends AbstractGenerator {
             addRows(lines);
             changed();
         } catch (Exception ex) {
-            JOptionPane.showMessageDialog(panel, "Could not read file: " + ex.getMessage());
+            JOptionPane.showMessageDialog(panel, I18n.t("Could not read file: {0}", ex.getMessage()));
         }
     }
 
@@ -197,7 +203,7 @@ class SimpleListGenerator extends AbstractGenerator {
     }
 
     private void changed() {
-        countLabel.setText(model.getRowCount() + " items");
+        countLabel.setText(I18n.t("{0} items", model.getRowCount()));
         fire();
     }
 

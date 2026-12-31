@@ -90,11 +90,11 @@ public class PayloadsPanel extends JPanel {
         setCombo.removeAllItems();
         if (positions == 0) {
             // Nothing is marked yet, so say so rather than offering set 1.
-            setCombo.addItem("No payload positions configured");
+            setCombo.addItem(I18n.t("No payload positions configured"));
         } else {
             // One set shared by every position (sniper, battering ram) is named
             // for what it does; otherwise the sets are numbered.
-            if (activeSetCount == 1) setCombo.addItem("All payload positions");
+            if (activeSetCount == 1) setCombo.addItem(I18n.t("All payload positions"));
             else for (int i = 1; i <= activeSetCount; i++) setCombo.addItem(String.valueOf(i));
             setCombo.setSelectedIndex(keep);
         }
@@ -124,7 +124,7 @@ public class PayloadsPanel extends JPanel {
             own[i] = n < 0 ? 0 : n;
         }
         int c = idx < activeSetCount && sets[idx].copiesFrom() >= 0 ? CopiedPayloads.size(active, idx, own) : sets[idx].count();
-        payloadCount.setText(c < 0 ? "unknown" : String.valueOf(c));
+        payloadCount.setText(c < 0 ? I18n.t("unknown") : String.valueOf(c));
 
         int[] sizes = new int[activeSetCount];
         for (int i = 0; i < activeSetCount; i++) sizes[i] = CopiedPayloads.sizeForRequests(active, i, own, attackType);

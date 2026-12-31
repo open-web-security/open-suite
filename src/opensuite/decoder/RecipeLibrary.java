@@ -67,7 +67,7 @@ final class RecipeLibrary extends JPanel {
         JToggleButton saved = Ui.chip(I18n.t("Saved recipes"), true, on -> { });
         JToggleButton templates = Ui.chip(I18n.t("Attack templates"), false, on -> { });
         templates.setEnabled(false);
-        templates.setToolTipText(ATTACK_TEMPLATES_NOT_YET);
+        templates.setToolTipText(I18n.t(ATTACK_TEMPLATES_NOT_YET));
         search.putClientProperty("JTextField.placeholderText", I18n.t("Search"));
         search.setColumns(9);
         search.setMinimumSize(search.getPreferredSize());
@@ -232,7 +232,7 @@ final class RecipeLibrary extends JPanel {
     void deleteSelected() {
         Recipe r = selected();
         if (r == null) return;
-        NoticeDialog.Answer a = NoticeDialog.ask(this, NoticeDialog.Kind.ERROR, "Delete recipe",
+        NoticeDialog.Answer a = NoticeDialog.ask(this, NoticeDialog.Kind.ERROR, I18n.t("Delete recipe"),
                 "Delete the recipe \"" + r.name() + "\"? This cannot be undone.", null, null, null, 0, "Keep", "Delete");
         if (a.button() == 1) { book.remove(r.name()); refresh(); }
     }

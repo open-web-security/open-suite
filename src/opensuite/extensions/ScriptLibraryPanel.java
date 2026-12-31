@@ -101,7 +101,7 @@ public final class ScriptLibraryPanel extends JPanel {
         // Header: heading + blurb; GitHub + help on the right.
         JPanel head = new JPanel(new BorderLayout());
         head.setOpaque(false);
-        head.add(Ui.vbox(Ui.heading(title), Ui.note(blurb)), BorderLayout.CENTER);
+        head.add(Ui.vbox(Ui.heading(I18n.t(title)), Ui.note(I18n.t(blurb))), BorderLayout.CENTER);
         JPanel hr = new JPanel(new FlowLayout(FlowLayout.RIGHT, 4, 0));
         hr.setOpaque(false);
         hr.add(Glyphs.button(Glyphs.github(18, Theme.ICON), I18n.t("Ready-to-use scripts on GitHub"), () -> opensuite.ui.Unbuilt.openProject(this)));
@@ -209,7 +209,7 @@ public final class ScriptLibraryPanel extends JPanel {
         col.setOpaque(false);
         JLabel icon = new JLabel(Glyphs.bolt(64, Ui.ACCENT));
         icon.setAlignmentX(Component.CENTER_ALIGNMENT);
-        JLabel h = new JLabel(emptyTitleText);
+        JLabel h = new JLabel(I18n.t(emptyTitleText));
         h.setFont(new Font("Dialog", Font.BOLD, 18));
         h.setAlignmentX(Component.CENTER_ALIGNMENT);
         JTextArea t = Ui.note(emptyBody);
@@ -421,7 +421,7 @@ public final class ScriptLibraryPanel extends JPanel {
             texts.remove(file);
             extras.saved(safe(name), editor.getText());
         } catch (IOException e) {
-            JOptionPane.showMessageDialog(this, "Could not save: " + e.getMessage(), I18n.t("Save"), JOptionPane.ERROR_MESSAGE);
+            JOptionPane.showMessageDialog(this, I18n.t("Could not save: {0}", e.getMessage()), I18n.t("Save"), JOptionPane.ERROR_MESSAGE);
             return;
         }
         reload("");
@@ -444,14 +444,14 @@ public final class ScriptLibraryPanel extends JPanel {
         fc.setSelectedFile(new java.io.File(s.file().getFileName().toString()));
         if (fc.showSaveDialog(this) == JFileChooser.APPROVE_OPTION) {
             try { Files.copy(s.file(), fc.getSelectedFile().toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING); }
-            catch (IOException e) { JOptionPane.showMessageDialog(this, "Could not export: " + e.getMessage()); }
+            catch (IOException e) { JOptionPane.showMessageDialog(this, I18n.t("Could not export: {0}", e.getMessage())); }
         }
     }
 
     private void deleteSelected() {
         Script s = selected();
         if (s == null) return;
-        if (JOptionPane.showConfirmDialog(this, "Delete \"" + s.name() + "\"?", I18n.t("Delete script"),
+        if (JOptionPane.showConfirmDialog(this, I18n.t("Delete \"{0}\"?", s.name()), I18n.t("Delete script"),
                 JOptionPane.OK_CANCEL_OPTION, JOptionPane.WARNING_MESSAGE) != JOptionPane.OK_OPTION) return;
         try { Files.deleteIfExists(s.file()); texts.remove(s.file()); } catch (IOException ignore) { }
         reload("");
@@ -477,7 +477,7 @@ public final class ScriptLibraryPanel extends JPanel {
             Files.copy(src, dst, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
             texts.remove(dst);
         } catch (IOException e) {
-            JOptionPane.showMessageDialog(this, "Could not import: " + e.getMessage(), I18n.t("Import"), JOptionPane.ERROR_MESSAGE);
+            JOptionPane.showMessageDialog(this, I18n.t("Could not import: {0}", e.getMessage()), I18n.t("Import"), JOptionPane.ERROR_MESSAGE);
             return;
         }
         reload("");

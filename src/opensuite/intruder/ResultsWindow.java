@@ -394,10 +394,10 @@ public class ResultsWindow extends JFrame {
 
     private List<JMenuItem> attackItems() {
         return List.of(
-                item(paused ? "Resume" : "Pause", !saved && !done && pauseControl != null, () -> {
+                item(I18n.t(paused ? "Resume" : "Pause"), !saved && !done && pauseControl != null, () -> {
                     paused = !paused;
                     pauseControl.accept(paused);
-                    status.setText(paused ? "Paused" : "Running");
+                    status.setText(I18n.t(paused ? "Paused" : "Running"));
                 }),
                 item(I18n.t("Repeat"), repeat != null, () -> repeat.run()));
     }
@@ -431,7 +431,7 @@ public class ResultsWindow extends JFrame {
             }
             status.setText("Saved " + kept + " responses to " + fc.getSelectedFile().getName());
         } catch (Exception ex) {
-            JOptionPane.showMessageDialog(this, "Could not save the responses: " + ex.getMessage(), I18n.t("Save server responses"), JOptionPane.ERROR_MESSAGE);
+            JOptionPane.showMessageDialog(this, I18n.t("Could not save the responses: {0}", ex.getMessage()), I18n.t("Save server responses"), JOptionPane.ERROR_MESSAGE);
         }
     }
 
@@ -446,7 +446,7 @@ public class ResultsWindow extends JFrame {
             props.store(w, getTitle());
             status.setText("Saved the configuration to " + fc.getSelectedFile().getName());
         } catch (Exception ex) {
-            JOptionPane.showMessageDialog(this, "Could not save the configuration: " + ex.getMessage(), I18n.t("Save attack configuration"), JOptionPane.ERROR_MESSAGE);
+            JOptionPane.showMessageDialog(this, I18n.t("Could not save the configuration: {0}", ex.getMessage()), I18n.t("Save attack configuration"), JOptionPane.ERROR_MESSAGE);
         }
     }
 
@@ -595,7 +595,7 @@ public class ResultsWindow extends JFrame {
         JMenu highlight = new JMenu(I18n.t("Highlight"));
         highlight.setFont(Ui.PLAIN);
         for (String[] c : opensuite.ui.Theme.HIGHLIGHTS) {
-            JMenuItem mi = new JMenuItem(Character.toUpperCase(c[1].charAt(0)) + c[1].substring(1));
+            JMenuItem mi = new JMenuItem(I18n.t(Character.toUpperCase(c[1].charAt(0)) + c[1].substring(1)));
             mi.setFont(Ui.PLAIN);
             if (!c[0].isEmpty()) { mi.setOpaque(true); mi.setBackground(Color.decode(c[0])); mi.setForeground(opensuite.ui.Theme.HIGHLIGHT_TEXT); }
             mi.addActionListener(a -> {
@@ -629,12 +629,12 @@ public class ResultsWindow extends JFrame {
 
     private void exportCsv() {
         JFileChooser fc = new opensuite.ui.FileChooser();
-        fc.setDialogTitle("Export results to CSV");
+        fc.setDialogTitle(I18n.t("Export results to CSV"));
         if (fc.showSaveDialog(this) != JFileChooser.APPROVE_OPTION) return;
         try (java.io.PrintWriter w = new java.io.PrintWriter(fc.getSelectedFile(), java.nio.charset.StandardCharsets.UTF_8)) {
             w.print(formatCsv(model));
         } catch (Exception ex) {
-            JOptionPane.showMessageDialog(this, "Export failed: " + ex.getMessage());
+            JOptionPane.showMessageDialog(this, I18n.t("Export failed: {0}", ex.getMessage()));
         }
     }
 
@@ -674,7 +674,7 @@ public class ResultsWindow extends JFrame {
             status.setText("Saved to " + f.getName());
             return true;
         } catch (Exception ex) {
-            JOptionPane.showMessageDialog(this, "Could not save the attack: " + ex.getMessage(), I18n.t("Save attack"), JOptionPane.ERROR_MESSAGE);
+            JOptionPane.showMessageDialog(this, I18n.t("Could not save the attack: {0}", ex.getMessage()), I18n.t("Save attack"), JOptionPane.ERROR_MESSAGE);
             return false;
         }
     }
@@ -699,7 +699,7 @@ public class ResultsWindow extends JFrame {
             w.finished();
             w.setVisible(true);
         } catch (Exception ex) {
-            JOptionPane.showMessageDialog(parent, "Could not open the attack: " + ex.getMessage(), I18n.t("Open saved attack"), JOptionPane.ERROR_MESSAGE);
+            JOptionPane.showMessageDialog(parent, I18n.t("Could not open the attack: {0}", ex.getMessage()), I18n.t("Open saved attack"), JOptionPane.ERROR_MESSAGE);
         }
     }
 
@@ -778,7 +778,7 @@ public class ResultsWindow extends JFrame {
             AttackFile.write(out, getTitle(), extraNames, extraClasses, new ArrayList<>(rows));
             return true;
         } catch (Exception ex) {
-            JOptionPane.showMessageDialog(this, "Could not save the attack: " + ex.getMessage(), I18n.t("Save attack"), JOptionPane.ERROR_MESSAGE);
+            JOptionPane.showMessageDialog(this, I18n.t("Could not save the attack: {0}", ex.getMessage()), I18n.t("Save attack"), JOptionPane.ERROR_MESSAGE);
             return false;
         }
     }

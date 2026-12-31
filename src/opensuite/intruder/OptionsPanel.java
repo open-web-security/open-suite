@@ -255,7 +255,7 @@ public class OptionsPanel extends OptionsPage {
 
     /** The boxed line that says whether this attack overrides a project-level setting. */
     private static JPanel overrideRow(opensuite.ui.SmallSwitch sw, String label) {
-        JLabel text = Ui.label(label);
+        JLabel text = Ui.label(I18n.t(label));
         text.setForeground(opensuite.ui.Theme.TEXT);
         text.addMouseListener(new java.awt.event.MouseAdapter() {
             @Override public void mousePressed(java.awt.event.MouseEvent e) { sw.dispatchEvent(SwingUtilities.convertMouseEvent(text, e, sw)); }

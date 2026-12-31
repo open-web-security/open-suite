@@ -279,7 +279,7 @@ public class RepeaterTool implements ToolModule {
             b.setIcon(swatch(GROUP_COLORS[k], false));
             b.setSelectedIcon(swatch(GROUP_COLORS[k], true));
             b.setSelected(k == pick);
-            b.setToolTipText("Colour " + (k + 1));
+            b.setToolTipText(I18n.t("Colour {0}", k + 1));
             b.setContentAreaFilled(false);
             b.setBorderPainted(false);
             b.setFocusPainted(false);
@@ -551,7 +551,7 @@ public class RepeaterTool implements ToolModule {
                     + " (" + g.members.size() + (g.members.size() == 1 ? " tab)" : " tabs)"));
         }
         if (g.header != null) {
-            g.header.setToolTipText("Tab group: " + g.name);
+            g.header.setToolTipText(I18n.t("Tab group: {0}", g.name));
             g.header.invalidate();
             g.header.revalidate();
             g.header.repaint();
@@ -1047,7 +1047,7 @@ public class RepeaterTool implements ToolModule {
     }
 
     private static JMenuItem add(JPopupMenu m, String text, Icon icon, Runnable action) {
-        JMenuItem mi = new JMenuItem(text, icon);
+        JMenuItem mi = new JMenuItem(I18n.t(text), icon);
         mi.setFont(Ui.PLAIN);
         mi.addActionListener(e -> action.run());
         m.add(mi);
@@ -1393,7 +1393,7 @@ public class RepeaterTool implements ToolModule {
         java.util.List<String> sinks = ctx.sinkNames();
         for (String t : new String[]{"comparer", "decoder"}) {
             if (!sinks.contains(t)) continue;
-            add(m, "Send to " + Character.toUpperCase(t.charAt(0)) + t.substring(1), () -> {
+            add(m, I18n.t("Send to {0}", Character.toUpperCase(t.charAt(0)) + t.substring(1)), () -> {
                 byte[] p = tab.selectedPayload();
                 if (p != null) ctx.sendTo(t, tab.serviceForTools(), new HttpMessage(p), null, null);
             }).setEnabled(row);
@@ -1632,7 +1632,7 @@ public class RepeaterTool implements ToolModule {
             try (java.io.OutputStream out = java.nio.file.Files.newOutputStream(fc.getSelectedFile().toPath())) {
                 writeHistory(history.stream().map(h -> new byte[][]{h.request(), h.response() == null ? null : h.response().raw()}).toList(), out);
             } catch (java.io.IOException ex) {
-                JOptionPane.showMessageDialog(this, "Could not write the file: " + ex.getMessage(), I18n.t("Save entire history"), JOptionPane.ERROR_MESSAGE);
+                JOptionPane.showMessageDialog(this, I18n.t("Could not write the file: {0}", ex.getMessage()), I18n.t("Save entire history"), JOptionPane.ERROR_MESSAGE);
             }
         }
 
@@ -1688,7 +1688,7 @@ public class RepeaterTool implements ToolModule {
             JPanel head = new JPanel(new BorderLayout(10, 0));
             head.setOpaque(false);
             head.setBorder(Ui.pad(4, 10, 4, 10));
-            head.add(Ui.bold("Repeater settings for this tab"), BorderLayout.WEST);
+            head.add(Ui.bold(I18n.t("Repeater settings for this tab")), BorderLayout.WEST);
             JButton restore = Ui.button(I18n.t("Restore global defaults"));
             restore.addActionListener(e -> { overrides.clear(); m.setVisible(false); });
             head.add(restore, BorderLayout.EAST);
@@ -1711,7 +1711,7 @@ public class RepeaterTool implements ToolModule {
             boolean listed = false;
             for (int i = 0; i < names.length; i++) {
                 String value = seconds[i];
-                JRadioButtonMenuItem r = new JRadioButtonMenuItem(names[i], value.equals(current));
+                JRadioButtonMenuItem r = new JRadioButtonMenuItem(I18n.t(names[i]), value.equals(current));
                 listed |= value.equals(current);
                 r.addActionListener(e -> overrides.put(RepeaterSettingsPanel.STREAM_TIMEOUT, value));
                 tg.add(r); timeout.add(r);
@@ -1727,7 +1727,7 @@ public class RepeaterTool implements ToolModule {
             JMenu version = new JMenu(I18n.t("HTTP version"));
             ButtonGroup vg = new ButtonGroup();
             for (HttpMode mode : HttpMode.values()) {
-                JRadioButtonMenuItem r = new JRadioButtonMenuItem(String.valueOf(mode), mode == modeCombo.getSelectedItem());
+                JRadioButtonMenuItem r = new JRadioButtonMenuItem(I18n.t(Ui.sentence(String.valueOf(mode))), mode == modeCombo.getSelectedItem());
                 r.addActionListener(e -> modeCombo.setSelectedItem(mode));
                 vg.add(r); version.add(r);
             }

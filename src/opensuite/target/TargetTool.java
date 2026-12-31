@@ -833,7 +833,7 @@ public class TargetTool implements ToolModule {
         int shown = 0;
         for (var g : grouped.values()) shown += g.size();
         int issuesTab = rightTabs.indexOfComponent(rightTabs.getComponentCount() > 1 ? rightTabs.getComponentAt(1) : null);
-        if (issuesTab >= 0) rightTabs.setTitleAt(issuesTab, "Issues (" + shown + ")");
+        if (issuesTab >= 0) rightTabs.setTitleAt(issuesTab, I18n.t("Issues ({0})", shown));
         DefaultMutableTreeNode root = (DefaultMutableTreeNode) issuesTreeModel.getRoot();
         root.removeAllChildren();
         for (var typeEntry : grouped.entrySet()) {
@@ -1147,7 +1147,7 @@ public class TargetTool implements ToolModule {
     private void showDestination() {
         destinationLine.setVisible(crawlPathsView);
         LogEntry e = selectedNode == null ? null : selectedNode.entry;
-        destinationUrl.setText(e == null ? "Unknown" : Untrusted.text(e.url()));
+        destinationUrl.setText(e == null ? I18n.t("Unknown") : Untrusted.text(e.url()));
         String title = e == null ? "" : e.title();
         pageTitle.setText(title == null ? "" : Untrusted.text(title));
     }
@@ -1379,7 +1379,7 @@ public class TargetTool implements ToolModule {
             for (String tool : ctx.sinkNames()) {
                 if (opensuite.ui.Engagement.isEngagement(tool) || "scanner".equals(tool)) continue;
                 final String to = tool; final LogEntry e = le;
-                addItem(menu, "Send to " + Ui.sentence(to), () -> ctx.sendTo(to, e.service(),
+                addItem(menu, I18n.t("Send to {0}", Ui.sentence(to)), () -> ctx.sendTo(to, e.service(),
                         e.request() == null ? null : e.request().copy(),
                         e.response() == null ? null : e.response().copy(), null, e.durationMillis()));
             }
@@ -1413,12 +1413,12 @@ public class TargetTool implements ToolModule {
             links.setEnabled(le.response() != null);
             addItem(menu, "Save item", () -> opensuite.report.Export.saveItemsDialog(ctx.frame(), java.util.List.of(le)));
         } else {
-            JMenuItem urls = addItem(menu, "Copy URLs in this " + word, () -> {
+            JMenuItem urls = addItem(menu, "host".equals(word) ? "Copy URLs in this host" : "Copy URLs in this branch", () -> {
                 StringBuilder sb = new StringBuilder();
                 for (LogEntry e : ents) sb.append(e.url()).append('\n');
                 opensuite.ui.MessageActions.clip(sb.toString().trim());
             });
-            JMenuItem links = addItem(menu, "Copy links in this " + word, () -> {
+            JMenuItem links = addItem(menu, "host".equals(word) ? "Copy links in this host" : "Copy links in this branch", () -> {
                 java.util.LinkedHashSet<String> found = new java.util.LinkedHashSet<>();
                 for (LogEntry e : ents) if (e.response() != null) {
                     String t2 = opensuite.ui.MessageActions.linksIn(e.response(), e.url());
@@ -1442,7 +1442,8 @@ public class TargetTool implements ToolModule {
     static void withIcons(JPopupMenu menu) {
         for (java.awt.Component c : menu.getComponents()) {
             if (!(c instanceof JMenuItem mi) || c instanceof JMenu || mi.getText() == null) continue;
-            String t = mi.getText();
+            Object k = mi.getClientProperty("opensuite.menuKey");
+            String t = k instanceof String s ? s : mi.getText();
             Icon icon = t.startsWith("Add to scope") || t.startsWith("Add selection to scope") ? Glyphs.plusRing(17, Theme.TEXT)
                     : t.startsWith("Remove from scope") ? Glyphs.minusRing(17, Theme.TEXT)
                     : t.startsWith("Delete item") || t.startsWith("Delete selected") ? Glyphs.trash(17, Theme.TEXT)
@@ -1587,7 +1588,9 @@ public class TargetTool implements ToolModule {
     }
 
     private JMenuItem addItem(JPopupMenu menu, String label, Runnable r) {
-        JMenuItem mi = new JMenuItem(Ui.sentence(label));
+        String key = Ui.sentence(label);
+        JMenuItem mi = new JMenuItem(I18n.t(key));
+        mi.putClientProperty("opensuite.menuKey", key);
         mi.setFont(Ui.PLAIN);
         mi.addActionListener(e -> r.run());
         menu.add(mi);

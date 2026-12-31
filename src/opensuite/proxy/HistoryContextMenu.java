@@ -136,14 +136,15 @@ public class HistoryContextMenu {
         List<String> sinks = ctx.sinkNames();
         for (String tool : List.of("intruder", "repeater", "sequencer", "comparer", "decoder", "organizer")) {
             if (!sinks.contains(tool)) continue;
-            String label = "Send to " + capitalise(tool);
+            String cap = capitalise(tool);
+            String label = "Send to " + cap;
             String hk = switch (tool) { case "intruder" -> "Ctrl+I"; case "repeater" -> "Ctrl+R"; case "organizer" -> "Ctrl+O"; default -> null; };
             if (ctx.sinkTakesSingleItem(tool)) {
-                if (first.request() != null) addK(menu, label + " (request)", hk, () -> ctx.sendTo(tool, first.service(), first.request().copy(), null, null));
-                if (first.response() != null) addK(menu, label + " (response)", null, () -> ctx.sendTo(tool, first.service(), null, first.response().copy(), null));
+                if (first.request() != null) addK(menu, label + " (request)", I18n.t("Send to {0} (request)", cap), hk, () -> ctx.sendTo(tool, first.service(), first.request().copy(), null, null), null);
+                if (first.response() != null) addK(menu, label + " (response)", I18n.t("Send to {0} (response)", cap), null, () -> ctx.sendTo(tool, first.service(), null, first.response().copy(), null), null);
             } else {
-                addK(menu, label, hk, () -> { for (LogEntry e : sel) ctx.sendTo(tool, e.service(),
-                        e.request() == null ? null : e.request().copy(), e.response() == null ? null : e.response().copy(), null, e.durationMillis()); });
+                addK(menu, label, I18n.t("Send to {0}", cap), hk, () -> { for (LogEntry e : sel) ctx.sendTo(tool, e.service(),
+                        e.request() == null ? null : e.request().copy(), e.response() == null ? null : e.response().copy(), null, e.durationMillis()); }, null);
             }
         }
 
@@ -231,7 +232,7 @@ public class HistoryContextMenu {
     /** Hand the chosen requests to the scanner: an audit of each, or a passive read of each. */
     private void scan(List<LogEntry> sel, boolean active) {
         if (!ctx.hasSink("scanner")) {
-            ctx.alert("proxy", "The scanner is not available in this window");
+            ctx.alert("proxy", I18n.t("The scanner is not available in this window"));
             return;
         }
         for (LogEntry e : sel) {
@@ -261,7 +262,7 @@ public class HistoryContextMenu {
         if (issues.isEmpty()) { JOptionPane.showMessageDialog(table, I18n.t("No issues exist. Create a new issue instead."), I18n.t("Add to existing issue"), JOptionPane.INFORMATION_MESSAGE); return; }
         Object pick = JOptionPane.showInputDialog(table, I18n.t("Issue:"), I18n.t("Add to existing issue"), JOptionPane.PLAIN_MESSAGE, null,
                 issues.stream().map(Issue::title).toArray(), issues.get(0).title());
-        if (pick != null) ctx.alert("proxy", "Added " + e.url() + " as evidence to \"" + pick + "\"");
+        if (pick != null) ctx.alert("proxy", I18n.t("Added {0} as evidence to \"{1}\"", e.url(), pick));
     }
 
     private void openInBrowser(LogEntry e) {
@@ -333,7 +334,7 @@ public class HistoryContextMenu {
     private static void clip(String s) { opensuite.ui.MessageActions.clip(s); }
 
     private static JMenu sub(String text) {
-        JMenu m = new JMenu(text);
+        JMenu m = new JMenu(I18n.t(text));
         m.setFont(Ui.PLAIN);
         return m;
     }
@@ -344,7 +345,11 @@ public class HistoryContextMenu {
 
     /** A row with its mark in the left margin. */
     private JMenuItem addK(JComponent menu, String label, String hotkey, Runnable action, Icon mark) {
-        JMenuItem mi = mark == null ? new JMenuItem(label) : new opensuite.ui.GutterMenuItem(label, mark);
+        return addK(menu, label, I18n.t(label), hotkey, action, mark);
+    }
+
+    private JMenuItem addK(JComponent menu, String label, String shown, String hotkey, Runnable action, Icon mark) {
+        JMenuItem mi = mark == null ? new JMenuItem(shown) : new opensuite.ui.GutterMenuItem(shown, mark);
         mi.setFont(Ui.PLAIN);
         // The key shown is the one the action is bound to now, which Settings > Hotkeys can change.
         String bound = opensuite.ui.Hotkeys.bindingOf(ctx.settings(), label);

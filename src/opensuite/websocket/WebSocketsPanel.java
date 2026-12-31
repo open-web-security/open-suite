@@ -323,7 +323,7 @@ public class WebSocketsPanel extends JPanel {
         JFileChooser fc = new JFileChooser();
         if (fc.showSaveDialog(this) != JFileChooser.APPROVE_OPTION) return;
         try { java.nio.file.Files.write(fc.getSelectedFile().toPath(), m.payload()); }
-        catch (java.io.IOException ex) { JOptionPane.showMessageDialog(this, "Could not save: " + ex.getMessage()); }
+        catch (java.io.IOException ex) { JOptionPane.showMessageDialog(this, I18n.t("Could not save: {0}", ex.getMessage())); }
     }
 
     private void newHistoryWindow() {
@@ -340,13 +340,14 @@ public class WebSocketsPanel extends JPanel {
     }
 
     private static JMenu sub(String text) {
-        JMenu m = new JMenu(text);
+        JMenu m = new JMenu(I18n.t(text));
         m.setFont(Ui.PLAIN);
         return m;
     }
 
     private JMenuItem item(JComponent menu, String label, String hotkey, Icon mark, Runnable action) {
-        JMenuItem mi = mark == null ? new JMenuItem(label) : new GutterMenuItem(label, mark);
+        String shown = I18n.t(label);
+        JMenuItem mi = mark == null ? new JMenuItem(shown) : new GutterMenuItem(shown, mark);
         mi.setFont(Ui.PLAIN);
         KeyStroke stroke = hotkey == null ? null : Hotkeys.keyStroke(hotkey);
         if (stroke != null) mi.setAccelerator(stroke);
@@ -363,6 +364,7 @@ public class WebSocketsPanel extends JPanel {
         @Override public Component getTableCellRendererComponent(JTable t, Object v, boolean sel, boolean focus, int row, int col) {
             super.getTableCellRendererComponent(t, v, sel, focus, row, col);
             boolean server = "To server".equals(v);
+            if (v != null) setText(I18n.t(String.valueOf(v)));
             setIcon(server ? toServer : toClient);
             setIconTextGap(6);
             return this;

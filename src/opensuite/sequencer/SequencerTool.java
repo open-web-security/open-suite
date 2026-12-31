@@ -364,7 +364,7 @@ public class SequencerTool implements ToolModule {
         for (int r = 0; r < 3; r++) {
             gc.gridy = r;
             gc.gridx = 0; gc.insets = new Insets(0, 0, r < 2 ? 5 : 0, 12);
-            counters.add(Ui.label(names[r]), gc);
+            counters.add(Ui.label(I18n.t(names[r])), gc);
             gc.gridx = 1; gc.insets = new Insets(0, 0, r < 2 ? 5 : 0, 0);
             counters.add(values[r], gc);
         }
@@ -422,7 +422,7 @@ public class SequencerTool implements ToolModule {
                 if (!line.isEmpty()) loaded.add(line);
             }
         } catch (Exception ex) {
-            JOptionPane.showMessageDialog(panelAnchor(), "Could not read file: " + ex.getMessage(),
+            JOptionPane.showMessageDialog(panelAnchor(), I18n.t("Could not read file: {0}", ex.getMessage()),
                 I18n.t("error"), JOptionPane.ERROR_MESSAGE);
             return;
         }

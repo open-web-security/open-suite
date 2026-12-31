@@ -19,7 +19,8 @@ final class AttackConfigDialog {
      * @return true to start the attack regardless, false to go back
      */
     static boolean ignore(Component owner, List<String> errors) {
-        return NoticeDialog.ask(owner, NoticeDialog.Kind.ERROR, "Intruder attack configuration",
-                "There are issues with your attack configuration.", "Errors", errors, null, 1, "Ignore", "Go back").button() == 0;
+        return NoticeDialog.ask(owner, NoticeDialog.Kind.ERROR, opensuite.i18n.I18n.t("Intruder attack configuration"),
+                opensuite.i18n.I18n.t("There are issues with your attack configuration."), opensuite.i18n.I18n.t("Errors"), errors, null, 1,
+                opensuite.i18n.I18n.t("Ignore"), opensuite.i18n.I18n.t("Go back")).button() == 0;
     }
 }

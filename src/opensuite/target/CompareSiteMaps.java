@@ -201,7 +201,7 @@ final class CompareSiteMaps {
                     new Result(ctx, SiteMapDiff.compare(a, b, o), keep).setVisible(true);
                 } catch (Exception ex) {
                     for (Closeable c : keep) try { c.close(); } catch (Exception ignore) { }
-                    JOptionPane.showMessageDialog(this, ex.getMessage() == null ? "The site map could not be loaded." : ex.getMessage(),
+                    JOptionPane.showMessageDialog(this, ex.getMessage() == null ? I18n.t("The site map could not be loaded.") : ex.getMessage(),
                             I18n.t("Compare site maps"), JOptionPane.WARNING_MESSAGE);
                 }
             });
@@ -222,7 +222,7 @@ final class CompareSiteMaps {
             step = Math.max(0, Math.min(PAGES - 1, i));
             cards.show(content, String.valueOf(step));
             back.setEnabled(step > 0);
-            next.setText(step == PAGES - 1 ? "Compare" : "Next");
+            next.setText(I18n.t(step == PAGES - 1 ? "Compare" : "Next"));
         }
     }
 

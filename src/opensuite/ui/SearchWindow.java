@@ -106,7 +106,7 @@ public class SearchWindow extends JFrame {
             if (regex.isSelected()) {
                 p = opensuite.core.GuardedPattern.forTerm(t, caseSensitive.isSelected());
                 if (p == null) {
-                    JOptionPane.showMessageDialog(this, "Invalid regex: " + t, I18n.t("Search"), JOptionPane.ERROR_MESSAGE);
+                    JOptionPane.showMessageDialog(this, I18n.t("Invalid regex: {0}", t), I18n.t("Search"), JOptionPane.ERROR_MESSAGE);
                     return;
                 }
             }

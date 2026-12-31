@@ -265,7 +265,7 @@ public final class ReportWizard extends JDialog {
         step = Math.max(0, Math.min(PAGES - 1, i));
         cards.show(content, String.valueOf(step));
         back.setEnabled(step > 0 && step < PAGES - 1);
-        next.setText(step == PAGES - 1 ? "Close" : "Next");
+        next.setText(I18n.t(step == PAGES - 1 ? "Close" : "Next"));
         if (step == PAGES - 2 && file.getText().isBlank()) {
             file.setText(new File(System.getProperty("user.home"), baseName + (asHtml.isSelected() ? ".html" : ".xml")).getAbsolutePath());
         }

@@ -351,7 +351,7 @@ public final class TabStrip {
         final JPanel marks = new JPanel(new FlowLayout(FlowLayout.RIGHT, 0, 0));
         marks.setOpaque(false);
         JButton find = Glyphs.button(Glyphs.trimmed(Glyphs.searchLeft(16, Theme.TEXT)), "Search tabs", () -> {
-            String q = JOptionPane.showInputDialog(tabs, "Tab name or number:");
+            String q = JOptionPane.showInputDialog(tabs, opensuite.i18n.I18n.t("Tab name or number:"));
             if (q == null || q.isBlank()) return;
             for (int i = 0; i < tabs.getTabCount(); i++) if (tabs.getTitleAt(i).toLowerCase(java.util.Locale.ROOT).contains(q.toLowerCase(java.util.Locale.ROOT))) { tabs.setSelectedIndex(i); return; }
         });

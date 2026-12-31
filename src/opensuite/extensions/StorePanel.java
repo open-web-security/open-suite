@@ -195,8 +195,8 @@ public final class StorePanel extends JPanel {
     private void showEmpty() {
         detail.removeAll();
         JLabel l = Ui.label(all.isEmpty()
-                ? "The catalogue is empty. Add entries to " + Catalogue.userFile()
-                : "Select an extension to see its details.");
+                ? I18n.t("The catalogue is empty. Add entries to {0}", Catalogue.userFile())
+                : I18n.t("Select an extension to see its details."));
         l.setForeground(Theme.MUTED);
         l.setHorizontalAlignment(SwingConstants.CENTER);
         detail.add(l, BorderLayout.CENTER);
@@ -249,9 +249,9 @@ public final class StorePanel extends JPanel {
         } else {
             // Install, and Reinstall once installed. Removing is done on the Installed tab.
             boolean have = installed.contains(x.id());
-            JButton b = Ui.primaryButton(busy ? "Installing..." : have ? "Reinstall" : "Install", have
+            JButton b = Ui.primaryButton(I18n.t(busy ? "Installing..." : have ? "Reinstall" : "Install"), I18n.t(have
                     ? "Download this add-on from the ZAP marketplace again, in its latest version"
-                    : "Download this add-on from the ZAP marketplace and add it to the engine");
+                    : "Download this add-on from the ZAP marketplace and add it to the engine"));
             b.setEnabled(installing == null);
             b.addActionListener(e -> install(x));
             actions.add(b);
@@ -305,7 +305,7 @@ public final class StorePanel extends JPanel {
         }
         JPanel page = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 0));
         page.setOpaque(false);
-        page.add(Ui.bold("Marketplace page:"));
+        page.add(Ui.bold(I18n.t("Marketplace page:")));
         page.add(link(x.page(), x.page()));
         add(col, page);
 
@@ -313,12 +313,12 @@ public final class StorePanel extends JPanel {
         JPanel impactHead = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 0));
         impactHead.setOpaque(false);
         impactHead.add(new JLabel(Glyphs.help(16, Theme.MUTED)));
-        impactHead.add(Ui.bold("Estimated system impact"));
+        impactHead.add(Ui.bold(I18n.t("Estimated system impact")));
         add(col, impactHead);
         JPanel impact = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 0));
         impact.setOpaque(false);
         impact.add(Ui.label(I18n.t("Overall:")));
-        impact.add(Ui.bold(x.impact().isBlank() ? "Not measured" : x.impact()));
+        impact.add(Ui.bold(x.impact().isBlank() ? I18n.t("Not measured") : I18n.t(x.impact())));
         add(col, impact);
         return col;
     }
@@ -370,7 +370,7 @@ public final class StorePanel extends JPanel {
             JOptionPane.showMessageDialog(this, ("Added " + id + ". It is listed on the Installed tab." + whenUsed()).strip(),
                     I18n.t("Import add-on file"), JOptionPane.INFORMATION_MESSAGE);
         } catch (java.io.IOException | RuntimeException e) {
-            JOptionPane.showMessageDialog(this, "Could not add it: " + e.getMessage(), I18n.t("Import add-on file"), JOptionPane.ERROR_MESSAGE);
+            JOptionPane.showMessageDialog(this, I18n.t("Could not add it: {0}", e.getMessage()), I18n.t("Import add-on file"), JOptionPane.ERROR_MESSAGE);
         }
     }
 

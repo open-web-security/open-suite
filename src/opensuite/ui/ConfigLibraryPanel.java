@@ -36,7 +36,7 @@ public class ConfigLibraryPanel extends OptionsPage {
             int r = table.getSelectedRow();
             if (r < 0) return;
             String name = String.valueOf(model.getValueAt(r, 0));
-            if (JOptionPane.showConfirmDialog(this, "Remove the saved configuration \"" + name + "\"?",
+            if (JOptionPane.showConfirmDialog(this, I18n.t("Remove the saved configuration \"{0}\"?", name),
                     I18n.t("Configuration library"), JOptionPane.OK_CANCEL_OPTION) == JOptionPane.OK_OPTION) {
                 ScanConfigStore.delete(name);
                 reload();

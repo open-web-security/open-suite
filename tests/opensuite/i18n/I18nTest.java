@@ -149,6 +149,92 @@ public final class I18nTest {
             }
         });
 
+        Harness.test("zh_CN translates core UI chrome, tooltips, menus, inspector headings and error templates", () -> {
+            try {
+                I18n.load(I18n.BASE_NAME, Locale.SIMPLIFIED_CHINESE, I18n.class.getClassLoader());
+                String[] sampleKeys = {
+                    "Scroll the tabs left", "Scroll the tabs right", "Open Suite documentation",
+                    "Support Center", "Release notes", "Hide tab", "Task actions",
+                    "Request attributes", "Request headers", "Response headers",
+                    "Audit checks - passive", "Proxy (all traffic)", "Logger view filter",
+                    "Side by side", "Stacked", "Dock on the right"
+                };
+                for (String k : sampleKeys) {
+                    String v = I18n.t(k);
+                    Expect.isTrue(!v.equals(k), "zh_CN translates '" + k + "'");
+                }
+                Expect.equal(I18n.t("{0} events", 3), "3 条事件", "status bar event count template");
+                Expect.equal(I18n.t("{0} issues", 2), "2 个问题", "status bar issue count template");
+                Expect.equal(I18n.t("Issues ({0})", 5), "问题（5）", "issues tab count template");
+                Expect.equal(I18n.t("Could not save: {0}", "disk full"), "无法保存：disk full", "error dialog template");
+                // Send-to context menu templates keep tool names in English
+                Expect.equal(I18n.t("Send to {0}", "Repeater"), "发送到 Repeater", "send-to template");
+                Expect.equal(I18n.t("Send to {0} (request)", "Comparer"), "发送到 Comparer（请求）", "send-to request template");
+                Expect.equal(I18n.t("Send to {0} (response)", "Comparer"), "发送到 Comparer（响应）", "send-to response template");
+                for (String tool : new String[]{"Dashboard", "Target", "Proxy", "Intruder", "Repeater", "Collaborator",
+                        "Sequencer", "Decoder", "Comparer", "Logger", "Organizer", "Agents", "Locator", "Extensions", "Discover"}) {
+                    Expect.equal(I18n.t(tool), tool, "tool tab name stays English: " + tool);
+                }
+                Expect.equal(I18n.t("Crawl"), "爬虫", "crawl term uses 爬虫");
+                Expect.equal(I18n.t("First"), "首次", "First translates as 首次");
+                // Multi-select Proxy history context menu & alerts & highlight colours
+                Expect.equal(I18n.t("Add selection to scope"), "将所选项添加到作用域", "multi-select add to scope");
+                Expect.equal(I18n.t("Delete selected items"), "删除所选条目", "multi-select delete");
+                Expect.equal(I18n.t("Copy selected URLs"), "复制所选 URL", "multi-select copy URLs");
+                Expect.equal(I18n.t("Save selected items"), "保存所选条目", "multi-select save");
+                Expect.equal(I18n.t("Red"), "红色", "highlight colour Red");
+                Expect.equal(I18n.t("Copy URLs in this host"), "复制此主机下的 URL", "target site map copy host URLs");
+            } finally {
+                I18n.init();
+            }
+        });
+
+        Harness.test("zh_CN translates Intruder payload types at display and keeps their original values", () -> {
+            try {
+                I18n.load(I18n.BASE_NAME, Locale.SIMPLIFIED_CHINESE, I18n.class.getClassLoader());
+                Expect.equal(I18n.t("Simple list"), "简单列表", "simple list payload type");
+                Expect.equal(I18n.t("Brute forcer"), "暴力破解", "brute forcer payload type");
+
+                javax.swing.SwingUtilities.invokeAndWait(() -> {
+                    try {
+                        opensuite.intruder.PayloadSet set = new opensuite.intruder.PayloadSet();
+                        var comboField = set.getClass().getDeclaredField("typeCombo");
+                        comboField.setAccessible(true);
+                        @SuppressWarnings("unchecked")
+                        javax.swing.JComboBox<Object> combo = (javax.swing.JComboBox<Object>) comboField.get(set);
+                        var generatorsField = set.getClass().getDeclaredField("generators");
+                        generatorsField.setAccessible(true);
+                        opensuite.intruder.PayloadGenerator[] generators = (opensuite.intruder.PayloadGenerator[]) generatorsField.get(set);
+
+                        Expect.equal(combo.getItemAt(0), "simple list", "payload type model keeps its original value");
+                        javax.swing.JList<Object> list = new javax.swing.JList<>();
+                        for (int i = 0; i < combo.getItemCount(); i++) {
+                            Object item = combo.getItemAt(i);
+                            String original = opensuite.ui.Ui.sentence(String.valueOf(item));
+                            java.awt.Component rendered = combo.getRenderer().getListCellRendererComponent(list, item, i, false, false);
+                            String shown = ((javax.swing.JLabel) rendered).getText();
+                            Expect.equal(shown, I18n.t(original), "rendered payload type " + original);
+                            Expect.isTrue(!shown.equals(original), "zh_CN renders payload type '" + original + "'");
+                            String description = generators[i].description();
+                            Expect.isTrue(!I18n.t(description).equals(description), "zh_CN describes payload type '" + original + "'");
+                        }
+                        java.awt.Component first = combo.getRenderer().getListCellRendererComponent(list, combo.getItemAt(0), -1, false, false);
+                        Expect.equal(((javax.swing.JLabel) first).getText(), "简单列表", "selected payload type is translated");
+
+                        I18n.load(I18n.BASE_NAME, Locale.ENGLISH, I18n.class.getClassLoader());
+                        java.awt.Component english = combo.getRenderer().getListCellRendererComponent(list, combo.getItemAt(0), -1, false, false);
+                        Expect.equal(((javax.swing.JLabel) english).getText(), "Simple list", "English payload type is unchanged");
+                    } catch (ReflectiveOperationException e) {
+                        throw new RuntimeException(e);
+                    }
+                });
+            } catch (InterruptedException | java.lang.reflect.InvocationTargetException e) {
+                throw new RuntimeException(e);
+            } finally {
+                I18n.init();
+            }
+        });
+
         Harness.test("zh_CN catalogue is valid, has matching placeholders, no duplicates or orphans, and covers all static I18n.t literals", () -> {
             try {
             Path propsPath = Path.of("src/opensuite/i18n/messages_zh_CN.properties");
@@ -222,6 +308,16 @@ public final class I18nTest {
                     "Enter the name of the parameter that carries the key."));
             for (Enum<?> e : opensuite.session.SessionRule.Trigger.values()) dynamicBuiltKeys.add(e.name());
             for (Enum<?> e : opensuite.session.Extraction.From.values()) dynamicBuiltKeys.add(e.name());
+            // Payload type names are stored with a leading space and displayed trimmed.
+            try {
+                var set = new opensuite.intruder.PayloadSet();
+                var field = set.getClass().getDeclaredField("generators");
+                field.setAccessible(true);
+                for (var generator : (opensuite.intruder.PayloadGenerator[]) field.get(set))
+                    dynamicBuiltKeys.add(opensuite.ui.Ui.sentence(generator.label().trim()));
+            } catch (ReflectiveOperationException e) {
+                throw new RuntimeException(e);
+            }
 
             List<String> orphans = new ArrayList<>();
             for (String key : props.stringPropertyNames()) {

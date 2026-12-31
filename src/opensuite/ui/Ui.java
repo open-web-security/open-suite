@@ -198,7 +198,7 @@ public final class Ui {
      * piece of text. One written as HTML is left as it is.
      */
     public static String tip(String text) {
-        return text == null || text.startsWith("<") ? text : sentence(text);
+        return text == null || text.startsWith("<") ? text : I18n.t(sentence(text));
     }
 
     public static JLabel heading(String text) {

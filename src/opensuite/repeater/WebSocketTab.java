@@ -406,7 +406,7 @@ public class WebSocketTab extends JPanel {
         if (fc.showSaveDialog(this) != JFileChooser.APPROVE_OPTION) return;
         try { java.nio.file.Files.write(fc.getSelectedFile().toPath(), p); }
         catch (IOException ex) {
-            JOptionPane.showMessageDialog(this, "Could not write the file: " + ex.getMessage(), I18n.t("Save selected text to file"), JOptionPane.ERROR_MESSAGE);
+            JOptionPane.showMessageDialog(this, I18n.t("Could not write the file: {0}", ex.getMessage()), I18n.t("Save selected text to file"), JOptionPane.ERROR_MESSAGE);
         }
     }
 

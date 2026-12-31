@@ -12,7 +12,7 @@ final class AllBlockOrders implements Rearrangement {
 
     @Override public String problem(BlockValue value) {
         return value.count() > MAX_BLOCKS
-                ? value.count() + " blocks have too many orderings; swap pairs of blocks instead, or use a larger block size."
+                ? opensuite.i18n.I18n.t("{0} blocks have too many orderings; swap pairs of blocks instead, or use a larger block size.", value.count())
                 : null;
     }
 

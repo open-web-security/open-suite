@@ -164,7 +164,7 @@ public class OrganizerTool implements ToolModule {
 
         // The notes under a heading of their own, as before; the editor brings its toolbar.
         JPanel notesPanel = new JPanel(new BorderLayout());
-        notesPanel.add(Ui.bold(" Notes"), BorderLayout.NORTH);
+        notesPanel.add(Ui.bold(" " + I18n.t("Notes")), BorderLayout.NORTH);
         notesPanel.add(notes, BorderLayout.CENTER);
         JSplitPane lower = new JSplitPane(JSplitPane.VERTICAL_SPLIT, viewers, notesPanel);
         lower.setDividerSize(1);

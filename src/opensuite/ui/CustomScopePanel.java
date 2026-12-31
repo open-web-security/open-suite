@@ -59,7 +59,7 @@ public final class CustomScopePanel extends JPanel {
     }
 
     static JComponent link(String text, Runnable action) {
-        JLabel l = new JLabel("<html><u>" + text + "</u></html>");
+        JLabel l = new JLabel("<html><u>" + I18n.t(text) + "</u></html>");
         l.setFont(Ui.PLAIN);
         l.setForeground(new Color(0x1A, 0x5F, 0xB4));
         l.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
@@ -164,7 +164,7 @@ public final class CustomScopePanel extends JPanel {
                         if (r != null) rules.add(r);
                     }
                     model.fireTableDataChanged();
-                } catch (java.io.IOException ex) { JOptionPane.showMessageDialog(this, "Could not read the file: " + ex.getMessage()); }
+                } catch (java.io.IOException ex) { JOptionPane.showMessageDialog(this, I18n.t("Could not read the file: {0}", ex.getMessage())); }
             });
             add(Ui.buttonColumn(add, edit, remove, paste, load), BorderLayout.WEST);
             JScrollPane sp = Ui.scroll(table);

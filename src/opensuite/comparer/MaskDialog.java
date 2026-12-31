@@ -35,7 +35,7 @@ final class MaskDialog {
         JPanel presets = new JPanel(new GridLayout(0, 1, 0, 2));
         presets.setOpaque(false);
         for (CompareMask.Preset p : CompareMask.PRESETS) {
-            JCheckBox box = Ui.check(p.label(), chosen.contains(p.id()));
+            JCheckBox box = Ui.check(I18n.t(p.label()), chosen.contains(p.id()));
             boxes.put(p.id(), box);
             presets.add(box);
         }

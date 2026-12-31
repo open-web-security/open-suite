@@ -153,14 +153,14 @@ public final class Unbuilt {
 
     /** Wire a control so using it opens the dialog. Keeps the control enabled. */
     public void attach(AbstractButton b) {
-        b.setToolTipText("not yet implemented - click to contribute");
+        b.setToolTipText(opensuite.i18n.I18n.t("Not yet implemented - click to contribute"));
         b.addActionListener(e -> showDialog(b));
     }
 
     /** Open the modal "not yet implemented" dialog near the given component. */
     public void showDialog(Component near) {
         Window owner = near == null ? null : SwingUtilities.getWindowAncestor(near);
-        final JDialog d = new JDialog(owner, "Not yet implemented", Dialog.ModalityType.APPLICATION_MODAL);
+        final JDialog d = new JDialog(owner, opensuite.i18n.I18n.t("Not yet implemented"), Dialog.ModalityType.APPLICATION_MODAL);
         d.setDefaultCloseOperation(WindowConstants.DISPOSE_ON_CLOSE);
         JPanel content = content();
         content.setBorder(Ui.pad(20, 24, 18, 24));

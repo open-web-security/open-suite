@@ -411,10 +411,10 @@ public final class Export {
             // One item at a time: the whole history need not fit in memory.
             writeItems(w, entries, b64.isSelected());
         } catch (Exception e) {
-            JOptionPane.showMessageDialog(parent, "Save failed: " + e.getMessage(), I18n.t("Save items"), JOptionPane.ERROR_MESSAGE);
+            JOptionPane.showMessageDialog(parent, I18n.t("Save failed: {0}", e.getMessage()), I18n.t("Save items"), JOptionPane.ERROR_MESSAGE);
             return;
         }
-        JOptionPane.showMessageDialog(parent, "Save successful: " + f.getAbsolutePath(),
+        JOptionPane.showMessageDialog(parent, I18n.t("Save successful: {0}", f.getAbsolutePath()),
                 I18n.t("Save items"), JOptionPane.INFORMATION_MESSAGE);
     }
 
@@ -426,7 +426,7 @@ public final class Export {
         try (PrintWriter w = new PrintWriter(fc.getSelectedFile(), StandardCharsets.UTF_8)) {
             w.print(content);
         } catch (Exception e) {
-            JOptionPane.showMessageDialog(parent, "Export failed: " + e.getMessage(),
+            JOptionPane.showMessageDialog(parent, I18n.t("Export failed: {0}", e.getMessage()),
                     I18n.t("export"), JOptionPane.ERROR_MESSAGE);
         }
     }

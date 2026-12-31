@@ -63,6 +63,25 @@ public class PayloadProcessor extends JPanel {
 
         Rule(Kind kind) { this.kind = kind; }
 
+        /** The rule as shown in the table; parameters entered by the user stay as written. */
+        String displayDescription() {
+            return switch (kind) {
+                case PREFIX            -> I18n.t("Add prefix: {0}", a);
+                case SUFFIX            -> I18n.t("Add suffix: {0}", a);
+                case MATCH_REPLACE     -> I18n.t("Match [{0}] replace with [{1}]", a, b);
+                case SUBSTRING         -> I18n.t("Substring: from {0}, length {1}", from, length);
+                case REVERSE_SUBSTRING -> I18n.t("Reverse substring: from {0}, length {1}", from, length);
+                case CASE              -> I18n.t("Modify case: {0}", I18n.t(Ui.sentence(a)));
+                case ENCODE, DECODE    -> I18n.t(Ui.sentence(a));
+                case HASH              -> I18n.t("Hash: {0}", a);
+                case RAW               -> I18n.t(a);
+                case SKIP              -> I18n.t("Skip if matches: {0}", a);
+                case EXTENSION         -> I18n.t("Invoke extension: {0}", a.isEmpty() ? I18n.t("no processor") : a);
+                case BASE              -> I18n.t("Replace placeholder [{0}] with base value", a);
+                case COLLABORATOR      -> I18n.t("Replace placeholder [{0}] with collaborator payload", a);
+            };
+        }
+
         /** How the rule reads in the table. */
         String describe() {
             return switch (kind) {
@@ -205,7 +224,7 @@ public class PayloadProcessor extends JPanel {
         }
         @Override public Object getValueAt(int r, int c) {
             Rule rule = rules.get(r);
-            return c == 0 ? rule.enabled : rule.describe();
+            return c == 0 ? rule.enabled : rule.displayDescription();
         }
     }
 
@@ -351,6 +370,14 @@ public class PayloadProcessor extends JPanel {
         static Rule show(Component parent, Rule existing) {
             JComboBox<Object> kind = new JComboBox<>();
             kind.setFont(Ui.PLAIN);
+            kind.setRenderer(new DefaultListCellRenderer() {
+                @Override public Component getListCellRendererComponent(JList<?> l, Object v, int i, boolean sel, boolean focus) {
+                    super.getListCellRendererComponent(l, v, i, sel, focus);
+                    setText(v == null ? "" : I18n.t(String.valueOf(v)));
+                    setFont(Ui.PLAIN);
+                    return this;
+                }
+            });
             if (existing == null) kind.addItem(PICK);
             for (Kind k : Kind.values()) kind.addItem(k);
             kind.setMaximumRowCount(Kind.values().length + 1);   // the whole list at once, with no scrolling
@@ -438,7 +465,7 @@ public class PayloadProcessor extends JPanel {
             body.add(buttons, BorderLayout.SOUTH);
 
             JDialog d = new JDialog(SwingUtilities.getWindowAncestor(parent),
-                    existing == null ? "Add payload processing rule" : "Edit payload processing rule", Dialog.ModalityType.APPLICATION_MODAL);
+                    existing == null ? I18n.t("Add payload processing rule") : I18n.t("Edit payload processing rule"), Dialog.ModalityType.APPLICATION_MODAL);
             d.setContentPane(body);
             d.setSize(600 + 40 * Ui.fontGrowth(), 300 + 20 * Ui.fontGrowth());
             d.setLocationRelativeTo(SwingUtilities.getWindowAncestor(parent));
@@ -480,7 +507,7 @@ public class PayloadProcessor extends JPanel {
         private static JPanel row(String label, JComponent box) {
             JPanel p = new JPanel(new BorderLayout(5, 0));
             p.setOpaque(false);
-            p.add(Ui.label(label), BorderLayout.WEST);
+            p.add(Ui.label(I18n.t(label)), BorderLayout.WEST);
             p.add(box, BorderLayout.CENTER);
             return p;
         }
