@@ -833,7 +833,7 @@ public class TargetTool implements ToolModule {
         int shown = 0;
         for (var g : grouped.values()) shown += g.size();
         int issuesTab = rightTabs.indexOfComponent(rightTabs.getComponentCount() > 1 ? rightTabs.getComponentAt(1) : null);
-        if (issuesTab >= 0) rightTabs.setTitleAt(issuesTab, "Issues (" + shown + ")");
+        if (issuesTab >= 0) rightTabs.setTitleAt(issuesTab, I18n.t("Issues ({0})", shown));
         DefaultMutableTreeNode root = (DefaultMutableTreeNode) issuesTreeModel.getRoot();
         root.removeAllChildren();
         for (var typeEntry : grouped.entrySet()) {
@@ -1147,7 +1147,7 @@ public class TargetTool implements ToolModule {
     private void showDestination() {
         destinationLine.setVisible(crawlPathsView);
         LogEntry e = selectedNode == null ? null : selectedNode.entry;
-        destinationUrl.setText(e == null ? "Unknown" : Untrusted.text(e.url()));
+        destinationUrl.setText(e == null ? I18n.t("Unknown") : Untrusted.text(e.url()));
         String title = e == null ? "" : e.title();
         pageTitle.setText(title == null ? "" : Untrusted.text(title));
     }
@@ -1587,7 +1587,7 @@ public class TargetTool implements ToolModule {
     }
 
     private JMenuItem addItem(JPopupMenu menu, String label, Runnable r) {
-        JMenuItem mi = new JMenuItem(Ui.sentence(label));
+        JMenuItem mi = new JMenuItem(I18n.t(Ui.sentence(label)));
         mi.setFont(Ui.PLAIN);
         mi.addActionListener(e -> r.run());
         menu.add(mi);

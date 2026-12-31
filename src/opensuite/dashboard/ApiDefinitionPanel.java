@@ -58,7 +58,7 @@ public final class ApiDefinitionPanel extends JPanel {
 
         add(col, Ui.note(I18n.t("Upload an API definition (OpenAPI or SOAP WSDL) from a URL or file.")));
         add(col, Box.createVerticalStrut(14));
-        add(col, Ui.bold("Upload from URL"));
+        add(col, Ui.bold(I18n.t("Upload from URL")));
         JButton addAuth = Ui.button(I18n.t("Add Auth"), I18n.t("Credentials used to fetch the definition"));
         JButton upload = Ui.primaryButton(I18n.t("Upload"), I18n.t("Fetch and parse the definition"));
         addAuth.addActionListener(e -> {
@@ -72,7 +72,7 @@ public final class ApiDefinitionPanel extends JPanel {
         or.setForeground(Theme.MUTED);
         add(col, or);
         add(col, Box.createVerticalStrut(10));
-        add(col, Ui.bold("Upload from file"));
+        add(col, Ui.bold(I18n.t("Upload from file")));
 
         JPanel drop = new JPanel(new GridBagLayout());
         drop.setBackground(Theme.SURFACE);
@@ -99,7 +99,7 @@ public final class ApiDefinitionPanel extends JPanel {
         });
         add(col, pick);
         add(col, Box.createVerticalStrut(14));
-        add(col, Ui.bold("Authorisation for the scan"));
+        add(col, Ui.bold(I18n.t("Authorisation for the scan")));
         oauth2Button.addActionListener(e -> {
             OAuth2Dialog.Entry made = OAuth2Dialog.show(this, oauth2 != null ? oauth2 : new OAuth2Dialog.Entry("", "", "", ""));
             if (made != null) setOAuth2(made);

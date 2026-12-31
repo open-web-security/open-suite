@@ -1,5 +1,7 @@
 package opensuite.ui;
 
+import opensuite.i18n.I18n;
+
 import opensuite.core.HttpMessage;
 import opensuite.core.HttpService;
 import opensuite.core.Settings;
@@ -129,9 +131,9 @@ final class RenderView extends JPanel {
         body.add(wait, WAIT);
         body.add(pictureScroll, PICTURE);
         add(body, BorderLayout.CENTER);
-        JButton load = Ui.button("Load them", "Fetch what this page names, for this view only. The setting is not changed.");
+        JButton load = Ui.button(I18n.t("Load them"), I18n.t("Fetch what this page names, for this view only. The setting is not changed."));
         load.addActionListener(e -> { loadHere = true; showNotice(0); refresh(); });
-        JButton close = Ui.button("Dismiss", "Hide this notice");
+        JButton close = Ui.button(I18n.t("Dismiss"), I18n.t("Hide this notice"));
         close.addActionListener(e -> { putAway = true; showNotice(held); });
         JPanel buttons = new JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.RIGHT, 8, 0));
         buttons.setOpaque(false);
@@ -283,7 +285,7 @@ final class RenderView extends JPanel {
             refresh();
         }));
         page = opened;
-        if (picture.image == null) { waiting.setText("Loading…"); waiting.setToolTipText(null); cards.show(body, WAIT); }
+        if (picture.image == null) { waiting.setText(I18n.t("Loading…")); waiting.setToolTipText(null); cards.show(body, WAIT); }
         Settings st = settings;
         DRAWING.execute(() -> {
             RenderBrowser.Shot shot = null;

@@ -645,7 +645,7 @@ public class DashboardTool implements ToolModule {
     private JComponent buildCrawlCard() {
         JPanel p = new JPanel(new BorderLayout(0, 6));
 
-        crawlStats = Ui.bold("Crawling");
+        crawlStats = Ui.bold(I18n.t("Crawling"));
         crawlStats.setBorder(Ui.pad(2, 2, 4, 2));
         p.add(crawlStats, BorderLayout.NORTH);
 
@@ -1035,7 +1035,7 @@ public class DashboardTool implements ToolModule {
         JPanel row = new JPanel(new BorderLayout());
         row.setOpaque(false);
         // Cut short by a narrow card, the whole title is in the tooltip; a title shown whole has none.
-        JLabel h = new JLabel(Ui.sentence(title)) {
+        JLabel h = new JLabel(I18n.t(Ui.sentence(title))) {
             @Override public String getToolTipText() { return getWidth() < getPreferredSize().width ? getText() : null; }
         };
         h.setFont(Ui.BOLD);
@@ -1108,8 +1108,8 @@ public class DashboardTool implements ToolModule {
         g.setOpaque(false);
         int row = 0;
         addKv(g, row++, "Task:", Ui.label(task.title()));
-        addKv(g, row++, "Type:", Ui.label(task.configuration()));
-        addKv(g, row++, "Scope:", Ui.label(task.scope()));
+        addKv(g, row++, I18n.t("Type:"), Ui.label(I18n.t(task.configuration())));
+        addKv(g, row++, I18n.t("Scope:"), Ui.label(I18n.t(task.scope())));
         if (c == null) {
             addKv(g, row, I18n.t("Configuration:"), Ui.label(I18n.t("not recorded for this task")));
         } else {
@@ -1212,10 +1212,10 @@ public class DashboardTool implements ToolModule {
         JPanel sw = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
         sw.setOpaque(false);
         sw.add(cfgCapturing);
-        cfgCapturingRow = kv(Ui.bold("Capturing"), CONFIG_COLUMN, sw);
+        cfgCapturingRow = kv(Ui.bold(I18n.t("Capturing")), CONFIG_COLUMN, sw);
         return opensuite.ui.Sections.column(0,
                 opensuite.ui.Sections.fill(kv(Ui.bold(I18n.t("Task type:")), CONFIG_COLUMN, cfgType)),
-                opensuite.ui.Sections.fill(kv(Ui.bold("Scope:"), CONFIG_COLUMN, cfgScope)),
+                opensuite.ui.Sections.fill(kv(Ui.bold(I18n.t("Scope:")), CONFIG_COLUMN, cfgScope)),
                 opensuite.ui.Sections.fill(kv(Ui.bold(I18n.t("Configuration:")), CONFIG_COLUMN, cfgConfig)),
                 opensuite.ui.Sections.fill(cfgCapturingRow));
     }
@@ -1223,7 +1223,7 @@ public class DashboardTool implements ToolModule {
     /** Task progress: the figures in one aligned column, 144px in. */
     private JPanel progressGrid() {
         requestsRow = kv(capRequests, PROGRESS_COLUMN, progRequests);
-        errorsRow = kv(Ui.bold("Network errors:"), PROGRESS_COLUMN, progErrors);
+        errorsRow = kv(Ui.bold(I18n.t("Network errors:")), PROGRESS_COLUMN, progErrors);
         return opensuite.ui.Sections.column(0,
                 opensuite.ui.Sections.fill(kv(capTotalItems, PROGRESS_COLUMN, progTotalItems)),
                 opensuite.ui.Sections.fill(kv(capItemsActive, PROGRESS_COLUMN, progItemsActive)),
@@ -1294,7 +1294,7 @@ public class DashboardTool implements ToolModule {
             Dimension d = new Dimension(size, size);
             setPreferredSize(d); setMinimumSize(d); setMaximumSize(d);
             setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
-            setToolTipText(tip);
+            setToolTipText(Ui.tip(tip));
             addMouseListener(new java.awt.event.MouseAdapter() {
                 @Override public void mousePressed(java.awt.event.MouseEvent e) {
                     if (onClick != null) onClick.run();
@@ -2193,7 +2193,7 @@ public class DashboardTool implements ToolModule {
         points.setBorder(Ui.pad(0, 6, 0, 0));
         JPanel chip = new JPanel(new FlowLayout(FlowLayout.LEFT, 4, 0));
         chip.setOpaque(false);
-        chip.add(Ui.bold("Parameters"));
+        chip.add(Ui.bold(I18n.t("Parameters")));
         points.add(chip, BorderLayout.NORTH);
         javax.swing.table.DefaultTableModel pm = new javax.swing.table.DefaultTableModel(new Object[]{"Parameter", "Type"}, 0) {
             @Override public boolean isCellEditable(int r, int c) { return false; }
@@ -2203,7 +2203,7 @@ public class DashboardTool implements ToolModule {
         points.add(Ui.scroll(pt), BorderLayout.CENTER);
         JPanel info = new JPanel(new BorderLayout());
         info.setOpaque(false);
-        JLabel infoHead = Ui.bold("Information");
+        JLabel infoHead = Ui.bold(I18n.t("Information"));
         infoHead.setBorder(Ui.pad(4, 0, 2, 0));
         info.add(infoHead, BorderLayout.NORTH);
         info.add(Ui.note(I18n.t("Select an audit item to see the first request the audit sent to it and the parameters of that request.")), BorderLayout.CENTER);
@@ -2620,8 +2620,8 @@ public class DashboardTool implements ToolModule {
             boolean running  = task.state() == ScanTask.State.RUNNING;
 
             // ---- header: title (truncates), a play/pause circle, an overflow menu.
-            JLabel title = Ui.bold(task.number + ". " + task.title());
-            title.setToolTipText(task.number + ". " + task.title());
+            JLabel title = Ui.bold(task.number + ". " + I18n.t(task.title()));
+            title.setToolTipText(task.number + ". " + I18n.t(task.title()));
 
             title.setForeground(Theme.TEXT);
             JPanel controls = new JPanel(new FlowLayout(FlowLayout.RIGHT, 0, 0));
@@ -2855,7 +2855,7 @@ public class DashboardTool implements ToolModule {
                 Dimension d = new Dimension(11, 17);
                 setPreferredSize(d); setMinimumSize(d); setMaximumSize(d);
                 setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
-                setToolTipText("Task actions");
+                setToolTipText(I18n.t("Task actions"));
                 addMouseListener(new java.awt.event.MouseAdapter() {
                     @Override public void mousePressed(java.awt.event.MouseEvent e) {
                         // The click that closes an open popup arrives here right
@@ -3125,7 +3125,7 @@ public class DashboardTool implements ToolModule {
             return;
         }
 
-        rightHeader.setText(t.number + ". " + t.title());
+        rightHeader.setText(t.number + ". " + I18n.t(t.title()));
         if (playPauseBtn != null) {
             playPauseBtn.setKind(t.state() == ScanTask.State.RUNNING ? "pause" : "play");
             // A finished task has nothing to pause or resume, so the header offers neither.
@@ -3187,10 +3187,10 @@ public class DashboardTool implements ToolModule {
         // e.g. "Crawl and audit - Balanced", and keeps that kind through both halves.
         int dash = t.configuration() == null ? -1 : t.configuration().indexOf(" - ");
         boolean named = rerun.containsKey(t) && dash > 0;
-        cfgType.setText(t == liveCrawl ? "Live passive crawl" : named ? t.configuration().substring(0, dash) : typeLabel(t.type()));
+        cfgType.setText(t == liveCrawl ? I18n.t("Live passive crawl") : named ? I18n.t(t.configuration().substring(0, dash)) : I18n.t(typeLabel(t.type())));
         boolean liveKind = t.type() == ScanTask.Type.LIVE_PASSIVE;
-        cfgScope.setText(t.scope().isEmpty() ? (liveKind ? "Proxy (all traffic)" : "-") : t.scope());
-        cfgConfig.setText(t.configuration());
+        cfgScope.setText(t.scope().isEmpty() ? (liveKind ? I18n.t("Proxy (all traffic)") : "-") : I18n.t(t.scope()));
+        cfgConfig.setText(I18n.t(t.configuration()));
         cfgCapturingRow.setVisible(liveKind);
         cfgCapturing.setOn(t.state() == ScanTask.State.RUNNING);
         cfgLink.setVisible(true);

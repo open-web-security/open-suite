@@ -214,9 +214,9 @@ public class SuiteFrame extends JFrame implements ToolHost {
 
         // Live counters for the status bar.
         ctx.addAlertListener(a -> SwingUtilities.invokeLater(() ->
-                eventLogLabel.setToolTipText(ctx.alerts().size() + " events")));
+                eventLogLabel.setToolTipText(I18n.t("{0} events", ctx.alerts().size()))));
         ctx.addIssueListener(i -> SwingUtilities.invokeLater(() ->
-                issuesLabel.setToolTipText(ctx.issues().size() + " issues")));
+                issuesLabel.setToolTipText(I18n.t("{0} issues", ctx.issues().size()))));
         return p;
     }
 
@@ -268,17 +268,17 @@ public class SuiteFrame extends JFrame implements ToolHost {
         if (m.whole() && m.machine() > 0) {
             memoryLabel.setText(I18n.t("Memory: {0} of {1}", memory(m.total()), memory(m.machine())));
             memoryMeter.setFraction((double) m.total() / m.machine());
-            tip = "<html>Memory in use by Open Suite and everything it runs: " + memory(m.total())
-                    + "<br>Open Suite: " + memory(m.app())
-                    + "<br>Scan engine: " + memory(m.engine())
-                    + "<br>Browsers and other programs it started: " + memory(m.others())
-                    + (m.data() > 0 ? "<br>Scan data held in memory: " + memory(m.data()) : "")
-                    + "<br><br>This computer: " + memory(m.machine()) + ", " + memory(m.available()) + " available</html>";
+            tip = "<html>" + I18n.t("Memory in use by Open Suite and everything it runs: {0}", memory(m.total()))
+                    + "<br>" + I18n.t("Open Suite: {0}", memory(m.app()))
+                    + "<br>" + I18n.t("Scan engine: {0}", memory(m.engine()))
+                    + "<br>" + I18n.t("Browsers and other programs it started: {0}", memory(m.others()))
+                    + (m.data() > 0 ? "<br>" + I18n.t("Scan data held in memory: {0}", memory(m.data())) : "")
+                    + "<br><br>" + I18n.t("This computer: {0}, {1} available", memory(m.machine()), memory(m.available())) + "</html>";
         } else {
             long max = Runtime.getRuntime().maxMemory();
             memoryLabel.setText(I18n.t("Memory: {0} of {1}", memory(m.total()), memory(max)));
             memoryMeter.setFraction(max <= 0 ? 0 : (double) m.total() / max);
-            tip = "Memory in use by Open Suite itself. The scan engine and browsers it starts are not counted on this system.";
+            tip = I18n.t("Memory in use by Open Suite itself. The scan engine and browsers it starts are not counted on this system.");
         }
         memoryLabel.setToolTipText(tip);
         memoryMeter.setToolTipText(tip);
@@ -520,12 +520,12 @@ public class SuiteFrame extends JFrame implements ToolHost {
 
         JMenu help = new JMenu(I18n.t("Help"));
         help.setFont(Ui.PLAIN);
-        addItem(help, "Open Suite documentation", e -> AboutDialog.open(Unbuilt.DOCS_URL));
-        addItem(help, "Getting started", e -> showProxyHelp());
-        addItem(help, "Using Open Suite", e -> selectTool("discover"));
+        addItem(help, I18n.t("Open Suite documentation"), e -> AboutDialog.open(Unbuilt.DOCS_URL));
+        addItem(help, I18n.t("Getting started"), e -> showProxyHelp());
+        addItem(help, I18n.t("Using Open Suite"), e -> selectTool("discover"));
         help.addSeparator();
-        addItem(help, "Support Center", e -> AboutDialog.open(Unbuilt.PROJECT_URL + "/issues"));
-        addItem(help, "Release notes", e -> AboutDialog.open(Unbuilt.PROJECT_URL + "/releases"));
+        addItem(help, I18n.t("Support Center"), e -> AboutDialog.open(Unbuilt.PROJECT_URL + "/issues"));
+        addItem(help, I18n.t("Release notes"), e -> AboutDialog.open(Unbuilt.PROJECT_URL + "/releases"));
         addItem(help, I18n.t("Report bug"), e -> AboutDialog.open(Unbuilt.PROJECT_URL + "/issues/new"));
         addItem(help, I18n.t("Diagnostics"), e -> HelpActions.showDiagnostics(this));
         addItem(help, I18n.t("Health check for Open Suite's browser"), e -> {
@@ -556,7 +556,7 @@ public class SuiteFrame extends JFrame implements ToolHost {
         java.io.File target = new java.io.File(current.getParentFile(), name);
         if (target.equals(current)) return;
         if (target.exists()) {
-            JOptionPane.showMessageDialog(this, "A project called " + target.getName() + " already exists.",
+            JOptionPane.showMessageDialog(this, I18n.t("A project called {0} already exists.", target.getName()),
                     I18n.t("Rename project"), JOptionPane.WARNING_MESSAGE);
             return;
         }
@@ -566,7 +566,7 @@ public class SuiteFrame extends JFrame implements ToolHost {
             RecentProjects.record(RecentProjects.baseName(target), target);
             ctx.alert("suite", "Project renamed to " + target.getName());
         } catch (java.io.IOException e) {
-            JOptionPane.showMessageDialog(this, "Could not rename the project: " + e.getMessage(),
+            JOptionPane.showMessageDialog(this, I18n.t("Could not rename the project: {0}", e.getMessage()),
                     I18n.t("Rename project"), JOptionPane.ERROR_MESSAGE);
         }
     }
@@ -635,7 +635,7 @@ public class SuiteFrame extends JFrame implements ToolHost {
             StateIO.save(ctx, f, opts);
             ctx.alert("suite", "Copy saved to " + f.getName() + ", " + ProjectSizeDialog.human(f.length()));
         } catch (Exception e) {
-            JOptionPane.showMessageDialog(this, "Could not save the copy: " + e.getMessage(),
+            JOptionPane.showMessageDialog(this, I18n.t("Could not save the copy: {0}", e.getMessage()),
                     I18n.t("save copy"), JOptionPane.ERROR_MESSAGE);
         }
     }
@@ -653,11 +653,11 @@ public class SuiteFrame extends JFrame implements ToolHost {
         tools.setOpaque(false);
         // The order honours Settings > User interface > Display > Title bar actions; the gear is always last.
         java.util.Map<String, JButton> actions = new java.util.LinkedHashMap<>();
-        actions.put("Open browser", iconButton(ToolIcons.browser(), "Open browser", this::launchBrowser));
-        JButton palette = iconButton(ToolIcons.console(), "Command palette (" + (Os.MAC ? "Cmd" : "Ctrl") + "+K)", null);
+        actions.put("Open browser", iconButton(ToolIcons.browser(), I18n.t("Open browser"), this::launchBrowser));
+        JButton palette = iconButton(ToolIcons.console(), I18n.t("Command palette ({0})", (Os.MAC ? "Cmd" : "Ctrl") + "+K"), null);
         palette.addActionListener(e -> openPalette(palette));
         actions.put("Open command palette", palette);
-        actions.put("Open search window", iconButton(ToolIcons.search(), "Search", () -> new SearchWindow(ctx).setVisible(true)));
+        actions.put("Open search window", iconButton(ToolIcons.search(), I18n.t("Search"), () -> new SearchWindow(ctx).setVisible(true)));
         String order = ctx.settings().get("ui.titleActions", "");
         java.util.List<String> names = order.isEmpty() ? java.util.List.of("Open browser", "Open command palette") : java.util.Arrays.asList(order.split("\\|"));
         for (String n : names) if (actions.containsKey(n)) tools.add(actions.get(n));

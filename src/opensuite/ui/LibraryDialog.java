@@ -48,7 +48,7 @@ public final class LibraryDialog {
             Files.createDirectories(dir(kind));
             Files.writeString(dir(kind).resolve(name.replaceAll("[^A-Za-z0-9 _.-]", "_") + ".txt"), text);
         } catch (IOException e) {
-            JOptionPane.showMessageDialog(null, "Could not save to the library: " + e.getMessage(), I18n.t("Save to library"), JOptionPane.ERROR_MESSAGE);
+            JOptionPane.showMessageDialog(null, I18n.t("Could not save to the library: {0}", e.getMessage()), I18n.t("Save to library"), JOptionPane.ERROR_MESSAGE);
         }
     }
 

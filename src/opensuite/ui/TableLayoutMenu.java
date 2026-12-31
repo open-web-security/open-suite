@@ -197,7 +197,7 @@ public final class TableLayoutMenu {
             java.nio.file.Files.writeString(file, source);
             return file;
         } catch (java.io.IOException e) {
-            JOptionPane.showMessageDialog(parent, "Could not save to the library: " + e.getMessage(),
+            JOptionPane.showMessageDialog(parent, I18n.t("Could not save to the library: {0}", e.getMessage()),
                     I18n.t("Save to library"), JOptionPane.ERROR_MESSAGE);
             return null;
         }

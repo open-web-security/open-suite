@@ -120,8 +120,8 @@ final class TabLayoutController implements TabReorder.Host {
 
     @Override public JPopupMenu menuFor(String name) {
         JPopupMenu menu = new JPopupMenu();
-        JMenuItem hide = item("Hide tab", () -> hide(name), layout.visible().size() > 1);
-        hide.setToolTipText("The tool keeps running. Choose it from the View menu to bring its tab back.");
+        JMenuItem hide = item(opensuite.i18n.I18n.t("Hide tab"), () -> hide(name), layout.visible().size() > 1);
+        hide.setToolTipText(opensuite.i18n.I18n.t("The tool keeps running. Choose it from the View menu to bring its tab back."));
         menu.add(hide);
         return menu;
     }
@@ -129,7 +129,7 @@ final class TabLayoutController implements TabReorder.Host {
     private void hide(String name) {
         if (!layout.hide(name)) return;
         save();
-        status.accept(Ui.sentence(name) + " tab hidden; the tool keeps running. Choose it from the View menu to bring it back.");
+        status.accept(opensuite.i18n.I18n.t("{0} tab hidden; the tool keeps running. Choose it from the View menu to bring it back.", Ui.sentence(name)));
     }
 
     private static JMenuItem item(String text, Runnable run, boolean enabled) {

@@ -117,7 +117,7 @@ public final class NetworkPages {
             JFileChooser fc = new opensuite.ui.FileChooser();
             if (fc.showOpenDialog(list) != JFileChooser.APPROVE_OPTION) return;
             try { addAll.accept(java.nio.file.Files.readString(fc.getSelectedFile().toPath())); }
-            catch (Exception ex) { JOptionPane.showMessageDialog(list, "The file could not be read: " + ex.getMessage(), I18n.t("Load"), JOptionPane.ERROR_MESSAGE); }
+            catch (Exception ex) { JOptionPane.showMessageDialog(list, I18n.t("The file could not be read: {0}", ex.getMessage()), I18n.t("Load"), JOptionPane.ERROR_MESSAGE); }
         });
         remove.addActionListener(e -> {
             int[] sel = list.getSelectedIndices();
@@ -237,7 +237,7 @@ public final class NetworkPages {
                         java.security.cert.CertificateFactory.getInstance("X.509").generateCertificate(in);
                 return new String[] { opensuite.core.NetworkConfig.commonName(x.getSubjectX500Principal().getName()), f.getAbsolutePath() };
             } catch (Exception ex) {
-                JOptionPane.showMessageDialog(caCerts, "The file is not a certificate: " + ex.getMessage(), I18n.t("Custom CA certificates"), JOptionPane.ERROR_MESSAGE);
+                JOptionPane.showMessageDialog(caCerts, I18n.t("The file is not a certificate: {0}", ex.getMessage()), I18n.t("Custom CA certificates"), JOptionPane.ERROR_MESSAGE);
                 return null;
             }
         });
@@ -321,7 +321,7 @@ public final class NetworkPages {
                 String[] d = opensuite.core.NetworkConfig.describeClientCertificate(file.getText().strip(), pw);
                 return new String[] { "true", host.getText().strip(), "PKCS12", d[0], d[1], d[2], d[3], d[4], file.getText().strip(), pw };
             } catch (Exception ex) {
-                JOptionPane.showMessageDialog(parent, "The certificate could not be read: " + ex.getMessage(), I18n.t("Client TLS certificate"), JOptionPane.ERROR_MESSAGE);
+                JOptionPane.showMessageDialog(parent, I18n.t("The certificate could not be read: {0}", ex.getMessage()), I18n.t("Client TLS certificate"), JOptionPane.ERROR_MESSAGE);
             }
         }
     }

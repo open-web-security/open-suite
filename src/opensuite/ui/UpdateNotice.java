@@ -3,6 +3,7 @@ package opensuite.ui;
 import opensuite.core.ReleaseCheck;
 import opensuite.core.Settings;
 import opensuite.core.SuiteContext;
+import opensuite.i18n.I18n;
 
 import javax.swing.SwingUtilities;
 import java.awt.Component;
@@ -54,8 +55,8 @@ public final class UpdateNotice {
             SwingUtilities.invokeLater(() -> {
                 Words w = words(o, Main.VERSION);
                 NoticeDialog.Answer a = w.offersPage()
-                        ? NoticeDialog.ask(owner, w.kind(), "Check for updates", w.text(), null, null, null, 0, OPEN_PAGE, CLOSE)
-                        : NoticeDialog.ask(owner, w.kind(), "Check for updates", w.text(), null, null, null, 0, CLOSE);
+                        ? NoticeDialog.ask(owner, w.kind(), I18n.t("Check for updates"), w.text(), null, null, null, 0, I18n.t(OPEN_PAGE), I18n.t(CLOSE))
+                        : NoticeDialog.ask(owner, w.kind(), I18n.t("Check for updates"), w.text(), null, null, null, 0, I18n.t(CLOSE));
                 if (w.offersPage() && a.button() == 0) WebLinks.open(ReleaseCheck.DOWNLOAD_PAGE);
             });
         }, "update-check");

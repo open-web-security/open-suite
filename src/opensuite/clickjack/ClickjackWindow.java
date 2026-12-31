@@ -90,7 +90,7 @@ public class ClickjackWindow extends JFrame {
         try (java.io.PrintWriter w = new java.io.PrintWriter(fc.getSelectedFile(), java.nio.charset.StandardCharsets.UTF_8)) {
             w.print(output.getText());
         } catch (Exception ex) {
-            JOptionPane.showMessageDialog(this, "Save failed: " + ex.getMessage());
+            JOptionPane.showMessageDialog(this, I18n.t("Save failed: {0}", ex.getMessage()));
         }
     }
 
@@ -110,7 +110,7 @@ public class ClickjackWindow extends JFrame {
                 ctx.alert("clickjacking PoC", "saved to " + f.getAbsolutePath() + " (open it manually)");
             }
         } catch (Exception ex) {
-            JOptionPane.showMessageDialog(this, "Could not open: " + ex.getMessage());
+            JOptionPane.showMessageDialog(this, I18n.t("Could not open: {0}", ex.getMessage()));
         }
     }
 }

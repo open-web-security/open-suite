@@ -89,7 +89,7 @@ public final class CrawlGraph extends JPanel {
         for (int i = 0; i < rows.length; i++) {
             gc.gridy = i;
             gc.gridx = 0; gc.weightx = 0;
-            JLabel k = Ui.label((String) rows[i][0]);
+            JLabel k = Ui.label(opensuite.i18n.I18n.t((String) rows[i][0]));
             k.setForeground(Theme.MUTED);
             facts.add(k, gc);
             gc.gridx = 1; gc.weightx = 1;
@@ -118,11 +118,11 @@ public final class CrawlGraph extends JPanel {
         siteTree.setFont(Ui.PLAIN);
         JPanel sitesSide = new JPanel(new BorderLayout(0, Ui.em(6)));
         sitesSide.setOpaque(false);
-        sitesSide.add(Ui.bold("Sites"), BorderLayout.NORTH);
+        sitesSide.add(Ui.bold(opensuite.i18n.I18n.t("Sites")), BorderLayout.NORTH);
         sitesSide.add(Ui.scroll(siteTree), BorderLayout.CENTER);
         JPanel latestSide = new JPanel(new BorderLayout(0, Ui.em(6)));
         latestSide.setOpaque(false);
-        latestSide.add(Ui.bold("Latest requests"), BorderLayout.NORTH);
+        latestSide.add(Ui.bold(opensuite.i18n.I18n.t("Latest requests")), BorderLayout.NORTH);
         latestSide.add(Ui.scroll(latest), BorderLayout.CENTER);
         JSplitPane split = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, sitesSide, latestSide);
         split.setOpaque(false);

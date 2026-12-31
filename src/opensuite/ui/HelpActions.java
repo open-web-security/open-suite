@@ -117,7 +117,7 @@ public final class HelpActions {
             deleteTree(home);
             for (String k : ctx.settings().snapshot().keySet()) ctx.settings().remove(k);
         } catch (Exception e) {
-            JOptionPane.showMessageDialog(parent, "Could not remove all data: " + e.getMessage(), I18n.t("Clean Open Suite from computer"), JOptionPane.ERROR_MESSAGE);
+            JOptionPane.showMessageDialog(parent, I18n.t("Could not remove all data: {0}", e.getMessage()), I18n.t("Clean Open Suite from computer"), JOptionPane.ERROR_MESSAGE);
             return;
         }
         JOptionPane.showMessageDialog(parent, I18n.t("Open Suite's data has been removed. The application will now close."), I18n.t("Clean Open Suite from computer"), JOptionPane.INFORMATION_MESSAGE);

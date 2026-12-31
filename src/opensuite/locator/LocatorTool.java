@@ -179,9 +179,9 @@ public class LocatorTool implements ToolModule {
         if (!plain) invert.setSelected(false);
         for (JCheckBox c : new JCheckBox[]{reqHeaders, reqBody, resHeaders, resBody}) c.setEnabled(plain);
         text.putClientProperty("JTextField.placeholderText", switch ((Type) type.getSelectedItem()) {
-            case TEXT -> "What to look for";
-            case REFERENCES -> "A URL: finds links to it and anything beneath it";
-            default -> "Optional: only what holds this text";
+            case TEXT -> I18n.t("What to look for");
+            case REFERENCES -> I18n.t("A URL: finds links to it and anything beneath it");
+            default -> I18n.t("Optional: only what holds this text");
         });
         text.repaint();
     }

@@ -84,7 +84,7 @@ class SimpleListGenerator extends AbstractGenerator {
             if (i < offered.size() && offered.get(i).adds()) {
                 try { choose(offered.get(i), Integer.MAX_VALUE); }
                 catch (java.io.UncheckedIOException ex) {
-                    JOptionPane.showMessageDialog(fromList, "Could not read " + offered.get(i).name() + ": " + ex.getCause().getMessage(),
+                    JOptionPane.showMessageDialog(fromList, I18n.t("Could not read {0}: {1}", offered.get(i).name(), ex.getCause().getMessage()),
                             I18n.t("Add from list"), JOptionPane.ERROR_MESSAGE);
                 }
             }
@@ -185,7 +185,7 @@ class SimpleListGenerator extends AbstractGenerator {
             addRows(lines);
             changed();
         } catch (Exception ex) {
-            JOptionPane.showMessageDialog(panel, "Could not read file: " + ex.getMessage());
+            JOptionPane.showMessageDialog(panel, I18n.t("Could not read file: {0}", ex.getMessage()));
         }
     }
 

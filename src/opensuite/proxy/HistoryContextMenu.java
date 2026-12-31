@@ -333,7 +333,7 @@ public class HistoryContextMenu {
     private static void clip(String s) { opensuite.ui.MessageActions.clip(s); }
 
     private static JMenu sub(String text) {
-        JMenu m = new JMenu(text);
+        JMenu m = new JMenu(I18n.t(text));
         m.setFont(Ui.PLAIN);
         return m;
     }
@@ -344,7 +344,8 @@ public class HistoryContextMenu {
 
     /** A row with its mark in the left margin. */
     private JMenuItem addK(JComponent menu, String label, String hotkey, Runnable action, Icon mark) {
-        JMenuItem mi = mark == null ? new JMenuItem(label) : new opensuite.ui.GutterMenuItem(label, mark);
+        String shown = I18n.t(label);
+        JMenuItem mi = mark == null ? new JMenuItem(shown) : new opensuite.ui.GutterMenuItem(shown, mark);
         mi.setFont(Ui.PLAIN);
         // The key shown is the one the action is bound to now, which Settings > Hotkeys can change.
         String bound = opensuite.ui.Hotkeys.bindingOf(ctx.settings(), label);

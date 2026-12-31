@@ -93,7 +93,7 @@ public class FlatTabbedPaneUI extends BasicTabbedPaneUI {
     public static final class ScrollArrow extends javax.swing.JButton implements javax.swing.plaf.UIResource {
         ScrollArrow(int direction) {
             super(opensuite.ui.Glyphs.chevron(16, Theme.TEXT, direction == javax.swing.SwingConstants.WEST ? 3 : 0));
-            setToolTipText(direction == javax.swing.SwingConstants.WEST ? "Scroll the tabs left" : "Scroll the tabs right");
+            setToolTipText(opensuite.i18n.I18n.t(direction == javax.swing.SwingConstants.WEST ? "Scroll the tabs left" : "Scroll the tabs right"));
             setFocusable(false);
             setContentAreaFilled(false);
             setBorder(javax.swing.BorderFactory.createEmptyBorder());

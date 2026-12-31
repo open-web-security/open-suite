@@ -106,7 +106,7 @@ public final class FilterDialog extends JDialog {
         notFound = Ui.check(I18n.t("Hide not-found items"), f.hideNotFound);
         params  = Ui.check(I18n.t("Show only parameterised requests"), f.parameterisedOnly);
 
-        for (String m : METHOD_BOXES) methods.put(m, Ui.check(m, f.methodShown(m)));
+        for (String m : METHOD_BOXES) methods.put(m, Ui.check(I18n.t(m), f.methodShown(m)));
 
         html = Ui.check("HTML", f.showHtml);
         script = Ui.check(I18n.t("Script"), f.showScript);

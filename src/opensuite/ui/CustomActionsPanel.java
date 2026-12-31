@@ -96,7 +96,7 @@ public final class CustomActionsPanel extends JPanel {
         links.add(CustomScopePanel.link("clear", () -> output.setText("")));
         JPanel outHead = new JPanel(new BorderLayout());
         outHead.setOpaque(false);
-        outHead.add(Ui.bold("output"), BorderLayout.WEST);
+        outHead.add(Ui.bold(I18n.t("Output")), BorderLayout.WEST);
         outHead.add(links, BorderLayout.EAST);
         JPanel out = new JPanel(new BorderLayout(0, 4));
         out.setOpaque(false);
@@ -221,7 +221,7 @@ public final class CustomActionsPanel extends JPanel {
                 if (!Files.exists(f)) Files.writeString(f, e.getValue());
             }
         } catch (java.io.IOException e) {
-            JOptionPane.showMessageDialog(this, "Could not write the samples: " + e.getMessage(), I18n.t("Add samples"), JOptionPane.ERROR_MESSAGE);
+            JOptionPane.showMessageDialog(this, I18n.t("Could not write the samples: {0}", e.getMessage()), I18n.t("Add samples"), JOptionPane.ERROR_MESSAGE);
         }
     }
 
@@ -235,7 +235,7 @@ public final class CustomActionsPanel extends JPanel {
             String base = src.getFileName().toString().replaceAll("\\.[^.]+$", "");
             Files.copy(src, dir().resolve(base + ".java"), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
         } catch (java.io.IOException e) {
-            JOptionPane.showMessageDialog(this, "Could not load: " + e.getMessage(), I18n.t("Load"), JOptionPane.ERROR_MESSAGE);
+            JOptionPane.showMessageDialog(this, I18n.t("Could not load: {0}", e.getMessage()), I18n.t("Load"), JOptionPane.ERROR_MESSAGE);
         }
         reload();
     }

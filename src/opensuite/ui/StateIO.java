@@ -1,5 +1,7 @@
 package opensuite.ui;
 
+import opensuite.i18n.I18n;
+
 import opensuite.core.*;
 
 import javax.swing.*;
@@ -56,8 +58,8 @@ public final class StateIO {
             ctx.setProjectFile(f);   // bind the session, so later saves reuse it
             ctx.alert("suite", "state saved to " + f.getName());
         } catch (Exception e) {
-            JOptionPane.showMessageDialog(parent, "An error occurred: " + e.getMessage(),
-                    "error", JOptionPane.ERROR_MESSAGE);
+            JOptionPane.showMessageDialog(parent, I18n.t("An error occurred: {0}", e.getMessage()),
+                    I18n.t("Error"), JOptionPane.ERROR_MESSAGE);
         }
     }
 
@@ -883,8 +885,8 @@ public final class StateIO {
             SwingUtilities.invokeLater(() -> {
                 progress.dispose();
                 if (err != null) {
-                    JOptionPane.showMessageDialog(parent, "An error occurred: " + err.getMessage(),
-                            "error", JOptionPane.ERROR_MESSAGE);
+                    JOptionPane.showMessageDialog(parent, I18n.t("An error occurred: {0}", err.getMessage()),
+                            I18n.t("Error"), JOptionPane.ERROR_MESSAGE);
                 } else if (onDone != null) {
                     onDone.accept(count);
                 }

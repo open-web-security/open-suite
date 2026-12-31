@@ -105,7 +105,7 @@ final class ExpressionList {
             String line;
             while ((line = r.readLine()) != null) add(line);
         } catch (Exception ex) {
-            JOptionPane.showMessageDialog(panel, "Could not read the file: " + ex.getMessage(), I18n.t("Load"), JOptionPane.ERROR_MESSAGE);
+            JOptionPane.showMessageDialog(panel, I18n.t("Could not read the file: {0}", ex.getMessage()), I18n.t("Load"), JOptionPane.ERROR_MESSAGE);
         }
     }
 
