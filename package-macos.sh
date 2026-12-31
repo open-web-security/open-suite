@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# Build Open Suite for the Mac it runs on: dist/opensuite-macos-arm64.dmg on
-# Apple Silicon, dist/opensuite-macos-x64.dmg on Intel.
+# Build OSERT Suite for the Mac it runs on: dist/osert-suite-macos-arm64.dmg on
+# Apple Silicon, dist/osert-suite-macos-x64.dmg on Intel.
 #
-# The disk image holds OpenSuite.app, which carries its own Java runtime, the
+# The disk image holds OSERTSuite.app, which carries its own Java runtime, the
 # scan engine (inside the release jar, as in the AppImage) and the browser with
 # its driver, so a user drags one app to Applications and runs it.
 #
@@ -21,7 +21,7 @@ case "$(uname -s)-$(uname -m)" in
     Darwin-x86_64) ARCH=x64 ;;
     *) echo "Build this on a Mac." >&2; exit 1 ;;
 esac
-DMG="opensuite-macos-$ARCH.dmg"
+DMG="osert-suite-macos-$ARCH.dmg"
 [ -x "$DIR/jdk/bin/javac" ] || ./fetch-jdk.sh
 export JAVA_HOME="$DIR/jdk"
 export PATH="$DIR/jdk/bin:$PATH"
@@ -35,9 +35,9 @@ fi
 
 echo ">> building the self-contained release jar"
 ./release.sh
-JAR="$(ls -t dist/opensuite_*.jar | head -1)"
+JAR="$(ls -t dist/osertsuite_*.jar | head -1)"
 JARNAME="$(basename "$JAR")"
-TS="${JARNAME#opensuite_}"; TS="${TS%.jar}"
+TS="${JARNAME#osertsuite_}"; TS="${TS%.jar}"
 # A bundle version is up to three numbers: 20261203-190612 -> 2026.1203.190612.
 VERSION="${TS:0:4}.$((10#${TS:4:4})).$((10#${TS:9:6}))"
 
@@ -58,28 +58,28 @@ rm -rf "$OUT/runtime/lib/src.zip" "$OUT/runtime/include" "$OUT/runtime/man" \
 
 echo ">> app icon"
 # macOS renders the logo's SVG itself, so the icon is sharp up to 1024px.
-ICONSET="$OUT/OpenSuite.iconset"
+ICONSET="$OUT/OSERTSuite.iconset"
 mkdir -p "$ICONSET"
-sips -s format png -z 1024 1024 icon/opensuite.svg --out "$OUT/icon-1024.png" >/dev/null
+sips -s format png -z 1024 1024 icon/osertsuite.svg --out "$OUT/icon-1024.png" >/dev/null
 for s in 16 32 128 256 512; do
     sips -z $s $s "$OUT/icon-1024.png" --out "$ICONSET/icon_${s}x${s}.png" >/dev/null
     sips -z $((s * 2)) $((s * 2)) "$OUT/icon-1024.png" --out "$ICONSET/icon_${s}x${s}@2x.png" >/dev/null
 done
-iconutil -c icns "$ICONSET" -o "$OUT/OpenSuite.icns"
+iconutil -c icns "$ICONSET" -o "$OUT/OSERTSuite.icns"
 
-echo ">> jpackage: OpenSuite.app"
-jpackage --type app-image --name OpenSuite --app-version "$VERSION" \
-    --input "$OUT/in" --main-jar "$JARNAME" --main-class opensuite.ui.Main \
-    --icon "$OUT/OpenSuite.icns" --runtime-image "$OUT/runtime" \
+echo ">> jpackage: OSERTSuite.app"
+jpackage --type app-image --name OSERTSuite --app-version "$VERSION" \
+    --input "$OUT/in" --main-jar "$JARNAME" --main-class osertsuite.ui.Main \
+    --icon "$OUT/OSERTSuite.icns" --runtime-image "$OUT/runtime" \
     --java-options "-XX:MaxRAMPercentage=50 -XX:+UseCompactObjectHeaders -XX:+UseG1GC -Xms64m -XX:MinHeapFreeRatio=10 -XX:MaxHeapFreeRatio=30 -XX:G1PeriodicGCInterval=15000" \
-    --mac-package-identifier io.github.open-web-security.opensuite --mac-package-name "Open Suite" \
+    --mac-package-identifier org.osert.suite --mac-package-name "OSERT Suite" \
     --dest "$OUT"
-APP="$OUT/OpenSuite.app"
+APP="$OUT/OSERTSuite.app"
 # The browser and the runtime need macOS 12 or later; jpackage writes an older minimum.
 plutil -replace LSMinimumSystemVersion -string 12.0 "$APP/Contents/Info.plist"
 
 echo ">> adding the browser"
-# Open Suite looks for browser/ beside the folder its jar is in, Contents/app.
+# OSERT Suite looks for browser/ beside the folder its jar is in, Contents/app.
 mkdir -p "$APP/Contents/app/browser"
 cp -a browser/chrome-mac browser/chromedriver "$APP/Contents/app/browser/"
 
@@ -94,8 +94,8 @@ codesign --verify --deep --strict "$APP"
 
 rm -rf build/mac
 mkdir -p build/mac
-ditto "$APP" build/mac/OpenSuite.app
-codesign --verify --deep --strict build/mac/OpenSuite.app
+ditto "$APP" build/mac/OSERTSuite.app
+codesign --verify --deep --strict build/mac/OSERTSuite.app
 
 echo ">> disk image"
 STAGE="$OUT/dmg"
@@ -104,11 +104,11 @@ cp -a "$APP" "$STAGE/"
 ln -s /Applications "$STAGE/Applications"
 # Packed beside the old file and moved over it, as the AppImage is.
 rm -f "dist/.$DMG.new.dmg"
-hdiutil create -quiet -volname "Open Suite" -srcfolder "$STAGE" -fs HFS+ -format ULFO \
+hdiutil create -quiet -volname "OSERT Suite" -srcfolder "$STAGE" -fs HFS+ -format ULFO \
     -ov "dist/.$DMG.new.dmg"
 mv -f "dist/.$DMG.new.dmg" "dist/$DMG"
 
 echo
 echo "Built dist/$DMG ($(du -h "dist/$DMG" | cut -f1)), version $TS"
-echo "Open it, drag Open Suite to Applications, and start it. The first start is"
+echo "Open it, drag OSERT Suite to Applications, and start it. The first start is"
 echo "refused once: allow it under System Settings > Privacy & Security > Open Anyway."

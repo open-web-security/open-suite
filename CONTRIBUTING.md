@@ -1,6 +1,6 @@
-# Contributing to Open Suite
+# Contributing to OSERT Suite
 
-Thanks for considering a contribution. Open Suite is a community project and changes
+Thanks for considering a contribution. OSERT Suite is a community project and changes
 of any size are welcome, from a one-line fix to a whole tool.
 
 ## How to contribute a change
@@ -12,9 +12,9 @@ Changes come in as pull requests from your own fork of the repository.
 2. **Clone your fork** and add the main repository as `upstream`, so you can
    keep your copy current:
 
-       git clone https://github.com/<your-user>/open-suite.git
-       cd open-suite
-       git remote add upstream https://github.com/osert-org/open-suite.git
+       git clone https://github.com/<your-user>/osert-suite.git
+       cd osert-suite
+       git remote add upstream https://github.com/osert-org/osert-suite.git
 
 3. **Create a branch** for the change, starting from an up-to-date `main`:
 
@@ -28,7 +28,7 @@ Changes come in as pull requests from your own fork of the repository.
 
        git push -u origin my-change
 
-6. **Open a pull request** from that branch to `main` on `osert-org/open-suite`.
+6. **Open a pull request** from that branch to `main` on `osert-org/osert-suite`.
    After the push, GitHub shows a "Compare & pull request" button on your fork.
    Say what the change does and why.
 
@@ -44,7 +44,7 @@ naming, comment density and idioms. Do not reformat unrelated code.
 
 ## Building
 
-    ./build.sh      # compiles src/ and repacks dist/opensuite.jar
+    ./build.sh      # compiles src/ and repacks dist/osertsuite.jar
     ./run.sh        # launches the app
     ./test.sh       # compiles and runs the test suite
 
@@ -69,14 +69,14 @@ bundled tools are pinned and updated across releases, and run
 
 ## How the code is organised
 
-The source lives under `src/opensuite/`:
+The source lives under `src/osertsuite/`:
 
 - `core` - shared services: the suite context, message store, scope, scan tasks,
   issues, HTTP primitives.
 - `engine` - drives the bundled ZAP scan engine, run headless: starting it,
-  running crawl-and-audit, mapping ZAP's findings into Open Suite issues and its
+  running crawl-and-audit, mapping ZAP's findings into OSERT Suite issues and its
   traffic into the logger, and configuring ZAP's rules. All detection is ZAP's;
-  Open Suite keeps none of its own.
+  OSERT Suite keeps none of its own.
 - `ui` - the main window, menus, shared Swing helpers, HiDPI scaling, bootstrap.
 - `proxy` - the intercepting proxy, the per-host certificate authority, and the
   embedded browser launcher.
@@ -88,7 +88,7 @@ The source lives under `src/opensuite/`:
 
 ## Architecture at a glance
 
-Open Suite is a shell that hosts independent tools around one shared context.
+OSERT Suite is a shell that hosts independent tools around one shared context.
 
 - **`SuiteContext` is the hub.** It holds the state every tool reads and writes:
   the message store (all captured traffic), the target scope, settings, the issue
@@ -99,7 +99,7 @@ Open Suite is a shell that hosts independent tools around one shared context.
   contributes its tab the same way after the window is built, through `ToolHost`.
 - **Traffic flows one way.** The proxy captures an exchange into `ctx.store()`;
   the store notifies listeners; the site map, logger and dashboard update from it.
-- **Scanning is delegated to the engine** (`opensuite.engine`), which crawls and
+- **Scanning is delegated to the engine** (`osertsuite.engine`), which crawls and
   audits and returns findings mapped into `ctx`'s issue list. A small add-on of
   our own (`engine-addon/`) runs inside the engine for what its API does not
   offer, such as holding a paused scan's requests.
@@ -109,15 +109,15 @@ To understand any tool, read its `*Tool.java`: that one file is the whole of it.
 
 ## Add a tool in a few minutes
 
-A tool is one class implementing `opensuite.core.ToolModule`, plus one line in
+A tool is one class implementing `osertsuite.core.ToolModule`, plus one line in
 `Bootstrap`. This is a complete, working tool:
 
 ```java
-package opensuite.hello;
+package osertsuite.hello;
 
-import opensuite.core.SuiteContext;
-import opensuite.core.ToolModule;
-import opensuite.ui.Ui;
+import osertsuite.core.SuiteContext;
+import osertsuite.core.ToolModule;
+import osertsuite.ui.Ui;
 import javax.swing.*;
 
 public class HelloTool implements ToolModule {
@@ -131,10 +131,10 @@ public class HelloTool implements ToolModule {
 }
 ```
 
-Register it in `src/opensuite/ui/Bootstrap.java`:
+Register it in `src/osertsuite/ui/Bootstrap.java`:
 
 ```java
-frame.register(new opensuite.hello.HelloTool());
+frame.register(new osertsuite.hello.HelloTool());
 ```
 
 Then `./build.sh && ./run.sh`, and a "hello" tab appears. To receive requests
@@ -144,18 +144,18 @@ from other tools' "send to" menus, call `ctx.registerSink("hello", ...)` in
 ## Load an extension from a jar
 
 An extension is the same contract in a jar of its own, in a package outside
-`opensuite`. Put the class in a jar and add the jar under
+`osertsuite`. Put the class in a jar and add the jar under
 Extensions > Installed (Add). Its entry point is the one class that implements
-`opensuite.core.ToolModule` and has a public constructor with no arguments; if
+`osertsuite.core.ToolModule` and has a public constructor with no arguments; if
 a jar has several, name the one to run in
-`META-INF/services/opensuite.core.ToolModule`. Its tab joins the strip, its
+`META-INF/services/osertsuite.core.ToolModule`. Its tab joins the strip, its
 menus join the menu bar, and a `sink()` it declares appears in the "send to"
 menus. The same class as above, with `public class HelloExtension` in a
 package of its own, is a complete extension.
 
 An extension runs differently from a built-in tool in one way: none of its
 methods is called on the event thread. It gets a thread of its own,
-`opensuite-ext-<name>`, and every call into it, and every event the suite
+`osertsuite-ext-<name>`, and every call into it, and every event the suite
 raises for it, is made there, one at a time. So `tabs()` and `menus()` build
 their components before anything is on screen, and anything that has to
 happen on the event thread is the extension's to post there with
@@ -173,7 +173,7 @@ Three more rules for an extension:
 - Register what you need in `init`, and remove it in `shutdown()`: every
   `add...Listener` has a `remove...Listener`, and `registerSink` has
   `unregisterSink`.
-- The list of extensions is kept in `~/.opensuite/extensions.tsv`, and they
+- The list of extensions is kept in `~/.osertsuite/extensions.tsv`, and they
   load again at startup when "Automatically reload extensions on startup" and
   the row's Auto-reload box are both ticked.
 
@@ -183,7 +183,7 @@ path. An extension's own copy of a library is used before the suite's.
 
 ## Python and Ruby extensions
 
-An extension can also be a single Python or Ruby file. Open Suite does not
+An extension can also be a single Python or Ruby file. OSERT Suite does not
 include the interpreters: download the Jython standalone JAR for Python, or the
 JRuby complete JAR for Ruby, and set its location under Settings > Extensions.
 Then add the file under Extensions > Installed (Add) and choose its type.
@@ -192,7 +192,7 @@ The file builds a `ToolModule` and leaves it in a variable: `extension` in
 Python, `$extension` in Ruby. A complete Python extension:
 
 ```python
-from opensuite.core import ToolModule
+from osertsuite.core import ToolModule
 from javax.swing import JPanel, JLabel
 
 class Hello(ToolModule):
@@ -219,7 +219,7 @@ turned into Java's, so a project file can hold it.
   is laid out in the interface but not built yet, each with a reference code such
   as `OT-PROXY-WS-FILTER-SCRIPT`; the Discover > Roadmap tab shows the same list in the
   app. Quote the code in your pull request title. When you implement one, remove
-  its entry from the registry in `src/opensuite/ui/Unbuilt.java` and regenerate
+  its entry from the registry in `src/osertsuite/ui/Unbuilt.java` and regenerate
   the file (see MAINTAINING.md).
 - **Deeper ZAP engine integration.** Surface more of the engine through the UI:
   the AJAX spider for single-page apps, active-rule and scan-policy configuration,

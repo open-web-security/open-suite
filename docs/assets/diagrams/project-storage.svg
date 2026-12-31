@@ -13,7 +13,7 @@
 
   <rect x="40" y="120" width="360" height="270" rx="12" fill="#f4f7fb" stroke="#6b7c93" stroke-width="1.6"/>
   <text x="60" y="152" font-family="Arial, Helvetica, sans-serif" font-size="16" font-weight="bold" fill="#1b2a3a">Single project file</text>
-  <text x="60" y="176" font-family="Arial, Helvetica, sans-serif" font-size="12.5" fill="#52657c">*.osuite, log-structured records</text>
+  <text x="60" y="176" font-family="Arial, Helvetica, sans-serif" font-size="12.5" fill="#52657c">*.osertsuite, log-structured records</text>
   <text x="60" y="208" font-family="Arial, Helvetica, sans-serif" font-size="14" fill="#1b2a3a">MessageStore</text>
   <text x="78" y="230" font-family="Arial, Helvetica, sans-serif" font-size="12.5" fill="#52657c">bodies streamed to disk</text>
   <text x="60" y="262" font-family="Arial, Helvetica, sans-serif" font-size="14" fill="#1b2a3a">Scope</text>
@@ -23,7 +23,7 @@
   <text x="60" y="374" font-family="Arial, Helvetica, sans-serif" font-size="14" fill="#1b2a3a">Tool states</text>
 
   <rect x="440" y="120" width="300" height="270" rx="12" fill="#f4f7fb" stroke="#6b7c93" stroke-width="1.6"/>
-  <text x="460" y="152" font-family="Arial, Helvetica, sans-serif" font-size="16" font-weight="bold" fill="#1b2a3a">~/.opensuite/</text>
+  <text x="460" y="152" font-family="Arial, Helvetica, sans-serif" font-size="16" font-weight="bold" fill="#1b2a3a">~/.osertsuite/</text>
   <text x="460" y="182" font-family="Arial, Helvetica, sans-serif" font-size="12.5" fill="#1b2a3a">engine/ extracted ZAP</text>
   <text x="460" y="210" font-family="Arial, Helvetica, sans-serif" font-size="12.5" fill="#1b2a3a">ca/ca.p12 proxy CA</text>
   <text x="460" y="238" font-family="Arial, Helvetica, sans-serif" font-size="12.5" fill="#1b2a3a">browser/ isolated profile</text>
@@ -35,9 +35,9 @@
 
   <rect x="780" y="120" width="280" height="140" rx="12" fill="#f4f7fb" stroke="#6b7c93" stroke-width="1.6"/>
   <text x="800" y="152" font-family="Arial, Helvetica, sans-serif" font-size="15" font-weight="bold" fill="#1b2a3a">Java user preferences</text>
-  <text x="800" y="180" font-family="Arial, Helvetica, sans-serif" font-size="12.5" fill="#1b2a3a">node: opensuite.v1</text>
+  <text x="800" y="180" font-family="Arial, Helvetica, sans-serif" font-size="12.5" fill="#1b2a3a">node: osertsuite.v1</text>
   <text x="800" y="206" font-family="Arial, Helvetica, sans-serif" font-size="12" fill="#52657c">suite-wide preferences</text>
-  <text x="800" y="230" font-family="Arial, Helvetica, sans-serif" font-size="12" fill="#52657c">stored outside ~/.opensuite/</text>
+  <text x="800" y="230" font-family="Arial, Helvetica, sans-serif" font-size="12" fill="#52657c">stored outside ~/.osertsuite/</text>
 
   <rect x="40" y="460" width="300" height="120" rx="10" fill="#f4f7fb" stroke="#6b7c93" stroke-width="1.5"/>
   <text x="58" y="492" font-family="Arial, Helvetica, sans-serif" font-size="15" font-weight="bold" fill="#1b2a3a">Extension jar</text>
@@ -64,5 +64,5 @@
 
   <text x="40" y="620" font-family="Arial, Helvetica, sans-serif" font-size="13" fill="#52657c">Extension methods never run on the event thread; suite events are queued to the extension's own thread.</text>
   <text x="40" y="644" font-family="Arial, Helvetica, sans-serif" font-size="13" fill="#52657c">Suite-wide settings live in Java user preferences; the project file keeps project-specific settings.</text>
-  <text x="40" y="668" font-family="Arial, Helvetica, sans-serif" font-size="13" fill="#52657c">Traffic bodies and WebSocket payloads stream to disk under ~/.opensuite so long sessions stay bounded.</text>
+  <text x="40" y="668" font-family="Arial, Helvetica, sans-serif" font-size="13" fill="#52657c">Traffic bodies and WebSocket payloads stream to disk under ~/.osertsuite so long sessions stay bounded.</text>
 </svg>

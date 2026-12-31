@@ -9,7 +9,7 @@ proxy, and compares the browser's own Navigation Timing and Resource Timing.
 tools/bench/run.sh                                     # page, warm and listener scenarios, 30 samples each
 tools/bench/run.sh --list                              # the scenarios
 tools/bench/run.sh --scenarios download,posts --samples 20
-tools/bench/run.sh --tuning fast=opensuite.proxy.respondFirst:true,opensuite.http.idlePerHost:8
+tools/bench/run.sh --tuning fast=osertsuite.proxy.respondFirst:true,osertsuite.http.idlePerHost:8
 ```
 
 Options: `--samples N` (30), `--warmup N` (3), `--scenarios a,b`, `--tuning NAME=key:value;key:value` (repeatable; a `,` separates too when no value holds a comma),

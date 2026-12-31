@@ -1,4 +1,4 @@
-# Maintaining Open Suite
+# Maintaining OSERT Suite
 
 Notes for building, releasing, and picking the project back up on a fresh clone.
 For contributing changes, see [CONTRIBUTING.md](CONTRIBUTING.md); for the bundled
@@ -23,7 +23,7 @@ re-run the matching fetch script.
 ## Build and run
 
 ```
-./build.sh      # lean dev jar  -> dist/opensuite.jar
+./build.sh      # lean dev jar  -> dist/osertsuite.jar
 ./run.sh        # launch the dev jar (auto HiDPI scale; ./run.sh 2 to force)
 ./test.sh       # run the test suite
 ```
@@ -35,13 +35,13 @@ CONTRIBUTING.md says which they are.
 ## Roadmap
 
 `ROADMAP.md` is generated, never edited by hand. Its single source is the registry
-of not-yet-implemented features in `src/opensuite/ui/Unbuilt.java`, which also
+of not-yet-implemented features in `src/osertsuite/ui/Unbuilt.java`, which also
 drives the Roadmap tab under Discover.
 After changing the registry, rebuild and regenerate the file:
 
 ```
 ./build.sh
-java -cp build opensuite.ui.Unbuilt ROADMAP.md
+java -cp build osertsuite.ui.Unbuilt ROADMAP.md
 ```
 
 Commit the regenerated file with the change, so the repository and the interface
@@ -69,7 +69,7 @@ position for each platform, record the archives' sha256 in `tools/versions`
 and in `BrowserInstaller.java`, and run the smoke tests.
 
 Test a local build by hand (`./package-appimage.sh` makes
-`dist/opensuite-linux-x64.appimage`), commit and push, then:
+`dist/osert-suite-linux-x64.appimage`), commit and push, then:
 
 ```
 ./publish.sh <notes.md>               # drafts the release and starts the builds
@@ -97,23 +97,23 @@ Test a local build by hand (`./package-appimage.sh` makes
   or its digest is missing. Each build still prints its file's sha256 in its
   summary, to compare by eye.
 - The second command also signs the release. It writes `release.txt` (a first
-  line `open-suite <tag>`, then the lines of `SHA256SUMS`) and `release.txt.sig`,
+  line `osert-suite <tag>`, then the lines of `SHA256SUMS`) and `release.txt.sig`,
   the project's Ed25519 signature of it in Base64, and attaches both. The
-  application's check for a newer release (`opensuite.core.ReleaseCheck`) fetches
+  application's check for a newer release (`osertsuite.core.ReleaseCheck`) fetches
   these two files and believes nothing in the first until the signature holds
   against the key it carries. The private key is not kept on GitHub:
-  `OPENSUITE_SIGN_KEY` names its file on the machine that publishes, and a
+  `OSERTSUITE_SIGN_KEY` names its file on the machine that publishes, and a
   release is never first published without it. A run that has no key (the build
   that adds a late file) leaves the two files as they are; the next run with the
   key makes them again.
 - The second command refuses while a file is missing, makes the release public
   and latest, and verifies that the permanent links
-  `https://github.com/osert-org/open-suite/releases/latest/download/<file>`
+  `https://github.com/osert-org/osert-suite/releases/latest/download/<file>`
   resolve to the new tag.
 - When one file cannot be built for now (GitHub often has no Apple Silicon Mac
   free for hours, and a job that gets no machine is cancelled), publish the rest
   rather than hold a fix back:
-  `./publish.sh --publish <timestamp> --without opensuite-macos-arm64.dmg --why "GitHub had no Apple Silicon Mac free to build and test it."`
+  `./publish.sh --publish <timestamp> --without osert-suite-macos-arm64.dmg --why "GitHub had no Apple Silicon Mac free to build and test it."`
   The notes gain a `## Not here yet` section naming the file. The rest happens
   on GitHub: the macOS app workflow asks both kinds of Apple Silicon machine,
   `retry-macos-app.yml` starts it again every time no machine took the job (up
@@ -127,8 +127,8 @@ Test a local build by hand (`./package-appimage.sh` makes
 
 ### The macOS app
 
-A release carries two Mac disk images, `opensuite-macos-arm64.dmg` for Apple
-Silicon and `opensuite-macos-x64.dmg` for Intel, built and
+A release carries two Mac disk images, `osert-suite-macos-arm64.dmg` for Apple
+Silicon and `osert-suite-macos-x64.dmg` for Intel, built and
 attached by the release steps above. To build one outside a release, build it
 locally (below) or run the **macOS app** workflow (`.github/workflows/macos-app.yml`) by hand on
 GitHub: on an Apple Silicon runner and an Intel one, each fetches the pinned JDK, engine and
@@ -139,14 +139,14 @@ app is killed), and keeps its disk image as a workflow artifact. Left
 as it is, it never touches a release: download the artifact and attach it
 yourself. Or name a release in the workflow's "release" box (a draft is fine)
 and the tested image is attached to it straight from the runner. Set
-`OPENSUITE_BUILD` to the release tag when packaging, so the app carries the same
+`OSERTSUITE_BUILD` to the release tag when packaging, so the app carries the same
 build identifier as the AppImage.
 
 To build it locally on a Mac (the disk image is for the kind of Mac it is built on):
 
 ```
 ./fetch-zap.sh && ./fetch-browser.sh   # the Mac builds of the engine add-ons and Chromium
-./package-macos.sh                       # -> dist/opensuite-macos-arm64.dmg, or -x64.dmg on Intel
+./package-macos.sh                       # -> dist/osert-suite-macos-arm64.dmg, or -x64.dmg on Intel
 tools/smoke-test-macos.sh                # optional; turns on the REST API in your settings
 ```
 
@@ -159,14 +159,14 @@ Macs likewise pin `CHROMIUM_REVISION_MAC_X64`, the nearest `Mac` build.
 
 ### The Windows app
 
-The Windows zip, `opensuite-windows-x64.zip`, is built and attached by the
+The Windows zip, `osert-suite-windows-x64.zip`, is built and attached by the
 release steps above. To build one outside a release, build it in Git Bash on 64-bit Windows, or run the **Windows app** workflow
 (`.github/workflows/windows-app.yml`) by hand on GitHub: it fetches the pinned
 JDK, engine and browser, runs `./package-windows.sh`, runs
 `tools/smoke-test-windows.ps1` against the app (proxy over HTTP and HTTPS, a
 REST-started scan that must find a reflected XSS through the browser crawl, and
 no engine or browser left running once the app is killed), and keeps
-`opensuite-windows-x64.zip` as a workflow artifact. Left as it is, it never
+`osert-suite-windows-x64.zip` as a workflow artifact. Left as it is, it never
 touches a release: download the artifact, test it by hand and attach it
 yourself. Or name a release in the workflow's "release" box (a draft is fine)
 and the tested zip is attached to it straight from the runner.
@@ -175,26 +175,26 @@ To build it locally on Windows, in Git Bash:
 
 ```
 ./fetch-jdk.sh && ./fetch-zap.sh && ./fetch-browser.sh   # the Windows JDK and Chromium
-./package-windows.sh                                      # -> dist/opensuite-windows-x64.zip
+./package-windows.sh                                      # -> dist/osert-suite-windows-x64.zip
 powershell -ExecutionPolicy Bypass -File tools/smoke-test-windows.ps1   # optional; turns on the REST API in your settings
 ```
 
-The zip holds one folder, `OpenSuite`, with `OpenSuite.exe`, its Java runtime,
+The zip holds one folder, `OSERTSuite`, with `OSERTSuite.exe`, its Java runtime,
 the release jar and the browser. Nothing is installed: it runs from wherever it
 is unpacked. The program is not signed, so Windows SmartScreen asks once before
 the first start (More info > Run anyway). Windows pins its own Chromium revision
 (`CHROMIUM_REVISION_WINDOWS` in `tools/versions`), like the Mac.
 
 Three things differ on Windows, each in one place in the code. There is no
-shell for the engine's watchdog script, so `opensuite.engine.EngineGuardian`, a
+shell for the engine's watchdog script, so `osertsuite.engine.EngineGuardian`, a
 small Java process, holds the lifeline instead and does the same clean-up. The
-browser cannot be handed a private pipe, so Open Suite speaks to it over the
+browser cannot be handed a private pipe, so OSERT Suite speaks to it over the
 browser's own debugging socket, on this machine only, on a port the browser
 picks. And the CA key is kept to its owner through the file's access list.
 
-The icon, `icon/opensuite.ico`, is made from the PNGs in
-`src/opensuite/ui/icons/`; make it again if they change. Those PNGs are written
-by `opensuite.ui.AppIcon`, which draws the logo.
+The icon, `icon/osertsuite.ico`, is made from the PNGs in
+`src/osertsuite/ui/icons/`; make it again if they change. Those PNGs are written
+by `osertsuite.ui.AppIcon`, which draws the logo.
 
 ## Critical: AppImage portability (glibc)
 
@@ -214,7 +214,7 @@ Verify portability after building: every binary in the AppImage should require n
 newer than `GLIBC_2.17`:
 
 ```
-dist/opensuite-linux-x64.appimage --appimage-extract >/dev/null
+dist/osert-suite-linux-x64.appimage --appimage-extract >/dev/null
 find squashfs-root -type f \( -name '*.so*' -o -perm -u+x \) \
   -exec sh -c 'readelf -V "$1" 2>/dev/null | grep -oE "GLIBC_[0-9]+\.[0-9]+"' _ {} \; \
   | sort -V | tail -1
@@ -225,17 +225,17 @@ find squashfs-root -type f \( -name '*.so*' -o -perm -u+x \) \
 A few parts are non-obvious and worth knowing before changing them.
 
 **The scan engine runs as a separate process.** The release jar embeds the trimmed
-ZAP engine as a resource (`/opensuite/engine/engine.zip`, put there by
-`release.sh`). On first use `opensuite.engine.ZapEngine` extracts it once to
-`~/.opensuite/engine`, then launches it **headless as its own Java process** using
-the bundled runtime (`java.home/bin/java`). Open Suite never links ZAP in-process; it
-drives it over ZAP's local HTTP API (`opensuite.engine.ZapApi`, e.g.
+ZAP engine as a resource (`/osertsuite/engine/engine.zip`, put there by
+`release.sh`). On first use `osertsuite.engine.ZapEngine` extracts it once to
+`~/.osertsuite/engine`, then launches it **headless as its own Java process** using
+the bundled runtime (`java.home/bin/java`). OSERT Suite never links ZAP in-process; it
+drives it over ZAP's local HTTP API (`osertsuite.engine.ZapApi`, e.g.
 `http://127.0.0.1:8090`). This is why the bundled runtime must keep `bin/java` and
 a full module set: the engine is a second JVM, not a library call.
 
 **The engine is bound to the suite scope through a context.** Before each scan
-job, `opensuite.engine.ZapScanner.applyScope` rebuilds one engine context
-("Open Suite scope") from the current `Scope` rules, each rule turned into a
+job, `osertsuite.engine.ZapScanner.applyScope` rebuilds one engine context
+("OSERT Suite scope") from the current `Scope` rules, each rule turned into a
 whole-URL regex by `Scope.Rule.urlRegex`, flags it as the engine's scope, and
 starts the crawler, the AJAX crawler and the active scan inside it. The engine
 refuses a seed outside the context and never requests or attacks anything the
@@ -250,25 +250,25 @@ second scan carries on from where the first stopped.
 
 **The testing browser is bundled in the release.** Scans that crawl with a
 browser need it, so `package-appimage.sh` refuses to build without it and packs
-it under `usr/lib/browser`. `opensuite.proxy.EmbeddedBrowser` uses the Chromium
+it under `usr/lib/browser`. `osertsuite.proxy.EmbeddedBrowser` uses the Chromium
 found in the product `browser/` folder (populated by `fetch-browser.sh`; a plain
 jar run without one offers an in-app download) or one already on the system `PATH`. It launches with an isolated
-profile under `~/.opensuite/browser`, pointed at the proxy
+profile under `~/.osertsuite/browser`, pointed at the proxy
 (`--proxy-server=http://127.0.0.1:<port>`) and trusting the proxy CA, so TLS
 interception works with nothing to configure. It is launched with its own window
-class (`--class=opensuite-browser`), and `opensuite.proxy.BrowserDesktopEntry`
+class (`--class=osertsuite-browser`), and `osertsuite.proxy.BrowserDesktopEntry`
 installs a hidden desktop entry plus an icon set under `~/.local/share` that the
 desktop maps to that class. Panels that take the icon a window advertises
 itself (XFCE, Cinnamon, most X11 taskbars) ignore that mapping, so
-`opensuite.proxy.BrowserWindowIcon` also watches the browser process and rewrites
+`osertsuite.proxy.BrowserWindowIcon` also watches the browser process and rewrites
 the `_NET_WM_ICON` property of every window of that class, through `xprop`, as
-each one opens. Either way the taskbar shows Open Suite's own orange globe rather
+each one opens. Either way the taskbar shows OSERT Suite's own orange globe rather
 than the browser vendor's logo; only windows of that class are ever touched.
 The browser is launched with `--ozone-platform=x11` on purpose: from Chrome 140
 it picks Wayland automatically on a Wayland desktop, and as a native Wayland
 client it pushes its vendor icon to the compositor itself (Chrome 135+) and does
 not carry the class, so nothing above would attach. Through XWayland it does.
-The helper's activity is recorded in `~/.opensuite/browser/window-icon.log`.
+The helper's activity is recorded in `~/.osertsuite/browser/window-icon.log`.
 
 **The project is chosen before the main window exists.** `Main` shows
 `ProjectStartupDialog` with no owner, as a window of its own, and builds nothing
@@ -286,7 +286,7 @@ task (saved with it), and the dashboard draws the Summary's site list, the card'
 progress line and the site filter from it. A site the user skips is stopped where
 it is; one nothing could be fetched from is marked failed and the rest go on.
 
-**The memory figure is the whole of Open Suite, not the heap.** `core/MemoryUse` adds
+**The memory figure is the whole of OSERT Suite, not the heap.** `core/MemoryUse` adds
 the application's process, the engine's process tree, every other descendant process
 (the browsers) and the engine's working folder when that folder is on a filesystem
 held in memory (`tmpfs`). It reads proportional set size from `/proc`, so it is whole
@@ -294,17 +294,17 @@ on Linux only; elsewhere it falls back to the heap and the tooltip says so.
 
 **An extension loaded at run time runs on a thread of its own.** A jar added under
 Extensions > Installed is read, without being loaded, to find the one class that
-implements `opensuite.core.ToolModule`. `extensions/ExtensionLoader` then gives it a
+implements `osertsuite.core.ToolModule`. `extensions/ExtensionLoader` then gives it a
 class loader of its own, which tries its own jar and the library folder before the
-suite and takes `java.*` and `opensuite.*` from the suite, and a single thread,
-`opensuite-ext-<name>`, and calls every method of it there. The shell and the context
+suite and takes `java.*` and `osertsuite.*` from the suite, and a single thread,
+`osertsuite-ext-<name>`, and calls every method of it there. The shell and the context
 never hold the extension's object, only `GuardedModule`. A listener an extension
 registers is kept as a stand-in that offers each event to that thread from a queue of
 256, so an extension cannot hold a suite thread; a listener that runs for five seconds
 has the extension marked unresponsive, with new events paused until it is removed or
 resumed. An extension's saved state is checked against the project file's list of
 allowed classes when it is saved, since one class off that list keeps a project from
-opening. The list of extensions is `~/.opensuite/extensions.tsv`. Remove unregisters
+opening. The list of extensions is `~/.osertsuite/extensions.tsv`. Remove unregisters
 what the extension registered, interrupts its thread, waits five seconds and closes
 its loader; a thread that will not stop is left running, with its loader kept and its
 row kept to say so, until the thread has ended or the suite restarts.
@@ -316,16 +316,16 @@ by hand.
 
 **HiDPI scaling works by relaunching the JVM.** Java fixes `sun.java2d.uiScale` at
 startup, so the UI scales uniformly only if the factor is set before any window is
-built. `opensuite.ui.UiScale` picks the factor (the `-Dopensuite.scale` flag, else the
+built. `osertsuite.ui.UiScale` picks the factor (the `-Dosertsuite.scale` flag, else the
 saved preference, else a value detected from the screen) and, when it differs from
 the running JVM, relaunches a fresh JVM with the factor applied via
 `JAVA_TOOL_OPTIONS`. Inside the AppImage that relaunch is avoided: `AppRun` calls
-`Open Suite --print-scale` (a headless probe that prints the factor and exits) and
+`OSERT Suite --print-scale` (a headless probe that prints the factor and exits) and
 sets the scale up front, because relaunching would tear down the AppImage mount and
 kill the app.
 
 **A project file is one serialised object graph in a zip, and it is slimmed on the
-way out.** `opensuite.ui.StateIO` writes format version 6: the history, scope,
+way out.** `osertsuite.ui.StateIO` writes format version 6: the history, scope,
 settings, session state, organizer, issues, tool states and scan cards. Every
 version from 1 still opens. On write, `StateIO.historyToSave` filters the history
 by the `SaveOptions` (scope, tools) and calls `LogEntry.slim`: an entry tagged with
@@ -356,7 +356,7 @@ since a given one. That last view exists because the engine's own listing reads 
 whole history on every call and fails outright at the first record it cannot read
 back, which an audit rule produces now and then; the Logger and the request counts
 then stopped for the rest of the scan. Its version is
-`OPENSUITE_GATE_VERSION` in `tools/versions` and is part of the add-on's file name.
+`OSERTSUITE_GATE_VERSION` in `tools/versions` and is part of the add-on's file name.
 Raise it whenever the add-on's source changes: an engine unpacked by an earlier
 release is replaced only when the set of add-on files differs. The application
 asks the engine for the version (`ZapApi.gateVersion`) and does without a feature
@@ -364,7 +364,7 @@ the add-on in front of it does not have. The parts of the add-on with no engine 
 them (`GateRules`, `RuleSteps`) are compiled into the test suite by `test.sh`.
 
 **The build identifier is the jar manifest version.** `release.sh` stamps
-`Implementation-Version` with the UTC build timestamp; `opensuite.ui.Main.VERSION`
+`Implementation-Version` with the UTC build timestamp; `osertsuite.ui.Main.VERSION`
 reads it back (a dev build reports `dev`). It appears in the title bar and About
 box, and it is the release tag.
 
@@ -380,16 +380,16 @@ box, and it is the release tag.
   mainstream distributions from roughly 2014 onward.
 - **The testing browser is part of the release**, inside the AppImage. On systems
   that restrict unprivileged user namespaces (recent Ubuntu), it starts only once
-  Settings > Tools > Browser > "Allow Open Suite's browser to run without a sandbox" is ticked.
-- **Local state lives in `~/.opensuite/`** (the extracted engine, the browser
+  Settings > Tools > Browser > "Allow OSERT Suite's browser to run without a sandbox" is ticked.
+- **Local state lives in `~/.osertsuite/`** (the extracted engine, the browser
   profile, saved settings). Deleting it returns the app to first-run behaviour.
 
 ## Where things are
 
-- `src/opensuite/` - application source (Java)
-- `engine-addon/` - Open Suite's own add-on for the scan engine
+- `src/osertsuite/` - application source (Java)
+- `engine-addon/` - OSERT Suite's own add-on for the scan engine
 - `tests/` - the test suite, run by `./test.sh`
-- `icon/opensuite.svg`, `src/opensuite/ui/icons/` - the logo (README, launcher, app window)
+- `icon/osertsuite.svg`, `src/osertsuite/ui/icons/` - the logo (README, launcher, app window)
 - `docs/` - the GitHub Pages site (`index.md`) and README screenshots (`images/`)
 - `tools/versions` - pinned versions of the JDK, ZAP engine, testing browser and vendored libraries
 - `lib/` - vendored compile-time libraries (BouncyCastle, Brotli decoder)

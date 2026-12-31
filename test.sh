@@ -26,23 +26,23 @@ rm -rf build && mkdir -p build
 APP_SRCS=(); while IFS= read -r f; do APP_SRCS+=("$f"); done < <(find src -name '*.java')
 javac -nowarn -d build -cp "lib/*${S}build" "${APP_SRCS[@]}"
 # The SQL injection lists are data files beside their classes.
-mkdir -p build/opensuite/intruder/sqli
-cp src/opensuite/intruder/sqli/*.txt build/opensuite/intruder/sqli/
-mkdir -p build/opensuite/intruder/lists
-cp src/opensuite/intruder/lists/*.txt build/opensuite/intruder/lists/
-mkdir -p build/opensuite/proxy/addons
-cp -r src/opensuite/proxy/addons/. build/opensuite/proxy/addons/
-mkdir -p build/opensuite/i18n
-cp src/opensuite/i18n/*.properties build/opensuite/i18n/ 2>/dev/null || true
+mkdir -p build/osertsuite/intruder/sqli
+cp src/osertsuite/intruder/sqli/*.txt build/osertsuite/intruder/sqli/
+mkdir -p build/osertsuite/intruder/lists
+cp src/osertsuite/intruder/lists/*.txt build/osertsuite/intruder/lists/
+mkdir -p build/osertsuite/proxy/addons
+cp -r src/osertsuite/proxy/addons/. build/osertsuite/proxy/addons/
+mkdir -p build/osertsuite/i18n
+cp src/osertsuite/i18n/*.properties build/osertsuite/i18n/ 2>/dev/null || true
 
 echo "Compiling tests..."
 rm -rf build-tests && mkdir -p build-tests
 TEST_SRCS=(); while IFS= read -r f; do TEST_SRCS+=("$f"); done < <(find tests -name '*.java')
-# The engine add-on's own rules have no engine in them, so they are tested here against what Open Suite writes for them.
-TEST_SRCS+=("engine-addon/opensuite/gate/GateRules.java" "engine-addon/opensuite/gate/RuleSteps.java" "engine-addon/opensuite/gate/Outcomes.java" "engine-addon/opensuite/gate/PointPolicy.java" "engine-addon/opensuite/gate/PointFailures.java" "engine-addon/opensuite/gate/ArrayPoints.java" "engine-addon/opensuite/gate/NestedJson.java" "engine-addon/opensuite/gate/Relocation.java" "engine-addon/opensuite/gate/RecordWalk.java")
+# The engine add-on's own rules have no engine in them, so they are tested here against what OSERT Suite writes for them.
+TEST_SRCS+=("engine-addon/osertsuite/gate/GateRules.java" "engine-addon/osertsuite/gate/RuleSteps.java" "engine-addon/osertsuite/gate/Outcomes.java" "engine-addon/osertsuite/gate/PointPolicy.java" "engine-addon/osertsuite/gate/PointFailures.java" "engine-addon/osertsuite/gate/ArrayPoints.java" "engine-addon/osertsuite/gate/NestedJson.java" "engine-addon/osertsuite/gate/Relocation.java" "engine-addon/osertsuite/gate/RecordWalk.java")
 javac -nowarn -d build-tests -cp "lib/*${S}build" "${TEST_SRCS[@]}"
-mkdir -p build-tests/opensuite/i18n
-cp tests/opensuite/i18n/*.properties build-tests/opensuite/i18n/ 2>/dev/null || true
+mkdir -p build-tests/osertsuite/i18n
+cp tests/osertsuite/i18n/*.properties build-tests/osertsuite/i18n/ 2>/dev/null || true
 
 echo "Running tests..."
 echo
@@ -60,4 +60,4 @@ if command -v cygpath >/dev/null 2>&1; then PREFS="$(cygpath -m "$PREFS")"; fi
 # Temporary files the tests make go under the same folder, so a run leaves
 # nothing behind in the system's temporary folder.
 mkdir -p "$PREFS/tmp"
-java -Djava.io.tmpdir="$PREFS/tmp" -Dopensuite.fontSize=11 -Dopensuite.test.inMemorySettings=true -Djava.util.prefs.PreferencesFactory=opensuite.testkit.MemoryPreferences -cp "lib/*${S}build${S}build-tests" RunTests
+java -Djava.io.tmpdir="$PREFS/tmp" -Dosertsuite.fontSize=11 -Dosertsuite.test.inMemorySettings=true -Djava.util.prefs.PreferencesFactory=osertsuite.testkit.MemoryPreferences -cp "lib/*${S}build${S}build-tests" RunTests

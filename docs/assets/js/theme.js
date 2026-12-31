@@ -1,7 +1,7 @@
 (function () {
   'use strict';
 
-  var STORAGE_KEY = 'opensuite-theme';
+  var STORAGE_KEY = 'osertsuite-theme';
   var root = document.documentElement;
   var buttons = document.querySelectorAll('.theme-switch [data-theme-option]');
   var mediaQuery = null;

@@ -1,10 +1,10 @@
 # Roadmap
 
-Open Suite is developed in the open. Each feature below is present in the interface but not yet implemented. To implement one, open a pull request on [the main project](https://github.com/osert-org/open-suite). Accepted work is merged with full credit. To discuss a feature or request prioritisation, [open an issue](https://github.com/osert-org/open-suite/issues).
+OSERT Suite is developed in the open. Each feature below is present in the interface but not yet implemented. To implement one, open a pull request on [the main project](https://github.com/osert-org/osert-suite). Accepted work is merged with full credit. To discuss a feature or request prioritisation, [open an issue](https://github.com/osert-org/osert-suite/issues).
 
 Reference codes are stable: quote one in an issue or pull request title. Large features are split so that each entry can be completed independently.
 
-This file is generated from the registry in `src/opensuite/ui/Unbuilt.java`, which also drives the Roadmap tab under Discover; do not edit it by hand.
+This file is generated from the registry in `src/osertsuite/ui/Unbuilt.java`, which also drives the Roadmap tab under Discover; do not edit it by hand.
 
 ## Proxy
 
@@ -21,7 +21,7 @@ This file is generated from the registry in `src/opensuite/ui/Unbuilt.java`, whi
 
 ## Message editor
 
-The marks at the right of Pretty, Raw and Hex above every message. In the code they are made in `buildToolbar` of `src/opensuite/ui/MessageEditor.java`.
+The marks at the right of Pretty, Raw and Hex above every message. In the code they are made in `buildToolbar` of `src/osertsuite/ui/MessageEditor.java`.
 
 | Feature | Reference |
 |---|---|
@@ -29,7 +29,7 @@ The marks at the right of Pretty, Raw and Hex above every message. In the code t
 
 ## Scan configuration
 
-All of these are on one page: Dashboard > New scan > Scan configuration, with Custom chosen in the list. Each entry names the page in the list on the left, then the section. The controls are there but greyed out. In the code the page is `src/opensuite/dashboard/ScanConfigPanel.java`, and its `notYet(...)` call lists the greyed controls.
+All of these are on one page: Dashboard > New scan > Scan configuration, with Custom chosen in the list. Each entry names the page in the list on the left, then the section. The controls are there but greyed out. In the code the page is `src/osertsuite/dashboard/ScanConfigPanel.java`, and its `notYet(...)` call lists the greyed controls.
 
 | Feature | Reference |
 |---|---|

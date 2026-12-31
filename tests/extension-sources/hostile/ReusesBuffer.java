@@ -1,10 +1,10 @@
 package hostile;
 
-import opensuite.core.ExtensionHooks;
-import opensuite.core.HttpMessage;
-import opensuite.core.HttpService;
-import opensuite.core.SuiteContext;
-import opensuite.core.ToolModule;
+import osertsuite.core.ExtensionHooks;
+import osertsuite.core.HttpMessage;
+import osertsuite.core.HttpService;
+import osertsuite.core.SuiteContext;
+import osertsuite.core.ToolModule;
 
 import javax.swing.JLabel;
 

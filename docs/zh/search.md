@@ -1,7 +1,7 @@
 ---
 layout: default
 title: 搜索文档
-description: 在浏览器本地搜索 Open Suite 文档的每一个页面，包括中文和英文页面。
+description: 在浏览器本地搜索 OSERT Suite 文档的每一个页面，包括中文和英文页面。
 search-exclude: true
 ---
 

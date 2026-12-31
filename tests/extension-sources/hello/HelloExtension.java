@@ -1,16 +1,16 @@
 package hello;
 
-import opensuite.core.SuiteContext;
-import opensuite.core.ToolModule;
-import opensuite.ui.Ui;
+import osertsuite.core.SuiteContext;
+import osertsuite.core.ToolModule;
+import osertsuite.ui.Ui;
 
 import javax.swing.*;
 import java.awt.BorderLayout;
 import java.io.Serializable;
 
 /**
- * The smallest extension Open Suite can load from a jar: one tab, a Send to
- * entry, and a little saved state. Its package is outside {@code opensuite.}
+ * The smallest extension OSERT Suite can load from a jar: one tab, a Send to
+ * entry, and a little saved state. Its package is outside {@code osertsuite.}
  * on purpose: an extension jar carries no class of the suite's, and the test
  * that loads this one checks that it does not.
  */

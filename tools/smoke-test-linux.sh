@@ -11,11 +11,11 @@
 # it ends. While it runs the API is open on this machine, so it is still meant
 # for a throwaway machine such as a CI runner. It needs a display: the workflow
 # gives it a virtual one. Usage:
-#   tools/smoke-test-linux.sh [path/to/opensuite-linux-<x64|arm64>.appimage]
+#   tools/smoke-test-linux.sh [path/to/osert-suite-linux-<x64|arm64>.appimage]
 set -euo pipefail
 DIR="$(cd "$(dirname "$0")/.." && pwd)"
 case "$(uname -m)" in aarch64) NAME=arm64 ;; *) NAME=x64 ;; esac
-APP="${1:-$DIR/dist/opensuite-linux-$NAME.appimage}"
+APP="${1:-$DIR/dist/osert-suite-linux-$NAME.appimage}"
 JAVA="$DIR/jdk/bin/java"
 # A CI runner has no FUSE: the AppImage unpacks itself and runs from there.
 export APPIMAGE_EXTRACT_AND_RUN=1
@@ -33,12 +33,12 @@ cleanup() {
 }
 trap cleanup EXIT
 # The app itself, not the AppImage's own small starter in front of it.
-app_pids() { pgrep -f 'usr/bin/OpenSuite' || true; }
+app_pids() { pgrep -f 'usr/bin/OSERTSuite' || true; }
 # On a failure: what the scan said of itself, what the target was asked for, and what the engine logged about its browser.
 report() {
     echo "--- the scan"; curl -s "http://127.0.0.1:1337/v0.1/scan/1" 2>/dev/null || true; echo
     [ -f "$WORK/target.log" ] && { echo "--- requests the target received"; sort -u "$WORK/target.log" | head -40; }
-    for log in "$HOME"/.opensuite/engine/work/run-*/zap.log; do
+    for log in "$HOME"/.osertsuite/engine/work/run-*/zap.log; do
         [ -f "$log" ] || continue
         echo "--- the engine on its browser crawl ($log)"
         grep -iE 'ajax|selenium|webdriver|chrom|browser| WARN | ERROR ' "$log" | tail -60 || true
@@ -51,7 +51,7 @@ ok() { echo "ok   $*"; }
 headless_checks() {
     local ready="" via="" status=""
     for _ in $(seq 1 120); do
-        ready="$(grep -m1 '^opensuite-headless-ready' "$WORK/headless.log" || true)"
+        ready="$(grep -m1 '^osertsuite-headless-ready' "$WORK/headless.log" || true)"
         [ -n "$ready" ] && break
         sleep 1
     done
@@ -122,7 +122,7 @@ curl -fs -o /dev/null http://127.0.0.1:8765/ || fail "the test target did not st
 
 cat > "$WORK/Prefs.java" <<'EOF'
 public class Prefs { public static void main(String[] a) throws Exception {
-    var p = java.util.prefs.Preferences.userRoot().node("opensuite.v1");
+    var p = java.util.prefs.Preferences.userRoot().node("osertsuite.v1");
     String[] keys = { "rest.running", "rest.noKey" };
     if (a.length == 3 && a[0].equals("back")) {
         // What each held before the test, or - for nothing.
@@ -136,7 +136,7 @@ EOF
 REST_WAS="$("$JAVA" "$WORK/Prefs.java" | tail -1)"
 
 # A project on the command line skips the startup dialog.
-"$APP" "$WORK/smoke.osuite" >"$WORK/app.log" 2>&1 &
+"$APP" "$WORK/smoke.osertsuite" >"$WORK/app.log" 2>&1 &
 APP_PID=$!
 for _ in $(seq 1 90); do curl -fs "$REST/" >/dev/null 2>&1 && break; sleep 2; done
 curl -fs "$REST/" >/dev/null || { cat "$WORK/app.log"; fail "the app did not start its REST API"; }
@@ -157,12 +157,12 @@ if [ "$via" != 200 ]; then
 fi
 ok "HTTP through the proxy"
 # The proxy carries traffic a few seconds before the app's own pages
-# (http://opensuite/) answer through it, so wait for those as well.
+# (http://osertsuite/) answer through it, so wait for those as well.
 for _ in $(seq 1 60); do
-    curl -fs -x http://127.0.0.1:8080 http://opensuite/cert/der -o "$WORK/ca.der" && break
+    curl -fs -x http://127.0.0.1:8080 http://osertsuite/cert/der -o "$WORK/ca.der" && break
     sleep 1
 done
-[ -s "$WORK/ca.der" ] || fail "the proxy's CA certificate at http://opensuite/cert/der"
+[ -s "$WORK/ca.der" ] || fail "the proxy's CA certificate at http://osertsuite/cert/der"
 openssl x509 -inform der -in "$WORK/ca.der" -out "$WORK/ca.pem"
 [ "$(curl -s -o /dev/null -w '%{http_code}' --cacert "$WORK/ca.pem" -x http://127.0.0.1:8080 https://example.com/)" = 200 ] \
     || fail "HTTPS through the proxy, trusting its CA"
@@ -190,12 +190,12 @@ ok "a page and the form that posts to its address were both audited"
 grep -q '^/js-only-page' "$WORK/target.log" || fail "the browser crawl did not reach the page only script links to"
 ok "browser crawl reached the script-only page"
 
-ENGINE="$(pgrep -f "$HOME/.opensuite/engine/zap-" || true)"
+ENGINE="$(pgrep -f "$HOME/.osertsuite/engine/zap-" || true)"
 [ -n "$ENGINE" ] || fail "no engine process found"
 [ -n "$(app_pids)" ] || fail "no app process found"
 app_pids | xargs -r kill -9; APP_PID=""
 for _ in $(seq 1 30); do
-    left="$(pgrep -f "$HOME/.opensuite/engine/zap-|usr/lib/browser/" || true)"
+    left="$(pgrep -f "$HOME/.osertsuite/engine/zap-|usr/lib/browser/" || true)"
     [ -z "$left" ] && break
     sleep 1
 done
@@ -203,16 +203,16 @@ done
 ok "engine and browsers ended with the app"
 
 # The same program with no window: --headless, and no display for it to fall back on.
-env -u DISPLAY -u WAYLAND_DISPLAY "$APP" --headless "$WORK/headless.osuite" >"$WORK/headless.log" 2>&1 &
+env -u DISPLAY -u WAYLAND_DISPLAY "$APP" --headless "$WORK/headless.osertsuite" >"$WORK/headless.log" 2>&1 &
 APP_PID=$!
 headless_checks
 app_pids | xargs -r kill -TERM; APP_PID=""
 for _ in $(seq 1 60); do [ -z "$(app_pids)" ] && break; sleep 1; done
 [ -z "$(app_pids)" ] || fail "the headless start did not end on the stop signal"
-[ -s "$WORK/headless.osuite" ] || fail "the headless start left no project file"
+[ -s "$WORK/headless.osertsuite" ] || fail "the headless start left no project file"
 ok "headless: stopped on the stop signal, project saved"
 for _ in $(seq 1 30); do
-    left="$(pgrep -f "$HOME/.opensuite/engine/zap-|usr/lib/browser/" || true)"
+    left="$(pgrep -f "$HOME/.osertsuite/engine/zap-|usr/lib/browser/" || true)"
     [ -z "$left" ] && break
     sleep 1
 done

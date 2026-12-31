@@ -9,7 +9,7 @@ import java.util.zip.*;
  * Removes the AI-assisted part from an engine add-on: the AI-assisted login of
  * the authentication add-on, and the AI import of the API definitions add-on.
  *
- * Open Suite ships no AI features. Each of these add-ons carries an
+ * OSERT Suite ships no AI features. Each of these add-ons carries an
  * optional one; switching it off is not enough for networks where such code is
  * not allowed at all, so it is taken out of the file: its classes, the window
  * that offers it, its help pages, its messages, and its entry and change notes in

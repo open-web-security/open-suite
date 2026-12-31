@@ -1,6 +1,6 @@
 ---
 layout: default
-title: Open Suite
+title: OSERT Suite
 description: Free and open-source web security testing - an intercepting proxy and web application security testing suite with Repeater, Intruder and Collaborator, powered by the ZAP engine.
 ---
 
@@ -8,18 +8,18 @@ description: Free and open-source web security testing - an intercepting proxy a
   <div class="wrap hero-inner">
     <div>
       <p class="sub">Free and open-source web security testing</p>
-      <h1>Open Suite</h1>
+      <h1>OSERT Suite</h1>
       <p class="lead">An intercepting proxy and a complete web application security workspace. Capture traffic, explore a site, replay requests and run a crawl-and-audit scan, all in one window and all under the AGPL.</p>
       <div class="cta">
-        <a class="btn btn-primary" href="{{ site.baseurl }}/download/">Download Open Suite</a>
+        <a class="btn btn-primary" href="{{ site.baseurl }}/download/">Download OSERT Suite</a>
         <a class="btn btn-ghost" href="{{ site.baseurl }}/docs/getting-started/">Get started</a>
-        <a class="btn btn-ghost" href="https://github.com/osert-org/open-suite">View on GitHub</a>
+        <a class="btn btn-ghost" href="https://github.com/osert-org/osert-suite">View on GitHub</a>
       </div>
       <p class="hero-note">One self-contained download per system. Java, the ZAP engine and the testing browser are bundled inside.</p>
     </div>
     <div class="hshot">
       <a href="{{ site.baseurl }}/images/dashboard.png">
-        <img src="{{ site.baseurl }}/images/dashboard.png" alt="Open Suite dashboard showing a finished crawl, a running audit and a table of findings" width="1920" height="1080">
+        <img src="{{ site.baseurl }}/images/dashboard.png" alt="OSERT Suite dashboard showing a finished crawl, a running audit and a table of findings" width="1920" height="1040">
       </a>
     </div>
   </div>
@@ -28,7 +28,7 @@ description: Free and open-source web security testing - an intercepting proxy a
 <section class="osband" id="software-freedom">
   <div class="wrap">
     <h2>Free and open source</h2>
-    <p>Open Suite is released under the GNU AGPL v3.0. There is no paid tier and no feature gate, and the tools you use are the tools anyone can read and improve.</p>
+    <p>OSERT Suite is released under the GNU AGPL v3.0. There is no paid tier and no feature gate, and the tools you use are the tools anyone can read and improve.</p>
     <div class="os-logos">
       <a href="https://www.fsf.org/"><img src="{{ site.baseurl }}/images/orgs/fsf.png" alt="Free Software Foundation" loading="lazy"></a>
       <a href="https://www.opensource.org/"><img src="{{ site.baseurl }}/images/orgs/osi.svg" alt="Open Source Initiative" loading="lazy"></a>
@@ -46,7 +46,7 @@ description: Free and open-source web security testing - an intercepting proxy a
     <div class="grid">
       <div class="shot">
         <a href="{{ site.baseurl }}/images/target.png">
-          <img src="{{ site.baseurl }}/images/target.png" alt="Open Suite target tab with a site map tree and the scope controls" width="1920" height="1080" loading="lazy">
+          <img src="{{ site.baseurl }}/images/target.png" alt="OSERT Suite target tab with a site map tree and the scope controls" width="1920" height="1040" loading="lazy">
         </a>
       </div>
       <ul class="checks">
@@ -58,7 +58,7 @@ description: Free and open-source web security testing - an intercepting proxy a
         <li>{% include check.html %}<div><strong>Newest first, everywhere.</strong><span>History, logger, intruder results and collaborator interactions show what just happened at the top.</span></div></li>
         <li>{% include check.html %}<div><strong>One self-contained file.</strong><span>Every release carries its own Java runtime, scan engine and testing browser.</span></div></li>
         <li>{% include check.html %}<div><strong>Open and hackable.</strong><span>AGPL v3.0, with a documented tool contract and Java extensions loaded from a jar.</span></div></li>
-        <li>{% include check.html %}<div><strong>Built in the open.</strong><span>The code, the issues, every release and a public <a href="https://github.com/osert-org/open-suite/blob/main/ROADMAP.md">roadmap</a> are on GitHub.</span></div></li>
+        <li>{% include check.html %}<div><strong>Built in the open.</strong><span>The code, the issues, every release and a public <a href="https://github.com/osert-org/osert-suite/blob/main/ROADMAP.md">roadmap</a> are on GitHub.</span></div></li>
       </ul>
     </div>
   </div>
@@ -72,12 +72,12 @@ description: Free and open-source web security testing - an intercepting proxy a
     </div>
     <div class="gallery">
       <a class="card" href="{{ site.baseurl }}/images/target.png">
-        <img src="{{ site.baseurl }}/images/target.png" alt="Site map tree with filtered hosts and issue counts" width="1920" height="1080" loading="lazy">
+        <img src="{{ site.baseurl }}/images/target.png" alt="Site map tree with filtered hosts and issue counts" width="1920" height="1040" loading="lazy">
         <span class="cap"><b>Target</b><span>The site map, filters and suite-wide scope that keeps every tool and scan bounded.</span></span>
       </a>
       <a class="card" href="{{ site.baseurl }}/images/logger.png">
-        <img src="{{ site.baseurl }}/images/logger.png" alt="Logger table listing requests made by the application and the scan engine" width="1920" height="1080" loading="lazy">
-        <span class="cap"><b>Logger</b><span>Every request Open Suite and the scan engine make, newest first and tagged by tool.</span></span>
+        <img src="{{ site.baseurl }}/images/logger.png" alt="Logger table listing requests made by the application and the scan engine" width="1920" height="1040" loading="lazy">
+        <span class="cap"><b>Logger</b><span>Every request OSERT Suite and the scan engine make, newest first and tagged by tool.</span></span>
       </a>
     </div>
   </div>
@@ -109,8 +109,8 @@ description: Free and open-source web security testing - an intercepting proxy a
     <div class="steps">
       <h3>From the terminal (Linux AppImage)</h3>
       <p>Fetch and start the latest Linux AppImage with one command. The permanent link always serves the newest release.</p>
-      <pre class="copy"><code>f=opensuite-linux-x64.appimage \
-  &amp;&amp; wget https://github.com/osert-org/open-suite/releases/latest/download/$f \
+      <pre class="copy"><code>f=osert-suite-linux-x64.appimage \
+  &amp;&amp; wget https://github.com/osert-org/osert-suite/releases/latest/download/$f \
   &amp;&amp; chmod +x $f \
   &amp;&amp; ./$f</code><button type="button" aria-label="Copy the command">Copy</button></pre>
       <p class="hero-note">Prefer step-by-step instructions? Read <a href="{{ site.baseurl }}/docs/getting-started/">getting started</a> or the <a href="{{ site.baseurl }}/download/">downloads and verification guide</a>.</p>
@@ -125,12 +125,12 @@ description: Free and open-source web security testing - an intercepting proxy a
       <p>Short answers to the questions people ask most. The <a href="{{ site.baseurl }}/docs/faq/">full FAQ</a> goes into more detail.</p>
     </div>
     <div class="faq">
-      <details><summary>What is Open Suite for?</summary><p>Open Suite offers an intercepting-proxy workflow with Proxy, Repeater, Intruder, Collaborator, Sequencer, Decoder and Comparer, under the AGPL v3.0 with no paid tier. Open Suite is an independent, community-built project.</p></details>
-      <details><summary>How is this different from ZAP?</summary><p>Open Suite uses the ZAP engine for crawling and scanning and puts a proxy-first interface on top of it. All detection comes from ZAP.</p></details>
+      <details><summary>What is OSERT Suite for?</summary><p>OSERT Suite offers an intercepting-proxy workflow with Proxy, Repeater, Intruder, Collaborator, Sequencer, Decoder and Comparer, under the AGPL v3.0 with no paid tier. OSERT Suite is an independent, community-built project.</p></details>
+      <details><summary>How is this different from ZAP?</summary><p>OSERT Suite uses the ZAP engine for crawling and scanning and puts a proxy-first interface on top of it. All detection comes from ZAP.</p></details>
       <details><summary>Which platforms are supported?</summary><p>64-bit Linux through an AppImage, macOS (Apple Silicon or Intel) through a disk image, and 64-bit Windows through a portable zip. Each bundles its own runtime, engine and browser. There are no Linux ARM64, Intel Mac or 32-bit builds yet.</p></details>
-      <details><summary>Does anything need installing?</summary><p>No. Java, the scan engine and the testing browser are inside each download. On macOS you drag the app to Applications; on Windows you unpack the zip and run OpenSuite.exe.</p></details>
-      <details><summary>Is it really free?</summary><p>Yes. Open Suite is released under the GNU AGPL v3.0. Every capability is open, with nothing reserved for a paid edition.</p></details>
-      <details><summary>How can I contribute?</summary><p>Changes come in as pull requests from a fork. Read <a href="https://github.com/osert-org/open-suite/blob/main/CONTRIBUTING.md">CONTRIBUTING.md</a> and pick an item from the <a href="https://github.com/osert-org/open-suite/blob/main/ROADMAP.md">public roadmap</a>.</p></details>
+      <details><summary>Does anything need installing?</summary><p>No. Java, the scan engine and the testing browser are inside each download. On macOS you drag the app to Applications; on Windows you unpack the zip and run OSERTSuite.exe.</p></details>
+      <details><summary>Is it really free?</summary><p>Yes. OSERT Suite is released under the GNU AGPL v3.0. Every capability is open, with nothing reserved for a paid edition.</p></details>
+      <details><summary>How can I contribute?</summary><p>Changes come in as pull requests from a fork. Read <a href="https://github.com/osert-org/osert-suite/blob/main/CONTRIBUTING.md">CONTRIBUTING.md</a> and pick an item from the <a href="https://github.com/osert-org/osert-suite/blob/main/ROADMAP.md">public roadmap</a>.</p></details>
     </div>
   </div>
 </section>

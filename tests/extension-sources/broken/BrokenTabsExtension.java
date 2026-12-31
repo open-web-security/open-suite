@@ -1,7 +1,7 @@
 package broken;
 
-import opensuite.core.SuiteContext;
-import opensuite.core.ToolModule;
+import osertsuite.core.SuiteContext;
+import osertsuite.core.ToolModule;
 
 /**
  * An extension whose load stops half way: it declares a sink, which the loader

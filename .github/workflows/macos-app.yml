@@ -49,7 +49,7 @@ jobs:
     timeout-minutes: 60
     env:
       # The app shows its version; for a release that is the release's name.
-      OPENSUITE_BUILD: ${{ inputs.release }}
+      OSERTSUITE_BUILD: ${{ inputs.release }}
     steps:
       # A file that is already on the release is left alone: the other machine
       # got there first, or this is a second try after only one image was missing.
@@ -60,7 +60,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           RELEASE: ${{ inputs.release }}
-          NAME: opensuite-macos-${{ matrix.arch }}.dmg
+          NAME: osert-suite-macos-${{ matrix.arch }}.dmg
         run: |
           if gh release view "$RELEASE" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name' | grep -qx "$NAME"; then
             echo "$NAME is already attached to $RELEASE: nothing to build" | tee -a "$GITHUB_STEP_SUMMARY"
@@ -76,7 +76,7 @@ jobs:
         if: steps.have.outputs.skip != 'true'
         run: ./fetch-jdk.sh && ./fetch-zap.sh && ./fetch-browser.sh
 
-      - name: Package OpenSuite.app and the disk image
+      - name: Package OSERTSuite.app and the disk image
         if: steps.have.outputs.skip != 'true'
         run: ./package-macos.sh
 
@@ -88,8 +88,8 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always() && steps.have.outputs.skip != 'true'
         with:
-          name: opensuite-macos-${{ matrix.arch }}-${{ matrix.runner }}
-          path: dist/opensuite-macos-${{ matrix.arch }}.dmg
+          name: osert-suite-macos-${{ matrix.arch }}-${{ matrix.runner }}
+          path: dist/osert-suite-macos-${{ matrix.arch }}.dmg
           retention-days: 14
 
       # Never replaces a file: a checksum may already have been published for it.
@@ -99,7 +99,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           RELEASE: ${{ inputs.release }}
-          NAME: opensuite-macos-${{ matrix.arch }}.dmg
+          NAME: osert-suite-macos-${{ matrix.arch }}.dmg
         run: |
           DMG="dist/$NAME"
           expected="$(gh release view "$RELEASE" --repo "$GITHUB_REPOSITORY" --json targetCommitish --jq '.targetCommitish')"
@@ -135,14 +135,14 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           RELEASE: ${{ inputs.release }}
-          OPENSUITE_REPO: ${{ github.repository }}
+          OSERTSUITE_REPO: ${{ github.repository }}
         run: |
           gh release view "$RELEASE" --repo "$GITHUB_REPOSITORY" --json isDraft,body,assets > release.json
           state="$(python3 - <<'PY'
           import json, re
           r = json.load(open("release.json"))
-          want = ["opensuite-linux-x64.appimage", "opensuite-macos-arm64.dmg", "opensuite-macos-x64.dmg",
-                  "opensuite-windows-x64.zip", "opensuite-linux-arm64.appimage"]
+          want = ["osert-suite-linux-x64.appimage", "osert-suite-macos-arm64.dmg", "osert-suite-macos-x64.dmg",
+                  "osert-suite-windows-x64.zip", "osert-suite-linux-arm64.appimage"]
           have = {a["name"] for a in r["assets"]}
           if r["isDraft"]: print("draft")
           elif not re.search(r"^## Not here yet", r["body"] or "", re.M): print("complete")

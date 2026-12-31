@@ -1,4 +1,4 @@
-# End-to-end check of a built Open Suite on Windows, as the Windows app workflow
+# End-to-end check of a built OSERT Suite on Windows, as the Windows app workflow
 # runs it: the app starts with a new project, the proxy carries HTTP and HTTPS,
 # a scan through the REST API crawls with the browser and finds a reflected XSS
 # in a small local target, and when the app is killed the engine and every
@@ -9,13 +9,13 @@
 # as it runs, and puts the two settings back as they were when it ends. While it
 # runs the API is open on this machine, so it is still meant for a throwaway
 # machine such as a CI runner. Usage:
-#   powershell -ExecutionPolicy Bypass -File tools\smoke-test-windows.ps1 [path\to\OpenSuite]
-param([string]$App = (Join-Path (Split-Path -Parent $PSScriptRoot) 'build\windows\OpenSuite'))
+#   powershell -ExecutionPolicy Bypass -File tools\smoke-test-windows.ps1 [path\to\OSERTSuite]
+param([string]$App = (Join-Path (Split-Path -Parent $PSScriptRoot) 'build\windows\OSERTSuite'))
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 $App = (Resolve-Path $App).Path
 $Java = Join-Path $App 'runtime\bin\java.exe'
-$Work = Join-Path ([IO.Path]::GetTempPath()) ("opensuite-smoke-" + [Guid]::NewGuid().ToString('N'))
+$Work = Join-Path ([IO.Path]::GetTempPath()) ("osertsuite-smoke-" + [Guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Force $Work | Out-Null
 $target = $null
 # What the two REST settings held before the test, or - for nothing; nothing until the test has changed them.
@@ -40,7 +40,7 @@ function Fail($what) {
     if (Test-Path "$Work\target.log") { Write-Host "--- requests the target received"; Get-Content "$Work\target.log" -ErrorAction SilentlyContinue | Sort-Object -Unique | Select-Object -First 40 }
     Write-Host "--- what the crawl browser asked the target for, in order"
     if (Test-Path "$Work\browser.log") { Get-Content "$Work\browser.log" -ErrorAction SilentlyContinue | Select-Object -First 40 } else { Write-Host "(nothing: the browser never reached the target)" }
-    Get-ChildItem "$env:USERPROFILE\.opensuite\engine\work\run-*\zap.log" -ErrorAction SilentlyContinue | ForEach-Object {
+    Get-ChildItem "$env:USERPROFILE\.osertsuite\engine\work\run-*\zap.log" -ErrorAction SilentlyContinue | ForEach-Object {
         Write-Host "--- the engine on its browser crawl ($($_.FullName))"
         Select-String -Path $_.FullName -Pattern 'ajax|selenium|webdriver|chrom|browser|crawljax|candidate|state| WARN ' | Select-Object -First 80 | ForEach-Object { $_.Line }
     }
@@ -50,7 +50,7 @@ function Fail($what) {
 }
 function Code([string[]]$a) { $c = & curl.exe -s -o NUL -w '%{http_code}' @a 2>$null; if ($c) { $c } else { '000' } }
 
-if (-not (Test-Path "$App\OpenSuite.exe")) { Write-Host "FAIL: no app at $App"; exit 1 }
+if (-not (Test-Path "$App\OSERTSuite.exe")) { Write-Host "FAIL: no app at $App"; exit 1 }
 if (-not (Test-Path "$App\app\browser\chrome-win\chrome.exe")) { Fail 'the bundled browser is missing' }
 if (-not ((& "$App\app\browser\chromedriver.exe" --version) -match 'ChromeDriver')) { Fail 'the bundled driver does not run' }
 Ok 'bundled browser and driver are there'
@@ -97,7 +97,7 @@ if (-not $up) { Fail 'the test target did not start' }
 
 Set-Content -Encoding ascii "$Work\Prefs.java" @'
 public class Prefs { public static void main(String[] a) throws Exception {
-    var p = java.util.prefs.Preferences.userRoot().node("opensuite.v1");
+    var p = java.util.prefs.Preferences.userRoot().node("osertsuite.v1");
     String[] keys = { "rest.running", "rest.noKey" };
     if (a.length == 3 && a[0].equals("back")) {
         // What each held before the test, or - for nothing.
@@ -111,7 +111,7 @@ public class Prefs { public static void main(String[] a) throws Exception {
 $RestWas = @(([string](& $Java "$Work\Prefs.java" | Select-Object -Last 1)).Trim() -split ' ')
 
 # A project on the command line skips the startup dialog.
-Start-Process "$App\OpenSuite.exe" -ArgumentList "`"$Work\smoke.osuite`"" -RedirectStandardOutput "$Work\app.log" -RedirectStandardError "$Work\app.err"
+Start-Process "$App\OSERTSuite.exe" -ArgumentList "`"$Work\smoke.osertsuite`"" -RedirectStandardOutput "$Work\app.log" -RedirectStandardError "$Work\app.err"
 $Rest = 'http://127.0.0.1:1337/v0.1'
 $up = $false
 foreach ($i in 1..90) { if ((Code @("$Rest/")) -eq '200') { $up = $true; break }; Start-Sleep -Seconds 2 }
@@ -125,7 +125,7 @@ foreach ($i in 1..60) { $via = Code @('-x', 'http://127.0.0.1:8080', 'http://127
 if ($via -ne '200') { Fail "HTTP through the proxy (last answer: $via)" }
 Ok 'HTTP through the proxy'
 
-& curl.exe -fs -x http://127.0.0.1:8080 http://opensuite/cert/der -o "$Work\ca.der"
+& curl.exe -fs -x http://127.0.0.1:8080 http://osertsuite/cert/der -o "$Work\ca.der"
 & certutil.exe -encode "$Work\ca.der" "$Work\ca.pem" | Out-Null
 # Windows' own curl looks up revocation for every certificate; the proxy's are local, with nowhere to ask.
 if ((Code @('--ssl-no-revoke', '--cacert', "$Work\ca.pem", '-x', 'http://127.0.0.1:8080', 'https://example.com/')) -ne '200') { Fail 'HTTPS through the proxy, trusting its CA' }
@@ -148,7 +148,7 @@ Ok 'reflected XSS found'
 # On Windows the engine's browser crawler now and then loads the page, follows
 # its plain link and ends within seconds without clicking the link the page's
 # own script adds (about one release build in five; never seen on Linux or
-# macOS). That is the crawler's choice, not Open Suite's, so crawl once more
+# macOS). That is the crawler's choice, not OSERT Suite's, so crawl once more
 # before calling it a failure: a crawl that never reaches the page still fails.
 $again = ''
 if (-not (Select-String -Quiet -Path "$Work\target.log" -Pattern '^/js-only-page')) {
@@ -171,7 +171,7 @@ Ok "browser crawl reached the script-only page$again"
 # The engine runs on the app's own runtime, as a process of its own.
 $engine = Ours | Where-Object { $_.Name -eq 'java.exe' }
 if (-not $engine) { Fail 'no engine process found' }
-Get-Process OpenSuite -ErrorAction SilentlyContinue | Stop-Process -Force
+Get-Process OSERTSuite -ErrorAction SilentlyContinue | Stop-Process -Force
 $left = $null
 foreach ($i in 1..30) { $left = Ours; if (-not $left) { break }; Start-Sleep -Seconds 1 }
 if ($left) { $left | Select-Object ProcessId, Name, CommandLine | Format-List | Out-Host; Fail 'processes outlived the app' }
@@ -180,10 +180,10 @@ Ok 'engine and browsers ended with the app'
 # The same program with no window: --headless. Windows has no stop signal to send it, so it is ended as above; the project
 # file is there from the start and is written as the session goes.
 Start-Sleep -Seconds 2
-Start-Process "$App\OpenSuite.exe" -ArgumentList '--headless', "`"$Work\headless.osuite`"" -RedirectStandardOutput "$Work\headless.log" -RedirectStandardError "$Work\headless.err"
+Start-Process "$App\OSERTSuite.exe" -ArgumentList '--headless', "`"$Work\headless.osertsuite`"" -RedirectStandardOutput "$Work\headless.log" -RedirectStandardError "$Work\headless.err"
 $ready = $null
 foreach ($i in 1..120) {
-    if (Test-Path "$Work\headless.log") { $ready = Select-String -Path "$Work\headless.log" -Pattern '^opensuite-headless-ready' | Select-Object -First 1 }
+    if (Test-Path "$Work\headless.log") { $ready = Select-String -Path "$Work\headless.log" -Pattern '^osertsuite-headless-ready' | Select-Object -First 1 }
     if ($ready) { break }
     Start-Sleep -Seconds 1
 }
@@ -205,9 +205,9 @@ foreach ($i in 1..120) {
 if ($status -notmatch '"succeeded"') { HeadlessOutput; Fail ("headless: scan did not finish: " + $status.Substring(0, [Math]::Min(300, $status.Length))) }
 if (-not ((& curl.exe -fs "$Rest/issues") -match 'Cross Site Scripting')) { Fail 'headless: the reflected XSS was not reported' }
 Ok 'headless: scan finished, reflected XSS found'
-if (-not (Test-Path "$Work\headless.osuite") -or (Get-Item "$Work\headless.osuite").Length -eq 0) { Fail 'the headless start left no project file' }
+if (-not (Test-Path "$Work\headless.osertsuite") -or (Get-Item "$Work\headless.osertsuite").Length -eq 0) { Fail 'the headless start left no project file' }
 Ok 'headless: project file written'
-Get-Process OpenSuite -ErrorAction SilentlyContinue | Stop-Process -Force
+Get-Process OSERTSuite -ErrorAction SilentlyContinue | Stop-Process -Force
 $left = $null
 foreach ($i in 1..30) { $left = Ours; if (-not $left) { break }; Start-Sleep -Seconds 1 }
 if ($left) { $left | Select-Object ProcessId, Name, CommandLine | Format-List | Out-Host; Fail 'processes outlived the headless start' }

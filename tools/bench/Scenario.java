@@ -1,5 +1,5 @@
-import opensuite.core.LogEntry;
-import opensuite.core.SuiteContext;
+import osertsuite.core.LogEntry;
+import osertsuite.core.SuiteContext;
 
 import java.util.LinkedHashMap;
 import java.util.Map;

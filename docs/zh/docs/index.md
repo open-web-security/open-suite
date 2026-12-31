@@ -1,18 +1,18 @@
 ---
 layout: default
 title: 文档
-description: Open Suite 的入门、安装、使用、更新和校验指南与参考。
+description: OSERT Suite 的入门、安装、使用、更新和校验指南与参考。
 nav_order: 1
-lead: Open Suite 是一款免费开源的拦截代理和 Web 应用安全测试套件。
+lead: OSERT Suite 是一款免费开源的拦截代理和 Web 应用安全测试套件。
 ---
 
 # 文档
 
-Open Suite 是一款免费开源（AGPL-3.0）的拦截代理和 Web 应用安全测试套件。它在 ZAP 扫描引擎之上提供以代理为核心的工作台，包含 Proxy、Repeater、Intruder 和 Collaborator。每个版本都自带 Java 运行时、扫描引擎和测试浏览器，因此只需下载一个文件。
+OSERT Suite 是一款免费开源（AGPL-3.0）的拦截代理和 Web 应用安全测试套件。它在 ZAP 扫描引擎之上提供以代理为核心的工作台，包含 Proxy、Repeater、Intruder 和 Collaborator。每个版本都自带 Java 运行时、扫描引擎和测试浏览器，因此只需下载一个文件。
 
 ## 从这里开始
 
-初次使用 Open Suite？请按以下顺序阅读：
+初次使用 OSERT Suite？请按以下顺序阅读：
 
 1. [快速入门]({{ site.baseurl }}/zh/docs/getting-started/) - 了解应用能做什么、支持哪些平台，以及第一次使用的流程。
 2. [安装]({{ site.baseurl }}/zh/docs/install/) - 下载合适的安装包，并处理首次启动时的提示。
@@ -34,4 +34,4 @@ Open Suite 是一款免费开源（AGPL-3.0）的拦截代理和 Web 应用安�
 ## 站点的其他页面
 
 - [网站首页]({{ site.baseurl }}/zh/)
-- [下载 Open Suite]({{ site.baseurl }}/zh/download/)
+- [下载 OSERT Suite]({{ site.baseurl }}/zh/download/)

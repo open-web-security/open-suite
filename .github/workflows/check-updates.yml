@@ -1,4 +1,4 @@
-# Once a week, check that everything Open Suite bundles is current: the scan
+# Once a week, check that everything OSERT Suite bundles is current: the scan
 # engine and its add-ons, the Java runtime, the vendored jars, and the browser
 # against the stable browser release. The run fails when something is behind,
 # when a jar in lib/ does not match its pinned hash, or when a lookup could not

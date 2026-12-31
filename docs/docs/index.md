@@ -1,18 +1,18 @@
 ---
 layout: default
 title: Documentation
-description: Guides and reference for getting started with, installing, using, updating and verifying Open Suite.
+description: Guides and reference for getting started with, installing, using, updating and verifying OSERT Suite.
 nav_order: 1
-lead: Open Suite is a free, open-source intercepting proxy and web application security testing suite.
+lead: OSERT Suite is a free, open-source intercepting proxy and web application security testing suite.
 ---
 
 # Documentation
 
-Open Suite is a free, open-source (AGPL-3.0) intercepting proxy and web application security testing suite. It puts a proxy-first workspace, with Proxy, Repeater, Intruder and Collaborator, on top of the ZAP scan engine. Each release bundles its own Java runtime, scan engine and testing browser, so one download is all you need.
+OSERT Suite is a free, open-source (AGPL-3.0) intercepting proxy and web application security testing suite. It puts a proxy-first workspace, with Proxy, Repeater, Intruder and Collaborator, on top of the ZAP scan engine. Each release bundles its own Java runtime, scan engine and testing browser, so one download is all you need.
 
 ## Start here
 
-New to Open Suite? Follow this path:
+New to OSERT Suite? Follow this path:
 
 1. [Getting started]({{ site.baseurl }}/docs/getting-started/) - see what the app does, which platforms it supports and how a first session works.
 2. [Install]({{ site.baseurl }}/docs/install/) - download the right package and get past the first-launch prompts.
@@ -34,4 +34,4 @@ New to Open Suite? Follow this path:
 ## Elsewhere on the site
 
 - [Main site]({{ site.baseurl }}/)
-- [Download Open Suite]({{ site.baseurl }}/download/)
+- [Download OSERT Suite]({{ site.baseurl }}/download/)

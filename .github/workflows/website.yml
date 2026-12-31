@@ -43,7 +43,7 @@ jobs:
       - name: Build site
         run: jekyll build --source docs --destination _site
       - name: Check site
-        run: python3 tools/check-site.py --source docs --site _site --baseurl /open-suite
+        run: python3 tools/check-site.py --source docs --site _site --baseurl /osert-suite
       - name: Upload built site
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4

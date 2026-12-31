@@ -1,33 +1,33 @@
 # Icon credits
 
-The Open Suite application icon (`icon/opensuite.svg`, the wordmark and the
-rasterised copies under `src/opensuite/ui/icons/`) is the project's own drawing:
+The OSERT Suite application icon (`icon/osertsuite.svg`, the wordmark and the
+rasterised copies under `src/osertsuite/ui/icons/`) is the project's own drawing:
 a blue cloud with a command prompt cut into it. It is
 released under the same licence as the rest of the project.
 
 # Bundled tools
 
-Open Suite drives these external tools, fetched on demand into the product rather
+OSERT Suite drives these external tools, fetched on demand into the product rather
 than packed into the jar:
 
 - **ZAP** (Zed Attack Proxy), by the ZAP dev team / Checkmarx, licensed
-  Apache 2.0. Source: https://github.com/zaproxy/zaproxy. Open Suite runs ZAP with
+  Apache 2.0. Source: https://github.com/zaproxy/zaproxy. OSERT Suite runs ZAP with
   no user interface, as a headless scan engine on the loopback: its crawler
-  (spider) and active-scan rules power Open Suite's crawl and audit, and its
-  findings are mapped into Open Suite's own issue model and shown in Open Suite's UI.
+  (spider) and active-scan rules power OSERT Suite's crawl and audit, and its
+  findings are mapped into OSERT Suite's own issue model and shown in OSERT Suite's UI.
   Nothing of ZAP's interface is shown to the user. The engine is fetched by
-  `fetch-zap.sh`. Apache 2.0 is compatible with Open Suite's AGPL-3.0 licence.
+  `fetch-zap.sh`. Apache 2.0 is compatible with OSERT Suite's AGPL-3.0 licence.
 - **Chromium**, the embedded testing browser, BSD-licensed open-source build,
   fetched by `fetch-browser.sh`, or by the application itself the first time
   the browser is opened on a machine that has none.
 
 # Payload lists
 
-Most of the payload lists of Intruder's "Add from list" are written for Open Suite. Four are taken from
+Most of the payload lists of Intruder's "Add from list" are written for OSERT Suite. Four are taken from
 **SecLists** (https://github.com/danielmiessler/SecLists), by Daniel Miessler and contributors, licensed MIT, which is
-compatible with Open Suite's AGPL-3.0 licence: Directories - long, Filenames - long, Extensions - long and Form field
+compatible with OSERT Suite's AGPL-3.0 licence: Directories - long, Filenames - long, Extensions - long and Form field
 names - long, from its `Discovery/Web-Content` lists. The licence text is kept with the lists, in
-`src/opensuite/intruder/lists/LICENSE-SecLists.txt`, and goes into the product with them.
+`src/osertsuite/intruder/lists/LICENSE-SecLists.txt`, and goes into the product with them.
 
 # Organisation logos
 

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Build a single-file, self-contained Open Suite AppImage for Linux.
+# Build a single-file, self-contained OSERT Suite AppImage for Linux.
 #
-# The result (dist/opensuite-linux-x64.appimage, or dist/opensuite-linux-arm64.appimage
+# The result (dist/osert-suite-linux-x64.appimage, or dist/osert-suite-linux-arm64.appimage
 # on 64-bit ARM) bundles a Java runtime and the scan engine, so a user downloads
 # one file and runs it, with nothing installed, no Java, no terminal. It works
 # across distributions.
@@ -22,7 +22,7 @@ case "$(uname -m)" in
 esac
 # The file is named as the Mac and Windows ones are: the system, then x64 or arm64.
 # ARCH stays the machine's own name, which the AppImage tools are published under.
-OUT="opensuite-linux-$NAME.appimage"
+OUT="osert-suite-linux-$NAME.appimage"
 
 # The AppImage runtime must be built from the pinned portable JDK (old glibc),
 # or the packaged app only starts on machines as new as the build host (it quits
@@ -34,13 +34,13 @@ export PATH="$DIR/jdk/bin:$PATH"
 
 echo ">> building the self-contained release jar"
 ./release.sh
-JAR="$(ls -t dist/opensuite_*.jar | head -1)"
+JAR="$(ls -t dist/osertsuite_*.jar | head -1)"
 JARNAME="$(basename "$JAR")"
 
 # appimagetool is executed as part of this build, so it is fetched pinned to
 # the version and sha256 in tools/versions and cached per version under
-# ~/.cache/opensuite. An unverified download is never run.
-AIT="$HOME/.cache/opensuite/appimagetool-$ARCH-${APPIMAGETOOL_VERSION}.AppImage"
+# ~/.cache/osertsuite. An unverified download is never run.
+AIT="$HOME/.cache/osertsuite/appimagetool-$ARCH-${APPIMAGETOOL_VERSION}.AppImage"
 if [ ! -x "$AIT" ]; then
     echo ">> fetching appimagetool ${APPIMAGETOOL_VERSION}"
     mkdir -p "$(dirname "$AIT")"
@@ -70,22 +70,22 @@ rm -rf build/runtime/lib/src.zip build/runtime/include build/runtime/man \
        build/runtime/demo build/runtime/sample build/runtime/jmods
 
 echo ">> jpackage: self-contained app image using that runtime"
-jpackage --type app-image --name OpenSuite \
-    --input build/otin --main-jar "$JARNAME" --main-class opensuite.ui.Main \
-    --icon src/opensuite/ui/icons/opensuite_256.png \
+jpackage --type app-image --name OSERTSuite \
+    --input build/otin --main-jar "$JARNAME" --main-class osertsuite.ui.Main \
+    --icon src/osertsuite/ui/icons/osertsuite_256.png \
     --runtime-image build/runtime --java-options "-XX:MaxRAMPercentage=50 -XX:+UseG1GC -Xms64m -XX:MinHeapFreeRatio=10 -XX:MaxHeapFreeRatio=30 -XX:G1PeriodicGCInterval=15000" \
     --dest build/appimage
 
 echo ">> assembling AppDir (with a scale-probing launcher)"
 rm -rf AppDir
 mkdir -p AppDir/usr
-cp -a build/appimage/OpenSuite/. AppDir/usr/
-cp src/opensuite/ui/icons/opensuite_256.png AppDir/opensuite.png
+cp -a build/appimage/OSERTSuite/. AppDir/usr/
+cp src/osertsuite/ui/icons/osertsuite_256.png AppDir/osertsuite.png
 
 # The browser is part of the product: a scan crawls with it, logins are recorded
 # in it, and Open browser starts it. It travels inside the AppImage, with the
 # driver that steers it, so all of that works on first start and without a
-# network. Open Suite looks for browser/ beside the folder its jar is in.
+# network. OSERT Suite looks for browser/ beside the folder its jar is in.
 # No Chromium snapshot is built for 64-bit ARM Linux, so that AppImage carries
 # none and uses the system's Chromium and chromedriver.
 if [ "$ARCH" = aarch64 ]; then
@@ -123,36 +123,36 @@ if [ -z "${_JAVA_AWT_WM_NONREPARENTING+x}" ]; then
     esac
   done
 fi
-# The scale is the one set by hand: OPENSUITE_SCALE, a sun.java2d.uiScale of
+# The scale is the one set by hand: OSERTSUITE_SCALE, a sun.java2d.uiScale of
 # the caller's own in JAVA_TOOL_OPTIONS, or the one chosen in Settings > User
 # interface > Display > Scaling. With none of these nothing is set here, and
 # the display's own setting applies.
 case "${JAVA_TOOL_OPTIONS:-}" in
   *sun.java2d.uiScale*) SCALE="" ;;
-  *) SCALE="${OPENSUITE_SCALE:-$("$HERE/usr/bin/OpenSuite" --print-scale 2>/dev/null | tr -d '[:space:]')}" ;;
+  *) SCALE="${OSERTSUITE_SCALE:-$("$HERE/usr/bin/OSERTSuite" --print-scale 2>/dev/null | tr -d '[:space:]')}" ;;
 esac
 case "$SCALE" in
   ''|*[!0-9.]*) ;;
-  *) export JAVA_TOOL_OPTIONS="${JAVA_TOOL_OPTIONS:+$JAVA_TOOL_OPTIONS }-Dsun.java2d.uiScale=$SCALE -Dopensuite.scaled=$SCALE" ;;
+  *) export JAVA_TOOL_OPTIONS="${JAVA_TOOL_OPTIONS:+$JAVA_TOOL_OPTIONS }-Dsun.java2d.uiScale=$SCALE -Dosertsuite.scaled=$SCALE" ;;
 esac
 # Settings > Suite > Performance > Maximum memory usage: a custom limit is left
 # in this file as a number of megabytes. Without it, half of system memory.
-if [ -r "$HOME/.opensuite/memory-mb" ]; then
-  MB="$(tr -cd '0-9' < "$HOME/.opensuite/memory-mb" | cut -c1-7)"
+if [ -r "$HOME/.osertsuite/memory-mb" ]; then
+  MB="$(tr -cd '0-9' < "$HOME/.osertsuite/memory-mb" | cut -c1-7)"
   if [ -n "$MB" ] && [ "$MB" -ge 256 ]; then export JAVA_TOOL_OPTIONS="${JAVA_TOOL_OPTIONS:+$JAVA_TOOL_OPTIONS }-Xmx${MB}m"; fi
 fi
 # The system allocator otherwise keeps a pool of memory per thread, hundreds of megabytes never given back.
 export MALLOC_ARENA_MAX="${MALLOC_ARENA_MAX:-2}"
-exec "$HERE/usr/bin/OpenSuite" "$@"
+exec "$HERE/usr/bin/OSERTSuite" "$@"
 RUN
 chmod +x AppDir/AppRun
-cat > AppDir/OpenSuite.desktop <<'DESK'
+cat > AppDir/OSERTSuite.desktop <<'DESK'
 [Desktop Entry]
 Type=Application
-Name=Open Suite
+Name=OSERT Suite
 Comment=Open web security testing proxy
-Exec=OpenSuite
-Icon=opensuite
+Exec=OSERTSuite
+Icon=osertsuite
 Categories=Development;Network;Security;
 Terminal=false
 DESK
@@ -161,7 +161,7 @@ DESK
 # afresh on each run, unpinned, and a build fails whenever that fetch does. It
 # is fetched once instead, checked against the sha256 in tools/versions, and
 # kept beside appimagetool, so a release always carries the same known bytes.
-AIR="$HOME/.cache/opensuite/appimage-runtime-$ARCH-${AIR_SHA:0:16}"
+AIR="$HOME/.cache/osertsuite/appimage-runtime-$ARCH-${AIR_SHA:0:16}"
 if [ ! -s "$AIR" ]; then
     echo ">> fetching the AppImage runtime"
     mkdir -p "$(dirname "$AIR")"

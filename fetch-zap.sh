@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
-# Download the ZAP engine that Open Suite drives as its crawl + audit backend.
+# Download the ZAP engine that OSERT Suite drives as its crawl + audit backend.
 #
-# Open Suite runs ZAP (Apache 2.0, by the ZAP dev team / Checkmarx) with NO user
+# OSERT Suite runs ZAP (Apache 2.0, by the ZAP dev team / Checkmarx) with NO user
 # interface, purely as a headless scan engine on the loopback. Nothing of ZAP is
-# shown to the user; its crawler and active scanner power Open Suite's own UI. See
+# shown to the user; its crawler and active scanner power OSERT Suite's own UI. See
 # CREDITS.md for attribution.
 #
 # This fetches the pinned version into engine/. Updating to a new ZAP release is
 # just: bump ZAP_VERSION in tools/versions, re-run this. The Core package is used
-# (no bundled JRE) because Open Suite already runs on a JVM.
+# (no bundled JRE) because OSERT Suite already runs on a JVM.
 set -euo pipefail
 DIR="$(cd "$(dirname "$0")" && pwd)"
 DEST="$DIR/engine"
@@ -51,7 +51,7 @@ inner="$(ls -d "$tmp"/ZAP_* 2>/dev/null | head -1)"
 rm -rf "$DEST"; mkdir -p "$DEST"
 cp -a "$inner"/. "$DEST"/
 
-# Keep only the add-ons Open Suite actually drives (active + passive scan rules, the
+# Keep only the add-ons OSERT Suite actually drives (active + passive scan rules, the
 # spider, and the required infrastructure) and drop the rest, so the bundled engine
 # stays small. A clean checkout reproduces the exact engine the release ships.
 KEEP="ascanrules ascanrulesBeta pscan pscanrules pscanrulesBeta spider spiderAjax selenium retire oast directorylistv1 commonlib network database callhome replacer"
@@ -93,7 +93,7 @@ fetch_addon authhelper      "${ZAP_ADDON_AUTHHELPER}"      beta    "${ZAP_ADDON_
 fetch_addon openapi         "${ZAP_ADDON_OPENAPI}"         beta    "${ZAP_ADDON_OPENAPI_SHA256}"
 fetch_addon soap            "${ZAP_ADDON_SOAP}"            beta    "${ZAP_ADDON_SOAP_SHA256}"
 fetch_addon graphql         "${ZAP_ADDON_GRAPHQL}"         alpha   "${ZAP_ADDON_GRAPHQL_SHA256}"
-# Open Suite ships no AI features. The authentication add-on carries an optional
+# OSERT Suite ships no AI features. The authentication add-on carries an optional
 # AI-assisted login; it is taken out of the file altogether, not just left off,
 # and the step fails if any of it is still there.
 JAVA_BIN="java"
@@ -104,7 +104,7 @@ JAVA_BIN="java"
 
 JAR="$(ls "$DEST"/zap-*.jar 2>/dev/null | head -1)"
 [ -n "$JAR" ] || { echo "No zap jar after unpack" >&2; exit 1; }
-# Open Suite's own add-on: the gate that holds scanner requests while a session is restored.
+# OSERT Suite's own add-on: the gate that holds scanner requests while a session is restored.
 "$DIR/tools/build-gate.sh" "$DEST"
 echo "ZAP engine ready: $JAR"
 echo "Add-ons: $(ls "$DEST"/plugin/*.zap 2>/dev/null | wc -l)"

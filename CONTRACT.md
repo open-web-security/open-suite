@@ -1,4 +1,4 @@
-# Open Suite module contract
+# OSERT Suite module contract
 
 Source root `src` in the repository root. Compile check, from the repository
 root: `javac -d build -cp "lib/*:build" $(find src -name '*.java')`
@@ -9,7 +9,7 @@ BouncyCastle and Brotli jars vendored under `lib/`.
 ## Implement this
 
 ```java
-package opensuite.core;
+package osertsuite.core;
 public interface ToolModule {
     String name();                       // lower-case tab caption; read once when an extension loads
     ToolModule.Tab[] tabs();             // one entry = no inner tab bar
@@ -24,7 +24,7 @@ public interface ToolModule {
 }
 ```
 
-## opensuite.core.SuiteContext  (passed to init)
+## osertsuite.core.SuiteContext  (passed to init)
 
 ```java
 MessageStore store();        Scope scope();       Settings settings();
@@ -44,7 +44,7 @@ interface SiteMapListener { void siteMapChanged(LogEntry e); }
 interface ScopeListener { void scopeChanged(); }
 ```
 
-### Hooks into the suite's own screens and traffic (opensuite.core.ExtensionHooks)
+### Hooks into the suite's own screens and traffic (osertsuite.core.ExtensionHooks)
 
 Registered in `init`, each with an `unregister...` beside it, and taken away
 when an extension is removed:
@@ -85,12 +85,12 @@ Every `add...Listener` (`addIssueListener`, `addTaskListener`, `addAlertListener
 
 A jar added under Extensions > Installed runs the same contract, with one more
 rule: none of its methods is called on the event thread. It gets a thread of
-its own, `opensuite-ext-<name>`, and every call into it, and every event the
+its own, `osertsuite-ext-<name>`, and every call into it, and every event the
 suite raises for it, is made there, one at a time.
 
 - The entry point is the one class that implements `ToolModule` with a public
-  constructor with no arguments; of several, `META-INF/services/opensuite.core.ToolModule`
-  names the one to run. Its package is outside `opensuite`.
+  constructor with no arguments; of several, `META-INF/services/osertsuite.core.ToolModule`
+  names the one to run. Its package is outside `osertsuite`.
 - `tabs()` and `menus()` build their components before anything is on screen.
   Anything that has to happen on the event thread is posted there with
   `SwingUtilities.invokeLater`.
@@ -116,17 +116,17 @@ suite raises for it, is made there, one at a time.
   suite's own classes. It is checked when it is saved, and one that holds a
   class of the extension's own is left out.
 - The extension has a class loader of its own, which tries its own jar and the
-  library folder before the suite; `java.*` and `opensuite.*` always come from
+  library folder before the suite; `java.*` and `osertsuite.*` always come from
   the suite.
 - Remove unregisters what the extension registered, interrupts its thread,
   waits five seconds and closes its loader. A thread that will not stop is
   left running, with its loader kept, until the suite restarts; its row stays
   to say so until the thread has ended.
-- The list of extensions is `~/.opensuite/extensions.tsv`; they load again at
+- The list of extensions is `~/.osertsuite/extensions.tsv`; they load again at
   startup when "Automatically reload extensions on startup" and the row's
   Auto-reload box are both ticked.
 
-## opensuite.core.HttpMessage
+## osertsuite.core.HttpMessage
 
 Always retains raw bytes; parsing is advisory.
 ```java
@@ -141,13 +141,13 @@ int statusCode();  String statusText();  String contentType();  String mimeType(
 List<Param> parameters();  boolean hasParameters();
 ```
 
-`opensuite.core.Param`: `String name(); String value(); Param.Type type(); int nameStart(); int nameEnd(); int valueStart(); int valueEnd(); String typeLabel();`
+`osertsuite.core.Param`: `String name(); String value(); Param.Type type(); int nameStart(); int nameEnd(); int valueStart(); int valueEnd(); String typeLabel();`
 `Param.Type` = URL, BODY, COOKIE, MULTIPART, XML, JSON, HEADER.
 
-## opensuite.core.HttpService
+## osertsuite.core.HttpService
 `new HttpService(String host,int port,boolean secure)`; `host() port() secure() protocol() url()`; `HttpService.parse(String url)`.
 
-## opensuite.core.HttpClient
+## osertsuite.core.HttpClient
 ```java
 HttpClient.Options o = new HttpClient.Options();
   // connectTimeoutMs readTimeoutMs updateContentLength unpackGzip followRedirects maxRedirects
@@ -155,27 +155,27 @@ HttpClient.Result r = new HttpClient().send(svc, requestMessage, o);
   // r.ok() r.response (HttpMessage) r.error (String) r.millis r.remoteIp r.redirectsFollowed
 ```
 
-## opensuite.core.LogEntry
+## osertsuite.core.LogEntry
 `number() tool() service() request() response() time() url() pathAndQuery() status() responseLen() mimeType() title() error() durationMillis() notes() highlight() edited() remoteIp()`
 setters: `setResponse setRequest setError setDurationMillis setNotes setHighlight setEdited setRemoteIp`.
 Construct: `new LogEntry(String tool, HttpService svc, HttpMessage request)`.
 
-## opensuite.core.MessageStore
+## osertsuite.core.MessageStore
 `add(LogEntry) all() size() get(i) clear() remove(e) replaceAll(list) addListener(MessageStore.Listener)`
 `interface Listener { void entryAdded(LogEntry e); void entryUpdated(LogEntry e); }`
 
-## opensuite.core.WebSocketStore
+## osertsuite.core.WebSocketStore
 `add(WebSocketMessage) all() recent(n) size() get(i) clear() replaceAll(list) addListener(WebSocketStore.Listener)`
 `interface Listener { void messageAdded(WebSocketMessage m); default messageRemoved(m) reloaded(list) }`
 
-## opensuite.core.Scope
+## osertsuite.core.Scope
 `boolean isInScope(HttpService svc, String path)`, `isInScope(LogEntry)`, `include()`, `exclude()` (List<Scope.Rule>), `includeUrl(svc,path,wholeHost)`, `excludeUrl(...)`.
 
-## opensuite.core.Bytes
+## osertsuite.core.Bytes
 `indexOf concat slice str(byte[]) bytes(String) lines(String) isPrintableText toHex`
 `Bytes.str` / `Bytes.bytes` use ISO-8859-1 so byte round-trips are lossless. Use them, never `new String(b)`.
 
-## opensuite.ui.Ui  (use these so everything looks consistent)
+## osertsuite.ui.Ui  (use these so everything looks consistent)
 ```java
 Ui.PLAIN Ui.BOLD Ui.MONO Ui.HEADING            // fonts
 Ui.ACCENT Ui.GRID Ui.ERROR_RED Ui.ZEBRA        // colours
@@ -187,7 +187,7 @@ Ui.filterBar(JButton, comps...)                  // shared-height filter or sear
 Ui.styleTable(JTable) Ui.setWidths(JTable,int...) Ui.scroll(Component) Ui.truncate(s,max)
 ```
 
-## opensuite.ui.MessageEditor
+## osertsuite.ui.MessageEditor
 ```java
 new MessageEditor(ctx, MessageEditor.REQUEST, editable)    // views: raw params headers hex
 new MessageEditor(ctx, MessageEditor.RESPONSE, editable)   // views: raw headers hex render
@@ -198,7 +198,7 @@ void addActionProvider(ActionProvider p);  JPopupMenu buildMenu();  void selectV
 ```
 It already provides the "send to <tool>" menu from `ctx.sinkNames()`.
 
-## opensuite.ui.OptionsPage
+## osertsuite.ui.OptionsPage
 ```java
 OptionsPage p = new OptionsPage();
 p.section("heading", component1, component2, ...);   // stacked, rule between sections
@@ -207,12 +207,12 @@ OptionsPage.fieldRow("label", jTextField, "suffix");
 OptionsPage.indent(component, px);
 ```
 
-## opensuite.ui.ScopeEditor
+## osertsuite.ui.ScopeEditor
 `new ScopeEditor(ctx, ctx.scope())` or any other Scope instance.
 
-## Scripts (opensuite.script.api)
+## Scripts (osertsuite.script.api)
 
-Scripts are Java method bodies kept under `~/.opensuite/scripts/<function>/<name>.java`
+Scripts are Java method bodies kept under `~/.osertsuite/scripts/<function>/<name>.java`
 and managed in Extensions > Script library. A custom action runs from Repeater's
 Custom actions panel with this signature; its body is the whole file:
 
@@ -237,10 +237,10 @@ Utilities            log(o) clipboard(s) bytes(s) concat(byte[]...) hex(b) base6
   ends without an error, as one change that a single undo takes back. An action never
   sends anything.
 - The script API, `java.util.*` and `java.nio.charset.*` are imported. Only
-  `opensuite.script.api` is a supported surface; the suite's other classes can change.
+  `osertsuite.script.api` is a supported surface; the suite's other classes can change.
 - Runs happen one at a time on a thread of their own, with a 10 second limit; Run turns
   into Stop while one is under way. A script that ignores interruption cannot be ended
-  and is left running until Open Suite restarts; with three of those, runs are refused.
+  and is left running until OSERT Suite restarts; with three of those, runs are refused.
   A script that calls `System.exit`, `Runtime.exit` or `Runtime.halt` is refused when it is compiled.
 - Output is capped at 1,000 lines or 64 KB per run. Errors are reported at the script's
   own line numbers.
@@ -263,7 +263,7 @@ boolean matches(HttpRequestResponse requestResponse, Utilities utilities)
 
 ### Scan checks
 
-A scan check is a script of the function below, kept under `~/.opensuite/scripts/scan-check/`.
+A scan check is a script of the function below, kept under `~/.osertsuite/scripts/scan-check/`.
 It looks at one request and its response and returns what it found. It never sends anything.
 
 ```java
@@ -293,7 +293,7 @@ Utilities            find(regex, text)               // the first match or null;
 - Use `utilities.find` rather than `Pattern` for a pattern that may backtrack, so that it can be stopped.
 
 ## Rules
-- Package per tool: `opensuite.decoder`, `opensuite.comparer`, etc. One public class implementing `ToolModule`.
+- Package per tool: `osertsuite.decoder`, `osertsuite.comparer`, etc. One public class implementing `ToolModule`.
 - No `System.exit`, no static mutable singletons, no printing to stdout.
 - Long work goes on a background thread; touch Swing only via `SwingUtilities.invokeLater`.
 - Register a sink in `init` if your tool can receive messages: `ctx.registerSink("decoder", (svc,req,resp,cap) -> {...})`.

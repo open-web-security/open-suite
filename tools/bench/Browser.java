@@ -1,5 +1,5 @@
-import opensuite.spider.Cdp;
-import opensuite.spider.Cdp.JsonValue;
+import osertsuite.spider.Cdp;
+import osertsuite.spider.Cdp.JsonValue;
 
 import java.io.File;
 import java.nio.file.Files;
@@ -19,7 +19,7 @@ final class Browser implements AutoCloseable {
 
     Browser(String binary) throws Exception {
         String exe = binary != null ? binary : firstExisting("/usr/bin/google-chrome-stable", "/usr/bin/chromium", "/usr/bin/chromium-browser",
-                "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", System.getProperty("user.home") + "/.opensuite/browser/chrome");
+                "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", System.getProperty("user.home") + "/.osertsuite/browser/chrome");
         if (exe == null) throw new IllegalStateException("no Chrome or Chromium found: pass --chrome PATH");
         Path profile = Files.createTempDirectory("bench-profile");
         process = new ProcessBuilder(exe, "--headless=new", "--remote-debugging-port=0", "--user-data-dir=" + profile,

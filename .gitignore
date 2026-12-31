@@ -7,11 +7,11 @@
 /browser/
 
 # Local app data, if ever created inside the tree
-/.opensuite/
+/.osertsuite/
 
 # Saved project files: full request/response history including session
 # cookies and tokens. Never commit one.
-*.osuite
+*.osertsuite
 *.otrap
 
 # Editor / OS noise

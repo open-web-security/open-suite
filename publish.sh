@@ -11,9 +11,9 @@
 # fills in Checksums (SHA-256) in the release notes and publishes the release.
 #
 # The assets keep fixed names, so the permanent links
-#   https://github.com/osert-org/open-suite/releases/latest/download/opensuite-linux-x64.appimage
-#   .../opensuite-macos-arm64.dmg   .../opensuite-macos-x64.dmg   .../opensuite-windows-x64.zip
-#   .../opensuite-linux-arm64.appimage   .../SHA256SUMS
+#   https://github.com/osert-org/osert-suite/releases/latest/download/osert-suite-linux-x64.appimage
+#   .../osert-suite-macos-arm64.dmg   .../osert-suite-macos-x64.dmg   .../osert-suite-windows-x64.zip
+#   .../osert-suite-linux-arm64.appimage   .../SHA256SUMS
 # always serve the newest release. The version is the release tag, and the app
 # shows it in its title bar and about box.
 #
@@ -28,8 +28,8 @@
 set -e
 DIR="$(cd "$(dirname "$0")" && pwd)"
 cd "$DIR"
-REPO="${OPENSUITE_REPO:-osert-org/open-suite}"
-ASSETS="opensuite-linux-x64.appimage opensuite-macos-arm64.dmg opensuite-macos-x64.dmg opensuite-windows-x64.zip opensuite-linux-arm64.appimage"
+REPO="${OSERTSUITE_REPO:-osert-org/osert-suite}"
+ASSETS="osert-suite-linux-x64.appimage osert-suite-macos-arm64.dmg osert-suite-macos-x64.dmg osert-suite-windows-x64.zip osert-suite-linux-arm64.appimage"
 
 if [ "${1:-}" = "--publish" ]; then
     TS="${2:?usage: ./publish.sh --publish <timestamp> [--without <file>]... [--why <text>]}"
@@ -124,18 +124,18 @@ PY
     if [ "$draft" = true ] || [ "$latest" = "$TS" ]; then make_latest=true; else make_latest=false; fi
     # The release is signed: release.txt names it and lists its files' checksums, and release.txt.sig is the project's
     # Ed25519 signature of it, which the application checks before it believes a word of the file. The key is not kept
-    # on GitHub: OPENSUITE_SIGN_KEY names its file on the machine that publishes. A release is never first published
+    # on GitHub: OSERTSUITE_SIGN_KEY names its file on the machine that publishes. A release is never first published
     # unsigned; where the key is not at hand (the build that adds a late file), the two files are left as they are and
     # are made again by the next run that has it.
     SIGNED=""
-    if [ -n "${OPENSUITE_SIGN_KEY:-}" ]; then
-        [ -r "$OPENSUITE_SIGN_KEY" ] || { echo "OPENSUITE_SIGN_KEY names no readable file"; exit 1; }
-        { printf 'open-suite %s\n' "$TS"; cat "$tmp/SHA256SUMS"; } > "$tmp/release.txt"
-        openssl pkeyutl -sign -rawin -inkey "$OPENSUITE_SIGN_KEY" -in "$tmp/release.txt" | openssl base64 -A > "$tmp/release.txt.sig"
+    if [ -n "${OSERTSUITE_SIGN_KEY:-}" ]; then
+        [ -r "$OSERTSUITE_SIGN_KEY" ] || { echo "OSERTSUITE_SIGN_KEY names no readable file"; exit 1; }
+        { printf 'osert-suite %s\n' "$TS"; cat "$tmp/SHA256SUMS"; } > "$tmp/release.txt"
+        openssl pkeyutl -sign -rawin -inkey "$OSERTSUITE_SIGN_KEY" -in "$tmp/release.txt" | openssl base64 -A > "$tmp/release.txt.sig"
         [ "$(wc -c < "$tmp/release.txt.sig")" -eq 88 ] || { echo "the signature was not made"; exit 1; }
         SIGNED="release.txt release.txt.sig"
     elif [ "$draft" = true ]; then
-        echo "A release is published signed: set OPENSUITE_SIGN_KEY to the release key's file."; exit 1
+        echo "A release is published signed: set OSERTSUITE_SIGN_KEY to the release key's file."; exit 1
     else
         echo ">> no release key here: release.txt is left as it is"
     fi
@@ -170,7 +170,7 @@ git fetch -q origin main
 SHA="$(git rev-parse HEAD)"
 TS="$(date -u +%Y%m%d-%H%M%S)"
 echo ">> drafting $TS for $SHA"
-gh release create "$TS" --repo "$REPO" --draft --target "$SHA" --title "Open Suite $TS" --notes-file "$NOTES" >/dev/null
+gh release create "$TS" --repo "$REPO" --draft --target "$SHA" --title "OSERT Suite $TS" --notes-file "$NOTES" >/dev/null
 for wf in linux-app.yml macos-app.yml windows-app.yml; do
     gh workflow run "$wf" --repo "$REPO" --ref main -f release="$TS" -f commit="$SHA"
 done

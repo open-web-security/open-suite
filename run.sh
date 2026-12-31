@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Launch Open Suite.
+# Launch OSERT Suite.
 #
 # Interface scale is worked out automatically from your screen, so this normally
 # needs no configuration: a 4K display gets 200%, a 2.5K display 150%, anything
@@ -8,7 +8,7 @@
 #
 # To force a scale for one launch:
 #   ./run.sh 2                  (pass the scale as the first argument)
-#   OPENSUITE_SCALE=1.5 ./run.sh (or an environment variable)
+#   OSERTSUITE_SCALE=1.5 ./run.sh (or an environment variable)
 #
 # Set SCALE below if you want a fixed scale on every launch. Leaving it empty
 # is recommended: it lets your choice in the settings work.
@@ -40,27 +40,27 @@ fi
 
 # First numeric argument, or the env var, overrides the default above.
 if [[ "${1:-}" =~ ^[0-9]+(\.[0-9]+)?$ ]]; then SCALE="$1"; shift; fi
-SCALE="${OPENSUITE_SCALE:-$SCALE}"
+SCALE="${OSERTSUITE_SCALE:-$SCALE}"
 
 ARGS=()
 if [[ -n "$SCALE" ]]; then
     # Setting the real HiDPI property here means the first JVM already has the
     # right scale, so the app does not have to relaunch itself to apply it.
-    ARGS+=("-Dsun.java2d.uiScale=$SCALE" "-Dopensuite.scaled=$SCALE")
+    ARGS+=("-Dsun.java2d.uiScale=$SCALE" "-Dosertsuite.scaled=$SCALE")
 fi
 
 # Size the max heap as a share of the machine's RAM rather than a fixed cap, so
 # the app scales with the host. 50% leaves room for the scan engine and the
 # testing browser, which run as their own processes outside this JVM.
-if [ ! -f "$DIR/dist/opensuite.jar" ]; then
-    echo "dist/opensuite.jar not found. Build it first:  ./build.sh" >&2
+if [ ! -f "$DIR/dist/osertsuite.jar" ]; then
+    echo "dist/osertsuite.jar not found. Build it first:  ./build.sh" >&2
     exit 1
 fi
 # Settings > Suite > Performance > Maximum memory usage: a custom limit is left
 # in this file as a number of megabytes. Without it, half of system memory.
 MEMORY=(-XX:MaxRAMPercentage=50)
-if [ -r "$HOME/.opensuite/memory-mb" ]; then
-    MB="$(tr -cd '0-9' < "$HOME/.opensuite/memory-mb" | cut -c1-7)"
+if [ -r "$HOME/.osertsuite/memory-mb" ]; then
+    MB="$(tr -cd '0-9' < "$HOME/.osertsuite/memory-mb" | cut -c1-7)"
     if [ -n "$MB" ] && [ "$MB" -ge 256 ]; then MEMORY=("-Xmx${MB}m"); fi
 fi
 # glibc's allocator only; macOS ignores it.
@@ -71,4 +71,4 @@ EXTRA=()
 if [ -x "$DIR/jdk/bin/java" ]; then EXTRA+=(-XX:+UseCompactObjectHeaders); fi
 # ${a[@]+"${a[@]}"}: an empty array is "unbound" under set -u in bash 3.2,
 # which is /bin/bash on macOS (what "env bash" finds without Homebrew on PATH).
-exec java "${MEMORY[@]}" ${EXTRA[@]+"${EXTRA[@]}"} -XX:+UseG1GC -Xms64m -XX:MinHeapFreeRatio=10 -XX:MaxHeapFreeRatio=30 -XX:G1PeriodicGCInterval=15000 ${ARGS[@]+"${ARGS[@]}"} -jar "$DIR/dist/opensuite.jar" "$@"
+exec java "${MEMORY[@]}" ${EXTRA[@]+"${EXTRA[@]}"} -XX:+UseG1GC -Xms64m -XX:MinHeapFreeRatio=10 -XX:MaxHeapFreeRatio=30 -XX:G1PeriodicGCInterval=15000 ${ARGS[@]+"${ARGS[@]}"} -jar "$DIR/dist/osertsuite.jar" "$@"

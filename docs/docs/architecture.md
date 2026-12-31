@@ -1,14 +1,14 @@
 ---
 layout: default
 title: Architecture
-description: "How Open Suite is put together - the shared context, tool modules, the ZAP engine and browser, project storage, extensions and the release pipeline."
+description: "How OSERT Suite is put together - the shared context, tool modules, the ZAP engine and browser, project storage, extensions and the release pipeline."
 nav_order: 8
-lead: Open Suite is a shell that hosts independent tools around one shared context. The diagrams below describe what is actually in the repository today.
+lead: OSERT Suite is a shell that hosts independent tools around one shared context. The diagrams below describe what is actually in the repository today.
 ---
 
 # Architecture
 
-<p>The application is a Java Swing desktop program. A small shell builds the window, every tool contributes tabs to it, and all shared state lives in one object. Detection is delegated to the bundled ZAP engine; Open Suite does not implement its own scanning rules.</p>
+<p>The application is a Java Swing desktop program. A small shell builds the window, every tool contributes tabs to it, and all shared state lives in one object. Detection is delegated to the bundled ZAP engine; OSERT Suite does not implement its own scanning rules.</p>
 
 <h2>Major components</h2>
 
@@ -26,25 +26,25 @@ lead: Open Suite is a shell that hosts independent tools around one shared conte
   <figcaption>Traffic flows one way into the store; listeners update views; the scanner maps engine findings into issues.</figcaption>
 </figure>
 
-<p>The proxy captures an exchange into <code>ctx.store()</code>. The store notifies listeners, and the site map, logger and dashboard update from those events. Scanning is delegated to <code>opensuite.engine</code>, which crawls and audits and maps ZAP's findings into the shared issue list and its traffic into the logger.</p>
+<p>The proxy captures an exchange into <code>ctx.store()</code>. The store notifies listeners, and the site map, logger and dashboard update from those events. Scanning is delegated to <code>osertsuite.engine</code>, which crawls and audits and maps ZAP's findings into the shared issue list and its traffic into the logger.</p>
 
 <h2>Java application, browser and ZAP</h2>
 
 <figure class="figure">
-  <img src="{{ site.baseurl }}/assets/diagrams/runtime-integration.svg" alt="Diagram of the bundled Java runtime running Open Suite, a separate headless ZAP JVM with an Open Suite add-on, Chromium with an isolated profile routed through the proxy, and a loopback REST API" loading="lazy">
+  <img src="{{ site.baseurl }}/assets/diagrams/runtime-integration.svg" alt="Diagram of the bundled Java runtime running OSERT Suite, a separate headless ZAP JVM with an OSERT Suite add-on, Chromium with an isolated profile routed through the proxy, and a loopback REST API" loading="lazy">
   <figcaption>The application, the embedded browser and the scan engine run as separate processes started by the bundled Java runtime.</figcaption>
 </figure>
 
-<p>The scan engine runs headless in its own JVM from <code>~/.opensuite/engine</code>, extracted once from the release jar. A small add-on of Open Suite's own, built by <code>tools/build-gate.sh</code>, runs inside the engine for what its API does not offer, such as holding a paused scan's requests and taking in the copies of the proxy's traffic that the live audit checks. The engine sends everything through a relay in Open Suite, on the same machine, so the network settings hold for its crawls and audits as they do for the proxy. The testing browser is a pinned Chromium build in an isolated profile, already routed through the proxy and already trusting Open Suite's single local certificate authority (which signs a certificate per host as it is visited). The UI drives the engine over ZAP's internal HTTP API (<code>opensuite.engine.ZapApi</code>), while Open Suite also exposes its own loopback REST API (<code>opensuite.core.RestApi</code> on <code>127.0.0.1:1337/v0.1</code> when enabled in settings) that the end-to-end smoke tests use against local fixtures.</p>
+<p>The scan engine runs headless in its own JVM from <code>~/.osertsuite/engine</code>, extracted once from the release jar. A small add-on of OSERT Suite's own, built by <code>tools/build-gate.sh</code>, runs inside the engine for what its API does not offer, such as holding a paused scan's requests and taking in the copies of the proxy's traffic that the live audit checks. The engine sends everything through a relay in OSERT Suite, on the same machine, so the network settings hold for its crawls and audits as they do for the proxy. The testing browser is a pinned Chromium build in an isolated profile, already routed through the proxy and already trusting OSERT Suite's single local certificate authority (which signs a certificate per host as it is visited). The UI drives the engine over ZAP's internal HTTP API (<code>osertsuite.engine.ZapApi</code>), while OSERT Suite also exposes its own loopback REST API (<code>osertsuite.core.RestApi</code> on <code>127.0.0.1:1337/v0.1</code> when enabled in settings) that the end-to-end smoke tests use against local fixtures.</p>
 
 <h2>Project storage and extensions</h2>
 
 <figure class="figure">
-  <img src="{{ site.baseurl }}/assets/diagrams/project-storage.svg" alt="Diagram of a saved project file containing the message store, scope, issues, settings and tasks, alongside the ~/.opensuite directory holding the engine, CA, browser profile and extensions list, and a jar extension joining the tab strip" loading="lazy">
-  <figcaption>A project file holds the session; <code>~/.opensuite/</code> holds machine-local state; an extension is a jar implementing the same tool contract.</figcaption>
+  <img src="{{ site.baseurl }}/assets/diagrams/project-storage.svg" alt="Diagram of a saved project file containing the message store, scope, issues, settings and tasks, alongside the ~/.osertsuite directory holding the engine, CA, browser profile and extensions list, and a jar extension joining the tab strip" loading="lazy">
+  <figcaption>A project file holds the session; <code>~/.osertsuite/</code> holds machine-local state; an extension is a jar implementing the same tool contract.</figcaption>
 </figure>
 
-<p>A project keeps the crawl, the requests made by hand and every finding with its full request and response. Audit probe responses are stored as headers only by default, which keeps scan-heavy projects small. Local state under <code>~/.opensuite/</code> includes the extracted engine, the locally generated certificate authority, the browser profile, recent projects and the extension list, while suite-wide preferences live in Java user preferences. An extension loaded from a jar runs on a thread of its own, and its saved state may contain only JDK value types and the suite's own classes.</p>
+<p>A project keeps the crawl, the requests made by hand and every finding with its full request and response. Audit probe responses are stored as headers only by default, which keeps scan-heavy projects small. Local state under <code>~/.osertsuite/</code> includes the extracted engine, the locally generated certificate authority, the browser profile, recent projects and the extension list, while suite-wide preferences live in Java user preferences. An extension loaded from a jar runs on a thread of its own, and its saved state may contain only JDK value types and the suite's own classes.</p>
 
 <h2>Build and release pipeline</h2>
 

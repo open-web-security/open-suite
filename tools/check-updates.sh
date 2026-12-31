@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Report whether the tools Open Suite bundles have newer upstream releases, and
+# Report whether the tools OSERT Suite bundles have newer upstream releases, and
 # whether the jars in lib/ are the ones tools/versions pins.
 #
 # It changes nothing: it prints the pinned version, the latest upstream
@@ -61,7 +61,7 @@ jar() {
     else printf '  %-30s DOES NOT MATCH its pinned hash\n' "$1"; BAD=1; fi
 }
 
-echo "Open Suite bundled tool versions:"
+echo "OSERT Suite bundled tool versions:"
 echo
 
 # ZAP engine: latest GitHub release tag.

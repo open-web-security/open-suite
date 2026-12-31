@@ -1,5 +1,5 @@
-import opensuite.core.SuiteContext;
-import opensuite.proxy.ProxyServer;
+import osertsuite.core.SuiteContext;
+import osertsuite.proxy.ProxyServer;
 
 import java.net.InetAddress;
 import java.nio.file.Files;
@@ -135,7 +135,7 @@ public final class Bench {
 
     /** Ask the HTTP client to close what it keeps, when this build can; a build with no such method keeps nothing. */
     private static void closeKeptConnections() {
-        try { opensuite.core.HttpClient.class.getMethod("closeIdle").invoke(null); }
+        try { osertsuite.core.HttpClient.class.getMethod("closeIdle").invoke(null); }
         catch (NoSuchMethodException none) { /* nothing is kept */ }
         catch (ReflectiveOperationException e) { throw new IllegalStateException(e); }
     }

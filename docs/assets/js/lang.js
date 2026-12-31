@@ -9,7 +9,7 @@
    because the translation is Simplified only. Crawlers are not redirected. */
 (function () {
   'use strict';
-  var KEY = 'opensuite-lang';
+  var KEY = 'osertsuite-lang';
   var script = document.currentScript;
   var base = '';
   if (script && script.src) {
@@ -20,7 +20,7 @@
   }
 
   function readCookie() {
-    var m = document.cookie.match(/(?:^|;\s*)opensuite-lang=(en|zh)(?:;|$)/);
+    var m = document.cookie.match(/(?:^|;\s*)osertsuite-lang=(en|zh)(?:;|$)/);
     return m ? m[1] : null;
   }
   function stored() {

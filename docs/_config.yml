@@ -6,12 +6,12 @@
 # to keep in sync by hand. The README stays the developer-facing document in
 # the repo root and is not served by Pages.
 #
-# "pretty" gives each page a clean URL (/open-suite/download/ rather than
-# /open-suite/download.html) and keeps links stable when a file is renamed.
-title: Open Suite
+# "pretty" gives each page a clean URL (/osert-suite/download/ rather than
+# /osert-suite/download.html) and keeps links stable when a file is renamed.
+title: OSERT Suite
 description: Free and open-source web security testing - an intercepting proxy and web application security testing suite with Repeater, Intruder and Collaborator, powered by the ZAP engine.
 url: https://osert-org.github.io
-baseurl: /open-suite
+baseurl: /osert-suite
 permalink: pretty
 markdown: kramdown
 

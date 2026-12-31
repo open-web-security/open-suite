@@ -5,7 +5,7 @@ The HTML checks cover a structural and accessibility subset, not full W3C
 validation. Build first, then run:
 
     jekyll build --source docs --destination _site
-    python3 tools/check-site.py --source docs --site _site --baseurl /open-suite
+    python3 tools/check-site.py --source docs --site _site --baseurl /osert-suite
 """
 
 from __future__ import annotations
@@ -973,7 +973,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument("--source", default="docs", type=Path, help="Jekyll source directory")
     parser.add_argument("--site", default="_site", type=Path, help="built site directory")
-    parser.add_argument("--baseurl", default="/open-suite", help="site base URL path")
+    parser.add_argument("--baseurl", default="/osert-suite", help="site base URL path")
     parser.add_argument(
         "--skip-node", action="store_true", help="do not run node --check on site JavaScript"
     )
