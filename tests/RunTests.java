@@ -393,6 +393,8 @@ public final class RunTests {
         new osertsuite.ui.ExitPromptTest().run();
         new osertsuite.ui.EvidenceMarkTest().run();
         new osertsuite.core.SuiteContextRegistryTest().run();
+        new osertsuite.coverage.SourceMethodsTest().run();
+        new osertsuite.coverage.CoverageReportTest().run();
         new osertsuite.extensions.ExtensionLoaderTest().run();
         new osertsuite.script.ScriptApiTest().run();
         new osertsuite.script.ScriptCompilerTest().run();

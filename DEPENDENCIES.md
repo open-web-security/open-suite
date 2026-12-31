@@ -21,6 +21,9 @@ than packed into the jar. Chromium is the embedded testing browser. BouncyCastle
 and the Brotli decoder are small jars vendored under `lib/` and unpacked into
 `dist/osertsuite.jar` by the build.
 
+JaCoCo (EPL 2.0) is pinned there too, but is not bundled: `tools/coverage.sh`
+fetches it to measure what the tests cover, and nothing of it is shipped.
+
 ## Single source of truth
 
 `tools/versions` holds the pinned version of every bundled tool and the
