@@ -244,6 +244,8 @@ public final class SuiteStoreTest {
                 SuiteStore.Item one = new SuiteStore.Item("hello", "Hello", "OSERT", "Says hello.", "1.0.0", "AGPL-3.0", "2027-01-01", FILES + "a/a.jar", SuiteStore.sha256(jar), jar.length, "https://store.test/x");
                 SuiteStore.Item two = new SuiteStore.Item("hello", "Hello", "OSERT", "Says hello.", "1.1.0", "AGPL-3.0", "2027-01-02", FILES + "b/b.jar", SuiteStore.sha256(jar), jar.length, "https://store.test/x");
                 StorePanel.defaultSource = least -> { throw new IllegalArgumentException("no site in this test"); };
+                StorePanel.defaultFolder = folder;
+                Files.write(folder.resolve("gone-1.0.0.jar"), new byte[] { 1 });
                 SuiteContext ctx = new SuiteContext();
                 ToolHost host = new ToolHost() {
                     @Override public void toolAdded(ToolModule m) { ctx.registerTool(m); }
@@ -269,6 +271,7 @@ public final class SuiteStoreTest {
                     panel[0].printAll(img.getGraphics());
                 });
                 Expect.equal(first[0], "Hello", "the project's extension is listed first");
+                Expect.isTrue(!Files.exists(folder.resolve("gone-1.0.0.jar")), "a jar of an extension that is on no list any more is cleared away");
                 Expect.equal(first[1], "false", "not installed yet");
 
                 File v1 = SuiteStore.keep(one, jar, folder);
@@ -296,6 +299,7 @@ public final class SuiteStoreTest {
             } catch (Exception e) { throw new RuntimeException(e); }
             finally {
                 StorePanel.defaultSource = before;
+                StorePanel.defaultFolder = null;
                 if (loader != null) loader.close();
                 for (File f : made) f.delete();
             }

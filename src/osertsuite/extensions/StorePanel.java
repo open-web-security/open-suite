@@ -176,7 +176,10 @@ public final class StorePanel extends JPanel {
         left.add(storeState, BorderLayout.SOUTH);
         // What is installed can change on the Installed tab while this one is hidden.
         addHierarchyListener(e -> {
-            if ((e.getChangeFlags() & java.awt.event.HierarchyEvent.SHOWING_CHANGED) != 0 && isShowing()) refresh();
+            if ((e.getChangeFlags() & java.awt.event.HierarchyEvent.SHOWING_CHANGED) != 0 && isShowing()) {
+                refresh();
+                if (loader != null && System.nanoTime() - lastRead > STALE_NANOS) readStore();
+            }
         });
 
         // ---- right: detail card ----
@@ -190,7 +193,21 @@ public final class StorePanel extends JPanel {
         split.setDividerLocation(440);
         add(split, BorderLayout.CENTER);
         if (!shown.isEmpty()) list.setRowSelectionInterval(0, 0);
+        tidy();
         readStore();
+    }
+
+    /** Jars the store once kept that are on no list any more: an extension removed on the Installed tab leaves its file behind. */
+    private void tidy() {
+        if (loader == null) return;
+        java.util.Set<java.io.File> listed = new java.util.HashSet<>();
+        for (LoadedExtension x : loader.items()) listed.add(x.file.getAbsoluteFile());
+        java.io.File[] kept = folder.toFile().listFiles();
+        if (kept == null) return;
+        for (java.io.File f : kept) {
+            if (listed.contains(f.getAbsoluteFile()) || !(f.getName().endsWith(".jar") || f.getName().endsWith(".part"))) continue;
+            try { java.nio.file.Files.deleteIfExists(f.toPath()); } catch (java.io.IOException ignore) { /* left where it is */ }
+        }
     }
 
     /** The list again: the project's own extensions first, then the engine's add-ons. */
@@ -205,6 +222,7 @@ public final class StorePanel extends JPanel {
     /** Read the project's catalogue away from the event thread, and show what it lists or why it could not be read. */
     private void readStore() {
         if (loader == null) return;
+        lastRead = System.nanoTime();
         long least = settings == null ? 0 : parse(settings.get(SERIAL, "0"));
         Thread t = new Thread(() -> {
             SuiteStore.Listing got = null;
@@ -218,6 +236,14 @@ public final class StorePanel extends JPanel {
         t.setDaemon(true);
         t.start();
     }
+
+    /** Where the store's jars are kept; a test gives a folder of its own before it makes a panel. */
+    static java.nio.file.Path defaultFolder;
+    private final java.nio.file.Path folder = defaultFolder != null ? defaultFolder : SuiteStore.folder();
+
+    /** When the catalogue was last asked for. Shown again later than this long after, the Store asks again. */
+    private long lastRead;
+    private static final long STALE_NANOS = 10L * 60 * 1_000_000_000L;
 
     /** Where the catalogue comes from; a test gives its own before it makes a panel. */
     static java.util.function.LongFunction<SuiteStore.Listing> defaultSource = SuiteStore::fetch;
@@ -236,6 +262,11 @@ public final class StorePanel extends JPanel {
         } else {
             storeState.setVisible(false);
             if (settings != null) settings.set(SERIAL, String.valueOf(listing.serial()));
+            // What was said of an install is about the version that was listed then.
+            for (SuiteStore.Item i : listing.items()) {
+                SuiteStore.Item was = storeItems.get(STORE_PREFIX + i.id());
+                if (was != null && !was.version().equals(i.version())) outcomes.remove(STORE_PREFIX + i.id());
+            }
             storeItems.clear();
             for (SuiteStore.Item i : listing.items()) storeItems.put(STORE_PREFIX + i.id(), i);
             Catalogue.Entry was = selected();
@@ -255,7 +286,7 @@ public final class StorePanel extends JPanel {
         if (loader == null) return null;
         String found = null;
         for (LoadedExtension x : loader.items()) {
-            String[] kept = SuiteStore.kept(x.file, SuiteStore.folder());
+            String[] kept = SuiteStore.kept(x.file, folder);
             if (kept != null && kept[0].equals(id) && (found == null || SuiteStore.later(kept[1], found))) found = kept[1];
         }
         return found;
@@ -523,7 +554,7 @@ public final class StorePanel extends JPanel {
 
     /** Where a jar comes from; a test gives its own. */
     interface Jars { java.io.File get(SuiteStore.Item item) throws java.io.IOException; }
-    Jars jars = item -> SuiteStore.download(item, SuiteStore.folder());
+    Jars jars = item -> SuiteStore.download(item, folder);
 
     private java.io.File fetchJar(SuiteStore.Item x) throws java.io.IOException { return jars.get(x); }
 
