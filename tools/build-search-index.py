@@ -1,6 +1,10 @@
 #!/usr/bin/env python3
 """Build the static documentation search index for the Jekyll website.
 
+Every page is indexed, including the Simplified Chinese copies under docs/zh/.
+Each entry carries a "lang" field ("en" or "zh") so the search page can label
+results and list results in the current page language first.
+
 The index is a plain JSON file that Jekyll copies through unchanged, so the
 search page needs no server, plugin or external service. Run this script after
 editing a documentation page and use --check in CI to catch a stale index.
@@ -112,11 +116,15 @@ def build(source, baseurl, max_body=8000):
         body = plain_text(body_markdown)[:max_body]
         if not body:
             body = (summary or title)[:max_body]
+        url = page_url(source, path, baseurl, fields)
+        relative_url = url[len(baseurl):] if baseurl and url.startswith(baseurl) else url
+        lang = "zh" if relative_url == "/zh/" or relative_url.startswith("/zh/") else "en"
         entries.append({
             "title": title,
-            "url": page_url(source, path, baseurl, fields),
+            "url": url,
             "summary": summary,
             "body": body,
+            "lang": lang,
         })
     entries.sort(key=lambda item: item["url"])
     return entries

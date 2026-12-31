@@ -1,0 +1,17 @@
+{%- comment -%}
+  Language of the current page and the URLs of its two language versions.
+  English pages live at the root; Simplified Chinese copies mirror them under /zh/.
+  Sets: lang_zh (boolean), lang_en_url, lang_zh_url.
+{%- endcomment -%}
+{%- assign lang_zh = false -%}
+{%- assign lang_en_url = page.url -%}
+{%- if page.url == '/zh/' or page.url contains '/zh/' -%}
+  {%- assign lang_zh = true -%}
+  {%- assign lang_en_url = page.url | remove_first: '/zh' -%}
+  {%- if lang_en_url == '' -%}{%- assign lang_en_url = '/' -%}{%- endif -%}
+{%- endif -%}
+{%- if lang_en_url == '/' -%}
+  {%- assign lang_zh_url = '/zh/' -%}
+{%- else -%}
+  {%- assign lang_zh_url = '/zh' | append: lang_en_url -%}
+{%- endif -%}

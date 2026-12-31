@@ -532,3 +532,17 @@ pre.copy button:hover{background:var(--code-btn-hover)}
   html{scroll-behavior:auto}
   *,*::before,*::after{animation-duration:.01ms !important;animation-iteration-count:1 !important;transition-duration:.01ms !important}
 }
+
+/* Language switch in the header (English | 简体中文). */
+.lang-switch{display:inline-flex;align-items:center;gap:6px;white-space:nowrap;font-size:.9rem}
+.nav-links .lang-switch a:not(.btn){color:var(--muted);font-weight:600;padding:6px 1px}
+.nav-links .lang-switch a:not(.btn):hover{color:var(--orange-d)}
+.nav-links .lang-switch a:not(.btn)[aria-current="true"]{color:var(--heading);text-decoration:underline;text-underline-offset:4px}
+.lang-switch .lang-sep{color:var(--muted)}
+.results .result-lang{display:inline-block;margin-left:8px;padding:1px 8px;border:1px solid var(--line);border-radius:999px;font-size:.75rem;font-weight:600;color:var(--muted);vertical-align:middle}
+html[lang="zh-CN"] body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,"PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans CJK SC","Noto Sans SC","WenQuanYi Micro Hei",sans-serif}
+html[lang="zh-CN"] h1,html[lang="zh-CN"] h2,html[lang="zh-CN"] h3,html[lang="zh-CN"] h4{letter-spacing:0}
+@media (max-width:860px){
+  .lang-switch{margin-top:8px;padding:6px 10px}
+  .nav-links .lang-switch a:not(.btn){width:auto;padding:6px 4px}
+}

@@ -1,3 +1,15 @@
+{% include lang.html %}{% if lang_zh %}<aside class="docs-nav" aria-label="文档章节">
+  <p class="docs-nav-title">文档</p>
+  <a href="{{ site.baseurl }}/zh/docs/"{% if page.url == '/zh/docs/' %} aria-current="page"{% endif %}>概述</a>
+  <a href="{{ site.baseurl }}/zh/docs/getting-started/"{% if page.url == '/zh/docs/getting-started/' %} aria-current="page"{% endif %}>快速入门</a>
+  <a href="{{ site.baseurl }}/zh/docs/tools/"{% if page.url == '/zh/docs/tools/' %} aria-current="page"{% endif %}>工具与参考</a>
+  <a href="{{ site.baseurl }}/zh/docs/install/"{% if page.url == '/zh/docs/install/' %} aria-current="page"{% endif %}>安装与故障排查</a>
+  <a href="{{ site.baseurl }}/zh/docs/update-uninstall/"{% if page.url == '/zh/docs/update-uninstall/' %} aria-current="page"{% endif %}>更新与卸载</a>
+  <a href="{{ site.baseurl }}/zh/docs/verify/"{% if page.url == '/zh/docs/verify/' %} aria-current="page"{% endif %}>校验下载文件</a>
+  <a href="{{ site.baseurl }}/zh/docs/security/"{% if page.url == '/zh/docs/security/' %} aria-current="page"{% endif %}>安全</a>
+  <a href="{{ site.baseurl }}/zh/docs/architecture/"{% if page.url == '/zh/docs/architecture/' %} aria-current="page"{% endif %}>架构</a>
+  <a href="{{ site.baseurl }}/zh/docs/faq/"{% if page.url == '/zh/docs/faq/' %} aria-current="page"{% endif %}>常见问题</a>
+</aside>{% else %}
 <aside class="docs-nav" aria-label="Documentation sections">
   <p class="docs-nav-title">Documentation</p>
   <a href="{{ site.baseurl }}/docs/"{% if page.url == '/docs/' %} aria-current="page"{% endif %}>Overview</a>
@@ -10,3 +22,4 @@
   <a href="{{ site.baseurl }}/docs/architecture/"{% if page.url == '/docs/architecture/' %} aria-current="page"{% endif %}>Architecture</a>
   <a href="{{ site.baseurl }}/docs/faq/"{% if page.url == '/docs/faq/' %} aria-current="page"{% endif %}>FAQ</a>
 </aside>
+{% endif %}

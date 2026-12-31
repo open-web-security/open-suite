@@ -1,4 +1,20 @@
-<footer class="site-footer">
+{% include lang.html %}{% if lang_zh %}<footer class="site-footer">
+  <div class="wrap footer-inner">
+    <div class="footer-about">
+      <strong>Open Suite</strong>
+      <p>免费开源的 Web 安全测试工具。基于 GNU AGPL v3.0 发布。</p>
+    </div>
+    <nav class="fl" aria-label="页脚">
+      <a href="{{ site.baseurl }}/zh/download/">下载</a>
+      <a href="{{ site.baseurl }}/zh/docs/">文档</a>
+      <a href="{{ site.baseurl }}/zh/docs/security/">安全</a>
+      <a href="{{ site.baseurl }}/zh/search/">搜索</a>
+      <a href="https://github.com/open-web-security/open-suite">GitHub</a>
+      <a href="https://github.com/open-web-security/open-suite/blob/main/CONTRIBUTING.md">参与贡献</a>
+      <a href="https://www.gnu.org/licenses/agpl-3.0.html">许可证</a>
+    </nav>
+  </div>
+</footer>{% else %}<footer class="site-footer">
   <div class="wrap footer-inner">
     <div class="footer-about">
       <strong>Open Suite</strong>
@@ -15,3 +31,4 @@
     </nav>
   </div>
 </footer>
+{% endif %}
