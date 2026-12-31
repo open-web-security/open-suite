@@ -387,7 +387,7 @@ final class AccentPicker {
 
             // The logo and the name.
             int logo = Ui.em(26);
-            cloud(g, pad, y, logo, dark ? new Color(0x8A, 0x8A, 0x8E) : new Color(0x41, 0x41, 0x43), c);
+            opensuite.ui.AppIcon.icon(logo).paintIcon(this, g, pad, y);
             g.setFont(base.deriveFont(Font.BOLD, base.getSize2D() * 1.6f));
             FontMetrics fm = g.getFontMetrics();
             int tx = pad + logo + Ui.em(8), ty = y + (logo + fm.getAscent() - fm.getDescent()) / 2;
@@ -449,21 +449,5 @@ final class AccentPicker {
             }
         }
 
-        /** The Open Suite cloud, the left part grey and the right part the colour. */
-        private static void cloud(Graphics2D g, int x, int y, int size, Color left, Color right) {
-            float k = size / 400f;
-            Area a = new Area();
-            float[][] circles = {{92, 248, 62}, {142, 190, 58}, {211, 180, 95}, {300, 241, 69}};
-            for (float[] c : circles) a.add(new Area(new Ellipse2D.Float((c[0] - c[2]) * k, (c[1] + 2.5f - c[2]) * k, 2 * c[2] * k, 2 * c[2] * k)));
-            a.add(new Area(new Rectangle2D.Float(92 * k, 202.5f * k, 208 * k, 110 * k)));
-            a.transform(java.awt.geom.AffineTransform.getTranslateInstance(x, y));
-            Area l = new Area(a), r = new Area(a);
-            l.intersect(new Area(new Rectangle2D.Float(x, y, 140 * k, size)));
-            r.intersect(new Area(new Rectangle2D.Float(x + 152 * k, y, 248 * k, size)));
-            g.setColor(left);
-            g.fill(l);
-            g.setColor(right);
-            g.fill(r);
-        }
     }
 }

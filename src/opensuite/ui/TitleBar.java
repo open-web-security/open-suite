@@ -50,7 +50,7 @@ public final class TitleBar extends JPanel {
         this.plain = menu == null;
         setBackground(Theme.BG);
 
-        JLabel icon = new JLabel(new ImageIcon(AppIcon.images().get(0).getScaledInstance(16, 16, Image.SCALE_SMOOTH)));
+        JLabel icon = new JLabel(AppIcon.icon(16));
         icon.setBorder(BorderFactory.createEmptyBorder(0, 8, 0, 5));
         JPanel w = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
         w.setOpaque(false);

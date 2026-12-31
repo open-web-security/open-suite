@@ -193,7 +193,8 @@ browser's own debugging socket, on this machine only, on a port the browser
 picks. And the CA key is kept to its owner through the file's access list.
 
 The icon, `icon/opensuite.ico`, is made from the PNGs in
-`src/opensuite/ui/icons/`; make it again if they change.
+`src/opensuite/ui/icons/`; make it again if they change. Those PNGs are written
+by `opensuite.ui.AppIcon`, which draws the logo.
 
 ## Critical: AppImage portability (glibc)
 
