@@ -193,21 +193,7 @@ public final class StorePanel extends JPanel {
         split.setDividerLocation(440);
         add(split, BorderLayout.CENTER);
         if (!shown.isEmpty()) list.setRowSelectionInterval(0, 0);
-        tidy();
         readStore();
-    }
-
-    /** Jars the store once kept that are on no list any more: an extension removed on the Installed tab leaves its file behind. */
-    private void tidy() {
-        if (loader == null) return;
-        java.util.Set<java.io.File> listed = new java.util.HashSet<>();
-        for (LoadedExtension x : loader.items()) listed.add(x.file.getAbsoluteFile());
-        java.io.File[] kept = folder.toFile().listFiles();
-        if (kept == null) return;
-        for (java.io.File f : kept) {
-            if (listed.contains(f.getAbsoluteFile()) || !(f.getName().endsWith(".jar") || f.getName().endsWith(".part"))) continue;
-            try { java.nio.file.Files.deleteIfExists(f.toPath()); } catch (java.io.IOException ignore) { /* left where it is */ }
-        }
     }
 
     /** The list again: the project's own extensions first, then the engine's add-ons. */
@@ -237,9 +223,7 @@ public final class StorePanel extends JPanel {
         t.start();
     }
 
-    /** Where the store's jars are kept; a test gives a folder of its own before it makes a panel. */
-    static java.nio.file.Path defaultFolder;
-    private final java.nio.file.Path folder = defaultFolder != null ? defaultFolder : SuiteStore.folder();
+    private final java.nio.file.Path folder = SuiteStore.folder();
 
     /** When the catalogue was last asked for. Shown again later than this long after, the Store asks again. */
     private long lastRead;

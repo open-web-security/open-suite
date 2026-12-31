@@ -391,6 +391,7 @@ public final class ExtensionLoader {
         if (!alive && x.removeWanted) {
             items.remove(x);
             saveList();
+            storeFileGone(x);
         }
         changed();
     }
@@ -431,8 +432,15 @@ public final class ExtensionLoader {
             if (!x.removeWanted) x.status = NOT_LOADED;
         }
         // Remove was asked for and had to wait for the thread: now the row goes.
-        if (x.removeWanted && items.remove(x)) saveList();
+        if (x.removeWanted && items.remove(x)) { saveList(); storeFileGone(x); }
         changed();
+    }
+
+    /** A removed extension that came from the store leaves no jar behind. */
+    private void storeFileGone(LoadedExtension x) {
+        List<File> listed = new ArrayList<>();
+        for (LoadedExtension other : items) listed.add(other.file);
+        SuiteStore.removed(x.file, listed);
     }
 
     private void closeLoader(LoadedExtension x) {

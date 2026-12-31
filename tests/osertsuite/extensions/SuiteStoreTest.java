@@ -244,8 +244,7 @@ public final class SuiteStoreTest {
                 SuiteStore.Item one = new SuiteStore.Item("hello", "Hello", "OSERT", "Says hello.", "1.0.0", "AGPL-3.0", "2027-01-01", FILES + "a/a.jar", SuiteStore.sha256(jar), jar.length, "https://store.test/x");
                 SuiteStore.Item two = new SuiteStore.Item("hello", "Hello", "OSERT", "Says hello.", "1.1.0", "AGPL-3.0", "2027-01-02", FILES + "b/b.jar", SuiteStore.sha256(jar), jar.length, "https://store.test/x");
                 StorePanel.defaultSource = least -> { throw new IllegalArgumentException("no site in this test"); };
-                StorePanel.defaultFolder = folder;
-                Files.write(folder.resolve("gone-1.0.0.jar"), new byte[] { 1 });
+                SuiteStore.folderForTests = folder;
                 SuiteContext ctx = new SuiteContext();
                 ToolHost host = new ToolHost() {
                     @Override public void toolAdded(ToolModule m) { ctx.registerTool(m); }
@@ -271,7 +270,6 @@ public final class SuiteStoreTest {
                     panel[0].printAll(img.getGraphics());
                 });
                 Expect.equal(first[0], "Hello", "the project's extension is listed first");
-                Expect.isTrue(!Files.exists(folder.resolve("gone-1.0.0.jar")), "a jar of an extension that is on no list any more is cleared away");
                 Expect.equal(first[1], "false", "not installed yet");
 
                 File v1 = SuiteStore.keep(one, jar, folder);
@@ -296,10 +294,27 @@ public final class SuiteStoreTest {
                 SwingUtilities.invokeAndWait(() -> row[0] = panel[0].loaded(hollow, h));
                 await("the hollow jar to be tried", () -> row[0].done);
                 Expect.isTrue(StorePanel.outcome(row[0]).contains("did not load"), "what the card says of it: " + StorePanel.outcome(row[0]));
+
+                // Removed on the Installed list, a store extension's jar goes with its row; while it is listed, its jar stays.
+                Expect.isTrue(v2.exists(), "a listed extension keeps its jar, whatever else happens");
+                LoadedExtension kept2 = null;
+                for (LoadedExtension x : l.items()) if (x.file.equals(v2)) kept2 = x;
+                l.remove(kept2);
+                await("the removed extension's row to go", () -> l.items().stream().noneMatch(x -> x.file.equals(v2)));
+                await("its jar to go with it", () -> !v2.exists());
+                // A jar the user loaded by hand from somewhere else is never deleted by a removal.
+                File own = Files.createTempFile("osertsuite-own-", ".jar").toFile();
+                made.add(own);
+                Files.write(own.toPath(), jar);
+                LoadedExtension mine = l.add("Java", own, true);
+                await("the user's own jar to load", () -> mine.done);
+                l.remove(mine);
+                await("its row to go", () -> !l.items().contains(mine));
+                Expect.isTrue(own.exists(), "the user's own file is still there");
             } catch (Exception e) { throw new RuntimeException(e); }
             finally {
                 StorePanel.defaultSource = before;
-                StorePanel.defaultFolder = null;
+                SuiteStore.folderForTests = null;
                 if (loader != null) loader.close();
                 for (File f : made) f.delete();
             }

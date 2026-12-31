@@ -158,7 +158,22 @@ public final class SuiteStore {
 
     /** Where the store's jars are kept: a folder of the suite's own, apart from jars the user loads by hand. */
     public static Path folder() {
-        return Path.of(System.getProperty("user.home", "."), ".osertsuite", "store-extensions");
+        Path given = folderForTests;
+        return given != null ? given : Path.of(System.getProperty("user.home", "."), ".osertsuite", "store-extensions");
+    }
+
+    /** A test keeps the store's jars in a folder of its own. */
+    static volatile Path folderForTests;
+
+    /**
+     * An extension has been taken off the Installed list: if its jar is one the store kept, and no other row
+     * of the list uses it, the file goes too. Only ever a file of the store's own folder; a jar the user
+     * loaded by hand is never touched.
+     */
+    static void removed(File file, java.util.Collection<File> stillListed) {
+        if (kept(file, folder()) == null) return;
+        for (File other : stillListed) if (other.getAbsoluteFile().equals(file.getAbsoluteFile())) return;
+        try { Files.deleteIfExists(file.toPath()); } catch (IOException ignore) { /* left where it is, unused */ }
     }
 
     /**
