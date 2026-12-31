@@ -124,7 +124,7 @@ public class PayloadsPanel extends JPanel {
             own[i] = n < 0 ? 0 : n;
         }
         int c = idx < activeSetCount && sets[idx].copiesFrom() >= 0 ? CopiedPayloads.size(active, idx, own) : sets[idx].count();
-        payloadCount.setText(c < 0 ? "unknown" : String.valueOf(c));
+        payloadCount.setText(c < 0 ? I18n.t("unknown") : String.valueOf(c));
 
         int[] sizes = new int[activeSetCount];
         for (int i = 0; i < activeSetCount; i++) sizes[i] = CopiedPayloads.sizeForRequests(active, i, own, attackType);

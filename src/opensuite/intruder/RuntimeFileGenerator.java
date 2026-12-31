@@ -39,7 +39,7 @@ class RuntimeFileGenerator extends AbstractGenerator {
         lines = 0;
         try (LineNumberReader r = new LineNumberReader(new FileReader(pathField.getText()))) {
             while (r.readLine() != null) lines++;
-            countLabel.setText(lines + " lines");
+            countLabel.setText(I18n.t("{0} lines", lines));
         } catch (Exception e) {
             lines = -1;
             countLabel.setText(I18n.t("Could not read file"));

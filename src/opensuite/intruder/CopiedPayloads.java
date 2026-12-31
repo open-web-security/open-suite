@@ -17,14 +17,14 @@ final class CopiedPayloads {
         for (int k = 0; k < sets.size(); k++) {
             int from = sets.get(k).copiesFrom();
             if (from < 0) continue;
-            String name = "Payload set " + (k + 1) + " (copy other payload)";
-            if (anyChain) return name + " cannot be used in the same attack as a payload set whose payloads come from the responses.";
+            int number = k + 1;
+            if (anyChain) return opensuite.i18n.I18n.t("Payload set {0} (copy other payload) cannot be used in the same attack as a payload set whose payloads come from the responses.", number);
             if (type == AttackType.SNIPER || type == AttackType.BATTERING_RAM)
-                return name + " needs a pitchfork or cluster bomb attack, which has a payload set for each position.";
-            if (from >= sets.size() || from == k)
-                return name + (from == k ? " copies itself." : " copies a payload set that is not in this attack.");
-            if (sets.get(from).copiesFrom() >= 0) return name + " copies payload set " + (from + 1) + ", which copies another set itself.";
-            if (sets.get(from).isChain()) return name + " copies payload set " + (from + 1) + ", whose payloads come from the responses.";
+                return opensuite.i18n.I18n.t("Payload set {0} (copy other payload) needs a pitchfork or cluster bomb attack, which has a payload set for each position.", number);
+            if (from == k) return opensuite.i18n.I18n.t("Payload set {0} (copy other payload) copies itself.", number);
+            if (from >= sets.size()) return opensuite.i18n.I18n.t("Payload set {0} (copy other payload) copies a payload set that is not in this attack.", number);
+            if (sets.get(from).copiesFrom() >= 0) return opensuite.i18n.I18n.t("Payload set {0} (copy other payload) copies payload set {1}, which copies another set itself.", number, from + 1);
+            if (sets.get(from).isChain()) return opensuite.i18n.I18n.t("Payload set {0} (copy other payload) copies payload set {1}, whose payloads come from the responses.", number, from + 1);
         }
         return null;
     }
