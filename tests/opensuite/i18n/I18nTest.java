@@ -149,6 +149,29 @@ public final class I18nTest {
             }
         });
 
+        Harness.test("zh_CN translates core UI chrome, tooltips, menus, inspector headings and error templates", () -> {
+            try {
+                I18n.load(I18n.BASE_NAME, Locale.SIMPLIFIED_CHINESE, I18n.class.getClassLoader());
+                String[] sampleKeys = {
+                    "Scroll the tabs left", "Scroll the tabs right", "Open Suite documentation",
+                    "Support Center", "Release notes", "Hide tab", "Task actions",
+                    "Request attributes", "Request headers", "Response headers",
+                    "Audit checks - passive", "Proxy (all traffic)", "Logger view filter",
+                    "Side by side", "Stacked", "Dock on the right"
+                };
+                for (String k : sampleKeys) {
+                    String v = I18n.t(k);
+                    Expect.isTrue(!v.equals(k), "zh_CN translates '" + k + "'");
+                }
+                Expect.equal(I18n.t("{0} events", 3), "3 条事件", "status bar event count template");
+                Expect.equal(I18n.t("{0} issues", 2), "2 个问题", "status bar issue count template");
+                Expect.equal(I18n.t("Issues ({0})", 5), "问题（5）", "issues tab count template");
+                Expect.equal(I18n.t("Could not save: {0}", "disk full"), "无法保存：disk full", "error dialog template");
+            } finally {
+                I18n.init();
+            }
+        });
+
         Harness.test("zh_CN catalogue is valid, has matching placeholders, no duplicates or orphans, and covers all static I18n.t literals", () -> {
             try {
             Path propsPath = Path.of("src/opensuite/i18n/messages_zh_CN.properties");
