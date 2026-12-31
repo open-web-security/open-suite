@@ -3553,7 +3553,7 @@ public class MessageEditor extends JPanel {
     /** Send to Repeater for a WebSocket message: a WebSocket tab, never an HTTP one. */
     private JMenuItem frameRepeaterItem() {
         if (sendFrameToRepeater == null) return null;
-        JMenuItem mi = new JMenuItem(I18n.t("Send to repeater"));
+        JMenuItem mi = new JMenuItem(I18n.t("Send to Repeater"));
         mi.setFont(Ui.PLAIN);
         Runnable send = sendFrameToRepeater;
         mi.addActionListener(e -> send.run());

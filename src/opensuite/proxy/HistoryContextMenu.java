@@ -136,14 +136,15 @@ public class HistoryContextMenu {
         List<String> sinks = ctx.sinkNames();
         for (String tool : List.of("intruder", "repeater", "sequencer", "comparer", "decoder", "organizer")) {
             if (!sinks.contains(tool)) continue;
-            String label = "Send to " + capitalise(tool);
+            String cap = capitalise(tool);
+            String label = "Send to " + cap;
             String hk = switch (tool) { case "intruder" -> "Ctrl+I"; case "repeater" -> "Ctrl+R"; case "organizer" -> "Ctrl+O"; default -> null; };
             if (ctx.sinkTakesSingleItem(tool)) {
-                if (first.request() != null) addK(menu, label + " (request)", hk, () -> ctx.sendTo(tool, first.service(), first.request().copy(), null, null));
-                if (first.response() != null) addK(menu, label + " (response)", null, () -> ctx.sendTo(tool, first.service(), null, first.response().copy(), null));
+                if (first.request() != null) addK(menu, label + " (request)", I18n.t("Send to {0} (request)", cap), hk, () -> ctx.sendTo(tool, first.service(), first.request().copy(), null, null), null);
+                if (first.response() != null) addK(menu, label + " (response)", I18n.t("Send to {0} (response)", cap), null, () -> ctx.sendTo(tool, first.service(), null, first.response().copy(), null), null);
             } else {
-                addK(menu, label, hk, () -> { for (LogEntry e : sel) ctx.sendTo(tool, e.service(),
-                        e.request() == null ? null : e.request().copy(), e.response() == null ? null : e.response().copy(), null, e.durationMillis()); });
+                addK(menu, label, I18n.t("Send to {0}", cap), hk, () -> { for (LogEntry e : sel) ctx.sendTo(tool, e.service(),
+                        e.request() == null ? null : e.request().copy(), e.response() == null ? null : e.response().copy(), null, e.durationMillis()); }, null);
             }
         }
 
@@ -344,7 +345,10 @@ public class HistoryContextMenu {
 
     /** A row with its mark in the left margin. */
     private JMenuItem addK(JComponent menu, String label, String hotkey, Runnable action, Icon mark) {
-        String shown = I18n.t(label);
+        return addK(menu, label, I18n.t(label), hotkey, action, mark);
+    }
+
+    private JMenuItem addK(JComponent menu, String label, String shown, String hotkey, Runnable action, Icon mark) {
         JMenuItem mi = mark == null ? new JMenuItem(shown) : new opensuite.ui.GutterMenuItem(shown, mark);
         mi.setFont(Ui.PLAIN);
         // The key shown is the one the action is bound to now, which Settings > Hotkeys can change.
