@@ -510,8 +510,9 @@ public final class StorePanel extends JPanel {
                 if (jar == null) {
                     outcomes.put(key, I18n.t("Could not install it: {0}", why));
                 } else {
-                    loaded(x, jar);
-                    outcomes.put(key, I18n.t("Installed. It is listed on the Installed tab."));
+                    LoadedExtension row = loaded(x, jar);
+                    outcomes.put(key, I18n.t("Downloaded and checked. Loading it..."));
+                    said(key, row);
                 }
                 refresh();
             });
@@ -527,16 +528,37 @@ public final class StorePanel extends JPanel {
     private java.io.File fetchJar(SuiteStore.Item x) throws java.io.IOException { return jars.get(x); }
 
     /** Put the new jar on the Installed list and take every earlier version of the same extension off it. */
-    void loaded(SuiteStore.Item x, java.io.File jar) {
+    LoadedExtension loaded(SuiteStore.Item x, java.io.File jar) {
         for (LoadedExtension old : loader.items()) {
             String[] kept = SuiteStore.kept(old.file, jar.getParentFile().toPath());
             if (kept == null || !kept[0].equals(x.id()) || old.file.equals(jar)) continue;
             loader.remove(old);
             try { java.nio.file.Files.deleteIfExists(old.file.toPath()); } catch (java.io.IOException ignore) { /* left on disk, unused */ }
         }
-        boolean listed = false;
-        for (LoadedExtension have : loader.items()) if (have.file.equals(jar)) listed = true;
-        if (!listed) loader.add("Java", jar, true);
+        for (LoadedExtension have : loader.items()) if (have.file.equals(jar)) return have;
+        return loader.add("Java", jar, true);
+    }
+
+    /** Once the extension has loaded or failed to, say which: a jar that is kept but did not load is not called installed. */
+    private void said(String key, LoadedExtension row) {
+        Thread t = new Thread(() -> {
+            long end = System.nanoTime() + 120_000_000_000L;
+            while (!row.done && System.nanoTime() < end) {
+                try { Thread.sleep(100); } catch (InterruptedException e) { return; }
+            }
+            SwingUtilities.invokeLater(() -> {
+                outcomes.put(key, outcome(row));
+                refresh();
+            });
+        }, "store-loaded");
+        t.setDaemon(true);
+        t.start();
+    }
+
+    /** What the card says of an extension the store has just put on the Installed list. */
+    static String outcome(LoadedExtension row) {
+        if (row.loaded) return I18n.t("Installed. It is listed on the Installed tab.");
+        return I18n.t("It was downloaded and checked, but did not load: {0}. It is listed on the Installed tab.", row.done ? row.status : I18n.t("it is still loading"));
     }
 
     private void install(Catalogue.Entry x) {

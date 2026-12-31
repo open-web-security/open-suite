@@ -281,6 +281,18 @@ public final class SuiteStoreTest {
                 await("the newer version to take its place", () -> l.items().size() == 1 && l.items().get(0).file.equals(v2) && l.items().get(0).done);
                 Expect.isTrue(l.items().get(0).loaded, "the newer version is loaded");
                 Expect.isTrue(!v1.exists(), "the older version's file is gone");
+                Expect.isTrue(StorePanel.outcome(l.items().get(0)).startsWith("Installed."), "an extension that loaded is called installed");
+
+                // A jar that is the one named but holds no extension: kept and listed, and not called installed.
+                java.io.ByteArrayOutputStream none = new java.io.ByteArrayOutputStream();
+                try (JarOutputStream out = new JarOutputStream(none)) { out.putNextEntry(new JarEntry("readme.txt")); out.write(1); out.closeEntry(); }
+                byte[] empty = none.toByteArray();
+                SuiteStore.Item hollow = new SuiteStore.Item("hollow", "Hollow", "OSERT", "", "1.0.0", "", "", FILES + "c/c.jar", SuiteStore.sha256(empty), empty.length, "");
+                File h = SuiteStore.keep(hollow, empty, folder);
+                LoadedExtension[] row = new LoadedExtension[1];
+                SwingUtilities.invokeAndWait(() -> row[0] = panel[0].loaded(hollow, h));
+                await("the hollow jar to be tried", () -> row[0].done);
+                Expect.isTrue(StorePanel.outcome(row[0]).contains("did not load"), "what the card says of it: " + StorePanel.outcome(row[0]));
             } catch (Exception e) { throw new RuntimeException(e); }
             finally {
                 StorePanel.defaultSource = before;
