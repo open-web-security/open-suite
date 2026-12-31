@@ -22,7 +22,7 @@ final class ChainRun {
     /** What stops this attack type from running this many chains, or null. */
     static String problem(AttackType type, int chains) {
         return type == AttackType.CLUSTER_BOMB && chains > 1
-                ? "A Cluster bomb attack can have one payload set that follows the responses; " + chains + " of the sets do."
+                ? opensuite.i18n.I18n.t("A Cluster bomb attack can have one payload set that follows the responses; {0} of the sets do.", chains)
                 : null;
     }
 

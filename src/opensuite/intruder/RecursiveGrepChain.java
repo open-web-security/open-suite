@@ -23,11 +23,11 @@ final class RecursiveGrepChain implements PayloadChain {
 
         /** What to put right before the attack starts, or null when the settings can be run. */
         String problem() {
-            if (initial.isEmpty()) return "Recursive grep: enter the initial payload.";
+            if (initial.isEmpty()) return opensuite.i18n.I18n.t("Recursive grep: enter the initial payload.");
             if (regex.isEmpty() && startAfter.isEmpty() && endAt.isEmpty())
-                return "Recursive grep: say where the next payload is in a response (the text before it, or a regular expression).";
+                return opensuite.i18n.I18n.t("Recursive grep: say where the next payload is in a response (the text before it, or a regular expression).");
             try { if (!regex.isEmpty()) Pattern.compile(regex); }
-            catch (java.util.regex.PatternSyntaxException e) { return "Recursive grep: the regular expression is not valid."; }
+            catch (java.util.regex.PatternSyntaxException e) { return opensuite.i18n.I18n.t("Recursive grep: the regular expression is not valid."); }
             return null;
         }
     }

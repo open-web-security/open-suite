@@ -53,15 +53,24 @@ public class PayloadSet extends JPanel {
         }
         cards.setOpaque(false);
         typeCombo = Ui.combo(labels);
+        // Display names are translated; the model keeps the original names for saved configurations and callers.
+        typeCombo.setRenderer(new DefaultListCellRenderer() {
+            @Override public Component getListCellRendererComponent(JList<?> l, Object v, int i, boolean sel, boolean focus) {
+                super.getListCellRendererComponent(l, v, i, sel, focus);
+                setText(v == null ? "" : I18n.t(Ui.sentence(String.valueOf(v))));
+                setFont(Ui.PLAIN);
+                return this;
+            }
+        });
         typeCombo.addActionListener(e -> {
             showCard(typeCombo.getSelectedIndex());
             if (onChange != null) onChange.run();
         });
 
         this.typeRow = summary(Ui.label("0"), Ui.label("0"));
-        JPanel config = Ui.section(I18n.t("Payload configuration"), generators[0].description(), cards);
+        JPanel config = Ui.section(I18n.t("Payload configuration"), I18n.t(generators[0].description()), cards);
         // The sentence under the heading says what the chosen type makes.
-        description = text(config, generators[0].description());
+        description = text(config, I18n.t(generators[0].description()));
         setLayout(new BorderLayout());
         body = opensuite.ui.Sections.column(0, opensuite.ui.Sections.fill(typeRow), opensuite.ui.Sections.fill(config),
                 opensuite.ui.Sections.fill(processor));
@@ -94,7 +103,7 @@ public class PayloadSet extends JPanel {
 
     private void showCard(int i) {
         ((CardLayout) cards.getLayout()).show(cards, String.valueOf(i));
-        if (description != null) { description.setText(generators[i].description()); description.revalidate(); }
+        if (description != null) { description.setText(I18n.t(generators[i].description())); description.revalidate(); }
     }
 
     /** The sentence under the Payload configuration heading. */

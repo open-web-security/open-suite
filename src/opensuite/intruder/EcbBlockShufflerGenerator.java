@@ -33,7 +33,7 @@ class EcbBlockShufflerGenerator extends AbstractGenerator {
     EcbBlockShufflerGenerator() {
         ButtonGroup group = new ButtonGroup();
         for (int i = 0; i < WAYS.size(); i++) {
-            ways[i] = Ui.radio(opensuite.i18n.I18n.t(WAYS.get(i).label()), i == 0);
+            ways[i] = Ui.radio(opensuite.i18n.I18n.t(Ui.sentence(WAYS.get(i).label())), i == 0);
             ways[i].addActionListener(e -> fire());
             group.add(ways[i]);
         }
@@ -69,23 +69,23 @@ class EcbBlockShufflerGenerator extends AbstractGenerator {
     }
 
     @Override public String problem(AttackType type) {
-        if (size() < 1) return "ECB block shuffler: the block size must be a whole number of bytes, at least 1.";
+        if (size() < 1) return opensuite.i18n.I18n.t("ECB block shuffler: the block size must be a whole number of bytes, at least 1.");
         Rearrangement way = way();
         long room = MAX_PAYLOAD_CHARS;                        // what is left for the payloads of the values still to be looked at
         for (String s : source.values(base)) {
             if (!source.hex() && !BlockValue.oneBytePerChar(s))
-                return "ECB block shuffler: a value has a character that is more than one byte; use ASCII hex for such a value.";
+                return opensuite.i18n.I18n.t("ECB block shuffler: a value has a character that is more than one byte; use ASCII hex for such a value.");
             BlockValue v = BlockValue.of(s, source.hex(), size());
-            if (v == null) return "ECB block shuffler: a value to work on is not an even number of hex digits.";
+            if (v == null) return opensuite.i18n.I18n.t("ECB block shuffler: a value to work on is not an even number of hex digits.");
             String why = way.problem(v);
-            if (why != null) return "ECB block shuffler: " + why;
+            if (why != null) return opensuite.i18n.I18n.t("ECB block shuffler: {0}", why);
             // Every different value is made unless it is all one block, and at least one fewer than there are blocks; so a value
             // too long for that many copies is refused before the blocks are even compared.
             long each = Math.max(1, v.chars());
             boolean fewBlocks = v.count() - 1 <= room / each;
             long made = fewBlocks ? way.count(v) : v.allEqual() ? 0 : Long.MAX_VALUE;
             if (made > room / each)
-                return "ECB block shuffler: the values are too long to rearrange their blocks that many ways; use a larger block size.";
+                return opensuite.i18n.I18n.t("ECB block shuffler: the values are too long to rearrange their blocks that many ways; use a larger block size.");
             room -= made * each;
         }
         return null;

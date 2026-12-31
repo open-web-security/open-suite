@@ -537,7 +537,7 @@ public class IntruderTool implements ToolModule {
         // Everything wrong with the configuration is gathered and shown at once,
         // with the choice of going back to put it right or starting regardless.
         List<String> errors = new ArrayList<>();
-        if (positionCount == 0) errors.add("No payload positions defined.");
+        if (positionCount == 0) errors.add(I18n.t("No payload positions defined."));
 
         List<PayloadSet> sets = payloads.activeSets();
         // Feed the marked positions' original values to transforming payload
@@ -551,7 +551,7 @@ public class IntruderTool implements ToolModule {
         for (PayloadSet s : sets) {
             if (!s.isChain()) continue;
             chains++;
-            String why = positionCount == 0 ? "No payload positions defined." : s.problem(positions.attackType());
+            String why = positionCount == 0 ? I18n.t("No payload positions defined.") : s.problem(positions.attackType());
             // Nothing is sent from a chain that cannot run, so this is not one of the problems that can be ignored.
             if (why != null) {
                 JOptionPane.showMessageDialog(ctx.frame(), why, I18n.t("Payload set"), JOptionPane.WARNING_MESSAGE);
@@ -579,17 +579,17 @@ public class IntruderTool implements ToolModule {
             if (set.copiesFrom() >= 0) { materialised.add(List.of()); continue; }   // copied below, once the sets it copies are made
             List<String> p = set.payloads(k < base.size() ? base.get(k) : "");
             materialised.add(p);
-            if (p.isEmpty() && (!perPosition || k == 0)) errors.add("Payload position " + (k + 1) + ": The payload list is empty.");
+            if (p.isEmpty() && (!perPosition || k == 0)) errors.add(I18n.t("Payload position {0}: The payload list is empty.", k + 1));
         }
         for (int k = 0; k < sets.size(); k++) {
             if (copies[k] < 0) continue;
             List<String> p = sets.get(k).processCopied(materialised.get(copies[k]), k < base.size() ? base.get(k) : "");
             materialised.set(k, p);
-            if (p.isEmpty() && !materialised.get(copies[k]).isEmpty()) errors.add("Payload position " + (k + 1) + ": The payload list is empty.");
+            if (p.isEmpty() && !materialised.get(copies[k]).isEmpty()) errors.add(I18n.t("Payload position {0}: The payload list is empty.", k + 1));
         }
 
         final HttpService svc = target.service();
-        if (svc.host().isEmpty()) errors.add("No target host is set.");
+        if (svc.host().isEmpty()) errors.add(I18n.t("No target host is set."));
         if (!errors.isEmpty()) {
             if (!AttackConfigDialog.ignore(ctx.frame(), errors)) return;
             if (svc.host().isEmpty()) return;   // there is nowhere to send it
