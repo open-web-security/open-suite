@@ -200,7 +200,7 @@ public final class ProjectObjectFilter {
 
     /**
      * A class named in a stream, or {@link ClassNotFoundException}: a name that cannot be loaded is never an error that ends the reading.
-     * On a file system that does not tell case apart (macOS, Windows), "opensuiTe.core.X" finds the file of osertsuite.core.X and Java
+     * On a file system that does not tell case apart (macOS, Windows), "osertsuiTe.core.X" finds the file of osertsuite.core.X and Java
      * answers with a NoClassDefFoundError; a loader skips a record that throws an Exception, but an Error would end the whole opening.
      */
     public static Class<?> loading(String name, ClassLookup lookup) throws IOException, ClassNotFoundException {

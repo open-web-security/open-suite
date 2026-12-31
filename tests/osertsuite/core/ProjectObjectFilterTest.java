@@ -92,9 +92,9 @@ public final class ProjectObjectFilterTest {
         Harness.test("a class named in a stream that cannot be loaded is a class not found, never an error that ends the opening", () -> {
             boolean notFound = false;
             try {
-                ProjectObjectFilter.loading("opensuiTe.core.WebSocketMessage", () -> { throw new NoClassDefFoundError("opensuiTe/core/WebSocketMessage (wrong name: osertsuite/core/WebSocketMessage)"); });
+                ProjectObjectFilter.loading("osertsuiTe.core.WebSocketMessage", () -> { throw new NoClassDefFoundError("opensuiTe/core/WebSocketMessage (wrong name: osertsuite/core/WebSocketMessage)"); });
             } catch (ClassNotFoundException e) {
-                notFound = e.getMessage().contains("opensuiTe.core.WebSocketMessage");
+                notFound = e.getMessage().contains("osertsuiTe.core.WebSocketMessage");
             } catch (Exception e) { throw new RuntimeException(e); }
             Expect.isTrue(notFound, "the wrong-case name is a class not found");
             try {
