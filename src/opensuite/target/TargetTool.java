@@ -1379,7 +1379,7 @@ public class TargetTool implements ToolModule {
             for (String tool : ctx.sinkNames()) {
                 if (opensuite.ui.Engagement.isEngagement(tool) || "scanner".equals(tool)) continue;
                 final String to = tool; final LogEntry e = le;
-                addItem(menu, "Send to " + Ui.sentence(to), () -> ctx.sendTo(to, e.service(),
+                addItem(menu, I18n.t("Send to {0}", Ui.sentence(to)), () -> ctx.sendTo(to, e.service(),
                         e.request() == null ? null : e.request().copy(),
                         e.response() == null ? null : e.response().copy(), null, e.durationMillis()));
             }

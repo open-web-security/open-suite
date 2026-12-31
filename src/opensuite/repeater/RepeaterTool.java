@@ -1393,7 +1393,7 @@ public class RepeaterTool implements ToolModule {
         java.util.List<String> sinks = ctx.sinkNames();
         for (String t : new String[]{"comparer", "decoder"}) {
             if (!sinks.contains(t)) continue;
-            add(m, "Send to " + Character.toUpperCase(t.charAt(0)) + t.substring(1), () -> {
+            add(m, I18n.t("Send to {0}", Character.toUpperCase(t.charAt(0)) + t.substring(1)), () -> {
                 byte[] p = tab.selectedPayload();
                 if (p != null) ctx.sendTo(t, tab.serviceForTools(), new HttpMessage(p), null, null);
             }).setEnabled(row);

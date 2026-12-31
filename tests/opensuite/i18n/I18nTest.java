@@ -167,6 +167,16 @@ public final class I18nTest {
                 Expect.equal(I18n.t("{0} issues", 2), "2 个问题", "status bar issue count template");
                 Expect.equal(I18n.t("Issues ({0})", 5), "问题（5）", "issues tab count template");
                 Expect.equal(I18n.t("Could not save: {0}", "disk full"), "无法保存：disk full", "error dialog template");
+                // Send-to context menu templates keep tool names in English
+                Expect.equal(I18n.t("Send to {0}", "Repeater"), "发送到 Repeater", "send-to template");
+                Expect.equal(I18n.t("Send to {0} (request)", "Comparer"), "发送到 Comparer（请求）", "send-to request template");
+                Expect.equal(I18n.t("Send to {0} (response)", "Comparer"), "发送到 Comparer（响应）", "send-to response template");
+                for (String tool : new String[]{"Dashboard", "Target", "Proxy", "Intruder", "Repeater", "Collaborator",
+                        "Sequencer", "Decoder", "Comparer", "Logger", "Organizer", "Agents", "Locator", "Extensions", "Discover"}) {
+                    Expect.equal(I18n.t(tool), tool, "tool tab name stays English: " + tool);
+                }
+                Expect.equal(I18n.t("Crawl"), "爬虫", "crawl term uses 爬虫");
+                Expect.equal(I18n.t("First"), "首次", "First translates as 首次");
             } finally {
                 I18n.init();
             }
