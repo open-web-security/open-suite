@@ -33,7 +33,7 @@ class EcbBlockShufflerGenerator extends AbstractGenerator {
     EcbBlockShufflerGenerator() {
         ButtonGroup group = new ButtonGroup();
         for (int i = 0; i < WAYS.size(); i++) {
-            ways[i] = Ui.radio(WAYS.get(i).label(), i == 0);
+            ways[i] = Ui.radio(opensuite.i18n.I18n.t(WAYS.get(i).label()), i == 0);
             ways[i].addActionListener(e -> fire());
             group.add(ways[i]);
         }

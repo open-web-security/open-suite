@@ -270,10 +270,10 @@ public class PositionsPanel extends JPanel {
 
     private void counts() {
         int n = positionCount();
-        posLabel.setText(n + (n == 1 ? " payload position" : " payload positions"));
-        if (editorSearch.getText().isEmpty()) highlightLabel.setText(n + (n == 1 ? " highlight" : " highlights"));
+        posLabel.setText(n == 1 ? I18n.t("1 payload position") : I18n.t("{0} payload positions", n));
+        if (editorSearch.getText().isEmpty()) highlightLabel.setText(n == 1 ? I18n.t("1 highlight") : I18n.t("{0} highlights", n));
         // The length of the request as typed, markers and line ends included.
-        lenLabel.setText("Length: " + area.getText().length());
+        lenLabel.setText(I18n.t("Length: {0}", area.getText().length()));
         paintMarkers();
         fire();
     }
@@ -308,7 +308,7 @@ public class PositionsPanel extends JPanel {
         }
         // With nothing searched for, the tinted payload positions are the highlights.
         int shown = editorSearch.getText().isEmpty() ? positionCount() : searchHits;
-        highlightLabel.setText(shown + (shown == 1 ? " highlight" : " highlights"));
+        highlightLabel.setText(shown == 1 ? I18n.t("1 highlight") : I18n.t("{0} highlights", shown));
     }
 
     /** Padding above and below each header row, so the rules sit in place. */

@@ -1,5 +1,6 @@
 package opensuite.ui;
 
+import opensuite.i18n.I18n;
 import javax.swing.*;
 import java.awt.*;
 import java.awt.event.MouseAdapter;
@@ -18,12 +19,12 @@ public final class LayoutIcons {
 
     /** Side by side, stacked, one at a time. */
     public static JComponent create(IntConsumer onChoose) {
-        return new Pill(new int[] { 0, 1, 2 }, new String[] { "Side by side", "Stacked", "One at a time" }, 0, onChoose);
+        return new Pill(new int[] { 0, 1, 2 }, new String[] { I18n.t("Side by side"), I18n.t("Stacked"), I18n.t("One at a time") }, 0, onChoose);
     }
 
     /** Side by side or stacked, for a list and its detail; {@code initial} is 0 or 1. */
     public static JComponent createPair(int initial, IntConsumer onChoose) {
-        return new Pill(new int[] { 0, 1 }, new String[] { "Side by side", "Stacked" }, initial, onChoose);
+        return new Pill(new int[] { 0, 1 }, new String[] { I18n.t("Side by side"), I18n.t("Stacked") }, initial, onChoose);
     }
 
     /**
@@ -32,7 +33,7 @@ public final class LayoutIcons {
      * @param side the edge it stands at now
      */
     public static JComponent createDockSide(int side, IntConsumer onChoose) {
-        return new Pill(new int[] { 3, 4 }, new String[] { "Dock on the left", "Dock on the right" }, side, onChoose);
+        return new Pill(new int[] { 3, 4 }, new String[] { I18n.t("Dock on the left"), I18n.t("Dock on the right") }, side, onChoose);
     }
 
     private static final class Pill extends JComponent {

@@ -234,7 +234,7 @@ final class ScanCheckControls implements LibraryExtras {
                 if (!Files.exists(f)) Files.writeString(f, e.getValue());
             }
         } catch (IOException e) {
-            JOptionPane.showMessageDialog(host.component(), "Could not write the sample: " + e.getMessage(), I18n.t("Add sample"), JOptionPane.ERROR_MESSAGE);
+            JOptionPane.showMessageDialog(host.component(), I18n.t("Could not write the sample: {0}", e.getMessage()), I18n.t("Add sample"), JOptionPane.ERROR_MESSAGE);
         }
         host.reload();
     }

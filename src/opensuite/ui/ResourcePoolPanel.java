@@ -167,7 +167,7 @@ public final class ResourcePoolPanel extends JPanel {
         p.add(field);
         if (unit != null) {
             p.add(Box.createHorizontalStrut(10));
-            JLabel u = new JLabel(unit);
+            JLabel u = new JLabel(I18n.t(unit));
             u.setFont(Ui.PLAIN);
             u.setForeground(Theme.TEXT);
             p.add(u);

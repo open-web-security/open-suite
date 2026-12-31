@@ -676,8 +676,9 @@ public final class Glyphs {
             }
         };
         t.setPreferredSize(new Dimension(28 + Ui.fontGrowth(), Ui.tall(22)));
-        t.setToolTipText(tip);
-        t.getAccessibleContext().setAccessibleName(tip);
+        String shown = Ui.tip(tip);
+        t.setToolTipText(shown);
+        t.getAccessibleContext().setAccessibleName(shown);
         t.setFocusable(false);
         t.setBorder(BorderFactory.createEmptyBorder());
         t.setContentAreaFilled(false);

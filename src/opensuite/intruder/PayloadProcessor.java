@@ -351,6 +351,14 @@ public class PayloadProcessor extends JPanel {
         static Rule show(Component parent, Rule existing) {
             JComboBox<Object> kind = new JComboBox<>();
             kind.setFont(Ui.PLAIN);
+            kind.setRenderer(new DefaultListCellRenderer() {
+                @Override public Component getListCellRendererComponent(JList<?> l, Object v, int i, boolean sel, boolean focus) {
+                    super.getListCellRendererComponent(l, v, i, sel, focus);
+                    setText(v == null ? "" : I18n.t(String.valueOf(v)));
+                    setFont(Ui.PLAIN);
+                    return this;
+                }
+            });
             if (existing == null) kind.addItem(PICK);
             for (Kind k : Kind.values()) kind.addItem(k);
             kind.setMaximumRowCount(Kind.values().length + 1);   // the whole list at once, with no scrolling
@@ -480,7 +488,7 @@ public class PayloadProcessor extends JPanel {
         private static JPanel row(String label, JComponent box) {
             JPanel p = new JPanel(new BorderLayout(5, 0));
             p.setOpaque(false);
-            p.add(Ui.label(label), BorderLayout.WEST);
+            p.add(Ui.label(I18n.t(label)), BorderLayout.WEST);
             p.add(box, BorderLayout.CENTER);
             return p;
         }

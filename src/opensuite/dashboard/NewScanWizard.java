@@ -264,7 +264,7 @@ public class NewScanWizard extends JDialog {
         text.setForeground(Theme.TEXT);
         JPanel words = new JPanel(new BorderLayout(0, 12));
         words.setOpaque(false);
-        JLabel name = Ui.bold(title);
+        JLabel name = Ui.bold(I18n.t(title));
         name.setFont(name.getFont().deriveFont(name.getFont().getSize2D() + 1f));
         words.add(name, BorderLayout.NORTH);
         words.add(text, BorderLayout.CENTER);
@@ -450,15 +450,15 @@ public class NewScanWizard extends JDialog {
         p.setBorder(Ui.pad(16, 20, 16, 20));
         JPanel titles = new JPanel(new BorderLayout());
         titles.setOpaque(false);
-        titles.add(Ui.heading(title), BorderLayout.NORTH);
-        if (subtitle != null) titles.add(Ui.note(subtitle), BorderLayout.CENTER);
+        titles.add(Ui.heading(I18n.t(title)), BorderLayout.NORTH);
+        if (subtitle != null) titles.add(Ui.note(I18n.t(subtitle)), BorderLayout.CENTER);
         p.add(titles, BorderLayout.NORTH);
         p.add(body, BorderLayout.CENTER);
         return p;
     }
 
     private static JLabel sectionLabel(String text) {
-        JLabel l = Ui.bold(text);
+        JLabel l = Ui.bold(I18n.t(text));
         l.setAlignmentX(Component.LEFT_ALIGNMENT);
         return l;
     }

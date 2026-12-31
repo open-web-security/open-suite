@@ -125,19 +125,19 @@ public final class ScanConfigPanel extends JPanel {
     // ---- Insertion points
     static final String[] POINT_TYPES = {"URL parameter values", "Body parameter values", "Cookie parameter values",
             "Parameter name", "HTTP headers", "Entire body (for relevant content types)", "URL path filename", "URL path folders"};
-    private final JCheckBox ipQuery = Ui.check(POINT_TYPES[0], true);
-    private final JCheckBox ipBody = Ui.check(POINT_TYPES[1], true);
-    private final JCheckBox ipCookie = Ui.check(POINT_TYPES[2], true);
-    private final JCheckBox ipName = Ui.check(POINT_TYPES[3], true);
-    private final JCheckBox ipHeaders = Ui.check(POINT_TYPES[4], true);
-    private final JCheckBox ipEntireBody = Ui.check(POINT_TYPES[5], true);
-    private final JCheckBox ipFilename = Ui.check(POINT_TYPES[6], true);
-    private final JCheckBox ipFolders = Ui.check(POINT_TYPES[7], true);
+    private final JCheckBox ipQuery = Ui.check(I18n.t(POINT_TYPES[0]), true);
+    private final JCheckBox ipBody = Ui.check(I18n.t(POINT_TYPES[1]), true);
+    private final JCheckBox ipCookie = Ui.check(I18n.t(POINT_TYPES[2]), true);
+    private final JCheckBox ipName = Ui.check(I18n.t(POINT_TYPES[3]), true);
+    private final JCheckBox ipHeaders = Ui.check(I18n.t(POINT_TYPES[4]), true);
+    private final JCheckBox ipEntireBody = Ui.check(I18n.t(POINT_TYPES[5]), true);
+    private final JCheckBox ipFilename = Ui.check(I18n.t(POINT_TYPES[6]), true);
+    private final JCheckBox ipFolders = Ui.check(I18n.t(POINT_TYPES[7]), true);
     private final JCheckBox[] frequent = frequentBoxes();
     /** One box for each kind of point, ticked and greyed out: a point that keeps coming back is not audited more lightly yet. */
     private static JCheckBox[] frequentBoxes() {
         JCheckBox[] boxes = new JCheckBox[POINT_TYPES.length];
-        for (int i = 0; i < boxes.length; i++) boxes[i] = Ui.check(POINT_TYPES[i], true);
+        for (int i = 0; i < boxes.length; i++) boxes[i] = Ui.check(I18n.t(POINT_TYPES[i]), true);
         return boxes;
     }
     /** The structured body formats the entire-body insertion point covers; a loaded configuration can narrow them. */
@@ -245,7 +245,13 @@ public final class ScanConfigPanel extends JPanel {
         tree.setRowHeight(28);
         tree.setBand(2, 2);
         tree.setBorder(Ui.pad(2, 6, 2, 2));
-        javax.swing.tree.DefaultTreeCellRenderer names = new javax.swing.tree.DefaultTreeCellRenderer();
+        javax.swing.tree.DefaultTreeCellRenderer names = new javax.swing.tree.DefaultTreeCellRenderer() {
+            @Override public Component getTreeCellRendererComponent(JTree t, Object v, boolean sel, boolean exp, boolean leaf, int row, boolean focus) {
+                super.getTreeCellRendererComponent(t, v, sel, exp, leaf, row, focus);
+                if (v != null) setText(I18n.t(String.valueOf(v)));
+                return this;
+            }
+        };
         names.setLeafIcon(null); names.setOpenIcon(null); names.setClosedIcon(null);
         tree.setCellRenderer(names);
         tree.getSelectionModel().setSelectionMode(TreeSelectionModel.SINGLE_TREE_SELECTION);
@@ -330,7 +336,7 @@ public final class ScanConfigPanel extends JPanel {
         for (JComponent c : controls) {
             if (c == null) continue;
             c.setEnabled(false);
-            c.setToolTipText(NOT_YET);
+            c.setToolTipText(I18n.t(NOT_YET));
             // A box or a list has to look as dead as it is.
             if (c instanceof javax.swing.text.JTextComponent t) { t.setDisabledTextColor(Theme.DISABLED_TEXT); t.setBackground(Theme.SURFACE); }
         }
@@ -753,7 +759,7 @@ public final class ScanConfigPanel extends JPanel {
         if (ScanConfigStore.exists(name) && JOptionPane.showConfirmDialog(this, "\"" + name + "\" already exists. Replace it?",
                 I18n.t("Save configuration"), JOptionPane.YES_NO_OPTION) != JOptionPane.YES_OPTION) return;
         try { ScanConfigStore.save(name, config()); }
-        catch (java.io.IOException e) { JOptionPane.showMessageDialog(this, "Could not save the configuration: " + e.getMessage(), I18n.t("Save configuration"), JOptionPane.ERROR_MESSAGE); }
+        catch (java.io.IOException e) { JOptionPane.showMessageDialog(this, I18n.t("Could not save the configuration: {0}", e.getMessage()), I18n.t("Save configuration"), JOptionPane.ERROR_MESSAGE); }
     }
 
     private void load() {
@@ -770,7 +776,7 @@ public final class ScanConfigPanel extends JPanel {
             preset.setSelectedIndex(4);
             apply(ScanConfigStore.load(pick.toString()));
         } catch (java.io.IOException e) {
-            JOptionPane.showMessageDialog(this, "Could not load the configuration: " + e.getMessage(), I18n.t("Load configuration"), JOptionPane.ERROR_MESSAGE);
+            JOptionPane.showMessageDialog(this, I18n.t("Could not load the configuration: {0}", e.getMessage()), I18n.t("Load configuration"), JOptionPane.ERROR_MESSAGE);
         }
     }
 
@@ -820,7 +826,7 @@ public final class ScanConfigPanel extends JPanel {
                 return this;
             }
             title.setText(v.name());
-            desc.setText(v.description());
+            desc.setText(I18n.t(v.description()));
             title.setForeground(Theme.TEXT);
             desc.setForeground(Theme.TEXT);
             icon.setIcon(iconOf(v.name(), 18));
@@ -900,7 +906,7 @@ public final class ScanConfigPanel extends JPanel {
             if (editing != null) { param.setSelectedItem(editing.parameter()); item.setSelectedItem(editing.item()); match.setSelectedItem(editing.matchType()); }
             JPanel form = Ui.form(I18n.t("Parameter:"), param, I18n.t("Item:"), item, I18n.t("Match type:"), match, I18n.t("Expression:"), expr);
             form.setBorder(Ui.pad(10, 10, 10, 10));
-            int ok = JOptionPane.showConfirmDialog(this, form, (editing == null ? "Add" : "Edit") + " parameter rule", JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE);
+            int ok = JOptionPane.showConfirmDialog(this, form, I18n.t(editing == null ? "Add parameter rule" : "Edit parameter rule"), JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE);
             if (ok != JOptionPane.OK_OPTION || expr.getText().isBlank()) return null;
             return new SkipRule(editing == null || editing.enabled(), String.valueOf(param.getSelectedItem()), String.valueOf(item.getSelectedItem()),
                     String.valueOf(match.getSelectedItem()), expr.getText().strip());

@@ -36,7 +36,7 @@ public final class AgentsTool implements ToolModule {
         private final Agents agents;
         private final CardLayout cards = new CardLayout();
         private final JPanel cardList = new JPanel();
-        final JCheckBox all = Ui.switchBox("All agents", true);
+        final JCheckBox all = Ui.switchBox(I18n.t("All agents"), true);
         final JLabel server = Ui.label(" ");
         final JLabel title = Ui.heading(" ");
         final CallsModel calls = new CallsModel();
@@ -53,7 +53,7 @@ public final class AgentsTool implements ToolModule {
             setOpaque(true);
             setBackground(Theme.BG);
 
-            JButton connectFirst = Ui.primaryButton(CONNECT, I18n.t("Add an agent and see how to connect it"));
+            JButton connectFirst = Ui.primaryButton(I18n.t(CONNECT), I18n.t("Add an agent and see how to connect it"));
             connectFirst.addActionListener(e -> connect());
             add(EmptyState.of(EmptyState.art(), 24, I18n.t("Agents"),
                     I18n.t("Let AI tools on this computer, such as Claude Code and Codex, work with Open Suite through MCP. "
@@ -69,7 +69,7 @@ public final class AgentsTool implements ToolModule {
             top.setOpaque(false);
             top.setBorder(Ui.pad(12, 14, 8, 14));
             top.add(all, BorderLayout.WEST);
-            JButton connect = Ui.primaryButton(CONNECT, I18n.t("Add an agent and see how to connect it"));
+            JButton connect = Ui.primaryButton(I18n.t(CONNECT), I18n.t("Add an agent and see how to connect it"));
             connect.addActionListener(e -> connect());
             JPanel bottom = new JPanel(new FlowLayout(FlowLayout.LEFT, 14, 10));
             bottom.setOpaque(false);
@@ -247,7 +247,7 @@ public final class AgentsTool implements ToolModule {
             JMenuItem delete = new JMenuItem(I18n.t("Delete agent"));
             delete.setFont(Ui.PLAIN);
             delete.addActionListener(e -> {
-                if (JOptionPane.showConfirmDialog(this, "Delete " + a.name() + "? Its token stops working at once.", I18n.t("Delete agent"),
+                if (JOptionPane.showConfirmDialog(this, I18n.t("Delete {0}? Its token stops working at once.", a.name()), I18n.t("Delete agent"),
                         JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE) == JOptionPane.OK_OPTION) agents.remove(a);
             });
             m.add(rename);
@@ -270,7 +270,7 @@ public final class AgentsTool implements ToolModule {
 
         /** How to connect an agent: the address, its token, and a client configuration to copy. Shown once for each token. */
         void showConnection(String name, String token) {
-            JOptionPane.showMessageDialog(this, connectionPanel(service.endpoint(), token), "Connect " + name, JOptionPane.PLAIN_MESSAGE);
+            JOptionPane.showMessageDialog(this, connectionPanel(service.endpoint(), token), I18n.t("Connect {0}", name), JOptionPane.PLAIN_MESSAGE);
         }
 
         static JPanel connectionPanel(String endpoint, String token) {

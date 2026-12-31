@@ -115,7 +115,7 @@ public final class BrowserSetup {
                 d.dispose();
                 if (cancelled.get()) return;
                 if (result != null) {
-                    JOptionPane.showMessageDialog(owner, "The browser could not be downloaded: " + result,
+                    JOptionPane.showMessageDialog(owner, I18n.t("The browser could not be downloaded: {0}", result),
                             title, JOptionPane.WARNING_MESSAGE);
                     return;
                 }

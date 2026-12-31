@@ -184,8 +184,8 @@ public final class LiveTaskDialog extends JDialog {
         p.setBorder(Ui.pad(16, 20, 16, 20));
         JPanel titles = new JPanel(new BorderLayout());
         titles.setOpaque(false);
-        titles.add(Ui.heading(title), BorderLayout.NORTH);
-        titles.add(Ui.note(subtitle), BorderLayout.CENTER);
+        titles.add(Ui.heading(I18n.t(title)), BorderLayout.NORTH);
+        titles.add(Ui.note(I18n.t(subtitle)), BorderLayout.CENTER);
         p.add(titles, BorderLayout.NORTH);
         p.add(body, BorderLayout.CENTER);
         return p;
@@ -199,7 +199,7 @@ public final class LiveTaskDialog extends JDialog {
         ButtonGroup g = new ButtonGroup();
         for (int i = 0; i < STEPS.length; i++) {
             final int idx = i;
-            JToggleButton b = new JToggleButton("<html><div style='text-align:center'>" + STEPS[i].replace(" ", "<br>") + "</div></html>");
+            JToggleButton b = new JToggleButton("<html><div style='text-align:center'>" + I18n.t(STEPS[i]).replace(" ", "<br>") + "</div></html>");
             b.setFont(Ui.PLAIN); b.setFocusable(false); b.setContentAreaFilled(false); b.setOpaque(true);
             b.setBackground(Theme.SURFACE);
             b.setHorizontalTextPosition(SwingConstants.CENTER); b.setVerticalTextPosition(SwingConstants.BOTTOM);
@@ -239,7 +239,7 @@ public final class LiveTaskDialog extends JDialog {
         JButton cancel = Ui.button(I18n.t("Cancel"));
         prevButton = Ui.button(I18n.t("← Previous"));
         nextButton = Ui.button(I18n.t("Next →"));
-        JButton save = Ui.primaryButton(I18n.t("Save"), editing == null ? "Create the live task" : "Save the changes");
+        JButton save = Ui.primaryButton(I18n.t("Save"), I18n.t(editing == null ? "Create the live task" : "Save the changes"));
         cancel.addActionListener(e -> { saved = false; dispose(); });
         prevButton.addActionListener(e -> selectStep(step - 1));
         nextButton.addActionListener(e -> selectStep(step + 1));

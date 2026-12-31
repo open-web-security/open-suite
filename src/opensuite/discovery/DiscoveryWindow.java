@@ -104,7 +104,7 @@ public class DiscoveryWindow extends JFrame {
         JFileChooser fc = new opensuite.ui.FileChooser();
         if (fc.showOpenDialog(this) != JFileChooser.APPROVE_OPTION) return;
         try { words.setText(java.nio.file.Files.readString(fc.getSelectedFile().toPath())); }
-        catch (Exception ex) { JOptionPane.showMessageDialog(this, "Could not read file: " + ex.getMessage()); }
+        catch (Exception ex) { JOptionPane.showMessageDialog(this, I18n.t("Could not read file: {0}", ex.getMessage())); }
     }
 
     private void start() {

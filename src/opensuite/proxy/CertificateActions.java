@@ -199,7 +199,7 @@ final class CertificateActions {
                     + "next starts and must then be trusted in your browser."),
                     I18n.t("Regenerate CA certificate"), JOptionPane.INFORMATION_MESSAGE);
         } catch (Exception e) {
-            JOptionPane.showMessageDialog(parent, "Could not remove the CA store: " + e.getMessage(),
+            JOptionPane.showMessageDialog(parent, I18n.t("Could not remove the CA store: {0}", e.getMessage()),
                     I18n.t("Regenerate CA certificate"), JOptionPane.WARNING_MESSAGE);
         }
     }

@@ -358,7 +358,7 @@ public class DecoderTool implements ToolModule {
         final JComboBox<String> encode = Ui.combo(Transforms.encodeItems());
         final JComboBox<String> hash = Ui.combo(Transforms.hashItems());
         final JComboBox<String> cryptoBox = Ui.combo(CryptoOps.items());
-        final JButton smart = Ui.button(I18n.t("Smart decode"), "Detect and decode each layer (up to " + Transforms.MOST_LAYERS + "), one pane per layer");
+        final JButton smart = Ui.button(I18n.t("Smart decode"), I18n.t("Detect and decode each layer (up to {0}), one pane per layer", Transforms.MOST_LAYERS));
         final JLabel error = Ui.label(" ");
         final JPanel panel = new JPanel(new BorderLayout(10, 0));
 

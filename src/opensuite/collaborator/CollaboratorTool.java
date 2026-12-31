@@ -391,7 +391,7 @@ public class CollaboratorTool implements ToolModule {
         try {
             java.nio.file.Files.write(fc.getSelectedFile().toPath(), mail.getBytes(java.nio.charset.StandardCharsets.UTF_8));
         } catch (java.io.IOException ex) {
-            JOptionPane.showMessageDialog(table, "Could not write the file: " + ex.getMessage(), I18n.t("Export as .eml"), JOptionPane.ERROR_MESSAGE);
+            JOptionPane.showMessageDialog(table, I18n.t("Could not write the file: {0}", ex.getMessage()), I18n.t("Export as .eml"), JOptionPane.ERROR_MESSAGE);
         }
     }
 
@@ -480,7 +480,7 @@ public class CollaboratorTool implements ToolModule {
 
     private void refreshStatus() {
         if (statusLabel == null) return;
-        statusLabel.setText(collab.status());
+        statusLabel.setText(I18n.t(collab.status()));
         statusLabel.setForeground(collab.isRunning() ? opensuite.ui.Theme.OK : opensuite.ui.Theme.MUTED);
     }
 

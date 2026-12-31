@@ -2377,7 +2377,7 @@ public class MessageEditor extends JPanel {
         String term = searchField.getText();
         if (term.isEmpty()) {
             int places = reflectionsOn() ? spansOf(a, reflected).size() : 0;
-            matchLabel.setText(places + (places == 1 ? " highlight" : " highlights"));
+            matchLabel.setText(places == 1 ? I18n.t("1 highlight") : I18n.t("{0} highlights", places));
             return;
         }
 
@@ -2397,7 +2397,7 @@ public class MessageEditor extends JPanel {
             catch (BadLocationException ignored) {}
         }
         int count = found.size();
-        matchLabel.setText(count + (count == 1 ? " highlight" : " highlights"));
+        matchLabel.setText(count == 1 ? I18n.t("1 highlight") : I18n.t("{0} highlights", count));
 
         if (!positions.isEmpty() && direction != 0) {
             int idx = positions.indexOf(lastMatchPos);
@@ -2759,7 +2759,7 @@ public class MessageEditor extends JPanel {
             titles.add(titleText);
 
             JLabel chevron = new JLabel(Glyphs.chevron(22, Theme.TEXT, open ? 2 : 1, 1.3f));
-            JLabel title = new JLabel(titleText);
+            JLabel title = new JLabel(I18n.t(titleText));
             title.setFont(Ui.PLAIN);
             title.setForeground(Theme.TEXT);
 
@@ -3328,7 +3328,7 @@ public class MessageEditor extends JPanel {
         if (ctx != null) for (String tool : ctx.sinkNames()) if (Engagement.isEngagement(tool)) eng.add(tool);
         if (!eng.isEmpty() && service != null && haveRequest) {
             JMenu sub = sub("Engagement tools");
-            for (String t : eng) { JMenuItem mi = sendItem(t); if (mi != null) { mi.setText(Engagement.label(t)); sub.add(mi); } }
+            for (String t : eng) { JMenuItem mi = sendItem(t); if (mi != null) { mi.setText(I18n.t(Engagement.label(t))); sub.add(mi); } }
             menu.add(sub);
             menu.addSeparator();
         }
@@ -3426,7 +3426,7 @@ public class MessageEditor extends JPanel {
 
         menu.addSeparator();
         addItem(menu, "Message editor documentation", null, e -> AboutDialog.open(Unbuilt.DOCS_URL));
-        if (toolDocs != null) addItem(menu, toolDocs + " documentation", null, e -> AboutDialog.open(Unbuilt.DOCS_URL));
+        if (toolDocs != null) addItem(menu, I18n.t("{0} documentation", toolDocs), null, e -> AboutDialog.open(Unbuilt.DOCS_URL));
 
         if (!providers.isEmpty()) {
             menu.addSeparator();
@@ -3523,7 +3523,7 @@ public class MessageEditor extends JPanel {
             if (req != null && resp != null) out.write(Bytes.bytes("\n\n"));
             if (resp != null) out.write(resp.raw());
         } catch (java.io.IOException ex) {
-            JOptionPane.showMessageDialog(this, "Could not write the file: " + ex.getMessage(), I18n.t("Save item"), JOptionPane.ERROR_MESSAGE);
+            JOptionPane.showMessageDialog(this, I18n.t("Could not write the file: {0}", ex.getMessage()), I18n.t("Save item"), JOptionPane.ERROR_MESSAGE);
         }
     }
 
@@ -3619,7 +3619,7 @@ public class MessageEditor extends JPanel {
     private static void clip(String s) { MessageActions.clip(s); }
 
     private void addItem(JComponent menu, String label, KeyStroke ks, java.awt.event.ActionListener l) {
-        JMenuItem mi = new JMenuItem(label);
+        JMenuItem mi = new JMenuItem(I18n.t(label));
         mi.setFont(Ui.PLAIN);
         if (ks != null) mi.setAccelerator(ks);
         mi.addActionListener(l);
@@ -3627,14 +3627,14 @@ public class MessageEditor extends JPanel {
     }
 
     private JMenu sub(String label) {
-        JMenu m = new JMenu(label);
+        JMenu m = new JMenu(I18n.t(label));
         m.setFont(Ui.PLAIN);
         return m;
     }
 
     /** A "Convert selection" item: transform the current selection in place. */
     private void conv(JMenu parent, String label, java.util.function.Function<String, String> fn) {
-        JMenuItem mi = new JMenuItem(label);
+        JMenuItem mi = new JMenuItem(I18n.t(label));
         mi.setFont(Ui.PLAIN);
         mi.addActionListener(e -> {
             JTextComponent t = activeText();
@@ -3687,7 +3687,7 @@ public class MessageEditor extends JPanel {
         byte[] data = sel == null || sel.isEmpty() ? bytes() : sel.getBytes(charsetOf(message));
         try { java.nio.file.Files.write(fc.getSelectedFile().toPath(), data); }
         catch (Exception ex) {
-            JOptionPane.showMessageDialog(this, "Could not write the file: " + ex.getMessage(),
+            JOptionPane.showMessageDialog(this, I18n.t("Could not write the file: {0}", ex.getMessage()),
                     I18n.t("Save selected text to file"), JOptionPane.ERROR_MESSAGE);
         }
     }
@@ -3701,7 +3701,7 @@ public class MessageEditor extends JPanel {
             byte[] data = java.nio.file.Files.readAllBytes(fc.getSelectedFile().toPath());
             activeText().replaceSelection(new String(data, charsetOf(message)));
         } catch (Exception ex) {
-            JOptionPane.showMessageDialog(this, "Could not read the file: " + ex.getMessage(),
+            JOptionPane.showMessageDialog(this, I18n.t("Could not read the file: {0}", ex.getMessage()),
                     I18n.t("Paste text from file"), JOptionPane.ERROR_MESSAGE);
         }
     }

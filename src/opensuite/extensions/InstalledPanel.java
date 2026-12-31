@@ -338,7 +338,7 @@ public final class InstalledPanel extends JPanel {
         strip.setOpaque(false);
         strip.setPreferredSize(new Dimension(10, 51 - Ui.fontGrowth()));
         strip.setBorder(BorderFactory.createMatteBorder(0, 0, 1, 0, Theme.BORDER));
-        totalImpactWord = Ui.bold("None");
+        totalImpactWord = Ui.bold(I18n.t("None"));
         totalImpactWord.setForeground(Theme.TEXT);
         totalImpactBar = new Meter();
         strip.add(new JLabel(dial()));
@@ -357,7 +357,7 @@ public final class InstalledPanel extends JPanel {
         totalImpactBar.value = total;
         totalImpactBar.fill = total < 25 ? Theme.CONTROL : total < 60 ? Ui.SEV_MEDIUM : Ui.SEV_HIGH;
         totalImpactBar.repaint();
-        totalImpactWord.setText(total == 0 ? "None" : impactLabel(total));
+        totalImpactWord.setText(total == 0 ? I18n.t("None") : I18n.t(impactLabel(total)));
     }
 
     private static String impactLabel(int score) {
@@ -424,7 +424,7 @@ public final class InstalledPanel extends JPanel {
                     + (engine != null && engine.running() ? "The engine is running, so this takes effect when Open Suite is next started." : "");
             if (!said.isBlank()) JOptionPane.showMessageDialog(this, said.strip(), I18n.t("Remove add-on"), JOptionPane.INFORMATION_MESSAGE);
         } catch (java.io.IOException | RuntimeException e) {
-            JOptionPane.showMessageDialog(this, "Could not remove it: " + e.getMessage(), I18n.t("Remove add-on"), JOptionPane.ERROR_MESSAGE);
+            JOptionPane.showMessageDialog(this, I18n.t("Could not remove it: {0}", e.getMessage()), I18n.t("Remove add-on"), JOptionPane.ERROR_MESSAGE);
         }
         changed();
     }

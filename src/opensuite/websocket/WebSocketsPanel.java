@@ -323,7 +323,7 @@ public class WebSocketsPanel extends JPanel {
         JFileChooser fc = new JFileChooser();
         if (fc.showSaveDialog(this) != JFileChooser.APPROVE_OPTION) return;
         try { java.nio.file.Files.write(fc.getSelectedFile().toPath(), m.payload()); }
-        catch (java.io.IOException ex) { JOptionPane.showMessageDialog(this, "Could not save: " + ex.getMessage()); }
+        catch (java.io.IOException ex) { JOptionPane.showMessageDialog(this, I18n.t("Could not save: {0}", ex.getMessage())); }
     }
 
     private void newHistoryWindow() {

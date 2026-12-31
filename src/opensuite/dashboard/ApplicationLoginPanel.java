@@ -279,7 +279,7 @@ public final class ApplicationLoginPanel extends JPanel {
             }
         }
         headerModel.fireTableDataChanged();
-        headerNote.setText(sites.isEmpty() ? "Enter the URLs to scan first."
+        headerNote.setText(sites.isEmpty() ? I18n.t("Enter the URLs to scan first.")
                 : rows.isEmpty() ? "No session observed for " + String.join(", ", sites) + ". Log in to the application in the browser, then press Refresh."
                 : "Session headers from the browser, sent on scanner requests only.");
         if (!chosenByHand) {
@@ -505,7 +505,7 @@ public final class ApplicationLoginPanel extends JPanel {
         checkScroll.setPreferredSize(new Dimension(200, 110));
         JPanel checkHead = new JPanel(new BorderLayout(8, 0));
         checkHead.setOpaque(false);
-        checkHead.add(Ui.bold("Session checks"), BorderLayout.WEST);
+        checkHead.add(Ui.bold(I18n.t("Session checks")), BorderLayout.WEST);
         checkHead.add(Ui.row(add, drop, test), BorderLayout.EAST);
         JPanel checkRow = new JPanel(new BorderLayout(0, 4));
         checkRow.setOpaque(false);
@@ -546,7 +546,7 @@ public final class ApplicationLoginPanel extends JPanel {
         avoidScroll.setPreferredSize(new Dimension(200, 110));
         JPanel avoidHead = new JPanel(new BorderLayout(8, 0));
         avoidHead.setOpaque(false);
-        avoidHead.add(Ui.bold("Pages excluded from this scan"), BorderLayout.WEST);
+        avoidHead.add(Ui.bold(I18n.t("Pages excluded from this scan")), BorderLayout.WEST);
         avoidHead.add(Ui.row(select, addTyped, unselect), BorderLayout.EAST);
         JPanel avoidRow = new JPanel(new BorderLayout(0, 4));
         avoidRow.setOpaque(false);
@@ -593,9 +593,9 @@ public final class ApplicationLoginPanel extends JPanel {
     /** Each tab says how many entries it holds, so a list that is not in front is not forgotten. */
     private void nameTabs() {
         if (lower.getTabCount() < 3) return;
-        lower.setTitleAt(0, tabTitle("Out of scope", avoidModel.size()));
-        lower.setTitleAt(1, tabTitle("Session checks", checks.size()));
-        lower.setTitleAt(2, tabTitle("Extra headers", extra.size()));
+        lower.setTitleAt(0, tabTitle(I18n.t("Out of scope"), avoidModel.size()));
+        lower.setTitleAt(1, tabTitle(I18n.t("Session checks"), checks.size()));
+        lower.setTitleAt(2, tabTitle(I18n.t("Extra headers"), extra.size()));
     }
 
     static String tabTitle(String name, int entries) { return entries == 0 ? name : name + " (" + entries + ")"; }
@@ -844,16 +844,16 @@ public final class ApplicationLoginPanel extends JPanel {
 
     private void showCheck() {
         String text;
-        if (useNone.isSelected()) text = "Not used without a login.";
-        else if (checks.isEmpty()) text = "No session check is set: the session will not be monitored during the scan. Press Add to set one.";
+        if (useNone.isSelected()) text = I18n.t("Not used without a login.");
+        else if (checks.isEmpty()) text = I18n.t("No session check is set: the session will not be monitored during the scan. Press Add to set one.");
         else {
             boolean tried = false;
             for (ScanAuth.Check c : checks) if (!c.measured.isEmpty()) tried = true;
             List<String> bare = new ArrayList<>();
             if (tried) for (ScanAuth.Header h : ScanAuth.unwatched(checks, sessionNow())) bare.add(h.name() + " on " + h.site());
-            text = !tried ? "Press Verify to check them against the application."
-                    : bare.isEmpty() ? "Every session header is monitored by a check."
-                    : "Not monitored: " + String.join("; ", bare) + ". Add a check on a request that requires it, or its expiry will not be detected.";
+            text = !tried ? I18n.t("Press Verify to check them against the application.")
+                    : bare.isEmpty() ? I18n.t("Every session header is monitored by a check.")
+                    : I18n.t("Not monitored: {0}. Add a check on a request that requires it, or its expiry will not be detected.", String.join("; ", bare));
         }
         checkNote.setText(text);
         checkNote.setToolTipText(opensuite.ui.Untrusted.text(text));
@@ -986,7 +986,7 @@ public final class ApplicationLoginPanel extends JPanel {
     }
 
     private static JComponent link(String text, Runnable action) {
-        JLabel l = new JLabel("<html><u>" + text + "</u></html>");
+        JLabel l = new JLabel("<html><u>" + I18n.t(text) + "</u></html>");
         l.setFont(Ui.PLAIN);
         l.setForeground(new Color(0x1A, 0x5F, 0xB4));
         l.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
@@ -1015,7 +1015,7 @@ public final class ApplicationLoginPanel extends JPanel {
             if (c == null) { JOptionPane.showMessageDialog(this, I18n.t("Select a credential to save."), I18n.t("Save to library"), JOptionPane.INFORMATION_MESSAGE); return; }
             LoginStore.save(c);
         } catch (java.io.IOException e) {
-            JOptionPane.showMessageDialog(this, "Could not save: " + e.getMessage(), I18n.t("Save to library"), JOptionPane.ERROR_MESSAGE);
+            JOptionPane.showMessageDialog(this, I18n.t("Could not save: {0}", e.getMessage()), I18n.t("Save to library"), JOptionPane.ERROR_MESSAGE);
         }
     }
 
