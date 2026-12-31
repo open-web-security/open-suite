@@ -41,8 +41,24 @@ public final class StorePanel extends JPanel {
     private final JTable list = new JTable(model);
     private final JPanel detail = new JPanel(new BorderLayout());
 
-    public StorePanel() {
+    /** The project's own extensions: each goes in the list under this prefix and its id, apart from the engine's add-ons. */
+    private static final String STORE_PREFIX = "osert:";
+    private static final String OURS = "OSERT Suite extensions";
+    /** The settings key of the highest catalogue serial number seen, which a later catalogue may not go below. */
+    static final String SERIAL = "store.serial";
+    private final java.util.Map<String, SuiteStore.Item> storeItems = new java.util.LinkedHashMap<>();
+    private final ExtensionLoader loader;
+    private final osertsuite.core.Settings settings;
+    private boolean oursOnly;
+    private final JLabel storeState = Ui.label("");
+
+    public StorePanel() { this(null, null); }
+
+    /** @param loader the loader that runs installed extensions; null shows the engine's add-ons alone */
+    public StorePanel(ExtensionLoader loader, osertsuite.core.Settings settings) {
         super(new BorderLayout());
+        this.loader = loader;
+        this.settings = settings;
         setOpaque(false);
         readInstalled();
 
@@ -75,7 +91,8 @@ public final class StorePanel extends JPanel {
         JButton help = Ui.helpButton("Store",
                 "The store lists the scan engine's add-ons from the ZAP marketplace. Install downloads one, with anything it needs, "
                 + "and adds it to the engine; Reinstall fetches its latest version again. An add-on you installed is removed on the Installed tab. "
-                + "The three dots hold the table's layout, Refresh list, and Import add-on file for a .zap file you already have.");
+                + "The three dots hold the table's layout, Refresh list, and Import add-on file for a .zap file you already have. "
+                + "OSERT Suite extensions are built and published by the OSERT project from source it has reviewed; one you install is listed on the Installed tab.");
         // Filter at the left. Of Featured, Recently updated and the maker's own, the marketplace
         // says nothing of the first two, so the one that can be told is offered.
         JButton filterButton = new JButton(I18n.t("Filter"), Glyphs.funnel(15, Theme.TEXT));
@@ -89,7 +106,8 @@ public final class StorePanel extends JPanel {
             chips.setLayout(new BoxLayout(chips, BoxLayout.Y_AXIS));
             chips.setBackground(Theme.CONTENT);
             chips.setBorder(Ui.pad(8, 6, 8, 8));
-            chips.add(Ui.chip(MAKERS, makersOnly, on -> { makersOnly = on; filter(query); }));
+            chips.add(Ui.chip(MAKERS, makersOnly, on -> { makersOnly = on; if (on) oursOnly = false; filter(query); }));
+            if (loader != null) chips.add(Ui.chip(OURS, oursOnly, on -> { oursOnly = on; if (on) makersOnly = false; filter(query); }));
             JPopupMenu m = new JPopupMenu();
             m.setBorder(BorderFactory.createLineBorder(Ui.GRID));
             m.add(chips);
@@ -132,7 +150,7 @@ public final class StorePanel extends JPanel {
             m.add(layout);
             JMenuItem again = new JMenuItem(I18n.t("Refresh list"), Glyphs.restore(15, Theme.ICON));
             again.setFont(Ui.PLAIN);
-            again.addActionListener(a -> { all.clear(); all.addAll(Catalogue.load()); readInstalled(); filter(query); });
+            again.addActionListener(a -> { rebuild(); readInstalled(); filter(query); readStore(); });
             m.add(again);
             JMenuItem file = new JMenuItem(I18n.t("Import add-on file"), Glyphs.download(15, Theme.ICON));
             file.setFont(Ui.PLAIN);
@@ -153,6 +171,9 @@ public final class StorePanel extends JPanel {
         JScrollPane sp = Ui.scroll(list);
         sp.setPreferredSize(new Dimension(410, 10));
         left.add(sp, BorderLayout.CENTER);
+        storeState.setForeground(Theme.MUTED);
+        storeState.setVisible(false);
+        left.add(storeState, BorderLayout.SOUTH);
         // What is installed can change on the Installed tab while this one is hidden.
         addHierarchyListener(e -> {
             if ((e.getChangeFlags() & java.awt.event.HierarchyEvent.SHOWING_CHANGED) != 0 && isShowing()) refresh();
@@ -169,6 +190,75 @@ public final class StorePanel extends JPanel {
         split.setDividerLocation(440);
         add(split, BorderLayout.CENTER);
         if (!shown.isEmpty()) list.setRowSelectionInterval(0, 0);
+        readStore();
+    }
+
+    /** The list again: the project's own extensions first, then the engine's add-ons. */
+    private void rebuild() {
+        all.clear();
+        for (SuiteStore.Item i : storeItems.values())
+            all.add(new Catalogue.Entry(STORE_PREFIX + i.id(), i.name(), i.authors(), i.description(), i.version(), i.updated(),
+                    0, 0, i.source(), "", List.of(), List.of(), ""));
+        all.addAll(Catalogue.load());
+    }
+
+    /** Read the project's catalogue away from the event thread, and show what it lists or why it could not be read. */
+    private void readStore() {
+        if (loader == null) return;
+        long least = settings == null ? 0 : parse(settings.get(SERIAL, "0"));
+        Thread t = new Thread(() -> {
+            SuiteStore.Listing got = null;
+            String why = "";
+            try { got = fetchListing(least); }
+            catch (RuntimeException e) { why = String.valueOf(e.getMessage()); }
+            SuiteStore.Listing listing = got;
+            String reason = why;
+            SwingUtilities.invokeLater(() -> shownListing(listing, reason));
+        }, "store-catalogue");
+        t.setDaemon(true);
+        t.start();
+    }
+
+    /** Where the catalogue comes from; a test gives its own before it makes a panel. */
+    static java.util.function.LongFunction<SuiteStore.Listing> defaultSource = SuiteStore::fetch;
+    private final java.util.function.LongFunction<SuiteStore.Listing> source = defaultSource;
+
+    private SuiteStore.Listing fetchListing(long least) { return source.apply(least); }
+
+    private static long parse(String s) {
+        try { return Long.parseLong(s.trim()); } catch (RuntimeException e) { return 0; }
+    }
+
+    void shownListing(SuiteStore.Listing listing, String reason) {
+        if (listing == null) {
+            storeState.setText(I18n.t("OSERT Suite extensions could not be read: {0}", reason));
+            storeState.setVisible(true);
+        } else {
+            storeState.setVisible(false);
+            if (settings != null) settings.set(SERIAL, String.valueOf(listing.serial()));
+            storeItems.clear();
+            for (SuiteStore.Item i : listing.items()) storeItems.put(STORE_PREFIX + i.id(), i);
+            Catalogue.Entry was = selected();
+            rebuild();
+            filter(query);
+            if (was != null) for (int r = 0; r < shown.size(); r++) if (shown.get(r).id().equals(was.id())) {
+                int v = list.convertRowIndexToView(r);
+                if (v >= 0) list.setRowSelectionInterval(v, v);
+            }
+        }
+        revalidate();
+        repaint();
+    }
+
+    /** The version of a store extension that is on the Installed list, or null. */
+    private String storeInstalled(String id) {
+        if (loader == null) return null;
+        String found = null;
+        for (LoadedExtension x : loader.items()) {
+            String[] kept = SuiteStore.kept(x.file, SuiteStore.folder());
+            if (kept != null && kept[0].equals(id) && (found == null || SuiteStore.later(kept[1], found))) found = kept[1];
+        }
+        return found;
     }
 
     private void filter(String q) {
@@ -177,6 +267,7 @@ public final class StorePanel extends JPanel {
         shown.clear();
         for (Catalogue.Entry x : all) {
             if (makersOnly && !x.authors().contains(MAKERS)) continue;
+            if (oursOnly && !storeItems.containsKey(x.id())) continue;
             if (needle.isEmpty() || x.name().toLowerCase(Locale.ROOT).contains(needle)
                     || x.description().toLowerCase(Locale.ROOT).contains(needle)
                     || x.id().toLowerCase(Locale.ROOT).contains(needle)) shown.add(x);
@@ -215,6 +306,8 @@ public final class StorePanel extends JPanel {
 
     /** The detail card, laid out top to bottom. */
     private JComponent card(Catalogue.Entry x) {
+        SuiteStore.Item ours = storeItems.get(x.id());
+        if (ours != null) return storeCard(ours);
         JPanel col = new JPanel();
         col.setLayout(new BoxLayout(col, BoxLayout.Y_AXIS));
         col.setOpaque(false);
@@ -321,6 +414,129 @@ public final class StorePanel extends JPanel {
         impact.add(Ui.bold(x.impact().isBlank() ? I18n.t("Not measured") : I18n.t(x.impact())));
         add(col, impact);
         return col;
+    }
+
+    /** The detail card of one of the project's own extensions. */
+    private JComponent storeCard(SuiteStore.Item x) {
+        String key = STORE_PREFIX + x.id();
+        JPanel col = new JPanel();
+        col.setLayout(new BoxLayout(col, BoxLayout.Y_AXIS));
+        col.setOpaque(false);
+        col.setBorder(Ui.pad(4, 6, 20, 6));
+
+        JPanel title = new JPanel(new BorderLayout(12, 0));
+        title.setOpaque(false);
+        JLabel mark = new JLabel(Glyphs.bookmark(40, Theme.TEXT, false));
+        mark.setVerticalAlignment(SwingConstants.TOP);
+        title.add(mark, BorderLayout.WEST);
+        JPanel names = new JPanel();
+        names.setLayout(new BoxLayout(names, BoxLayout.Y_AXIS));
+        names.setOpaque(false);
+        JLabel name = new JLabel();
+        name.putClientProperty("html.disable", Boolean.TRUE);
+        name.setText(x.name());
+        name.setFont(new Font("Dialog", Font.BOLD, 19));
+        names.add(name);
+        if (!x.authors().isBlank()) {
+            JLabel by = Ui.label(osertsuite.ui.Untrusted.text(x.authors()));
+            by.setFont(Ui.PLAIN.deriveFont(Ui.PLAIN.getSize2D() + 2f));
+            by.setBorder(Ui.pad(4, 0, 0, 0));
+            names.add(by);
+        }
+        title.add(names, BorderLayout.CENTER);
+        JPanel actions = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 4));
+        actions.setOpaque(false);
+        boolean busy = key.equals(installing);
+        String have = storeInstalled(x.id());
+        boolean update = have != null && SuiteStore.later(x.version(), have);
+        JButton b = Ui.primaryButton(I18n.t(busy ? "Installing..." : have == null ? "Install" : update ? "Update" : "Installed"),
+                I18n.t(have == null ? "Download this extension from the OSERT Suite store and load it"
+                        : update ? "Download the newer version from the OSERT Suite store and load it in place of the one installed"
+                        : "This extension is installed; it is removed on the Installed tab"));
+        b.setEnabled(installing == null && (have == null || update));
+        b.addActionListener(e -> installOurs(x));
+        actions.add(b);
+        title.add(actions, BorderLayout.EAST);
+        add(col, title);
+        add(col, rule());
+
+        JPanel stats = new JPanel(new GridLayout(1, 0, 20, 0));
+        stats.setOpaque(false);
+        stats.add(stat(I18n.t("Version:"), Ui.label(have != null && update ? I18n.t("{0} (installed: {1})", x.version(), have) : x.version())));
+        if (!x.updated().isBlank()) stats.add(stat(I18n.t("Updated:"), Ui.label(osertsuite.ui.Untrusted.text(x.updated()))));
+        if (!x.licence().isBlank()) stats.add(stat(I18n.t("Licence:"), Ui.label(osertsuite.ui.Untrusted.text(x.licence()))));
+        add(col, stats);
+        add(col, rule());
+        String outcome = busy ? I18n.t("Downloading from the OSERT Suite store.") : outcomes.get(key);
+        if (outcome != null) add(col, para(outcome));
+        if (!x.description().isBlank()) add(col, para(x.description()));
+        add(col, para(I18n.t("An OSERT Suite extension is built and published by the OSERT project from source it has reviewed and keeps. Its file is checked against the project's signed catalogue before it is loaded. Its code runs with your account's access.")));
+        add(col, rule());
+        if (x.source().startsWith("https://")) {
+            JPanel src = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 0));
+            src.setOpaque(false);
+            src.add(Ui.bold(I18n.t("Source:")));
+            src.add(link(x.source().replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;"), x.source()));
+            add(col, src);
+        }
+        JPanel page = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 0));
+        page.setOpaque(false);
+        page.add(Ui.bold(I18n.t("Store:")));
+        page.add(link(SuiteStore.PAGE, SuiteStore.PAGE));
+        add(col, page);
+        return col;
+    }
+
+    /** Download one of the project's extensions, check it, and load it in place of any earlier version. */
+    private void installOurs(SuiteStore.Item x) {
+        if (installing != null || loader == null) return;
+        int answer = JOptionPane.showConfirmDialog(this, I18n.t("Download {0} {1} from the OSERT Suite store and load it?", x.name(), x.version()) + "\n"
+                + I18n.t("Its code runs with your account's access."), I18n.t("Install extension"),
+                JOptionPane.OK_CANCEL_OPTION, JOptionPane.QUESTION_MESSAGE);
+        if (answer != JOptionPane.OK_OPTION) return;
+        String key = STORE_PREFIX + x.id();
+        installing = key;
+        outcomes.remove(key);
+        refresh();
+        Thread t = new Thread(() -> {
+            java.io.File file = null;
+            String failed = null;
+            try { file = fetchJar(x); }
+            catch (java.io.IOException | RuntimeException e) { failed = String.valueOf(e.getMessage()); }
+            java.io.File jar = file;
+            String why = failed;
+            SwingUtilities.invokeLater(() -> {
+                installing = null;
+                if (jar == null) {
+                    outcomes.put(key, I18n.t("Could not install it: {0}", why));
+                } else {
+                    loaded(x, jar);
+                    outcomes.put(key, I18n.t("Installed. It is listed on the Installed tab."));
+                }
+                refresh();
+            });
+        }, "store-install");
+        t.setDaemon(true);
+        t.start();
+    }
+
+    /** Where a jar comes from; a test gives its own. */
+    interface Jars { java.io.File get(SuiteStore.Item item) throws java.io.IOException; }
+    Jars jars = item -> SuiteStore.download(item, SuiteStore.folder());
+
+    private java.io.File fetchJar(SuiteStore.Item x) throws java.io.IOException { return jars.get(x); }
+
+    /** Put the new jar on the Installed list and take every earlier version of the same extension off it. */
+    void loaded(SuiteStore.Item x, java.io.File jar) {
+        for (LoadedExtension old : loader.items()) {
+            String[] kept = SuiteStore.kept(old.file, jar.getParentFile().toPath());
+            if (kept == null || !kept[0].equals(x.id()) || old.file.equals(jar)) continue;
+            loader.remove(old);
+            try { java.nio.file.Files.deleteIfExists(old.file.toPath()); } catch (java.io.IOException ignore) { /* left on disk, unused */ }
+        }
+        boolean listed = false;
+        for (LoadedExtension have : loader.items()) if (have.file.equals(jar)) listed = true;
+        if (!listed) loader.add("Java", jar, true);
     }
 
     private void install(Catalogue.Entry x) {
@@ -484,6 +700,8 @@ public final class StorePanel extends JPanel {
         @Override public Class<?> getColumnClass(int c) { return c == 2 ? Boolean.class : String.class; }
         @Override public Object getValueAt(int r, int c) {
             Catalogue.Entry x = shown.get(r);
+            SuiteStore.Item ours = storeItems.get(x.id());
+            if (ours != null) return c == 0 ? x.name() : c == 1 ? x.authors() : (Boolean) (storeInstalled(ours.id()) != null);
             return c == 0 ? x.name() : c == 1 ? x.authors() : (Boolean) (included.contains(x.id()) || installed.contains(x.id()));
         }
     }

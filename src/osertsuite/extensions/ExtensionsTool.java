@@ -67,7 +67,7 @@ public class ExtensionsTool implements ToolModule {
         });
         return new Tab[]{
                 new Tab(I18n.t("Installed"), new InstalledPanel(extensions)),
-                new Tab(I18n.t("Store"), new StorePanel()),
+                new Tab(I18n.t("Store"), new StorePanel(extensions, ctx == null ? null : ctx.settings())),
                 new Tab("APIs", new ApisPanel(ctx == null ? null : ctx.settings())),
                 new Tab(I18n.t("Custom scan checks"), scanChecks),
                 new Tab(I18n.t("Script library"), library),
