@@ -108,7 +108,7 @@ Test a local build by hand (`./package-appimage.sh` makes
   key makes them again.
 - The second command refuses while a file is missing, makes the release public
   and latest, and verifies that the permanent links
-  `https://github.com/open-web-security/open-suite/releases/latest/download/<file>`
+  `https://github.com/osert-org/open-suite/releases/latest/download/<file>`
   resolve to the new tag.
 - When one file cannot be built for now (GitHub often has no Apple Silicon Mac
   free for hours, and a job that gets no machine is cancelled), publish the rest

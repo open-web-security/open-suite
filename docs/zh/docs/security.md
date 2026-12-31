@@ -10,7 +10,7 @@ lead: Open Suite 在运行它的机器上处于受信任的位置，因此安全
 
 Open Suite 是一款安全测试工具，在运行它的机器上处于受信任的位置：它会安装一个按用户划分的证书颁发机构用于 TLS 拦截，完整记录经过它的流量，并驱动内嵌的扫描引擎。这一范围内的缺陷都会被认真对待。
 
-本页概述项目的安全策略。权威文本是[仓库中的 SECURITY.md](https://github.com/open-web-security/open-suite/blob/main/SECURITY.md)；如果两者不一致，请以 SECURITY.md 为准。
+本页概述项目的安全策略。权威文本是[仓库中的 SECURITY.md](https://github.com/osert-org/open-suite/blob/main/SECURITY.md)；如果两者不一致，请以 SECURITY.md 为准。
 
 ## 私下报告漏洞
 

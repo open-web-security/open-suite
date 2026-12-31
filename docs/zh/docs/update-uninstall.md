@@ -16,7 +16,7 @@ Open Suite 没有安装程序，也没有卸载程序。一个版本就是一个
 
 ## 更新
 
-固定链接使用 `/releases/latest/download/<asset>`，始终提供最新版本。下载前，请查看 [GitHub 发布页](https://github.com/open-web-security/open-suite/releases/latest)，确认链接当前指向哪个标签。
+固定链接使用 `/releases/latest/download/<asset>`，始终提供最新版本。下载前，请查看 [GitHub 发布页](https://github.com/osert-org/open-suite/releases/latest)，确认链接当前指向哪个标签。
 
 ### Linux AppImage
 

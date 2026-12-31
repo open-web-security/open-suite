@@ -1,23 +1,26 @@
 <div align="center">
 
-<img src="icon/wordmark.svg" alt="Open Suite" height="56">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="icon/wordmark-dark.svg">
+  <img src="icon/wordmark.svg" alt="Open Suite" height="56">
+</picture>
 
-<p>Free and open-source web security testing, built on the ZAP engine.</p>
+<p>Free and open-source web security testing, built on the ZAP engine.<br>An <a href="https://osert.org">OSERT</a> project.</p>
 
 <p>
-<a href="https://github.com/open-web-security/open-suite/releases/latest/download/opensuite-linux-x64.appimage"><img src="https://img.shields.io/badge/Download-Linux%20(x86__64)-26639C?style=for-the-badge&labelColor=414143&logo=linux&logoColor=white" alt="Download the latest AppImage for 64-bit x86 Linux"></a>
+<a href="https://github.com/osert-org/open-suite/releases/latest/download/opensuite-linux-x64.appimage"><img src="https://img.shields.io/badge/Download-Linux%20(x86__64)-0B2A4A?style=for-the-badge&labelColor=414143&logo=linux&logoColor=white" alt="Download the latest AppImage for 64-bit x86 Linux"></a>
 &nbsp;
-<a href="https://github.com/open-web-security/open-suite/releases/latest/download/opensuite-linux-arm64.appimage"><img src="https://img.shields.io/badge/Download-Linux%20(ARM64)-26639C?style=for-the-badge&labelColor=414143&logo=linux&logoColor=white" alt="Download the latest AppImage for ARM64 Linux"></a>
+<a href="https://github.com/osert-org/open-suite/releases/latest/download/opensuite-linux-arm64.appimage"><img src="https://img.shields.io/badge/Download-Linux%20(ARM64)-0B2A4A?style=for-the-badge&labelColor=414143&logo=linux&logoColor=white" alt="Download the latest AppImage for ARM64 Linux"></a>
 &nbsp;
-<a href="https://github.com/open-web-security/open-suite/releases/latest/download/opensuite-macos-arm64.dmg"><img src="https://img.shields.io/badge/Download-Mac%20(Apple%20Silicon)-26639C?style=for-the-badge&labelColor=414143&logo=apple&logoColor=white" alt="Download the latest disk image for Apple Silicon Macs"></a>
+<a href="https://github.com/osert-org/open-suite/releases/latest/download/opensuite-macos-arm64.dmg"><img src="https://img.shields.io/badge/Download-Mac%20(Apple%20Silicon)-0B2A4A?style=for-the-badge&labelColor=414143&logo=apple&logoColor=white" alt="Download the latest disk image for Apple Silicon Macs"></a>
 &nbsp;
-<a href="https://github.com/open-web-security/open-suite/releases/latest/download/opensuite-macos-x64.dmg"><img src="https://img.shields.io/badge/Download-Mac%20(Intel)-26639C?style=for-the-badge&labelColor=414143&logo=apple&logoColor=white" alt="Download the latest disk image for Intel Macs"></a>
+<a href="https://github.com/osert-org/open-suite/releases/latest/download/opensuite-macos-x64.dmg"><img src="https://img.shields.io/badge/Download-Mac%20(Intel)-0B2A4A?style=for-the-badge&labelColor=414143&logo=apple&logoColor=white" alt="Download the latest disk image for Intel Macs"></a>
 &nbsp;
-<a href="https://github.com/open-web-security/open-suite/releases/latest/download/opensuite-windows-x64.zip"><img src="https://img.shields.io/badge/Download-Windows-26639C?style=for-the-badge&labelColor=414143&logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0id2hpdGUiPjxwYXRoIGQ9Ik0xIDFoMTAuNXYxMC41SDF6TTEyLjUgMUgyM3YxMC41SDEyLjV6TTEgMTIuNWgxMC41VjIzSDF6TTEyLjUgMTIuNUgyM1YyM0gxMi41eiIvPjwvc3ZnPg%3D%3D" alt="Download the latest zip for 64-bit Windows"></a>
+<a href="https://github.com/osert-org/open-suite/releases/latest/download/opensuite-windows-x64.zip"><img src="https://img.shields.io/badge/Download-Windows-0B2A4A?style=for-the-badge&labelColor=414143&logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0id2hpdGUiPjxwYXRoIGQ9Ik0xIDFoMTAuNXYxMC41SDF6TTEyLjUgMUgyM3YxMC41SDEyLjV6TTEgMTIuNWgxMC41VjIzSDF6TTEyLjUgMTIuNUgyM1YyM0gxMi41eiIvPjwvc3ZnPg%3D%3D" alt="Download the latest zip for 64-bit Windows"></a>
 &nbsp;
-<a href="https://github.com/open-web-security/open-suite/releases/latest"><img src="https://img.shields.io/badge/All%20releases-414143?style=for-the-badge&logo=github&logoColor=white" alt="All releases"></a>
+<a href="https://github.com/osert-org/open-suite/releases/latest"><img src="https://img.shields.io/badge/All%20releases-414143?style=for-the-badge&logo=github&logoColor=white" alt="All releases"></a>
 &nbsp;
-<a href="https://github.com/open-web-security/open-suite/stargazers"><img src="https://img.shields.io/github/stars/open-web-security/open-suite?style=for-the-badge&logo=github&logoColor=white&label=Star&labelColor=414143&color=26639C" alt="Star on GitHub"></a>
+<a href="https://github.com/osert-org/open-suite/stargazers"><img src="https://img.shields.io/github/stars/osert-org/open-suite?style=for-the-badge&logo=github&logoColor=white&label=Star&labelColor=414143&color=0B2A4A" alt="Star on GitHub"></a>
 &nbsp;
 <a href="LICENSE"><img src="https://img.shields.io/badge/Licence-AGPL--3.0-414143?style=for-the-badge" alt="Licence: GNU AGPL v3.0"></a>
 </p>
@@ -80,14 +83,14 @@ it. There is nothing to install.
 ### Linux
 
 Download the AppImage for your machine:
-[64-bit x86](https://github.com/open-web-security/open-suite/releases/latest/download/opensuite-linux-x64.appimage)
-or [ARM64](https://github.com/open-web-security/open-suite/releases/latest/download/opensuite-linux-arm64.appimage).
+[64-bit x86](https://github.com/osert-org/open-suite/releases/latest/download/opensuite-linux-x64.appimage)
+or [ARM64](https://github.com/osert-org/open-suite/releases/latest/download/opensuite-linux-arm64.appimage).
 Then right-click it, choose **Properties**, tick **Allow executing file as a program** on the
 **Permissions** tab, and double-click it. Or in a terminal:
 
 ```sh
 f=opensuite-linux-x64.appimage \
-  && wget https://github.com/open-web-security/open-suite/releases/latest/download/$f \
+  && wget https://github.com/osert-org/open-suite/releases/latest/download/$f \
   && chmod +x $f \
   && ./$f
 ```
@@ -100,15 +103,15 @@ without a sandbox".
 ### Mac
 
 Download the disk image for
-[Apple Silicon](https://github.com/open-web-security/open-suite/releases/latest/download/opensuite-macos-arm64.dmg)
-or [Intel](https://github.com/open-web-security/open-suite/releases/latest/download/opensuite-macos-x64.dmg)
+[Apple Silicon](https://github.com/osert-org/open-suite/releases/latest/download/opensuite-macos-arm64.dmg)
+or [Intel](https://github.com/osert-org/open-suite/releases/latest/download/opensuite-macos-x64.dmg)
 (macOS 12 or later), open it and drag **Open Suite** to Applications. The app is not
 notarised, so macOS refuses the first start once: open **System Settings > Privacy &
 Security** and click **Open Anyway**. On a Mac, Cmd does what Ctrl does in every shortcut.
 
 ### Windows
 
-Download the [zip](https://github.com/open-web-security/open-suite/releases/latest/download/opensuite-windows-x64.zip)
+Download the [zip](https://github.com/osert-org/open-suite/releases/latest/download/opensuite-windows-x64.zip)
 (Windows 10 or 11, 64-bit), unpack it anywhere and run **OpenSuite.exe** in the **OpenSuite**
 folder. The program is not signed, so Windows asks once before the first start: click
 **More info**, then **Run anyway**.

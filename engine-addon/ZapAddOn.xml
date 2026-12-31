@@ -4,7 +4,7 @@
     <status>release</status>
     <description>Holds scanner requests while a scan's session is being restored or the scan is paused, applies the scan's session, reports which rules an audit has run on which addresses, and takes in copies of Open Suite's proxy traffic for the passive checks.</description>
     <author>Open Suite</author>
-    <url>https://github.com/open-web-security/open-suite</url>
+    <url>https://github.com/osert-org/open-suite</url>
     <changes></changes>
     <extensions>
         <extension>opensuite.gate.ExtensionGate</extension>

@@ -8,7 +8,7 @@ lead: One window, one shared context, and a tool for every part of a web applica
 
 # Tools and reference
 
-Open Suite is a shell that hosts independent tools around one shared context. Traffic captured by the proxy goes into one message store; the site map, Logger and Dashboard update from it. All detection comes from the ZAP engine, which Open Suite drives headless over ZAP's local API. As [CONTRIBUTING.md](https://github.com/open-web-security/open-suite/blob/main/CONTRIBUTING.md) puts it: "All detection is ZAP's; Open Suite keeps none of its own." A small add-on of our own runs inside the engine for the things its API does not offer, such as holding a paused scan's requests and reporting how far an audit has got on each address.
+Open Suite is a shell that hosts independent tools around one shared context. Traffic captured by the proxy goes into one message store; the site map, Logger and Dashboard update from it. All detection comes from the ZAP engine, which Open Suite drives headless over ZAP's local API. As [CONTRIBUTING.md](https://github.com/osert-org/open-suite/blob/main/CONTRIBUTING.md) puts it: "All detection is ZAP's; Open Suite keeps none of its own." A small add-on of our own runs inside the engine for the things its API does not offer, such as holding a paused scan's requests and reporting how far an audit has got on each address.
 
 ## The toolset
 
@@ -60,7 +60,7 @@ There are two kinds of saved configuration to keep track of:
 
 ## Extensions
 
-An extension is a Java jar you add under **Extensions > Installed (Add)**. [CONTRIBUTING.md](https://github.com/open-web-security/open-suite/blob/main/CONTRIBUTING.md) describes the contract:
+An extension is a Java jar you add under **Extensions > Installed (Add)**. [CONTRIBUTING.md](https://github.com/osert-org/open-suite/blob/main/CONTRIBUTING.md) describes the contract:
 
 > "An extension is the same contract in a jar of its own, in a package outside `opensuite`. Put the class in a jar and add the jar under Extensions > Installed (Add). Its entry point is the one class that implements `opensuite.core.ToolModule` and has a public constructor with no arguments; if a jar has several, name the one to run in `META-INF/services/opensuite.core.ToolModule`."
 
@@ -76,7 +76,7 @@ Extension libraries can go in the jar or in the folder under **Settings > Extens
 
 > "The list of extensions is kept in `~/.opensuite/extensions.tsv`, and they load again at startup when "Automatically reload extensions on startup" and the row's Auto-reload box are both ticked."
 
-To develop an extension, read `CONTRACT.md` in the repository for the full tool contract, `SuiteContext` and the shared UI helpers. Contributions, including extensions, are welcome through pull requests; see [CONTRIBUTING.md](https://github.com/open-web-security/open-suite/blob/main/CONTRIBUTING.md).
+To develop an extension, read `CONTRACT.md` in the repository for the full tool contract, `SuiteContext` and the shared UI helpers. Contributions, including extensions, are welcome through pull requests; see [CONTRIBUTING.md](https://github.com/osert-org/open-suite/blob/main/CONTRIBUTING.md).
 
 ## Data storage and privacy
 

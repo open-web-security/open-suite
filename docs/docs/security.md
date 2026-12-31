@@ -10,7 +10,7 @@ lead: Open Suite holds a position of trust on the machine it runs on, so securit
 
 Open Suite is a security testing tool and holds a position of trust on the machines it runs on: it installs a per-user certificate authority for TLS interception, records the full traffic that passes through it and drives an embedded scan engine. Bugs in that surface are taken seriously.
 
-This page summarises the project's policy. The authoritative text is [SECURITY.md in the repository](https://github.com/open-web-security/open-suite/blob/main/SECURITY.md); if the two ever disagree, follow SECURITY.md.
+This page summarises the project's policy. The authoritative text is [SECURITY.md in the repository](https://github.com/osert-org/open-suite/blob/main/SECURITY.md); if the two ever disagree, follow SECURITY.md.
 
 ## Report a vulnerability privately
 

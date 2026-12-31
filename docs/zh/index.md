@@ -13,7 +13,7 @@ description: 免费开源的 Web 安全测试工具 - 基于 ZAP 引擎的拦截
       <div class="cta">
         <a class="btn btn-primary" href="{{ site.baseurl }}/zh/download/">下载 Open Suite</a>
         <a class="btn btn-ghost" href="{{ site.baseurl }}/zh/docs/getting-started/">开始使用</a>
-        <a class="btn btn-ghost" href="https://github.com/open-web-security/open-suite">在 GitHub 上查看</a>
+        <a class="btn btn-ghost" href="https://github.com/osert-org/open-suite">在 GitHub 上查看</a>
       </div>
       <p class="hero-note">每个系统只需下载一个自包含的文件。Java、ZAP 引擎和测试浏览器都已打包在内。</p>
     </div>
@@ -55,7 +55,7 @@ description: 免费开源的 Web 安全测试工具 - 基于 ZAP 引擎的拦截
         <li>{% include check.html %}<div><strong>从首次启动开始引导。</strong><span>打开或新建项目，然后按步骤配置并启动扫描。</span></div></li>
         <li>{% include check.html %}<div><strong>适合不同任务的扫描级别。</strong><span>选择 Lightweight、Fast、Balanced 或 Deep，或者构建一个可完全控制深度和强度的 Custom 扫描。</span></div></li>
         <li>{% include check.html %}<div><strong>开放且可扩展。</strong><span>采用 AGPL v3.0，提供有文档说明的工具契约，并可从 jar 加载 Java 扩展。</span></div></li>
-        <li>{% include check.html %}<div><strong>公开透明地开发。</strong><span>代码、问题、每个版本以及公开的<a href="https://github.com/open-web-security/open-suite/blob/main/ROADMAP.md">路线图</a>都在 GitHub 上。</span></div></li>
+        <li>{% include check.html %}<div><strong>公开透明地开发。</strong><span>代码、问题、每个版本以及公开的<a href="https://github.com/osert-org/open-suite/blob/main/ROADMAP.md">路线图</a>都在 GitHub 上。</span></div></li>
       </ul>
     </div>
   </div>
@@ -107,7 +107,7 @@ description: 免费开源的 Web 安全测试工具 - 基于 ZAP 引擎的拦截
       <h3>从终端运行（Linux AppImage）</h3>
       <p>用一条命令获取并启动最新的 Linux AppImage。这个固定链接始终提供最新版本。</p>
       <pre class="copy"><code>f=opensuite-linux-x64.appimage \
-  &amp;&amp; wget https://github.com/open-web-security/open-suite/releases/latest/download/$f \
+  &amp;&amp; wget https://github.com/osert-org/open-suite/releases/latest/download/$f \
   &amp;&amp; chmod +x $f \
   &amp;&amp; ./$f</code><button type="button" aria-label="复制命令">复制</button></pre>
       <p class="hero-note">想看分步说明？请阅读<a href="{{ site.baseurl }}/zh/docs/getting-started/">快速入门</a>或<a href="{{ site.baseurl }}/zh/download/">下载与校验指南</a>。</p>
@@ -127,7 +127,7 @@ description: 免费开源的 Web 安全测试工具 - 基于 ZAP 引擎的拦截
       <details><summary>支持哪些平台？</summary><p>64 位 Linux 通过 AppImage，macOS（Apple Silicon 或 Intel）通过磁盘映像，64 位 Windows 通过便携版 zip。每个包都自带运行时、引擎和浏览器。目前还没有 Linux ARM64、Intel Mac 专用或 32 位的构建。</p></details>
       <details><summary>需要安装什么吗？</summary><p>不需要。Java、扫描引擎和测试浏览器都包含在每个下载包中。在 macOS 上把应用拖到“应用程序”文件夹；在 Windows 上解压 zip 并运行 OpenSuite.exe。</p></details>
       <details><summary>它真的免费吗？</summary><p>是的。Open Suite 以 GNU AGPL v3.0 许可证发布。所有功能都是开放的，没有任何功能保留给付费版本。</p></details>
-      <details><summary>我怎样参与贡献？</summary><p>改动通过从 fork 发起的拉取请求提交。请阅读 <a href="https://github.com/open-web-security/open-suite/blob/main/CONTRIBUTING.md">CONTRIBUTING.md</a>，并从<a href="https://github.com/open-web-security/open-suite/blob/main/ROADMAP.md">公开路线图</a>中挑选一项。</p></details>
+      <details><summary>我怎样参与贡献？</summary><p>改动通过从 fork 发起的拉取请求提交。请阅读 <a href="https://github.com/osert-org/open-suite/blob/main/CONTRIBUTING.md">CONTRIBUTING.md</a>，并从<a href="https://github.com/osert-org/open-suite/blob/main/ROADMAP.md">公开路线图</a>中挑选一项。</p></details>
     </div>
   </div>
 </section>

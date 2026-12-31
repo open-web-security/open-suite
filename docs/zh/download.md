@@ -22,8 +22,8 @@ description: 下载适用于 Linux、macOS 或 Windows 的 Open Suite，包含�
           <li>可在主流发行版上运行</li>
           <li>内置 Java、ZAP 引擎和浏览器</li>
         </ul>
-        <a class="btn btn-primary" href="https://github.com/open-web-security/open-suite/releases/latest/download/opensuite-linux-x64.appimage">下载 AppImage</a>
-        <a class="btn btn-primary" href="https://github.com/open-web-security/open-suite/releases/latest/download/opensuite-linux-arm64.appimage">ARM64 AppImage</a>
+        <a class="btn btn-primary" href="https://github.com/osert-org/open-suite/releases/latest/download/opensuite-linux-x64.appimage">下载 AppImage</a>
+        <a class="btn btn-primary" href="https://github.com/osert-org/open-suite/releases/latest/download/opensuite-linux-arm64.appimage">ARM64 AppImage</a>
       </div>
       <div class="tile" id="macos">
         <h2>{% include os-mac.html %} macOS</h2>
@@ -33,8 +33,8 @@ description: 下载适用于 Linux、macOS 或 Windows 的 Open Suite，包含�
           <li>临时签名（ad hoc），未经 Apple 公证</li>
           <li>内置 Java、ZAP 引擎和浏览器</li>
         </ul>
-        <a class="btn btn-primary" href="https://github.com/open-web-security/open-suite/releases/latest/download/opensuite-macos-arm64.dmg">Apple Silicon DMG</a>
-        <a class="btn btn-primary" href="https://github.com/open-web-security/open-suite/releases/latest/download/opensuite-macos-x64.dmg">Intel DMG</a>
+        <a class="btn btn-primary" href="https://github.com/osert-org/open-suite/releases/latest/download/opensuite-macos-arm64.dmg">Apple Silicon DMG</a>
+        <a class="btn btn-primary" href="https://github.com/osert-org/open-suite/releases/latest/download/opensuite-macos-x64.dmg">Intel DMG</a>
       </div>
       <div class="tile" id="windows">
         <h2>{% include os-windows.html %} Windows x64</h2>
@@ -44,7 +44,7 @@ description: 下载适用于 Linux、macOS 或 Windows 的 Open Suite，包含�
           <li>未签名，因此 SmartScreen 会询问一次</li>
           <li>内置 Java、ZAP 引擎和浏览器</li>
         </ul>
-        <a class="btn btn-primary" href="https://github.com/open-web-security/open-suite/releases/latest/download/opensuite-windows-x64.zip">下载 ZIP</a>
+        <a class="btn btn-primary" href="https://github.com/osert-org/open-suite/releases/latest/download/opensuite-windows-x64.zip">下载 ZIP</a>
       </div>
     </div>
 
@@ -76,7 +76,7 @@ description: 下载适用于 Linux、macOS 或 Windows 的 Open Suite，包含�
       <h3>Linux</h3>
       <p>给 AppImage 加上可执行权限并启动它。在文件管理器中，右键单击文件，打开“属性”，然后在“权限”选项卡中勾选<em>允许作为程序执行文件</em>。也可以使用终端：</p>
       <pre class="copy"><code>f=opensuite-linux-x64.appimage \
-  &amp;&amp; wget https://github.com/open-web-security/open-suite/releases/latest/download/$f \
+  &amp;&amp; wget https://github.com/osert-org/open-suite/releases/latest/download/$f \
   &amp;&amp; chmod +x $f \
   &amp;&amp; ./$f</code><button type="button" aria-label="复制这些命令">复制</button></pre>
       <p>在限制非特权用户命名空间的发行版上，内置浏览器需要勾选 设置 &gt; 工具 &gt; 浏览器 &gt; <em>允许 Open Suite 内置浏览器在无沙箱模式下运行</em>。</p>
@@ -88,10 +88,10 @@ description: 下载适用于 Linux、macOS 或 Windows 的 Open Suite，包含�
       <p>把 zip 解压到任意位置，运行 <code>OpenSuite</code> 文件夹中的 <code>OpenSuite.exe</code>。程序未签名，因此 SmartScreen 可能会询问一次：选择 <strong>更多信息</strong>，然后选择 <strong>仍要运行</strong>。</p>
 
       <h2>校验下载文件</h2>
-      <p>下载文件来自 <a href="https://github.com/open-web-security/open-suite/releases">官方 GitHub 发布页</a>，每个版本的说明中都有 <em>Checksums (SHA-256)</em> 一节，同时 GitHub 也会为每个文件显示 SHA-256 摘要。各平台的校验步骤见<a href="{{ site.baseurl }}/zh/docs/verify/">校验下载文件</a>。</p>
+      <p>下载文件来自 <a href="https://github.com/osert-org/open-suite/releases">官方 GitHub 发布页</a>，每个版本的说明中都有 <em>Checksums (SHA-256)</em> 一节，同时 GitHub 也会为每个文件显示 SHA-256 摘要。各平台的校验步骤见<a href="{{ site.baseurl }}/zh/docs/verify/">校验下载文件</a>。</p>
 
       <h2>发行说明和旧版本</h2>
-      <p><a href="https://github.com/open-web-security/open-suite/releases">发布页</a>列出了每个版本及其说明和所有文件，包括旧版本。上面的 <code>latest/download</code> 链接始终指向最新版本；需要特定版本时，请在发布页上查看标签。各格式的更新和卸载方法见<a href="{{ site.baseurl }}/zh/docs/update-uninstall/">更新与卸载</a>。</p>
+      <p><a href="https://github.com/osert-org/open-suite/releases">发布页</a>列出了每个版本及其说明和所有文件，包括旧版本。上面的 <code>latest/download</code> 链接始终指向最新版本；需要特定版本时，请在发布页上查看标签。各格式的更新和卸载方法见<a href="{{ site.baseurl }}/zh/docs/update-uninstall/">更新与卸载</a>。</p>
     </div>
   </div>
 </section>

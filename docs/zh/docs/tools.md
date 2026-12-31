@@ -8,7 +8,7 @@ lead: 一个窗口、一个共享上下文，Web 应用测试的每个环节都�
 
 # 工具与参考
 
-Open Suite 是一个外壳，围绕一个共享上下文承载各个相互独立的工具。代理捕获的流量进入同一个报文存储；站点地图、Logger 和 Dashboard 据此更新。所有检测都来自 ZAP 引擎，Open Suite 通过 ZAP 的本地 API 以无界面方式驱动它。正如 [CONTRIBUTING.md](https://github.com/open-web-security/open-suite/blob/main/CONTRIBUTING.md) 所说：“All detection is ZAP's; Open Suite keeps none of its own.”（所有检测都由 ZAP 完成，Open Suite 不保留自己的检测。）我们自己编写的一个小型附加组件运行在引擎内部，用于处理其 API 没有提供的功能，例如暂存已暂停扫描的请求，以及报告每个地址上审计的进度。
+Open Suite 是一个外壳，围绕一个共享上下文承载各个相互独立的工具。代理捕获的流量进入同一个报文存储；站点地图、Logger 和 Dashboard 据此更新。所有检测都来自 ZAP 引擎，Open Suite 通过 ZAP 的本地 API 以无界面方式驱动它。正如 [CONTRIBUTING.md](https://github.com/osert-org/open-suite/blob/main/CONTRIBUTING.md) 所说：“All detection is ZAP's; Open Suite keeps none of its own.”（所有检测都由 ZAP 完成，Open Suite 不保留自己的检测。）我们自己编写的一个小型附加组件运行在引擎内部，用于处理其 API 没有提供的功能，例如暂存已暂停扫描的请求，以及报告每个地址上审计的进度。
 
 ## 工具集
 
@@ -60,7 +60,7 @@ Open Suite 是一个外壳，围绕一个共享上下文承载各个相互独立
 
 ## Extensions
 
-扩展是一个 Java jar，通过**Extensions > 已安装（添加）**加入。[CONTRIBUTING.md](https://github.com/open-web-security/open-suite/blob/main/CONTRIBUTING.md) 描述了这一契约：
+扩展是一个 Java jar，通过**Extensions > 已安装（添加）**加入。[CONTRIBUTING.md](https://github.com/osert-org/open-suite/blob/main/CONTRIBUTING.md) 描述了这一契约：
 
 > "An extension is the same contract in a jar of its own, in a package outside `opensuite`. Put the class in a jar and add the jar under Extensions > Installed (Add). Its entry point is the one class that implements `opensuite.core.ToolModule` and has a public constructor with no arguments; if a jar has several, name the one to run in `META-INF/services/opensuite.core.ToolModule`."
 
@@ -76,7 +76,7 @@ Open Suite 是一个外壳，围绕一个共享上下文承载各个相互独立
 
 > "The list of extensions is kept in `~/.opensuite/extensions.tsv`, and they load again at startup when "Automatically reload extensions on startup" and the row's Auto-reload box are both ticked."
 
-要开发扩展，请阅读仓库中的 `CONTRACT.md`，了解完整的工具契约、`SuiteContext` 和共享的 UI 辅助类。欢迎通过拉取请求贡献代码，包括扩展；参见 [CONTRIBUTING.md](https://github.com/open-web-security/open-suite/blob/main/CONTRIBUTING.md)。
+要开发扩展，请阅读仓库中的 `CONTRACT.md`，了解完整的工具契约、`SuiteContext` 和共享的 UI 辅助类。欢迎通过拉取请求贡献代码，包括扩展；参见 [CONTRIBUTING.md](https://github.com/osert-org/open-suite/blob/main/CONTRIBUTING.md)。
 
 ## 数据存储与隐私
 

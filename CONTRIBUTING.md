@@ -14,7 +14,7 @@ Changes come in as pull requests from your own fork of the repository.
 
        git clone https://github.com/<your-user>/open-suite.git
        cd open-suite
-       git remote add upstream https://github.com/open-web-security/open-suite.git
+       git remote add upstream https://github.com/osert-org/open-suite.git
 
 3. **Create a branch** for the change, starting from an up-to-date `main`:
 
@@ -28,7 +28,7 @@ Changes come in as pull requests from your own fork of the repository.
 
        git push -u origin my-change
 
-6. **Open a pull request** from that branch to `main` on `open-web-security/open-suite`.
+6. **Open a pull request** from that branch to `main` on `osert-org/open-suite`.
    After the push, GitHub shows a "Compare & pull request" button on your fork.
    Say what the change does and why.
 

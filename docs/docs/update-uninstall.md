@@ -16,7 +16,7 @@ The build identifier is a UTC timestamp in the form `YYYYMMDD-HHMMSS`, for examp
 
 ## Update
 
-The permanent links use `/releases/latest/download/<asset>` and always serve the newest release. Check the [GitHub releases page](https://github.com/open-web-security/open-suite/releases/latest) to see which tag the link currently points at before you download.
+The permanent links use `/releases/latest/download/<asset>` and always serve the newest release. Check the [GitHub releases page](https://github.com/osert-org/open-suite/releases/latest) to see which tag the link currently points at before you download.
 
 ### Linux AppImage
 

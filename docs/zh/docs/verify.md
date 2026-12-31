@@ -10,7 +10,7 @@ lead: 运行之前，请将下载文件的 SHA-256 摘要与发行说明和 GitH
 
 ## 只使用官方来源
 
-请从 [open-web-security/open-suite 的 GitHub 发布页](https://github.com/open-web-security/open-suite/releases/latest)或[下载页面]({{ site.baseurl }}/zh/download/)上的链接下载 Open Suite。不要使用第三方镜像或在其他地方分享的副本。固定链接使用 `/releases/latest/download/<asset>`：
+请从 [osert-org/open-suite 的 GitHub 发布页](https://github.com/osert-org/open-suite/releases/latest)或[下载页面]({{ site.baseurl }}/zh/download/)上的链接下载 Open Suite。不要使用第三方镜像或在其他地方分享的副本。固定链接使用 `/releases/latest/download/<asset>`：
 
 - `opensuite-linux-x64.appimage`
 - `opensuite-macos-arm64.dmg`
@@ -61,4 +61,4 @@ Get-FileHash -Algorithm SHA256 .\opensuite-windows-x64.zip
 - **数字签名**证明**真实性**：用受信任的签名密钥生成的签名可以确认发布者身份。这些安装包**没有为真实性进行数字签名**：macOS 应用由构建过程进行临时签名，以便 Apple Silicon 能够运行它，但未经公证；Windows ZIP 则完全没有签名。不要把临时签名当作开发者身份验证。
 - **可重现构建**可以让任何人从带标签的源码提交重新构建，并直接比较字节。构建过程在 `tools/versions` 中固定了打包工具及其哈希值，但并不声称发布版本可以逐字节重现。
 
-如果核对不一致，请不要运行该文件。删除它，从官方发布页重新下载；如果问题仍然存在，请[提交 issue](https://github.com/open-web-security/open-suite/issues)，并注明你核对的文件和发布标签。要报告 Open Suite 本身的安全问题，请使用[安全页面]({{ site.baseurl }}/zh/docs/security/)上说明的私下渠道。
+如果核对不一致，请不要运行该文件。删除它，从官方发布页重新下载；如果问题仍然存在，请[提交 issue](https://github.com/osert-org/open-suite/issues)，并注明你核对的文件和发布标签。要报告 Open Suite 本身的安全问题，请使用[安全页面]({{ site.baseurl }}/zh/docs/security/)上说明的私下渠道。

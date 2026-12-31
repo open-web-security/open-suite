@@ -10,7 +10,7 @@ lead: One download per platform, with the Java runtime, scan engine and testing 
 
 Every release is one self-contained download. The Java runtime, ZAP scan engine and Chromium testing browser are bundled, so there is nothing to install alongside it and nothing is fetched later when you use a release package.
 
-Get the files from the [download page]({{ site.baseurl }}/download/) or from the [GitHub releases](https://github.com/open-web-security/open-suite/releases/latest). The permanent download links use `/releases/latest/download/<asset>` and always serve the newest release; see [Verify a download]({{ site.baseurl }}/docs/verify/) for how to check which release a link currently resolves to.
+Get the files from the [download page]({{ site.baseurl }}/download/) or from the [GitHub releases](https://github.com/osert-org/open-suite/releases/latest). The permanent download links use `/releases/latest/download/<asset>` and always serve the newest release; see [Verify a download]({{ site.baseurl }}/docs/verify/) for how to check which release a link currently resolves to.
 
 ## Supported platforms and packages
 
@@ -37,7 +37,7 @@ With the file manager, no terminal needed:
 Or from a terminal:
 
 ```sh
-wget https://github.com/open-web-security/open-suite/releases/latest/download/opensuite-linux-x64.appimage
+wget https://github.com/osert-org/open-suite/releases/latest/download/opensuite-linux-x64.appimage
 chmod +x opensuite-linux-x64.appimage
 ./opensuite-linux-x64.appimage
 ```
@@ -93,4 +93,4 @@ OpenSuite.exe --headless work.osuite                                         # W
 
 Uncaught errors are kept in `~/.opensuite/logs/errors.log`, even when the app was started from a desktop icon with no console. For a fuller trace, start the app with the `--debug` flag: each session then writes a dated file such as `~/.opensuite/logs/opensuite-20261203-190612.log` and prints the same lines to the console. The log records the Open Suite version, Java version and operating system at startup.
 
-If something still does not work, [open an issue](https://github.com/open-web-security/open-suite/issues) and say which version you are running (the timestamp in the title bar) and which platform and OS version you have. The macOS and Windows builds are newer than the Linux one, so reports from those platforms are especially useful. For questions about the safety of a download, see [Verify a download]({{ site.baseurl }}/docs/verify/).
+If something still does not work, [open an issue](https://github.com/osert-org/open-suite/issues) and say which version you are running (the timestamp in the title bar) and which platform and OS version you have. The macOS and Windows builds are newer than the Linux one, so reports from those platforms are especially useful. For questions about the safety of a download, see [Verify a download]({{ site.baseurl }}/docs/verify/).

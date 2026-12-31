@@ -60,4 +60,4 @@ Open Suite 使用 ZAP 引擎进行爬虫和扫描，并在其上提供以代理�
 
 ## 如何参与贡献？还有哪些功能尚未完成？
 
-欢迎任何规模的贡献，从一行修复到一整个工具，每项更改都会经过审查、合并并署名致谢。[路线图](https://github.com/open-web-security/open-suite/blob/main/ROADMAP.md)列出了界面中已经布局但尚未实现的功能，每项都有一个参考编号；应用中的 Discover > 路线图 标签页显示同样的列表。入门请参见 [CONTRIBUTING.md](https://github.com/open-web-security/open-suite/blob/main/CONTRIBUTING.md)。发现 Open Suite 本身的安全问题？请使用[安全页面]({{ site.baseurl }}/zh/docs/security/)上说明的私下渠道。
+欢迎任何规模的贡献，从一行修复到一整个工具，每项更改都会经过审查、合并并署名致谢。[路线图](https://github.com/osert-org/open-suite/blob/main/ROADMAP.md)列出了界面中已经布局但尚未实现的功能，每项都有一个参考编号；应用中的 Discover > 路线图 标签页显示同样的列表。入门请参见 [CONTRIBUTING.md](https://github.com/osert-org/open-suite/blob/main/CONTRIBUTING.md)。发现 Open Suite 本身的安全问题？请使用[安全页面]({{ site.baseurl }}/zh/docs/security/)上说明的私下渠道。

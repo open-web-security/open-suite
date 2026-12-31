@@ -1,6 +1,6 @@
 # Roadmap
 
-Open Suite is developed in the open. Each feature below is present in the interface but not yet implemented. To implement one, open a pull request on [the main project](https://github.com/open-web-security/open-suite). Accepted work is merged with full credit. To discuss a feature or request prioritisation, [open an issue](https://github.com/open-web-security/open-suite/issues).
+Open Suite is developed in the open. Each feature below is present in the interface but not yet implemented. To implement one, open a pull request on [the main project](https://github.com/osert-org/open-suite). Accepted work is merged with full credit. To discuss a feature or request prioritisation, [open an issue](https://github.com/osert-org/open-suite/issues).
 
 Reference codes are stable: quote one in an issue or pull request title. Large features are split so that each entry can be completed independently.
 

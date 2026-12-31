@@ -10,7 +10,7 @@ lead: Check a download's SHA-256 digest against the release notes and GitHub's a
 
 ## Use the official source only
 
-Download Open Suite from the [GitHub releases of open-web-security/open-suite](https://github.com/open-web-security/open-suite/releases/latest) or from the links on the [download page]({{ site.baseurl }}/download/). Do not use third-party mirrors or copies shared elsewhere. The permanent links use `/releases/latest/download/<asset>`:
+Download Open Suite from the [GitHub releases of osert-org/open-suite](https://github.com/osert-org/open-suite/releases/latest) or from the links on the [download page]({{ site.baseurl }}/download/). Do not use third-party mirrors or copies shared elsewhere. The permanent links use `/releases/latest/download/<asset>`:
 
 - `opensuite-linux-x64.appimage`
 - `opensuite-macos-arm64.dmg`
@@ -61,4 +61,4 @@ Compare the printed digest character for character with the line for that file i
 - **Digital signatures** prove **authenticity**: a signature made with a trusted signing key identifies the publisher. These packages are **not digitally signed for authenticity**: the macOS app is signed ad hoc by the build so Apple Silicon will run it, but it is not notarised, and the Windows ZIP is not signed at all. Do not treat ad hoc signing as a developer identity check.
 - **Reproducible builds** would let anyone rebuild from the tagged source commit and compare bytes directly. The build pins its bundled tools and their hashes in `tools/versions`, though byte-for-byte reproduction of a release is not claimed.
 
-If a check does not match, do not run the file. Delete it, download again from the official release, and if the problem continues, [open an issue](https://github.com/open-web-security/open-suite/issues) naming the asset and release tag you checked. For reporting a security problem in Open Suite itself, use the private channel described on the [security page]({{ site.baseurl }}/docs/security/).
+If a check does not match, do not run the file. Delete it, download again from the official release, and if the problem continues, [open an issue](https://github.com/osert-org/open-suite/issues) naming the asset and release tag you checked. For reporting a security problem in Open Suite itself, use the private channel described on the [security page]({{ site.baseurl }}/docs/security/).

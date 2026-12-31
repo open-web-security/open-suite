@@ -15,8 +15,8 @@ public final class AboutDialog {
 
     private AboutDialog() {}
 
-    private static final String REPO = "https://github.com/open-web-security/open-suite";
-    private static final String SITE = "https://open-web-security.github.io/open-suite/";
+    private static final String REPO = "https://github.com/osert-org/open-suite";
+    private static final String SITE = "https://osert-org.github.io/open-suite/";
 
     /** The About window that is open, so a second request brings it forward and does not open another. */
     private static JDialog open;

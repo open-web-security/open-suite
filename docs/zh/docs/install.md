@@ -10,7 +10,7 @@ lead: 每个平台一个下载包，Java 运行时、扫描引擎和测试浏览
 
 每个版本都是一个自包含的下载包。Java 运行时、ZAP 扫描引擎和 Chromium 测试浏览器都已打包在内，因此不需要另外安装任何东西，使用发布包时之后也不会再获取任何组件。
 
-可以从[下载页面]({{ site.baseurl }}/zh/download/)或 [GitHub 发布页](https://github.com/open-web-security/open-suite/releases/latest)获取文件。固定下载链接使用 `/releases/latest/download/<asset>`，始终提供最新版本；如何查看链接当前指向哪个版本，见[校验下载文件]({{ site.baseurl }}/zh/docs/verify/)。
+可以从[下载页面]({{ site.baseurl }}/zh/download/)或 [GitHub 发布页](https://github.com/osert-org/open-suite/releases/latest)获取文件。固定下载链接使用 `/releases/latest/download/<asset>`，始终提供最新版本；如何查看链接当前指向哪个版本，见[校验下载文件]({{ site.baseurl }}/zh/docs/verify/)。
 
 ## 支持的平台和安装包
 
@@ -37,7 +37,7 @@ lead: 每个平台一个下载包，Java 运行时、扫描引擎和测试浏览
 或者在终端中：
 
 ```sh
-wget https://github.com/open-web-security/open-suite/releases/latest/download/opensuite-linux-x64.appimage
+wget https://github.com/osert-org/open-suite/releases/latest/download/opensuite-linux-x64.appimage
 chmod +x opensuite-linux-x64.appimage
 ./opensuite-linux-x64.appimage
 ```
@@ -93,4 +93,4 @@ OpenSuite.exe --headless work.osuite                                         # W
 
 未捕获的错误会保存在 `~/.opensuite/logs/errors.log` 中，即使应用是从没有控制台的桌面图标启动的也一样。如需更完整的跟踪信息，请用 `--debug` 参数启动应用：每次会话都会写入一个带日期的文件，例如 `~/.opensuite/logs/opensuite-20261203-190612.log`，并在控制台打印相同的内容。日志会在启动时记录 Open Suite 版本、Java 版本和操作系统。
 
-如果问题仍然存在，请[提交 issue](https://github.com/open-web-security/open-suite/issues)，并说明你运行的版本（标题栏中的时间戳）以及平台和操作系统版本。macOS 和 Windows 版本比 Linux 版本更新，因此来自这些平台的报告尤其有用。关于下载安全性的问题，见[校验下载文件]({{ site.baseurl }}/zh/docs/verify/)。
+如果问题仍然存在，请[提交 issue](https://github.com/osert-org/open-suite/issues)，并说明你运行的版本（标题栏中的时间戳）以及平台和操作系统版本。macOS 和 Windows 版本比 Linux 版本更新，因此来自这些平台的报告尤其有用。关于下载安全性的问题，见[校验下载文件]({{ site.baseurl }}/zh/docs/verify/)。

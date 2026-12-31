@@ -31,10 +31,10 @@ public final class ReleaseCheck {
     static final String PROJECT_KEY = "MCowBQYDK2VwAyEAGlD9YViqSnqQ5fdCv4yEZG6atsIe49nv2i0TWnZOorE=";
 
     /** Where the latest release's files are, without the file's name. */
-    public static final String LATEST = "https://github.com/open-web-security/open-suite/releases/latest/download/";
+    public static final String LATEST = "https://github.com/osert-org/open-suite/releases/latest/download/";
 
     /** The page a person downloads a release from. */
-    public static final String DOWNLOAD_PAGE = "https://github.com/open-web-security/open-suite/releases/latest";
+    public static final String DOWNLOAD_PAGE = "https://github.com/osert-org/open-suite/releases/latest";
 
     /** The most either file may hold: a release has a handful of lines. */
     static final int MOST_BYTES = 16 * 1024;
