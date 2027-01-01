@@ -108,10 +108,11 @@ public class NewScanWizard extends JDialog {
     public osertsuite.core.ResourcePool resourcePool() { return resourcePool.selected(); }
     public ApplicationLoginPanel login() { return login; }
 
-    /** How the scan stays logged in: the API definition's token for an API-only scan that has one, else the login step's. */
+    /** How the scan stays logged in: as the login step says, or for an API-only scan, which has no such step, with the API definition's token if it has one. */
     public osertsuite.engine.ScanAuth scanAuth() {
-        osertsuite.engine.ScanAuth token = typeApiOnly.isSelected() ? apiDefinition.scanAuth() : null;
-        return token != null ? token : login.auth();
+        if (!typeApiOnly.isSelected()) return login.auth();
+        osertsuite.engine.ScanAuth token = apiDefinition.scanAuth();
+        return token != null ? token : new osertsuite.engine.ScanAuth();
     }
     public ApiDefinitionPanel apiDefinition() { return apiDefinition; }
 
@@ -548,6 +549,13 @@ public class NewScanWizard extends JDialog {
         if (typeApiOnly.isSelected() && !apiConfig.chosen()) {
             selectStepNamed("Scan configuration");
             say("Select a scan configuration.");
+            return;
+        }
+        // A scan of an API has no login step to put right.
+        String unready = typeApiOnly.isSelected() ? null : login.problem();
+        if (unready != null) {
+            selectStepNamed("Application login");
+            say(unready);
             return;
         }
         started = true;

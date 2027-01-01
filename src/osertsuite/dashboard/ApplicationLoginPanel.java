@@ -124,6 +124,8 @@ public final class ApplicationLoginPanel extends JPanel {
     private boolean monitor = true, pauseOnLoss = true, relogin = true;
     /** The session a Test login received, and the requests its browser made: what a check is marked on when the scan logs in by itself. */
     private List<ScanAuth.Header> loginSession = new ArrayList<>();
+    /** Whose session that is; null when it is nobody's who is listed. */
+    private LoginStore.Credentials loginAs;
     private List<ScanAuth.Check> loginRequests = new ArrayList<>();
     private final List<String> avoid = new ArrayList<>();
     private final JLabel optionsLabel = Ui.label("");
@@ -374,17 +376,21 @@ public final class ApplicationLoginPanel extends JPanel {
         }
         final ScanAuth.Check use = proven;
         button.setEnabled(false);
-        List<Row> tried = new ArrayList<>();
-        for (Row r : rows) if (r.use) tried.add(r);
+        // By key, and put together here: the list can be read again, with rows of its own, before the answers are in.
+        java.util.Map<String, List<ScanAuth.Header>> without = new java.util.LinkedHashMap<>();
+        for (Row r : rows) {
+            if (!r.use) continue;
+            List<ScanAuth.Header> rest = new ArrayList<>(extra);
+            rest.addAll(tickedWithout(r));
+            without.put(r.key(), rest);
+        }
         new Thread(() -> {
-            java.util.Map<Row, String> result = new java.util.LinkedHashMap<>();
+            java.util.Map<String, String> result = new java.util.HashMap<>();
             String said;
             try {
-                for (Row r : tried) {
-                    List<ScanAuth.Header> rest = new ArrayList<>(extra);
-                    rest.addAll(tickedWithout(r));
-                    ScanAuth.State st = ScanAuth.run(use, rest).state();
-                    result.put(r, st == ScanAuth.State.IN ? "no" : st == ScanAuth.State.OUT ? "yes" : "unknown");
+                for (java.util.Map.Entry<String, List<ScanAuth.Header>> w : without.entrySet()) {
+                    ScanAuth.State st = ScanAuth.run(use, w.getValue()).state();
+                    result.put(w.getKey(), st == ScanAuth.State.IN ? "no" : st == ScanAuth.State.OUT ? "yes" : "unknown");
                 }
                 said = "Tested on " + use.request.method() + " " + use.request.requestTarget()
                         + ": \"yes\" marks what that request requires. Other pages may require more, so deselect with care.";
@@ -393,7 +399,7 @@ public final class ApplicationLoginPanel extends JPanel {
             }
             final String shown = said;
             SwingUtilities.invokeLater(() -> {
-                for (java.util.Map.Entry<Row, String> e : result.entrySet()) e.getKey().needed = e.getValue();
+                for (Row r : rows) r.needed = result.getOrDefault(r.key(), r.needed);
                 headerModel.fireTableDataChanged();
                 headerNote.setText(shown);
                 button.setEnabled(true);
@@ -407,9 +413,18 @@ public final class ApplicationLoginPanel extends JPanel {
         Ui.styleTable(credTable);
         JButton neu = Ui.button(I18n.t("New")), edit = Ui.button(I18n.t("Edit")), delete = Ui.button(I18n.t("Delete"));
         JButton test = Ui.button(I18n.t("Test login"), I18n.t("Log in now with the selected credentials and show the result"));
-        neu.addActionListener(e -> { LoginStore.Credentials c = CredentialsDialog.show(this, null); if (c != null) { credentials.add(c); credModel.fireTableDataChanged(); credTable.setRowSelectionInterval(credentials.size() - 1, credentials.size() - 1); } });
-        edit.addActionListener(e -> { int i = credTable.getSelectedRow(); if (i >= 0 && CredentialsDialog.show(this, credentials.get(i)) != null) credModel.fireTableDataChanged(); });
-        delete.addActionListener(e -> { int i = credTable.getSelectedRow(); if (i >= 0) { credentials.remove(i); credModel.fireTableDataChanged(); } });
+        neu.addActionListener(e -> {
+            LoginStore.Credentials c = CredentialsDialog.show(this, null);
+            if (c != null) { credentials.add(c); showCredentials(credentials.size() - 1); }
+        });
+        edit.addActionListener(e -> {
+            int i = credTable.getSelectedRow();
+            if (i < 0 || CredentialsDialog.show(this, credentials.get(i)) == null) return;
+            if (credentials.get(i) == loginAs) loginAs = null;   // what was tried is not what is there now
+            showCredentials(i);
+        });
+        delete.addActionListener(e -> { int i = credTable.getSelectedRow(); if (i >= 0) { credentials.remove(i); showCredentials(i); } });
+        credTable.getSelectionModel().addListSelectionListener(e -> { if (!e.getValueIsAdjusting()) showCheck(); });
         test.addActionListener(e -> testLogin(test));
         JScrollPane sp = Ui.scroll(credTable);
         sp.setPreferredSize(new Dimension(200, 90));
@@ -430,6 +445,13 @@ public final class ApplicationLoginPanel extends JPanel {
                 + "from a login recorded in the proxy history, or from the forms at the target."));
         p.add(Ui.vbox(Ui.form(I18n.t("Login page (empty to detect):"), loginPage), loginResult, links), BorderLayout.SOUTH);
         return p;
+    }
+
+    /** List the credentials as they now are, with this row selected, or the last: the scan logs in as the selected one, so there always is one. */
+    private void showCredentials(int row) {
+        credModel.fireTableDataChanged();
+        int i = Math.min(row, credentials.size() - 1);
+        if (i >= 0) credTable.setRowSelectionInterval(i, i);
     }
 
     private LoginStore.Credentials selectedCredentials() {
@@ -474,14 +496,20 @@ public final class ApplicationLoginPanel extends JPanel {
             }
             final String shown = text;
             SwingUtilities.invokeLater(() -> {
-                loginSession = got;
-                loginRequests = requests;
-                loginResult.setText(shown);
-                loginResult.setToolTipText(osertsuite.ui.Untrusted.text(shown));
+                loggedIn(c, got, requests, shown);
                 button.setEnabled(true);
-                showCheck();
             });
         }, "login-test").start();
+    }
+
+    /** What a Test login as {@code c} came to: the session it received, none if it failed, and the requests its browser made. */
+    void loggedIn(LoginStore.Credentials c, List<ScanAuth.Header> session, List<ScanAuth.Check> requests, String said) {
+        loginAs = c;
+        loginSession = session;
+        loginRequests = requests;
+        loginResult.setText(said);
+        loginResult.setToolTipText(osertsuite.ui.Untrusted.text(said));
+        showCheck();
     }
 
     // ------------------------------------------------- common to both modes
@@ -859,9 +887,10 @@ public final class ApplicationLoginPanel extends JPanel {
         checkNote.setToolTipText(osertsuite.ui.Untrusted.text(text));
     }
 
-    /** The headers a check is sent with now: the browser's ticked ones, or the ones a Test login received. */
+    /** The headers a check is sent with now: the browser's ticked ones, or the ones a Test login as the selected user received. */
     private List<ScanAuth.Header> sessionNow() {
-        return useBrowser.isSelected() ? ticked() : useCredentials.isSelected() ? new ArrayList<>(loginSession) : new ArrayList<>();
+        if (useBrowser.isSelected()) return ticked();
+        return useCredentials.isSelected() && loginAs != null && loginAs == selectedCredentials() ? new ArrayList<>(loginSession) : new ArrayList<>();
     }
 
     /** Open the window where a request is chosen, its response shown and the logged-in text marked and proven. */
@@ -972,6 +1001,12 @@ public final class ApplicationLoginPanel extends JPanel {
         if (a.mode == ScanAuth.Mode.NONE) a.checks.clear();
         return a;
     }
+
+    /** What keeps the scan from logging in as chosen, or null. */
+    String problem() {
+        return useCredentials.isSelected() && credentials.isEmpty() ? "Add the credentials to log in with, or select \"Do not log in\"." : null;
+    }
+
     public List<LoginStore.Credentials> credentials() { return new ArrayList<>(credentials); }
 
     /** A one-line description for the task card. */
@@ -1002,8 +1037,7 @@ public final class ApplicationLoginPanel extends JPanel {
         Object o = LoginStore.load(name);
         if (o instanceof LoginStore.Credentials c) {
             credentials.add(c);
-            credModel.fireTableDataChanged();
-            credTable.setRowSelectionInterval(credentials.size() - 1, credentials.size() - 1);
+            showCredentials(credentials.size() - 1);
         } else {
             JOptionPane.showMessageDialog(this, I18n.t("The selected library entry does not contain a username and password."), I18n.t("Load from configuration library"), JOptionPane.INFORMATION_MESSAGE);
         }
