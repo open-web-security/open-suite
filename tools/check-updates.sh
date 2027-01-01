@@ -106,6 +106,9 @@ browser "chromium-mac-intel" "$CHROMIUM_REVISION_MAC_X64" Mac
 check "bouncycastle" "$BOUNCYCASTLE_VERSION" "$(maven org/bouncycastle/bcprov-jdk18on)"
 check "brotli-dec" "$BROTLI_DEC_VERSION" "$(maven org/brotli/dec)"
 
+# What measures the tests' coverage; not shipped.
+check "jacoco" "$JACOCO_VERSION" "$(maven org/jacoco/org.jacoco.cli)"
+
 echo
 echo "Vendored jars in lib/:"
 echo

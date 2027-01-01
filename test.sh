@@ -60,4 +60,6 @@ if command -v cygpath >/dev/null 2>&1; then PREFS="$(cygpath -m "$PREFS")"; fi
 # Temporary files the tests make go under the same folder, so a run leaves
 # nothing behind in the system's temporary folder.
 mkdir -p "$PREFS/tmp"
-java -Djava.io.tmpdir="$PREFS/tmp" -Dosertsuite.fontSize=11 -Dosertsuite.test.inMemorySettings=true -Djava.util.prefs.PreferencesFactory=osertsuite.testkit.MemoryPreferences -cp "lib/*${S}build${S}build-tests" RunTests
+# TEST_JAVA_OPTS: options of a tool that watches the run (tools/coverage.sh).
+# shellcheck disable=SC2086
+java ${TEST_JAVA_OPTS:-} -Djava.io.tmpdir="$PREFS/tmp" -Dosertsuite.fontSize=11 -Dosertsuite.test.inMemorySettings=true -Djava.util.prefs.PreferencesFactory=osertsuite.testkit.MemoryPreferences -cp "lib/*${S}build${S}build-tests" RunTests

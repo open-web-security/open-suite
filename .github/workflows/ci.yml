@@ -3,7 +3,7 @@
 # The suite is plain javac plus a hand-rolled harness (no Maven or Gradle), so
 # the job is exactly the two scripts every contributor runs locally. The
 # compiled-in jars under lib/ are vendored in the repository and the tests
-# need neither the scan engine nor the browser, so nothing is fetched. The
+# need neither the scan engine nor the browser, so nothing is fetched for them. The
 # JDK comes from the runner: the portable jdk/ matters for the AppImage's
 # glibc compatibility, not for compiling and testing.
 
@@ -58,3 +58,35 @@ jobs:
       - name: Test (macOS, Windows)
         if: runner.os != 'Linux'
         run: ./test.sh
+
+  # Which lines of src/ the tests run: a summary on the run's page, the whole report as a download, and in a pull request a
+  # mark beside the changed methods. It holds nothing up: whether the tests pass is the job above's to say.
+  coverage:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # The pull request's own commit, not the merge with main that is checked out otherwise: the marks go by its line numbers.
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0   # as far back as where the change began
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "25"
+
+      - name: Measure
+        env:
+          BASE: ${{ github.base_ref && format('origin/{0}', github.base_ref) }}
+        run: |
+          xvfb-run -a tools/coverage.sh "$BASE" || echo "the test suite failed in this run, or was not measured"
+          if [ -f coverage/summary.md ]; then cat coverage/summary.md >> "$GITHUB_STEP_SUMMARY"; fi
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: coverage-report
+          path: coverage/html
+          if-no-files-found: ignore
+          retention-days: 14

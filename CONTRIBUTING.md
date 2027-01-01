@@ -51,6 +51,13 @@ naming, comment density and idioms. Do not reformat unrelated code.
 Tests live under `tests/` rather than `src/`, so they are never packed into the
 shipped jar. Any change with logic to it should come with test cases.
 
+`tools/coverage.sh` runs the suite and reports which lines of `src/` it runs, in
+`coverage/html/index.html`; `tools/coverage.sh origin/main` also says it of each
+method you have changed. A pull request gets the same: its changed methods are
+marked beside the code as well covered or not, up to ten of each, and the
+summary of the CI run lists more. The marks are there to help and fail nothing:
+some code, such as a window's layout, is not worth a test.
+
 A passing run still prints some lines that begin with `ERROR`, most with a stack
 trace, to standard error. They are not failures. They are the suite's own
 `Debug.error` calls, printed by cases that deliberately make something go wrong

@@ -32,6 +32,13 @@ BOUNCYCASTLE_UTIL_SHA256=af46dd381553fdc466cd0c18f8bf2144c7dbcb7337eee3e16cab15e
 BROTLI_DEC_VERSION=0.1.2
 BROTLI_DEC_SHA256=615c0c3efef990d77831104475fba6a1f7971388691d4bad1471ad84101f6d52
 
+# JaCoCo, which measures what the tests cover (tools/coverage.sh). It is fetched
+# for that alone and never shipped. The jars are the agent (classifier "runtime")
+# and the command line tool ("nodeps"), as published on Maven Central.
+JACOCO_VERSION=0.8.16
+JACOCO_AGENT_SHA256=37ae2f374ad77e85c59c6e5b46565226c3ac3cb460ac19de0bcb844ac2f43e33
+JACOCO_CLI_SHA256=1f2a806225623fbd9f53d1ee0e42a6975323de0adebe01c12fc464ed147d756a
+
 # ZAP engine (crawl + active scan backend, run headless)
 ZAP_VERSION=2.17.1
 ZAP_SHA256=2701b3e6b2df74d6c68af6aa3a1bbe0185eb3ba56c304fd48e921c4beefa5070
