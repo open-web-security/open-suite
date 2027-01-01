@@ -8,21 +8,13 @@
 <p>Free and open-source web security testing, built on the ZAP engine.<br>An <a href="https://osert.org">OSERT</a> project.</p>
 
 <p>
-<a href="https://github.com/osert-org/osert-suite/releases/latest/download/osert-suite-linux-x64.appimage"><img src="https://img.shields.io/badge/Download-Linux%20(x86__64)-0B2A4A?style=for-the-badge&labelColor=414143&logo=linux&logoColor=white" alt="Download the latest AppImage for 64-bit x86 Linux"></a>
-&nbsp;
-<a href="https://github.com/osert-org/osert-suite/releases/latest/download/osert-suite-linux-arm64.appimage"><img src="https://img.shields.io/badge/Download-Linux%20(ARM64)-0B2A4A?style=for-the-badge&labelColor=414143&logo=linux&logoColor=white" alt="Download the latest AppImage for ARM64 Linux"></a>
-&nbsp;
-<a href="https://github.com/osert-org/osert-suite/releases/latest/download/osert-suite-macos-arm64.dmg"><img src="https://img.shields.io/badge/Download-Mac%20(Apple%20Silicon)-0B2A4A?style=for-the-badge&labelColor=414143&logo=apple&logoColor=white" alt="Download the latest disk image for Apple Silicon Macs"></a>
-&nbsp;
-<a href="https://github.com/osert-org/osert-suite/releases/latest/download/osert-suite-macos-x64.dmg"><img src="https://img.shields.io/badge/Download-Mac%20(Intel)-0B2A4A?style=for-the-badge&labelColor=414143&logo=apple&logoColor=white" alt="Download the latest disk image for Intel Macs"></a>
-&nbsp;
-<a href="https://github.com/osert-org/osert-suite/releases/latest/download/osert-suite-windows-x64.zip"><img src="https://img.shields.io/badge/Download-Windows-0B2A4A?style=for-the-badge&labelColor=414143&logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0id2hpdGUiPjxwYXRoIGQ9Ik0xIDFoMTAuNXYxMC41SDF6TTEyLjUgMUgyM3YxMC41SDEyLjV6TTEgMTIuNWgxMC41VjIzSDF6TTEyLjUgMTIuNUgyM1YyM0gxMi41eiIvPjwvc3ZnPg%3D%3D" alt="Download the latest zip for 64-bit Windows"></a>
-&nbsp;
-<a href="https://github.com/osert-org/osert-suite/releases/latest"><img src="https://img.shields.io/badge/All%20releases-414143?style=for-the-badge&logo=github&logoColor=white" alt="All releases"></a>
-&nbsp;
-<a href="https://github.com/osert-org/osert-suite/stargazers"><img src="https://img.shields.io/github/stars/osert-org/osert-suite?style=for-the-badge&logo=github&logoColor=white&label=Star&labelColor=414143&color=0B2A4A" alt="Star on GitHub"></a>
-&nbsp;
-<a href="LICENSE"><img src="https://img.shields.io/badge/Licence-AGPL--3.0-414143?style=for-the-badge" alt="Licence: GNU AGPL v3.0"></a>
+<b>Download</b>&nbsp;&nbsp;
+<a href="https://github.com/osert-org/osert-suite/releases/latest/download/osert-suite-linux-x64.appimage">Linux x86-64</a> &nbsp;·&nbsp;
+<a href="https://github.com/osert-org/osert-suite/releases/latest/download/osert-suite-linux-arm64.appimage">Linux ARM64</a> &nbsp;·&nbsp;
+<a href="https://github.com/osert-org/osert-suite/releases/latest/download/osert-suite-macos-arm64.dmg">macOS Apple Silicon</a> &nbsp;·&nbsp;
+<a href="https://github.com/osert-org/osert-suite/releases/latest/download/osert-suite-macos-x64.dmg">macOS Intel</a> &nbsp;·&nbsp;
+<a href="https://github.com/osert-org/osert-suite/releases/latest/download/osert-suite-windows-x64.zip">Windows</a> &nbsp;·&nbsp;
+<a href="https://github.com/osert-org/osert-suite/releases/latest">All releases</a>
 </p>
 
 <a href="docs/images/dashboard.png"><img src="docs/images/dashboard.png" width="100%" alt="OSERT Suite dashboard with a crawl and audit finished, its card showing issues by severity, and the live table of the most serious vulnerabilities found"></a>
