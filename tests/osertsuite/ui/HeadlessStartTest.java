@@ -31,6 +31,12 @@ public final class HeadlessStartTest {
         return r.statusCode() + " " + r.body();
     }
 
+    private static int repeaterTabs(HeadlessMain.Running run) {
+        for (osertsuite.core.ToolModule m : run.context().tools())
+            if (m.name().equals("repeater")) return m.saveState() instanceof List<?> tabs ? tabs.size() : 0;
+        throw new AssertionError("no Repeater");
+    }
+
     public void run() {
         Harness.suite("headless start");
 
@@ -112,6 +118,56 @@ public final class HeadlessStartTest {
                 run = HeadlessMain.start(new String[0], dir.resolve(".osertsuite"));
                 Expect.isNull(run.context().projectFile(), "no project file");
                 Expect.isTrue(run.context().proxyPort() > 0, "the proxy still listens");
+            } finally {
+                if (run != null) run.stop();
+                System.setProperty("user.home", oldHome);
+            }
+        });
+
+        check("the tools are built on the event thread, where their timers and listeners run, as they are with a window", () -> {
+            Path dir = unchecked(() -> Files.createTempDirectory("ot-headless-edt"));
+            String oldHome = System.getProperty("user.home");
+            System.setProperty("user.home", dir.toString());
+            // A change to a component asks the repaint manager for a repaint, on the thread that made the change.
+            java.util.Set<String> elsewhere = java.util.concurrent.ConcurrentHashMap.newKeySet();
+            java.util.concurrent.atomic.AtomicInteger asked = new java.util.concurrent.atomic.AtomicInteger();
+            Thread starting = Thread.currentThread();
+            javax.swing.RepaintManager usual = javax.swing.RepaintManager.currentManager(null);
+            javax.swing.RepaintManager.setCurrentManager(new javax.swing.RepaintManager() {
+                @Override public void addDirtyRegion(javax.swing.JComponent c, int x, int y, int w, int h) {
+                    asked.incrementAndGet();
+                    if (Thread.currentThread() == starting) elsewhere.add(StackWalker.getInstance()
+                            .walk(f -> f.map(StackWalker.StackFrame::getClassName).filter(n -> n.startsWith("osertsuite.") && !n.contains("HeadlessStartTest")).findFirst().orElse("?")));
+                    super.addDirtyRegion(c, x, y, w, h);
+                }
+            });
+            HeadlessMain.Running run = null;
+            try {
+                run = HeadlessMain.start(new String[0], dir.resolve(".osertsuite"));
+                Expect.isTrue(asked.get() > 0, "building the tools was seen");
+                Expect.equal(new java.util.TreeSet<>(elsewhere).toString(), "[]", "components built on the thread that starts the suite");
+            } finally {
+                if (run != null) run.stop();
+                javax.swing.RepaintManager.setCurrentManager(usual);
+                System.setProperty("user.home", oldHome);
+            }
+        });
+
+        check("what was sent to a tool just before the stop is in the saved project", () -> {
+            Path dir = unchecked(() -> Files.createTempDirectory("ot-headless-sent"));
+            String oldHome = System.getProperty("user.home");
+            System.setProperty("user.home", dir.toString());
+            HeadlessMain.Running run = null;
+            try {
+                String[] project = { dir.resolve("sent.osertsuite").toString() };
+                run = HeadlessMain.start(project, dir.resolve(".osertsuite"));
+                int before = repeaterTabs(run), sent = 40;
+                for (int i = 0; i < sent; i++) run.context().sendTo("repeater", new osertsuite.core.HttpService("example.test", 80, false),
+                        new osertsuite.core.HttpMessage(("GET /" + i + " HTTP/1.1\r\nHost: example.test\r\n\r\n").getBytes(StandardCharsets.US_ASCII)), null, "tab " + i);
+                run.stop();
+                run = HeadlessMain.start(project, dir.resolve(".osertsuite"));
+                javax.swing.SwingUtilities.invokeAndWait(() -> { });
+                Expect.equal(repeaterTabs(run), before + sent, "the tabs in the project");
             } finally {
                 if (run != null) run.stop();
                 System.setProperty("user.home", oldHome);
