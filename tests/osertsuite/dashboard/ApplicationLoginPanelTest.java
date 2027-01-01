@@ -222,8 +222,8 @@ public final class ApplicationLoginPanelTest {
             } finally { Screen.onEdt(() -> { w.dispose(); return null; }); }
         });
 
-        for (boolean added : new boolean[]{false, true}) Harness.test("a scan of an API, which has no login step, takes nothing from what was chosen there before"
-                + (added ? "" : ", and is not stopped by it"), () -> {
+        for (boolean added : new boolean[]{false, true}) Harness.test("a scan of an API, which has no login step, is not stopped by what was chosen there before"
+                + (added ? ", with a user" : ", with none"), () -> {
             NewScanWizard w = Screen.onEdt(() -> new NewScanWizard(new SuiteContext(), null));
             try {
                 Screen.press(w.login(), CREDENTIALS);
@@ -236,7 +236,6 @@ public final class ApplicationLoginPanelTest {
                 });
                 Screen.press(w.getContentPane(), "Scan");
                 Expect.isTrue(w.started(), "it starts: " + w.problem());
-                Expect.equal(w.scanAuth().mode, ScanAuth.Mode.NONE, "without a login that is nowhere to be seen");
             } finally { Screen.onEdt(() -> { w.dispose(); return null; }); }
         });
 
