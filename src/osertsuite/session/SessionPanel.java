@@ -308,6 +308,9 @@ public class SessionPanel extends SettingsPage {
             if (problem == null) problem = signProblem(signIdAt(sign.getSelectedIndex()), signKey.getText(),
                     new String(signSecret.getPassword()), signRegion.getText(), signService.getText(),
                     new String(signToken.getPassword()), new String(signTokenSecret.getPassword()));
+            // No tools is how a rule for every tool is kept, so none ticked would mean the opposite of what it says.
+            if (problem == null && java.util.Arrays.stream(toolBoxes).noneMatch(JCheckBox::isSelected))
+                problem = "Tick at least one tool. To stop using the rule, switch it off in the list.";
             if (problem == null) break;
             JOptionPane.showMessageDialog(window(), I18n.t(problem), I18n.t("Session handling rule editor"), JOptionPane.WARNING_MESSAGE);
         }
@@ -527,7 +530,8 @@ public class SessionPanel extends SettingsPage {
 
         // What the macro held when the editor opened, so Cancel can put it back.
         java.util.List<Macro.Item> itemsBefore = new java.util.ArrayList<>(m.items);
-        java.util.List<Extraction> extractionsBefore = new java.util.ArrayList<>(m.extractions);
+        java.util.List<Extraction> extractionsBefore = new java.util.ArrayList<>();
+        for (Extraction ex : m.extractions) extractionsBefore.add(new Extraction(ex.name, ex.from, ex.pattern));   // copies: an extraction is edited in place
         boolean[] cancelled = { false };
         JButton ok = Ui.primaryButton(I18n.t("OK"), "");
         ok.addActionListener(e -> d.dispose());
@@ -708,8 +712,8 @@ public class SessionPanel extends SettingsPage {
         });
         del.addActionListener(e -> {
             int i = table.getSelectedRow();
-            List<Cookie> all = sm.jar().all();
-            if (i >= 0 && i < all.size()) { sm.jar().remove(all.get(i)); cookieModel.refresh(); }
+            // The one on the screen: the jar may have changed since it was listed.
+            if (i >= 0) { sm.jar().remove(cookieModel.rows.get(i)); cookieModel.refresh(); }
         });
         clear.addActionListener(e -> { sm.jar().clear(); cookieModel.refresh(); });
         refresh.addActionListener(e -> cookieModel.refresh());

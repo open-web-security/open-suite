@@ -1,15 +1,20 @@
 package osertsuite.testkit;
 
 import javax.swing.AbstractButton;
+import javax.swing.JDialog;
 import javax.swing.JLabel;
 import javax.swing.SwingUtilities;
 import javax.swing.text.JTextComponent;
 import java.awt.Component;
 import java.awt.Container;
+import java.awt.Window;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.BooleanSupplier;
+import java.util.function.Consumer;
 import java.util.function.Supplier;
 
 /** Working a tool's screen from a test as a person would: find what it shows, press its buttons, wait for what comes of it. */
@@ -63,6 +68,55 @@ public final class Screen {
             throw new RuntimeException(e.getCause());
         } catch (InterruptedException e) { throw new RuntimeException(e); }
         return out.get();
+    }
+
+    /** Press a button that opens a dialog, do {@code work} in the dialog, which must end with closing it, and wait for what the button did to end. */
+    public static void inDialog(Component root, String buttonText, Consumer<Container> work) {
+        inDialog("\"" + buttonText + "\"", () -> button(root, buttonText).doClick(0), work);
+    }
+
+    /** The same for a dialog that something other than a button opens; {@code what} names it if it does not. */
+    public static void inDialog(String what, Runnable open, Consumer<Container> work) {
+        Set<Window> before = onEdt(() -> Set.of(shownDialogs()));
+        AtomicReference<Throwable> failed = new AtomicReference<>();
+        CountDownLatch ended = new CountDownLatch(1);
+        SwingUtilities.invokeLater(() -> {
+            try { open.run(); }   // a modal dialog holds this until it closes, and events go on meanwhile
+            catch (Throwable t) { failed.set(t); }
+            finally { ended.countDown(); }
+        });
+        AtomicReference<JDialog> dialog = new AtomicReference<>();
+        await("the dialog of " + what + " to open", () -> {
+            for (JDialog d : shownDialogs()) if (!before.contains(d)) dialog.set(d);
+            return dialog.get() != null || failed.get() != null;
+        });
+        try {
+            if (failed.get() == null) work.accept(dialog.get().getContentPane());
+            await("the dialog of " + what + " to close", () -> ended.getCount() == 0);
+        } finally {
+            // Work that failed leaves its dialog open, and closing one can open the next: none may be left over another test.
+            for (int i = 0; i < 100 && ended.getCount() > 0; i++) {
+                onEdt(() -> { for (JDialog d : shownDialogs()) if (!before.contains(d)) d.dispose(); return null; });
+                try { Thread.sleep(20); } catch (InterruptedException e) { throw new RuntimeException(e); }
+            }
+        }
+        if (failed.get() != null) throw new AssertionError("opening the dialog of " + what + " failed", failed.get());
+    }
+
+    /** The dialog now on the screen that says this, once there is one. */
+    public static Container dialogSaying(String words) {
+        AtomicReference<Container> found = new AtomicReference<>();
+        await("a dialog saying \"" + words + "\"", () -> {
+            for (JDialog d : shownDialogs()) if (text(d.getContentPane()).contains(words)) found.set(d.getContentPane());
+            return found.get() != null;
+        });
+        return found.get();
+    }
+
+    private static JDialog[] shownDialogs() {
+        List<JDialog> out = new ArrayList<>();
+        for (Window w : Window.getWindows()) if (w instanceof JDialog d && d.isShowing()) out.add(d);
+        return out.toArray(new JDialog[0]);
     }
 
     /** Wait, at most ten seconds, for the screen to come to something. */
