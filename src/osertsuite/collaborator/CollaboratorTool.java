@@ -41,6 +41,12 @@ public class CollaboratorTool implements ToolModule {
     private final java.util.Set<Interaction> viewed = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
     private JLabel statusLabel;
     private JTextField payloadField;
+    /** Copy to clipboard, and the line beside the controls that says what the last click of it did. */
+    JButton copyButton;
+    JLabel copyNote;
+    private javax.swing.Timer copyNoteTimer;
+    /** How long the line stays after a copy. */
+    static final int NOTE_MILLIS = 5000;
     private JTabbedPane detailTabs;
     private javax.swing.table.TableRowSorter<InteractionTableModel> sorter;
 
@@ -174,6 +180,8 @@ public class CollaboratorTool implements ToolModule {
         statusLabel = Ui.label(I18n.t("not started"));
         JButton copy = Ui.primaryButton(I18n.t("Copy to clipboard"),
                 I18n.t("Generate a new payload hostname and copy it to the clipboard"));
+        copyButton = copy;
+        copyNote = Ui.label("");
         JButton pollNow = Ui.button(I18n.t("Poll now"), I18n.t("Poll the server for new interactions"));
         JCheckBox auto = Ui.check(I18n.t("Polling automatically"), false);
         auto.setToolTipText(I18n.t("Register with the collaborator server and poll it periodically"));
@@ -190,7 +198,16 @@ public class CollaboratorTool implements ToolModule {
         final Runnable[] mint = new Runnable[1];
         copy.addActionListener(e -> {
             if (collab.isRunning()) { mint[0].run(); return; }
-            register(new JComponent[] {copy, auto, pollNow}, () -> { auto.setSelected(true); mint[0].run(); }, () -> { });
+            // The first click has a server to register with before there is a payload to copy. The button says so
+            // for as long as that takes, at the width it had, and the copy follows by itself.
+            Dimension size = copy.getPreferredSize();
+            copy.setText(I18n.t("Registering..."));
+            copy.setPreferredSize(size);
+            note(I18n.t("Registering with the Collaborator server. Nothing is copied yet."), Theme.MUTED, false);
+            Runnable back = () -> { copy.setText(I18n.t("Copy to clipboard")); copy.setPreferredSize(null); };
+            register(new JComponent[] {copy, auto, pollNow},
+                    () -> { back.run(); auto.setSelected(true); mint[0].run(); },
+                    () -> { back.run(); note(I18n.t("Not copied: registration failed."), Ui.SEV_HIGH, false); });
         });
         mint[0] = () -> {
             int n;
@@ -207,6 +224,7 @@ public class CollaboratorTool implements ToolModule {
                 minted.add(includeLocation.isSelected() ? h : uniquePrefix(h));
             }
             if (minted.isEmpty()) {
+                note(I18n.t("Not copied: no payload could be generated."), Ui.SEV_HIGH, false);
                 JOptionPane.showMessageDialog(ctx.frame(), I18n.t("Could not generate a payload."),
                         I18n.t("Collaborator"), JOptionPane.WARNING_MESSAGE);
                 return;
@@ -216,6 +234,8 @@ public class CollaboratorTool implements ToolModule {
                     : minted.get(0) + "   (+" + (minted.size() - 1) + " more on the clipboard)");
             payloadField.setCaretPosition(0);
             SystemClipboard.copy(joined);
+            note(minted.size() == 1 ? I18n.t("Copied to clipboard")
+                    : I18n.t("Copied {0} payloads to clipboard", minted.size()), Theme.OK, true);
             ctx.alert("collaborator", minted.size() == 1
                     ? "copied collaborator payload " + minted.get(0)
                     : "copied " + minted.size() + " collaborator payloads");
@@ -251,6 +271,7 @@ public class CollaboratorTool implements ToolModule {
         bar.add(Box.createHorizontalStrut(12));
         bar.add(statusLabel);
         statusLabel.setVisible(false);
+        bar.add(copyNote);
 
         // The payload row stretches the field to the full width so the whole
         // hostname is always visible, never clipped.
@@ -476,6 +497,18 @@ public class CollaboratorTool implements ToolModule {
         }, "collaborator-register");
         t.setDaemon(true);
         t.start();
+    }
+
+    /** Say beside the controls what the last click of Copy to clipboard did; a copy's line goes by itself after a while. */
+    private void note(String text, Color colour, boolean passing) {
+        if (copyNote == null) return;
+        if (copyNoteTimer != null) copyNoteTimer.stop();
+        copyNote.setText(text);
+        copyNote.setForeground(colour);
+        if (!passing) return;
+        copyNoteTimer = new javax.swing.Timer(NOTE_MILLIS, e -> copyNote.setText(""));
+        copyNoteTimer.setRepeats(false);
+        copyNoteTimer.start();
     }
 
     private void refreshStatus() {

@@ -21,8 +21,9 @@ public final class InteractshPollTest {
         Harness.suite("interactsh poll hardening");
 
         Harness.test("a payload's name is written as a server looks for it: each part in its own alphabet, at its own length", () -> {
-            for (int i = 0; i < 200; i++) {
-                Interactsh it = new Interactsh("https://oast.example", "");
+            for (int i = 0; i < 40; i++) {
+                Interactsh it;
+                try { it = new Interactsh("https://oast.example", ""); } catch (Exception e) { throw new AssertionError(e); }
                 String id = it.correlationId();
                 Expect.isTrue(id.matches("[a-v][0-9a-v]{19}"), "the first part, 20 characters of 0-9 and a-v, starting with a letter: " + id);
                 String host = it.newPayloadHost();

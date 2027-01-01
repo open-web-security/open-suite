@@ -51,5 +51,59 @@ public final class CollaboratorPayloadTest {
                 });
             } catch (Exception e) { throw new AssertionError(e); }
         });
+
+        Harness.test("the first click of Copy to clipboard says that it is registering, copies by itself when that is done, and says so; the next click copies another at once", () -> {
+            if (java.awt.GraphicsEnvironment.isHeadless()) return;   // there is no clipboard to copy to
+            com.sun.net.httpserver.HttpServer srv;
+            try { srv = com.sun.net.httpserver.HttpServer.create(new java.net.InetSocketAddress("127.0.0.1", 0), 0); }
+            catch (Exception e) { throw new AssertionError(e); }
+            srv.setExecutor(java.util.concurrent.Executors.newCachedThreadPool());
+            srv.createContext("/register", ex -> {
+                try { Thread.sleep(700); } catch (InterruptedException ignored) {}   // a server that takes its time
+                byte[] b = "{}".getBytes(java.nio.charset.StandardCharsets.UTF_8);
+                ex.sendResponseHeaders(200, b.length); ex.getResponseBody().write(b); ex.close();
+            });
+            srv.createContext("/poll", ex -> {
+                byte[] b = "{\"data\":[]}".getBytes(java.nio.charset.StandardCharsets.UTF_8);
+                ex.sendResponseHeaders(200, b.length); ex.getResponseBody().write(b); ex.close();
+            });
+            srv.start();
+            osertsuite.core.SuiteContext ctx = new osertsuite.core.SuiteContext();
+            try {
+                ctx.settings().set(osertsuite.oast.Collaborator.SERVER_KEY, "http://127.0.0.1:" + srv.getAddress().getPort());
+                CollaboratorTool[] made = new CollaboratorTool[1];
+                String before = "on the clipboard before " + System.nanoTime();
+                javax.swing.SwingUtilities.invokeAndWait(() -> {
+                    CollaboratorTool tool = new CollaboratorTool();
+                    tool.init(ctx);
+                    tool.tabs();
+                    made[0] = tool;
+                    osertsuite.ui.SystemClipboard.copy(before);
+                    tool.copyButton.doClick(0);
+                    Expect.equal(tool.copyButton.getText(), "Registering...", "the button while it registers");
+                    Expect.isFalse(tool.copyButton.isEnabled(), "and it cannot be clicked again meanwhile");
+                    Expect.isTrue(tool.copyNote.getText().contains("Nothing is copied yet"), "the line says nothing is copied yet: " + tool.copyNote.getText());
+                    Expect.equal(osertsuite.ui.SystemClipboard.text(), before, "the clipboard is as it was");
+                });
+                CollaboratorTool tool = made[0];
+                long end = System.currentTimeMillis() + 10_000;
+                String[] first = new String[1];
+                while (System.currentTimeMillis() < end) {
+                    Thread.sleep(100);
+                    javax.swing.SwingUtilities.invokeAndWait(() -> { if (tool.copyButton.isEnabled()) first[0] = osertsuite.ui.SystemClipboard.text(); });
+                    if (first[0] != null) break;
+                }
+                javax.swing.SwingUtilities.invokeAndWait(() -> {
+                    Expect.equal(tool.copyButton.getText(), "Copy to clipboard", "the button afterwards");
+                    Expect.equal(tool.copyNote.getText(), "Copied to clipboard", "the line after the copy");
+                    Expect.isTrue(first[0] != null && first[0].matches("[a-v][0-9a-v]{19}[a-z0-9]{13}\\.127\\.0\\.0\\.1"), "a payload is on the clipboard: " + first[0]);
+                    tool.copyButton.doClick(0);
+                    String second = osertsuite.ui.SystemClipboard.text();
+                    Expect.isTrue(second != null && !second.equals(first[0]) && second.startsWith(first[0].substring(0, 20)), "the next click copies another at once: " + second);
+                    Expect.equal(tool.copyNote.getText(), "Copied to clipboard", "and says so");
+                });
+            } catch (Exception e) { throw new AssertionError(e); }
+            finally { ctx.collaborator().stop(); srv.stop(0); }
+        });
     }
 }
