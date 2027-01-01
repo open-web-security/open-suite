@@ -20,6 +20,21 @@ public final class InteractshPollTest {
     public void run() {
         Harness.suite("interactsh poll hardening");
 
+        Harness.test("a payload's name is written as a server looks for it: each part in its own alphabet, at its own length", () -> {
+            for (int i = 0; i < 200; i++) {
+                Interactsh it = new Interactsh("https://oast.example", "");
+                String id = it.correlationId();
+                Expect.isTrue(id.matches("[a-v][0-9a-v]{19}"), "the first part, 20 characters of 0-9 and a-v, starting with a letter: " + id);
+                String host = it.newPayloadHost();
+                Expect.isTrue(host.startsWith(id) && host.endsWith(".oast.example"), "the payload begins with the first part: " + host);
+                String nonce = host.substring(id.length(), host.length() - ".oast.example".length());
+                Expect.isTrue(nonce.matches("[ybndrfgejkmcpqxotuwiszah][ybndrfg8ejkmcpqxot1uwisza345h769]{12}"),
+                        "the second part, 13 characters of the second alphabet, starting with a letter: " + nonce);
+                String custom = it.newPayloadHost("Shop-1");
+                Expect.isTrue(custom.startsWith(id) && custom.endsWith("-shop-1.oast.example"), "custom data follows the second part: " + custom);
+            }
+        });
+
         Harness.test("a poll whose aes_key cannot be decoded returns nothing instead of throwing", () -> {
             HttpServer srv = serve("{\"aes_key\":\"!!!notbase64!!!\",\"data\":[\"AAAA\"]}");
             try {

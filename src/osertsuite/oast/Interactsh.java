@@ -41,7 +41,13 @@ import java.util.UUID;
  */
 public final class Interactsh {
 
-    private static final String CHARS = "abcdefghijklmnopqrstuvwxyz0123456789";
+    /**
+     * The characters a server looks for a payload by. The first part of a payload's name, which says whose it is, is
+     * written in one alphabet and the second, which tells one payload from another, in a second; a server that checks
+     * them (Interactsh 1.4 and later does) answers a name written otherwise and records nothing for it.
+     */
+    static final String CORRELATION_CHARS = "0123456789abcdefghijklmnopqrstuv";
+    static final String NONCE_CHARS = "ybndrfg8ejkmcpqxot1uwisza345h769";
     private static final int CORRELATION_LEN = 20;
     private static final int NONCE_LEN = 13;
 
@@ -66,7 +72,7 @@ public final class Interactsh {
         this.serverUrl = s;
         this.serverHost = URI.create(s).getHost();
         this.token = token == null ? "" : token.trim();
-        this.correlationId = random(CORRELATION_LEN);
+        this.correlationId = random(CORRELATION_LEN, CORRELATION_CHARS);
         this.secret = UUID.randomUUID().toString();
         KeyPairGenerator g = KeyPairGenerator.getInstance("RSA");
         g.initialize(2048);
@@ -147,7 +153,7 @@ public final class Interactsh {
 
     /** A correlation payload with optional DNS-label-safe custom data for the tester. */
     public String newPayloadHost(String customData) {
-        String nonce = random(NONCE_LEN);
+        String nonce = random(NONCE_LEN, NONCE_CHARS);
         if (customData != null && !customData.isEmpty()) {
             if (customData.length() > 29 || !customData.matches("[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?")) {
                 throw new IllegalArgumentException("Custom data must be a DNS label of at most 29 characters.");
@@ -336,11 +342,13 @@ public final class Interactsh {
         return new String(c.doFinal(ct));
     }
 
-    private String random(int len) {
+    /** {@code len} characters of an alphabet, the first a letter so that the name is always a host name's. */
+    private String random(int len, String alphabet) {
         StringBuilder sb = new StringBuilder(len);
-        // First character a letter, so the label is always a valid hostname.
-        sb.append(CHARS.charAt(rng.nextInt(26)));
-        for (int i = 1; i < len; i++) sb.append(CHARS.charAt(rng.nextInt(CHARS.length())));
+        char first;
+        do { first = alphabet.charAt(rng.nextInt(alphabet.length())); } while (!Character.isLetter(first));
+        sb.append(first);
+        for (int i = 1; i < len; i++) sb.append(alphabet.charAt(rng.nextInt(alphabet.length())));
         return sb.toString();
     }
 }
