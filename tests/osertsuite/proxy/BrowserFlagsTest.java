@@ -17,7 +17,7 @@ public final class BrowserFlagsTest {
             try {
                 Expect.isNull(EmbeddedBrowser.debugAddress(dir), "nothing written yet");
                 Files.writeString(dir.resolve(EmbeddedBrowser.DEBUG_FILE), "41233\n/devtools/browser/0f3c2a1e-9b7d-4c55-8e21-aa01bb02cc03\n");
-                Expect.eq(EmbeddedBrowser.debugAddress(dir), "ws://127.0.0.1:41233/devtools/browser/0f3c2a1e-9b7d-4c55-8e21-aa01bb02cc03", "the address");
+                Expect.equal(EmbeddedBrowser.debugAddress(dir), "ws://127.0.0.1:41233/devtools/browser/0f3c2a1e-9b7d-4c55-8e21-aa01bb02cc03", "the address");
                 for (String bad : List.of("41233\n", "0\n/devtools/browser/x\n", "99999\n/devtools/browser/x\n", "port\n/devtools/browser/x\n",
                         "41233\n/devtools/browser/x@evil.test/y\n", "41233\n//evil.test/devtools/browser/x\n")) {
                     Files.writeString(dir.resolve(EmbeddedBrowser.DEBUG_FILE), bad);
