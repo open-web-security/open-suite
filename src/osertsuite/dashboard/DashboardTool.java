@@ -53,10 +53,11 @@ public class DashboardTool implements ToolModule {
     private SuiteContext ctx;
     /** The right-click menus of the tables of requests, which are built before {@link #init} gives the context. */
     private final java.util.List<osertsuite.proxy.HistoryContextMenu> rowMenus = new java.util.ArrayList<>();
-    /** The shared ZAP scan engine (same instance the passive-rules tab uses). */
-    private osertsuite.engine.ZapEngine zapEngine() {
-        return osertsuite.engine.ZapEngine.shared();
-    }
+    /** The scan engine: the shared one (the same the passive-rules tab uses), unless a test gives another. */
+    private final java.util.function.Supplier<osertsuite.engine.ZapEngine> engine;
+    private osertsuite.engine.ZapEngine zapEngine() { return engine.get(); }
+    /** Whether the browser a scan crawls with is there; if not, it is offered, and what is given here runs once it is. A test says it is. */
+    java.util.function.Predicate<Runnable> browserReady = again -> osertsuite.proxy.BrowserSetup.readyOrFetch(ctx.frame(), ctx, again);
 
     private final JPanel root = new JPanel(new BorderLayout());
 
@@ -173,7 +174,10 @@ public class DashboardTool implements ToolModule {
 
     private final JTextArea eventLog = new JTextArea();
 
-    public DashboardTool() {
+    public DashboardTool() { this(osertsuite.engine.ZapEngine::shared); }
+
+    DashboardTool(java.util.function.Supplier<osertsuite.engine.ZapEngine> engine) {
+        this.engine = engine;
         buildUi();
     }
 
@@ -499,13 +503,7 @@ public class DashboardTool implements ToolModule {
         headerControls.setLayout(new BoxLayout(headerControls, BoxLayout.X_AXIS));
         headerControls.setOpaque(false);
         playPauseBtn = new HeaderIconButton("pause", 17, "Pause or resume the selected task", () -> {
-            if (selected != null && selected.state() != ScanTask.State.FINISHED) {
-                boolean on = selected.state() != ScanTask.State.RUNNING;
-                selected.setState(on ? ScanTask.State.RUNNING : ScanTask.State.PAUSED);
-                if (selected == liveAudit && passiveScanner != null) passiveScanner.setEnabled(on);
-                if (selected == liveCrawl) osertsuite.target.PassiveCrawl.setEnabled(on);
-                if (ctx != null) ctx.taskChanged(selected);
-            }
+            if (selected != null && selected.state() != ScanTask.State.FINISHED) setRunning(selected, selected.state() != ScanTask.State.RUNNING);
         });
         siteBox.setToolTipText(Ui.tip("Show one site of this scan alone in every tab"));
         siteBox.setVisible(false);
@@ -515,7 +513,7 @@ public class DashboardTool implements ToolModule {
             Object pick = siteBox.getSelectedItem();
             String site = null;
             if (pick != null && !ALL_SITES.equals(pick) && selected != null)
-                for (osertsuite.core.SiteProgress.Site st : selected.sites().all()) if (st.host().equals(pick)) site = st.site();
+                for (osertsuite.core.SiteProgress.Site st : selected.sites().all()) if (sitesModel.name(st).equals(pick)) site = st.site();
             showSite(site);
         });
         headerControls.add(siteBox);
@@ -807,7 +805,7 @@ public class DashboardTool implements ToolModule {
                 osertsuite.core.SiteProgress.Site st = sitesModel.at(rowAtPoint(e.getPoint()));
                 if (st == null) return null;
                 String more = st.note().isEmpty() ? "" : st.note() + ". ";
-                return Ui.tip(st.host() + ": " + st.status().label() + ". " + more + "Right-click to show this site alone or to skip it");
+                return Ui.tip(sitesModel.name(st) + ": " + st.status().label() + ". " + more + "Right-click to show this site alone or to skip it");
             }
         };
         Ui.styleTable(sitesTable);
@@ -825,16 +823,17 @@ public class DashboardTool implements ToolModule {
                 if (st == null || t == null) return;
                 sitesTable.setRowSelectionInterval(row, row);
                 JPopupMenu m = new JPopupMenu();
-                JMenuItem only = new JMenuItem("Show only " + st.host());
+                String name = sitesModel.name(st);
+                JMenuItem only = new JMenuItem("Show only " + name);
                 only.addActionListener(a -> showSite(st.site()));
                 JMenuItem every = new JMenuItem(I18n.t("Show all sites"));
                 every.setEnabled(siteFilter != null);
                 every.addActionListener(a -> showSite(null));
-                JMenuItem skip = new JMenuItem("Skip " + st.host());
+                JMenuItem skip = new JMenuItem("Skip " + name);
                 skip.setEnabled(t.state() != ScanTask.State.FINISHED && !st.status().over() && !st.skipAsked());
                 skip.addActionListener(a -> {
                     if (t.sites().skip(st.site())) {
-                        t.log("Skipping " + st.host() + ": asked for by the user");
+                        t.log("Skipping " + name + ": asked for by the user");
                         if (ctx != null) ctx.taskChanged(t);
                     }
                 });
@@ -998,7 +997,7 @@ public class DashboardTool implements ToolModule {
         java.awt.Container c = summaryTable;
         while (c != null && !(c instanceof JTabbedPane)) c = c.getParent();
         if (c instanceof JTabbedPane tp) {
-            int idx = tp.indexOfTab("Issues");
+            int idx = tp.indexOfTab(I18n.t("Issues"));
             if (idx >= 0) tp.setSelectedIndex(idx);
         }
     }
@@ -1202,12 +1201,7 @@ public class DashboardTool implements ToolModule {
     private JPanel configGrid() {
         cfgCapturing = new ToggleSwitch(true);
         cfgCapturing.setOnToggle(() -> {
-            if (selected == null) return;
-            boolean on = cfgCapturing.isOn();
-            selected.setState(on ? ScanTask.State.RUNNING : ScanTask.State.PAUSED);
-            if (selected == liveAudit && passiveScanner != null) passiveScanner.setEnabled(on);
-            if (selected == liveCrawl) osertsuite.target.PassiveCrawl.setEnabled(on);
-            if (ctx != null) ctx.taskChanged(selected);
+            if (selected != null) setRunning(selected, cfgCapturing.isOn());
         });
         JPanel sw = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
         sw.setOpaque(false);
@@ -1580,7 +1574,7 @@ public class DashboardTool implements ToolModule {
         String name = "osertsuite-report";
         if (siteFilter != null && selected != null) {
             osertsuite.core.SiteProgress.Site st = selected.sites().get(siteFilter);
-            if (st != null) name += "-" + st.host().replaceAll("[^A-Za-z0-9.-]", "_");
+            if (st != null) name += "-" + selected.sites().name(st).replaceAll("[^A-Za-z0-9.-]", "_");
         }
         osertsuite.report.Export.reportDialog(ctx == null ? null : ctx.frame(), listed, name);
     }
@@ -1996,6 +1990,8 @@ public class DashboardTool implements ToolModule {
         if (!selectionStillPresent) {
             selected = newestFirst.isEmpty() ? null : newestFirst.get(0);
         }
+        // The task in a window of its own is the one shown for as long as it is there, listed or left out by a search.
+        if (detachedFrame != null && tasks.contains(detachedTask)) selected = detachedTask;
         for (Map.Entry<ScanTask, TaskCard> e : cards.entrySet()) {
             e.getValue().setSelectedLook(e.getKey() == selected);
         }
@@ -2092,6 +2088,7 @@ public class DashboardTool implements ToolModule {
         // them held every task (deleted included) for the whole session.
         taskConfigs.remove(t);
         savedOnFinish.remove(t);
+        liveTaskSettings.remove(t);
         if (selected == t) selected = null;
         if (ctx != null) ctx.removeTask(t);
     }
@@ -2118,7 +2115,7 @@ public class DashboardTool implements ToolModule {
         t.log("Resource pool: " + r.pool().name());
         liveTaskSettings.put(t, r);
         ctx.addTask(t);
-        selectTask(t);
+        if (detachedFrame == null) selectTask(t);
     }
 
     private static String describeScope(osertsuite.core.Scope sc) {
@@ -2575,10 +2572,7 @@ public class DashboardTool implements ToolModule {
         JPanel controls = new JPanel(new FlowLayout(FlowLayout.RIGHT, 6, 0));
         controls.setOpaque(false);
         controls.add(new HeaderIconButton("play", 17, "Pause or resume the task", () -> {
-            if (t.state() != ScanTask.State.FINISHED) {
-                t.setState(t.state() == ScanTask.State.RUNNING ? ScanTask.State.PAUSED : ScanTask.State.RUNNING);
-                ctx.taskChanged(t);
-            }
+            if (t.state() != ScanTask.State.FINISHED) setRunning(t, t.state() != ScanTask.State.RUNNING);
         }));
         controls.add(new HeaderIconButton("gear", 17, "Task settings", () -> openTaskSettings(t, f.getContentPane())));
         controls.add(new HeaderIconButton("help", 17, "Getting started", () -> { if (ctx.frame() instanceof osertsuite.ui.SuiteFrame sf) sf.selectTool("discover"); }));
@@ -2769,19 +2763,7 @@ public class DashboardTool implements ToolModule {
         }
 
         /** Flip the task between running and paused, driving live scanning too. */
-        private void toggleState() {
-            task.setState(task.state() == ScanTask.State.RUNNING
-                    ? ScanTask.State.PAUSED : ScanTask.State.RUNNING);
-            if (task == liveAudit) {
-                boolean on = task.state() == ScanTask.State.RUNNING;
-                if (passiveScanner != null) passiveScanner.setEnabled(on);
-                task.log(on ? "Capture resumed" : "Capture paused");
-            }
-            if (task == liveCrawl) {
-                osertsuite.target.PassiveCrawl.setEnabled(task.state() == ScanTask.State.RUNNING);
-            }
-            ctx.taskChanged(task);
-        }
+        private void toggleState() { setRunning(task, task.state() != ScanTask.State.RUNNING); }
 
         /** The right-aligned "Issues:" label followed by one pill per severity. */
         private JComponent issuesRow() {
@@ -3108,6 +3090,8 @@ public class DashboardTool implements ToolModule {
     // --------------------------------------------------------------- right
 
     private void refreshRight() {
+        // The window of a task shows that task. With another selected, or its own gone, the tabs come back here.
+        if (detachedFrame != null && selected != detachedTask) { reattachTask(); return; }   // which refreshes
         ScanTask t = selected;
         if (t == null) {
             rightCards.show(rightBody, "scan");
@@ -3145,9 +3129,6 @@ public class DashboardTool implements ToolModule {
         }
         if (addedFace) addedModel.refresh();
 
-        if (detachedFrame != null && t == detachedTask) {
-            rightCards.show(rightBody, "detached");
-        }
         // Live crawl view, the activity: what this scan is doing, in plain words, and the requests it sent last.
         if (t.type() != ScanTask.Type.LIVE_PASSIVE || liveTaskSettings.containsKey(t)) {
             List<LogEntry> latest = new ArrayList<>();
@@ -3168,7 +3149,7 @@ public class DashboardTool implements ToolModule {
             String found = one == null
                     ? t.discoveredLocations() + (t.discoveredLocations() == 1 ? " location, " : " locations, ")
                             + t.requests() + (t.requests() == 1 ? " request" : " requests")
-                    : one.host() + ": " + one.status().label() + ", " + one.locations() + (one.locations() == 1 ? " location" : " locations");
+                    : t.sites().name(one) + ": " + one.status().label() + ", " + one.locations() + (one.locations() == 1 ? " location" : " locations");
             crawlGraph.setActivity(stage, session, found, latest, t.sessionHeaders());
             crawlGraph.setSites(siteTreeOf(t));
         } else {
@@ -3177,8 +3158,8 @@ public class DashboardTool implements ToolModule {
         crawlGraph.notLive(t);
 
         // A scan shows the same row of tabs while it crawls as while it audits,
-        // the Live crawl view among them.
-        rightCards.show(rightBody, "scan");
+        // the Live crawl view among them. While they are in a window of their own, this pane says so.
+        rightCards.show(rightBody, detachedFrame != null ? "detached" : "scan");
         syncSites(t);
         applyIssueTables();
         auditItemsModel.sync(t, allIssues, issuesStamp);
@@ -3426,8 +3407,8 @@ public class DashboardTool implements ToolModule {
                                 osertsuite.engine.ScanConfig cfg, int threads, boolean isolated, String kind,
                                 osertsuite.engine.ScanAuth auth, osertsuite.core.Scope custom) {
         // A scan that crawls with the browser does not start without it.
-        if (cfg != null && cfg.ajaxSpider() && !osertsuite.proxy.BrowserSetup.readyOrFetch(ctx.frame(), ctx,
-                () -> startSpiderFor(urls, thenAudit, cfg, threads, isolated, kind, auth, custom))) return;
+        if (cfg != null && cfg.ajaxSpider()
+                && !browserReady.test(() -> startSpiderFor(urls, thenAudit, cfg, threads, isolated, kind, auth, custom))) return;
         osertsuite.engine.ZapEngine ze = zapEngine();
         if (ze == null || !ze.available()) {
             JOptionPane.showMessageDialog(ctx.frame(),
@@ -3583,9 +3564,11 @@ public class DashboardTool implements ToolModule {
             treeUpTo = scanLogModel.appended();
         }
         java.util.Map<String, List<String>> out = new java.util.LinkedHashMap<>();
-        for (osertsuite.core.SiteProgress.Site st : t.sites().all()) {
+        List<osertsuite.core.SiteProgress.Site> all = t.sites().all();
+        java.util.Map<osertsuite.core.SiteProgress.Site, String> names = osertsuite.core.SiteProgress.names(all);
+        for (osertsuite.core.SiteProgress.Site st : all) {
             java.util.Set<String> at = treePaths.get(st.site().toLowerCase(java.util.Locale.ROOT));
-            out.put(st.host() + "  (" + st.status().label() + ", " + at.size() + (at.size() == 1 ? " path)" : " paths)"), new ArrayList<>(at));
+            out.put(names.get(st) + "  (" + st.status().label() + ", " + at.size() + (at.size() == 1 ? " path)" : " paths)"), new ArrayList<>(at));
         }
         return out;
     }
@@ -3611,12 +3594,12 @@ public class DashboardTool implements ToolModule {
         siteFilter = site;
         siteBoxFilling = true;
         try {
-            String host = null;
+            String name = null;
             if (site != null && selected != null) {
                 osertsuite.core.SiteProgress.Site st = selected.sites().get(site);
-                if (st != null) host = st.host();
+                if (st != null) name = selected.sites().name(st);
             }
-            siteBox.setSelectedItem(host == null ? ALL_SITES : host);
+            siteBox.setSelectedItem(name == null ? ALL_SITES : name);
         } finally { siteBoxFilling = false; }
         tablesStamp = -1;          // the issue tables are filled again
         filterTaskTables();
@@ -3674,6 +3657,15 @@ public class DashboardTool implements ToolModule {
         return I18n.t("View filter: {0}", view.displaySummary());
     }
 
+    /** The names of a scan's sites, in their order. */
+    private static List<String> siteNames(osertsuite.core.SiteProgress sp) {
+        List<osertsuite.core.SiteProgress.Site> all = sp.all();
+        java.util.Map<osertsuite.core.SiteProgress.Site, String> names = osertsuite.core.SiteProgress.names(all);
+        List<String> out = new ArrayList<>();
+        for (osertsuite.core.SiteProgress.Site st : all) out.add(names.get(st));
+        return out;
+    }
+
     /** Bring the list of sites, and the box that narrows the tabs to one, in line with the selected task. */
     private void syncSites(ScanTask t) {
         osertsuite.core.SiteProgress sp = t == null ? null : t.sites();
@@ -3686,7 +3678,7 @@ public class DashboardTool implements ToolModule {
             try {
                 siteBox.removeAllItems();
                 siteBox.addItem(ALL_SITES);
-                if (several) for (osertsuite.core.SiteProgress.Site st : sp.all()) siteBox.addItem(st.host());
+                if (several) for (String name : siteNames(sp)) siteBox.addItem(name);
             } finally { siteBoxFilling = false; }
             // Another task starts with every site showing.
             if (other && siteFilter != null) { siteFilter = null; tablesStamp = -1; filterTaskTables(); }
@@ -3713,6 +3705,8 @@ public class DashboardTool implements ToolModule {
         private java.util.Map<String, Integer> requests = java.util.Map.of(), issues = java.util.Map.of();
 
         osertsuite.core.SiteProgress.Site at(int r) { return r >= 0 && r < rows.size() ? rows.get(r) : null; }
+        private java.util.Map<osertsuite.core.SiteProgress.Site, String> names = java.util.Map.of();
+        String name(osertsuite.core.SiteProgress.Site st) { return names.getOrDefault(st, st.host()); }
 
         void sync(ScanTask t) {
             List<osertsuite.core.SiteProgress.Site> now = t == null ? List.of() : t.sites().all();
@@ -3734,6 +3728,7 @@ public class DashboardTool implements ToolModule {
             boolean sameRows = now.size() == rows.size();
             if (sameRows) for (int i = 0; i < now.size(); i++) if (now.get(i) != rows.get(i)) { sameRows = false; break; }
             rows = now;
+            names = osertsuite.core.SiteProgress.names(now);
             requests = req;
             issues = iss;
             if (!sameRows) fireTableDataChanged();
@@ -3748,7 +3743,7 @@ public class DashboardTool implements ToolModule {
             osertsuite.core.SiteProgress.Site st = rows.get(r);
             String key = st.site().toLowerCase(java.util.Locale.ROOT);
             return switch (c) {
-                case 0 -> st.host();
+                case 0 -> name(st);
                 case 1 -> st.skipAsked() && !st.status().over() ? "Skipping" : st.status().label();
                 case 2 -> st.locations();
                 case 3 -> requests.getOrDefault(key, 0);
@@ -3946,23 +3941,25 @@ public class DashboardTool implements ToolModule {
     /** Set every paused task running again, with the passive work behind the live tasks. */
     private void resumeAllTasks() {
         if (ctx == null) return;
-        for (ScanTask t : ctx.tasks()) if (t.state() == ScanTask.State.PAUSED) {
-            t.setState(ScanTask.State.RUNNING);
-            if (t == liveAudit && passiveScanner != null) passiveScanner.setEnabled(true);
-            if (t == liveCrawl) osertsuite.target.PassiveCrawl.setEnabled(true);
-            ctx.taskChanged(t);
-        }
+        for (ScanTask t : ctx.tasks()) if (t.state() == ScanTask.State.PAUSED) setRunning(t, true);
     }
 
     /** Pause every running task: scans, and the live tasks with the passive work behind them. */
     private void pauseAllTasks() {
         if (ctx == null) return;
-        for (ScanTask t : ctx.tasks()) if (t.state() == ScanTask.State.RUNNING) {
-            t.setState(ScanTask.State.PAUSED);
-            if (t == liveAudit && passiveScanner != null) passiveScanner.setEnabled(false);
-            if (t == liveCrawl) osertsuite.target.PassiveCrawl.setEnabled(false);
-            ctx.taskChanged(t);
+        for (ScanTask t : ctx.tasks()) if (t.state() == ScanTask.State.RUNNING) setRunning(t, false);
+    }
+
+    /** Set a task running or pause it, and with a live task the passive work behind it. */
+    private void setRunning(ScanTask t, boolean on) {
+        if (t.state() == ScanTask.State.FINISHED) return;   // it may have ended since the button or menu was drawn
+        t.setState(on ? ScanTask.State.RUNNING : ScanTask.State.PAUSED);
+        if (t == liveAudit) {
+            if (passiveScanner != null) passiveScanner.setEnabled(on);
+            t.log(on ? "Capture resumed" : "Capture paused");
         }
+        if (t == liveCrawl) osertsuite.target.PassiveCrawl.setEnabled(on);
+        if (ctx != null) ctx.taskChanged(t);
     }
 
     /** A panel in a scroll pane that is always the width of the pane, so what it holds is laid out to fit and never pushed past it. */
