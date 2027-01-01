@@ -13,6 +13,8 @@ public final class WebSocketFrame {
 
     public boolean fin;
     public int opcode;
+    /** The three bits kept for extensions, where they stand in the first byte (0x40, 0x20, 0x10). Under permessage-deflate, 0x40 on a message's first frame says it is compressed. */
+    public int rsv;
     public byte[] payload = new byte[0];
 
     /** Read one frame, returning null at end of stream. Payload is returned unmasked. */
@@ -25,6 +27,7 @@ public final class WebSocketFrame {
         int b1 = readByte(in);
         WebSocketFrame f = new WebSocketFrame();
         f.fin = (b0 & 0x80) != 0;
+        f.rsv = b0 & 0x70;
         f.opcode = b0 & 0x0F;
         boolean masked = (b1 & 0x80) != 0;
         long len = b1 & 0x7F;
@@ -58,11 +61,16 @@ public final class WebSocketFrame {
         return f;
     }
 
-    /** Encode a frame, masking the payload when {@code mask} is true (client-to-server). */
+    /** Encode a frame no extension has touched, masking the payload when {@code mask} is true (client-to-server). */
     public static byte[] encode(boolean fin, int opcode, byte[] payload, boolean mask) {
+        return encode(fin, 0, opcode, payload, mask);
+    }
+
+    /** Encode a frame with the bits an extension set on it, as {@link #rsv} holds them. */
+    public static byte[] encode(boolean fin, int rsv, int opcode, byte[] payload, boolean mask) {
         if (payload == null) payload = new byte[0];
         ByteArrayOutputStream o = new ByteArrayOutputStream();
-        o.write((fin ? 0x80 : 0) | (opcode & 0x0F));
+        o.write((fin ? 0x80 : 0) | (rsv & 0x70) | (opcode & 0x0F));
         int lenCode = payload.length < 126 ? payload.length : (payload.length <= 0xFFFF ? 126 : 127);
         o.write((mask ? 0x80 : 0) | lenCode);
         if (lenCode == 126) {
