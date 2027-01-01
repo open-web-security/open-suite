@@ -620,7 +620,8 @@ public class SuiteFrame extends JFrame implements ToolHost {
             for (var en : tools.entrySet()) if (en.getValue().isSelected()) opts.tools.add(en.getKey());
         }
 
-        JFileChooser fc = new osertsuite.ui.FileChooser();
+        osertsuite.ui.FileChooser fc = new osertsuite.ui.FileChooser();
+        fc.setAsksToReplace(false);   // asked below, once the name has its ending
         fc.setDialogTitle("save copy");
         java.io.File current = ctx.projectFile();
         fc.setSelectedFile(current != null

@@ -41,7 +41,8 @@ public final class StateIO {
     }
 
     public static void saveDialog(SuiteContext ctx, java.awt.Component parent) {
-        JFileChooser fc = new osertsuite.ui.FileChooser();
+        FileChooser fc = new FileChooser();
+        fc.setAsksToReplace(false);   // asked below, once the name has its ending
         fc.setDialogTitle("save state");
         // Reuse the project file this session is bound to; otherwise pre-fill a
         // timestamped name (like the startup "new project" option does), so a

@@ -264,7 +264,8 @@ public final class ProjectPages {
         tip.run();
         box.addActionListener(e -> {
             if (!box.isSelected()) { s.set(key, "false"); tip.run(); return; }
-            JFileChooser fc = new osertsuite.ui.FileChooser();
+            osertsuite.ui.FileChooser fc = new osertsuite.ui.FileChooser();
+            fc.setAsksToReplace(false);   // a log is added to, not replaced
             fc.setDialogTitle(I18n.t("Select a log file"));
             String before = s.get(fileKey, "");
             if (!before.isBlank()) fc.setSelectedFile(new java.io.File(before));

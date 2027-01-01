@@ -51,6 +51,7 @@ public final class ReportWizard extends JDialog {
     private final JComboBox<String> organise = new JComboBox<>(new String[]{"By type", "By severity", "By URL"});
     private final JComboBox<String> levels = new JComboBox<>(new String[]{"1", "2", "None"});
     private final JCheckBox summaryTable = Ui.check(I18n.t("Summary table"), true), summaryChart = Ui.check(I18n.t("Summary bar chart"), true);
+    private String suggested = "";
     // Progress
     private final JProgressBar bar = new JProgressBar(0, 100);
     private final JLabel done = Ui.label(" ");
@@ -159,7 +160,8 @@ public final class ReportWizard extends JDialog {
     private JComponent structurePanel() {
         JButton choose = Ui.button(I18n.t("Select file..."));
         choose.addActionListener(e -> {
-            JFileChooser fc = new osertsuite.ui.FileChooser();
+            osertsuite.ui.FileChooser fc = new osertsuite.ui.FileChooser();
+            fc.setAsksToReplace(false);   // asked when the report is made, for a name that was typed as well
             fc.setSelectedFile(new File(file.getText().isBlank() ? baseName + (asHtml.isSelected() ? ".html" : ".xml") : file.getText()));
             if (fc.showSaveDialog(this) == JFileChooser.APPROVE_OPTION) file.setText(fc.getSelectedFile().getAbsolutePath());
         });
@@ -220,6 +222,8 @@ public final class ReportWizard extends JDialog {
                 JOptionPane.showMessageDialog(this, I18n.t("Select a file for the report."), I18n.t("Report issues"), JOptionPane.WARNING_MESSAGE);
                 return;
             }
+            File target = new File(file.getText().trim());
+            if (target.isFile() && !osertsuite.ui.FileChooser.agreesToReplace(this, target, I18n.t("Report issues"))) return;
             go(step + 1);
             generate();
             return;
@@ -266,8 +270,10 @@ public final class ReportWizard extends JDialog {
         cards.show(content, String.valueOf(step));
         back.setEnabled(step > 0 && step < PAGES - 1);
         next.setText(I18n.t(step == PAGES - 1 ? "Close" : "Next"));
-        if (step == PAGES - 2 && file.getText().isBlank()) {
-            file.setText(new File(System.getProperty("user.home"), baseName + (asHtml.isSelected() ? ".html" : ".xml")).getAbsolutePath());
+        // The name suggested follows the format; one the user typed or chose is theirs.
+        if (step == PAGES - 2 && (file.getText().isBlank() || file.getText().equals(suggested))) {
+            suggested = new File(System.getProperty("user.home"), baseName + (asHtml.isSelected() ? ".html" : ".xml")).getAbsolutePath();
+            file.setText(suggested);
         }
     }
 
