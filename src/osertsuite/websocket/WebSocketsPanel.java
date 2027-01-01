@@ -320,7 +320,7 @@ public class WebSocketsPanel extends JPanel {
     }
 
     private void save(WebSocketMessage m) {
-        JFileChooser fc = new JFileChooser();
+        JFileChooser fc = new osertsuite.ui.FileChooser();
         if (fc.showSaveDialog(this) != JFileChooser.APPROVE_OPTION) return;
         try { java.nio.file.Files.write(fc.getSelectedFile().toPath(), m.payload()); }
         catch (java.io.IOException ex) { JOptionPane.showMessageDialog(this, I18n.t("Could not save: {0}", ex.getMessage())); }

@@ -661,7 +661,8 @@ public class ResultsWindow extends JFrame {
 
     /** Save this attack to a file that Intruder > Open saved attack reads back. */
     private boolean saveAttack() {
-        JFileChooser fc = new osertsuite.ui.FileChooser();
+        osertsuite.ui.FileChooser fc = new osertsuite.ui.FileChooser();
+        fc.setAsksToReplace(false);   // asked below, once the name has its ending
         fc.setDialogTitle("save attack");
         fc.setFileFilter(new javax.swing.filechooser.FileNameExtensionFilter("Saved attack (*." + AttackFile.EXTENSION + ")", AttackFile.EXTENSION));
         if (fc.showSaveDialog(this) != JFileChooser.APPROVE_OPTION) return false;

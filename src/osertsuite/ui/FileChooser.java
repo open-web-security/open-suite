@@ -44,6 +44,7 @@ public class FileChooser extends JFileChooser {
     private final boolean folderGiven;
     private File folder;
     private boolean showHidden;
+    private boolean asksToReplace = true;
     private int sortColumn = 0;
     private boolean sortAscending = true;
     private int result = CANCEL_OPTION;
@@ -63,6 +64,12 @@ public class FileChooser extends JFileChooser {
     public FileChooser() { super(); folderGiven = false; }
     public FileChooser(String startIn) { super(startIn); folderGiven = startIn != null && !startIn.isBlank(); }
     public FileChooser(File startIn) { super(startIn); folderGiven = startIn != null; }
+
+    /**
+     * Saving over a file is asked about here, unless what the caller does with the answer makes that the wrong question:
+     * it adds to the file, or asks by itself later, once the name has its ending or for a name that was typed as well.
+     */
+    public void setAsksToReplace(boolean on) { asksToReplace = on; }
 
     @Override public void setCurrentDirectory(File dir) {
         super.setCurrentDirectory(dir);
@@ -480,8 +487,8 @@ public class FileChooser extends JFileChooser {
             if (i >= 0 && i < rows.size() && rows.get(i).isDirectory()) show(rows.get(i));
             return;
         }
-        // A path may be typed in full, or from the home folder with ~.
-        if (typed.startsWith("~")) typed = System.getProperty("user.home") + typed.substring(1);
+        // A path may be typed in full, or from the home folder with ~/. A name may begin with ~ as well.
+        if (typed.equals("~") || typed.startsWith("~/") || typed.startsWith("~" + File.separator)) typed = System.getProperty("user.home") + typed.substring(1);
         File named = new File(typed);
         if (!named.isAbsolute()) named = new File(folder, typed);
         if (named.isDirectory() && !foldersOnly) { nameField.setText(""); show(named); return; }
@@ -497,7 +504,14 @@ public class FileChooser extends JFileChooser {
             JOptionPane.showMessageDialog(dialog, I18n.t("The folder for that file does not exist:\n{0}", named.getParent()), dialog.getTitle(), JOptionPane.WARNING_MESSAGE);
             return;
         }
+        if (save && asksToReplace && named.isFile() && !agreesToReplace(dialog, named, dialog.getTitle())) return;
         answer(named);
+    }
+
+    /** Ask whether this file, which is there already, is to be replaced. */
+    public static boolean agreesToReplace(Component over, File f, String title) {
+        return JOptionPane.showConfirmDialog(over, f.getName() + "\n" + I18n.t("This file already exists. Overwrite it?"), title,
+                JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE) == JOptionPane.YES_OPTION;
     }
 
     private void answer(File f) {

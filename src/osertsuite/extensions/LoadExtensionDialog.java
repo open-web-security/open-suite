@@ -46,7 +46,8 @@ public final class LoadExtensionDialog {
         outFile.setEnabled(false); pickOut.setEnabled(false);
         toFile.addItemListener(e -> { outFile.setEnabled(toFile.isSelected()); pickOut.setEnabled(toFile.isSelected()); });
         pickOut.addActionListener(e -> {
-            JFileChooser fc = new osertsuite.ui.FileChooser();
+            osertsuite.ui.FileChooser fc = new osertsuite.ui.FileChooser();
+            fc.setAsksToReplace(false);   // nothing is written to it here
             if (fc.showSaveDialog(d) == JFileChooser.APPROVE_OPTION) outFile.setText(fc.getSelectedFile().getAbsolutePath());
         });
 

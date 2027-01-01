@@ -313,7 +313,8 @@ public final class ProjectStartupDialog extends JDialog {
         boolean isNew = field == newFile;
         JButton choose = Ui.button(I18n.t("Choose file..."));
         choose.addActionListener(e -> {
-            JFileChooser fc = new osertsuite.ui.FileChooser();
+            osertsuite.ui.FileChooser fc = new osertsuite.ui.FileChooser();
+            fc.setAsksToReplace(false);   // asked when the project is made, for a name that was typed as well
             if (isNew) {
                 // Pick where the project file goes and what it is called; the Name follows it.
                 fc.setDialogTitle("Choose a file for the new project");
@@ -371,11 +372,7 @@ public final class ProjectStartupDialog extends JDialog {
         if (path.isEmpty()) return;
         File parent = new File(path).getParentFile();
         if (parent == null) return;
-        String want = new File(parent, projectFileName()).getAbsolutePath();
-        if (want.equals(path)) return;
-        syncing = true;
-        try { SwingUtilities.invokeLater(() -> { newFile.setText(want); syncing = false; }); }
-        catch (RuntimeException e) { syncing = false; throw e; }
+        follow(newFile, () -> new File(parent, projectFileName()).getAbsolutePath());
     }
 
     /** Keep the Name in step with the chosen file: edit the file, the name follows. */
@@ -383,11 +380,20 @@ public final class ProjectStartupDialog extends JDialog {
         if (syncing) return;
         String path = newFile.getText().trim();
         if (path.isEmpty()) return;
-        String want = new File(path).getName();
-        if (want.isEmpty() || want.equals(newName.getText().trim())) return;
-        syncing = true;
-        try { SwingUtilities.invokeLater(() -> { newName.setText(want); syncing = false; }); }
-        catch (RuntimeException e) { syncing = false; throw e; }
+        follow(newName, () -> new File(newFile.getText().trim()).getName());
+    }
+
+    /**
+     * Give a field what follows from the other. It is worked out once the edit is over: text that is replaced goes first and
+     * comes after, two changes, and what stood in between is no name to go by.
+     */
+    private void follow(JTextField field, java.util.function.Supplier<String> what) {
+        SwingUtilities.invokeLater(() -> {
+            String want = what.get();
+            if (want.isEmpty() || want.equals(field.getText().trim())) return;
+            syncing = true;
+            try { field.setText(want); } finally { syncing = false; }
+        });
     }
 
     /** A small grey question-mark glyph, matching the welcome header. */
@@ -441,6 +447,13 @@ public final class ProjectStartupDialog extends JDialog {
                     I18n.t("New project"), JOptionPane.WARNING_MESSAGE);
             return;
         }
+        // A new project starts empty: in the file of another it would take that one's place.
+        if (newOnDisk.isSelected() && file().isDirectory()) {
+            JOptionPane.showMessageDialog(this, I18n.t("There is a folder of that name. Choose a file for the new project."),
+                    I18n.t("New project"), JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+        if (newOnDisk.isSelected() && file().exists() && !FileChooser.agreesToReplace(this, file(), I18n.t("New project"))) return;
         if (openExisting.isSelected() && openFile.getText().trim().isEmpty()) {
             JOptionPane.showMessageDialog(this, I18n.t("Choose a project file to open."),
                     I18n.t("Open project"), JOptionPane.WARNING_MESSAGE);
