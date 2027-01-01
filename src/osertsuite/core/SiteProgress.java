@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.CopyOnWriteArrayList;
 
@@ -66,6 +67,19 @@ public final class SiteProgress {
     }
 
     public List<Site> all() { return new ArrayList<>(sites); }
+
+    /** What to call a site of this scan where it has to be told from the others. */
+    public String name(Site s) { return names(sites).getOrDefault(s, s.host()); }
+
+    /** What to call each of these sites: its host, with the scheme before it when another has the same, as one host over http and https is two sites. */
+    public static Map<Site, String> names(List<Site> sites) {
+        Map<String, Integer> hosts = new java.util.HashMap<>();
+        for (Site s : sites) hosts.merge(s.host().toLowerCase(Locale.ROOT), 1, Integer::sum);
+        Map<Site, String> out = new java.util.IdentityHashMap<>();
+        for (Site s : sites) out.put(s, hosts.get(s.host().toLowerCase(Locale.ROOT)) > 1 ? s.site() : s.host());
+        return out;
+    }
+
     public int size() { return sites.size(); }
     /** Whether this is a scan of more than one site, the case a list of sites is worth showing for. */
     public boolean several() { return sites.size() > 1; }

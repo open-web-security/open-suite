@@ -1,13 +1,18 @@
 package osertsuite.testkit;
 
 import javax.swing.AbstractButton;
+import javax.swing.JComponent;
 import javax.swing.JDialog;
 import javax.swing.JLabel;
+import javax.swing.JPopupMenu;
+import javax.swing.MenuElement;
+import javax.swing.MenuSelectionManager;
 import javax.swing.SwingUtilities;
 import javax.swing.text.JTextComponent;
 import java.awt.Component;
 import java.awt.Container;
 import java.awt.Window;
+import java.awt.event.MouseEvent;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
@@ -62,6 +67,49 @@ public final class Screen {
         });
     }
 
+    /** The component whose tip says this: the drawn buttons have no text. */
+    public static JComponent tipped(Component root, String words) {
+        for (JComponent c : all(root, JComponent.class)) if (c.getToolTipText() != null && c.getToolTipText().contains(words)) return c;
+        throw new AssertionError("nothing on this screen has a tip saying \"" + words + "\"");
+    }
+
+    /** Press and let go of the left button in the middle of a component. */
+    public static void click(Component c) { mouse(c, c.getWidth() / 2, c.getHeight() / 2, false); }
+
+    /** The same at a point, or the right button, which opens a menu. */
+    public static void mouse(Component c, int x, int y, boolean right) {
+        int button = right ? MouseEvent.BUTTON3 : MouseEvent.BUTTON1, held = right ? MouseEvent.BUTTON3_DOWN_MASK : MouseEvent.BUTTON1_DOWN_MASK;
+        onEdt(() -> {
+            long now = System.currentTimeMillis();
+            c.dispatchEvent(new MouseEvent(c, MouseEvent.MOUSE_PRESSED, now, held, x, y, 1, right, button));
+            c.dispatchEvent(new MouseEvent(c, MouseEvent.MOUSE_RELEASED, now, 0, x, y, 1, false, button));
+            c.dispatchEvent(new MouseEvent(c, MouseEvent.MOUSE_CLICKED, now, 0, x, y, 1, false, button));
+            return null;
+        });
+    }
+
+    /** The menu that is open. */
+    public static JPopupMenu menu() {
+        return onEdt(() -> {
+            for (MenuElement e : MenuSelectionManager.defaultManager().getSelectedPath()) if (e instanceof JPopupMenu m) return m;
+            throw new AssertionError("no menu is open");
+        });
+    }
+
+    /** Choose from the menu that is open, which closes it. */
+    public static void choose(String item) {
+        JPopupMenu m = menu();
+        onEdt(() -> {
+            AbstractButton b = button(m, item);
+            MenuSelectionManager.defaultManager().clearSelectedPath();
+            b.doClick(0);
+            return null;
+        });
+    }
+
+    /** Close the menu that is open without choosing. */
+    public static void closeMenu() { onEdt(() -> { MenuSelectionManager.defaultManager().clearSelectedPath(); return null; }); }
+
     /**
      * Run on the event thread, as a screen's own code does, and give back the result. What opens a dialog does not end until
      * the dialog closes: that is for {@link #inDialog}, and here it fails after a while rather than wait for ever.
@@ -80,24 +128,37 @@ public final class Screen {
 
     /** Press a button that opens a dialog, do {@code work} in the dialog, which must end with closing it, and wait for what the button did to end. */
     public static void inDialog(Component root, String buttonText, Consumer<Container> work) {
-        inDialog("\"" + buttonText + "\"", () -> button(root, buttonText).doClick(0), work);
+        inDialog("\"" + buttonText + "\"", (Runnable) () -> button(root, buttonText).doClick(0), work);
     }
 
     /** The same for a dialog that something other than a button opens; {@code what} names it if it does not. */
     public static void inDialog(String what, Runnable open, Consumer<Container> work) {
+        inDialog(what, (BooleanSupplier) () -> { open.run(); return true; }, work);
+    }
+
+    /**
+     * The same where what opens the dialog may not be ready yet: {@code open} says false then, and is tried again. It must not
+     * wait itself, as it holds up the thread that would make it ready.
+     */
+    public static void inDialog(String what, BooleanSupplier open, Consumer<Container> work) {
         Set<Window> before = onEdt(() -> Set.of(shownDialogs()));
         AtomicReference<Throwable> failed = new AtomicReference<>();
         CountDownLatch ended = new CountDownLatch(1);
-        SwingUtilities.invokeLater(() -> {
-            try { open.run(); }   // a modal dialog holds this until it closes, and events go on meanwhile
+        javax.swing.Timer[] tries = new javax.swing.Timer[1];
+        tries[0] = new javax.swing.Timer(20, e -> {
+            tries[0].stop();
+            boolean opened = true;
+            try { opened = open.getAsBoolean(); }   // a modal dialog holds this until it closes, and events go on meanwhile
             catch (Throwable t) { failed.set(t); }
-            finally { ended.countDown(); }
+            if (opened) ended.countDown(); else tries[0].start();
         });
+        tries[0].setInitialDelay(0);
+        tries[0].start();
         AtomicReference<JDialog> dialog = new AtomicReference<>();
         await("the dialog of " + what + " to open", () -> {
             for (JDialog d : shownDialogs()) if (!before.contains(d)) dialog.set(d);
             return dialog.get() != null || failed.get() != null;
-        });
+        }, () -> onEdt(() -> { tries[0].stop(); return null; }));
         try {
             if (failed.get() == null) work.accept(dialog.get().getContentPane());
             await("the dialog of " + what + " to close", () -> ended.getCount() == 0);
@@ -108,7 +169,7 @@ public final class Screen {
                 try { Thread.sleep(20); } catch (InterruptedException e) { throw new RuntimeException(e); }
             }
         }
-        if (failed.get() != null) throw new AssertionError("opening the dialog of " + what + " failed", failed.get());
+        if (failed.get() != null) throw new AssertionError("opening the dialog of " + what + " failed: " + failed.get(), failed.get());
     }
 
     /** The dialog now on the screen that says this, once there is one. */
@@ -128,10 +189,12 @@ public final class Screen {
     }
 
     /** Wait, at most ten seconds, for the screen to come to something. */
-    public static void await(String what, BooleanSupplier done) {
+    public static void await(String what, BooleanSupplier done) { await(what, done, () -> { }); }
+
+    private static void await(String what, BooleanSupplier done, Runnable inVain) {
         long end = System.nanoTime() + 10_000_000_000L;
         while (!onEdt(done::getAsBoolean)) {
-            if (System.nanoTime() > end) throw new AssertionError("waited 10 s for: " + what);
+            if (System.nanoTime() > end) { inVain.run(); throw new AssertionError("waited 10 s for: " + what); }
             try { Thread.sleep(10); } catch (InterruptedException e) { throw new RuntimeException(e); }
         }
     }

@@ -275,7 +275,7 @@ public final class SessionPanelTest {
                     });
                     JTable taken = extracted(editor);
                     select(taken, 0);
-                    Screen.inDialog("an extraction's editor", () -> doubleClick(taken), form -> {
+                    Screen.inDialog("an extraction's editor", (Runnable) () -> doubleClick(taken), form -> {
                         fill(form, f -> field(f, "Pattern, name or regex", JTextField.class).setText("other"));
                         Screen.press(form, OK);
                     });
