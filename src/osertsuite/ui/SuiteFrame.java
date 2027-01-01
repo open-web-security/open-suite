@@ -455,9 +455,9 @@ public class SuiteFrame extends JFrame implements ToolHost {
         project.add(SettingsDialog.projectSettingsMenu(this, ctx));
         addItem(project, I18n.t("Rename"), e -> renameProject());
         addItem(project, I18n.t("Save copy"), e -> saveProjectCopy());
-        JMenuItem importFile = addItem(project, I18n.t("Import project file"), e -> StateIO.restoreDialog(ctx, this));
-        // Importing joins another project's file into this one's, so it is for a project on disk: a temporary project has no
-        // file of its own to take it in. Told each time the menu opens.
+        JMenuItem importFile = addItem(project, I18n.t("Import project file"), e -> StateIO.importDialog(ctx, this));
+        // Importing adds another project's history and issues to this one's file, so it is for a project on disk: a temporary
+        // project has no file of its own to take them in. Told each time the menu opens.
         project.addMenuListener(new javax.swing.event.MenuListener() {
             @Override public void menuSelected(javax.swing.event.MenuEvent e) {
                 boolean disk = ctx.projectFile() != null;

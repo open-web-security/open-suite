@@ -40,6 +40,12 @@ public class HistoryModel extends AbstractTableModel {
         }
     }
 
+    /** Add many at once, in one table event. */
+    public synchronized void addAll(java.util.List<LogEntry> more) {
+        for (LogEntry e : more) if (toolFilter == null || toolFilter.equals(e.tool())) all.add(e);
+        reapply();
+    }
+
     public synchronized void updated(LogEntry e) {
         int i = shown.indexOf(e);
         if (i >= 0) fireTableRowsUpdated(i, i);

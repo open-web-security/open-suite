@@ -258,6 +258,10 @@ public class DashboardTool implements ToolModule {
                 if (isScanEntry(e)) { logAddQueue.add(e); logRefresh.request(); }
                 else countLiveRequest(e);
             }
+            @Override public void joined(List<LogEntry> more) {
+                for (LogEntry e : more) if (isScanEntry(e)) logAddQueue.add(e);
+                logRefresh.request();
+            }
             @Override public void entryUpdated(LogEntry e) {
                 if (isScanEntry(e)) { logHasUpdates = true; logRefresh.request(); }
             }

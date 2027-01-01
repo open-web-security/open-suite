@@ -1037,6 +1037,7 @@ public class ProxyTool implements ToolModule {
                 @Override public void reloaded(java.util.List<LogEntry> all) {
                     SwingUtilities.invokeLater(() -> model.reload(all));
                 }
+                @Override public void joined(java.util.List<LogEntry> more) { SwingUtilities.invokeLater(() -> model.addAll(more)); }
             });
 
             // A scope change can be told from any thread: a project restored on a thread

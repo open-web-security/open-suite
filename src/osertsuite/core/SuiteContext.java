@@ -81,6 +81,7 @@ public class SuiteContext {
     { store.addListener(new MessageStore.Listener() {
         @Override public void entryAdded(LogEntry e)   { changes.incrementAndGet(); }
         @Override public void entryUpdated(LogEntry e) { changes.incrementAndGet(); }
+        @Override public void joined(List<LogEntry> more) { changes.incrementAndGet(); }
     }); }
 
     /** A counter that moves whenever the session changes in a way a project file records. */

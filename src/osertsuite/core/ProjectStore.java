@@ -131,6 +131,30 @@ public final class ProjectStore implements Closeable {
     /** One record seen during {@link #scan}. {@code data} is null for a body (skipped for speed). */
     public interface Visitor { void record(byte type, long offset, byte[] data); }
 
+    /** Open a project file to look at it. Nothing is written to it, so it may be one that cannot be. */
+    public static ProjectStore reading(Path path, long cacheCapBytes) throws IOException {
+        FileChannel ch = FileChannel.open(path, StandardOpenOption.READ);
+        try { return new ProjectStore(path, cacheCapBytes, ch); }
+        catch (IOException | RuntimeException e) { ch.close(); throw e; }
+    }
+
+    private ProjectStore(Path path, long cacheCapBytes, FileChannel reading) throws IOException {
+        this.cacheCap = cacheCapBytes;
+        this.path = path;
+        this.ch = reading;
+        if (ch.size() < HEADER) throw new IOException("not an OSERT Suite project file");
+        readHeader();
+    }
+
+    private void readHeader() throws IOException {
+        ByteBuffer h = ByteBuffer.allocate(HEADER);
+        readFully(h, 0);
+        h.flip();
+        if (h.getInt() != MAGIC) throw new IOException("not an OSERT Suite project file");
+        h.getInt();   // version, read forward-compatibly
+        end = ch.size();   // real end set by scan(); until then, append after everything
+    }
+
     public ProjectStore(Path path, long cacheCapBytes) throws IOException {
         this.cacheCap = cacheCapBytes;
         this.path = path;
@@ -144,12 +168,7 @@ public final class ProjectStore implements Closeable {
             end = HEADER;
             ch.force(true);
         } else {
-            ByteBuffer h = ByteBuffer.allocate(HEADER);
-            readFully(h, 0);
-            h.flip();
-            if (h.getInt() != MAGIC) throw new IOException("not an OSERT Suite project file");
-            h.getInt();   // version, read forward-compatibly
-            end = ch.size();   // real end set by scan(); until then, append after everything
+            readHeader();
         }
     }
 
