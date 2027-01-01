@@ -18,6 +18,7 @@ import java.awt.*;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.function.Supplier;
 
 /**
  * The passive scan-rule tab.
@@ -41,6 +42,12 @@ public class ScannerTool implements ToolModule {
     private JLabel status;
     private TableRowSorter<RuleTableModel> sorter;
     private boolean loadStarted;
+    private final Supplier<ZapEngine> engine;
+
+    public ScannerTool() { this(ZapEngine::shared); }
+
+    /** On an engine of the caller's choosing, which a test has; the supplier gives null when there is none. */
+    ScannerTool(Supplier<ZapEngine> engine) { this.engine = engine; }
 
     @Override public String name() { return "scanner"; }
     @Override public boolean alwaysTabbed() { return true; }
@@ -50,7 +57,7 @@ public class ScannerTool implements ToolModule {
     @Override public Tab[] tabs() {
         return new Tab[]{
             new Tab(I18n.t("passive"), buildRules()),
-            new Tab(I18n.t("active policy"), new ActiveScanPanel(ctx))
+            new Tab(I18n.t("active policy"), new ActiveScanPanel(ctx, engine))
         };
     }
 
@@ -158,7 +165,7 @@ public class ScannerTool implements ToolModule {
     /** Ensure the engine is up and load its passive rules, off the EDT. */
     private void load() {
         loadStarted = true;
-        ZapEngine ze = ZapEngine.shared();
+        ZapEngine ze = engine.get();
         if (ze == null || !ze.available()) {
             status.setText(I18n.t("Scan engine (ZAP) not installed. Run ./fetch-zap.sh to install it."));
             return;

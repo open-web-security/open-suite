@@ -101,6 +101,31 @@ public final class DiscoveryTest {
     }
 
     private void linkTests() {
+        Harness.test("the end of a run is the last thing its listener hears, however many threads it has", () -> {
+            // Nothing listens there, so every question ends at once and the threads finish together.
+            int nobody;
+            try (ServerSocket s = new ServerSocket(0, 1, InetAddress.getLoopbackAddress())) { nobody = s.getLocalPort(); }
+            catch (java.io.IOException e) { throw new RuntimeException(e); }
+            CountDownLatch over = new CountDownLatch(1);
+            List<Integer> heard = new CopyOnWriteArrayList<>();
+            List<String> paths = new java.util.ArrayList<>();
+            for (int i = 0; i < 64; i++) paths.add("/" + i);
+            new ContentDiscovery(null).start(new HttpService("127.0.0.1", nobody, false), paths, 16, 0, new ContentDiscovery.Listener() {
+                @Override public void hit(String path, int status, int length) { }
+                @Override public void progress(int done, int total) {
+                    if (done % 2 == 1) Thread.yield();
+                    heard.add(done);
+                }
+                @Override public void finished() { heard.add(-1); over.countDown(); }
+            });
+            try { Expect.isTrue(over.await(30, TimeUnit.SECONDS), "the run ends"); Thread.sleep(50); }
+            catch (InterruptedException e) { throw new RuntimeException(e); }
+            List<Integer> want = new java.util.ArrayList<>();
+            for (int i = 0; i <= 64; i++) want.add(i);
+            want.add(-1);
+            Expect.equal(heard, want, "each count in order, then the end");
+        });
+
         Harness.test("links in a page are resolved against the page's own path", () -> {
             List<String> l = linksIn("text/html",
                     "<a href=\"d\">x</a><a href='../c'>y</a><a href=/abs>z</a><img src=\"//example.org/pic.png\">"
