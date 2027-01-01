@@ -228,6 +228,18 @@ public final class DashboardToolTest {
             awaitCard(screen, "Audit of shop.test", "stopped answering");   // the whole Dashboard is refreshed with the card
             Expect.isTrue(seen(screen, "Task is in detached view"), "and after the task has moved on");
             JFrame window = windowOf(t);
+            // The window is painted whole, and what is painted is not one flat colour: the task's view is in it.
+            java.awt.image.BufferedImage picture = Screen.onEdt(() -> {
+                java.awt.Container c = window.getContentPane();
+                java.awt.image.BufferedImage img = new java.awt.image.BufferedImage(Math.max(1, c.getWidth()), Math.max(1, c.getHeight()), java.awt.image.BufferedImage.TYPE_INT_RGB);
+                java.awt.Graphics2D g = img.createGraphics();
+                try { c.paint(g); } finally { g.dispose(); }
+                return img;
+            });
+            java.util.Set<Integer> colours = new java.util.HashSet<>();
+            for (int y = 0; y < picture.getHeight(); y += 3) for (int x = 0; x < picture.getWidth(); x += 3) colours.add(picture.getRGB(x, y));
+            Expect.isTrue(picture.getWidth() > 200 && picture.getHeight() > 100 && colours.size() > 3,
+                    "the task's window paints its view: " + picture.getWidth() + "x" + picture.getHeight() + ", " + colours.size() + " colours");
             JTextField name = Screen.first(window.getContentPane(), JTextField.class);
             Screen.onEdt(() -> { name.setText("The shop"); name.postActionEvent(); return null; });
             Expect.equal(t.title() + " | " + window.getTitle(), "The shop | " + t.number + ". The shop", "renamed in its window");
