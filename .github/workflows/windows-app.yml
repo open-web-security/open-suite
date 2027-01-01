@@ -41,7 +41,7 @@ jobs:
           ref: ${{ inputs.commit || github.ref }}
 
       - name: Fetch the pinned JDK, scan engine and browser
-        run: ./fetch-jdk.sh && ./fetch-zap.sh && ./fetch-browser.sh
+        run: ./fetch-jdk.sh && ./fetch-zap.sh && ./fetch-browser.sh && ./fetch-extensions.sh
 
       - name: Package OSERTSuite.exe and the zip
         run: ./package-windows.sh

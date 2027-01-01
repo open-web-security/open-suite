@@ -61,7 +61,8 @@ It is made for penetration testers, bug bounty hunters, AppSec engineers and stu
 | **Organizer** | Keep and annotate interesting requests |
 | **Agents** | Let AI tools on this computer use OSERT Suite through MCP, each with its own token, a switch that pauses it and a record of its calls |
 | **Locator** | Search the project's traffic for text, or for the comments, scripts, references and parameters in it |
-| **Extensions** | Load Java extensions, or Python and Ruby ones with your own Jython or JRuby; add the engine's add-ons; keep a library of scripts and custom scan checks |
+| **Authorisation** | Test access control across several accounts at once: each account is signed in in a browser of its own, and every request of one is sent again for the others and compared. An [OSERT Extension](https://github.com/osert-org/osert-extensions), installed with OSERT Suite |
+| **Extensions** | Install extensions from the store, built by OSERT from reviewed source and listed in a signed catalogue; load your own Java extensions, or Python and Ruby ones with your own Jython or JRuby; add the engine's add-ons; keep a library of scripts and custom scan checks |
 | **Discover** | A getting-started guide and the roadmap |
 
 Right-click any request or response to send it to another tool. Every tool's settings are in

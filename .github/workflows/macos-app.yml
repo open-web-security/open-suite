@@ -74,7 +74,7 @@ jobs:
 
       - name: Fetch the pinned JDK, scan engine and browser
         if: steps.have.outputs.skip != 'true'
-        run: ./fetch-jdk.sh && ./fetch-zap.sh && ./fetch-browser.sh
+        run: ./fetch-jdk.sh && ./fetch-zap.sh && ./fetch-browser.sh && ./fetch-extensions.sh
 
       - name: Package OSERTSuite.app and the disk image
         if: steps.have.outputs.skip != 'true'

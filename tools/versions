@@ -105,3 +105,9 @@ ZAP_ADDON_AUTHHELPER_SHA256=40a52308a5d40074222f1d669712c7f59e0d9a35a948b5bb7f8e
 # OSERT Suite's own engine add-on (engine-addon/), built by tools/build-gate.sh.
 # Raise this whenever its source changes, so unpacked engines are replaced.
 OSERTSUITE_GATE_VERSION=16
+
+# The extensions that come with OSERT Suite, from the project's own extension
+# store: id:version:sha256 of the jar attached to the store's release
+# <id>-<version>, separated by spaces. fetch-extensions.sh refuses a file that
+# does not match.
+BUNDLED_EXTENSIONS="authorisation-analyser:1.0.0:0920bfa247eebc0154524861b83e74eefc0c4ddcd6b11d49d93fa39bac89e599"

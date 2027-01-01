@@ -13,6 +13,7 @@ Fetch them once:
 ```
 ./fetch-jdk.sh       # portable Temurin JDK into jdk/  (required for a portable AppImage)
 ./fetch-zap.sh       # ZAP scan engine into engine/
+./fetch-extensions.sh   # the extensions that come with the suite, from the extension store, into bundled/
 ./fetch-browser.sh   # the testing browser into browser/  (required to package the AppImage)
 ```
 
