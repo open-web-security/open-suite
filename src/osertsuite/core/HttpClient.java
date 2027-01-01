@@ -939,13 +939,17 @@ public class HttpClient {
      * A stream that gives up at a deadline: the socket is polled a quarter of a
      * second at a time and, once the deadline has passed, the stream reports
      * its end, so a response that never finishes is returned as far as it got.
+     * Unless it is {@code firm}, a server that is still sending then is let go on
+     * until it is quiet.
      */
     private static final class UntilDeadline extends InputStream {
         private final InputStream in;
         private final long deadline;
-        UntilDeadline(InputStream in, Socket sock, long deadline) throws IOException {
+        private final boolean firm;
+        UntilDeadline(InputStream in, Socket sock, long deadline, boolean firm) throws IOException {
             this.in = in;
             this.deadline = deadline;
+            this.firm = firm;
             sock.setSoTimeout(250);
         }
         @Override public int read() throws IOException {
@@ -955,6 +959,7 @@ public class HttpClient {
         }
         @Override public int read(byte[] b, int off, int len) throws IOException {
             while (true) {
+                if (firm && System.currentTimeMillis() >= deadline) return -1;
                 try { return in.read(b, off, len); }
                 catch (SocketTimeoutException e) { if (System.currentTimeMillis() >= deadline) return -1; }
             }
@@ -1026,11 +1031,12 @@ public class HttpClient {
             boolean streaming = endless || (!chunked && cl == null);
             if (streaming && sock != null && streamTimeoutMs >= 0) {
                 if (streamTimeoutMs == 0) sock.setSoTimeout(0);
-                else in = new UntilDeadline(in, sock, System.currentTimeMillis() + streamTimeoutMs);
+                // Firm for a stream only: a response that merely has no stated length, such as a download, is not cut while it arrives.
+                else in = new UntilDeadline(in, sock, System.currentTimeMillis() + streamTimeoutMs, endless);
             } else if (streaming && sock != null) {
                 // A tool that does not follow streams: one that never ends is given a moment and then left;
                 // an open-ended response is read until the server has been quiet for the open-ended timeout.
-                if (endless) in = new UntilDeadline(in, sock, System.currentTimeMillis() + 2000);
+                if (endless) in = new UntilDeadline(in, sock, System.currentTimeMillis() + 2000, false);
                 else { int quiet = NetworkConfig.openEndedMs(); if (quiet > 0) sock.setSoTimeout(quiet); }
             }
             if (framed != null) framed[0] = !streaming && (chunked || cl != null);

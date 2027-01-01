@@ -62,6 +62,22 @@ public final class HttpClientOptionsTest {
         @Override public void close() throws Exception { socket.close(); }
     }
 
+    /** A server that says something every 20 ms, never quiet, for this long, and then ends its response. */
+    private static Server ticking(boolean chunked, String type, int forMs) {
+        try {
+            return new Server((req, out) -> {
+                send(out, "HTTP/1.1 200 OK\r\nContent-Type: " + type + "\r\n" + (chunked ? "Transfer-Encoding: chunked\r\n" : "") + "\r\n");
+                for (long end = System.currentTimeMillis() + forMs; System.currentTimeMillis() < end; Thread.sleep(20)) {
+                    send(out, chunked ? "5\r\ntick\n\r\n" : "tick\n");
+                    out.flush();
+                }
+                send(out, chunked ? "7\r\nthe end\r\n0\r\n\r\n" : "the end");
+                out.flush();
+                if (!chunked) throw new java.io.IOException("the close is the end");
+            });
+        } catch (Exception e) { throw new RuntimeException(e); }
+    }
+
     private static void send(OutputStream out, String text) throws Exception {
         out.write(text.getBytes(StandardCharsets.ISO_8859_1));
     }
@@ -188,6 +204,30 @@ public final class HttpClientOptionsTest {
                 long took = System.currentTimeMillis() - t0;
                 Expect.isTrue(r.ok() && Bytes.str(r.response.body()).contains("data: one"), "the part that arrived is kept: " + r.error);
                 Expect.isTrue(took >= 500 && took < 3000, "and it stopped at the timeout, took " + took + " ms");
+            } catch (Exception e) { throw new RuntimeException(e); }
+        });
+
+        Harness.test("an event stream that never goes quiet is left when its timeout passes", () -> {
+            for (boolean chunked : new boolean[]{false, true}) {
+                try (Server s = ticking(chunked, "text/event-stream", 5000)) {
+                    HttpClient.Options opt = new HttpClient.Options();
+                    opt.readTimeoutMs = 20_000;
+                    opt.streamTimeoutMs = 600;
+                    long t0 = System.currentTimeMillis();
+                    HttpClient.Result r = new HttpClient().send(s.service(), get("/events"), opt);
+                    long took = System.currentTimeMillis() - t0;
+                    Expect.isTrue(r.ok() && Bytes.str(r.response.body()).contains("tick"), "what arrived is kept: " + r.error);
+                    Expect.isTrue(took >= 500 && took < 3000, "and it stopped at the timeout, took " + took + " ms" + (chunked ? ", in chunks" : ""));
+                } catch (Exception e) { throw new RuntimeException(e); }
+            }
+        });
+
+        Harness.test("a download of no stated length is no event stream: it is read to its end, however long it goes on sending", () -> {
+            try (Server s = ticking(false, "application/octet-stream", 1200)) {
+                HttpClient.Options opt = new HttpClient.Options();
+                opt.streamTimeoutMs = 1000;   // just before the end: after it, a server that stalls for a quarter of a second is left
+                HttpClient.Result r = new HttpClient().send(s.service(), get("/file"), opt);
+                Expect.isTrue(r.ok() && Bytes.str(r.response.body()).contains("the end"), "whole: " + r.error);
             } catch (Exception e) { throw new RuntimeException(e); }
         });
 
