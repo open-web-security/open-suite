@@ -4,7 +4,8 @@ import java.nio.file.Path;
 
 /**
  * A testing browser opened for an extension, with a profile folder of its own: its cookies, storage and cache are
- * shared with no other browser. It goes through the suite's proxy like the browser of Proxy > Intercept.
+ * shared with no other browser. It goes through the suite's proxy like the browser of Proxy > Intercept. It has a
+ * window of its own, or none: one without a window is seen and used only through its DevTools protocol.
  */
 public interface BrowserSession {
 
@@ -25,6 +26,6 @@ public interface BrowserSession {
 
     /** How a browser session is opened; the Proxy tool supplies it. */
     interface Opener {
-        BrowserSession open(Path profile, String startUrl) throws java.io.IOException;
+        BrowserSession open(Path profile, String startUrl, boolean window) throws java.io.IOException;
     }
 }

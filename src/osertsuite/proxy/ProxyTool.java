@@ -55,8 +55,8 @@ public class ProxyTool implements ToolModule {
         ctx.addScopeListener(this::scopeEdited);
         server.startAll();
         // A browser with a profile of its own, for an extension that asks for one.
-        ctx.setBrowserOpener((profile, startUrl) ->
-                EmbeddedBrowser.openSession(server, profile, startUrl, ctx.settings().getBool(BrowserFlags.RELAX_KEY, true)));
+        ctx.setBrowserOpener((profile, startUrl, window) ->
+                EmbeddedBrowser.openSession(server, profile, startUrl, ctx.settings().getBool(BrowserFlags.RELAX_KEY, true), window));
         // Publish routing info for the browser crawler.
         try {
             for (ProxyListener l : server.listeners()) if (l.running) { ctx.setProxyPort(l.port); break; }

@@ -398,7 +398,7 @@ public final class EmbeddedBrowser {
      * started like the testing browser, with a DevTools port on the loopback address that it picks itself.
      */
     public static osertsuite.core.BrowserSession openSession(ProxyServer server, Path folder, String startUrl,
-                                                             boolean relaxSecurity) throws java.io.IOException {
+                                                             boolean relaxSecurity, boolean window) throws java.io.IOException {
         String binary = findBinary();
         if (binary == null) throw new java.io.IOException(NO_BROWSER);
         int port = runningPort(server);
@@ -420,7 +420,8 @@ public final class EmbeddedBrowser {
             java.nio.file.Files.deleteIfExists(profile.resolve(DEBUG_FILE));
             List<String> cmd = command(binary, profile, port, spki, server.settings(), relaxSecurity);
             cmd.add("--remote-debugging-port=0");
-            cmd.add("--new-window");
+            if (window) cmd.add("--new-window");
+            else { cmd.add("--headless=new"); cmd.add("--window-size=1280,800"); }
             cmd.add(startUrl == null || startUrl.isBlank() ? "about:blank" : startUrl);
             // What the browser says as it starts is kept, so that one which gives up can be explained.
             final java.io.File said = java.io.File.createTempFile("osertsuite-browser", ".log");

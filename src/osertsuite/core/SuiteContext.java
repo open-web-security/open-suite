@@ -590,9 +590,14 @@ public class SuiteContext {
      * @throws java.io.IOException with the reason, when no browser is installed, no proxy listener runs or it did not start
      */
     public BrowserSession openBrowser(java.nio.file.Path profile, String startUrl) throws java.io.IOException {
+        return openBrowser(profile, startUrl, true);
+    }
+
+    /** {@link #openBrowser(java.nio.file.Path, String)}, with a window of its own or with none. */
+    public BrowserSession openBrowser(java.nio.file.Path profile, String startUrl, boolean window) throws java.io.IOException {
         BrowserSession.Opener o = browserOpener;
         if (o == null) throw new java.io.IOException("The Proxy tool is not there to open a browser.");
-        return o.open(profile, startUrl);
+        return o.open(profile, startUrl, window);
     }
 
     private volatile RepeaterControl repeaterControl;

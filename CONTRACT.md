@@ -48,13 +48,15 @@ interface ScopeListener { void scopeChanged(); }
 
 ```java
 BrowserSession openBrowser(java.nio.file.Path profile, String startUrl) throws java.io.IOException;   // on SuiteContext
+BrowserSession openBrowser(java.nio.file.Path profile, String startUrl, boolean window) throws java.io.IOException;
 
 interface BrowserSession { String debugAddress();  java.nio.file.Path profile();  boolean running();  void close(); }
 ```
 
 `openBrowser` starts the suite's testing browser on the profile folder given, so its cookies, storage and
 cache are shared with no other browser, and returns once the browser is up. Its traffic goes through the
-proxy. `debugAddress()` is the browser's DevTools protocol address, a `ws://127.0.0.1:...` address the
+proxy. With `window` false the browser has no window: it is seen and used only through its DevTools protocol.
+`debugAddress()` is the browser's DevTools protocol address, a `ws://127.0.0.1:...` address the
 browser picks itself; it accepts a program there, not a web page. The folder is the extension's to keep or
 delete; `close()` and the suite's exit end the browser. The call takes a few seconds: never make it on the
 event thread.
