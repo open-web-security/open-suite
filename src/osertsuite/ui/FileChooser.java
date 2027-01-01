@@ -156,7 +156,7 @@ public class FileChooser extends JFileChooser {
 
         // The suite's own mark, over the places column, so the window is plainly OSERT Suite's.
         String ink = String.format("#%06x", Theme.TEXT.getRGB() & 0xFFFFFF), orange = String.format("#%06x", Theme.ACCENT.getRGB() & 0xFFFFFF);
-        JLabel brand = new JLabel("<html><span style='color:" + ink + "'>Open</span> <span style='color:" + orange + "'>Suite</span></html>",
+        JLabel brand = new JLabel("<html><span style='color:" + ink + "'>OSERT</span> <span style='color:" + orange + "'>Suite</span></html>",
                 AppIcon.icon(22), SwingConstants.LEFT);
         brand.setFont(Ui.BOLD.deriveFont(Ui.BOLD.getSize2D() + 3f));
         brand.setIconTextGap(7);

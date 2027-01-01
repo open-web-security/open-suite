@@ -182,7 +182,7 @@ public final class ProjectStartupDialog extends JDialog {
         leftSide.add(welcome);
         p.add(leftSide, BorderLayout.WEST);
         // The name set large at the right, as a wordmark: the mark, then the name in two tones.
-        JLabel logo = new JLabel("<html><span style='color:" + Theme.hex(Theme.TEXT) + "'>Open</span> <span style='color:"
+        JLabel logo = new JLabel("<html><span style='color:" + Theme.hex(Theme.TEXT) + "'>OSERT</span> <span style='color:"
                 + Theme.hex(Theme.ACCENT) + "'>Suite</span></html>", AppIcon.icon(52), SwingConstants.RIGHT);
         logo.setFont(Ui.HEADING.deriveFont(Font.BOLD, 34f));
         logo.setIconTextGap(10);
