@@ -88,6 +88,7 @@ public final class RunTests {
         new osertsuite.report.ReportTest().run();
         new osertsuite.report.ReportXmlWellFormedTest().run();
         new osertsuite.discovery.DiscoveryTest().run();
+        new osertsuite.discovery.DiscoveryWindowTest().run();
         new osertsuite.engagement.EngagementToolsTest().run();
         new osertsuite.engagement.ContentFinderUnclosedTest().run();
         new osertsuite.decoder.DecoderTransformsTest().run();
@@ -102,6 +103,7 @@ public final class RunTests {
         new osertsuite.engine.LoginStoreTest().run();
         new osertsuite.ui.MessageEditorJsonTest().run();
         new osertsuite.extensions.LayoutNitsTest().run();
+        new osertsuite.extensions.StorePanelTest().run();
         new osertsuite.extensions.PaneFitTest().run();
         new osertsuite.ui.BinaryBodyNoteTest().run();
         new osertsuite.ui.LargeMessageTest().run();
@@ -111,6 +113,7 @@ public final class RunTests {
         new osertsuite.ui.RecentProjectsTest().run();
         new osertsuite.core.HttpMessageTitleTest().run();
         new osertsuite.csrf.CsrfPocTest().run();
+        new osertsuite.csrf.CsrfWindowTest().run();
         new osertsuite.sequencer.SequencerStatsTest().run();
         new osertsuite.sequencer.TokenHandlingTest().run();
         new osertsuite.sequencer.CharacterTransitionTest().run();
@@ -273,6 +276,8 @@ public final class RunTests {
         new osertsuite.ui.TabStripScrollTest().run();
         new osertsuite.ui.ComboTextTest().run();
         new osertsuite.discover.ResponsiveGridTest().run();
+        new osertsuite.discover.DiscoverToolTest().run();
+        new osertsuite.scanner.ScannerToolTest().run();
         new osertsuite.ui.PrettyPrintNestingTest().run();
         new osertsuite.repeater.RepeaterTabsTest().run();
         new osertsuite.repeater.RepeaterGroupsTest().run();
@@ -303,6 +308,7 @@ public final class RunTests {
         new osertsuite.intruder.ResultsCsvTest().run();
         new osertsuite.intruder.ResultsMenuRowTest().run();
         new osertsuite.clickjack.ClickjackPocTest().run();
+        new osertsuite.clickjack.ClickjackWindowTest().run();
         new osertsuite.engagement.SiteMapCompareTest().run();
         new osertsuite.engagement.CompareSiteMapsCloseTest().run();
         new osertsuite.engagement.CompareSiteMapsAuthTest().run();

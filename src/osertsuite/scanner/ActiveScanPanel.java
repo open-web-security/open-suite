@@ -14,6 +14,7 @@ import javax.swing.table.AbstractTableModel;
 import java.awt.*;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Supplier;
 
 /**
  * The active scan-rule policy tab: lists ZAP's active rules and lets the tester
@@ -33,10 +34,12 @@ public class ActiveScanPanel extends JPanel {
     private ZapApi api;
     private boolean loadStarted;
     private final SuiteContext ctx;
+    private final Supplier<ZapEngine> engine;
 
-    public ActiveScanPanel(SuiteContext ctx) {
+    ActiveScanPanel(SuiteContext ctx, Supplier<ZapEngine> engine) {
         super(new BorderLayout());
         this.ctx = ctx;
+        this.engine = engine;
         table = new JTable(model);
         Ui.styleTable(table);
         JComboBox<String> strengthEd = new JComboBox<>(STRENGTHS);
@@ -83,7 +86,7 @@ public class ActiveScanPanel extends JPanel {
 
     private void load() {
         loadStarted = true;
-        ZapEngine ze = ZapEngine.shared();
+        ZapEngine ze = engine.get();
         if (ze == null || !ze.available()) {
             status.setText(I18n.t("Scan engine (ZAP) not installed. Run ./fetch-zap.sh to install it."));
             return;

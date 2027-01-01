@@ -118,10 +118,13 @@ public final class ContentDiscovery {
                     // Counted on every path, including the stopped one, so the
                     // window's progress and finished state always resolve. Links
                     // were queued before this ran, so done cannot catch up early.
-                    int d = done.incrementAndGet();
-                    int total = queued.get();
-                    if (!stopped) l.progress(d, total);
-                    if (d == total && !stopped) { pool.shutdown(); l.finished(); }
+                    // One at a time, so that no thread's count is told after the last one's.
+                    synchronized (Run.this) {
+                        int d = done.incrementAndGet();
+                        int total = queued.get();
+                        if (!stopped) l.progress(d, total);
+                        if (d == total && !stopped) { pool.shutdown(); l.finished(); }
+                    }
                 }
             });
         }

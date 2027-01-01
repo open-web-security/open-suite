@@ -30,8 +30,7 @@ public class ClickjackWindow extends JFrame {
     public ClickjackWindow(SuiteContext ctx, HttpService svc, HttpMessage req) {
         super("Clickjacking proof of concept");
         this.ctx = ctx;
-        String url = svc == null ? "" : svc.url() + (req == null || req.path() == null || req.path().isEmpty() ? "/" : req.path());
-        urlField.setText(url);
+        urlField.setText(svc == null ? "" : svc.url() + target(req));
         output.setFont(Ui.MONO);
         output.setEditable(false);
 
@@ -75,6 +74,12 @@ public class ClickjackWindow extends JFrame {
         setSize(820, 560);
         setLocationRelativeTo(ctx.frame());
         generate();
+    }
+
+    /** The page the request asked for, with its query: what a page shows, and whether it can be framed, can depend on it. */
+    private static String target(HttpMessage req) {
+        String path = req == null ? "" : req.path(), query = req == null ? "" : req.query();
+        return (path.isEmpty() ? "/" : path) + (query.isEmpty() ? "" : "?" + query);
     }
 
     private void generate() {
