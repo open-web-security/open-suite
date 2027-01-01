@@ -382,6 +382,7 @@ public final class RunTests {
         new osertsuite.dashboard.LiveAuditCountTest().run();
         new osertsuite.dashboard.LiveTaskDialogTest().run();
         new osertsuite.dashboard.NewScanProblemTest().run();
+        new osertsuite.dashboard.ApplicationLoginPanelTest().run();
         new osertsuite.target.TargetIssuesTest().run();
         new osertsuite.ui.RequestTableMenuTest().run();
         new osertsuite.logger.LoggerBatchTest().run();

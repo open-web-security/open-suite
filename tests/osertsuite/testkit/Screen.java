@@ -12,6 +12,10 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.FutureTask;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
@@ -58,16 +62,20 @@ public final class Screen {
         });
     }
 
-    /** Run on the event thread, as a screen's own code does, and give back the result. */
+    /**
+     * Run on the event thread, as a screen's own code does, and give back the result. What opens a dialog does not end until
+     * the dialog closes: that is for {@link #inDialog}, and here it fails after a while rather than wait for ever.
+     */
     public static <T> T onEdt(Supplier<T> what) {
         if (SwingUtilities.isEventDispatchThread()) return what.get();
-        AtomicReference<T> out = new AtomicReference<>();
-        try { SwingUtilities.invokeAndWait(() -> out.set(what.get())); }
-        catch (java.lang.reflect.InvocationTargetException e) {
+        FutureTask<T> task = new FutureTask<>(what::get);
+        SwingUtilities.invokeLater(task);
+        try { return task.get(30, TimeUnit.SECONDS); }
+        catch (TimeoutException e) { task.cancel(false); throw new AssertionError("the screen did not answer for 30 s: did this open a dialog?"); }
+        catch (ExecutionException e) {
             if (e.getCause() instanceof AssertionError a) throw a;
             throw new RuntimeException(e.getCause());
         } catch (InterruptedException e) { throw new RuntimeException(e); }
-        return out.get();
     }
 
     /** Press a button that opens a dialog, do {@code work} in the dialog, which must end with closing it, and wait for what the button did to end. */
