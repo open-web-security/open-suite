@@ -126,7 +126,8 @@ use when it is there.
 ./run.sh        # start the development build
 ```
 
-`./fetch-zap.sh` and `./fetch-browser.sh` fetch the scan engine and the testing browser. Every
+`./fetch-zap.sh` and `./fetch-browser.sh` fetch the scan engine and the testing browser, and
+`./fetch-extensions.sh` the extension that comes installed (run it before `./build.sh`). Every
 pinned version and checksum is in `tools/versions`, and [MAINTAINING.md](MAINTAINING.md)
 describes how releases are built.
 

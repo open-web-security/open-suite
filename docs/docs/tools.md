@@ -28,7 +28,8 @@ OSERT Suite is a shell that hosts independent tools around one shared context. T
 | **Sequencer** | Token randomness analysis with entropy tests. |
 | **Decoder** | Chained encode, decode and hash transforms. |
 | **Comparer** | Word and byte diffs between requests, responses or arbitrary items. |
-| **Extensions** | Load a Java extension from a jar and run it as a tool, browse the engine's add-on catalogue, read the module API, and keep a library of scripts and custom scan checks. Running saved scripts from the tools is on the roadmap. |
+| **Authorisation** | Test access control across several accounts at once. Each account is signed in in a browser of its own; every request of the master account is sent again for each other account with that account's own session, and the responses are compared in a matrix. An extension from the store, installed with OSERT Suite. |
+| **Extensions** | Install extensions from the store, load a Java extension from a jar and run it as a tool, browse the engine's add-on catalogue, read the module API, and keep a library of scripts and custom scan checks. Running saved scripts from the tools is on the roadmap. |
 | **Discover** | A getting-started guide and the live roadmap. |
 
 Right-click any request or response to send it between tools. Settings for every tool live in one Settings dialog (the gear in the top bar), including session handling rules, the testing browser and the scan configuration library.
@@ -60,7 +61,9 @@ There are two kinds of saved configuration to keep track of:
 
 ## Extensions
 
-An extension is a Java jar you add under **Extensions > Installed (Add)**. [CONTRIBUTING.md](https://github.com/osert-org/osert-suite/blob/main/CONTRIBUTING.md) describes the contract:
+**Extensions > Store** lists the extensions of [OSERT Extensions](https://github.com/osert-org/osert-extensions), the project's own store, ahead of the engine's add-ons. Each is kept there as source, reviewed, and built by the project; OSERT Suite checks the catalogue's signature before it reads it, and keeps a downloaded extension only when its size and SHA-256 are the ones the catalogue names. Install and Update load an extension without a restart. One comes installed: [Authorisation Analyser](https://github.com/osert-org/osert-extensions/blob/main/extensions/authorisation-analyser/README.md), the **Authorisation** tab. It is updated from the Store and can be removed under **Extensions > Installed**; once removed it stays away. The store's page says how to propose an extension.
+
+Your own extension is a Java jar you add under **Extensions > Installed (Add)**. [CONTRIBUTING.md](https://github.com/osert-org/osert-suite/blob/main/CONTRIBUTING.md) describes the contract:
 
 > "An extension is the same contract in a jar of its own, in a package outside `osertsuite`. Put the class in a jar and add the jar under Extensions > Installed (Add). Its entry point is the one class that implements `osertsuite.core.ToolModule` and has a public constructor with no arguments; if a jar has several, name the one to run in `META-INF/services/osertsuite.core.ToolModule`."
 

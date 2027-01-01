@@ -28,7 +28,8 @@ OSERT Suite 是一个外壳，围绕一个共享上下文承载各个相互独�
 | **Sequencer** | 通过熵测试分析令牌的随机性。 |
 | **Decoder** | 链式的编码、解码和哈希变换。 |
 | **Comparer** | 在请求、响应或任意条目之间进行按词和按字节的差异比较。 |
-| **Extensions** | 从 jar 加载 Java 扩展并作为工具运行，浏览引擎的附加组件目录，阅读模块 API，并维护脚本库和自定义扫描检查项。从工具中运行已保存的脚本已列入路线图。 |
+| **Authorisation** | 同时使用多个账户测试访问控制。每个账户在各自的浏览器中登录；主账户的每个请求都会以其他各账户自己的会话再发送一次，并在矩阵中比较响应。来自扩展商店的扩展，随 OSERT Suite 一同安装。 |
+| **Extensions** | 从扩展商店安装扩展，从 jar 加载 Java 扩展并作为工具运行，浏览引擎的附加组件目录，阅读模块 API，并维护脚本库和自定义扫描检查项。从工具中运行已保存的脚本已列入路线图。 |
 | **Discover** | 入门指南和实时路线图。 |
 
 右键单击任意请求或响应，可以在工具之间发送它。所有工具的设置都位于同一个设置对话框中（顶栏中的齿轮），包括会话处理规则、测试浏览器和扫描配置库。
@@ -60,7 +61,9 @@ OSERT Suite 是一个外壳，围绕一个共享上下文承载各个相互独�
 
 ## Extensions
 
-扩展是一个 Java jar，通过**Extensions > 已安装（添加）**加入。[CONTRIBUTING.md](https://github.com/osert-org/osert-suite/blob/main/CONTRIBUTING.md) 描述了这一契约：
+**Extensions > Store** 会先列出项目自己的扩展商店 [OSERT Extensions](https://github.com/osert-org/osert-extensions) 中的扩展，然后是引擎的附加组件。每个扩展都以源代码形式保存在那里，经过审查，并由项目自行构建；OSERT Suite 在读取目录之前会先验证其签名，并且只有当下载的扩展的大小和 SHA-256 与目录所列一致时才会保留它。安装和更新无需重启即可加载扩展。有一个扩展已预先安装：[Authorisation Analyser](https://github.com/osert-org/osert-extensions/blob/main/extensions/authorisation-analyser/README.md)，即 **Authorisation** 标签页。它通过商店更新，可以在 **Extensions > 已安装** 中移除；移除后不会再自动安装。商店页面说明了如何提议新的扩展。
+
+你自己的扩展是一个 Java jar，通过**Extensions > 已安装（添加）**加入。[CONTRIBUTING.md](https://github.com/osert-org/osert-suite/blob/main/CONTRIBUTING.md) 描述了这一契约：
 
 > "An extension is the same contract in a jar of its own, in a package outside `osertsuite`. Put the class in a jar and add the jar under Extensions > Installed (Add). Its entry point is the one class that implements `osertsuite.core.ToolModule` and has a public constructor with no arguments; if a jar has several, name the one to run in `META-INF/services/osertsuite.core.ToolModule`."
 

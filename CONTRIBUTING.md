@@ -150,6 +150,8 @@ from other tools' "send to" menus, call `ctx.registerSink("hello", ...)` in
 
 ## Load an extension from a jar
 
+An extension meant for everyone can be proposed for the store, [OSERT Extensions](https://github.com/osert-org/osert-extensions): its page says how. What follows is the contract an extension is written to, in the store or not.
+
 An extension is the same contract in a jar of its own, in a package outside
 `osertsuite`. Put the class in a jar and add the jar under
 Extensions > Installed (Add). Its entry point is the one class that implements
