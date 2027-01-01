@@ -89,6 +89,7 @@ public final class RunTests {
         new osertsuite.report.ExportTest().run();
         new osertsuite.report.ReportTest().run();
         new osertsuite.report.ReportXmlWellFormedTest().run();
+        new osertsuite.report.ReportWizardTest().run();
         new osertsuite.discovery.DiscoveryTest().run();
         new osertsuite.discovery.DiscoveryWindowTest().run();
         new osertsuite.engagement.EngagementToolsTest().run();
@@ -431,6 +432,8 @@ public final class RunTests {
         new osertsuite.extensions.ScriptRuntimeTest().run();
         new osertsuite.extensions.ScanCheckTabTest().run();
         new osertsuite.ui.StartupDialogOpenTest().run();
+        new osertsuite.ui.StartupNewProjectTest().run();
+        new osertsuite.ui.FileChooserTest().run();
         // Last: it starts a whole suite in this JVM, which registers a crypto provider and binds settings the suites above never see.
         new osertsuite.ui.HeadlessStartTest().run();
 
