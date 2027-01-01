@@ -64,6 +64,8 @@ public final class RunTests {
         new osertsuite.core.MessageStoreDiskTest().run();
         new osertsuite.core.WebSocketStoreTest().run();
         new osertsuite.core.WebSocketPreviewTest().run();
+        new osertsuite.coverage.SourceMethodsTest().run();
+        new osertsuite.coverage.CoverageReportTest().run();
         new osertsuite.session.SessionTest().run();
         new osertsuite.session.MacroRedirectTest().run();
         new osertsuite.session.CookieHostOnlyTest().run();
@@ -393,8 +395,6 @@ public final class RunTests {
         new osertsuite.ui.ExitPromptTest().run();
         new osertsuite.ui.EvidenceMarkTest().run();
         new osertsuite.core.SuiteContextRegistryTest().run();
-        new osertsuite.coverage.SourceMethodsTest().run();
-        new osertsuite.coverage.CoverageReportTest().run();
         new osertsuite.extensions.ExtensionLoaderTest().run();
         new osertsuite.script.ScriptApiTest().run();
         new osertsuite.script.ScriptCompilerTest().run();
