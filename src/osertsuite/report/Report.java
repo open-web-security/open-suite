@@ -123,7 +123,7 @@ public final class Report {
          .append("mark{background:#FFD9A8;color:inherit;padding:1px 0}.snip{color:#8a94a0}.rule{border-top:1px solid #dde3ea;margin:30px 0 0}\n")
          .append(".nav{font-size:12px;float:right}.nav a{color:#26639C;margin-left:10px}a{color:#215789}\n")
          .append("</style></head><body>\n")
-         .append("<div class=\"page\">\n<div class=\"top\"><div class=\"brand\">").append(LOGO).append("<div>Open <span>Suite</span></div></div><h1>")
+         .append("<div class=\"page\">\n<div class=\"top\"><div class=\"brand\">").append(LOGO).append("<div>OSERT <span>Suite</span></div></div><h1>")
          .append(Escapes.html(o.title)).append("</h1><p>Generated ")
          .append(Escapes.html(new java.text.SimpleDateFormat("d MMMM yyyy, HH:mm").format(new java.util.Date())))
          .append(" &middot; ").append(issues.size()).append(issues.size() == 1 ? " issue" : " issues").append("</p></div>\n");

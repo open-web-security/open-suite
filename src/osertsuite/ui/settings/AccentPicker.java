@@ -392,9 +392,9 @@ final class AccentPicker {
             FontMetrics fm = g.getFontMetrics();
             int tx = pad + logo + Ui.em(8), ty = y + (logo + fm.getAscent() - fm.getDescent()) / 2;
             g.setColor(dark ? text : new Color(0x41, 0x41, 0x43));
-            g.drawString("Open ", tx, ty);
+            g.drawString("OSERT ", tx, ty);
             g.setColor(c);
-            g.drawString("Suite", tx + fm.stringWidth("Open "), ty);
+            g.drawString("Suite", tx + fm.stringWidth("OSERT "), ty);
             y += logo + Ui.em(10);
 
             // Tabs, the chosen one underlined.
