@@ -65,17 +65,92 @@ public final class StateIO {
         }
     }
 
-    public static void restoreDialog(SuiteContext ctx, java.awt.Component parent) {
+    /** Project > Import project file: add another project's history and issues to the one that is open. */
+    public static void importDialog(SuiteContext ctx, java.awt.Component parent) {
         JFileChooser fc = new osertsuite.ui.FileChooser();
-        fc.setDialogTitle("restore state");
+        fc.setDialogTitle("Import project file");
         if (fc.showOpenDialog(parent) != JFileChooser.APPROVE_OPTION) return;
         final File file = fc.getSelectedFile();
-        restoreAsync(ctx, parent, file, n -> {
-            ctx.alert("suite", "restored " + n + " items from " + file.getName());
-            JOptionPane.showMessageDialog(parent,
-                    "Restore completed. " + n + " history items loaded.",
-                    "restore state", JOptionPane.INFORMATION_MESSAGE);
+        Imported[] in = { null };
+        inBackground(parent, I18n.t("Import project file"), file, () -> { in[0] = importProject(ctx, file); return in[0].entries(); }, n -> {
+            String said = I18n.t("Added {0} history items and {1} issues from {2}.", n, in[0].issues(), file.getName())
+                    + (in[0].unreadable() == 0 ? "" : " " + I18n.t("{0} items could not be read and were left out.", in[0].unreadable()));
+            ctx.alert("suite", said);
+            JOptionPane.showMessageDialog(parent, said + "\n\n" + I18n.t("Not imported: its settings, scope, tasks, session rules, tool tabs, Organizer items, WebSocket messages, "
+                    + "and the requests its audits sent."), I18n.t("Import project file"), JOptionPane.INFORMATION_MESSAGE);
         });
+    }
+
+    /** What an import added, items to the history and issues that were not known here, and how many items were too damaged to add. */
+    public record Imported(int entries, int issues, int unreadable) {}
+
+    /**
+     * Add the history and the issues of the project in {@code file} to the one that is open. The file is only read. The open
+     * project keeps its own file, settings and scope, and what is added goes to that file as anything recorded does. The
+     * requests of the other project's audits are left out: they are kept in memory only, up to a limit, and would push out the
+     * open project's own.
+     */
+    public static Imported importProject(SuiteContext ctx, File file) throws Exception {
+        File open = ctx.projectFile();
+        // Also under another name of its own, such as a hard link.
+        if (sameFile(file, open) || open != null && open.exists() && file.exists() && java.nio.file.Files.isSameFile(file.toPath(), open.toPath())) throw new IOException(I18n.t("This is the project that is open."));
+        if (!ProjectStore.looksLikeStore(file))
+            throw new IOException(I18n.t("This is not a project file, or one of an older version. Open an older one once and it can be imported."));
+        try (ProjectStore other = ProjectStore.reading(file.toPath(), 8L * 1024 * 1024)) {
+            java.util.LinkedHashMap<Integer, LogEntry> byNumber = new java.util.LinkedHashMap<>();
+            byte[][] snapshot = { null };
+            readHistory(other, byNumber, snapshot);
+            // Everything that can be wrong with the other project's state is found before anything is added here.
+            List<osertsuite.core.Issue> found = snapshot[0] == null ? List.of() : issuesIn(snapshot[0]);
+            List<LogEntry> theirs = new ArrayList<>();
+            long bytes = 0;
+            for (LogEntry e : byNumber.values()) if (!osertsuite.core.ProjectOptions.AUDIT_TOOL.equals(e.tool())) { theirs.add(e); bytes += e.bytes(); }
+            File at = open == null ? null : open.getAbsoluteFile().getParentFile();
+            if (at != null && !fits(bytes, at.getUsableSpace(), at.getTotalSpace()))
+                throw new IOException(I18n.t("There is not enough free space on the disk of the open project to add {0} to it.", ProjectSizeDialog.human(bytes)));
+            int[] unreadable = { 0 };
+            int added = 0;
+            // No save in between: one that writes the file out afresh would leave out what came in since it began.
+            synchronized (SAVE_LOCK) {
+                ctx.store().join(() -> theirs.stream().map(LogEntry::adopted).filter(e -> { if (e == null) unreadable[0]++; return e != null; }).iterator());
+                for (osertsuite.core.Issue i : found) {
+                    osertsuite.core.Issue known = ctx.existingIssue(i);
+                    if (ctx.addIssue(i)) added++;
+                    else if (known != null) {
+                        known.addLocations(i);
+                        if (known.comment().isBlank()) known.setComment(i.comment());
+                    }
+                }
+            }
+            ctx.siteMapReloaded(ctx.store().all());
+            ctx.issuesChanged();
+            ctx.touch();
+            return new Imported(theirs.size() - unreadable[0], added, unreadable[0]);
+        }
+    }
+
+    /** Whether this much can be added with some room left, for what is recorded meanwhile. A disk the system says nothing of has a size of 0. */
+    static boolean fits(long bytes, long free, long size) { return size <= 0 || bytes + 64L * 1024 * 1024 <= free; }
+
+    /** The issues a project's state holds, as ones of elsewhere. Each is looked at here: a damaged file may hold anything in their place. */
+    private static List<osertsuite.core.Issue> issuesIn(byte[] snapshot) throws Exception {
+        List<?> held = readSessionState(snapshot).issues();
+        List<osertsuite.core.Issue> out = new ArrayList<>();
+        try {
+            if (held != null) for (Object o : held) {
+                if (o == null) continue;
+                osertsuite.core.Issue i = (osertsuite.core.Issue) o;
+                i.dedupeKey();
+                i.severity().label();
+                i.confidence().label();
+                i.comesFrom("Imported");
+                i.locations();
+                out.add(i);
+            }
+        } catch (RuntimeException e) {
+            throw new IOException(I18n.t("The issues in this project file are damaged, so nothing was imported."), e);
+        }
+        return out;
     }
 
     // One writer at a time: the autosave timer, a finished scan and an explicit
@@ -361,9 +436,15 @@ public final class StateIO {
      */
     public static List<LogEntry> readHistory(File file, java.util.function.Consumer<java.io.Closeable> keep) throws Exception {
         if (!ProjectStore.looksLikeStore(file)) throw new IOException("Not an OSERT Suite project file.");
-        ProjectStore store = new ProjectStore(file.toPath(), 8L * 1024 * 1024);
+        ProjectStore store = ProjectStore.reading(file.toPath(), 8L * 1024 * 1024);
         keep.accept(store);
         java.util.LinkedHashMap<Integer, LogEntry> byNumber = new java.util.LinkedHashMap<>();
+        readHistory(store, byNumber, null);
+        return new ArrayList<>(byNumber.values());
+    }
+
+    /** Read the history of a project file into {@code byNumber}, and the last state it holds into {@code snapshot} unless that is null. */
+    private static void readHistory(ProjectStore store, java.util.Map<Integer, LogEntry> byNumber, byte[][] snapshot) throws IOException {
         store.scan((type, offset, data) -> {
             try {
                 if (type == ProjectStore.ENTRY) {
@@ -371,12 +452,13 @@ public final class StateIO {
                     byNumber.put(le.number(), le);
                 } else if (type == ProjectStore.TOMBSTONE) {
                     byNumber.remove(((data[0] & 0xFF) << 24) | ((data[1] & 0xFF) << 16) | ((data[2] & 0xFF) << 8) | (data[3] & 0xFF));
+                } else if (type == ProjectStore.SNAPSHOT && snapshot != null) {
+                    snapshot[0] = data;
                 }
             } catch (Exception ex) {
                 Debug.error("skipping a project record at " + offset + " that could not be read", ex);
             }
         }, false);   // read-only: looking at a file must not cut it
-        return new ArrayList<>(byNumber.values());
     }
 
     /**
@@ -858,9 +940,15 @@ public final class StateIO {
      */
     public static void restoreAsync(SuiteContext ctx, java.awt.Component parent, File file,
                                     java.util.function.IntConsumer onDone) {
+        inBackground(parent, "Opening project", file, () -> restore(ctx, file), onDone);
+    }
+
+    /** Do this with a project file off the event thread, with a window that says so meanwhile, and then {@code onDone} with what it counted. */
+    private static void inBackground(java.awt.Component parent, String title, File file,
+                                     java.util.concurrent.Callable<Integer> work, java.util.function.IntConsumer onDone) {
         java.awt.Window owner = parent == null ? null : SwingUtilities.getWindowAncestor(parent);
         if (owner == null && parent instanceof java.awt.Window w) owner = w;
-        final JDialog progress = new JDialog(owner, "Opening project", java.awt.Dialog.ModalityType.MODELESS);
+        final JDialog progress = new JDialog(owner, title, java.awt.Dialog.ModalityType.MODELESS);
         JProgressBar bar = new JProgressBar();
         bar.setIndeterminate(true);
         JLabel label = Ui.label("Reading " + file.getName() + " (" + (file.length() / (1024 * 1024)) + " MB)...");
@@ -878,8 +966,8 @@ public final class StateIO {
         Thread t = new Thread(() -> {
             int n = -1;
             Exception failure = null;
-            // An Error (running out of memory, say) must still close the "Opening project" window.
-            try { n = restore(ctx, file); }
+            // An Error (running out of memory, say) must still close the window.
+            try { n = work.call(); }
             catch (Exception e) { failure = e; }
             catch (Throwable e) { failure = new Exception(e.toString(), e); }
             final int count = n;

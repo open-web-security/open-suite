@@ -175,7 +175,7 @@ public final class Issue implements java.io.Serializable {
     public void setFalsePositive(boolean f) { this.falsePositive = f; }
     /** The severity as it is shown: "False positive" once marked so. */
     public String severityLabel()    { return falsePositive ? "False positive" : severity.label(); }
-    public String comment()          { return comment; }
+    public String comment()          { return comment == null ? "" : comment; }   // null in a project saved before it existed
     public void setComment(String c) { this.comment = c == null ? "" : c; }
 
     public String host() { return service == null ? "" : service.host(); }
@@ -190,6 +190,27 @@ public final class Issue implements java.io.Serializable {
             locations = new java.util.ArrayList<>();
             locations.add(locLabel(path, param));
         }
+    }
+
+    /** Record where another report of this finding has seen it; returns true when any of it was not already known. */
+    public boolean addLocations(Issue other) {
+        java.util.List<String> theirs = other.locations();
+        synchronized (this) {
+            ensureLocations();
+            theirs.removeAll(locations);
+            return locations.addAll(theirs);
+        }
+    }
+
+    /** Say that this finding comes from elsewhere: the scans it names are another project's, and would be taken for the ones here of the same number. */
+    public synchronized void comesFrom(String where) {
+        source = where;
+        foundBy = new java.util.LinkedHashSet<>(java.util.List.of(where));
+        if (locations == null) return;
+        // A list of its own, of text: what a file holds here may be something else, or may not take more.
+        java.util.List<String> own = new java.util.ArrayList<>();
+        for (Object at : (java.util.List<?>) locations) own.add(String.valueOf(at));
+        locations = own;
     }
 
     /** Every affected location ("path [param]"), the primary one first. */

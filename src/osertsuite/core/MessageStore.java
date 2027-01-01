@@ -25,6 +25,8 @@ public class MessageStore {
         void entryUpdated(LogEntry e);
         /** An entry was dropped to stay within the audit traffic cap. */
         default void entryRemoved(LogEntry e) {}
+        /** Entries of another project were added to this one's. They were not recorded now: nothing is counted, logged or checked for them as for traffic. */
+        default void joined(List<LogEntry> more) {}
         /**
          * The whole history was replaced at once (a project was restored).
          * Listeners rebuild from {@code all} in one go rather than one entry at
@@ -116,6 +118,25 @@ public class MessageStore {
         // recording thread rather than letting the heap grow without bound.
         Offloader o = offloader;
         if (o != null && !audit) o.submit(Offloader.ADD, e);
+    }
+
+    /**
+     * Take in entries of another project. They are asked for one at a time and go to the project file as they come, so that they
+     * need not all fit in memory. The listeners are told once, at the end, and of a history that was joined and not recorded:
+     * this is no traffic of now.
+     */
+    public void join(Iterable<LogEntry> more) {
+        List<LogEntry> joined = new ArrayList<>();
+        try {
+            for (LogEntry e : more) {
+                synchronized (this) { entries.add(e); }
+                joined.add(e);
+                Offloader o = offloader;
+                if (o != null) o.submit(Offloader.ADD, e);
+            }
+        } finally {
+            for (Listener l : listeners) l.joined(joined);   // of those that are in, if it ended early
+        }
     }
 
     /**

@@ -43,6 +43,7 @@ public class LoggerTool implements ToolModule {
                 if (loggingOn) { changes.add(new Change(Change.ADD, e, null)); flush.request(); }
             }
             @Override public void entryUpdated(LogEntry e) { changes.add(new Change(Change.UPDATE, e, null)); flush.request(); }
+            @Override public void joined(List<LogEntry> more) { for (LogEntry e : more) changes.add(new Change(Change.ADD, e, null)); flush.request(); }
             @Override public void entryRemoved(LogEntry e) { changes.add(new Change(Change.REMOVE, e, null)); flush.request(); }
             @Override public void reloaded(List<LogEntry> all) { changes.add(new Change(Change.RELOAD, null, all)); flush.request(); }
         });

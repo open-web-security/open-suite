@@ -72,6 +72,8 @@ public final class LocatorWatcher implements MessageStore.Listener {
     @Override public void entryAdded(LogEntry e) { enqueue(e); }
     @Override public void entryUpdated(LogEntry e) { enqueue(e); }
 
+    @Override public void joined(List<LogEntry> more) { for (LogEntry e : more) enqueue(e); }
+
     @Override public void entryRemoved(LogEntry e) {
         for (Watch w : watches) w.forget(e);
         forgotten.accept(e);

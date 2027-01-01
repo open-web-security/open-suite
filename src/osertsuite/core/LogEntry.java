@@ -88,8 +88,10 @@ public class LogEntry implements Serializable {
     }
 
     /** A copy of {@code src} that keeps its number and time but carries a different response. */
-    private LogEntry(LogEntry src, HttpMessage response) {
-        this.number = src.number;
+    private LogEntry(LogEntry src, HttpMessage response) { this(src, src.number, response); }
+
+    private LogEntry(LogEntry src, int number, HttpMessage response) {
+        this.number = number;
         this.tool = src.tool;
         this.service = src.service;
         this.request = src.request;
@@ -145,6 +147,21 @@ public class LogEntry implements Serializable {
         if (request != null && response != null) return this;
         LogEntry c = new LogEntry(this, response());
         c.request = request();
+        c.originalRequest = originalRequest();
+        c.originalResponse = originalResponse();
+        return c;
+    }
+
+    /**
+     * This entry of another project as one of this one's: the same exchange under the next number here, read in from where it is
+     * kept. Null for one of a damaged file, which does not say where it was sent or has its request or response by name only.
+     */
+    public LogEntry adopted() {
+        if (service == null || tool == null || time == null) return null;
+        HttpMessage req = request(), resp = response();
+        if (req == null || (resp == null && respOff >= 0)) return null;
+        LogEntry c = new LogEntry(this, SEQ.incrementAndGet(), resp);
+        c.request = req;
         c.originalRequest = originalRequest();
         c.originalResponse = originalResponse();
         return c;

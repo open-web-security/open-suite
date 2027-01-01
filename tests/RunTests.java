@@ -327,6 +327,7 @@ public final class RunTests {
         new osertsuite.ui.ProjectSlimTest().run();
         new osertsuite.ui.MessageActionsCurlTest().run();
         new osertsuite.ui.UiTruncateTest().run();
+        new osertsuite.ui.ProjectImportTest().run();
         new osertsuite.ui.ProjectFileTest().run();
         new osertsuite.ui.ProjectSaveFailureTest().run();
         new osertsuite.ui.FormStateTest().run();
