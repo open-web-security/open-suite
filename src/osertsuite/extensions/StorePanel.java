@@ -43,7 +43,7 @@ public final class StorePanel extends JPanel {
 
     /** The project's own extensions: each goes in the list under this prefix and its id, apart from the engine's add-ons. */
     private static final String STORE_PREFIX = "osert:";
-    private static final String OURS = "OSERT Suite extensions";
+    private static final String OURS = "OSERT Extensions";
     /** The settings key of the highest catalogue serial number seen, which a later catalogue may not go below. */
     static final String SERIAL = "store.serial";
     private final java.util.Map<String, SuiteStore.Item> storeItems = new java.util.LinkedHashMap<>();
@@ -92,7 +92,7 @@ public final class StorePanel extends JPanel {
                 "The store lists the scan engine's add-ons from the ZAP marketplace. Install downloads one, with anything it needs, "
                 + "and adds it to the engine; Reinstall fetches its latest version again. An add-on you installed is removed on the Installed tab. "
                 + "The three dots hold the table's layout, Refresh list, and Import add-on file for a .zap file you already have. "
-                + "OSERT Suite extensions are built and published by the OSERT project from source it has reviewed; one you install is listed on the Installed tab.");
+                + "OSERT Extensions are built and published by the OSERT project from source it has reviewed; one you install is listed on the Installed tab.");
         // Filter at the left. Of Featured, Recently updated and the maker's own, the marketplace
         // says nothing of the first two, so the one that can be told is offered.
         JButton filterButton = new JButton(I18n.t("Filter"), Glyphs.funnel(15, Theme.TEXT));
@@ -241,7 +241,7 @@ public final class StorePanel extends JPanel {
 
     void shownListing(SuiteStore.Listing listing, String reason) {
         if (listing == null) {
-            storeState.setText(I18n.t("OSERT Suite extensions could not be read: {0}", reason));
+            storeState.setText(I18n.t("OSERT Extensions could not be read: {0}", reason));
             storeState.setVisible(true);
         } else {
             storeState.setVisible(false);
