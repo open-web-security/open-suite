@@ -112,6 +112,7 @@ public final class ExtensionLoaderTest {
         Harness.suite("extension loader");
 
         Harness.test("a file that is not a jar or a script is refused before it is put in the list", () -> {
+            try {
             java.nio.file.Path dir = java.nio.file.Files.createTempDirectory("os-notext");
             try {
                 java.nio.file.Path archive = dir.resolve("tool.tar.gz");
@@ -132,6 +133,9 @@ public final class ExtensionLoaderTest {
                 try (java.util.stream.Stream<java.nio.file.Path> all = java.nio.file.Files.walk(dir)) {
                     for (java.nio.file.Path f : all.sorted(java.util.Comparator.reverseOrder()).toList()) java.nio.file.Files.deleteIfExists(f);
                 }
+            }
+            } catch (java.io.IOException e) {
+                throw new RuntimeException(e);
             }
         });
         Harness.test("a hello jar loads as a tool, on a thread of its own", () -> caseHelloLoads());
