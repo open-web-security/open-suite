@@ -87,6 +87,7 @@ public final class SessionManager implements SessionHook {
     public List<Macro> macros()     { return macros; }
 
     private final List<Runnable> changeListeners = new CopyOnWriteArrayList<>();
+    /** Told, on whichever thread it happens, when a project's rules, macros and cookies take the place of these. */
     public void addChangeListener(Runnable r) { changeListeners.add(r); }
     private void fireChanged() { for (Runnable r : changeListeners) r.run(); }
 
@@ -192,6 +193,7 @@ public final class SessionManager implements SessionHook {
         if (s.rules != null) rules.addAll(s.rules);
         macros.clear();
         if (s.macros != null) macros.addAll(s.macros);
+        fireChanged();
     }
 
     public static final class State implements Serializable {

@@ -204,6 +204,7 @@ public final class RunTests {
         new osertsuite.target.CrawlPathsTest().run();
         new osertsuite.proxy.MatchReplaceItemTest().run();
         new osertsuite.session.MacroRecorderTest().run();
+        new osertsuite.session.SessionPanelTest().run();
         new osertsuite.collaborator.CollaboratorIntroTest().run();
         new osertsuite.proxy.HistoryCurlTest().run();
         new osertsuite.proxy.HistorySaveTest().run();
