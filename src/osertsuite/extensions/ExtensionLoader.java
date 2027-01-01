@@ -237,6 +237,29 @@ public final class ExtensionLoader {
         }
     }
 
+    /**
+     * Why a file cannot be an extension of this type, or null when it can be tried: a jar begins as a zip does, and a
+     * script is text. Asked before a file is put in the list, so that an archive or another file chosen by mistake is
+     * refused with its reason and never reaches a loader.
+     */
+    public static String fileProblem(String type, File file) {
+        if (file == null || !file.isFile()) return "No such file: " + file;
+        byte[] start = new byte[4096];
+        int n;
+        try (java.io.InputStream in = new java.io.FileInputStream(file)) {
+            n = in.readNBytes(start, 0, start.length);
+        } catch (IOException e) {
+            return file.getName() + " could not be read: " + e.getMessage();
+        }
+        if (n == 0) return file.getName() + " is empty.";
+        if (ScriptRuntime.of(type) == null) {
+            boolean zip = n >= 4 && start[0] == 'P' && start[1] == 'K' && start[2] == 3 && start[3] == 4;
+            return zip ? null : file.getName() + " is not a jar file. A Java extension is a .jar file.";
+        }
+        for (int i = 0; i < n; i++) if (start[i] == 0) return file.getName() + " is not a " + type + " script: it is not a text file.";
+        return null;
+    }
+
     private void loadOnThread(LoadedExtension x) throws Exception {
         if (!x.file.isFile()) { fail(x, "File not found", "No such file: " + x.file); return; }
         ScriptRuntime runtime = ScriptRuntime.of(x.type);

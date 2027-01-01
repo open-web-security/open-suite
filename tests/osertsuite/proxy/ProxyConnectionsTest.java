@@ -39,10 +39,66 @@ public final class ProxyConnectionsTest {
             catch (Exception e) { throw new RuntimeException(e); }
         });
 
+        Harness.test("a client that speaks plainly inside a tunnel is served and recorded, on any port", () -> {
+            try { plainInsideATunnel(); }
+            catch (Exception e) { throw new RuntimeException(e); }
+        });
+
         Harness.test("a half-sent head and a kept connection between requests give way too, the longer waiting first", () -> {
             try { halfAndKept(); }
             catch (Exception e) { throw new RuntimeException(e); }
         });
+    }
+
+    /**
+     * A browser sends ws:// through a proxy as a CONNECT, then speaks plain HTTP inside the tunnel. The proxy took every tunnel
+     * for TLS and answered the plain request with a TLS alert, so the page's socket closed at once and nothing was recorded.
+     */
+    private static void plainInsideATunnel() throws Exception {
+        Path caDir = Files.createTempDirectory("osertsuite-plain-ca");
+        caDir.toFile().deleteOnExit();
+        caDir.resolve("ca.p12").toFile().deleteOnExit();
+        try (ServerSocket origin = new ServerSocket(0, 5, InetAddress.getLoopbackAddress())) {
+            Thread t = new Thread(() -> {
+                try (Socket c = origin.accept()) {
+                    String head = readUntilBlankLine(c.getInputStream());
+                    String body = head.startsWith("GET /chat HTTP/1.1") && head.contains("X-Probe: 1") ? "seen" : "wrong";
+                    c.getOutputStream().write(("HTTP/1.1 200 OK\r\nContent-Length: " + body.length() + "\r\nConnection: close\r\n\r\n" + body).getBytes(StandardCharsets.ISO_8859_1));
+                    c.getOutputStream().flush();
+                } catch (Exception ignored) {}
+            });
+            t.setDaemon(true);
+            t.start();
+            int port;
+            try (ServerSocket probe = new ServerSocket(0, 1, InetAddress.getLoopbackAddress())) { port = probe.getLocalPort(); }
+            SuiteContext ctx = new SuiteContext();
+            String target = "127.0.0.1:" + origin.getLocalPort();
+            ProxyServer server = new ProxyServer(ctx, caDir);
+            server.listeners().get(0).port = port;
+            server.startAll();
+            try (Socket client = new Socket()) {
+                client.connect(new java.net.InetSocketAddress(InetAddress.getLoopbackAddress(), port), 5000);
+                client.setSoTimeout(5000);
+                OutputStream out = client.getOutputStream();
+                out.write(("CONNECT " + target + " HTTP/1.1\r\nHost: " + target + "\r\n\r\n").getBytes(StandardCharsets.ISO_8859_1));
+                out.flush();
+                Expect.isTrue(readUntilBlankLine(client.getInputStream()).startsWith("HTTP/1.1 200"), "the tunnel is open");
+                out.write(("GET /chat HTTP/1.1\r\nHost: " + target + "\r\nX-Probe: 1\r\n\r\n").getBytes(StandardCharsets.ISO_8859_1));
+                out.flush();
+                String head = readUntilBlankLine(client.getInputStream());
+                Expect.isTrue(head.startsWith("HTTP/1.1 200"), "the plain request is answered, not met with a TLS alert: " + head.lines().findFirst().orElse(""));
+                byte[] body = client.getInputStream().readNBytes(4);
+                Expect.equal(new String(body, StandardCharsets.ISO_8859_1), "seen", "the server saw the request as the client sent it");
+                boolean listed = false;
+                for (int i = 0; i < 40 && !listed; i++) {
+                    for (osertsuite.core.LogEntry e : ctx.store().all()) if (e.url().equals("http://" + target + "/chat")) listed = true;
+                    if (!listed) Thread.sleep(50);
+                }
+                Expect.isTrue(listed, "the exchange is in the history, as plain HTTP to the tunnel's host and port");
+            } finally {
+                server.stopAll();
+            }
+        }
     }
 
     /**

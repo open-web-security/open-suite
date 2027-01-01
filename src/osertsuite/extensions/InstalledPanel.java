@@ -63,6 +63,11 @@ public final class InstalledPanel extends JPanel {
         add.addActionListener(e -> {
             LoadExtensionDialog.Result r = LoadExtensionDialog.show(this);
             if (r == null) return;
+            String problem = ExtensionLoader.fileProblem(r.type(), r.file());
+            if (problem != null) {
+                JOptionPane.showMessageDialog(SwingUtilities.getWindowAncestor(this), problem, I18n.t("Load extension"), JOptionPane.WARNING_MESSAGE);
+                return;
+            }
             // An extension is a program: it runs with everything OSERT Suite can
             // reach. That is said, and agreed to, before a jar is loaded.
             if (!trusted(r.file())) return;
@@ -152,7 +157,7 @@ public final class InstalledPanel extends JPanel {
         help.setBorder(Ui.fontGrowth() > 0 ? Ui.pad(0, 0, 0, 1) : null);
         JPanel headRow = new JPanel(new BorderLayout());
         headRow.setOpaque(false);
-        JLabel title = Ui.heading(I18n.t("OSERT Suite extensions"));
+        JLabel title = Ui.heading(I18n.t("OSERT Extensions"));
         title.setBorder(Ui.fontGrowth() > 0 ? Ui.pad(0, 0, 2, 0) : Ui.pad(1, 0, 1, 0));
         headRow.add(title, BorderLayout.WEST);
         headRow.add(help, BorderLayout.EAST);

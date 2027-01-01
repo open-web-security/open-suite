@@ -111,6 +111,29 @@ public final class ExtensionLoaderTest {
     public void run() {
         Harness.suite("extension loader");
 
+        Harness.test("a file that is not a jar or a script is refused before it is put in the list", () -> {
+            java.nio.file.Path dir = java.nio.file.Files.createTempDirectory("os-notext");
+            try {
+                java.nio.file.Path archive = dir.resolve("tool.tar.gz");
+                java.nio.file.Files.write(archive, new byte[] { 0x1f, (byte) 0x8b, 8, 0, 0, 0, 0, 0, 0, 3, 1, 2, 3 });
+                java.nio.file.Path jar = dir.resolve("ok.jar");
+                java.nio.file.Files.write(jar, new byte[] { 'P', 'K', 3, 4, 20, 0, 0, 0 });
+                java.nio.file.Path script = dir.resolve("ok.py");
+                java.nio.file.Files.writeString(script, "print('hello')\n");
+                java.nio.file.Path empty = dir.resolve("empty.jar");
+                java.nio.file.Files.write(empty, new byte[0]);
+                Expect.isTrue(String.valueOf(ExtensionLoader.fileProblem("Java", archive.toFile())).contains("not a jar file"), "an archive is not a jar");
+                Expect.isTrue(String.valueOf(ExtensionLoader.fileProblem("Python", archive.toFile())).contains("not a Python script"), "nor a script");
+                Expect.isNull(ExtensionLoader.fileProblem("Java", jar.toFile()), "a file that begins as a jar is tried");
+                Expect.isNull(ExtensionLoader.fileProblem("Python", script.toFile()), "a text file is tried as a script");
+                Expect.isTrue(String.valueOf(ExtensionLoader.fileProblem("Java", empty.toFile())).contains("empty"), "an empty file is said to be empty");
+                Expect.isTrue(String.valueOf(ExtensionLoader.fileProblem("Java", dir.resolve("none.jar").toFile())).contains("No such file"), "a missing file");
+            } finally {
+                try (java.util.stream.Stream<java.nio.file.Path> all = java.nio.file.Files.walk(dir)) {
+                    for (java.nio.file.Path f : all.sorted(java.util.Comparator.reverseOrder()).toList()) java.nio.file.Files.deleteIfExists(f);
+                }
+            }
+        });
         Harness.test("a hello jar loads as a tool, on a thread of its own", () -> caseHelloLoads());
         Harness.test("Send to hello reaches the extension, and a send returns at once", () -> caseSendTo());
         Harness.test("a listener an extension registers is never kept raw, wherever it registers from", () -> caseNeverRaw());

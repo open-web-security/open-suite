@@ -596,6 +596,25 @@ public class ProxyServer {
             out.write(Bytes.bytes("HTTP/1.1 200 Connection established\r\n\r\n"));
             out.flush();
 
+            // What comes through the tunnel says what it carries. TLS opens with a handshake record; anything else is a
+            // client speaking plainly to that host and port, as a browser does for ws:// through a proxy.
+            awaitClient();
+            int opening = in.read();
+            if (opening < 0) return;
+            if (opening != ClientHello.HANDSHAKE) {
+                tunnelService = new HttpService(host, port, false);
+                InputStream plain = new BufferedInputStream(new SequenceInputStream(new ByteArrayInputStream(new byte[] { (byte) opening }), in), 32768);
+                while (true) {
+                    byte[] head;
+                    try { head = readHead(plain); }
+                    catch (HeadTooLarge tooLong) { refuseHead(out); return; }
+                    if (head.length == 0) return;
+                    serving();
+                    if (!handlePlain(new HttpMessage(head), plain, out, false, tunnelService)) return;
+                    awaitClient();
+                }
+            }
+
             SSLContext sslCtx;
             try {
                 sslCtx = ca.contextFor(host, cfg);
@@ -609,12 +628,12 @@ public class ProxyServer {
             SSLSocketFactory f = sslCtx.getSocketFactory();
             SSLSocket tls;
             try {
-                tls = (SSLSocket) f.createSocket(client, host, port, true);
+                // The byte already read is handed back to the TLS layer, which reads the rest of the handshake from the socket.
+                tls = (SSLSocket) f.createSocket(client, new ByteArrayInputStream(new byte[] { (byte) opening }), true);
                 tls.setUseClientMode(false);
                 applyProtocols(tls, cfg);
                 offerApplicationProtocols(tls, cfg);
                 tls.setSoTimeout(120000);
-                awaitClient();
                 tls.startHandshake();
                 serving();
             } catch (Exception e) {
