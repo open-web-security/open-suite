@@ -422,9 +422,12 @@ public final class EmbeddedBrowser {
             cmd.add("--remote-debugging-port=0");
             cmd.add("--new-window");
             cmd.add(startUrl == null || startUrl.isBlank() ? "about:blank" : startUrl);
+            // What the browser says as it starts is kept, so that one which gives up can be explained.
+            final java.io.File said = java.io.File.createTempFile("osertsuite-browser", ".log");
+            said.deleteOnExit();
             final Process started = new ProcessBuilder(cmd)
                     .redirectOutput(ProcessBuilder.Redirect.DISCARD)
-                    .redirectError(ProcessBuilder.Redirect.DISCARD)
+                    .redirectError(said)
                     .start();
             sessions.add(started);
             started.onExit().thenRun(() -> { sessions.remove(started); openProfiles.remove(profile); });
@@ -437,9 +440,18 @@ public final class EmbeddedBrowser {
                 }
             }
             if (address == null) {
+                String why = null;
+                if (!started.isAlive()) {
+                    String text = "";
+                    try { text = new String(java.nio.file.Files.readAllBytes(said.toPath()), java.nio.charset.StandardCharsets.UTF_8); }
+                    catch (java.io.IOException ignored) { }
+                    why = startFailure(started.exitValue(), text);
+                }
                 end(started);
-                throw new java.io.IOException("The browser did not start.");
+                said.delete();
+                throw new java.io.IOException(why == null ? "The browser did not start." : why);
             }
+            said.delete();
             final String at = address;
             return new osertsuite.core.BrowserSession() {
                 @Override public String debugAddress() { return at; }
