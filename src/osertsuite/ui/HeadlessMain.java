@@ -43,6 +43,7 @@ public final class HeadlessMain {
             // No new request may arrive while the project is written.
             ctx.restApi().close();
             ctx.mcp().close();
+            settle();
             File project = ctx.projectFile();
             if (project != null) {
                 try { StateIO.save(ctx, project); }
@@ -50,6 +51,18 @@ public final class HeadlessMain {
                 catch (Exception e) { System.err.println("Could not save the project to " + project + ": " + e.getMessage()); }
             }
             SuiteShutdown.finish(ctx, tools);
+        }
+
+        /**
+         * Let the event thread finish what it has been given: a request sent to a tool is in the tool, and so in the project,
+         * only once that is done. Not waited for without end, as a stop has to come to one.
+         */
+        private static void settle() {
+            if (javax.swing.SwingUtilities.isEventDispatchThread()) return;
+            CountDownLatch done = new CountDownLatch(1);
+            javax.swing.SwingUtilities.invokeLater(done::countDown);
+            try { if (!done.await(10, java.util.concurrent.TimeUnit.SECONDS)) Debug.log("the event thread is busy: saving without waiting for it"); }
+            catch (InterruptedException e) { Thread.currentThread().interrupt(); }
         }
     }
 
@@ -84,7 +97,7 @@ public final class HeadlessMain {
         ctx.store().useDiskStore(home.resolve("traffic"));
         ctx.wsStore().useDiskStore(home.resolve("ws-traffic"));
         SuiteWiring.bind(ctx);
-        List<ToolModule> tools = Bootstrap.registerHeadless(ctx);
+        List<ToolModule> tools = onEventThread(() -> Bootstrap.registerHeadless(ctx));
         ctx.restApi().sync();   // listens only if Settings > Suite > REST API has it running
         ctx.mcp().sync();       // listens only while Settings > AI has it on and there is an agent to serve
         // Settings > Suite > Performance: the memory limit goes to the launchers, the log runs while ticked.
@@ -113,6 +126,22 @@ public final class HeadlessMain {
             throw e;
         }
         return running;
+    }
+
+    /**
+     * Do this on the event thread and wait for it. The tools are made of components, window or not, and their timers, and
+     * what their listeners hand on, run there from the moment they exist: built on another thread, both would change the
+     * same lists at once.
+     */
+    private static <T> T onEventThread(java.util.concurrent.Callable<T> work) throws Exception {
+        if (javax.swing.SwingUtilities.isEventDispatchThread()) return work.call();
+        java.util.concurrent.FutureTask<T> task = new java.util.concurrent.FutureTask<>(work);
+        javax.swing.SwingUtilities.invokeLater(task);
+        try { return task.get(); }
+        catch (java.util.concurrent.ExecutionException e) {
+            if (e.getCause() instanceof Error x) throw x;
+            throw (Exception) e.getCause();
+        }
     }
 
     /**
