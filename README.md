@@ -119,7 +119,7 @@ folder. The program is not signed, so Windows asks once before the first start: 
 ### First steps
 
 Open or create a project when OSERT Suite starts. To test a site, go to **Proxy > Intercept**
-and click **Open browser**: the browser that opens already uses the proxy and trusts Open
+and click **Open browser**: the browser that opens already uses the proxy and trusts OSERT
 Suite's certificate, so there is nothing to set up.
 
 ## Build from source
@@ -200,3 +200,18 @@ improvements stay open for everyone. The full text is in [LICENSE](LICENSE).
 <sub>OSERT Suite is independent open-source software. It bundles third-party
 open-source components under their respective licences; see
 [CREDITS.md](CREDITS.md).</sub>
+
+---
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="icon/ring-dark.svg">
+    <img src="icon/ring-light.svg" alt="" width="44">
+  </picture>
+</p>
+<p align="center">
+  <b>OSERT</b><br>
+  Open Security Engineering, Research and Training<br>
+  Zürcherstrasse 84, 8852 Altendorf SZ, Switzerland<br>
+  <a href="https://osert.org">osert.org</a>
+</p>
