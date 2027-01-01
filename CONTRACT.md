@@ -15,6 +15,7 @@ public interface ToolModule {
     ToolModule.Tab[] tabs();             // one entry = no inner tab bar
     default JMenu[] menus() { return null; }
     default boolean alwaysTabbed() { return false; }
+    default String placeAfter() { return null; }     // the tool this one's tab follows when the strip first meets it; null: the end
     default SuiteContext.MessageSink sink() { return null; }   // "send to <name>" for an extension; see below
     default void init(SuiteContext ctx) {}
     default void shutdown() {}
