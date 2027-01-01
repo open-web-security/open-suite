@@ -136,6 +136,21 @@ public class DiscoverTool implements ToolModule {
         cards.add(resource("Contributing", "how to contribute", Glyphs.github(28, Theme.ICON), Unbuilt.PROJECT_URL + "/blob/main/CONTRIBUTING.md"));
         root.add(cards);
 
+        // The other projects of OSERT, each at its own repository.
+        JLabel projects = new JLabel(I18n.t("OSERT projects"));
+        projects.setFont(new Font("Dialog", Font.BOLD, 22));
+        projects.setAlignmentX(Component.CENTER_ALIGNMENT);
+        projects.setBorder(Ui.pad(16, 0, 0, 0));
+        root.add(projects);
+        JPanel family = new ResponsiveGrid(228, 4, 16);
+        family.setOpaque(false);
+        family.setBorder(Ui.pad(16, 24, 16, 24));
+        family.add(resource("OSERT Rules", "scan rules for the engine", Glyphs.github(28, Theme.ICON), "https://github.com/osert-org/osert-rules"));
+        family.add(resource("OSERT Labs", "vulnerability labs", Glyphs.github(28, Theme.ICON), "https://github.com/osert-org/osert-labs"));
+        family.add(resource("OSERT Extensions", "the extension store", Glyphs.github(28, Theme.ICON), "https://github.com/osert-org/osert-extensions"));
+        family.add(resource("OSERT", "research and publications", Glyphs.book(28, Theme.ICON), "https://osert.org"));
+        root.add(family);
+
         // Discover more: feature tiles.
         JLabel more = new JLabel(I18n.t("Discover more"));
         more.setFont(new Font("Dialog", Font.BOLD, 22));

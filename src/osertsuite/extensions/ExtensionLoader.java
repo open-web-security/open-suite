@@ -331,6 +331,8 @@ public final class ExtensionLoader {
         if (!menus.ok()) { giveUp(x, menus, "menus()"); return; }
         ExtensionThread.Attempt<Boolean> tabbed = thread.call("alwaysTabbed()", target::alwaysTabbed, timeouts.load().toMillis());
         if (!tabbed.ok()) { giveUp(x, tabbed, "alwaysTabbed()"); return; }
+        ExtensionThread.Attempt<String> after = thread.call("placeAfter()", target::placeAfter, timeouts.load().toMillis());
+        if (!after.ok()) { giveUp(x, after, "placeAfter()"); return; }
 
         // A state the project saved for it before it was loaded.
         java.io.Serializable held = ctx.takeHeldToolState(x.name);
@@ -343,7 +345,7 @@ public final class ExtensionLoader {
         if (UNLOADING.equals(x.status)) { disable(x, "it was taken down while it was loading"); return; }
 
         GuardedModule module = new GuardedModule(this, ctx, x, target, built.value(), menus.value(),
-                tabbed.value() != null && tabbed.value());
+                tabbed.value() != null && tabbed.value(), after.value());
         x.module = module;
         x.impact = measureImpact(x.file);
         x.say("Loaded " + x.entryClass + " as " + x.name + " (" + thread.threadName() + ").");

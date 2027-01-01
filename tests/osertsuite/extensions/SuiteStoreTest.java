@@ -234,6 +234,45 @@ public final class SuiteStoreTest {
             finally { if (server != null) server.stop(0); }
         });
 
+        Harness.test("an extension that comes with the suite is installed once, updated by a later build, and stays removed once removed", () -> {
+            ExtensionLoader loader = null;
+            try {
+                Path folder = Files.createTempDirectory("osertsuite-bundled");
+                byte[] jar = helloJar();
+                String sha = SuiteStore.sha256(jar);
+                SuiteStore.folderForTests = folder;
+                SuiteContext ctx = new SuiteContext();
+                ToolHost host = new ToolHost() {
+                    @Override public void toolAdded(ToolModule m) { ctx.registerTool(m); }
+                    @Override public void toolRemoved(ToolModule m) { ctx.unregisterTool(m); }
+                };
+                Path listFile = Files.createTempFile("osertsuite-ext-list", ".tsv");
+                ExtensionLoader l = loader = new ExtensionLoader(ctx, host, listFile);
+                File first = Bundled.install(l, ctx.settings(), folder, "hello", "1.0.0", sha, jar);
+                Expect.notNull(first, "a new installation is given it");
+                await("it to load", () -> l.items().size() == 1 && l.items().get(0).done);
+                Expect.isTrue(l.items().get(0).loaded, "it is loaded: " + l.items().get(0).status);
+                Expect.isNull(Bundled.install(l, ctx.settings(), folder, "hello", "1.0.0", sha, jar), "the same build gives it once only");
+                boolean refused = false;
+                try { Bundled.install(l, ctx.settings(), folder, "hello", "1.1.0", "0".repeat(64), jar); } catch (java.io.IOException e) { refused = true; }
+                Expect.isTrue(refused && l.items().get(0).file.equals(first), "a file that is not the one the build names is not installed");
+                File second = Bundled.install(l, ctx.settings(), folder, "hello", "1.1.0", sha, jar);
+                Expect.notNull(second, "a later build brings its later version");
+                await("the later version to take its place", () -> l.items().size() == 1 && l.items().get(0).file.equals(second) && l.items().get(0).done);
+                Expect.isTrue(!first.exists(), "the earlier version's file is gone");
+                LoadedExtension row = l.items().get(0);
+                l.remove(row);
+                await("the removal", () -> l.items().isEmpty());
+                Expect.isNull(Bundled.install(l, ctx.settings(), folder, "hello", "1.2.0", sha, jar), "one the person removed is not given again, by any later build");
+                Expect.isTrue(l.items().isEmpty(), "and the list stays as the person left it");
+            } catch (Exception e) {
+                throw new RuntimeException(e);
+            } finally {
+                SuiteStore.folderForTests = null;
+                if (loader != null) for (LoadedExtension x : loader.items()) loader.remove(x);
+            }
+        });
+
         Harness.test("the Store lists the project's extensions; installing loads one, and a newer version takes the older one's place", () -> {
             java.util.function.LongFunction<SuiteStore.Listing> before = StorePanel.defaultSource;
             ExtensionLoader loader = null;

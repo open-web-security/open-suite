@@ -163,6 +163,8 @@ public class Main {
             frame.buildUi();
             // The extensions listed under Installed load again, each on a thread of its own; their tabs join the strip as each is ready.
             extensions.reloadOnStartup();
+            // What comes with the suite is put in place once, as though installed from the Store.
+            osertsuite.extensions.Bundled.install(extensions, ctx.settings());
 
             // Size to the scaled ideal, but never larger than the screen's work
             // area, so the window always fits even on a small laptop display.

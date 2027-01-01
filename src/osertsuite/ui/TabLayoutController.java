@@ -65,7 +65,8 @@ final class TabLayoutController implements TabReorder.Host {
     boolean isHidden(String name) { return layout.isHidden(name); }
 
     /** Tools that came or went since the layout was read. */
-    void toolAdded(String name) { layout.add(name); arranger.apply(layout); finishArranging(); }
+    void toolAdded(String name) { toolAdded(name, null); }
+    void toolAdded(String name, String after) { layout.add(name, after); arranger.apply(layout); finishArranging(); }
     void toolRemoved(String name) { arranger.forget(name); layout.remove(name); }
 
     /** Save the layout and show it at once; the setting's own listener will read the same text again and change nothing. */

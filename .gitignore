@@ -41,3 +41,4 @@ __pycache__/
 
 # Portable JDK (large; fetched on demand by fetch-jdk.sh)
 /jdk/
+bundled/

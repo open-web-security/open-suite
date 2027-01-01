@@ -37,6 +37,8 @@ public interface ToolModule {
 
     /** Force an inner tab bar even with a single tab. */
     default boolean alwaysTabbed() { return false; }
+    /** The tool after which this one's tab is put when the tab strip has not met it before, or null for the end. */
+    default String placeAfter() { return null; }
 
     /**
      * Where messages sent to this tool from a "send to" menu go, or null for

@@ -372,7 +372,10 @@ public class SuiteFrame extends JFrame implements ToolHost {
         modules.add(m);
         ctx.registerTool(m);
         installTab(m);
-        tabLayout.toolAdded(m.name());
+        String after = m.placeAfter();
+        int at = after == null ? -1 : toolNames.indexOf(after);
+        if (at >= 0 && toolNames.remove(m.name())) toolNames.add(at + 1, m.name());
+        tabLayout.toolAdded(m.name(), after);
         buildMenus();
         menuBar.revalidate();
         menuBar.repaint();

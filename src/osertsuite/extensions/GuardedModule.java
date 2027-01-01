@@ -21,10 +21,12 @@ final class GuardedModule implements ToolModule {
     private final Tab[] tabs;
     private final JMenu[] menus;
     private final boolean alwaysTabbed;
+    private final String placeAfter;
     private boolean refusalReported;
 
     GuardedModule(ExtensionLoader loader, SuiteContext ctx, LoadedExtension ext, ToolModule target,
-                  Tab[] tabs, JMenu[] menus, boolean alwaysTabbed) {
+                  Tab[] tabs, JMenu[] menus, boolean alwaysTabbed, String placeAfter) {
+        this.placeAfter = placeAfter;
         this.loader = loader;
         this.ctx = ctx;
         this.ext = ext;
@@ -45,6 +47,7 @@ final class GuardedModule implements ToolModule {
     @Override public Tab[] tabs() { return tabs; }
     @Override public JMenu[] menus() { return menus; }
     @Override public boolean alwaysTabbed() { return alwaysTabbed; }
+    @Override public String placeAfter() { return placeAfter; }
 
     @Override public void shutdown() {
         ExtensionThread thread = ext.thread;

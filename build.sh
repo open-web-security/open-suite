@@ -31,6 +31,8 @@ mkdir -p build/osertsuite/proxy/addons
 cp -r src/osertsuite/proxy/addons/. build/osertsuite/proxy/addons/
 mkdir -p build/osertsuite/i18n
 cp src/osertsuite/i18n/*.properties build/osertsuite/i18n/ 2>/dev/null || true
+# The extensions that come with the suite: bundled/ holds each jar and index.txt (id, version, SHA-256, file name).
+if [ -f bundled/index.txt ]; then mkdir -p build/osertsuite/extensions/bundled && cp bundled/* build/osertsuite/extensions/bundled/; fi
 echo "Unpacking BouncyCastle into the jar..."
 cd build
 for j in ../lib/*.jar; do jar xf "$j"; done

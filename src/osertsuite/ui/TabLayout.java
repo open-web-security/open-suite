@@ -186,8 +186,14 @@ public final class TabLayout {
 
     /** A tool that arrives while the window is open. */
     public void add(String name) {
+        add(name, null);
+    }
+
+    /** A tool that arrives and asks for the place after another: taken when the layout has not met the tool before. */
+    public void add(String name, String after) {
         if (present.contains(name)) return;
-        present.add(name);
+        int at = after == null ? -1 : present.indexOf(after);
+        if (at >= 0) present.add(at + 1, name); else present.add(name);
         if (!order.contains(name)) place(name);
     }
 
