@@ -283,6 +283,49 @@ public final class EmbeddedBrowser {
         }
         final Path used = profile;
 
+        List<String> cmd = command(binary, profile, port, spki, settings, relaxSecurity);
+        cmd.add("--new-window");
+        cmd.add(startUrl == null || startUrl.isBlank() ? "http://osertsuite/" : startUrl);
+
+        try {
+            // What the browser says as it starts is kept, so that one which
+            // gives up at once can be explained rather than vanish unremarked.
+            final java.io.File said = java.io.File.createTempFile("osertsuite-browser", ".log");
+            said.deleteOnExit();
+            final long began = System.currentTimeMillis();
+            // With its private channel where that can be set up, so new tabs show the start page too.
+            Process viaChannel = NewTabPage.start(cmd, said, "http://osertsuite/");
+            final Process started = viaChannel != null ? viaChannel : new ProcessBuilder(cmd)
+                    .redirectOutput(ProcessBuilder.Redirect.DISCARD)
+                    .redirectError(said)
+                    .start();
+            // A second launch may just hand a URL to the existing window and exit.
+            boolean owner = openProfiles.add(used);
+            if (owner) track(started, keep ? null : used);
+            if (!osertsuite.core.Os.MAC && !osertsuite.core.Os.WINDOWS) BrowserWindowIcon.watch(running);
+            started.onExit().thenRun(() -> {
+                if (owner) openProfiles.remove(used);
+                String why = null;
+                if (System.currentTimeMillis() - began < EARLY_EXIT_MS) {
+                    String text = "";
+                    try { text = new String(java.nio.file.Files.readAllBytes(said.toPath()), java.nio.charset.StandardCharsets.UTF_8); }
+                    catch (java.io.IOException ignored) { }
+                    why = startFailure(started.exitValue(), text);
+                }
+                said.delete();
+                // A profile that is not stored goes when the browser does.
+                if (!keep) deleteTree(used.toFile());
+                if (why != null) onStartFailure.accept(why);
+            });
+            return null;
+        } catch (Exception e) {
+            return "Failed to launch the browser: " + e.getMessage();
+        }
+    }
+
+    /** The browser's command line up to its window and address: its profile, the proxy, and the settings' flags. */
+    private static List<String> command(String binary, Path profile, int port, String spki,
+                                        osertsuite.core.Settings settings, boolean relaxSecurity) {
         List<String> cmd = new ArrayList<>();
         cmd.add(binary);
         cmd.add("--user-data-dir=" + profile);
@@ -325,43 +368,98 @@ public final class EmbeddedBrowser {
             cmd.add("--ozone-platform=x11");
             BrowserDesktopEntry.install();
         }
-        cmd.add("--new-window");
-        cmd.add(startUrl == null || startUrl.isBlank() ? "http://osertsuite/" : startUrl);
+        return cmd;
+    }
 
+    /** What the browser writes into its profile once its DevTools port is open: the port, then the browser's path. */
+    static final String DEBUG_FILE = "DevToolsActivePort";
+
+    /** The DevTools address a browser wrote into {@code profile}, or null when it has not written one that can be read. */
+    static String debugAddress(Path profile) {
         try {
-            // What the browser says as it starts is kept, so that one which
-            // gives up at once can be explained rather than vanish unremarked.
-            final java.io.File said = java.io.File.createTempFile("osertsuite-browser", ".log");
-            said.deleteOnExit();
-            final long began = System.currentTimeMillis();
-            // With its private channel where that can be set up, so new tabs show the start page too.
-            Process viaChannel = NewTabPage.start(cmd, said, "http://osertsuite/");
-            final Process started = viaChannel != null ? viaChannel : new ProcessBuilder(cmd)
-                    .redirectOutput(ProcessBuilder.Redirect.DISCARD)
-                    .redirectError(said)
-                    .start();
-            // A second launch may just hand a URL to the existing window and exit.
-            boolean owner = openProfiles.add(used);
-            if (owner) track(started, keep ? null : used);
-            if (!osertsuite.core.Os.MAC && !osertsuite.core.Os.WINDOWS) BrowserWindowIcon.watch(running);
-            started.onExit().thenRun(() -> {
-                if (owner) openProfiles.remove(used);
-                String why = null;
-                if (System.currentTimeMillis() - began < EARLY_EXIT_MS) {
-                    String text = "";
-                    try { text = new String(java.nio.file.Files.readAllBytes(said.toPath()), java.nio.charset.StandardCharsets.UTF_8); }
-                    catch (java.io.IOException ignored) { }
-                    why = startFailure(started.exitValue(), text);
-                }
-                said.delete();
-                // A profile that is not stored goes when the browser does.
-                if (!keep) deleteTree(used.toFile());
-                if (why != null) onStartFailure.accept(why);
-            });
+            List<String> lines = java.nio.file.Files.readAllLines(profile.resolve(DEBUG_FILE));
+            if (lines.size() < 2) return null;
+            int port = Integer.parseInt(lines.get(0).trim());
+            String path = lines.get(1).trim();
+            if (port < 1 || port > 65535 || !path.matches("/devtools/browser/[A-Za-z0-9-]{1,80}")) return null;
+            return "ws://127.0.0.1:" + port + path;
+        } catch (java.io.IOException | RuntimeException e) {
             return null;
-        } catch (Exception e) {
-            return "Failed to launch the browser: " + e.getMessage();
         }
+    }
+
+    private static final java.util.Set<Process> sessions = java.util.concurrent.ConcurrentHashMap.newKeySet();
+
+    /** How long a browser is given to open its DevTools port. */
+    private static final long SESSION_START_MS = 30_000;
+
+    /**
+     * Open a browser for an extension on a profile of its own (see {@link osertsuite.core.BrowserSession}). It is
+     * started like the testing browser, with a DevTools port on the loopback address that it picks itself.
+     */
+    public static osertsuite.core.BrowserSession openSession(ProxyServer server, Path folder, String startUrl,
+                                                             boolean relaxSecurity) throws java.io.IOException {
+        String binary = findBinary();
+        if (binary == null) throw new java.io.IOException(NO_BROWSER);
+        int port = runningPort(server);
+        if (port < 0) throw new java.io.IOException("No proxy listener is running. Enable one on the proxy options tab first.");
+        String spki;
+        try {
+            spki = server.ca().spkiFingerprint();
+        } catch (Exception e) {
+            throw new java.io.IOException("Could not read the CA fingerprint: " + e.getMessage());
+        }
+        final Path profile = java.nio.file.Files.createDirectories(folder).toRealPath();
+        if (!openProfiles.add(profile)) throw new java.io.IOException("A browser is already open on this profile.");
+        try {
+            try {
+                BrowserFlags.prepareProfile(profile);
+            } catch (java.io.IOException | RuntimeException unreadable) {
+                // As for the testing browser: the browser still starts.
+            }
+            java.nio.file.Files.deleteIfExists(profile.resolve(DEBUG_FILE));
+            List<String> cmd = command(binary, profile, port, spki, server.settings(), relaxSecurity);
+            cmd.add("--remote-debugging-port=0");
+            cmd.add("--new-window");
+            cmd.add(startUrl == null || startUrl.isBlank() ? "about:blank" : startUrl);
+            final Process started = new ProcessBuilder(cmd)
+                    .redirectOutput(ProcessBuilder.Redirect.DISCARD)
+                    .redirectError(ProcessBuilder.Redirect.DISCARD)
+                    .start();
+            sessions.add(started);
+            started.onExit().thenRun(() -> { sessions.remove(started); openProfiles.remove(profile); });
+            String address = null;
+            long until = System.currentTimeMillis() + SESSION_START_MS;
+            while (address == null && started.isAlive() && System.currentTimeMillis() < until) {
+                address = debugAddress(profile);
+                if (address == null) {
+                    try { Thread.sleep(100); } catch (InterruptedException e) { Thread.currentThread().interrupt(); break; }
+                }
+            }
+            if (address == null) {
+                end(started);
+                throw new java.io.IOException("The browser did not start.");
+            }
+            final String at = address;
+            return new osertsuite.core.BrowserSession() {
+                @Override public String debugAddress() { return at; }
+                @Override public Path profile() { return profile; }
+                @Override public boolean running() { return started.isAlive(); }
+                @Override public void close() { end(started); }
+            };
+        } catch (java.io.IOException | RuntimeException e) {
+            openProfiles.remove(profile);
+            throw e;
+        }
+    }
+
+    private static void end(Process p) {
+        if (p == null || !p.isAlive()) return;
+        p.descendants().forEach(ProcessHandle::destroy);
+        p.destroy();
+        try {
+            if (!p.waitFor(3, java.util.concurrent.TimeUnit.SECONDS)) p.destroyForcibly();
+        } catch (InterruptedException e) { Thread.currentThread().interrupt(); }
     }
 
     /** A browser that ends this soon after starting never came up. */
@@ -437,6 +535,7 @@ public final class EmbeddedBrowser {
      * since the exit callback that removes it never runs once the JVM has ended.
      */
     public static void shutdown() {
+        for (Process session : new ArrayList<>(sessions)) end(session);
         Process p = running;
         if (p != null && p.isAlive()) {
             p.descendants().forEach(ProcessHandle::destroy);

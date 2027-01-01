@@ -44,6 +44,21 @@ interface SiteMapListener { void siteMapChanged(LogEntry e); }
 interface ScopeListener { void scopeChanged(); }
 ```
 
+### A browser of the extension's own (osertsuite.core.BrowserSession)
+
+```java
+BrowserSession openBrowser(java.nio.file.Path profile, String startUrl) throws java.io.IOException;   // on SuiteContext
+
+interface BrowserSession { String debugAddress();  java.nio.file.Path profile();  boolean running();  void close(); }
+```
+
+`openBrowser` starts the suite's testing browser on the profile folder given, so its cookies, storage and
+cache are shared with no other browser, and returns once the browser is up. Its traffic goes through the
+proxy. `debugAddress()` is the browser's DevTools protocol address, a `ws://127.0.0.1:...` address the
+browser picks itself; it accepts a program there, not a web page. The folder is the extension's to keep or
+delete; `close()` and the suite's exit end the browser. The call takes a few seconds: never make it on the
+event thread.
+
 ### Hooks into the suite's own screens and traffic (osertsuite.core.ExtensionHooks)
 
 Registered in `init`, each with an `unregister...` beside it, and taken away

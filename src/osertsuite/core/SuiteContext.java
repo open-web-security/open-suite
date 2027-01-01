@@ -579,6 +579,22 @@ public class SuiteContext {
         return s == null ? null : s.apply(on);
     }
 
+    private volatile BrowserSession.Opener browserOpener;
+    /** The Proxy tool says how a testing browser with a profile of its own is opened. */
+    public void setBrowserOpener(BrowserSession.Opener o) { this.browserOpener = o; }
+
+    /**
+     * Open a testing browser on a profile folder of its own, pointed at the proxy, and return it once its DevTools
+     * address is known. The folder is created when it is not there, and is the caller's to keep or delete.
+     *
+     * @throws java.io.IOException with the reason, when no browser is installed, no proxy listener runs or it did not start
+     */
+    public BrowserSession openBrowser(java.nio.file.Path profile, String startUrl) throws java.io.IOException {
+        BrowserSession.Opener o = browserOpener;
+        if (o == null) throw new java.io.IOException("The Proxy tool is not there to open a browser.");
+        return o.open(profile, startUrl);
+    }
+
     private volatile RepeaterControl repeaterControl;
     /** The Repeater tool says how its tabs are listed, changed and sent. */
     public void setRepeaterControl(RepeaterControl c) { this.repeaterControl = c; }

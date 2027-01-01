@@ -12,6 +12,22 @@ import java.util.List;
 public final class BrowserFlagsTest {
 
     public void run() {
+        Harness.test("a browser opened for an extension is reached only where it wrote its own loopback DevTools address", io(() -> {
+            Path dir = Files.createTempDirectory("os-session");
+            try {
+                Expect.isNull(EmbeddedBrowser.debugAddress(dir), "nothing written yet");
+                Files.writeString(dir.resolve(EmbeddedBrowser.DEBUG_FILE), "41233\n/devtools/browser/0f3c2a1e-9b7d-4c55-8e21-aa01bb02cc03\n");
+                Expect.eq(EmbeddedBrowser.debugAddress(dir), "ws://127.0.0.1:41233/devtools/browser/0f3c2a1e-9b7d-4c55-8e21-aa01bb02cc03", "the address");
+                for (String bad : List.of("41233\n", "0\n/devtools/browser/x\n", "99999\n/devtools/browser/x\n", "port\n/devtools/browser/x\n",
+                        "41233\n/devtools/browser/x@evil.test/y\n", "41233\n//evil.test/devtools/browser/x\n")) {
+                    Files.writeString(dir.resolve(EmbeddedBrowser.DEBUG_FILE), bad);
+                    Expect.isNull(EmbeddedBrowser.debugAddress(dir), "refused: " + bad.replace("\n", " "));
+                }
+            } finally {
+                delete(dir);
+            }
+        }));
+
         Harness.test("the testing browser starts with its own services off and nothing that changes what a page can do", io(() -> {
             for (boolean relax : new boolean[] { true, false }) {
                 List<String> flags = BrowserFlags.forTesting(relax);
