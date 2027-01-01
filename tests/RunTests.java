@@ -172,6 +172,7 @@ public final class RunTests {
         new osertsuite.proxy.RuleWindowTest().run();
         new osertsuite.proxy.WebSocketFrameTest().run();
         new osertsuite.proxy.WebSocketInjectTest().run();
+        new osertsuite.proxy.WebSocketCompressionTest().run();
         new osertsuite.proxy.WsMatchReplaceTest().run();
         new osertsuite.proxy.WebSocketRelayCloseTest().run();
         new osertsuite.proxy.WebSocketHandshakeTimeoutTest().run();

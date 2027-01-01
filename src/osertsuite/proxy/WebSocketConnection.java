@@ -168,8 +168,9 @@ public final class WebSocketConnection {
                 boolean edited = false;
 
                 // Match and replace runs on whole text messages only (a single
-                // unfragmented frame), before interception sees them.
-                if (f.fin && op == Op.TEXT && rules != null && !rules.isEmpty()) {
+                // unfragmented frame), before interception sees them. A message
+                // an extension has changed, such as a compressed one, is not text.
+                if (f.fin && f.rsv == 0 && op == Op.TEXT && rules != null && !rules.isEmpty()) {
                     String text = new String(payload, StandardCharsets.UTF_8);
                     String replaced = MatchReplaceRule.applyAllWs(rules, text, dir == Direction.C2S);
                     if (!replaced.equals(text)) {
@@ -190,7 +191,11 @@ public final class WebSocketConnection {
 
                 ctx.wsStore().add(message(dir, op, payload, edited));
                 OutputStream target = dir == Direction.C2S ? serverOut : clientOut;
-                byte[] out = WebSocketFrame.encode(f.fin, f.opcode, payload, dir == Direction.C2S);
+                // A whole message that was edited is taken as what the tester wrote, no longer what the
+                // extension made. One frame of a longer message stays marked, as its other frames are unchanged.
+                // Compressed messages that refer back to an edited or dropped one cannot be read after it.
+                int rsv = edited && f.fin ? 0 : f.rsv;
+                byte[] out = WebSocketFrame.encode(f.fin, rsv, f.opcode, payload, dir == Direction.C2S);
                 synchronized (target) { target.write(out); target.flush(); }
                 if (op == Op.CLOSE) break;
             }
