@@ -174,6 +174,7 @@ public final class RunTests {
         new osertsuite.proxy.WebSocketInjectTest().run();
         new osertsuite.proxy.WsMatchReplaceTest().run();
         new osertsuite.proxy.WebSocketRelayCloseTest().run();
+        new osertsuite.proxy.WebSocketRefusedTest().run();
         new osertsuite.proxy.WebSocketHandshakeTimeoutTest().run();
         new osertsuite.proxy.ProxyDeadlineTest().run();
         new osertsuite.proxy.h2.H2MessagesTest().run();

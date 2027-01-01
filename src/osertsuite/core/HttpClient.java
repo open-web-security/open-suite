@@ -1164,6 +1164,14 @@ public class HttpClient {
 
     /** Set on the reading thread when the last body read was cut at the limit. */
     static final ThreadLocal<Boolean> BODY_CUT = new ThreadLocal<>();
+
+    /** Whether the last {@link #readResponse} on this thread cut the body at {@link #bodyLimit()}. Asking forgets it, so ask once before reading and once after. */
+    public static boolean takeBodyCut() {
+        boolean cut = Boolean.TRUE.equals(BODY_CUT.get());
+        BODY_CUT.remove();
+        return cut;
+    }
+
     /** Set while a send that keeps chunked framing reads its response (Options.keepChunks). */
     private static final ThreadLocal<Boolean> KEEP_CHUNKS = new ThreadLocal<>();
 

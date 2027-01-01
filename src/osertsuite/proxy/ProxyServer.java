@@ -1329,17 +1329,26 @@ public class ProxyServer {
             upOut.flush();
 
             byte[] respHead = readHead(upIn);
+            // An interim answer (103 Early Hints) comes before the one that counts.
+            for (int i = 0; i < 5 && isInterim(respHead); i++) respHead = readHead(upIn);
             if (respHead.length == 0) return;
             HttpMessage resp = new HttpMessage(respHead);
-            clientOut.write(resp.raw());
-            clientOut.flush();
-
             LogEntry entry = new LogEntry("proxy", svc, request);
             entry.setListenerPort(listenerPort);
+            if (resp.statusCode() != 101) { // server declined the upgrade
+                boolean whole = readRefusal(entry, respHead, upIn, up);
+                logEntry(entry, svc, request);   // before the browser is answered: it may have left
+                HttpMessage answer = entry.response().copy();
+                if (!whole) { writeCutResponse(clientOut, answer); return; }
+                answer.setHeader("Connection", "close");
+                clientOut.write(answer.raw());
+                clientOut.flush();
+                return;
+            }
+            clientOut.write(resp.raw());
+            clientOut.flush();
             entry.setResponse(resp);
             logEntry(entry, svc, request);   // same scope rule as every other exchange
-
-            if (resp.statusCode() != 101) return; // server declined the upgrade
             up.setSoTimeout(0); // upgraded: frames may idle indefinitely in either direction
             readSide.setSoTimeout(0); // a push-only WebSocket can sit silent longer than the idle timeout
             ctx.alert("proxy", "WebSocket connected to " + svc.host());
@@ -1353,6 +1362,64 @@ public class ProxyServer {
             ctx.alert("proxy", "WebSocket relay error: " + e.getMessage());
         } finally {
             if (up != null) try { up.close(); } catch (Exception ignored) {}
+        }
+    }
+
+    private static boolean isInterim(byte[] head) {
+        int status = head.length == 0 ? 0 : new HttpMessage(head).statusCode();
+        return status >= 100 && status < 200 && status != 101;
+    }
+
+    /** How long the body of a refused upgrade is read for in all: a browser is waiting to be told no, and a stream has no end to wait for. */
+    static volatile long refusalMs = 5000;
+
+    /**
+     * Read a server's ordinary answer to a WebSocket upgrade (a 403 that says why, a page from a server that knows no WebSockets) with its
+     * body, into the history's entry. False when the body did not come whole, which the entry then says.
+     */
+    private static boolean readRefusal(LogEntry entry, byte[] head, InputStream upIn, java.net.Socket up) {
+        InTime body = new InTime(upIn, up, System.nanoTime() + refusalMs * 1_000_000);
+        HttpClient.takeBodyCut();
+        HttpMessage answer;
+        boolean whole;
+        try {
+            answer = new HttpMessage(HttpClient.readResponse(
+                    new java.io.SequenceInputStream(new java.io.ByteArrayInputStream(head), body), entry.request().method()));
+            whole = !HttpClient.takeBodyCut() && !body.gaveUp;
+        } catch (IOException malformed) {
+            answer = new HttpMessage(head);
+            whole = false;
+        }
+        entry.setResponse(answer);
+        if (!whole) entry.setNotes("The server's answer is not whole: its body was too long, too slow, malformed or broken off.");
+        return whole;
+    }
+
+    /** A server's stream that ends, rather than fails, at a set time or when the connection breaks, so that what has arrived is kept. */
+    private static final class InTime extends InputStream {
+        private final InputStream in;
+        private final java.net.Socket socket;
+        private final long until;
+        /** The end reported was not the server's. */
+        boolean gaveUp;
+
+        InTime(InputStream in, java.net.Socket socket, long until) { this.in = in; this.socket = socket; this.until = until; }
+
+        @Override public int read() {
+            byte[] one = new byte[1];
+            return read(one, 0, 1) < 0 ? -1 : one[0] & 0xFF;
+        }
+
+        @Override public int read(byte[] b, int off, int len) {
+            long left = (until - System.nanoTime()) / 1_000_000;
+            if (!gaveUp && left > 0) {
+                try {
+                    socket.setSoTimeout((int) left);
+                    return in.read(b, off, len);
+                } catch (IOException e) { /* too slow, or broken off */ }
+            }
+            gaveUp = true;
+            return -1;
         }
     }
 
