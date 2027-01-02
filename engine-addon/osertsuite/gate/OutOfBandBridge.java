@@ -60,6 +60,25 @@ final class OutOfBandBridge {
         }
     }
 
+    /**
+     * The server no longer holds the client's registration, as after it was restarted: the client, which still takes itself
+     * to be registered, registers again. It has the identifier it had, so what was sent out before is still its own.
+     * Empty when it is registered, or else why not.
+     */
+    static String again() {
+        try {
+            Object client = client();
+            synchronized (client) {
+                client.getClass().getMethod("deregister").invoke(client);   // leaves it unregistered, whatever the server says to it
+                forgetRequest(client);
+                client.getClass().getMethod("register").invoke(client);
+            }
+            return registered(client) ? "" : "the server did not take the registration";
+        } catch (Exception | LinkageError e) {
+            return why(e);
+        }
+    }
+
     /** Ask the server now what has called, and hand it to the rules that wait for it. Empty when asked, or else why not. */
     static String poll() {
         try {

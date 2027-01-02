@@ -74,7 +74,7 @@ public class GateApi extends ApiImplementor {
         addApiAction(new ApiAction(ACTION_POINT_KINDS, new String[]{"query", "form"}));
         addApiAction(new ApiAction(ACTION_NESTED, new String[]{"query", "form"}));
         addApiAction(new ApiAction(ACTION_RELOCATE, new String[]{"ways"}));
-        addApiAction(new ApiAction(ACTION_OOB_REGISTER, new String[]{}, new String[]{"fresh"}));
+        addApiAction(new ApiAction(ACTION_OOB_REGISTER, new String[]{}, new String[]{"fresh", "again"}));
         addApiAction(new ApiAction(ACTION_OOB_POLL));
         addApiAction(new ApiAction(ACTION_AUDIT_REQUEST, new String[]{"request"}, new String[]{"scanPolicyName"}));
     }
@@ -93,6 +93,7 @@ public class GateApi extends ApiImplementor {
         if (ACTION_NESTED.equals(name)) return nestedPoints(params);
         if (ACTION_RELOCATE.equals(name)) return relocations(params);
         // The engine's out-of-band client (see OutOfBandBridge): the answer is empty when it was done, or else says why not.
+        if (ACTION_OOB_REGISTER.equals(name) && "1".equals(params.optString("again", "0"))) return new ApiResponseElement("failed", OutOfBandBridge.again());
         if (ACTION_OOB_REGISTER.equals(name)) return new ApiResponseElement("failed", OutOfBandBridge.register("1".equals(params.optString("fresh", "0"))));
         if (ACTION_OOB_POLL.equals(name)) return new ApiResponseElement("failed", OutOfBandBridge.poll());
         if (ACTION_AUDIT_REQUEST.equals(name)) return auditRequest(params);

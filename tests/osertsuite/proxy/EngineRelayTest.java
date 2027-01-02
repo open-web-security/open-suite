@@ -296,6 +296,53 @@ public final class EngineRelayTest {
             finally { EngineRelay.outOfBandServer(null); }
         });
 
+        Harness.test("an out-of-band server that no longer holds the registration has the engine register again, and not at every poll", () -> {
+            HttpClient.closeIdle();
+            com.sun.net.httpserver.HttpServer srv = null;
+            long every = EngineRelay.forgottenEveryMs;
+            try {
+                srv = com.sun.net.httpserver.HttpServer.create(new java.net.InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0);
+                String[] says = { "{\"error\":\"could not get correlation-id from cache\"}" };
+                srv.createContext("/poll", x -> { byte[] b = says[0].getBytes(); x.sendResponseHeaders(400, b.length); x.getResponseBody().write(b); x.close(); });
+                srv.start();
+                EngineRelay r = relay();
+                String host = "127.0.0.1:" + srv.getAddress().getPort();
+                EngineRelay.outOfBandServer(osertsuite.core.HttpService.parse("http://" + host));
+                java.util.concurrent.atomic.AtomicInteger told = new java.util.concurrent.atomic.AtomicInteger();
+                EngineRelay.whenOutOfBandForgotten(told::incrementAndGet);
+                Runnable poll = () -> {
+                    try (Socket t = to(r)) {
+                        write(t, "GET http://" + host + "/poll?id=a&secret=b HTTP/1.1\r\nHost: " + host + "\r\n" + password(r) + "\r\n");
+                        read(t.getInputStream());
+                    } catch (Exception e) { throw new RuntimeException(e); }
+                };
+                EngineRelay.forgottenEveryMs = 0;
+                says[0] = "{\"error\":\"no such client\"}";
+                poll.run();
+                Thread.sleep(200);
+                Expect.equal(told.get(), 0, "a refusal of another kind is not that");
+                says[0] = "{\"error\":\"could not get correlation-id from cache\"}";
+                poll.run();
+                for (long until = System.currentTimeMillis() + 5000; told.get() < 1 && System.currentTimeMillis() < until; ) Thread.sleep(20);
+                Expect.equal(told.get(), 1, "the engine is told to register again");
+                EngineRelay.forgottenEveryMs = 60_000;
+                poll.run();
+                poll.run();
+                Thread.sleep(300);
+                Expect.equal(told.get(), 1, "and not again at each poll that follows at once");
+                EngineRelay.forgottenEveryMs = 0;
+                poll.run();
+                for (long until = System.currentTimeMillis() + 5000; told.get() < 2 && System.currentTimeMillis() < until; ) Thread.sleep(20);
+                Expect.equal(told.get(), 2, "but again later, while the server still does not know it");
+            } catch (Exception e) { throw new RuntimeException(e); }
+            finally {
+                EngineRelay.whenOutOfBandForgotten(null);
+                EngineRelay.forgottenEveryMs = every;
+                EngineRelay.outOfBandServer(null);
+                if (srv != null) srv.stop(0);
+            }
+        });
+
         Harness.test("a time the out-of-band server stopped answering and came back is remembered, from when to when", () -> {
             HttpClient.closeIdle();
             com.sun.net.httpserver.HttpServer back = null;

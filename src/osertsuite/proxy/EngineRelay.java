@@ -105,6 +105,28 @@ public final class EngineRelay {
         return out;
     }
 
+    private static volatile Runnable whenForgotten;
+    private static long forgottenAt;
+    /** How long after the engine was last told to register again it is told once more: its own asking goes on meanwhile. */
+    static volatile long forgottenEveryMs = 20_000;
+
+    /**
+     * What to do when the out-of-band server answers that it no longer holds the engine's registration, as after a restart:
+     * the engine goes on asking and is refused each time, and hears of no call back until it registers again.
+     */
+    public static void whenOutOfBandForgotten(Runnable then) { whenForgotten = then; }
+
+    private static void forgotten(long now) {
+        Runnable then = whenForgotten;
+        synchronized (EngineRelay.class) {
+            if (then == null || forgottenAt != 0 && now - forgottenAt < forgottenEveryMs) return;
+            forgottenAt = now;
+        }
+        Thread t = new Thread(then, "out-of-band-register");   // not on the engine's connection: registering goes through here too
+        t.setDaemon(true);
+        t.start();
+    }
+
     static boolean toOutOfBand(HttpService svc, HttpMessage request) {
         HttpService o = outOfBand;
         if (o == null || svc == null || o.port() != svc.port() || o.secure() != svc.secure() || !o.host().equalsIgnoreCase(svc.host())) return false;
@@ -251,6 +273,7 @@ public final class EngineRelay {
             if (status >= 200 && status < 300) { outOfBandAnswers.incrementAndGet(); outOfBandFault = ""; }
             else outOfBandFault = r.ok() ? "it answered " + status : String.valueOf(r.error);
             outOfBandAnswered(status >= 200 && status < 300, System.currentTimeMillis());
+            if (r.ok() && status >= 400 && r.response.bodyText().contains(osertsuite.oast.Interactsh.FORGOTTEN)) forgotten(System.currentTimeMillis());
         }
         // A server that cannot be reached: the engine sees the connection end, as it would have trying the server itself.
         if (!r.ok()) return false;

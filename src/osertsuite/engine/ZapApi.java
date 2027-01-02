@@ -538,6 +538,19 @@ public final class ZapApi {
         return failed == null ? "" : failed;
     }
 
+    /** Version 17 of OSERT Suite's add-on has the engine's out-of-band client register again with a server that no longer knows it. */
+    public static final int OUT_OF_BAND_AGAIN_NEEDS_GATE = 17;
+
+    /**
+     * The out-of-band server no longer holds the engine's registration: have the client register again, under the identifier
+     * it has, so that what the scan has sent out is still heard of. Empty when it is registered, or else why not.
+     */
+    public String outOfBandRegisterAgain() throws Exception {
+        if (gateVersion() < OUT_OF_BAND_AGAIN_NEEDS_GATE) return "the engine's add-on is older than this";
+        String failed = str(checked(call("osertsuitegate", "action", "outOfBandRegister", p("again", "1"))), "failed");
+        return failed == null ? "" : failed;
+    }
+
     /** Have the engine ask its out-of-band server now what has called, and raise what it hears. Empty when asked, or else why not. */
     public String outOfBandPoll() throws Exception {
         String failed = str(checked(call("osertsuitegate", "action", "outOfBandPoll", p())), "failed");

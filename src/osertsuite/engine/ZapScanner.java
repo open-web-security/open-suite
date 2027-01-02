@@ -1161,6 +1161,16 @@ public final class ZapScanner {
             // What the engine sends its out-of-band server is not a request to the target: the scope setting does not drop it.
             osertsuite.proxy.EngineRelay.outOfBandServer(off || server == null || server.isBlank() ? null : HttpService.parse(server));
             OutOfBand.Outcome done = OutOfBand.apply(api, off, server, ctx.settings().get(osertsuite.oast.Collaborator.TOKEN_KEY, ""));
+            // A server that was restarted, or let the registration go, no longer knows the engine: it registers again, so that
+            // the rest of the scan is heard of. What called back in between is lost, and the scan's log says for how long.
+            final ZapApi engine = api;
+            osertsuite.proxy.EngineRelay.whenOutOfBandForgotten(() -> {
+                try {
+                    String failed = engine.outOfBandRegisterAgain();
+                    osertsuite.core.Debug.log("the out-of-band server no longer held the engine's registration: "
+                            + (failed.isEmpty() ? "registered again" : "not registered again (" + failed + ")"));
+                } catch (Exception e) { osertsuite.core.Debug.log("the engine was not registered again with its out-of-band server: " + e); }
+            });
             outOfBand = done.inUse();
             task.log(done.log());
             if (done.hasCaution()) {

@@ -250,7 +250,12 @@ public final class Interactsh {
     // ---- polling ------------------------------------------------------------
 
     /** Poll for new interactions, decrypt them, and return them. */
-    public List<Interaction> poll() throws Exception {
+    public List<Interaction> poll() throws Exception { return poll(true); }
+
+    /** What a server answers a poll with once it no longer holds the registration: after a restart, or when it has let it go. */
+    public static final String FORGOTTEN = "could not get correlation-id from cache";
+
+    private List<Interaction> poll(boolean registerAgain) throws Exception {
         List<Interaction> out = new ArrayList<>();
         if (!registered) return out;
         HttpRequest.Builder b = HttpRequest.newBuilder(URI.create(
@@ -263,6 +268,12 @@ public final class Interactsh {
         // and past the limit the batch is refused whole, as one that would not fit in memory is not one to parse.
         if (r.statusCode() != 200) {
             byte[] why = readCapped(r.body(), MOST_SHOWN * 4L, answerMillis);
+            // A server that has forgotten this client is told of it again, under the same identifiers, so that the payloads
+            // already handed out go on being recorded. Once for each poll: one that still says so is a refusal like any other.
+            if (registerAgain && why != null && new String(why, java.nio.charset.StandardCharsets.ISO_8859_1).contains(FORGOTTEN)) {
+                register();
+                return poll(false);
+            }
             throw new java.io.IOException("poll refused: HTTP " + r.statusCode() + (why == null ? "" : " " + shown(why)));
         }
         byte[] answer = readCapped(r.body(), answerLimit(), answerMillis);

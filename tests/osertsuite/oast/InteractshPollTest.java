@@ -199,6 +199,46 @@ public final class InteractshPollTest {
             finally { Interactsh.answerWithin(Interactsh.ANSWER_MILLIS); srv.stop(0); }
         });
 
+        Harness.test("a server that has forgotten the registration is registered with again, under the same identifiers, and polled once more", () -> {
+            HttpServer srv;
+            try { srv = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0); } catch (java.io.IOException e) { throw new java.io.UncheckedIOException(e); }
+            try {
+                java.util.List<String> registrations = new java.util.concurrent.CopyOnWriteArrayList<>(), polls = new java.util.concurrent.CopyOnWriteArrayList<>();
+                java.util.concurrent.atomic.AtomicBoolean known = new java.util.concurrent.atomic.AtomicBoolean(), always = new java.util.concurrent.atomic.AtomicBoolean();
+                srv.createContext("/register", ex -> {
+                    String sent = new String(ex.getRequestBody().readAllBytes());
+                    registrations.add(sent.replaceAll(".*\"correlation-id\":\"([^\"]+)\".*", "$1") + " " + sent.replaceAll(".*\"secret-key\":\"([^\"]+)\".*", "$1"));
+                    known.set(true);
+                    byte[] b = "{}".getBytes(); ex.sendResponseHeaders(200, b.length); ex.getResponseBody().write(b); ex.close();
+                });
+                srv.createContext("/poll", ex -> {
+                    polls.add(ex.getRequestURI().getRawQuery());
+                    boolean ok = known.get() && !always.get();
+                    byte[] b = (ok ? "{\"data\":[],\"aes_key\":\"\"}" : "{\"error\":\"could not get correlation-id from cache\"}").getBytes();
+                    ex.sendResponseHeaders(ok ? 200 : 400, b.length); ex.getResponseBody().write(b); ex.close();
+                });
+                srv.start();
+                Interactsh c = new Interactsh("http://127.0.0.1:" + srv.getAddress().getPort(), "");
+                c.register();
+                Expect.equal(c.poll().size(), 0, "a poll while the server knows the client");
+                known.set(false);   // the server was restarted, or let the registration go
+                Expect.equal(c.poll().size(), 0, "the poll after it is answered, not refused");
+                Expect.equal(registrations.size(), 2, "the client registered again");
+                Expect.equal(registrations.get(1), registrations.get(0), "with the identifier and the secret it had, so its payloads stay its own");
+                Expect.equal(polls.size(), 3, "and polled once more");
+                Expect.equal(polls.get(2), polls.get(0), "as the same client");
+                always.set(true);   // a server that goes on saying so is not asked for ever
+                boolean refused = false;
+                try { c.poll(); }
+                catch (java.io.IOException e) { refused = true; Expect.isTrue(e.getMessage().contains("poll refused: HTTP 400"), "said as a refusal: " + e.getMessage()); }
+                Expect.isTrue(refused, "a server that still does not know the client is a refusal");
+                Expect.equal(registrations.size(), 3, "after one more registration");
+                Expect.equal(polls.size(), 5, "and one more poll, no more");
+            } catch (AssertionError e) { throw e;
+            } catch (Exception e) { throw new AssertionError(e);
+            } finally { srv.stop(0); }
+        });
+
         Harness.test("a registration answered with more than the limit is refused whole, with the size in words", () -> {
             HttpServer srv;
             try {
