@@ -81,7 +81,8 @@ else
     echo "         will fall back to a system ZAP at runtime if one is installed."
 fi
 
-printf 'Main-Class: osertsuite.ui.Main\nImplementation-Version: %s\n' "$TS" > dist/.manifest.txt
+# Add-Opens: DesktopMove asks a Linux desktop to move the window through Java's own X11 code.
+printf 'Main-Class: osertsuite.ui.Main\nImplementation-Version: %s\nAdd-Opens: java.desktop/sun.awt java.desktop/sun.awt.X11\n' "$TS" > dist/.manifest.txt
 OUT="dist/osertsuite_${TS}.jar"
 # Each dated jar is about 150 MB: keep the three newest and drop the rest.
 ls -t dist/osertsuite_*.jar 2>/dev/null | tail -n +3 | while read -r old; do rm -f "$old"; done

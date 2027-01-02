@@ -58,11 +58,66 @@ public final class WindowSnapTest {
         Harness.test("windows and Linux snap, which no desktop does for a window that draws its own title bar; macOS does not", () ->
                 Expect.equal(TitleBar.snapping, !osertsuite.core.Os.MAC, "snapping by platform"));
 
+        Harness.test("a desktop that moves windows is given one that is dragged, once for each drag, and keeps what it made of it", () -> withDesktop((d, f, bar) -> {
+            Rectangle start = f.getBounds();
+            Point hold = new Point(600, 210);
+            mouse(bar, MouseEvent.MOUSE_PRESSED, hold);
+            mouse(bar, MouseEvent.MOUSE_DRAGGED, new Point(603, 212));
+            Expect.equal(d.log() + f.getBounds().equals(start), "true", "a click with a shake is not a drag");
+            mouse(bar, MouseEvent.MOUSE_DRAGGED, new Point(700, 300));
+            mouse(bar, MouseEvent.MOUSE_DRAGGED, new Point(720, 310));
+            Expect.equal(d.log(), "move from 600,210 ", "asked once, with where it is held");
+            Expect.equal(f.getBounds(), start, "and not moved here");
+            // The desktop moved it, perhaps back to where it was, and ends with an event or two of its own, however long that took.
+            d.moved(f);
+            for (int i = 1; i <= 9; i++) later(bar, new Point(705, 305), i * TitleBar.DESKTOP_MILLIS);
+            mouse(bar, MouseEvent.MOUSE_RELEASED, new Point(705, 305));
+            Expect.equal(f.getBounds() + d.log(), start + "", "left as the desktop left it, and nothing called off");
+            mouse(bar, MouseEvent.MOUSE_PRESSED, hold);
+            mouse(bar, MouseEvent.MOUSE_DRAGGED, new Point(700, 300));
+            Expect.equal(d.log(), "move from 600,210 ", "the next drag is the desktop's too");
+        }));
+
+        Harness.test("let go before the desktop has begun, the move is called off", () -> withDesktop((d, f, bar) -> {
+            mouse(bar, MouseEvent.MOUSE_PRESSED, new Point(600, 210));
+            mouse(bar, MouseEvent.MOUSE_DRAGGED, new Point(700, 300));
+            mouse(bar, MouseEvent.MOUSE_RELEASED, new Point(700, 300));
+            Expect.equal(d.log(), "move from 600,210 cancel ", "asked, and called off");
+        }));
+
+        Harness.test("a desktop that says it moves windows and does not is found out, for that window alone", () -> withDesktop((d, f, bar) -> {
+            mouse(bar, MouseEvent.MOUSE_PRESSED, new Point(600, 210));
+            mouse(bar, MouseEvent.MOUSE_DRAGGED, new Point(650, 250));
+            for (int i = 0; i <= TitleBar.DESKTOP_EVENTS; i++) later(bar, new Point(660 + i, 260), TitleBar.DESKTOP_MILLIS + 10 + i);
+            Expect.equal(f.getLocation(), new Point(360 + TitleBar.DESKTOP_EVENTS, 250), "moved here after all, from where it was held");
+            mouse(bar, MouseEvent.MOUSE_RELEASED, new Point(660 + TitleBar.DESKTOP_EVENTS, 260));
+            mouse(bar, MouseEvent.MOUSE_PRESSED, new Point(660, 260));
+            mouse(bar, MouseEvent.MOUSE_DRAGGED, new Point(700, 300));
+            Expect.equal(d.log(), "move from 600,210 cancel ", "and it is not asked for this window again");
+            // The pointer left the window before that could be seen, and nothing more was heard of the drag.
+            JFrame g = window();
+            TitleBar other = find(g.getContentPane());
+            for (int i = 0; i < 2; i++) { mouse(other, MouseEvent.MOUSE_PRESSED, new Point(600, 210)); mouse(other, MouseEvent.MOUSE_DRAGGED, new Point(700, 300)); }
+            Expect.equal(d.log(), "move from 600,210 ", "another window is asked for, once");
+            Expect.equal(g.getLocation(), new Point(400, 290), "and the second time moved here");
+            g.dispose();
+        }));
+
+        Harness.test("what is asked of a Linux desktop is all there in this Java", () -> {
+            if (osertsuite.core.Os.MAC || osertsuite.core.Os.WINDOWS) { Expect.isTrue(DesktopMove.forThisSystem() == DesktopMove.NONE, "there is none to ask here"); return; }
+            try { new DesktopMove.X11(); }
+            catch (ReflectiveOperationException | RuntimeException | LinkageError e) { throw new AssertionError("windows would no longer be moved by the desktop: " + e, e); }
+            if (GraphicsEnvironment.isHeadless()) return;
+            Expect.isFalse(DesktopMove.forThisSystem().start(new JFrame("not shown"), new Point(1, 1), DesktopMove.MOVE), "a window that is not on the screen is not taken");
+        });
+
         Harness.test("the title bar does it: dragged to the left edge, then pulled away again", () -> {
             if (GraphicsEnvironment.isHeadless()) return;
             boolean was = TitleBar.snapping;
+            DesktopMove.Mover desktop = TitleBar.desktop;
             try {
                 SwingUtilities.invokeAndWait(() -> {
+                    TitleBar.desktop = DesktopMove.NONE;
                     TitleBar.snapping = true;
                     JFrame f = new JFrame("snap");
                     TitleBar.install(f, new JMenuBar());
@@ -113,8 +168,47 @@ public final class WindowSnapTest {
                 });
             } catch (Exception e) {
                 throw new RuntimeException(e.getCause() != null ? e.getCause() : e);
-            } finally { TitleBar.snapping = was; }
+            } finally { TitleBar.snapping = was; TitleBar.desktop = desktop; }
         });
+    }
+
+    /** A desktop that takes every window it is given, and does nothing with it until it is told to. */
+    private static final class Desktop implements DesktopMove.Mover {
+        private final StringBuilder log = new StringBuilder();
+        @Override public boolean start(Frame frame, Point held, int how) { log.append(how == DesktopMove.MOVE ? "move" : "resize " + how).append(" from ").append(held.x).append(',').append(held.y).append(' '); return true; }
+        @Override public void cancel(Frame frame) { log.append("cancel "); }
+        /** What it was asked for since this was last looked at. */
+        String log() { String all = log.toString(); log.setLength(0); return all; }
+        void moved(JFrame f) { for (java.awt.event.ComponentListener l : f.getComponentListeners()) l.componentMoved(new java.awt.event.ComponentEvent(f, java.awt.event.ComponentEvent.COMPONENT_MOVED)); }
+    }
+
+    private interface Dragging { void with(Desktop desktop, JFrame frame, TitleBar bar); }
+
+    private static JFrame window() {
+        JFrame f = new JFrame("desktop");
+        TitleBar.install(f, new JMenuBar());
+        f.setBounds(300, 200, 800, 500);
+        return f;
+    }
+
+    private static void withDesktop(Dragging drag) {
+        if (GraphicsEnvironment.isHeadless()) return;
+        DesktopMove.Mover was = TitleBar.desktop;
+        Desktop d = new Desktop();
+        TitleBar.desktop = d;
+        try {
+            osertsuite.testkit.Screen.onEdt(() -> {
+                JFrame f = window();
+                try { drag.with(d, f, find(f.getContentPane())); } finally { f.dispose(); }
+                return null;
+            });
+        } finally { TitleBar.desktop = was; }
+    }
+
+    /** A drag that is told of this much later. */
+    private static void later(TitleBar bar, Point screen, int millis) {
+        MouseEvent e = new MouseEvent(bar, MouseEvent.MOUSE_DRAGGED, System.currentTimeMillis() + millis, MouseEvent.BUTTON1_DOWN_MASK, 5, 5, screen.x, screen.y, 1, false, MouseEvent.BUTTON1);
+        for (java.awt.event.MouseMotionListener l : bar.getMouseMotionListeners()) l.mouseDragged(e);
     }
 
     private static void mouse(TitleBar bar, int id, Point screen) {

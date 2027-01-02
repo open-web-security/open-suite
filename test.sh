@@ -62,4 +62,7 @@ if command -v cygpath >/dev/null 2>&1; then PREFS="$(cygpath -m "$PREFS")"; fi
 mkdir -p "$PREFS/tmp"
 # TEST_JAVA_OPTS: options of a tool that watches the run (tools/coverage.sh).
 # shellcheck disable=SC2086
-java ${TEST_JAVA_OPTS:-} -Djava.io.tmpdir="$PREFS/tmp" -Dosertsuite.fontSize=11 -Dosertsuite.test.inMemorySettings=true -Djava.util.prefs.PreferencesFactory=osertsuite.testkit.MemoryPreferences -cp "lib/*${S}build${S}build-tests" RunTests
+# As the jar's own manifest allows it: DesktopMove takes a window to the desktop through Java's X11 code, which only Linux has.
+OPENS=""
+[ "$(uname -s)" = "Linux" ] && OPENS="--add-opens=java.desktop/sun.awt=ALL-UNNAMED --add-opens=java.desktop/sun.awt.X11=ALL-UNNAMED"
+java ${TEST_JAVA_OPTS:-} $OPENS -Djava.io.tmpdir="$PREFS/tmp" -Dosertsuite.fontSize=11 -Dosertsuite.test.inMemorySettings=true -Djava.util.prefs.PreferencesFactory=osertsuite.testkit.MemoryPreferences -cp "lib/*${S}build${S}build-tests" RunTests
