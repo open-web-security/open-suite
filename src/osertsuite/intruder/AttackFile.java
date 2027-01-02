@@ -12,7 +12,9 @@ import java.io.InputStream;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 /**
  * A saved Intruder attack: its title, its extra (grep) columns and every
@@ -34,12 +36,20 @@ public final class AttackFile {
     private static final int MAX_BLOB = 256 * 1024 * 1024;
     private static final int MAX_TEXT = 16 * 1024 * 1024;
 
-    /** A saved attack as read back. */
+    /** What was noted on a result: its comment, empty for none, and the colour it is highlighted in, or null. */
+    public record Note(String comment, java.awt.Color colour) {}
+
+    /** A saved attack as read back; the notes are by the number of their request. Damaged ones are lost, and the results are not. */
     public record Saved(String title, List<String> extraColumns, Class<?>[] extraClasses,
-                        List<ResultsWindow.Result> results) {}
+                        List<ResultsWindow.Result> results, Map<Integer, Note> notes, boolean notesLost) {}
 
     public static void write(OutputStream stream, String title, List<String> extraColumns,
                              Class<?>[] extraClasses, List<ResultsWindow.Result> results) throws IOException {
+        write(stream, title, extraColumns, extraClasses, results, Map.of());
+    }
+
+    public static void write(OutputStream stream, String title, List<String> extraColumns, Class<?>[] extraClasses,
+                             List<ResultsWindow.Result> results, Map<Integer, Note> notes) throws IOException {
         DataOutputStream out = new DataOutputStream(new BufferedOutputStream(stream));
         text(out, MAGIC);
         text(out, title);
@@ -64,6 +74,16 @@ public final class AttackFile {
             Object[] extra = r.extra() == null ? new Object[0] : r.extra();
             out.writeInt(extra.length);
             for (Object v : extra) value(out, v);
+        }
+        // Last, and only when there are any: a version that knows no notes reads the results and stops before them.
+        if (!notes.isEmpty()) {
+            out.writeInt(notes.size());
+            for (Map.Entry<Integer, Note> n : notes.entrySet()) {
+                out.writeInt(n.getKey());
+                text(out, n.getValue().comment());
+                out.writeBoolean(n.getValue().colour() != null);
+                if (n.getValue().colour() != null) out.writeInt(n.getValue().colour().getRGB());
+            }
         }
         out.flush();
     }
@@ -106,7 +126,22 @@ public final class AttackFile {
                     req == null ? null : new HttpMessage(req), resp == null ? null : new HttpMessage(resp),
                     status, length, millis, error, extra));
         }
-        return new Saved(title, names, classes, results);
+        try { return new Saved(title, names, classes, results, notes(in), false); }
+        catch (IOException damaged) { return new Saved(title, names, classes, results, Map.of(), true); }
+    }
+
+    private static Map<Integer, Note> notes(DataInputStream in) throws IOException {
+        Map<Integer, Note> out = new LinkedHashMap<>();
+        in.mark(1);
+        if (in.read() < 0) return out;   // the file ends with its results
+        in.reset();
+        int n = count(in, MAX_ROWS, "notes");
+        for (int i = 0; i < n; i++) {
+            int number = in.readInt();
+            String comment = text(in);
+            out.put(number, new Note(comment == null ? "" : comment, in.readBoolean() ? new java.awt.Color(in.readInt()) : null));
+        }
+        return out;
     }
 
     private static int count(DataInputStream in, int max, String what) throws IOException {

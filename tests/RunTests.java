@@ -304,6 +304,7 @@ public final class RunTests {
         new osertsuite.repeater.WebSocketTabTest().run();
         new osertsuite.target.LinkFinderTest().run();
         new osertsuite.intruder.AttackFileTest().run();
+        new osertsuite.intruder.ResultsWindowTest().run();
         new osertsuite.intruder.AttackFilterTest().run();
         new osertsuite.intruder.sqli.ProbeFileTest().run();
         new osertsuite.intruder.sqli.SqlCatalogueTest().run();
