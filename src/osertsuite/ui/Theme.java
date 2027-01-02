@@ -144,16 +144,16 @@ public final class Theme {
     /** Whether the dark palette is active (set by {@link #configure}). */
     public static boolean dark = false;
 
-    /** The theme chosen: "light", "dark", or "system" to go by the desktop (system property wins, then prefs). */
+    /** The theme chosen: "light", "dark", or "system" to go by the desktop, which is the default (system property wins, then prefs). */
     public static String chosen() {
         String flag = System.getProperty("osertsuite.theme");
-        try { return theme(flag != null ? flag : java.util.prefs.Preferences.userRoot().node("osertsuite.v1").get("ui.theme", "light")); }
-        catch (Exception e) { return "light"; }
+        try { return theme(flag != null ? flag : java.util.prefs.Preferences.userRoot().node("osertsuite.v1").get("ui.theme", "system")); }
+        catch (Exception e) { return "system"; }
     }
 
-    /** A saved choice as one of the three there are; anything else is light. */
+    /** A saved choice as one of the three there are; anything else is the default, the desktop's. */
     static String theme(String saved) {
-        return "dark".equalsIgnoreCase(saved) ? "dark" : "system".equalsIgnoreCase(saved) ? "system" : "light";
+        return "dark".equalsIgnoreCase(saved) ? "dark" : "light".equalsIgnoreCase(saved) ? "light" : "system";
     }
 
     /** Whether a choice comes out dark. The system's is asked of the desktop each time. */

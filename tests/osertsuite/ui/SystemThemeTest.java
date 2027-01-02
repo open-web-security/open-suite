@@ -58,26 +58,32 @@ public final class SystemThemeTest {
             Expect.isTrue(SystemTheme.orDark(Boolean.TRUE) && !SystemTheme.orDark(Boolean.FALSE), "said: as it is");
         });
 
-        Harness.test("a saved choice is light, dark or system, and light when it is neither", () -> {
+        Harness.test("a saved choice is light, dark or system, and system when it is none of them", () -> {
             Expect.equal(Theme.theme("system"), "system", "system");
             Expect.equal(Theme.theme("DARK"), "dark", "dark, in any case");
-            Expect.equal(Theme.theme("mauve"), "light", "anything else");
-            Expect.equal(Theme.theme(null), "light", "nothing saved");
+            Expect.equal(Theme.theme("light"), "light", "light");
+            Expect.equal(Theme.theme("mauve"), "system", "anything else");
+            Expect.equal(Theme.theme(null), "system", "nothing saved");
             Expect.isTrue(Theme.isDark("dark") && !Theme.isDark("light"), "the two that ask nobody");
         });
 
         if (java.awt.GraphicsEnvironment.isHeadless()) return;
-        Harness.test("choosing System is kept, and nothing restarts when the look stays the same", () -> {
+        Harness.test("System is what is chosen at first, a choice is kept, and nothing restarts when the look stays the same", () -> {
             Preferences prefs = Preferences.userRoot().node("osertsuite.v1");
             String before = prefs.get("ui.theme", null);
             boolean wasDark = Theme.dark;
+            String pinned = System.clearProperty("osertsuite.theme");   // the test run's own, which would win over what is saved
             try {
                 SwingUtilities.invokeAndWait(() -> {
                     prefs.remove("ui.theme");
                     SuiteContext ctx = new SuiteContext();
+                    osertsuite.ui.settings.SettingsPage page = osertsuite.ui.settings.InterfacePages.display(ctx, new javax.swing.JPanel());
+                    JRadioButton system = radio(page, "System"), light = radio(page, "Light");
+                    Expect.isTrue(system != null && system.isSelected(), "chosen when nothing was saved");
+                    Theme.dark = false;   // as though the light look were showing
+                    light.setSelected(true);
+                    Expect.equal(prefs.get("ui.theme", ""), "light", "another choice is kept");
                     Theme.dark = SystemTheme.dark();   // as though the desktop's own look were showing
-                    JRadioButton system = radio(osertsuite.ui.settings.InterfacePages.display(ctx, new javax.swing.JPanel()), "System");
-                    Expect.isTrue(system != null && !system.isSelected(), "offered, and not chosen until it is asked for");
                     system.setSelected(true);
                     Expect.equal(prefs.get("ui.theme", ""), "system", "kept for the next start");
                     Expect.equal(ctx.settings().get("ui.theme", ""), "system", "and in the settings");
@@ -86,6 +92,7 @@ public final class SystemThemeTest {
             } catch (Exception e) { throw new RuntimeException(String.valueOf(e.getCause() == null ? e : e.getCause()), e); }
             finally {
                 Theme.dark = wasDark;
+                if (pinned != null) System.setProperty("osertsuite.theme", pinned);
                 if (before == null) { prefs.remove("ui.theme"); new Settings().remove("ui.theme"); } else { prefs.put("ui.theme", before); new Settings().set("ui.theme", before); }
             }
         });

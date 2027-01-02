@@ -56,7 +56,8 @@ trap 'rm -rf "$PREFS"' EXIT
 # Git Bash on Windows: Java is handed the folder's Windows name.
 if command -v cygpath >/dev/null 2>&1; then PREFS="$(cygpath -m "$PREFS")"; fi
 # Sizes follow the desktop font. The tests pin the smallest size, so that a
-# measured width means the same on every machine.
+# measured width means the same on every machine. The theme follows the desktop
+# too, and is pinned to the light one for the same reason.
 # Temporary files the tests make go under the same folder, so a run leaves
 # nothing behind in the system's temporary folder.
 mkdir -p "$PREFS/tmp"
@@ -65,4 +66,4 @@ mkdir -p "$PREFS/tmp"
 # As the jar's own manifest allows it: DesktopMove takes a window to the desktop through Java's X11 code, which only Linux has.
 OPENS=""
 [ "$(uname -s)" = "Linux" ] && OPENS="--add-opens=java.desktop/sun.awt=ALL-UNNAMED --add-opens=java.desktop/sun.awt.X11=ALL-UNNAMED"
-java ${TEST_JAVA_OPTS:-} $OPENS -Djava.io.tmpdir="$PREFS/tmp" -Dosertsuite.fontSize=11 -Dosertsuite.test.inMemorySettings=true -Djava.util.prefs.PreferencesFactory=osertsuite.testkit.MemoryPreferences -cp "lib/*${S}build${S}build-tests" RunTests
+java ${TEST_JAVA_OPTS:-} $OPENS -Djava.io.tmpdir="$PREFS/tmp" -Dosertsuite.fontSize=11 -Dosertsuite.theme=light -Dosertsuite.test.inMemorySettings=true -Djava.util.prefs.PreferencesFactory=osertsuite.testkit.MemoryPreferences -cp "lib/*${S}build${S}build-tests" RunTests
