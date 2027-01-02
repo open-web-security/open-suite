@@ -51,11 +51,25 @@ public class SequencerTool implements ToolModule {
     private JComboBox<String> cookieCombo;
     private JComboBox<String> formCombo;
     private JRadioButton rCookie, rForm, rManual;
+    private JRadioButton chosen;   // the one of them last pressed, which a request without such a place does not change
     private JTextField startDelim, endDelim;
     private JTextField threadsField, throttleField;
     private JButton startCaptureButton;
     private JLabel captureStatus;
-    private volatile boolean capturing;
+    private volatile Capture capture;   // the one running or, once it is stopped, the last
+
+    /** One live capture, with what it has collected. A request still out when it is stopped has nowhere else to put its answer. */
+    private static final class Capture {
+        volatile boolean running = true;
+        final List<String> tokens = Collections.synchronizedList(new ArrayList<>());
+        final AtomicInteger requests = new AtomicInteger(), errors = new AtomicInteger();
+        final List<Thread> threads = new ArrayList<>();
+        AnalysisWindow window;
+
+        /** Keep a token, unless it came after the capture was stopped: what is counted and analysed then is final. */
+        boolean keep(String token) { synchronized (tokens) { return running && tokens.add(token); } }
+        void stop() { synchronized (tokens) { running = false; } }
+    }
 
     /** What a live capture keeps: a token longer than this is not one (a page came back instead), and the capture stops at this many. */
     static final int MOST_TOKEN_CHARS = 8192, MOST_TOKENS = 100_000;
@@ -64,11 +78,6 @@ public class SequencerTool implements ToolModule {
     static String capturable(String token) {
         return token != null && token.length() <= MOST_TOKEN_CHARS ? token : null;
     }
-    private final List<Thread> captureThreads = new ArrayList<>();
-    private final List<String> liveTokens = Collections.synchronizedList(new ArrayList<>());
-    private final AtomicInteger liveRequests = new AtomicInteger();
-    private final AtomicInteger liveErrors = new AtomicInteger();
-    private AnalysisWindow liveWindow;
 
     // ---- options ----
     private JCheckBox optCount, optTransitions, optMonobit, optPoker, optRuns, optLongRun;
@@ -104,7 +113,8 @@ public class SequencerTool implements ToolModule {
     }
 
     @Override public void shutdown() {
-        capturing = false;
+        Capture c = capture;
+        if (c != null) c.stop();
     }
 
     // ---- the requests sent here, listed for live capture ----
@@ -142,8 +152,13 @@ public class SequencerTool implements ToolModule {
         baseRequest = r == null ? null : r.req();
         baseResponse = r == null ? null : r.resp();
         populateCombos(baseResponse);
-        startCaptureButton.setEnabled(baseRequest != null && baseService != null);
+        enableCapture();
     }
+
+    private boolean capturing() { return capture != null && capture.running; }
+
+    /** One that is running can be stopped, whatever has become of the request it was started from. */
+    private void enableCapture() { startCaptureButton.setEnabled(capturing() || baseRequest != null && baseService != null); }
 
     // ================================================================
     //  options tab
@@ -523,6 +538,7 @@ public class SequencerTool implements ToolModule {
         rManual = Ui.radio(I18n.t("Custom location:"), true);
         ButtonGroup g = new ButtonGroup();
         g.add(rCookie); g.add(rForm); g.add(rManual);
+        for (JRadioButton r : new JRadioButton[] { rCookie, rForm, rManual }) r.addActionListener(e -> chosen = r);
         rCookie.setEnabled(false);
         rManual.setEnabled(false);
         rForm.setEnabled(false);
@@ -570,15 +586,7 @@ public class SequencerTool implements ToolModule {
         List<String> cookies = new ArrayList<>();
         List<String> forms = new ArrayList<>();
         if (resp != null) {
-            for (String line : resp.headerLines()) {
-                int c = line.indexOf(':');
-                if (c > 0 && line.substring(0, c).trim().equalsIgnoreCase("Set-Cookie")) {
-                    String nv = line.substring(c + 1).trim();
-                    int semi = nv.indexOf(';');
-                    if (semi >= 0) nv = nv.substring(0, semi);
-                    if (!nv.isEmpty()) cookies.add(nv.trim());
-                }
-            }
+            cookies.addAll(cookies(resp));
             forms.addAll(formFields(resp.bodyText()));
         }
         cookieCombo.setModel(new DefaultComboBoxModel<>(cookies.toArray(new String[0])));
@@ -590,6 +598,8 @@ public class SequencerTool implements ToolModule {
         cookieCombo.setEnabled(hasCookies);
         rForm.setEnabled(hasForms);
         formCombo.setEnabled(hasForms);
+        // What was chosen stays chosen for each request that has it; with none selected there is nothing to say.
+        if (baseRequest != null) (chosen == rCookie && hasCookies || chosen == rForm && hasForms ? chosen : rManual).setSelected(true);
         // The custom location is offered once there is a request to take it from.
         if (rManual != null) rManual.setEnabled(baseRequest != null);
         // Why a choice is greyed, for whoever looks for the reason.
@@ -597,6 +607,21 @@ public class SequencerTool implements ToolModule {
         rCookie.setToolTipText(hasCookies ? null : why != null ? why : "The response sets no cookie");
         rForm.setToolTipText(hasForms ? null : why != null ? why : "The response has no form field");
         if (rManual != null) rManual.setToolTipText(baseRequest == null ? why : null);
+    }
+
+    /** The "name=value" of each cookie a response sets. */
+    private static List<String> cookies(HttpMessage resp) {
+        List<String> out = new ArrayList<>();
+        for (String line : resp.headerLines()) {
+            int c = line.indexOf(':');
+            if (c > 0 && line.substring(0, c).trim().equalsIgnoreCase("Set-Cookie")) {
+                String nv = line.substring(c + 1).trim();
+                int semi = nv.indexOf(';');
+                if (semi >= 0) nv = nv.substring(0, semi);
+                if (!nv.isEmpty()) out.add(nv.trim());
+            }
+        }
+        return out;
     }
 
     private static final Pattern NAME_ATTR = attrPattern("name");
@@ -652,69 +677,60 @@ public class SequencerTool implements ToolModule {
     }
 
     private void toggleCapture() {
-        if (capturing) {
-            stopCapture();
-        } else {
-            startCapture();
-        }
+        if (capturing()) stopCapture(capture); else startCapture();
     }
 
     private void startCapture() {
         if (baseRequest == null || baseService == null) return;
-        liveTokens.clear();
-        liveRequests.set(0);
-        liveErrors.set(0);
-        capturing = true;
+        Capture c = new Capture();
+        capture = c;
         startCaptureButton.setText(I18n.t("Stop live capture"));
 
         captureCounter++;
-        String id = "[live capture #" + captureCounter + ": "
-            + (baseService == null ? "?" : baseService.host()) + "]";
-        liveWindow = new AnalysisWindow("sequencer " + id, true);
-        liveWindow.setVisible(true);
+        c.window = new AnalysisWindow("sequencer [live capture #" + captureCounter + ": " + baseService.host() + "]", true);
+        c.window.setVisible(true);
 
         int threads = parseInt(threadsField.getText(), 5);
         final long throttle = parseInt(throttleField.getText(), 0);
 
         final HttpService svc = baseService;
         final HttpMessage req = baseRequest.copy();
-        final boolean useCookie = rCookie.isSelected();
-        final String cookieName = useCookie ? nameOf(stringOf(cookieCombo.getSelectedItem())) : null;
-        final String start = startDelim.getText();
-        final String end = endDelim.getText();
+        final Place place = place();
 
-        captureThreads.clear();
         for (int i = 0; i < Math.max(1, threads); i++) {
-            Thread t = new Thread(() -> captureLoop(svc, req, useCookie, cookieName, start, end, throttle),
-                "sequencer-capture-" + i);
+            Thread t = new Thread(() -> captureLoop(c, svc, req, place, throttle), "sequencer-capture-" + i);
             t.setDaemon(true);
-            captureThreads.add(t);
+            c.threads.add(t);
             t.start();
         }
         updateCaptureStatus();
     }
 
-    private void captureLoop(HttpService svc, HttpMessage req, boolean useCookie,
-                             String cookieName, String start, String end, long throttle) {
+    /** The place that is chosen on the screen. */
+    private Place place() {
+        JComboBox<String> from = rCookie.isSelected() ? cookieCombo : rForm.isSelected() ? formCombo : null;
+        if (from == null) return new Place(null, null, 0, startDelim.getText(), endDelim.getText());
+        String name = nameOf(stringOf(from.getSelectedItem()));
+        int nth = 0;
+        for (int i = 0; i < from.getSelectedIndex(); i++) if (nameOf(from.getItemAt(i)).equals(name)) nth++;
+        return new Place(from == cookieCombo ? name : null, from == formCombo ? name : null, nth, null, null);
+    }
+
+    private void captureLoop(Capture c, HttpService svc, HttpMessage req, Place place, long throttle) {
         HttpClient client = new HttpClient();
         HttpClient.Options opt = new HttpClient.Options();
         opt.updateContentLength = false;
         opt.session = ctx.sessions();
         opt.sessionTool = "sequencer";
-        while (capturing) {
-            if (liveTokens.size() >= MOST_TOKENS) { SwingUtilities.invokeLater(this::stopCapture); break; }
+        while (c.running) {
+            if (c.tokens.size() >= MOST_TOKENS) { SwingUtilities.invokeLater(() -> stopCapture(c)); break; }
             HttpClient.Result r = client.send(svc, req, opt);
             ctx.trafficLog().record("sequencer", svc, req, r.response);
-            liveRequests.incrementAndGet();
-            if (r.ok()) {
-                String token = capturable(extractToken(r.response, useCookie, cookieName, start, end));
-                if (token != null && !token.isEmpty()) {
-                    liveTokens.add(token);
-                    onTokenCaptured();
-                }
-            } else {
-                liveErrors.incrementAndGet();
-            }
+            if (!c.running) break;
+            c.requests.incrementAndGet();
+            String token = r.ok() ? capturable(place.tokenIn(r.response)) : null;
+            if (!r.ok()) c.errors.incrementAndGet();
+            onAnswer(c, token != null && !token.isEmpty() && c.keep(token));
             if (throttle > 0) {
                 try { Thread.sleep(throttle); }
                 catch (InterruptedException e) { Thread.currentThread().interrupt(); break; }
@@ -722,65 +738,59 @@ public class SequencerTool implements ToolModule {
         }
     }
 
-    private String extractToken(HttpMessage resp, boolean useCookie,
-                                String cookieName, String start, String end) {
-        if (resp == null) return null;
-        if (useCookie && cookieName != null && !cookieName.isEmpty()) {
-            for (String line : resp.headerLines()) {
-                int c = line.indexOf(':');
-                if (c > 0 && line.substring(0, c).trim().equalsIgnoreCase("Set-Cookie")) {
-                    String nv = line.substring(c + 1).trim();
-                    int semi = nv.indexOf(';');
-                    if (semi >= 0) nv = nv.substring(0, semi);
-                    int eq = nv.indexOf('=');
-                    if (eq > 0 && nv.substring(0, eq).trim().equals(cookieName)) {
-                        return nv.substring(eq + 1).trim();
-                    }
-                }
+    /** Where in a response the token is: in the cookie or the form field of this name, the nth of them from 0, or else between two expressions. */
+    record Place(String cookie, String field, int nth, String start, String end) {
+        String tokenIn(HttpMessage resp) {
+            if (resp == null) return null;
+            if (cookie != null) return named(cookies(resp), cookie, nth);
+            if (field != null) return named(formFields(resp.bodyText()), field, nth);
+            String text = Bytes.str(resp.raw());
+            int from = 0;
+            if (start != null && !start.isEmpty()) {
+                int s = text.indexOf(start);
+                if (s < 0) return null;
+                from = s + start.length();
             }
+            int to;
+            if (end != null && !end.isEmpty()) {
+                to = text.indexOf(end, from);
+                if (to < 0) return null;
+            } else {
+                to = text.length();
+            }
+            if (to <= from) return null;
+            return text.substring(from, to);
+        }
+
+        /** The value of the nth "name=value" with this name, or null. */
+        private static String named(List<String> pairs, String name, int nth) {
+            for (String nv : pairs) if (nv.indexOf('=') >= 0 && nameOf(nv).equals(name) && nth-- == 0) return nv.substring(nv.indexOf('=') + 1).trim();
             return null;
         }
-        // delimiter-based extraction
-        String text = Bytes.str(resp.raw());
-        int from = 0;
-        if (start != null && !start.isEmpty()) {
-            int s = text.indexOf(start);
-            if (s < 0) return null;
-            from = s + start.length();
-        }
-        int to;
-        if (end != null && !end.isEmpty()) {
-            to = text.indexOf(end, from);
-            if (to < 0) return null;
-        } else {
-            to = text.length();
-        }
-        if (to <= from) return null;
-        return text.substring(from, to);
     }
 
-    private void onTokenCaptured() {
-        final int count = liveTokens.size();
+    private void onAnswer(Capture c, boolean kept) {
+        final int count = c.tokens.size();
         SwingUtilities.invokeLater(() -> {
+            if (!c.running) return;   // the last of it was analysed when it was stopped
             updateCaptureStatus();
-            if (liveWindow != null && (count % 20 == 0 || count < 20)) {
-                liveWindow.setTokens(new ArrayList<>(liveTokens));
-            }
+            if (kept && (count % 20 == 0 || count < 20)) c.window.setTokens(new ArrayList<>(c.tokens));
         });
     }
 
-    private void stopCapture() {
-        capturing = false;
+    private void stopCapture(Capture c) {
+        if (!c.running) return;
+        c.stop();
         startCaptureButton.setText(I18n.t("Start live capture"));
-        for (Thread t : captureThreads) t.interrupt();
-        captureThreads.clear();
-        if (liveWindow != null) liveWindow.setTokens(new ArrayList<>(liveTokens));
+        enableCapture();
+        for (Thread t : c.threads) t.interrupt();
+        c.window.setTokens(new ArrayList<>(c.tokens));
         updateCaptureStatus();
     }
 
     private void updateCaptureStatus() {
-        captureStatus.setText("live capture (" + liveTokens.size() + " tokens)   requests: "
-            + liveRequests.get() + "   errors: " + liveErrors.get());
+        captureStatus.setText("live capture (" + capture.tokens.size() + " tokens)   requests: "
+            + capture.requests.get() + "   errors: " + capture.errors.get());
     }
 
     // ================================================================
@@ -814,11 +824,11 @@ public class SequencerTool implements ToolModule {
         }
 
         /** One analysis runs at a time; a request that arrives meanwhile is answered by one more run when it ends, on the newest tokens. */
-        private final java.util.concurrent.atomic.AtomicBoolean analysing = new java.util.concurrent.atomic.AtomicBoolean();
-        private volatile boolean again;
+        private boolean analysing, again;   // the event thread's
 
         private void recompute() {
-            if (!analysing.compareAndSet(false, true)) { again = true; return; }
+            if (analysing) { again = true; return; }
+            analysing = true;
             final List<String> snapshot = new ArrayList<>(tokens);
             new Thread(() -> {
                 try {
@@ -839,8 +849,10 @@ public class SequencerTool implements ToolModule {
                     SwingUtilities.invokeLater(() ->
                             summaryArea.setText("analysis failed: " + e.getMessage()));
                 } finally {
-                    analysing.set(false);
-                    if (again) { again = false; recompute(); }
+                    SwingUtilities.invokeLater(() -> {
+                        analysing = false;
+                        if (again) { again = false; recompute(); }
+                    });
                 }
             }, "sequencer-analysis").start();
         }
