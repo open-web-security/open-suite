@@ -229,7 +229,11 @@ public final class InterfacePages {
             boolean wantDark = Theme.isDark(choice);
             Runnable save = () -> {
                 s.set("ui.theme", choice);
-                try { java.util.prefs.Preferences.userRoot().node("osertsuite.v1").put("ui.theme", choice); } catch (Exception ignore) { }
+                try {
+                    java.util.prefs.Preferences n = java.util.prefs.Preferences.userRoot().node("osertsuite.v1");
+                    n.put("ui.theme", choice);
+                    n.flush();   // the application started again reads it, maybe before this one has ended
+                } catch (Exception ignore) { }
             };
             if (wantDark == Theme.dark) { save.run(); return; }   // it looks the same: nothing to restart for
             osertsuite.ui.Restart.ask(button, ctx, "the " + (wantDark ? "dark" : "light") + " theme", () -> {

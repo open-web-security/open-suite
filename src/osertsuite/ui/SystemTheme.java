@@ -14,7 +14,7 @@ import java.util.regex.Pattern;
  *
  * <p>Java does not say, so each system is asked with the command it comes with: the registry on Windows, the defaults on
  * macOS, and on Linux the desktop portal, then GNOME's own setting, then the name of the theme in use. A command that is
- * missing, fails or does not answer in time says nothing, and a desktop that says nothing is taken as dark.
+ * missing or does not answer in time says nothing, and a desktop that says nothing is taken as dark.
  */
 final class SystemTheme {
     private SystemTheme() {}
@@ -44,9 +44,11 @@ final class SystemTheme {
         Boolean said = portal(ask("gdbus", "call", "--session", "--dest", "org.freedesktop.portal.Desktop",
                 "--object-path", "/org/freedesktop/portal/desktop", "--method", "org.freedesktop.portal.Settings.Read",
                 "org.freedesktop.appearance", "color-scheme"));
-        if (said == null) said = gnome(ask("gsettings", "get", "org.gnome.desktop.interface", "color-scheme"));
-        if (said == null) said = named(shownTheme(), () -> ask("gsettings", "get", "org.gnome.desktop.interface", "gtk-theme"));
-        return said;
+        if (said != null) return said;
+        String scheme = ask("gsettings", "get", "org.gnome.desktop.interface", "color-scheme");
+        said = gnome(scheme);
+        // A gsettings that is missing or did not answer is not asked again: the first window waits for this.
+        return said != null ? said : named(shownTheme(), () -> scheme == null ? null : ask("gsettings", "get", "org.gnome.desktop.interface", "gtk-theme"));
     }
 
     /** The theme's name as the desktop gives it to every X application (XSETTINGS), which Java reads; null when it gives none. */
