@@ -73,9 +73,10 @@ final class ScanCheckControls implements LibraryExtras {
         return checks.status(name).switchedOff() && !enabled.isEnabled(name, text) ? name + "  off" : name;
     }
 
-    @Override public void saved(String name, String text) {
-        // Saved from here, so a check that was on stays on as this text; a new name is a new script, and off.
-        enabled.repin(name, text);
+    @Override public void saved(String name, String text, boolean known) {
+        // Saved from here, so a check that was on stays on as this text; a new name is a new script, and off,
+        // also where it takes the place of one that was on.
+        if (known) enabled.repin(name, text); else enabled.disable(name);
         checks.libraryChanged(name);
     }
 

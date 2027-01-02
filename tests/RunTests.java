@@ -435,6 +435,7 @@ public final class RunTests {
         new osertsuite.proxy.ProxyStateTest().run();
         new osertsuite.ui.WindowSnapTest().run();
         new osertsuite.extensions.ScriptLibraryCheckTest().run();
+        new osertsuite.extensions.ScriptLibraryTest().run();
         new osertsuite.extensions.ScriptRuntimeTest().run();
         new osertsuite.extensions.ScanCheckTabTest().run();
         new osertsuite.ui.StartupDialogOpenTest().run();
