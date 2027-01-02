@@ -91,6 +91,8 @@ public class WebSocketTab extends JPanel {
     private final MessageEditor editor;
     /** The chosen history row, read-only, under the table. */
     private final MessageEditor viewer;
+    /** The history row the viewer has. */
+    private FrameState viewed;
     private final HistoryModel model = new HistoryModel();
     private final JTable table = new JTable(model);
     private final javax.swing.table.TableRowSorter<HistoryModel> sorter = new javax.swing.table.TableRowSorter<>(model);
@@ -126,14 +128,19 @@ public class WebSocketTab extends JPanel {
     private volatile InputStream in;
     private volatile OutputStream out;
     private volatile boolean connected;
-    private volatile boolean closedByUser;
+    /** Held while the connection is taken up or given up, so that one begun before is never taken up after. */
+    private final Object turn = new Object();
+    /** Counts connections begun and given up: one that is being opened is wanted only while this stands where it did when it began. */
+    private int attempt;
+    /** The socket of the connection being opened. */
+    private Socket opening;
+    /** How long a server may send nothing while a connection is being opened, over TLS or not. */
+    static volatile int handshakeMs = 15_000;
 
     /** The relay this tab is attached to, instead of owning a connection, or null. */
     private volatile WebSocketConnection attached;
     /** The proxy connection we created with Edit connection > Create new connection, to keep it live. */
     private volatile WebSocketConnection createdByUs;
-    /** Last history row auto-selected by Select next message received. */
-    private int lastAutoSelected = -1;
 
     /** The handshake this connection used, for Edit connection to show and reconnect with. */
     private String handshakeHost = "";
@@ -194,6 +201,8 @@ public class WebSocketTab extends JPanel {
         table.getSelectionModel().addListSelectionListener(e -> {
             if (e.getValueIsAdjusting()) return;
             FrameState f = selectedFrame();
+            if (f == viewed) return;   // the same row, moved by others: what is marked in it stays marked
+            viewed = f;
             if (f != null) viewer.setMessage(service(), new HttpMessage(f.payload == null ? new byte[0] : f.payload));
         });
         table.addMouseListener(new java.awt.event.MouseAdapter() {
@@ -501,7 +510,19 @@ public class WebSocketTab extends JPanel {
     }
 
     /** Connect now, blocking the calling thread; the tab's own button uses a worker. */
-    void connectNow() { connect(); }
+    void connectNow() {
+        Asked a = begin();
+        if (a != null) open(a);
+    }
+
+    /** Connect on a thread of its own. What is asked for after this, even at once, is what counts. */
+    private void connect() {
+        Asked a = begin();
+        if (a == null) return;
+        Thread t = new Thread(() -> open(a), "ws-connect");
+        t.setDaemon(true);
+        t.start();
+    }
 
     // ---------------- send ----------------
 
@@ -533,7 +554,8 @@ public class WebSocketTab extends JPanel {
                 try { writeFrame(o, opcode, p); }
                 catch (IOException e) {
                     String why = "Send failed: " + message(e);
-                    onEdt(() -> { if (out == o && !closedByUser) { status.setText(why); ended(why); } });
+                    // The reader tells the end: the server may have said why before it stopped taking messages.
+                    onEdt(() -> { if (out == o) status.setText(why); });
                 }
             });
             addFrame("→", opcode, p, true);
@@ -594,11 +616,21 @@ public class WebSocketTab extends JPanel {
 
     /** Close the connection from this side, or leave the attached relay. */
     public void disconnect() {
-        closedByUser = true;
+        synchronized (turn) { giveUp(); }
+        onEdt(this::showDisconnected);
+    }
+
+    /** Leave the connection there is, and any that is being opened. Called with the turn held. */
+    private void giveUp() {
+        attempt++;
+        closeQuietly(opening);
+        opening = null;
         WebSocketConnection relay = attached;
         if (relay != null) {
             attached = null;
             // We don't close the proxy's own relay here; just stop attaching.
+            if (following != null) ctx.wsStore().removeListener(following);
+            following = null;
         } else {
             // The Close frame is written after any sends still queued, then the
             // socket is closed, all off the event thread. A server that has
@@ -620,29 +652,51 @@ public class WebSocketTab extends JPanel {
                     closeQuietly(s);
                 }
             });
-            Thread watch = new Thread(() -> {
-                try { bye.get(2, java.util.concurrent.TimeUnit.SECONDS); }
-                catch (Exception e) { closeQuietly(s); }
-            }, "ws-disconnect");
-            watch.setDaemon(true);
-            watch.start();
+            cutOff(s, bye);
         }
-        onEdt(this::showDisconnected);
     }
 
-    private void connect() {
-        // Remember what was asked for, so Edit connection can show it and reconnect with changes.
+    /** Give a socket two seconds to be closed, and then cut it off. */
+    private static void cutOff(Socket s, java.util.concurrent.Future<?> closing) {
+        Thread watch = new Thread(() -> {
+            try { closing.get(2, java.util.concurrent.TimeUnit.SECONDS); }
+            catch (Exception e) {
+                // Closing a TLS socket waits for a write that is stuck in it, unless the socket is not to linger.
+                try { if (s != null) s.setSoLinger(true, 0); } catch (IOException gone) { }
+                closeQuietly(s);
+            }
+        }, "ws-disconnect");
+        watch.setDaemon(true);
+        watch.start();
+    }
+
+    /** A connection as it was asked for: what is set for the tab after that is not for this one. */
+    private record Asked(int attempt, URI uri, List<String[]> headers, String subprotocols) {}
+
+    /** Leave the connection there is, for one to the tab's URL; null when that is not one. */
+    private Asked begin() {
         URI uri = webSocketUri(urlField.getText());
         if (uri == null) {
             onEdt(() -> status.setText(I18n.t("Enter a ws:// or wss:// URL with a host")));
-            return;
+            return null;
         }
-        disconnect();   // clear any old connection first
-        attached = null;
+        final int mine;
+        synchronized (turn) {
+            giveUp();   // any old connection first
+            mine = attempt;
+        }
         onEdt(() -> {
+            if (!wanted(mine)) return;
+            refreshConnectionControls();
             send.setEnabled(false);
             toggle.setEnabled(false);
         });
+        return new Asked(mine, uri, handshakeExtraHeaders, handshakeSubprotocols);
+    }
+
+    private void open(Asked asked) {
+        final int mine = asked.attempt();
+        final URI uri = asked.uri();
         Socket opened = null;
         try {
             String scheme = uri.getScheme().toLowerCase(Locale.ROOT);
@@ -658,8 +712,11 @@ public class WebSocketTab extends JPanel {
             if (refused != null) throw new java.io.IOException(refused);
             // The suite's own connect path: proxy, SOCKS, DNS overrides, TLS,
             // client certificates and SNI all come from here.
-            opened = HttpClient.openSocket(new HttpService(connectHost, port, secure), 15_000, 0);
-            opened.setSoTimeout(0);
+            opened = HttpClient.openSocket(new HttpService(connectHost, port, secure), 15_000, handshakeMs);
+            synchronized (turn) {
+                if (mine != attempt) { closeQuietly(opened); return; }
+                opening = opened;
+            }
             InputStream input = new BufferedInputStream(opened.getInputStream());
             OutputStream output = new BufferedOutputStream(opened.getOutputStream());
 
@@ -678,14 +735,14 @@ public class WebSocketTab extends JPanel {
             request.append("Connection: Upgrade\r\n");
             request.append("Sec-WebSocket-Key: ").append(key).append("\r\n");
             request.append("Sec-WebSocket-Version: 13\r\n");
-            if (!handshakeSubprotocols.isBlank()) {
-                request.append("Sec-WebSocket-Protocol: ").append(handshakeSubprotocols).append("\r\n");
+            if (!asked.subprotocols().isBlank()) {
+                request.append("Sec-WebSocket-Protocol: ").append(asked.subprotocols()).append("\r\n");
             }
-            for (String[] h : handshakeExtraHeaders) {
+            for (String[] h : asked.headers()) {
                 if (h.length >= 2 && !h[0].isBlank()) request.append(h[0].trim()).append(": ").append(h[1].trim()).append("\r\n");
             }
             request.append("\r\n");
-            output.write(request.toString().getBytes(StandardCharsets.US_ASCII));
+            output.write(request.toString().getBytes(StandardCharsets.ISO_8859_1));
             output.flush();
             lastHandshakeRequest = request.toString();
             handshakeHost = connectHost;
@@ -693,7 +750,9 @@ public class WebSocketTab extends JPanel {
             handshakeSecure = secure;
             handshakePath = path;
 
-            String head = readHead(input);
+            String head;
+            try { head = readHead(input); }
+            catch (java.net.SocketTimeoutException e) { throw new IOException("the server did not answer the handshake"); }
             Map<String, String> headers = headers(head);
             String first = head.substring(0, head.indexOf("\r\n"));
             if (!first.matches("HTTP/\\d(?:\\.\\d)? 101(?: .*)?")) {
@@ -705,22 +764,28 @@ public class WebSocketTab extends JPanel {
                 throw new IOException("the server's Sec-WebSocket-Accept did not match");
             }
 
-            socket = opened;
-            in = input;
-            out = output;
-            closedByUser = false;
+            opened.setSoTimeout(0);
+            synchronized (turn) {
+                if (mine != attempt) { closeQuietly(opened); return; }
+                opening = null;
+                socket = opened;
+                in = input;
+                out = output;
+            }
             int id = WebSocketConnection.nextId();
             onEdt(() -> {
+                if (in != input) return;
                 connected = true;
                 ownId = id;
                 refreshConnectionControls();
             });
-            Thread reader = new Thread(() -> readLoop(input), "ws-reader");
+            Thread reader = new Thread(() -> readLoop(input, output), "ws-reader");
             reader.setDaemon(true);
             reader.start();
         } catch (Exception e) {
             closeQuietly(opened);
             onEdt(() -> {
+                if (!wanted(mine)) return;   // another was asked for meanwhile, or none
                 connected = false;
                 status.setText("Could not connect: " + message(e));
                 refreshConnectionControls();
@@ -728,24 +793,27 @@ public class WebSocketTab extends JPanel {
         }
     }
 
-    private void readLoop(InputStream input) {
+    private boolean wanted(int mine) { synchronized (turn) { return mine == attempt; } }
+
+    /** Read one connection to its end. Once the tab has left it, or has another, nothing of it reaches the tab. */
+    private void readLoop(InputStream input, OutputStream output) {
         ByteArrayOutputStream partial = new ByteArrayOutputStream();
         int partialOpcode = -1;
         try {
             WebSocketFrame f;
-            while (!closedByUser && (f = WebSocketFrame.read(input)) != null) {
+            while ((f = WebSocketFrame.read(input)) != null && in == input) {
                 switch (f.opcode) {
                     case 0x0 -> {
                         if (partialOpcode >= 0) {
                             if ((long) partial.size() + f.payload.length > MAX_MESSAGE) {
                                 // A message whose fragments add up past the limit is not held: close as RFC 6455 says (1009, too big).
-                                try { writeFrame(0x8, new byte[]{0x03, (byte) 0xF1}); } catch (IOException ignored) { }
-                                onEdt(() -> ended("Closed (1009 message too big)"));
+                                try { writeFrame(output, 0x8, new byte[]{0x03, (byte) 0xF1}); } catch (IOException ignored) { }
+                                ended(input, "Closed (1009 message too big)");
                                 return;
                             }
                             partial.writeBytes(f.payload);
                             if (f.fin) {
-                                emit(partialOpcode, partial.toByteArray(), false);
+                                emit(input, partialOpcode, partial.toByteArray());
                                 partial.reset();
                                 partialOpcode = -1;
                             }
@@ -753,7 +821,7 @@ public class WebSocketTab extends JPanel {
                     }
                     case 0x1, 0x2 -> {
                         if (f.fin) {
-                            emit(f.opcode, f.payload, false);
+                            emit(input, f.opcode, f.payload);
                         } else {
                             partial.reset();
                             partial.writeBytes(f.payload);
@@ -767,28 +835,27 @@ public class WebSocketTab extends JPanel {
                                 ? new String(f.payload, 2, f.payload.length - 2, StandardCharsets.UTF_8) : "";
                         String why = "Closed" + (code == 0 ? "" : " (" + code
                                 + (reason.isEmpty() ? "" : " " + reason) + ")");
-                        try { writeFrame(0x8, f.payload); } catch (IOException ignored) { }
-                        emit(0x8, f.payload, false);
-                        onEdt(() -> ended(why));
+                        emit(input, 0x8, f.payload);
+                        try { writeFrame(output, 0x8, f.payload); } catch (IOException ignored) { }
+                        ended(input, why);
                         return;
                     }
                     case 0x9 -> {
-                        try { writeFrame(0xA, f.payload); } catch (IOException ignored) { }
+                        try { writeFrame(output, 0xA, f.payload); } catch (IOException ignored) { }
                     }
                     default -> {
                         // Pong, and any opcode the server should not have sent, is shown as it came.
                     }
                 }
             }
-            if (!closedByUser) onEdt(() -> ended("Connection closed"));
+            ended(input, "Connection closed");
         } catch (Exception e) {
-            if (!closedByUser) onEdt(() -> ended("Connection lost: " + message(e)));
+            ended(input, "Connection lost: " + message(e));
         }
     }
 
-    private void emit(int opcode, byte[] payload, boolean manuallyGenerated) {
-        onEdt(() -> addFrame("←", opcode, payload, manuallyGenerated));
-    }
+    private void emit(InputStream from, int opcode, byte[] payload) { onEdt(() -> { if (in == from) addFrame("←", opcode, payload, false); }); }
+    private void ended(InputStream from, String why) { onEdt(() -> { if (in == from) ended(why); }); }
 
     private void addFrame(String direction, int opcode, byte[] payload, boolean manuallyGenerated) {
         FrameState f = new FrameState(direction, opcode, System.currentTimeMillis(),
@@ -798,25 +865,22 @@ public class WebSocketTab extends JPanel {
         model.frames.add(f);
         long held = 0;
         for (FrameState k : model.frames) held += k.payload == null ? 0 : k.payload.length;
-        while (model.frames.size() > 1 && (model.frames.size() > MAX_FRAMES || held > MAX_HISTORY_BYTES)) {
-            FrameState gone = model.frames.remove(0);
+        int row = model.frames.size() - 1;
+        model.fireTableRowsInserted(row, row);   // the row that is selected stays selected
+        int old = 0;
+        while (row - old > 0 && (row - old + 1 > MAX_FRAMES || held > MAX_HISTORY_BYTES)) {
+            FrameState gone = model.frames.get(old++);
             held -= gone.payload == null ? 0 : gone.payload.length;
         }
-        model.fireTableDataChanged();
-        int row = model.frames.size() - 1;
+        if (old > 0) {
+            model.frames.subList(0, old).clear();
+            model.fireTableRowsDeleted(0, old - 1);
+            row -= old;
+        }
         int view = row < 0 ? -1 : table.convertRowIndexToView(row);
         if (view >= 0) table.scrollRectToVisible(table.getCellRect(view, 0, true));
         // Automatically select the next message that is received in the history table.
-        if (nextReceived.isSelected() && "←".equals(direction) && row != lastAutoSelected && view >= 0) {
-            lastAutoSelected = row;
-            table.setRowSelectionInterval(view, view);
-        }
-    }
-
-    private void writeFrame(int opcode, byte[] payload) throws IOException {
-        OutputStream o = out;
-        if (o == null) throw new IOException("not connected");
-        writeFrame(o, opcode, payload);
+        if (nextReceived.isSelected() && "←".equals(direction) && view >= 0) table.setRowSelectionInterval(view, view);
     }
 
     private void writeFrame(OutputStream o, int opcode, byte[] payload) throws IOException {
@@ -840,9 +904,13 @@ public class WebSocketTab extends JPanel {
         socket = null;
         in = null;
         out = null;
-        if (s != null) {
-            try { s.close(); } catch (IOException ignored) { }
-        }
+        if (s == null) return;
+        // Off the event thread, as a write may be stuck in it.
+        java.util.concurrent.FutureTask<Void> closing = new java.util.concurrent.FutureTask<>(() -> closeQuietly(s), null);
+        Thread t = new Thread(closing, "ws-close");
+        t.setDaemon(true);
+        t.start();
+        cutOff(s, closing);
     }
 
     private static void closeQuietly(Socket s) {
@@ -857,29 +925,32 @@ public class WebSocketTab extends JPanel {
     /** Attach to a live proxy relay: frames are injected into it; used by Send to Repeater. */
     void attachLive(WebSocketConnection c) {
         if (c == null) return;
-        disconnect();
-        attached = c;
-        connected = true;
-        closedByUser = false;
-        urlField.setText(c.webSocketUrl());
+        synchronized (turn) {
+            giveUp();
+            attached = c;
+        }
+        useHandshakeOf(c);   // for a connection of the tab's own to the same place, once it has left this one
+        ownId = 0;
         follow(c);
         onEdt(this::refreshConnectionControls);
     }
+
+    private WebSocketStore.Listener following;
 
     /** Set while this tab injects a frame, so the copy the relay records is not shown twice. */
     private final ThreadLocal<Boolean> injecting = new ThreadLocal<>();
 
     /**
      * Show every message on an attached connection in History:
-     * the browser's and the server's as well as this tab's own. The
-     * listener leaves once the tab is no longer attached to that connection.
+     * the browser's and the server's as well as this tab's own, until the
+     * tab leaves that connection.
      */
     private void follow(WebSocketConnection c) {
         WebSocketStore store = ctx.wsStore();
         if (store == null) return;
-        store.addListener(new WebSocketStore.Listener() {
+        store.addListener(following = new WebSocketStore.Listener() {
             @Override public void messageAdded(WebSocketMessage m) {
-                if (attached != c) { store.removeListener(this); return; }
+                if (attached != c) return;
                 if (m.connectionId != c.id || Boolean.TRUE.equals(injecting.get())) return;
                 if (m.op != WebSocketMessage.Op.TEXT && m.op != WebSocketMessage.Op.BINARY) return;
                 int opcode = m.op == WebSocketMessage.Op.TEXT ? 1 : 2;
@@ -894,15 +965,15 @@ public class WebSocketTab extends JPanel {
     void reconnectNow() {
         WebSocketConnection relay = attached;
         if (relay != null && relay.isOpen()) { refreshConnectionControls(); return; }
-        if (relay != null) useHandshakeOf(relay);
         attached = null;
         if (webSocketUri(urlField.getText()) == null) { refreshConnectionControls(); selectWebSocket(); return; }
-        new Thread(this::connect, "ws-connect").start();
+        connect();
     }
 
     /** Take a proxy connection's URL and headers for this tab's own connections, as Clone does. */
     private void useHandshakeOf(WebSocketConnection c) {
         urlField.setText(c.webSocketUrl());
+        handshakeSubprotocols = "";   // those of the connection before are not this one's
         List<String[]> extra = new ArrayList<>();
         HttpMessage h = c.handshakeRequest();
         if (h != null) {
@@ -1013,7 +1084,7 @@ public class WebSocketTab extends JPanel {
             disconnect();
             attached = null;
             useHandshakeOf(rows.get(r));
-            new Thread(this::connect, "ws-connect").start();
+            connect();
         });
         attach.addActionListener(e -> {
             int r = list.getSelectedRow();
@@ -1025,7 +1096,7 @@ public class WebSocketTab extends JPanel {
                 disconnect();
                 attached = null;
                 useHandshakeOf(w);
-                new Thread(this::connect, "ws-connect").start();
+                connect();
             }
         });
 
@@ -1048,15 +1119,19 @@ public class WebSocketTab extends JPanel {
     private void newWebSocket() {
         String start = urlField.getText().isBlank() ? suggestedUrl : urlField.getText();
         JTextField wsUrl = Ui.field(start == null || start.isBlank() ? "wss://" : start);
-        JTextField extra = Ui.field(joinHeaders(handshakeExtraHeaders));
+        // A line for each: a value may have commas in it, as User-Agent and Accept-Language do.
+        JTextArea extra = new JTextArea(joinHeaders(handshakeExtraHeaders), 4, 48);
+        extra.setFont(Ui.MONO);
         JTextField protocols = Ui.field(handshakeSubprotocols);
-        JPanel form = new JPanel(new GridLayout(0, 1, 0, 4));
+        JPanel form = new JPanel();
+        form.setLayout(new BoxLayout(form, BoxLayout.Y_AXIS));
         form.add(Ui.label("URL"));
         form.add(wsUrl);
-        form.add(Ui.label(I18n.t("Extra handshake headers (Name: value, comma-separated)")));
-        form.add(extra);
+        form.add(Ui.label(I18n.t("Extra handshake headers (Name: value, one to a line)")));
+        form.add(Ui.scroll(extra));
         form.add(Ui.label(I18n.t("Sec-WebSocket-Protocol (comma-separated)")));
         form.add(protocols);
+        for (Component c : form.getComponents()) ((JComponent) c).setAlignmentX(LEFT_ALIGNMENT);
         Object[] options = {"Cancel", "Connect"};
         int chosen = JOptionPane.showOptionDialog(this, form, I18n.t("New WebSocket"), JOptionPane.DEFAULT_OPTION,
                 JOptionPane.PLAIN_MESSAGE, null, options, options[1]);
@@ -1070,13 +1145,13 @@ public class WebSocketTab extends JPanel {
         urlField.setText(wsUrl.getText().trim());
         handshakeExtraHeaders = parseExtraHeaders(extra.getText());
         handshakeSubprotocols = protocols.getText().trim();
-        new Thread(this::connect, "ws-connect").start();
+        connect();
     }
 
     private static List<String[]> parseExtraHeaders(String text) {
         List<String[]> out = new ArrayList<>();
         if (text == null || text.isBlank()) return out;
-        for (String part : text.split(",")) {
+        for (String part : text.split("\\R")) {
             int colon = part.indexOf(':');
             if (colon <= 0) continue;
             out.add(new String[]{part.substring(0, colon).trim(), part.substring(colon + 1).trim()});
@@ -1087,7 +1162,7 @@ public class WebSocketTab extends JPanel {
     private static String joinHeaders(List<String[]> headers) {
         StringBuilder b = new StringBuilder();
         for (String[] h : headers) {
-            if (b.length() > 0) b.append(", ");
+            if (b.length() > 0) b.append('\n');
             b.append(h[0]).append(": ").append(h.length > 1 ? h[1] : "");
         }
         return b.toString();

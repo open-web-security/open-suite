@@ -300,6 +300,7 @@ public final class RunTests {
         new osertsuite.race.h2.H2RaceTest().run();
         new osertsuite.race.SinglePacketH2Test().run();
         new osertsuite.repeater.WebSocketTabTest().run();
+        new osertsuite.repeater.WebSocketTabConnectionTest().run();
         new osertsuite.target.LinkFinderTest().run();
         new osertsuite.intruder.AttackFileTest().run();
         new osertsuite.intruder.AttackFilterTest().run();
