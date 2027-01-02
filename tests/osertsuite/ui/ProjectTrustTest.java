@@ -56,6 +56,22 @@ public final class ProjectTrustTest {
             }
         });
 
+        Harness.test("the tools are told whether the file they are put back from is trusted", () -> {
+            SuiteContext ctx = new SuiteContext();
+            Settings s = ctx.settings();
+            try {
+                for (boolean trust : new boolean[]{false, true}) {
+                    s.setBool(StateIO.ALWAYS_TRUST, trust);
+                    StateIO.applySettings(ctx, new LinkedHashMap<>(Map.of(StateIO.INSTALL_ID, "of another installation")), null);
+                    Expect.equal(ctx.projectTrusted(), trust, "with trust as the default: " + trust);
+                }
+            } finally {
+                StateIO.closeProject(ctx);
+                s.remove(StateIO.ALWAYS_TRUST);
+                osertsuite.core.HttpClient.setGate(null);
+            }
+        });
+
         Harness.test("a block travels with the project only while its override switch is on", () -> {
             java.util.Map<String, String> all = new java.util.LinkedHashMap<>();
             all.put("socks.host", "10.0.0.1");

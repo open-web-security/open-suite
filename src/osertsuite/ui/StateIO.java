@@ -768,7 +768,9 @@ public final class StateIO {
     static void applySettings(SuiteContext ctx, java.util.Map<String, String> settings,
                                       osertsuite.session.SessionManager.State session) {
         rememberUserSettings(ctx.settings());
-        if (trusted(ctx, settings)) {
+        boolean trusted = trusted(ctx, settings);
+        ctx.setProjectTrusted(trusted);   // for the tools, whose states are put back after this
+        if (trusted) {
             // The mark of the installation that saved it is theirs, not ours.
             // A block the file does not override is left out, so this user's own values for it stand.
             java.util.Map<String, String> all = settings == null ? null : projectSettings(settings);

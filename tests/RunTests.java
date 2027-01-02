@@ -288,6 +288,7 @@ public final class RunTests {
         new osertsuite.ui.PrettyPrintNestingTest().run();
         new osertsuite.repeater.RepeaterTabsTest().run();
         new osertsuite.repeater.RepeaterGroupsTest().run();
+        new osertsuite.repeater.RepeaterToolTest().run();
         new osertsuite.repeater.GroupSendTest().run();
         new osertsuite.repeater.ResponseDiffTest().run();
         new osertsuite.repeater.RepeaterCancelTest().run();
