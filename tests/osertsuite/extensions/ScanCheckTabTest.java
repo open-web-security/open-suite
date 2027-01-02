@@ -108,6 +108,26 @@ public final class ScanCheckTabTest {
             Expect.equal(p.table().getValueAt(0, 0), false, "and unticked");
         }));
 
+        Harness.test("a check that takes the name of one that is on is off, and the editor follows a check that was written outside", () -> {
+            if (java.awt.GraphicsEnvironment.isHeadless()) return;   // it asks
+            inHome((ctx, dir) -> {
+                write(dir, "on", GOOD);
+                write(dir, "off", GOOD + "\n// never ticked");
+                Tab t = panel(ctx);
+                ScriptLibraryPanel p = t.panel();
+                onEdt(() -> { p.reveal("on"); p.toggleSelected(); p.reveal("off"); });
+                write(dir, "off", GOOD + "\n// never ticked, longer");
+                onEdt(() -> refresh(t));
+                Expect.isTrue(p.editor().getText().endsWith("longer"), "what was written outside is in the editor");
+                javax.swing.JTextField name = osertsuite.testkit.Screen.onEdt(() -> { var all = osertsuite.testkit.Screen.all(p, javax.swing.JTextField.class); return all.get(all.size() - 1); });
+                onEdt(() -> name.setText("on"));
+                osertsuite.testkit.Screen.inDialog(p, "Save", ask -> osertsuite.testkit.Screen.press(ask, javax.swing.UIManager.getString("OptionPane.yesButtonText")));
+                Expect.equal(p.table().getRowCount(), 1, "one took the place of the other");
+                Expect.equal(p.table().getValueAt(0, 0), false, "and is not switched on by its name");
+                Expect.isFalse(ctx.scanChecks().enabled().isEnabled("on", p.editor().getText()), "nor in the stored set");
+            });
+        });
+
         Harness.test("a file rewritten outside with the same time but another size still reads as off", () -> inHome((ctx, dir) -> {
             write(dir, "chk", GOOD);
             Path file = dir.resolve("chk.java");

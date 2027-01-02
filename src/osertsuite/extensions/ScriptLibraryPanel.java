@@ -43,18 +43,22 @@ public final class ScriptLibraryPanel extends JPanel {
     private final List<Script> scripts = new ArrayList<>();
     private final DefaultTableModel model;
     private final JTable table;
-    private boolean loading;                   // rows are being filled in: a changed tick is not the user's
+    private boolean loading;                   // rows are being filled in or picked by the panel: a changed tick or selection is not the user's
     private final JPanel right = new JPanel(new BorderLayout());
     private final JTextArea editor = new JTextArea();
     private final JTextField nameField = Ui.field("");
     private final JComboBox<String> functionBox;
     private Script editing;
     private boolean editorOpen;                 // the editor is up (on a script, or on a new one), not the empty state
+    private String openedName = "", openedText = "";   // what the editor was opened with, to know what would be lost
+    private Object openedFunction;
     private final java.util.function.BiFunction<ScriptKind, String, List<String>> checker;   // null: no Check; a null result: not for this kind
     private final LibraryExtras extras;
     private final ScriptLibrary files;          // the folder of the one kind this panel shows, or null when it shows every kind
     private final Map<Path, Cached> texts = new HashMap<>();   // each script as last read: the ticks and Run never read its file again
     private final JTextArea checkResult = Ui.note("");
+    private final JLabel signature = Ui.label("");
+    private final JButton check = Ui.button(I18n.t("Check"), I18n.t("compile the script and list its errors"));
     private final JButton edit, duplicate, export, delete;
 
     public static Path root() { return ScriptKind.root(); }
@@ -97,6 +101,9 @@ public final class ScriptLibraryPanel extends JPanel {
         String[] fnames = new String[ScriptKind.values().length];
         for (int i = 0; i < fnames.length; i++) fnames[i] = ScriptKind.values()[i].label;
         functionBox = Ui.combo(fnames);
+        signature.setFont(Ui.MONO);
+        signature.setForeground(Theme.MUTED);
+        functionBox.addActionListener(e -> functionChosen());
 
         // Header: heading + blurb; GitHub + help on the right.
         JPanel head = new JPanel(new BorderLayout());
@@ -122,6 +129,7 @@ public final class ScriptLibraryPanel extends JPanel {
         duplicate.getAccessibleContext().setAccessibleName("Duplicate script");
         export.getAccessibleContext().setAccessibleName("Export script");
         delete.getAccessibleContext().setAccessibleName("Delete script");
+        check.addActionListener(e -> checkInBackground());
         neu.addActionListener(e -> newScript());
         importB.addActionListener(e -> importScript());
         JPanel tools = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 0));
@@ -172,7 +180,7 @@ public final class ScriptLibraryPanel extends JPanel {
             public void removeUpdate(javax.swing.event.DocumentEvent e) { extras.editorChanged(); }
             public void changedUpdate(javax.swing.event.DocumentEvent e) { extras.editorChanged(); }
         });
-        table.getSelectionModel().addListSelectionListener(e -> { if (!e.getValueIsAdjusting()) onSelect(); });
+        table.getSelectionModel().addListSelectionListener(e -> { if (!e.getValueIsAdjusting() && !loading) picked(); });
         table.addMouseListener(new java.awt.event.MouseAdapter() {
             @Override public void mouseClicked(java.awt.event.MouseEvent e) { if (e.getClickCount() == 2) editSelected(); }
         });
@@ -262,24 +270,17 @@ public final class ScriptLibraryPanel extends JPanel {
         editor.setCaretPosition(0);
 
         JPanel form = Ui.form(I18n.t("Name"), nameField, I18n.t("Function"), functionBox);
-        JLabel sig = Ui.label(ScriptKind.of(String.valueOf(functionBox.getSelectedItem())).signature);
-        sig.setFont(Ui.MONO);
-        sig.setForeground(Theme.MUTED);
-        functionBox.addActionListener(e -> sig.setText(ScriptKind.of(String.valueOf(functionBox.getSelectedItem())).signature));
+        functionChosen();
         JButton save = Ui.primaryButton(I18n.t("Save"), I18n.t("Save the script to the library"));
         JButton cancel = Ui.button(I18n.t("Cancel"));
-        JButton check = Ui.button(I18n.t("Check"), I18n.t("compile the script and list its errors"));
         save.addActionListener(e -> save());
         cancel.addActionListener(e -> { onSelect(); });
-        check.addActionListener(e -> checkInBackground(check));
-        functionBox.addActionListener(e -> check.setEnabled(checkable()));
-        check.setEnabled(checkable());
         checkResult.setText("");
         JPanel bar = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 4));
         bar.setOpaque(false);
         bar.add(check); bar.add(cancel); bar.add(save);
 
-        JPanel top = Ui.vbox(form, Box.createVerticalStrut(4), sig);
+        JPanel top = Ui.vbox(form, Box.createVerticalStrut(4), signature);
         top.setBorder(Ui.pad(0, 0, 6, 0));
         JPanel p = new JPanel(new BorderLayout(0, 4));
         p.setOpaque(false);
@@ -291,7 +292,70 @@ public final class ScriptLibraryPanel extends JPanel {
         right.add(p, BorderLayout.CENTER);
         right.revalidate();
         right.repaint();
+        opened();
         extras.opened();
+    }
+
+    private void functionChosen() {
+        signature.setText(ScriptKind.of(String.valueOf(functionBox.getSelectedItem())).signature);
+        check.setEnabled(checkable());
+    }
+
+    private void opened() {
+        openedName = nameField.getText();
+        openedText = editor.getText();
+        openedFunction = functionBox.getSelectedItem();
+    }
+
+    /** Whether the editor holds something that is in no file. */
+    private boolean unsaved() {
+        return editorOpen && !(editor.getText().equals(openedText) && nameField.getText().equals(openedName)
+                && java.util.Objects.equals(functionBox.getSelectedItem(), openedFunction));
+    }
+
+    /**
+     * Before something else takes the editor's place: what is not saved is saved first, and its script is then the one selected,
+     * or given up, as the person says. False when they stay.
+     */
+    private boolean leaveEditor() {
+        if (!unsaved()) return true;
+        Object[] answers = { I18n.t("Save"), I18n.t("Discard"), I18n.t("Cancel") };
+        int go = JOptionPane.showOptionDialog(this, I18n.t("\"{0}\" has changes that are not saved.", nameField.getText().strip()), I18n.t("Script library"),
+                JOptionPane.DEFAULT_OPTION, JOptionPane.WARNING_MESSAGE, null, answers, answers[0]);
+        if (go == 1) return true;
+        if (go != 0) return false;
+        Path written = write();
+        if (written == null) return false;
+        closeEditor();
+        reload("");
+        selectByFile(written);
+        return true;
+    }
+
+    private void closeEditor() { editing = null; editorOpen = false; }
+
+    private boolean isOpen(Script s) { return editorOpen && editing != null && s != null && s.file().equals(editing.file()); }
+
+    /**
+     * The script in the editor was written since, by another tab or outside: it is read again, unless it is being changed here,
+     * when saving it asks.
+     */
+    private void freshen() {
+        if (!editorOpen || editing == null || unsaved()) return;
+        String now = read(editing.file());
+        if (now == null || now.equals(openedText)) return;
+        texts.remove(editing.file());
+        showEditor(editing, now);
+    }
+
+    /** The person chose another row, or none. */
+    private void picked() {
+        Script s = selected();
+        if (s == null ? editorOpen && editing == null : isOpen(s)) return;
+        Path back = editing == null ? null : editing.file();
+        if (!leaveEditor()) { selectByFile(back); return; }
+        selectByFile(s == null ? null : s.file());   // the rows were listed again if something was saved
+        onSelect();
     }
 
     private void enableRowActions(boolean on) {
@@ -309,9 +373,9 @@ public final class ScriptLibraryPanel extends JPanel {
         int row = rowOf(name);
         if (row < 0) { reload(""); row = rowOf(name); }
         if (row < 0) return;
-        table.setRowSelectionInterval(row, row);
         table.scrollRectToVisible(table.getCellRect(row, 0, true));
-        onSelect();
+        table.setRowSelectionInterval(row, row);
+        freshen();
     }
 
     static final String TRUST = "Scripts run with your permissions, and scan checks read the in-scope responses they are given. Switch on only code you trust.";
@@ -356,7 +420,7 @@ public final class ScriptLibraryPanel extends JPanel {
         return errors;
     }
 
-    private void checkInBackground(JButton check) {
+    private void checkInBackground() {
         String text = editor.getText();
         ScriptKind kind = ScriptKind.of(String.valueOf(functionBox.getSelectedItem()));
         check.setEnabled(false);
@@ -384,15 +448,24 @@ public final class ScriptLibraryPanel extends JPanel {
         enableRowActions(s != null);
         if (s == null) { showEmpty(); return; }
         String text = read(s.file());
+        if (text == null) {   // not shown as empty: saved like that, it would be
+            showEmpty();
+            enableRowActions(true);
+            JOptionPane.showMessageDialog(this, I18n.t("Could not read: {0}", s.file()), I18n.t("Script library"), JOptionPane.ERROR_MESSAGE);
+            return;
+        }
         texts.put(s.file(), new Cached(s.modified(), sizeOf(s.file()), text));
         showEditor(s, text);
     }
 
     private void newScript() {
+        if (!leaveEditor()) return;
+        selectByFile(null);
         ScriptKind f = only == null ? ScriptKind.FILTER : only;
         String start = extras.starter();
         showEditor(null, start != null ? start : "// " + f.signature + "\n" + template(f));
         nameField.setText("Untitled");
+        opened();
         nameField.selectAll();
         nameField.requestFocusInWindow();
     }
@@ -407,34 +480,78 @@ public final class ScriptLibraryPanel extends JPanel {
         };
     }
 
-    private void editSelected() { if (selected() != null) onSelect(); }
+    private void editSelected() {
+        if (isOpen(selected())) { freshen(); editor.requestFocusInWindow(); }
+        else if (selected() != null) picked();
+    }
 
     private void save() {
+        Path file = write();
+        if (file == null) return;
+        open(file);
+    }
+
+    /** Write what the editor holds to the library. The file, or null when it was not written. */
+    private Path write() {
         String name = nameField.getText().strip();
-        if (name.isEmpty()) { JOptionPane.showMessageDialog(this, I18n.t("Enter a name for the script."), I18n.t("Save"), JOptionPane.WARNING_MESSAGE); return; }
+        if (name.isEmpty()) { JOptionPane.showMessageDialog(this, I18n.t("Enter a name for the script."), I18n.t("Save"), JOptionPane.WARNING_MESSAGE); return null; }
         ScriptKind f = ScriptKind.of(String.valueOf(functionBox.getSelectedItem()));
-        Path file = f.dir(root()).resolve(safe(name) + ".java");
+        Path was = editing == null ? null : editing.file();
+        // A script that keeps its name keeps its file, whatever that is called.
+        Path file = was != null && f == editing.function() && name.equals(editing.name()) ? was : f.dir(root()).resolve(safe(name) + ".java");
         try {
             Files.createDirectories(file.getParent());
+            boolean newCase = was != null && differInCase(was, file);
+            if (newCase || file.equals(was)) {
+                String there = Files.exists(was) ? read(was) : openedText;
+                if (!openedText.equals(there) && !agreed(was)) return null;   // written by another since it was opened here
+                if (newCase) Files.move(was, file, java.nio.file.StandardCopyOption.ATOMIC_MOVE);   // any other kind leaves one file under its old name
+                was = file;
+            } else {
+                if (was != null && Files.exists(file) && Files.isSameFile(was, file)) throw new IOException(was.getFileName() + " = " + file.getFileName());   // a link to the other
+                if (!agreed(file)) return null;
+                Files.deleteIfExists(file);   // the new one has its name as it is typed
+            }
             Files.writeString(file, editor.getText());
-            if (editing != null && !editing.file().equals(file)) Files.deleteIfExists(editing.file());
             texts.remove(file);
-            extras.saved(safe(name), editor.getText());
+            extras.saved(nameOf(file), editor.getText(), editing != null && file.equals(editing.file()));
         } catch (IOException e) {
             JOptionPane.showMessageDialog(this, I18n.t("Could not save: {0}", e.getMessage()), I18n.t("Save"), JOptionPane.ERROR_MESSAGE);
-            return;
+            return null;
         }
-        reload("");
-        selectByFile(file);
+        if (was != null && !was.equals(file)) {
+            try { Files.deleteIfExists(was); }
+            catch (IOException e) { JOptionPane.showMessageDialog(this, I18n.t("Could not delete: {0}", e.getMessage()), I18n.t("Save"), JOptionPane.ERROR_MESSAGE); }
+        }
+        return file;
+    }
+
+    private static String nameOf(Path file) { return file.getFileName().toString().replaceFirst("\\.java$", ""); }
+
+    /** Whether these are one file, under names that differ in their case alone, as they can be on macOS and Windows. Windows calls such paths equal. */
+    private static boolean differInCase(Path was, Path file) throws IOException {
+        String before = was.getFileName().toString(), after = file.getFileName().toString();
+        return !before.equals(after) && before.equalsIgnoreCase(after) && was.getParent().equals(file.getParent())
+                && !Files.isSymbolicLink(was) && !Files.isSymbolicLink(file) && Files.exists(was) && Files.exists(file) && Files.isSameFile(was, file);
+    }
+
+    /** Another script is not replaced without asking. */
+    private boolean agreed(Path file) {
+        return !Files.exists(file) || osertsuite.ui.FileChooser.agreesToReplace(this, file.toFile(), I18n.t("Script library"));
     }
 
     private void duplicateSelected() {
-        Script s = selected();
+        if (selected() == null || !leaveEditor()) return;
+        Script s = selected();   // under the name it was just saved with, if it was
         if (s == null) return;
         Path copy = s.file().resolveSibling(safe(s.name()) + " copy.java");
-        try { Files.copy(s.file(), copy); texts.remove(copy); } catch (IOException e) { return; }
-        reload("");
-        selectByFile(copy);
+        for (int n = 2; Files.exists(copy); n++) copy = s.file().resolveSibling(safe(s.name()) + " copy " + n + ".java");
+        try { Files.copy(s.file(), copy); texts.remove(copy); }
+        catch (IOException e) {
+            JOptionPane.showMessageDialog(this, I18n.t("Could not save: {0}", e.getMessage()), I18n.t("Duplicate"), JOptionPane.ERROR_MESSAGE);
+            return;
+        }
+        open(copy);
     }
 
     private void exportSelected() {
@@ -453,7 +570,12 @@ public final class ScriptLibraryPanel extends JPanel {
         if (s == null) return;
         if (JOptionPane.showConfirmDialog(this, I18n.t("Delete \"{0}\"?", s.name()), I18n.t("Delete script"),
                 JOptionPane.OK_CANCEL_OPTION, JOptionPane.WARNING_MESSAGE) != JOptionPane.OK_OPTION) return;
-        try { Files.deleteIfExists(s.file()); texts.remove(s.file()); } catch (IOException ignore) { }
+        try { Files.deleteIfExists(s.file()); texts.remove(s.file()); }
+        catch (IOException e) {
+            JOptionPane.showMessageDialog(this, I18n.t("Could not delete: {0}", e.getMessage()), I18n.t("Delete script"), JOptionPane.ERROR_MESSAGE);
+            return;
+        }
+        if (isOpen(s)) closeEditor();
         reload("");
     }
 
@@ -471,34 +593,56 @@ public final class ScriptLibraryPanel extends JPanel {
             f = ScriptKind.of(pick);
         }
         String base = src.getFileName().toString().replaceAll("\\.[^.]+$", "");
+        if (!leaveEditor()) return;
         Path dst = f.dir(root()).resolve(safe(base) + ".java");
         try {
             Files.createDirectories(dst.getParent());
-            Files.copy(src, dst, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+            if (!Files.exists(dst) || !Files.isSameFile(src, dst)) {   // one that is in the library is only opened
+                if (!agreed(dst)) return;
+                Files.copy(src, dst, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+            }
             texts.remove(dst);
         } catch (IOException e) {
             JOptionPane.showMessageDialog(this, I18n.t("Could not import: {0}", e.getMessage()), I18n.t("Import"), JOptionPane.ERROR_MESSAGE);
             return;
         }
-        reload("");
-        selectByFile(dst);
+        open(dst);
     }
 
+    /** List the library again and open one of its scripts, read anew, in the editor. */
+    private void open(Path f) {
+        closeEditor();
+        reload("");
+        selectByFile(f);
+        onSelect();
+    }
+
+    /** Select a script's row, or none, without that being a choice of the person's. */
     private void selectByFile(Path f) {
-        for (int i = 0; i < scripts.size(); i++) if (scripts.get(i).file().equals(f)) { table.setRowSelectionInterval(i, i); return; }
+        boolean was = loading;
+        loading = true;
+        try {
+            table.clearSelection();
+            for (int i = 0; i < scripts.size(); i++) if (scripts.get(i).file().equals(f)) { table.setRowSelectionInterval(i, i); break; }
+        } finally { loading = was; }
+        enableRowActions(selected() != null);
     }
 
     private static String safe(String name) { return name.replaceAll("[^A-Za-z0-9 _.-]", "_"); }
 
+    /** A script's text, or null when its file cannot be read. One that is not UTF-8 is taken as Latin-1, and becomes UTF-8 when it is saved. */
     private static String read(Path p) {
-        try { return Files.readString(p); } catch (IOException e) { return ""; }
+        try {
+            byte[] raw = Files.readAllBytes(p);
+            try { return java.nio.charset.StandardCharsets.UTF_8.newDecoder().decode(java.nio.ByteBuffer.wrap(raw)).toString(); }
+            catch (java.nio.charset.CharacterCodingException e) { return new String(raw, java.nio.charset.StandardCharsets.ISO_8859_1); }
+        } catch (IOException e) { return null; }
     }
 
-    /** Re-read the library from disk. */
+    /** Re-read the library from disk. The script in the editor stays there, whether it is among those listed or not. */
     public void reload(String query) {
         String q = query == null ? "" : query.strip().toLowerCase(java.util.Locale.ROOT);
         scripts.clear();
-        model.setRowCount(0);
         for (ScriptKind kind : ScriptKind.values()) {
             if (only != null && kind != only) continue;
             for (ScriptLibrary.Entry e : (files != null ? files : new ScriptLibrary(kind.dir(root()))).entries()) {
@@ -509,6 +653,7 @@ public final class ScriptLibraryPanel extends JPanel {
         scripts.sort((a, b) -> Long.compare(b.modified(), a.modified()));
         loading = true;
         try {
+            model.setRowCount(0);
             for (Script s : scripts) {
                 String when = FMT.format(Instant.ofEpochMilli(s.modified()));
                 if (extras.ticks()) model.addRow(new Object[]{extras.isOn(s.name(), textOf(s)), extras.label(s.name(), textOf(s)), when});
@@ -518,7 +663,11 @@ public final class ScriptLibraryPanel extends JPanel {
             loading = false;
         }
         if (q.isEmpty()) extras.listed(scripts.stream().map(Script::name).collect(java.util.stream.Collectors.toSet()));
-        if (scripts.isEmpty()) showEmpty();
+        if (editorOpen && editing != null && !unsaved() && !Files.exists(editing.file())) closeEditor();
+        selectByFile(editorOpen && editing != null ? editing.file() : null);
+        if (!editorOpen) { showEmpty(); return; }
+        if (isOpen(selected())) editing = selected();
+        freshen();
     }
 
     // ---- what the kind adds ----
@@ -531,6 +680,7 @@ public final class ScriptLibraryPanel extends JPanel {
         Cached c = texts.get(s.file());
         if (c != null && c.modified() == s.modified()) return c.text();
         String text = read(s.file());
+        if (text == null) text = "";
         texts.put(s.file(), new Cached(s.modified(), sizeOf(s.file()), text));
         return text;
     }
@@ -583,13 +733,16 @@ public final class ScriptLibraryPanel extends JPanel {
         } finally {
             loading = false;
         }
+        if (editorOpen && editing != null && !textOf(editing).equals(openedText)) freshen();
     }
 
     /** The panel was shown or hidden (its tab was selected or left, or the window was): what the kind keeps up to date follows. */
     private void showingChanged() {
         boolean on = isShowing();
         extras.showing(on);
-        if (on) relist();
+        if (!on) return;
+        freshen();
+        relist();
     }
 
     /**
@@ -599,15 +752,13 @@ public final class ScriptLibraryPanel extends JPanel {
      */
     void relist() {
         if (files == null || !extras.ticks()) return;
-        if (editorOpen && (editing == null || !editor.getText().equals(textOf(editing)))) return;
+        if (unsaved() || editorOpen && editing == null) return;
         java.util.Set<String> now = new java.util.HashSet<>();
         for (ScriptLibrary.Entry e : files.entries()) now.add(e.name());
         java.util.Set<String> shown = new java.util.HashSet<>();
         for (Script s : scripts) shown.add(s.name());
         if (now.equals(shown)) return;
-        Script open = editing;
         reload("");
-        if (open != null) selectByFile(open.file());
     }
 
     private final LibraryExtras.Host host = new LibraryExtras.Host() {

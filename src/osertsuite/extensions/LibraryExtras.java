@@ -65,8 +65,8 @@ interface LibraryExtras {
     /** The text in the editor changed. */
     default void editorChanged() { }
 
-    /** A script was saved from the editor. */
-    default void saved(String name, String text) { }
+    /** A script was saved from the editor: one that was there under this name, or, when it is not {@code known}, new to it. */
+    default void saved(String name, String text, boolean known) { }
 
     /** The library was listed: these are the scripts in it. */
     default void listed(Set<String> names) { }
