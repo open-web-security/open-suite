@@ -118,6 +118,8 @@ public class PayloadProcessor extends JPanel {
         super(new BorderLayout());
         setOpaque(false);
 
+        osertsuite.ui.FormState.keep(this, this::records, this::restore);
+
         Ui.styleTable(table);
         table.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
         int enabledWidth = Ui.fontGrowth() > 0 ? 102 : 114;   // each as measured
@@ -176,6 +178,30 @@ public class PayloadProcessor extends JPanel {
                         I18n.t("Rules that process each payload in turn before it is used."), rulesRow)),
                 osertsuite.ui.Sections.fill(Ui.section(I18n.t("Payload encoding"),
                         I18n.t("URL-encode the characters given here in the finished payload, so that it travels safely in an HTTP request."), encoding))), BorderLayout.CENTER);
+    }
+
+    private List<List<String>> records() {
+        List<List<String>> out = new ArrayList<>();
+        for (Rule r : rules) out.add(List.of(r.kind.name(), "" + r.enabled, r.a, r.b, "" + r.from, "" + r.length, "" + r.location));
+        return out;
+    }
+
+    /** The rules of a configuration that was saved or copied; one this version does not know is left out. */
+    private void restore(List<List<String>> records) {
+        rules.clear();
+        for (List<String> f : records) {
+            try {
+                Rule r = new Rule(Kind.valueOf(f.get(0)));
+                r.enabled = Boolean.parseBoolean(f.get(1));
+                r.a = f.get(2);
+                r.b = f.get(3);
+                r.from = Math.max(0, Integer.parseInt(f.get(4)));
+                r.length = Math.max(0, Integer.parseInt(f.get(5)));
+                r.location = Boolean.parseBoolean(f.get(6));
+                rules.add(r);
+            } catch (IllegalArgumentException | IndexOutOfBoundsException unknown) { }
+        }
+        model.fireTableDataChanged();
     }
 
     private boolean allEnabled() {

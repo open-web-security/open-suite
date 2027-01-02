@@ -121,6 +121,7 @@ public class IntruderTool implements ToolModule {
             osertsuite.ui.FormState.apply(payloads, under(m, "payloads/"));
             osertsuite.ui.FormState.apply(resourcePool, under(m, "pool/"));
             osertsuite.ui.FormState.apply(options, under(m, "settings/"));
+            payloads.setAttack(positions.attackType(), positions.positionCount());   // count again now the lists are filled
         }
 
         private static java.util.Map<String, String> under(java.util.Map<String, String> m, String prefix) {
@@ -221,18 +222,18 @@ public class IntruderTool implements ToolModule {
         }
     }
 
-    /** A copy of a tab: the same target and marked request in a new tab. */
+    /** A copy of a tab: the same target, marked request and configuration in a new tab. */
     private void duplicate(AttackTab from) {
         AttackTab t = newTab(null);
         t.target.setText(from.target.text());
         t.target.setUpdateHostHeader(from.target.updateHostHeader());
         t.positions.setMarkedText(from.positions.markedText());
-        t.payloads.setAttack(t.positions.attackType(), t.positions.positionCount());
+        t.applyConfig(from.config());
         t.showPayloadPane();
     }
 
     /** The right-click menu of one tab's header. */
-    private JPopupMenu tabMenu(Component c) {
+    JPopupMenu tabMenu(Component c) {
         JPopupMenu m = new JPopupMenu();
         if (!(c instanceof AttackTab tab)) return m;
         int index = tabs.indexOfComponent(tab);

@@ -312,6 +312,8 @@ public final class RunTests {
         new osertsuite.core.ReleaseResourcesTest().run();
         new osertsuite.intruder.ListChoiceNoteTest().run();
         new osertsuite.intruder.AttackTypeCountTest().run();
+        new osertsuite.intruder.IntruderToolTest().run();
+        new osertsuite.intruder.AttackConfigurationTest().run();
         new osertsuite.intruder.ResultsCsvTest().run();
         new osertsuite.intruder.ResultsMenuRowTest().run();
         new osertsuite.clickjack.ClickjackPocTest().run();

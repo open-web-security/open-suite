@@ -62,6 +62,14 @@ public final class ResourcePoolPanel extends JPanel {
         table.setSelectionBackground(Theme.CONTENT);
         table.getSelectionModel().addListSelectionListener(e -> table.repaint());
         if (model.getRowCount() > 0) table.setRowSelectionInterval(0, 0);
+        // Which existing pool is chosen; one that is not there, as in a configuration from elsewhere, changes nothing.
+        FormState.keep(this, () -> {
+            int r = table.getSelectedRow();
+            return r < 0 || r >= model.getRowCount() ? java.util.List.of() : java.util.List.of(java.util.List.of(ResourcePool.all().get(r).name()));
+        }, saved -> {
+            for (int i = 0; i < model.getRowCount(); i++)
+                if (!saved.isEmpty() && ResourcePool.all().get(i).name().equals(saved.get(0).get(0))) table.setRowSelectionInterval(i, i);
+        });
         JScrollPane sp = new JScrollPane(table);
         sp.setBorder(BorderFactory.createLineBorder(Ui.GRID));
         sp.getViewport().setBackground(table.getBackground());
