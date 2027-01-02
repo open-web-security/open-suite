@@ -266,6 +266,7 @@ public final class RunTests {
         new osertsuite.engine.SeenElsewhereTest().run();
         new osertsuite.ui.SendToComparerTest().run();
         new osertsuite.ui.ThemePaletteTest().run();
+        new osertsuite.ui.SystemThemeTest().run();
         new osertsuite.ui.AccentColourTest().run();
         new osertsuite.ui.settings.AccentPickerTest().run();
         new osertsuite.ui.settings.UnbuiltSettingsTest().run();
