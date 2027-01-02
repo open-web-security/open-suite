@@ -89,6 +89,7 @@ fetch_addon replacer        "${ZAP_ADDON_REPLACER}"        release "${ZAP_ADDON_
 fetch_addon scripts         "${ZAP_ADDON_SCRIPTS}"         release "${ZAP_ADDON_SCRIPTS_SHA256}"
 fetch_addon zest            "${ZAP_ADDON_ZEST}"            beta    "${ZAP_ADDON_ZEST_SHA256}"
 fetch_addon authhelper      "${ZAP_ADDON_AUTHHELPER}"      beta    "${ZAP_ADDON_AUTHHELPER_SHA256}"
+fetch_addon oast            "${ZAP_ADDON_OAST}"            beta    "${ZAP_ADDON_OAST_SHA256}"
 # Crawling APIs: definitions, SOAP and GraphQL.
 fetch_addon openapi         "${ZAP_ADDON_OPENAPI}"         beta    "${ZAP_ADDON_OPENAPI_SHA256}"
 fetch_addon soap            "${ZAP_ADDON_SOAP}"            beta    "${ZAP_ADDON_SOAP_SHA256}"
