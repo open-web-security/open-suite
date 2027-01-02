@@ -68,7 +68,20 @@ public class SequencerTool implements ToolModule {
 
         /** Keep a token, unless it came after the capture was stopped: what is counted and analysed then is final. */
         boolean keep(String token) { synchronized (tokens) { return running && tokens.add(token); } }
-        void stop() { synchronized (tokens) { running = false; } }
+        private final java.util.Map<Thread, HttpClient.Cancel> sends = new java.util.concurrent.ConcurrentHashMap<>();
+
+        /** For the request a thread is about to send: it is ended with the capture, not left to be answered or to time out. */
+        HttpClient.Cancel sending() {
+            HttpClient.Cancel one = new HttpClient.Cancel();
+            sends.put(Thread.currentThread(), one);
+            if (!running) one.cancel();   // stopped between the two
+            return one;
+        }
+
+        void stop() {
+            synchronized (tokens) { running = false; }
+            for (HttpClient.Cancel one : sends.values()) one.cancel();
+        }
     }
 
     /** What a live capture keeps: a token longer than this is not one (a page came back instead), and the capture stops at this many. */
@@ -724,6 +737,7 @@ public class SequencerTool implements ToolModule {
         opt.sessionTool = "sequencer";
         while (c.running) {
             if (c.tokens.size() >= MOST_TOKENS) { SwingUtilities.invokeLater(() -> stopCapture(c)); break; }
+            opt.cancel = c.sending();
             HttpClient.Result r = client.send(svc, req, opt);
             ctx.trafficLog().record("sequencer", svc, req, r.response);
             if (!c.running) break;
