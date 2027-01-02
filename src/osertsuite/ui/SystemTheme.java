@@ -27,7 +27,7 @@ final class SystemTheme {
 
     /** Whether the desktop asks for a dark appearance now, or does not say. */
     static boolean dark() {
-        Boolean said = Os.WINDOWS ? windows(ask("reg", "query", "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize", "/v", "AppsUseLightTheme"))
+        Boolean said = Os.WINDOWS ? windows(ask(reg(), "query", "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize", "/v", "AppsUseLightTheme"))
                 : Os.MAC ? mac(ask("defaults", "read", "-g", "AppleInterfaceStyle"))
                 : linux();
         Debug.log("the desktop's appearance: " + (said == null ? "not said" : said ? "dark" : "light"));
@@ -36,6 +36,9 @@ final class SystemTheme {
 
     /** What is shown for an answer: dark when there is none. */
     static boolean orDark(Boolean said) { return said == null || said; }
+
+    /** The registry command by its full path: by name alone, Windows would first run a reg.exe lying in the folder the suite was started from. */
+    static String reg() { return System.getenv("SystemRoot") + "\\System32\\reg.exe"; }
 
     private static Boolean linux() {
         Boolean said = portal(ask("gdbus", "call", "--session", "--dest", "org.freedesktop.portal.Desktop",

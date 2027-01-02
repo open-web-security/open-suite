@@ -1,5 +1,6 @@
 package osertsuite.ui;
 
+import osertsuite.core.Os;
 import osertsuite.core.Settings;
 import osertsuite.core.SuiteContext;
 import osertsuite.testkit.Expect;
@@ -19,6 +20,12 @@ public final class SystemThemeTest {
             Expect.equal(SystemTheme.windows(head + "0x0\r\n\r\n"), Boolean.TRUE, "dark");
             Expect.equal(SystemTheme.windows(head + "0x1\r\n\r\n"), Boolean.FALSE, "light");
             Expect.isTrue(SystemTheme.windows(null) == null && SystemTheme.windows("") == null, "not said");
+        });
+
+        if (Os.WINDOWS) Harness.test("Windows: the registry command is the system's own, by its full path", () -> {
+            java.nio.file.Path reg = java.nio.file.Path.of(SystemTheme.reg());
+            Expect.isTrue(reg.isAbsolute() && java.nio.file.Files.isRegularFile(reg), "there, and not looked for by name: " + reg);
+            Expect.isTrue(SystemTheme.ask(SystemTheme.reg(), "query", "HKCU\\Software").contains("HKEY_CURRENT_USER"), "and it answers");
         });
 
         Harness.test("macOS: Dark is dark, and the setting is absent for light", () -> {
