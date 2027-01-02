@@ -39,6 +39,13 @@ public final class SystemThemeTest {
             Expect.equal(SystemTheme.gtk("'Darkish'\n"), Boolean.FALSE, "a name that only begins like it");
         });
 
+        Harness.test("Xfce: the theme in use decides, not the default GNOME's setting answers with", () -> {
+            Expect.equal(SystemTheme.named("Greybird-dark", () -> "'Adwaita'\n"), Boolean.TRUE, "dark in use, a light default");
+            Expect.equal(SystemTheme.named("Greybird", () -> "'Adwaita-dark'\n"), Boolean.FALSE, "light in use, a dark default");
+            Expect.equal(SystemTheme.named(null, () -> "'Adwaita-dark'\n"), Boolean.TRUE, "no name given out: GNOME's setting");
+            Expect.isTrue(SystemTheme.named(null, () -> null) == null, "neither");
+        });
+
         Harness.test("a command that is not there says nothing", () ->
                 Expect.isTrue(SystemTheme.ask("osertsuite-no-such-command") == null, "no answer, and no exception"));
 

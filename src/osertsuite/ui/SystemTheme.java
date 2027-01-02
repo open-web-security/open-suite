@@ -13,7 +13,7 @@ import java.util.regex.Pattern;
  * Whether the desktop is set to a dark appearance, for the System choice of Settings > User interface > Display > Theme.
  *
  * <p>Java does not say, so each system is asked with the command it comes with: the registry on Windows, the defaults on
- * macOS, and on Linux the desktop portal, then GNOME's own setting, then the name of the GTK theme. A command that is
+ * macOS, and on Linux the desktop portal, then GNOME's own setting, then the name of the theme in use. A command that is
  * missing, fails or does not answer in time says nothing, and a desktop that says nothing is taken as light, the
  * application's own default.
  */
@@ -40,8 +40,23 @@ final class SystemTheme {
                 "--object-path", "/org/freedesktop/portal/desktop", "--method", "org.freedesktop.portal.Settings.Read",
                 "org.freedesktop.appearance", "color-scheme"));
         if (said == null) said = gnome(ask("gsettings", "get", "org.gnome.desktop.interface", "color-scheme"));
-        if (said == null) said = gtk(ask("gsettings", "get", "org.gnome.desktop.interface", "gtk-theme"));
+        if (said == null) said = named(shownTheme(), () -> ask("gsettings", "get", "org.gnome.desktop.interface", "gtk-theme"));
         return said;
+    }
+
+    /** The theme's name as the desktop gives it to every X application (XSETTINGS), which Java reads; null when it gives none. */
+    private static String shownTheme() {
+        try { return java.awt.Toolkit.getDefaultToolkit().getDesktopProperty("gnome.Net/ThemeName") instanceof String s ? s : null; }
+        catch (java.awt.AWTError e) { return null; }
+    }
+
+    /**
+     * By the name of the theme: the one the desktop gives out, and GNOME's setting only when there is none. Xfce and others keep
+     * their theme elsewhere, and there GNOME's setting, where it is installed, still answers with a default that is not in use.
+     */
+    static Boolean named(String shown, java.util.function.Supplier<String> gnomeSetting) {
+        Boolean said = gtk(shown);
+        return said != null ? said : gtk(gnomeSetting.get());
     }
 
     // ---- what each answer means: true dark, false light, null when it does not say ----
