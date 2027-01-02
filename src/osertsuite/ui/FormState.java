@@ -4,8 +4,12 @@ import javax.swing.*;
 import javax.swing.table.DefaultTableModel;
 import javax.swing.text.JTextComponent;
 import java.awt.*;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
+import java.util.function.Consumer;
+import java.util.function.Supplier;
 
 /**
  * The state of a form as plain text: every editable control under a root,
@@ -25,6 +29,19 @@ public final class FormState {
     /** Client property: a component (and everything under it) left out of the state. */
     public static final String SKIP = "osertsuite.formState.skip";
 
+    private static final String KEPT = "osertsuite.formState.kept";
+
+    private record Kept(Supplier<List<List<String>>> read, Consumer<List<List<String>>> write) {}
+
+    /**
+     * Have a component's state include what it holds beyond its controls, such as rules its table only describes: as records
+     * of text, in the order {@code read} gives them. {@code write} puts them back, before the controls inside are set, and is
+     * given whatever the file had: it leaves out what it cannot use.
+     */
+    public static void keep(JComponent c, Supplier<List<List<String>>> read, Consumer<List<List<String>>> write) {
+        c.putClientProperty(KEPT, new Kept(read, write));
+    }
+
     public static Map<String, String> capture(Component root) {
         Map<String, String> out = new LinkedHashMap<>();
         walk(root, "", out, null);
@@ -38,6 +55,11 @@ public final class FormState {
     private static void walk(Component c, String path, Map<String, String> out, Map<String, String> in) {
         if (c instanceof JComponent jc && Boolean.TRUE.equals(jc.getClientProperty(SKIP))) return;
         String key = path + c.getClass().getSimpleName();
+        if (c instanceof JComponent jc && jc.getClientProperty(KEPT) instanceof Kept kept) {
+            String now = records(kept.read().get());
+            if (out != null) out.put(key + "+", now);
+            else if (in.get(key + "+") instanceof String v && v.startsWith("K") && !v.equals(now)) kept.write().accept(records(v));
+        }
         if (c instanceof JTextComponent t) {
             if (t.isEditable() && !(c instanceof JPasswordField)) {
                 if (out != null) out.put(key, "T" + t.getText());
@@ -102,6 +124,30 @@ public final class FormState {
             for (int i = 0; i < kids.length; i++) walk(kids[i], path + i + "/", out, in);
         }
     }
+
+    /** Each record after a record mark, its values parted by a unit mark. */
+    private static String records(List<List<String>> all) {
+        StringBuilder sb = new StringBuilder("K");
+        for (List<String> one : all) {
+            sb.append('\u001E');
+            for (int i = 0; i < one.size(); i++) sb.append(i > 0 ? "\u001D" : "").append(escaped(one.get(i)));
+        }
+        return sb.toString();
+    }
+
+    private static List<List<String>> records(String text) {
+        List<List<String>> out = new ArrayList<>();
+        String[] all = text.split("\u001E", -1);
+        for (int i = 1; i < all.length; i++) {
+            List<String> one = new ArrayList<>();
+            for (String v : all[i].split("\u001D", -1)) one.add(v.replace("\u001B3", "\u001E").replace("\u001B2", "\u001D").replace("\u001B1", "\u001B"));
+            out.add(one);
+        }
+        return out;
+    }
+
+    /** A value with the two marks, and the escape itself, written as an escape and a digit. */
+    private static String escaped(String v) { return v.replace("\u001B", "\u001B1").replace("\u001D", "\u001B2").replace("\u001E", "\u001B3"); }
 
     /** Rows parted by a record mark, cells by a unit mark; a cell is a letter for its type and its text. */
     private static String rows(DefaultTableModel m) {

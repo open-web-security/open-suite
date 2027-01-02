@@ -143,6 +143,9 @@ public class OptionsPanel extends OptionsPage {
                 osertsuite.ui.Sections.gap(10), beside("Match type:", stack(matchSimple, matchRegex)),
                 osertsuite.ui.Sections.gap(5), matchCase, matchNoHeaders);
 
+        // The table only describes the rules, so the rules are what a configuration keeps.
+        extractTable.putClientProperty(osertsuite.ui.FormState.SKIP, Boolean.TRUE);
+        osertsuite.ui.FormState.keep(this, this::extractRecords, this::restoreExtracts);
         Ui.styleTable(extractTable);
         extractTable.setTableHeader(null);
         JScrollPane xsp = Ui.scroll(extractTable);
@@ -207,6 +210,11 @@ public class OptionsPanel extends OptionsPage {
 
         h1Override.setOnToggle(this::syncOverrides);
         h2Override.setOnToggle(this::syncOverrides);
+        for (osertsuite.ui.SmallSwitch sw : new osertsuite.ui.SmallSwitch[] { h1Override, h2Override })
+            osertsuite.ui.FormState.keep(sw, () -> List.of(List.of("" + sw.isOn())), saved -> {
+                sw.setOn(!saved.isEmpty() && "true".equals(saved.get(0).get(0)));
+                syncOverrides();
+            });
         syncOverrides();
         restore = () -> { h1Override.setOn(true); h1Reuse.setSelected(true); syncOverrides(); };
         section("HTTP/1 connection reuse",
@@ -325,6 +333,26 @@ public class OptionsPanel extends OptionsPage {
             String name = x.name() == null || x.name().isBlank() ? "" : x.name().trim() + ": ";
             extractModel.addRow(new Object[]{name + describe(x)});
         }
+    }
+
+    private List<List<String>> extractRecords() {
+        List<List<String>> out = new ArrayList<>();
+        for (ResponseGrep.Extract x : extracts) out.add(List.of(text(x.name()), text(x.startAfter()), text(x.endAt()), text(x.regex()),
+                "" + x.caseSensitive(), "" + x.excludeHeaders(), "" + x.maxLength()));
+        return out;
+    }
+
+    private static String text(String s) { return s == null ? "" : s; }
+
+    private void restoreExtracts(List<List<String>> records) {
+        extracts.clear();
+        for (List<String> f : records) {
+            try {
+                extracts.add(new ResponseGrep.Extract(f.get(0), f.get(1), f.get(2), f.get(3), Boolean.parseBoolean(f.get(4)),
+                        Boolean.parseBoolean(f.get(5)), Math.max(1, Integer.parseInt(f.get(6)))));
+            } catch (IllegalArgumentException | IndexOutOfBoundsException unknown) { }
+        }
+        refreshExtracts();
     }
 
     /** A one-line summary of what a rule extracts, for the rule table. */

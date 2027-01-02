@@ -48,6 +48,16 @@ class CustomIteratorGenerator extends AbstractGenerator {
                 Ui.form(I18n.t("position:"), Ui.natural(position),
                         I18n.t("items for this position:"), sp,
                         I18n.t("separator after this position:"), Ui.natural(separator)));
+        // The list on the screen is one of eight.
+        osertsuite.ui.FormState.keep(panel, () -> List.of(List.of(items), List.of(separators)), saved -> {
+            if (saved.size() != 2) return;
+            for (int i = 0; i < POSITIONS; i++) {
+                items[i] = i < saved.get(0).size() ? saved.get(0).get(i) : "";
+                separators[i] = i < saved.get(1).size() ? saved.get(1).get(i) : "";
+            }
+            load();
+            fire();
+        });
     }
 
     private void edited() { if (loading) return; store(); fire(); }
