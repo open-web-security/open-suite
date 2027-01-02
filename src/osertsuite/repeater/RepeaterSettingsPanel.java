@@ -31,6 +31,21 @@ public class RepeaterSettingsPanel extends SettingsPage {
     public static final String[] FOLLOW_VALUES = { "never", "onsite", "inscope", "always" };
     public static final String[] FOLLOW_LABELS = { "Never", "On-site only", "In-scope only", "Always" };
 
+    /** Every setting a tab may have of its own. */
+    static final String[] KEYS = { H1_REUSE, H2_REUSE, ALPN_OVERRIDE, UPDATE_LENGTH, UNPACK, NORMALISE, STRIP_CONNECTION,
+            FOLLOW, REDIRECT_COOKIES, REDIRECT_PROTOCOL, STREAM_TIMEOUT };
+
+    /** Whether this is a value the setting can have. */
+    static boolean valid(String key, String value) {
+        return switch (key) {
+            case FOLLOW -> java.util.List.of(FOLLOW_VALUES).contains(value);
+            case STREAM_TIMEOUT -> {
+                try { yield Integer.parseInt(value) >= 0; } catch (NumberFormatException e) { yield false; }
+            }
+            default -> value.equals("true") || value.equals("false");
+        };
+    }
+
     /** Each setting's default, as the string the store would hold. */
     public static String defaultOf(String key) {
         switch (key) {

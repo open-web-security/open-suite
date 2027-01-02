@@ -232,6 +232,11 @@ public class SuiteContext {
     public java.awt.Frame frame() { return frame; }
     public void setFrame(java.awt.Frame f) { this.frame = f; }
 
+    /** Whether the settings of the project that is open were taken up. What a tool puts back from a project that is not trusted leaves out settings of its own as well. */
+    public boolean projectTrusted() { return projectTrusted; }
+    public void setProjectTrusted(boolean on) { this.projectTrusted = on; }
+    private volatile boolean projectTrusted = true;
+
     public java.io.File projectFile() { return projectFile; }
     public void setProjectFile(java.io.File f) {
         this.projectFile = f;

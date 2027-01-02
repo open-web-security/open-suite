@@ -14,7 +14,14 @@ import java.util.concurrent.atomic.AtomicInteger;
 public class RepeaterTool implements ToolModule {
 
     private SuiteContext ctx;
-    private final JTabbedPane tabs = Untrusted.plain(new JTabbedPane());
+    private static final String TITLE = "osertsuite.repeater.title";
+    private final JTabbedPane tabs = Untrusted.plain(new JTabbedPane() {
+        /** A tab keeps its title as it leaves the strip: what is told of a tab being closed is told once it has gone. */
+        @Override public void removeTabAt(int i) {
+            if (getComponentAt(i) instanceof JComponent c) c.putClientProperty(TITLE, getTitleAt(i));
+            super.removeTabAt(i);
+        }
+    });
     private final AtomicInteger counter = new AtomicInteger(0);
 
     public RepeaterTool() {}
@@ -74,11 +81,14 @@ public class RepeaterTool implements ToolModule {
         });
     }
 
-    /** A closed tab, kept so it can be reopened: an HTTP request or a WebSocket URL. */
-    private record Closed(HttpService svc, byte[] request, String webSocketUrl) {
-        static Closed http(RepeaterTab t) { return new Closed(t.service(), t.reqEditor.bytes(), null); }
-        static Closed webSocket(WebSocketTab t) { return new Closed(null, null, t.url()); }
-    }
+    /** A closed tab, kept so it can be reopened: an HTTP request with its tab's settings, or a WebSocket URL. */
+    private record Closed(String title, HttpService svc, byte[] request, TabSettings settings, String webSocketUrl) {}
+
+    /**
+     * What is set for one request tab: its HTTP version, and the Repeater settings it has of its own by their keys. A tab that
+     * has never had a version chosen starts on the one its server speaks.
+     */
+    private record TabSettings(HttpMode mode, java.util.Map<String, String> overrides) {}
     private final java.util.ArrayDeque<Closed> closed = new java.util.ArrayDeque<>();
     private boolean restoring;
 
@@ -161,8 +171,8 @@ public class RepeaterTool implements ToolModule {
     private void reopenClosed() {
         Closed c = closed.poll();
         if (c == null) return;
-        if (c.webSocketUrl() != null) newWebSocketTab(c.webSocketUrl());
-        else newTab(c.svc(), new HttpMessage(c.request()), null);
+        if (c.webSocketUrl() != null) addTab(c.title(), webSocketTab(c.webSocketUrl()));
+        else newTab(c.svc(), new HttpMessage(c.request()), c.title()).use(c.settings());
     }
 
     /** The menu of the "+" tab: what can be opened, and what can be done to the strip. */
@@ -181,7 +191,7 @@ public class RepeaterTool implements ToolModule {
     }
 
     /** Close every request tab, leaving one blank one, as the "+" menu's item does. */
-    private void closeAllTabs() {
+    void closeAllTabs() {
         groupChanging = true;
         try {
             java.util.Set<Component> remembered = new java.util.HashSet<>();
@@ -484,16 +494,15 @@ public class RepeaterTool implements ToolModule {
                     rememberClosed(m);
                 }
             }
-            g.members.clear();
-            g.hidden.clear();
             removeGroup(g);
         } finally { groupChanging = false; }
         if (TabStrip.count(tabs) == 0) newBlankTab();
     }
 
     private void rememberClosed(Component tab) {
-        if (tab instanceof RepeaterTab http) closed.push(Closed.http(http));
-        else if (tab instanceof WebSocketTab ws) closed.push(Closed.webSocket(ws));
+        String title = titleOf(groupOf.get(tab), tab);
+        if (tab instanceof RepeaterTab http) closed.push(new Closed(title, http.service(), http.reqEditor.bytes(), http.settings(), null));
+        else if (tab instanceof WebSocketTab ws) closed.push(new Closed(title, null, null, null, ws.url()));
         else return;
         while (closed.size() > 20) closed.removeLast();
     }
@@ -694,8 +703,8 @@ public class RepeaterTool implements ToolModule {
     private String titleOf(TabGroup g, Component tab) {
         int i = tabs.indexOfComponent(tab);
         if (i >= 0) return tabs.getTitleAt(i);
-        for (Hidden h : g.hidden) if (h.tab == tab) return h.title;
-        return "";
+        if (g != null) for (Hidden h : g.hidden) if (h.tab == tab) return h.title;
+        return tab instanceof JComponent c && c.getClientProperty(TITLE) instanceof String last ? last : "";
     }
 
     /** Look at a group from a test or another part of the tool. */
@@ -843,7 +852,7 @@ public class RepeaterTool implements ToolModule {
         };
     }
 
-    /** Every request tab, in order (the "+" tab is not one). */
+    /** Every request tab in the strip, in order (the "+" tab is not one); those of a folded group are not in it. */
     private java.util.List<RepeaterTab> requestTabs() {
         java.util.List<RepeaterTab> out = new java.util.ArrayList<>();
         for (int i = 0; i < tabs.getTabCount(); i++) {
@@ -958,13 +967,13 @@ public class RepeaterTool implements ToolModule {
         return out;
     }
 
-    /** Send every tab's request at the same moment, each on its own connection. */
+    /** Send every tab's request at the same moment, each on its own connection, whatever Send does in the group a tab is in. */
     private void sendAllInParallel() {
-        for (RepeaterTab tab : requestTabs()) tab.send();
+        for (RepeaterTab tab : requestTabs()) tab.sendNow(null, false);
     }
 
     /** The right-click menu of one tab's header. */
-    private JPopupMenu tabMenu(Component c) {
+    JPopupMenu tabMenu(Component c) {
         TabGroup header = headerGroup.get(c);
         if (header != null) return groupMenu(header);
         JPopupMenu m = new JPopupMenu();
@@ -976,7 +985,7 @@ public class RepeaterTool implements ToolModule {
         add(m, "Rename tab", () -> renameTab(index));
         if (http) {
             RepeaterTab tab = (RepeaterTab) c;
-            add(m, "Duplicate tab", () -> newTab(tab.service(), new HttpMessage(tab.reqEditor.bytes()), null));
+            add(m, "Duplicate tab", () -> newTab(tab.service(), new HttpMessage(tab.reqEditor.bytes()), null).use(tab.settings()));
             m.addSeparator();
             add(m, I18n.t("Send all tabs in sequence (separate connections)"), this::sendAllInSequence);
             add(m, I18n.t("Send all tabs in parallel"), this::sendAllInParallel);
@@ -1099,6 +1108,9 @@ public class RepeaterTool implements ToolModule {
                 s.secure = rt.sslBox.isSelected();
                 s.req = rt.reqEditor.message().raw();
                 s.resp = rt.respEditor.message().raw();
+                TabSettings own = rt.settings();
+                s.mode = own.mode() == null ? null : own.mode().name();
+                s.overrides = new java.util.HashMap<>(own.overrides());
             } else if (row[0] instanceof WebSocketTab wt) {
                 s.webSocket = true;
                 s.wsUrl = wt.url();
@@ -1183,6 +1195,7 @@ public class RepeaterTool implements ToolModule {
                 if (s.resp != null && s.resp.length > 0) {
                     rt.respEditor.setMessage(svc, new HttpMessage(s.resp), rt.reqEditor.message());
                 }
+                rt.use(s.settings(ctx.projectTrusted()));
                 made = rt;
             }
             madeTabs.add(made);
@@ -1233,6 +1246,19 @@ public class RepeaterTool implements ToolModule {
         int next;
         /** The group this tab belonged to, or null when it stood on its own. */
         String group;
+        /** What was set for this tab. The version is null when none was chosen, and both are in a project saved before they were kept. */
+        String mode; java.util.HashMap<String, String> overrides;
+
+        /** The settings that can be used: any Repeater would not have written itself is left out, and all but the version in a project that is not trusted. */
+        TabSettings settings(boolean trusted) {
+            HttpMode known = null;
+            for (HttpMode m : HttpMode.values()) if (m.name().equals(mode)) known = m;
+            java.util.Map<String, String> usable = new java.util.HashMap<>();
+            java.util.Map<?, ?> saved = overrides;   // a file may have put anything in it
+            if (trusted && saved != null) for (String key : RepeaterSettingsPanel.KEYS)
+                if (saved.get(key) instanceof String v && RepeaterSettingsPanel.valid(key, v)) usable.put(key, v);
+            return new TabSettings(known, usable);
+        }
     }
 
     /** A tab group as the project keeps it: its name, colour and whether it was folded away. */
@@ -1358,7 +1384,7 @@ public class RepeaterTool implements ToolModule {
         if (!java.awt.GraphicsEnvironment.isHeadless()) SwingUtilities.invokeLater(tab::selectWebSocket);
     }
 
-    /** A WebSocket tab for a known URL, as reopening and project loading need. */
+    /** A WebSocket tab for a known URL, as a duplicate is. */
     void newWebSocketTab(String url) {
         addTab(String.valueOf(counter.incrementAndGet()), webSocketTab(url));
     }
@@ -1608,8 +1634,21 @@ public class RepeaterTool implements ToolModule {
             versionChip.setText(m == HttpMode.HTTP_2 || m == HttpMode.HTTP_2_IGNORE_ALPN ? "HTTP/2" : "HTTP/1");
         }
 
+        /** The version was chosen, by a person or with the request, so what the server speaks does not change it. */
+        private boolean modeChosen;
+
         private void setMode(HttpMode mode) {
-            if (mode != null) modeCombo.setSelectedItem(mode);
+            if (mode == null) return;
+            modeChosen = true;
+            modeCombo.setSelectedItem(mode);
+        }
+
+        TabSettings settings() { return new TabSettings(modeChosen ? (HttpMode) modeCombo.getSelectedItem() : null, java.util.Map.copyOf(overrides)); }
+
+        void use(TabSettings s) {
+            setMode(s.mode());
+            overrides.clear();
+            overrides.putAll(s.overrides());
         }
 
         /** Take the target of a URL pasted as a request. */
@@ -1728,7 +1767,7 @@ public class RepeaterTool implements ToolModule {
             ButtonGroup vg = new ButtonGroup();
             for (HttpMode mode : HttpMode.values()) {
                 JRadioButtonMenuItem r = new JRadioButtonMenuItem(I18n.t(Ui.sentence(String.valueOf(mode))), mode == modeCombo.getSelectedItem());
-                r.addActionListener(e -> modeCombo.setSelectedItem(mode));
+                r.addActionListener(e -> setMode(mode));
                 vg.add(r); version.add(r);
             }
             for (JMenuItem it : new JMenuItem[] {
@@ -1803,7 +1842,7 @@ public class RepeaterTool implements ToolModule {
                 Thread ask = new Thread(() -> {
                     HttpMode mode = NetworkConfig.defaultMode(svc);
                     if (mode != HttpMode.HTTP_1) SwingUtilities.invokeLater(() -> {
-                        if (modeCombo.getSelectedItem() == HttpMode.HTTP_1 && history.isEmpty()) modeCombo.setSelectedItem(mode);
+                        if (!modeChosen && history.isEmpty()) modeCombo.setSelectedItem(mode);
                     });
                 }, "repeater-http2-default");
                 ask.setDaemon(true);
@@ -1881,7 +1920,7 @@ public class RepeaterTool implements ToolModule {
                     for (HttpMode mode : HttpMode.values()) {
                         JRadioButtonMenuItem r = new JRadioButtonMenuItem(String.valueOf(mode), mode == modeCombo.getSelectedItem());
                         r.setFont(Ui.PLAIN);
-                        r.addActionListener(a -> modeCombo.setSelectedItem(mode));
+                        r.addActionListener(a -> setMode(mode));
                         m.add(r);
                     }
                     m.show(versionChip, 0, versionChip.getHeight());
