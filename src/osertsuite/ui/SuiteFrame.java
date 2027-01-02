@@ -893,6 +893,7 @@ public class SuiteFrame extends JFrame implements ToolHost {
     }
 
     private void exitNow() {
+        if (!osertsuite.intruder.ResultsWindow.keepAllNotes()) return;
         {
             // A session bound to a project file is written to it on the way out,
             // so nothing done since the last autosave is lost.

@@ -75,6 +75,7 @@ public class ResultsWindow extends JFrame {
 
     private ResultsWindow(SuiteContext ctx, String title, List<String> extraNames, Class<?>[] extraClasses, boolean saved) {
         super(title);
+        this.attackTitle = title;
         this.extraNames = new ArrayList<>(extraNames);
         this.extraClasses = extraClasses;
         this.saved = saved;
@@ -407,7 +408,11 @@ public class ResultsWindow extends JFrame {
                 item(I18n.t("Results table"), true, this::exportCsv),
                 item(I18n.t("Server responses"), true, this::saveResponses),
                 item(I18n.t("Attack configuration"), attackConfig != null, this::saveConfiguration),
-                item(I18n.t("Project File"), true, this::saveWithProject));
+                item(I18n.t("Project File"), true, () -> {
+                    endTyping();
+                    // One that saved itself has its file already.
+                    if (keptWithProject) write(savedAs); else saveWithProject();
+                }));
     }
 
     /** The attack tab's configuration, kept for Save > Attack configuration. */
@@ -670,14 +675,55 @@ public class ResultsWindow extends JFrame {
         if (!f.getName().contains(".")) f = new java.io.File(f.getParentFile(), f.getName() + "." + AttackFile.EXTENSION);
         if (f.exists() && JOptionPane.showConfirmDialog(this, f.getName() + " already exists. Replace it?", I18n.t("Save attack"),
                 JOptionPane.OK_CANCEL_OPTION, JOptionPane.WARNING_MESSAGE) != JOptionPane.OK_OPTION) return false;
+        return write(f);
+    }
+
+    /** Write the attack, with the notes made on it, to a file; what goes wrong is said. */
+    private boolean write(java.io.File f) {
+        java.util.Map<Integer, AttackFile.Note> notes = notes();
         try (java.io.OutputStream out = new java.io.FileOutputStream(f)) {
-            AttackFile.write(out, getTitle(), extraNames, extraClasses, new ArrayList<>(rows));
-            status.setText("Saved to " + f.getName());
-            return true;
+            AttackFile.write(out, attackTitle, extraNames, extraClasses, new ArrayList<>(rows), notes);
         } catch (Exception ex) {
             JOptionPane.showMessageDialog(this, I18n.t("Could not save the attack: {0}", ex.getMessage()), I18n.t("Save attack"), JOptionPane.ERROR_MESSAGE);
             return false;
         }
+        status.setText("Saved to " + f.getName());
+        savedAs = f;
+        savedNotes = notes;
+        return true;
+    }
+
+    /** A comment still being typed counts once the window is asked to save or to close. */
+    private void endTyping() { if (table.isEditing()) table.getCellEditor().stopCellEditing(); }
+
+    /** The attack's own title: the window of one opened from a file names the file after it. */
+    private String attackTitle;
+
+    /** The file this attack was last saved to or opened from, or null, and the notes that are in it. */
+    private java.io.File savedAs;
+    private java.util.Map<Integer, AttackFile.Note> savedNotes = java.util.Map.of();
+
+    /** The comments and highlights of the results, by the number of their request. */
+    private java.util.Map<Integer, AttackFile.Note> notes() {
+        java.util.Map<Integer, AttackFile.Note> out = new java.util.LinkedHashMap<>();
+        for (int i = 0; i < rows.size(); i++) {
+            int number = rows.get(i).number();
+            String comment = java.util.Objects.toString(model.getValueAt(i, 10), "");
+            if (!comment.isEmpty() || highlights.containsKey(number)) out.put(number, new AttackFile.Note(comment, highlights.get(number)));
+        }
+        return out;
+    }
+
+    /** Put back the notes of an attack that was opened from a file, once its results are in the table. */
+    private void showNotes(java.io.File from, java.util.Map<Integer, AttackFile.Note> notes) {
+        for (int i = 0; i < rows.size(); i++) {
+            AttackFile.Note n = notes.get(rows.get(i).number());
+            if (n == null) continue;
+            model.setValueAt(n.comment(), i, 10);
+            if (n.colour() != null) highlights.put(rows.get(i).number(), n.colour());
+        }
+        savedAs = from;
+        savedNotes = notes();
     }
 
     /** Ask for a saved attack file and show it in a results window of its own. */
@@ -695,10 +741,14 @@ public class ResultsWindow extends JFrame {
             AttackFile.Saved s = AttackFile.read(in);
             String title = (s.title() == null || s.title().isBlank() ? "Intruder attack" : s.title()) + " (saved: " + f.getName() + ")";
             ResultsWindow w = new ResultsWindow(ctx, title, s.extraColumns(), s.extraClasses(), true);
+            w.attackTitle = s.title();
             w.setTotal(s.results().size());
             for (Result r : s.results()) w.addResult(r);
+            SwingUtilities.invokeLater(() -> w.showNotes(f, s.notes()));
             w.finished();
             w.setVisible(true);
+            if (s.notesLost()) JOptionPane.showMessageDialog(w, I18n.t("The comments and highlights in this file are damaged and could not be read. The results are complete."),
+                    I18n.t("Open saved attack"), JOptionPane.WARNING_MESSAGE);
         } catch (Exception ex) {
             JOptionPane.showMessageDialog(parent, I18n.t("Could not open the attack: {0}", ex.getMessage()), I18n.t("Open saved attack"), JOptionPane.ERROR_MESSAGE);
         }
@@ -717,7 +767,11 @@ public class ResultsWindow extends JFrame {
      * Intruder > Attack results), deleted, or the user is asked.
      */
     private void confirmClose() {
-        if (saved || keptWithProject) { discard(); return; }
+        endTyping();
+        if (saved || keptWithProject) {
+            if (keepNotes()) discard();
+            return;
+        }
         osertsuite.core.Settings s = suite == null ? null : suite.settings();
         if (!done) {
             String how = s == null ? "ask" : s.get(IntruderSettingsPanel.CLOSE_RUNNING, "ask");
@@ -750,6 +804,36 @@ public class ResultsWindow extends JFrame {
         else if ("delete".equals(how)) discard();
     }
 
+    /**
+     * Before the window of an attack that is in a file goes: notes changed since are written there too, without asking where
+     * the attack was saved by itself. False leaves the window open.
+     */
+    private boolean keepNotes() {
+        if (notes().equals(savedNotes)) return true;
+        if (saved) {
+            int b = osertsuite.ui.NoticeDialog.ask(this, osertsuite.ui.NoticeDialog.Kind.INFO, "Save notes?",
+                    "Comments or highlights were changed here and are not in " + savedAs.getName() + " yet.", null, null, null, 0,
+                    "Save", "Discard", "Cancel").button();
+            if (b == 1) return true;
+            if (b != 0) return false;
+        }
+        if (write(savedAs)) return true;
+        int b = osertsuite.ui.NoticeDialog.ask(this, osertsuite.ui.NoticeDialog.Kind.ERROR, "Notes not saved",
+                "Comments or highlights that were changed here could not be written to " + savedAs.getName() + ".", null, null, null, 0,
+                "Save elsewhere", "Discard", "Cancel").button();
+        return b == 0 ? saveAttack() : b == 1;
+    }
+
+    /** As the suite closes: every open attack that is in a file has its notes kept there. False when closing was cancelled. */
+    public static boolean keepAllNotes() {
+        for (java.awt.Frame f : java.awt.Frame.getFrames()) {
+            if (!(f instanceof ResultsWindow w) || !w.isDisplayable() || !(w.saved || w.keptWithProject)) continue;
+            w.endTyping();
+            if (!w.keepNotes()) return false;
+        }
+        return true;
+    }
+
     /** The answers offered when a finished attack's window is closed: saving with the project only when it has a file. */
     static String[] closeChoices(boolean projectHasFile) {
         return projectHasFile ? new String[]{"Save to project file", "Keep in memory", "Discard"} : new String[]{"Keep in memory", "Discard"};
@@ -775,13 +859,7 @@ public class ResultsWindow extends JFrame {
         String base = getTitle().replaceAll("[^A-Za-z0-9._-]+", "-");
         java.io.File f = new java.io.File(dir, base + "." + AttackFile.EXTENSION);
         for (int n = 2; f.exists(); n++) f = new java.io.File(dir, base + "-" + n + "." + AttackFile.EXTENSION);
-        try (java.io.OutputStream out = new java.io.FileOutputStream(f)) {
-            AttackFile.write(out, getTitle(), extraNames, extraClasses, new ArrayList<>(rows));
-            return true;
-        } catch (Exception ex) {
-            JOptionPane.showMessageDialog(this, I18n.t("Could not save the attack: {0}", ex.getMessage()), I18n.t("Save attack"), JOptionPane.ERROR_MESSAGE);
-            return false;
-        }
+        return write(f);
     }
 
     /** Where a project keeps its saved attacks: a folder named after the project file. */
