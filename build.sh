@@ -40,6 +40,7 @@ rm -rf META-INF/*.SF META-INF/*.DSA META-INF/*.RSA 2>/dev/null || true
 cd ..
 MANIFEST="$(mktemp)"
 trap 'rm -f "$MANIFEST"' EXIT
-echo "Main-Class: osertsuite.ui.Main" > "$MANIFEST"
+# Add-Opens: DesktopMove asks a Linux desktop to move the window through Java's own X11 code.
+printf 'Main-Class: osertsuite.ui.Main\nAdd-Opens: java.desktop/sun.awt java.desktop/sun.awt.X11\n' > "$MANIFEST"
 jar cfm dist/osertsuite.jar "$MANIFEST" -C build .
 echo "Built dist/osertsuite.jar ($(du -h dist/osertsuite.jar | cut -f1))"

@@ -74,6 +74,7 @@ jpackage --type app-image --name OSERTSuite \
     --input build/otin --main-jar "$JARNAME" --main-class osertsuite.ui.Main \
     --icon src/osertsuite/ui/icons/osertsuite_256.png \
     --runtime-image build/runtime --java-options "-XX:MaxRAMPercentage=50 -XX:+UseG1GC -Xms64m -XX:MinHeapFreeRatio=10 -XX:MaxHeapFreeRatio=30 -XX:G1PeriodicGCInterval=15000" \
+    --java-options "--add-opens=java.desktop/sun.awt=ALL-UNNAMED" --java-options "--add-opens=java.desktop/sun.awt.X11=ALL-UNNAMED" \
     --dest build/appimage
 
 echo ">> assembling AppDir (with a scale-probing launcher)"

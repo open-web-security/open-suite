@@ -82,9 +82,12 @@ public final class TitleBar extends JPanel {
             private Point grab;      // the pointer's place in the window while it is dragged
             private Point pressed;   // where the button went down on a maximised or snapped window, until it is pulled away
             private boolean moved;
+            private Point held;      // where on the screen the button went down
             @Override public void mousePressed(MouseEvent ev) {
+                handover.pressed();
                 grab = null; pressed = null; moved = false;
                 if (!SwingUtilities.isLeftMouseButton(ev)) return;
+                held = ev.getLocationOnScreen();
                 if (maximised() || snapped != null) {
                     // Such a window is pulled away by its title bar where windows snap; on macOS a maximised one stays put.
                     if (snapping) pressed = ev.getLocationOnScreen();
@@ -95,8 +98,11 @@ public final class TitleBar extends JPanel {
             }
             @Override public void mouseDragged(MouseEvent ev) {
                 Point s = ev.getLocationOnScreen();
+                // A hand that shakes as it clicks is not dragging: a desktop that took the window then would take the click too.
+                if (!moved && (pressed != null || desktop != DesktopMove.NONE && !handover.refused) && held != null
+                        && Math.abs(s.x - held.x) < 5 && Math.abs(s.y - held.y) < 5) return;
+                if (!moved && (grab != null || pressed != null) && handover.has(ev, held, DesktopMove.MOVE)) { snapped = null; return; }
                 if (pressed != null) {
-                    if (Math.abs(s.x - pressed.x) < 5 && Math.abs(s.y - pressed.y) < 5) return;
                     Rectangle now = frame.getBounds(), b = WindowSnap.pulled(s, pressed, now, sizeBefore(now));
                     if (maximised()) frame.setExtendedState(frame.getExtendedState() & ~Frame.MAXIMIZED_BOTH);
                     snapped = null;
@@ -110,6 +116,7 @@ public final class TitleBar extends JPanel {
                 frame.setLocation(s.x - grab.x, s.y - grab.y);
             }
             @Override public void mouseReleased(MouseEvent ev) {
+                handover.released();
                 boolean dropped = grab != null && moved;
                 grab = null; pressed = null; moved = false;
                 if (dropped && snapping) snapAt(ev.getLocationOnScreen());
@@ -118,6 +125,10 @@ public final class TitleBar extends JPanel {
                 if (ev.getClickCount() == 2 && SwingUtilities.isLeftMouseButton(ev)) toggleMaximise();
             }
         };
+        frame.addComponentListener(new java.awt.event.ComponentAdapter() {
+            @Override public void componentMoved(java.awt.event.ComponentEvent e) { handover.taken = true; }
+            @Override public void componentResized(java.awt.event.ComponentEvent e) { handover.taken = true; }
+        });
         for (JComponent c : new JComponent[] { this, title, west, w, icon }) {
             c.addMouseListener(move);
             c.addMouseMotionListener(move);
@@ -151,12 +162,62 @@ public final class TitleBar extends JPanel {
 
     private boolean maximised() { return (frame.getExtendedState() & Frame.MAXIMIZED_BOTH) == Frame.MAXIMIZED_BOTH; }
 
+    /** What moves a window that is dragged by its title bar, and resizes one by its edges, where there is something that can. */
+    static DesktopMove.Mover desktop = DesktopMove.forThisSystem();
+    private final Handover handover = new Handover();
+
+    /** One drag after another, each offered to the desktop once: what is known of whether it has the window. */
+    private final class Handover {
+        private long since;        // when it was asked, 0 while it has nothing of this window's
+        private boolean asked;     // it has been, in this drag
+        private boolean taken;     // the window has changed since, so it did take it
+        private boolean refused;   // it did not, so it is not asked again for this window
+        private int left;          // the drags told of here since, once it has had its time
+
+        void pressed() {
+            if (since != 0 && !taken && !maximised()) refused = true;   // nothing came of the last time, not even the release
+            since = 0;
+            asked = false;
+        }
+
+        /** Whether the desktop has the window in this drag, which it is offered the first time. */
+        boolean has(MouseEvent ev, Point held, int how) {
+            if (since != 0) {
+                // A desktop that has the window has the pointer. Under X11 nothing more is heard of this drag; under Wayland a last
+                // event or two and the release come once the window has been let go. One that leaves the pointer here, and the
+                // window as it was, did not take it, whatever it says it knows.
+                if (taken || ev.getWhen() - since < DESKTOP_MILLIS || ++left < DESKTOP_EVENTS) return true;
+                desktop.cancel(frame);
+                since = 0;
+                refused = !maximised();   // some take a window only when it is not maximised
+                return false;
+            }
+            if (asked || refused) return false;
+            asked = true;
+            if (!desktop.start(frame, held, how)) return false;
+            since = ev.getWhen();
+            taken = false;
+            left = 0;
+            return true;
+        }
+
+        /** The button is up. Was that before the desktop had begun, it would begin now, with no button to end it. */
+        void released() {
+            if (since != 0 && !taken) desktop.cancel(frame);
+            since = 0;
+        }
+    }
+
+    /** How long a desktop has to take the pointer from a window it is given, and how many drags are then told of here before that is not believed. */
+    static final int DESKTOP_MILLIS = 500, DESKTOP_EVENTS = 5;
+
     // ---- snapping to the edges of the screen ----
 
     /**
      * Whether a window let go at an edge of the screen snaps there. A frame with its own title bar gets no
-     * snapping from the desktop it is on, which only snaps the windows it moves itself: Windows and the Linux
-     * desktops alike. macOS has none to give, so a window is only moved there.
+     * snapping from the desktop it is on, which only snaps the windows it moves itself. Most Linux desktops can
+     * be asked to (see {@link DesktopMove}); for the others, and Windows, it is done here. macOS has none to
+     * give, so a window is only moved there.
      */
     static boolean snapping = !osertsuite.core.Os.MAC;
 
@@ -264,20 +325,27 @@ public final class TitleBar extends JPanel {
             try { s = e.getLocationOnScreen(); } catch (IllegalComponentStateException x) { return; }
             switch (e.getID()) {
                 case MouseEvent.MOUSE_MOVED -> {
+                    if (resizing != 0) { resizing = 0; handover.released(); }   // the desktop was told of the release, and this was not
                     int c = maximised() ? 0 : edgeAt(s);
                     if (c != 0) showCursor(c);
                     else if (cursorSet && resizing == 0) hideCursor();
                 }
                 case MouseEvent.MOUSE_PRESSED -> {
                     int c = maximised() || !SwingUtilities.isLeftMouseButton(e) ? 0 : edgeAt(s);
-                    if (c != 0) { resizing = c; startBounds = frame.getBounds(); startMouse = s; snapped = null; e.consume(); }
+                    if (c != 0) { resizing = c; startBounds = frame.getBounds(); startMouse = s; snapped = null; handover.pressed(); e.consume(); }
                 }
                 case MouseEvent.MOUSE_DRAGGED -> {
-                    if (resizing != 0) { resizeTo(s); e.consume(); }
+                    if (resizing != 0) {
+                        // A desktop holds a window to the size the window asks for, so that is said before it is given one.
+                        if (!frame.isMinimumSizeSet()) frame.setMinimumSize(new Dimension(Math.min(SMALLEST.width, frame.getWidth()), Math.min(SMALLEST.height, frame.getHeight())));
+                        if (!handover.has(e, startMouse, resizing)) resizeTo(s);
+                        e.consume();
+                    }
                 }
                 case MouseEvent.MOUSE_RELEASED -> {
                     if (resizing != 0) {
                         resizing = 0;
+                        handover.released();
                         e.consume();
                         if (edgeAt(s) == 0) hideCursor();
                     }
@@ -325,10 +393,12 @@ public final class TitleBar extends JPanel {
         return 0;
     }
 
+    private static final Dimension SMALLEST = new Dimension(640, 400);
+
     private void resizeTo(Point s) {
         int dx = s.x - startMouse.x, dy = s.y - startMouse.y;
         Rectangle b = new Rectangle(startBounds);
-        Dimension min = new Dimension(640, 400);
+        Dimension min = SMALLEST;
         boolean west = resizing == Cursor.W_RESIZE_CURSOR || resizing == Cursor.NW_RESIZE_CURSOR || resizing == Cursor.SW_RESIZE_CURSOR;
         boolean east = resizing == Cursor.E_RESIZE_CURSOR || resizing == Cursor.NE_RESIZE_CURSOR || resizing == Cursor.SE_RESIZE_CURSOR;
         boolean north = resizing == Cursor.N_RESIZE_CURSOR || resizing == Cursor.NW_RESIZE_CURSOR || resizing == Cursor.NE_RESIZE_CURSOR;
