@@ -23,7 +23,8 @@ public final class SystemThemeTest {
 
         Harness.test("macOS: Dark is dark, and the setting is absent for light", () -> {
             Expect.equal(SystemTheme.mac("Dark\n"), Boolean.TRUE, "dark");
-            Expect.isTrue(SystemTheme.mac(null) == null, "absent");
+            Expect.equal(SystemTheme.mac(""), Boolean.FALSE, "absent, which the command ends in an error for: light");
+            Expect.isTrue(SystemTheme.mac(null) == null, "no answer at all");
         });
 
         Harness.test("Linux: the portal, GNOME's setting and the GTK theme's name", () -> {
@@ -48,6 +49,14 @@ public final class SystemThemeTest {
 
         Harness.test("a command that is not there says nothing", () ->
                 Expect.isTrue(SystemTheme.ask("osertsuite-no-such-command") == null, "no answer, and no exception"));
+
+        Harness.test("a command that ends in an error is told from one that is not there", () ->
+                Expect.equal(SystemTheme.ask(java.nio.file.Path.of(System.getProperty("java.home"), "bin", "java").toString(), "--no-such-option"), "", "it ran, and had nothing to say"));
+
+        Harness.test("a desktop that does not say is taken as dark", () -> {
+            Expect.isTrue(SystemTheme.orDark(null), "not said: dark");
+            Expect.isTrue(SystemTheme.orDark(Boolean.TRUE) && !SystemTheme.orDark(Boolean.FALSE), "said: as it is");
+        });
 
         Harness.test("a saved choice is light, dark or system, and light when it is neither", () -> {
             Expect.equal(Theme.theme("system"), "system", "system");

@@ -14,8 +14,7 @@ import java.util.regex.Pattern;
  *
  * <p>Java does not say, so each system is asked with the command it comes with: the registry on Windows, the defaults on
  * macOS, and on Linux the desktop portal, then GNOME's own setting, then the name of the theme in use. A command that is
- * missing, fails or does not answer in time says nothing, and a desktop that says nothing is taken as light, the
- * application's own default.
+ * missing, fails or does not answer in time says nothing, and a desktop that says nothing is taken as dark.
  */
 final class SystemTheme {
     private SystemTheme() {}
@@ -26,14 +25,17 @@ final class SystemTheme {
     private static final Pattern PORTAL = Pattern.compile("uint32\\s+(\\d+)");
     private static final Pattern REGISTRY = Pattern.compile("AppsUseLightTheme\\s+REG_DWORD\\s+0x([0-9a-fA-F]+)");
 
-    /** Whether the desktop asks for a dark appearance now. */
+    /** Whether the desktop asks for a dark appearance now, or does not say. */
     static boolean dark() {
         Boolean said = Os.WINDOWS ? windows(ask("reg", "query", "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize", "/v", "AppsUseLightTheme"))
                 : Os.MAC ? mac(ask("defaults", "read", "-g", "AppleInterfaceStyle"))
                 : linux();
         Debug.log("the desktop's appearance: " + (said == null ? "not said" : said ? "dark" : "light"));
-        return said != null && said;
+        return orDark(said);
     }
+
+    /** What is shown for an answer: dark when there is none. */
+    static boolean orDark(Boolean said) { return said == null || said; }
 
     private static Boolean linux() {
         Boolean said = portal(ask("gdbus", "call", "--session", "--dest", "org.freedesktop.portal.Desktop",
@@ -67,7 +69,7 @@ final class SystemTheme {
         return m.find() ? m.group(1).matches("0+") : null;
     }
 
-    /** macOS: "Dark", or an error when the setting is absent, which is how light is kept. */
+    /** macOS: "Dark", or an error and no text when the setting is absent, which is how light is kept: that is an answer too. */
     static Boolean mac(String out) {
         return out == null ? null : out.trim().equalsIgnoreCase("dark");
     }
@@ -91,14 +93,15 @@ final class SystemTheme {
         return Pattern.compile("(?i)(^|[^a-z])dark([^a-z]|$)").matcher(out).find();
     }
 
-    /** What a command prints, or null when it is missing, fails or takes too long. */
+    /** What a command prints, "" when it ends in an error, or null when it is missing or takes too long. */
     static String ask(String... command) {
         Process p = null;
         try {
             p = new ProcessBuilder(command).redirectError(ProcessBuilder.Redirect.DISCARD).start();
             p.getOutputStream().close();
             // The answer is one line, far less than a pipe holds, so the command can end before it is read.
-            if (!p.waitFor(WAIT_MS, TimeUnit.MILLISECONDS) || p.exitValue() != 0) return null;
+            if (!p.waitFor(WAIT_MS, TimeUnit.MILLISECONDS)) return null;
+            if (p.exitValue() != 0) return "";
             return new String(p.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
         } catch (java.io.IOException e) {
             return null;   // no such command here
