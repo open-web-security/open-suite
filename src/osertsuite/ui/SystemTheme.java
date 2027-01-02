@@ -1,0 +1,97 @@
+package osertsuite.ui;
+
+import osertsuite.core.Debug;
+import osertsuite.core.Os;
+
+import java.nio.charset.StandardCharsets;
+import java.util.Locale;
+import java.util.concurrent.TimeUnit;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+/**
+ * Whether the desktop is set to a dark appearance, for the System choice of Settings > User interface > Display > Theme.
+ *
+ * <p>Java does not say, so each system is asked with the command it comes with: the registry on Windows, the defaults on
+ * macOS, and on Linux the desktop portal, then GNOME's own setting, then the name of the GTK theme. A command that is
+ * missing, fails or does not answer in time says nothing, and a desktop that says nothing is taken as light, the
+ * application's own default.
+ */
+final class SystemTheme {
+    private SystemTheme() {}
+
+    /** How long one command may take: the answer is waited for before the first window. */
+    private static final long WAIT_MS = 1500;
+
+    private static final Pattern PORTAL = Pattern.compile("uint32\\s+(\\d+)");
+    private static final Pattern REGISTRY = Pattern.compile("AppsUseLightTheme\\s+REG_DWORD\\s+0x([0-9a-fA-F]+)");
+
+    /** Whether the desktop asks for a dark appearance now. */
+    static boolean dark() {
+        Boolean said = Os.WINDOWS ? windows(ask("reg", "query", "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize", "/v", "AppsUseLightTheme"))
+                : Os.MAC ? mac(ask("defaults", "read", "-g", "AppleInterfaceStyle"))
+                : linux();
+        Debug.log("the desktop's appearance: " + (said == null ? "not said" : said ? "dark" : "light"));
+        return said != null && said;
+    }
+
+    private static Boolean linux() {
+        Boolean said = portal(ask("gdbus", "call", "--session", "--dest", "org.freedesktop.portal.Desktop",
+                "--object-path", "/org/freedesktop/portal/desktop", "--method", "org.freedesktop.portal.Settings.Read",
+                "org.freedesktop.appearance", "color-scheme"));
+        if (said == null) said = gnome(ask("gsettings", "get", "org.gnome.desktop.interface", "color-scheme"));
+        if (said == null) said = gtk(ask("gsettings", "get", "org.gnome.desktop.interface", "gtk-theme"));
+        return said;
+    }
+
+    // ---- what each answer means: true dark, false light, null when it does not say ----
+
+    /** Windows: the value is 0 when applications are to be dark. */
+    static Boolean windows(String out) {
+        Matcher m = REGISTRY.matcher(out == null ? "" : out);
+        return m.find() ? m.group(1).matches("0+") : null;
+    }
+
+    /** macOS: "Dark", or an error when the setting is absent, which is how light is kept. */
+    static Boolean mac(String out) {
+        return out == null ? null : out.trim().equalsIgnoreCase("dark");
+    }
+
+    /** The desktop portal: 1 asks for dark, 2 for light, and 0 has no preference. */
+    static Boolean portal(String out) {
+        Matcher m = PORTAL.matcher(out == null ? "" : out);
+        if (!m.find()) return null;
+        return switch (m.group(1)) { case "1" -> Boolean.TRUE; case "2" -> Boolean.FALSE; default -> null; };
+    }
+
+    /** GNOME: 'prefer-dark' or 'prefer-light'; 'default' has no preference. */
+    static Boolean gnome(String out) {
+        String s = out == null ? "" : out.toLowerCase(Locale.ROOT);
+        return s.contains("prefer-dark") ? Boolean.TRUE : s.contains("prefer-light") ? Boolean.FALSE : null;
+    }
+
+    /** A desktop older than that setting: a dark GTK theme says so in its name ('Adwaita-dark', 'Mint-Y-Dark-Aqua'). */
+    static Boolean gtk(String out) {
+        if (out == null || out.isBlank()) return null;
+        return Pattern.compile("(?i)(^|[^a-z])dark([^a-z]|$)").matcher(out).find();
+    }
+
+    /** What a command prints, or null when it is missing, fails or takes too long. */
+    static String ask(String... command) {
+        Process p = null;
+        try {
+            p = new ProcessBuilder(command).redirectError(ProcessBuilder.Redirect.DISCARD).start();
+            p.getOutputStream().close();
+            // The answer is one line, far less than a pipe holds, so the command can end before it is read.
+            if (!p.waitFor(WAIT_MS, TimeUnit.MILLISECONDS) || p.exitValue() != 0) return null;
+            return new String(p.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
+        } catch (java.io.IOException e) {
+            return null;   // no such command here
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            return null;
+        } finally {
+            if (p != null) p.destroyForcibly();
+        }
+    }
+}

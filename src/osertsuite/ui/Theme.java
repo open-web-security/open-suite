@@ -144,13 +144,21 @@ public final class Theme {
     /** Whether the dark palette is active (set by {@link #configure}). */
     public static boolean dark = false;
 
-    /** Read the saved theme preference (system property wins, then prefs). */
-    public static boolean darkPreferred() {
+    /** The theme chosen: "light", "dark", or "system" to go by the desktop (system property wins, then prefs). */
+    public static String chosen() {
         String flag = System.getProperty("osertsuite.theme");
-        if (flag != null) return flag.equalsIgnoreCase("dark");
-        try { return "dark".equalsIgnoreCase(
-                java.util.prefs.Preferences.userRoot().node("osertsuite.v1").get("ui.theme", "light")); }
-        catch (Exception e) { return false; }
+        try { return theme(flag != null ? flag : java.util.prefs.Preferences.userRoot().node("osertsuite.v1").get("ui.theme", "light")); }
+        catch (Exception e) { return "light"; }
+    }
+
+    /** A saved choice as one of the three there are; anything else is light. */
+    static String theme(String saved) {
+        return "dark".equalsIgnoreCase(saved) ? "dark" : "system".equalsIgnoreCase(saved) ? "system" : "light";
+    }
+
+    /** Whether a choice comes out dark. The system's is asked of the desktop each time. */
+    public static boolean isDark(String choice) {
+        return "system".equals(choice) ? SystemTheme.dark() : "dark".equals(choice);
     }
 
     /** Point the palette at the light or dark colours. Call before install(). */
@@ -470,7 +478,7 @@ public final class Theme {
     }
 
     public static void install() {
-        configure(darkPreferred());
+        configure(isDark(chosen()));
         MetalLookAndFeel.setCurrentTheme(new Palette());
         try { UIManager.setLookAndFeel(new MetalLookAndFeel()); } catch (Exception ignored) {}
         if (osertsuite.core.Os.MAC) commandKeys(UIManager.getLookAndFeelDefaults());

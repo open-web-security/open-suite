@@ -217,25 +217,33 @@ public final class InterfacePages {
         Settings s = ctx.settings();
         SettingsPage p = new SettingsPage();
         JComboBox<String> fontSize = SettingsPage.combo(s, "ui.fontSize", new String[]{"10", "11", "12", "13", "14", "15", "16", "18", "20"}, String.valueOf(Theme.FONT_SIZE));   // unset, it follows the desktop
-        JRadioButton light = Ui.radio(I18n.t("Light"), !Theme.darkPreferred());
-        JRadioButton dark = Ui.radio(I18n.t("Dark"), Theme.darkPreferred());
-        ButtonGroup g = new ButtonGroup(); g.add(light); g.add(dark);
-        java.awt.event.ItemListener theme = e -> {
-            boolean wantDark = dark.isSelected();
-            if (wantDark == Theme.dark || e.getStateChange() != java.awt.event.ItemEvent.SELECTED) return;
-            osertsuite.ui.Restart.ask(dark, ctx, "the " + (wantDark ? "dark" : "light") + " theme", () -> {
-                s.set("ui.theme", wantDark ? "dark" : "light");
-                try { java.util.prefs.Preferences.userRoot().node("osertsuite.v1").put("ui.theme", wantDark ? "dark" : "light"); } catch (Exception ignore) { }
+        JRadioButton light = Ui.radio(I18n.t("Light"), false);
+        JRadioButton dark = Ui.radio(I18n.t("Dark"), false);
+        JRadioButton system = Ui.radio(I18n.t("System"), false);
+        system.setToolTipText(I18n.t("Light or dark as the desktop is set when OSERT Suite starts"));
+        java.util.Map<String, JRadioButton> themes = java.util.Map.of("light", light, "dark", dark, "system", system);
+        ButtonGroup g = new ButtonGroup(); g.add(light); g.add(dark); g.add(system);
+        themes.get(Theme.chosen()).setSelected(true);
+        themes.forEach((choice, button) -> button.addItemListener(e -> {
+            if (e.getStateChange() != java.awt.event.ItemEvent.SELECTED || choice.equals(Theme.chosen())) return;
+            boolean wantDark = Theme.isDark(choice);
+            Runnable save = () -> {
+                s.set("ui.theme", choice);
+                try { java.util.prefs.Preferences.userRoot().node("osertsuite.v1").put("ui.theme", choice); } catch (Exception ignore) { }
+            };
+            if (wantDark == Theme.dark) { save.run(); return; }   // it looks the same: nothing to restart for
+            osertsuite.ui.Restart.ask(button, ctx, "the " + (wantDark ? "dark" : "light") + " theme", () -> {
+                save.run();
                 if (osertsuite.ui.UiScale.relaunchWith(osertsuite.ui.UiScale.desired(), osertsuite.ui.Restart.arguments(ctx))) System.exit(0);
-            }, () -> (Theme.dark ? dark : light).setSelected(true));
-        };
-        light.addItemListener(theme); dark.addItemListener(theme);
+            }, () -> themes.get(Theme.chosen()).setSelected(true));
+        }));
         Ui.sized(fontSize, 72);
         light.setBorder(Ui.pad(0, 2, 0, 0));
         dark.setBorder(Ui.pad(0, 2, 0, 0));
+        system.setBorder(Ui.pad(0, 2, 0, 0));
         JLabel themeLabel = osertsuite.ui.Sections.caption(I18n.t("Theme:"));
         themeLabel.setPreferredSize(new Dimension(54, 18));
-        JPanel themeRow = SettingsPage.line(22, themeLabel, light, 30, dark);
+        JPanel themeRow = SettingsPage.line(22, themeLabel, light, 30, dark, 30, system);
         themeRow.setBorder(Ui.pad(5, 0, 0, 0));
         themeRow.setPreferredSize(new Dimension(themeRow.getPreferredSize().width, 25));
         // The accent colour: buttons, the chosen tab's line, progress bars and links. Like the theme, it
