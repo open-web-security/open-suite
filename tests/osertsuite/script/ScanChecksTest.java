@@ -563,18 +563,24 @@ public final class ScanChecksTest {
         });
 
         Harness.test("when the history is replaced, queued work is dropped and a run under way adds nothing", () -> {
-            // The slow check must not time out: on a slow machine 150 ms of sleep can overrun a 200 ms limit.
-            try (Rig r = new Rig(null, 0, 5000)) {
-                r.script("slow", "Thread.sleep(150); return List.of(Issue.of(\"late\", Issue.Severity.LOW));", true);
+            // The check says when it has begun and waits to be let go, so that the change comes while it runs, however slow the machine.
+            String begun = "ot.scanChecksTest.begun", go = "ot.scanChecksTest.go";
+            try (Rig r = new Rig(null, 0, 10_000)) {
+                r.script("slow", "System.setProperty(\"" + begun + "\", \"yes\"); while (System.getProperty(\"" + go + "\") == null) Thread.sleep(5); "
+                        + "return List.of(Issue.of(\"late\", Issue.Severity.LOW));", true);
                 r.checks.submit(entry("crawl", "/a"), "Scan 1");
-                pause(40);
+                Expect.isTrue(await(() -> System.getProperty(begun) != null, 5000), "the first is being checked");
                 r.checks.submit(entry("crawl", "/b"), "Scan 1");
                 r.checks.submit(entry("crawl", "/c"), "Scan 1");
                 r.checks.generationChanged();
-                pause(600);
-                Expect.equal(r.found.size(), 0, "nothing from before the change");
-                r.checks.submit(entry("crawl", "/d"), "Scan 1");
+                System.setProperty(go, "yes");
+                r.checks.submit(entry("crawl", "/d"), "Scan 1");   // checked after all of those, were they still to be
                 Expect.isTrue(await(() -> r.count("late") == 1, 5000), "work after the change is checked");
+                pause(100);
+                Expect.equal(r.found.size(), 1, "and nothing from before it");
+            } finally {
+                System.clearProperty(begun);
+                System.clearProperty(go);
             }
         });
 
