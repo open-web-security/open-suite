@@ -35,6 +35,8 @@ public final class DashboardToolTest {
     private static final HttpService SHOP = new HttpService("shop.test", 80, false), PAY = new HttpService("pay.test", 8443, true);
 
     private static DashboardTool latest;   // the one that is open
+    private static final List<String> ENGINE_ASKED = new java.util.concurrent.CopyOnWriteArrayList<>();   // what its engine was asked for
+    private static volatile boolean crawls;   // its engine takes a scan as far as the start of its crawl
 
     private interface Visit { void to(SuiteContext ctx, Container screen) throws Exception; }
 
@@ -45,8 +47,13 @@ public final class DashboardToolTest {
         DashboardTool[] tool = new DashboardTool[1];
         try {
             engine = HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0);
+            ENGINE_ASKED.clear();
+            crawls = false;
             engine.createContext("/", x -> {
+                String sent = new String(x.getRequestBody().readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
+                ENGINE_ASKED.add(java.net.URLDecoder.decode(x.getRequestURI().getRawPath() + "?" + (sent.isEmpty() ? x.getRequestURI().getRawQuery() : sent), java.nio.charset.StandardCharsets.UTF_8));
                 byte[] b = (x.getRequestURI().getPath().contains("/view/version") ? "{\"version\":\"1\"}"
+                        : crawls && !x.getRequestURI().getPath().contains("/spider/action/scan") ? "{\"Result\":\"OK\",\"contextId\":\"1\"}"
                         : "{\"code\":\"no\",\"message\":\"not today\"}").getBytes();
                 x.sendResponseHeaders(200, b.length);
                 x.getResponseBody().write(b);
@@ -387,6 +394,17 @@ public final class DashboardToolTest {
             ctx.sendTo("scanner", PAY, new HttpMessage("GET /c?x=1 HTTP/1.1\r\nHost: pay.test\r\n\r\n".getBytes()), null, "passive");
             List<String> titles = started(ctx, 2).stream().map(x -> x.title() + " | " + x.scope()).sorted().toList();
             Expect.equal(titles, List.of("Audit of 2 requests to shop.test | 2 requests", "Passive scan of pay.test/c | https://pay.test:8443/c?x=1"), "the tasks");
+        }));
+
+        Harness.test("a crawl starts from the address it was given, with its query", () -> open((ctx, screen) -> {
+            crawls = true;
+            for (String[] a : new String[][]{ {"http://shop.test/item?id=5&back=%2Fhome", "http://shop.test/item?id=5&back=%2Fhome"}, {"https://pay.test:8443?q=1#top", "https://pay.test:8443/?q=1"},
+                    {"http://shop.test", "http://shop.test/"}, {"http://shop.test/a%20b/", "http://shop.test/a%20b/"} }) {
+                ENGINE_ASKED.clear();
+                Screen.onEdt(() -> { ctx.launchScan(a[0], false); return null; });
+                for (String how : new String[]{"/JSON/core/action/accessUrl", "/JSON/spider/action/scan"}) Screen.await(how + " of " + a[1],
+                        () -> ENGINE_ASKED.stream().anyMatch(q -> q.startsWith(how) && ("&" + q.substring(q.indexOf('?') + 1)).contains("&url=" + a[1]) && (a[1].contains("?") || !q.contains("url=" + a[1] + "?"))));
+            }
         }));
     }
 
