@@ -3407,6 +3407,12 @@ public class DashboardTool implements ToolModule {
         startSpiderFor(urls, thenAudit, cfg, threads, false, null, null, null);
     }
 
+    /** The page a crawl starts from: path and query, as a page chosen by its query is another page without it. What follows a # never reaches a server. */
+    static String startAddress(HttpService svc, java.net.URI u) {
+        String path = u.getRawPath() == null || u.getRawPath().isEmpty() ? "/" : u.getRawPath();
+        return svc.url() + path + (u.getRawQuery() == null ? "" : "?" + u.getRawQuery());
+    }
+
     private void startSpiderFor(java.util.List<String> urls, boolean thenAudit,
                                 osertsuite.engine.ScanConfig cfg, int threads, boolean isolated, String kind,
                                 osertsuite.engine.ScanAuth auth, osertsuite.core.Scope custom) {
@@ -3441,14 +3447,8 @@ public class DashboardTool implements ToolModule {
                         I18n.t("Scan"), JOptionPane.WARNING_MESSAGE);
                 continue;
             }
-            String pathq = "/";
-            try {
-                java.net.URI u = java.net.URI.create(url);
-                if (u.getRawPath() != null && !u.getRawPath().isEmpty()) pathq = u.getRawPath();
-            } catch (Exception ignored) {}
-            String seedUrl = svc.url() + (pathq.startsWith("/") ? pathq : "/" + pathq);
             own.includeSite(svc);
-            seeds.add(new osertsuite.engine.ZapScanner.Seed(svc, seedUrl));
+            seeds.add(new osertsuite.engine.ZapScanner.Seed(svc, startAddress(svc, java.net.URI.create(url))));
         }
         if (seeds.isEmpty()) return;
         // What the wizard's detailed scope adds to the sites or takes away from them.
