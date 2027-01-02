@@ -15,17 +15,19 @@ public final class SystemThemeTest {
     public void run() {
         Harness.suite("system theme");
 
-        Harness.test("Windows: 0 is dark, 1 is light, and no value says nothing", () -> {
+        Harness.test("Windows: 0 is dark, 1 is light, and so is a value that was never written", () -> {
             String head = "\r\nHKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize\r\n    AppsUseLightTheme    REG_DWORD    ";
             Expect.equal(SystemTheme.windows(head + "0x0\r\n\r\n"), Boolean.TRUE, "dark");
             Expect.equal(SystemTheme.windows(head + "0x1\r\n\r\n"), Boolean.FALSE, "light");
-            Expect.isTrue(SystemTheme.windows(null) == null && SystemTheme.windows("") == null, "not said");
+            Expect.equal(SystemTheme.windows(""), Boolean.FALSE, "never written, which the command ends in an error for: light");
+            Expect.isTrue(SystemTheme.windows(null) == null, "no answer at all");
         });
 
         if (Os.WINDOWS) Harness.test("Windows: the registry command is the system's own, by its full path", () -> {
             java.nio.file.Path reg = java.nio.file.Path.of(SystemTheme.reg());
             Expect.isTrue(reg.isAbsolute() && java.nio.file.Files.isRegularFile(reg), "there, and not looked for by name: " + reg);
             Expect.isTrue(SystemTheme.ask(SystemTheme.reg(), "query", "HKCU\\Software").contains("HKEY_CURRENT_USER"), "and it answers");
+            Expect.equal(SystemTheme.ask(SystemTheme.reg(), "query", "HKCU\\Software", "/v", "osertsuite-no-such-value"), "", "a value that is not there ends in an error, with nothing said");
         });
 
         Harness.test("macOS: Dark is dark, and the setting is absent for light", () -> {

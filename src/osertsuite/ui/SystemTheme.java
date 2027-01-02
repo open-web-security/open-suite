@@ -68,10 +68,11 @@ final class SystemTheme {
 
     // ---- what each answer means: true dark, false light, null when it does not say ----
 
-    /** Windows: the value is 0 when applications are to be dark. */
+    /** Windows: the value is 0 when applications are to be dark. Where it was never written the command ends in an error, and Windows shows light. */
     static Boolean windows(String out) {
-        Matcher m = REGISTRY.matcher(out == null ? "" : out);
-        return m.find() ? m.group(1).matches("0+") : null;
+        if (out == null) return null;
+        Matcher m = REGISTRY.matcher(out);
+        return m.find() && m.group(1).matches("0+");
     }
 
     /** macOS: "Dark", or an error and no text when the setting is absent, which is how light is kept: that is an answer too. */
