@@ -127,6 +127,7 @@ public final class RunTests {
         new osertsuite.locator.LocatorWatchTest().run();
         new osertsuite.comparer.DiffSingleLineTest().run();
         new osertsuite.sequencer.FormFieldScanTest().run();
+        new osertsuite.sequencer.SequencerToolTest().run();
         new osertsuite.organizer.OrganizerTest().run();
         new osertsuite.ui.NotesEditorTest().run();
         new osertsuite.engine.EngineMappingTest().run();
